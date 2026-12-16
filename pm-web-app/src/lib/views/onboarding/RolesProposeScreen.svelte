@@ -12,6 +12,20 @@
     headingTextsOf(view.state, view.field('summary'), translator.current, hasMessage),
   );
   const departures = $derived(view.arrayField<Record<string, string>>('departures'));
+  let rejected = $state<string[]>([]);
+
+  /** @param role the role name to reject or un-reject */
+  function toggleReject(role: string | undefined): void {
+    if (!role) return;
+    rejected = rejected.includes(role)
+      ? rejected.filter((entry) => entry !== role)
+      : [...rejected, role];
+  }
+
+  /** @param id the link id the screen takes @returns the body the link carries */
+  function bodyOf(id: string): Record<string, unknown> {
+    return id === 'accept' && rejected.length > 0 ? { reject: rejected } : {};
+  }
 </script>
 
 <div class="state-card">
@@ -23,6 +37,14 @@
     {#each departures as departure}
       <li>
         {departure.role} · {departure.from} → {departure.to} · {departure.reason}
+        <Button
+          variant="secondary"
+          loading={view.busy}
+          aria-pressed={departure.role !== undefined && rejected.includes(departure.role)}
+          onclick={() => toggleReject(departure.role)}
+        >
+          Reject
+        </Button>
       </li>
     {/each}
   </ul>
@@ -31,7 +53,7 @@
       <Button
         variant={link.isPrimary ? 'primary' : 'secondary'}
         loading={view.busy}
-        onclick={() => view.onLink(link.id)}
+        onclick={() => view.onLink(link.id, bodyOf(link.id))}
       >
         {view.linkLabel(link.id)}
       </Button>

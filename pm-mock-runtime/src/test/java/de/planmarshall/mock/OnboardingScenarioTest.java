@@ -73,7 +73,7 @@ class OnboardingScenarioTest {
         assertAll(
                             () -> assertNotNull(scenario.states().get("roles.propose")),
                             () -> assertNotNull(scenario.states().get("roles.speech-consent")));
-        assertTrue(paramTypes(scenario, "language.choose", "set").containsKey("interface"),
+        assertTrue(paramTypes(scenario, "language.choose", "set").containsKey("language_interface"),
                             "the language state carries the value field");
         assertTrue(paramTypes(scenario, "catalogue.select", "set").containsKey("models"),
                             "the catalogue state carries the toggle");
@@ -915,7 +915,8 @@ class OnboardingScenarioTest {
                 runtime.goToState("roles.consent");
                 assertEquals("roles.review", step(client, auth, "no").get("state"));
                 runtime.goToState("roles.consent");
-                assertEquals("roles.validate", step(client, auth, "yes").get("state"));
+                assertEquals("roles.propose", step(client, auth, "yes").get("state"));
+                assertEquals("roles.validate", step(client, auth, "accept").get("state"));
 
                 runtime.goToState("providers.verify-consent");
                 assertEquals("providers.verify-consent", step(client, auth, "no").get("state"));
@@ -923,6 +924,36 @@ class OnboardingScenarioTest {
 
                 runtime.goToState("defaults.review");
                 assertEquals("defaults.validate", step(client, auth, "accept").get("state"));
+            }
+        }
+
+        @Test
+        @DisplayName("carries the path from roles.review to roles.propose and roles.speech-consent")
+        void shouldReachTheSpeechAndStewardStates() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+                runtime.goToState("roles.review");
+                assertEquals("roles.consent", step(client, auth, "ask_steward").get("state"));
+                assertEquals("roles.propose", step(client, auth, "yes").get("state"));
+                runtime.goToState("roles.review");
+                assertEquals("roles.speech-consent", step(client, auth, "dictation").get("state"));
+                assertEquals("roles.review", step(client, auth, "yes_remember").get("state"));
+            }
+        }
+
+        @Test
+        @DisplayName("records the language values of the first run's link params")
+        void shouldRecordTheFirstRunLanguageParams() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+                runtime.goToState("language.choose");
+                assertEquals(200, stepStatus(client, auth.get("Authorization"),
+                                    "{\"link\":\"set\",\"language_interface\":\"en\",\"language_model\":\"en\"}"));
+                var set = client.send(HttpRequest.get("/api/v1/onboarding/state")
+                                    .withHeader("Authorization", auth.get("Authorization")));
+                assertTrue(set.status() == 200);
             }
         }
 

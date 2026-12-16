@@ -39,7 +39,7 @@ class SecretReaderTest {
 
     @Test
     @DisplayName("reads the secret without echoing it and without showing a mask or its length")
-    void readsAndMasks() throws Exception {
+    void readsWithoutEchoOrMask() throws Exception {
         try (var terminal = terminal("s3cret\n")) {
             var secret = SecretReader.read(terminal, new PrintWriter(rendered, true), "en");
             try {

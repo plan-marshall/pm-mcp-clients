@@ -11,7 +11,6 @@ package de.planmarshall.operator.dialogue;
 
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -57,11 +56,6 @@ public final class StateDialogue {
      */
     static final Map<String, String> PROJECT_STEP_BY_STATE = projectSteps();
 
-    /**
-     * Kept for source compatibility with callers that pass the old timeout; a working state waits
-     * without a time limit since PLAN-19 D3. The value is not used as a deadline.
-     */
-    public static final Duration WORKING_TIMEOUT = Duration.ofSeconds(60);
     private static final long POLL_PAUSE_NANOS = 100_000_000L;
     private static final String PROJECT_PREFIX = "project.";
     private static final String ONBOARD_PREFIX = "onboard.";
@@ -234,7 +228,10 @@ public final class StateDialogue {
      */
     public StateDialogue(Source source, PrintWriter out, String locale,
                         Function<String, ChoicePrompt> prompts) {
-        this(source, out, locale, prompts, WORKING_TIMEOUT);
+        this(source, Objects.requireNonNull(out, "out"), locale, prompts, null,
+                            source instanceof OnboardingSource onboardingSource
+                                                ? onboardingSource.aspects()
+                                                : List.of(OnboardingAspect.values()));
     }
 
     /**
@@ -250,24 +247,7 @@ public final class StateDialogue {
                             Objects.requireNonNull(prompts, "prompts"),
                             source instanceof OnboardingSource onboardingSource
                                                 ? onboardingSource.aspects()
-                                                : List.of(OnboardingAspect.values()),
-                            WORKING_TIMEOUT);
-    }
-
-    /**
-     * @param source         the runtime to read and act on
-     * @param out            the output of the dialogue
-     * @param locale         the interface locale
-     * @param prompts        creates the strict choice prompt of one state, by its state id
-     * @param workingTimeout ignored; a working state waits without a time limit
-     */
-    public StateDialogue(Source source, PrintWriter out, String locale,
-                        Function<String, ChoicePrompt> prompts, Duration workingTimeout) {
-        this(source, out, locale, prompts,
-                            source instanceof OnboardingSource onboardingSource
-                                                ? onboardingSource.aspects()
-                                                : List.of(OnboardingAspect.values()),
-                            workingTimeout);
+                                                : List.of(OnboardingAspect.values()));
     }
 
     /**
@@ -282,19 +262,12 @@ public final class StateDialogue {
     StateDialogue(Source source, PrintWriter out, String locale,
                         Function<String, ChoicePrompt> prompts,
                         List<OnboardingAspect> aspects) {
-        this(source, out, locale, prompts, aspects, WORKING_TIMEOUT);
-    }
-
-    private StateDialogue(Source source, PrintWriter out, String locale,
-                        Function<String, ChoicePrompt> prompts,
-                        List<OnboardingAspect> aspects, Duration workingTimeout) {
-        this(source, out, locale, prompts, null, aspects, workingTimeout);
+        this(source, out, locale, prompts, null, aspects);
     }
 
     private StateDialogue(Source source, PrintWriter out, String locale,
                         @Nullable Function<String, ChoicePrompt> prompts,
-                        @Nullable PromptFactory localizedPrompts, List<OnboardingAspect> aspects,
-                        Duration workingTimeout) {
+                        @Nullable PromptFactory localizedPrompts, List<OnboardingAspect> aspects) {
         this.source = Objects.requireNonNull(source, "source");
         this.out = Objects.requireNonNull(out, "out");
         this.locale = Objects.requireNonNull(locale, "locale");
@@ -304,10 +277,6 @@ public final class StateDialogue {
             throw new NullPointerException("prompts");
         }
         this.aspects = List.copyOf(Objects.requireNonNull(aspects, "aspects"));
-        Objects.requireNonNull(workingTimeout, "workingTimeout");
-        if (workingTimeout.isNegative() || workingTimeout.isZero()) {
-            throw new IllegalArgumentException("the working timeout must be positive");
-        }
     }
 
     /**
@@ -925,24 +894,22 @@ public final class StateDialogue {
      * @return the value as its own catalogue name where the field names an aspect or a reason
      */
     private String itemValue(String field, String value) {
+        String prefix = null;
         if (ASPECT.equals(field)) {
-            return autoText("onboard.auto.aspect.", value);
+            prefix = "onboard.auto.aspect.";
+        } else if (REASON.equals(field)) {
+            prefix = "onboard.auto.reason.";
+        } else if (PROVIDER.equals(field)) {
+            prefix = "onboard.provider.";
         }
-        if (REASON.equals(field)) {
-            return autoText("onboard.auto.reason.", value);
+        if (prefix == null) {
+            return value;
         }
-        if (PROVIDER.equals(field)) {
-            return autoText("onboard.provider.", value);
-        }
-        return value;
-    }
-
-    private String autoText(String prefix, String token) {
-        var key = prefix + token;
+        var key = prefix + value;
         if (MessageCatalogue.hasKey(locale, key)) {
             return MessageCatalogue.format(locale, key, Map.of());
         }
-        return MessageCatalogue.format(locale, UNKNOWN, Map.of());
+        return isRawToken(value) ? MessageCatalogue.format(locale, UNKNOWN, Map.of()) : value;
     }
 
     private void addStepOverview(List<String> lines) {

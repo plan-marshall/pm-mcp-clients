@@ -25,7 +25,6 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -48,9 +47,6 @@ import org.junit.jupiter.api.io.TempDir;
 @EnableGeneratorController
 @DisplayName("ProjectCommand and ProjectsCommand")
 class ProjectCommandTest {
-
-    /** The short working timeout the tests that wait it out pass instead of the production 60 s. */
-    private static final Duration WORKING_TIMEOUT = Duration.ofMillis(300);
 
     @TempDir
     Path tempDir;
@@ -89,16 +85,12 @@ class ProjectCommandTest {
     }
 
     private int executeWithInput(String input, String... args) throws IOException {
-        return executeWithInput(input, StateDialogue.WORKING_TIMEOUT, args);
-    }
-
-    private int executeWithInput(String input, Duration workingTimeout, String... args) throws IOException {
         var inStream = new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8));
         var outStream = new ByteArrayOutputStream();
         var terminal = new DumbTerminal(inStream, outStream);
         var context = new OperatorContext(fixture.environment(), tempDir, true,
                             ClientEnvironment.capture(fixture.environment()),
-                            new OperatorContext.Seams(() -> terminal, null, null, workingTimeout));
+                            new OperatorContext.Seams(() -> terminal, null, null));
         var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
         out.write(outStream.toString(StandardCharsets.UTF_8));
         return code;
@@ -159,20 +151,12 @@ class ProjectCommandTest {
             }
         });
 
-        var code = executeWithInput("", WORKING_TIMEOUT, "project", "setup", "cui-parent");
+        var code = executeWithInput("", "project", "setup", "cui-parent");
 
         assertAll(
                             () -> assertEquals(0, code, out.toString()),
                             () -> assertTrue(out.toString().contains("cui-parent is ready"), out.toString()),
                             () -> assertTrue(reads.get() >= 2, "the working state was read again"));
-    }
-
-    @Test
-    @DisplayName("the operator context hands the project setup the 60 s working timeout by default")
-    void projectSetupWorkingTimeoutDefault() {
-        var context = new OperatorContext(fixture.environment(), tempDir, true);
-
-        assertEquals(Duration.ofSeconds(60), context.projectSetupWorkingTimeout());
     }
 
     @Test

@@ -515,6 +515,10 @@ class EntryFlowTest {
             assertAll(
                                 () -> assertTrue(text.contains("Set up this machine for plan-marshall")),
                                 () -> assertTrue(text.contains("Nothing was sent.")),
+                                () -> assertEquals(1, countOf(text, "7 steps."),
+                                                    "the intro is printed once: " + text),
+                                () -> assertEquals(1, countOf(text, "1  Language"),
+                                                    "the step list is printed once: " + text),
                                 () -> assertEquals(List.of("setup 0/7"), result.initialBadges())
             );
         }
@@ -1159,6 +1163,16 @@ class EntryFlowTest {
         } catch (IOException _) {
             return List.of();
         }
+    }
+
+    private static int countOf(String text, String needle) {
+        var count = 0;
+        var index = 0;
+        while ((index = text.indexOf(needle, index)) >= 0) {
+            count++;
+            index += needle.length();
+        }
+        return count;
     }
 
     private LineReader createReader(String input) throws IOException {

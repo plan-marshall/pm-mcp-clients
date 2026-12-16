@@ -772,8 +772,8 @@ public final class ChoicePrompt {
 
     /**
      * Asks an onboarding or project state: the primary link as the question {@code
-     * {action}? [Enter]}, the other links by their catalogue letter keys, and {@code ?} for the
-     * one generic help of every state.
+     * {action}? [Enter]}, the other links by their catalogue letter key or their number when they
+     * carry none, and {@code ?} for the one generic help of every state.
      *
      * @param stateTitle   the title of the state, for the generic help
      * @param stateChoices the links the state offers

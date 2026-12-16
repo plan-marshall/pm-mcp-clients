@@ -263,7 +263,7 @@ public final class ProjectCommand implements Callable<Integer> {
                                             .style(style);
                     }
                     return new ChoicePrompt(startPrompt, stateId);
-                }, context.projectSetupWorkingTimeout()).style(style);
+                }).style(style);
                 var finalFrame = dialogue.run();
                 if (pilot && !pilotUsed.get()) {
                     out.println(MessageCatalogue.format(locale, "operator.config.argument_unused",
@@ -467,8 +467,7 @@ public final class ProjectCommand implements Callable<Integer> {
                                 : new ProjectOnboardingSource(context.runtime(true), context.gate(), projectId);
             var startPrompt = new StartPrompt(context, out, locale, false);
             var dialogue = new StateDialogue(source, out, locale,
-                                stateId -> new ChoicePrompt(startPrompt, stateId),
-                                context.projectSetupWorkingTimeout()).style(OperatorStyle.of(context));
+                                stateId -> new ChoicePrompt(startPrompt, stateId)).style(OperatorStyle.of(context));
             try {
                 if (step != null && !step.isBlank()) {
                     var frame = source.choose(step);

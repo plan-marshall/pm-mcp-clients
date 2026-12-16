@@ -310,8 +310,8 @@
             "href": "/api/v1/onboarding/language/set",
             "preselected": true,
             "params": {
-              "interface": "enum[de|en]",
-              "model": "enum[same|de|en]"
+              "language_interface": "enum[de|en]",
+              "language_model": "enum[same|de|en]"
             }
           }
         ]
@@ -1696,6 +1696,12 @@
             "href": "/api/v1/onboarding/roles/consent"
           },
           {
+            "id": "dictation",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/speech-consent"
+          },
+          {
             "id": "accept",
             "rel": "next",
             "method": "POST",
@@ -1709,6 +1715,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/roles/consent",
           "next": "roles.consent"
+        },
+        "dictation": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/speech-consent",
+          "next": "roles.speech-consent"
         },
         "accept": {
           "method": "POST",
@@ -1761,7 +1772,7 @@
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/consent",
-          "next": "roles.validate"
+          "next": "roles.propose"
         }
       }
     },
@@ -1822,7 +1833,7 @@
         "accept": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/propose",
-          "next": "roles.review"
+          "next": "roles.validate"
         }
       }
     },
@@ -3164,7 +3175,7 @@
             "href": "/api/v1/onboarding/store/set",
             "preselected": true,
             "params": {
-              "store": "text"
+              "current": "enum[os|file]"
             }
           }
         ]
@@ -3318,7 +3329,7 @@
             "href": "/api/v1/onboarding/providers/set",
             "preselected": true,
             "params": {
-              "providers": "list<text>"
+              "verify": "enum[true|false]"
             }
           }
         ]

@@ -23,7 +23,6 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringReader;
 import java.io.StringWriter;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -425,8 +424,7 @@ class StateDialogueTest {
         var out = new PrintWriter(writer, true);
         var dialogue = new StateDialogue(source, out, "en",
                             stateId -> new ChoicePrompt(new BufferedReader(new StringReader("")), out, "en",
-                                                stateId),
-                            Duration.ofMillis(1));
+                                                stateId));
 
         var last = dialogue.run();
 
@@ -526,28 +524,6 @@ class StateDialogueTest {
     }
 
     @Test
-    @DisplayName("refuses a working timeout that is zero or negative")
-    void refusesANonPositiveWorkingTimeout() {
-        var source = new FakeSource(completed());
-        var out = new PrintWriter(new StringWriter());
-        Function<String, ChoicePrompt> prompts = stateId -> new ChoicePrompt(
-                            new BufferedReader(new StringReader("")), out, "en", stateId);
-        var negative = Duration.ofMillis(-1);
-
-        assertAll(
-                            () -> assertThrows(IllegalArgumentException.class,
-                                                () -> new StateDialogue(source, out, "en", prompts, Duration.ZERO)),
-                            () -> assertThrows(IllegalArgumentException.class,
-                                                () -> new StateDialogue(source, out, "en", prompts, negative)));
-    }
-
-    @Test
-    @DisplayName("the production working timeout stays 60 s")
-    void theProductionWorkingTimeoutStaysSixtySeconds() {
-        assertEquals(StateDialogue.WORKING_TIMEOUT, Duration.ofSeconds(60));
-    }
-
-    @Test
     @DisplayName("a value field, a toggle and a secret are entered and sent through the link contract")
     void valueToggleAndSecretAreSentThroughTheLinkContract() throws Exception {
         var frame = StateDialogue.fromJson("""
@@ -577,24 +553,40 @@ class StateDialogueTest {
     @Test
     @DisplayName("the letter keys of the design work in an onboarding state and an unknown key lists the keys offered")
     void letterKeysWorkAndUnknownKeyListsOfferedKeys() throws Exception {
+        var keys = new LinkedHashMap<String, String>();
+        keys.put("y", "yes");
+        keys.put("r", "yes_remember");
+        keys.put("n", "no");
+        keys.put("b", "back");
+        keys.put("l", "recheck");
+        keys.put("x", "leave_out");
+        keys.put("o", "choose_another");
+        keys.put("d", "set_default");
+        keys.put("e", "edit");
+        keys.put("s", "ask_steward");
+        keys.put("v", "dictation");
+        keys.put("a", "add");
+        keys.put("k", "continue_without");
+        for (var entry : keys.entrySet()) {
+            var frame = new StateDialogue.Frame("harness.blocked", "operator_wait", 2, 7, null, Map.of(),
+                                List.of(new StateDialogue.Link(entry.getValue(), null, false)));
+            var source = new RecordingSource(frame, completed());
+            dialogue(source, entry.getKey() + "\n", new StringWriter()).run();
+            assertEquals(List.of(entry.getValue()), source.sent, "key " + entry.getKey());
+        }
+
         var blocked = new StateDialogue.Frame("harness.blocked", "operator_wait", 2, 7, null, Map.of(),
                             List.of(new StateDialogue.Link("again", "recheck", false),
                                                 new StateDialogue.Link("leave", "back", false)));
-        var source = new RecordingSource(blocked, completed());
-        var writer = new StringWriter();
-
-        dialogue(source, "l\n", writer).run();
-
         var unknownSource = new RecordingSource(blocked, completed());
         var unknownWriter = new StringWriter();
         dialogue(unknownSource, "x\nl\n", unknownWriter).run();
 
-        assertEquals(List.of("again"), source.sent);
+        assertEquals(List.of("again"), unknownSource.sent);
         var output = unknownWriter.toString();
         assertAll(
-                            () -> assertTrue(output.contains("x is not offered here:"), output),
-                            () -> assertTrue(output.contains("l"), output),
-                            () -> assertTrue(output.contains("b"), output));
+                            () -> assertTrue(output.contains("x is not offered here: l, b, q, ?"), output),
+                            () -> assertTrue(output.contains("l, b, q, ?"), output));
     }
 
     @Test
@@ -634,13 +626,13 @@ class StateDialogueTest {
                             Map.of("kind", "verify_providers"), List.of(
                                 new StateDialogue.Link("no", "alt", false),
                                 new StateDialogue.Link("yes", "next", true)));
-        var networked = new StateDialogue.Frame("harness.probe-consent", "operator_wait", 2, 7, null,
-                            Map.of("kind", "probe_harness_login"), List.of(
+        var networked = new StateDialogue.Frame("harness.probe-consent", "operator_wait", 2, 7, "Networked consent", Map.of("kind", "probe_harness_login"), List.of(
+                                new StateDialogue.Link("no", "alt", false),
+                                new StateDialogue.Link("yes", "next", true)));
+        var local = new StateDialogue.Frame("store.consent", "operator_wait", 5, 7, "Local consent", Map.of("kind", "check_credential_store"), List.of(
                                 new StateDialogue.Link("no", "alt", false),
                                 new StateDialogue.Link("yes", "next", true)));
         var staysOnNo = new StateDialogue.Source() {
-            private int index;
-
             @Override
             public StateDialogue.Frame fetch() {
                 return paid;
@@ -648,13 +640,21 @@ class StateDialogueTest {
 
             @Override
             public StateDialogue.Frame choose(String linkId) {
-                return linkId.equals("no") ? paid : networked;
+                return paid;
             }
         };
         var writer = new StringWriter();
-        var source = new RecordingSource(paid, networked, completed());
-        dialogue(source, "y\ny\n", writer).run();
-        assertEquals(List.of("yes", "yes"), source.sent);
+        var source = new RecordingSource(paid, networked, local, completed());
+        dialogue(source, "y\ny\ny\n", writer).run();
+        var sequential = writer.toString();
+        assertAll(
+                            () -> assertEquals(List.of("yes", "yes", "yes"), source.sent),
+                            () -> assertTrue(sequential.contains("Look for CLI tools and stored tokens?"),
+                                                sequential),
+                            () -> assertTrue(sequential.contains("Networked consent"), sequential),
+                            () -> assertTrue(sequential.contains("Local consent"), sequential),
+                            () -> assertEquals(3, DialogueOutput.count(sequential, "n) Not now"),
+                                                "one prompt per consent: " + sequential));
 
         var noWriter = new StringWriter();
         assertThrows(StartPrompt.StartLeftException.class,
@@ -704,8 +704,7 @@ class StateDialogueTest {
         assertAll(
                             () -> assertTrue(output.contains("Record this choice? [Enter]"), output),
                             () -> assertFalse(output.contains("[1/1]"), output),
-                            () -> assertTrue(output.contains("Keys:"), output),
-                            () -> assertTrue(output.contains("Change the languages again"), output),
+                            () -> assertTrue(output.contains("Change the languages again    Keys:"), output),
                             () -> assertTrue(output.contains("b) Back"), output),
                             () -> assertEquals("Language \u00b7 Change the languages again",
                                                 dialogue(new FakeSource(frame), "", new StringWriter()).stepLine(frame)));
@@ -718,7 +717,7 @@ class StateDialogueTest {
                             {"state":"language.choose","operator":{"state":{"state_id":"language.choose","kind":"operator_wait"},
                               "facts":{"summary":"Choose your languages"},
                               "links":[{"id":"set","rel":"submit","method":"POST","preselected":true,
-                                "params":{"interface":"enum[de|en]","model":"enum[same|en|de]"}}]}}
+                                "params":{"language_interface":"enum[de|en]","language_model":"enum[same|en|de]"}}]}}
                             """, 7, false);
         var harness = new StateDialogue.Frame("harness.choose", "completed", 2, 7, null,
                             Map.of(), List.of(new StateDialogue.Link("choose", "next", true)));

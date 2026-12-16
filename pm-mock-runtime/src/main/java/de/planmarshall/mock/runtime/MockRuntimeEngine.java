@@ -9771,12 +9771,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 reconfigure ? KEY_INTERFACE : KEY_LANGUAGE_INTERFACE);
         var chosenModel = JsonTree.string(body,
                 reconfigure ? KEY_MODEL : KEY_LANGUAGE_MODEL);
-        if (chosenInterface == null) {
-            chosenInterface = JsonTree.string(body, KEY_INTERFACE);
-        }
-        if (chosenModel == null) {
-            chosenModel = JsonTree.string(body, KEY_MODEL);
-        }
         // The language values are part of the settings snapshot: a change moves its revision, so a
         // stale settings write is refused with 409 as any other stale write.
         synchronized (onboardingLock) {
