@@ -21,7 +21,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -49,7 +48,7 @@ class NativeResourceBundleGuardTest {
                         "pm-api", "pm-exec", "pm-relay", "pm-operator", "pm-mock-runtime");
     private static final Pattern BUNDLE_CALL = Pattern.compile("\\.\\s*(resourceBundle|setResourceBundle)\\s*\\(");
     private static final Pattern CLASS_HEADER = Pattern.compile(
-                        "\\b(?:class|record|enum|interface)\\s+([A-Za-z_$][\\w$]*)\\s*([^\\{;]*?)\\{");
+                        "\\b(?:class|record|enum|interface)\\s+([A-Za-z_$][\\w$]*)[^{;]*\\{");
     private static final Pattern EXTENDS = Pattern.compile("\\bextends\\s+([A-Za-z_$][\\w$.]*)");
     private static final Pattern NEW_EXPRESSION = Pattern.compile(
                         "new\\s+([A-Za-z_$][\\w$.]*)(?:<[^>]*>)?\\s*\\(.*", Pattern.DOTALL);
@@ -164,7 +163,7 @@ class NativeResourceBundleGuardTest {
     private static BundleClass resolveVariable(ClassIndex index, Path file, String code, String name) {
         var declaration = Pattern.compile("\\b([A-Za-z_$][\\w$.]*(?:<[^>]*>)?)\\s+" + Pattern.quote(name) + "\\b")
                             .matcher(code);
-        while (declaration.find()) {
+        if (declaration.find()) {
             var type = simpleType(declaration.group(1));
             if ("var".equals(type)) {
                 var initializer = Pattern.compile("\\bvar\\s+" + Pattern.quote(name) + "\\s*=\\s*([^;]+);")
@@ -192,7 +191,6 @@ class NativeResourceBundleGuardTest {
             if (info != null) {
                 return new BundleClass(type, index.isListResourceBundle(info, new LinkedHashSet<>()));
             }
-            return null;
         }
         return null;
     }
@@ -440,7 +438,7 @@ class NativeResourceBundleGuardTest {
                 var matcher = CLASS_HEADER.matcher(code);
                 while (matcher.find()) {
                     var name = matcher.group(1);
-                    var header = matcher.group(2);
+                    var header = matcher.group();
                     var extendsMatcher = EXTENDS.matcher(header);
                     var superClass = extendsMatcher.find() ? simpleType(extendsMatcher.group(1)) : null;
                     var info = new ClassInfo(name, superClass, file);
