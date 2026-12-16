@@ -62,9 +62,12 @@ class NativeResourceBundleGuardTest {
     private static final Pattern METHOD_HEADER = Pattern.compile(
                         "\\b([A-Za-z_$][\\w$]*)\\s*\\(([^()]*)\\)\\s*\\{");
     private static final Pattern MESSAGE_CATALOGUE_FACTORY = Pattern.compile(
-                        "([A-Za-z_$][\\w$.]*)\\s*\\.\\s*resourceBundle\\s*\\(");
+                        "^\\s*MessageCatalogue\\s*\\.\\s*resourceBundle\\s*\\(");
     private static final Set<String> CONTROL_KEYWORDS = Set.of(
                         "if", "for", "while", "switch", "catch", "try", "synchronized", "return");
+    private static final Set<String> NON_TYPE_KEYWORDS = Set.of(
+                        "return", "throw", "new", "case", "else", "do", "yield", "assert", "instanceof",
+                        "extends", "implements", "permits", "throws", "break", "continue", "package", "import");
 
     @Test
     @DisplayName("every ResourceBundle passed to picocli is safe in the native image or registered")
@@ -166,15 +169,16 @@ class NativeResourceBundleGuardTest {
             }
             return;
         }
-        if (bundleClass.listResourceBundle() && !isRegistered(registered, bundleClass.name())) {
+        if (bundleClass.listResourceBundle() && !isRegistered(registered, bundleClass.fullName())) {
             violations.add(location + " passes unregistered ListResourceBundle subclass "
-                                + bundleClass.name() + " to picocli");
+                                + bundleClass.fullName() + " to picocli");
         }
     }
 
     private static Forwarding forwardingMethods(List<Path> files) throws IOException {
         var parameters = new HashMap<String, List<Integer>>();
         var declarations = new HashMap<Path, Set<Integer>>();
+        var methods = new ArrayList<MethodBody>();
         for (var file : files) {
             var code = stripCommentsAndLiterals(Files.readString(file, StandardCharsets.UTF_8));
             var declared = new LinkedHashSet<Integer>();
@@ -191,23 +195,71 @@ class NativeResourceBundleGuardTest {
                 if (close < 0 || brace < 0 || bodyClose < 0) {
                     continue;
                 }
-                var methodParameters = splitArguments(code.substring(open + 1, close));
-                var body = code.substring(brace + 1, bodyClose);
-                for (var i = 0; i < methodParameters.size(); i++) {
-                    var parameterName = parameterName(methodParameters.get(i));
-                    if (parameterName == null) {
-                        continue;
-                    }
-                    var usedPattern = Pattern.compile("\\.\\s*(?:setResourceBundle|resourceBundle)\\s*\\(\\s*"
-                                        + Pattern.quote(parameterName) + "\\s*\\)");
-                    if (usedPattern.matcher(body).find()) {
-                        parameters.computeIfAbsent(matcher.group(1), key -> new ArrayList<>()).add(i);
-                    }
-                }
+                var methodParameters = splitArguments(code.substring(open + 1, close)).stream()
+                                    .map(NativeResourceBundleGuardTest::parameterName)
+                                    .toList();
+                methods.add(new MethodBody(matcher.group(1), methodParameters,
+                                    code.substring(brace + 1, bodyClose)));
             }
             declarations.put(file, declared);
         }
+        seedDirectForwarding(methods, parameters);
+        var changed = true;
+        while (changed) {
+            changed = false;
+            for (var method : methods) {
+                var known = parameters.computeIfAbsent(method.name(), key -> new ArrayList<>());
+                for (var i = 0; i < method.parameters().size(); i++) {
+                    var parameterName = method.parameters().get(i);
+                    if (parameterName == null || known.contains(i)) {
+                        continue;
+                    }
+                    if (forwardsParameter(method.body(), parameterName, parameters)) {
+                        known.add(i);
+                        changed = true;
+                    }
+                }
+            }
+        }
         return new Forwarding(parameters, declarations);
+    }
+
+    private static void seedDirectForwarding(List<MethodBody> methods, Map<String, List<Integer>> parameters) {
+        for (var method : methods) {
+            var known = parameters.computeIfAbsent(method.name(), key -> new ArrayList<>());
+            for (var i = 0; i < method.parameters().size(); i++) {
+                var parameterName = method.parameters().get(i);
+                if (parameterName == null) {
+                    continue;
+                }
+                var usedPattern = Pattern.compile("\\.\\s*(?:setResourceBundle|resourceBundle)\\s*\\(\\s*"
+                                    + Pattern.quote(parameterName) + "\\s*\\)");
+                if (usedPattern.matcher(method.body()).find()) {
+                    known.add(i);
+                }
+            }
+        }
+    }
+
+    private static boolean forwardsParameter(String body, String parameterName,
+                        Map<String, List<Integer>> parameters) {
+        for (var entry : parameters.entrySet()) {
+            var callMatcher = Pattern.compile("\\b" + Pattern.quote(entry.getKey()) + "\\s*\\(").matcher(body);
+            while (callMatcher.find()) {
+                var open = body.indexOf('(', callMatcher.start());
+                var close = matchingClose(body, open);
+                if (close < 0) {
+                    continue;
+                }
+                var arguments = splitArguments(body.substring(open + 1, close));
+                for (var index : entry.getValue()) {
+                    if (index < arguments.size() && parameterName.equals(arguments.get(index).trim())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private static String parameterName(String parameter) {
@@ -271,8 +323,12 @@ class NativeResourceBundleGuardTest {
             return resolveVariable(root, index, file, code, expression);
         }
         var factory = MESSAGE_CATALOGUE_FACTORY.matcher(expression);
-        if (factory.find() && "MessageCatalogue".equals(simpleType(factory.group(1)))) {
-            return new BundleClass("MessageCatalogue.resourceBundle", factoryIssue(root, index) != null);
+        if (factory.find()) {
+            var open = expression.indexOf('(', factory.start());
+            if (matchingClose(expression, open) == expression.length() - 1) {
+                return new BundleClass("MessageCatalogue.resourceBundle", "MessageCatalogue.resourceBundle",
+                                    factoryIssue(root, index) != null);
+            }
         }
         return null;
     }
@@ -284,16 +340,16 @@ class NativeResourceBundleGuardTest {
         }
         var type = simpleType(matcher.group(1));
         if ("ListResourceBundle".equals(type)) {
-            return new BundleClass(type, true);
+            return new BundleClass(type, "java.util.ListResourceBundle", true);
         }
         if ("ResourceBundle".equals(type) || "PropertyResourceBundle".equals(type)) {
-            return new BundleClass(type, false);
+            return new BundleClass(type, "java.util." + type, false);
         }
         var info = index.resolve(file, type);
         if (info == null) {
-            return new BundleClass(type, true);
+            return new BundleClass(type, type, true);
         }
-        return new BundleClass(type, index.isListResourceBundle(info, new LinkedHashSet<>()));
+        return new BundleClass(type, info.fullName(), index.isListResourceBundle(info, new LinkedHashSet<>()));
     }
 
     private static BundleClass resolveVariable(Path root, ClassIndex index, Path file, String code,
@@ -304,37 +360,44 @@ class NativeResourceBundleGuardTest {
             return null;
         }
         var type = simpleType(declaration.group(1));
-        var assignment = Pattern.compile("(?<![=!<>])\\b" + Pattern.quote(name) + "\\s*=\\s*([^;]+);")
+        if (NON_TYPE_KEYWORDS.contains(type) || "var".equals(type)) {
+            var varAssignment = Pattern.compile("(?<![=!<>])\\b" + Pattern.quote(name) + "\\s*=(?!=)\\s*([^;]+);")
+                                .matcher(code);
+            if (!varAssignment.find()) {
+                return null;
+            }
+            return resolveBundleClass(root, index, file, code, varAssignment.group(1).trim());
+        }
+        var assignment = Pattern.compile("(?<![=!<>])\\b" + Pattern.quote(name) + "\\s*=(?!=)\\s*([^;]+);")
                             .matcher(code);
         BundleClass assigned = null;
+        var unresolved = false;
         var sawAssignment = false;
         while (assignment.find()) {
             sawAssignment = true;
             var resolved = resolveBundleClass(root, index, file, code, assignment.group(1).trim());
-            if (resolved != null && resolved.listResourceBundle()) {
+            if (resolved == null) {
+                unresolved = true;
+            } else if (resolved.listResourceBundle()) {
                 return resolved;
-            }
-            if (assigned == null) {
+            } else if (assigned == null) {
                 assigned = resolved;
             }
         }
         if (sawAssignment) {
-            return assigned;
+            return unresolved ? null : assigned;
         }
         if ("ListResourceBundle".equals(type)) {
-            return new BundleClass(type, true);
+            return new BundleClass(type, "java.util.ListResourceBundle", true);
         }
         if ("ResourceBundle".equals(type) || "PropertyResourceBundle".equals(type)) {
-            return new BundleClass(type, false);
-        }
-        if ("var".equals(type)) {
-            return null;
+            return new BundleClass(type, "java.util." + type, false);
         }
         var info = index.resolve(file, type);
         if (info == null) {
-            return new BundleClass(type, true);
+            return new BundleClass(type, type, true);
         }
-        return new BundleClass(type, index.isListResourceBundle(info, new LinkedHashSet<>()));
+        return new BundleClass(type, info.fullName(), index.isListResourceBundle(info, new LinkedHashSet<>()));
     }
 
     private static String factoryIssue(Path root, ClassIndex index) throws IOException {
@@ -432,10 +495,8 @@ class NativeResourceBundleGuardTest {
         }
     }
 
-    private static boolean isRegistered(Set<String> registered, String name) {
-        return registered.stream().anyMatch(entry -> entry.equals(name)
-                            || entry.endsWith("." + name)
-                            || entry.endsWith("$" + name));
+    private static boolean isRegistered(Set<String> registered, String fullName) {
+        return registered.contains(fullName);
     }
 
     private static String receiver(String code, int dotIndex) {
@@ -582,10 +643,16 @@ class NativeResourceBundleGuardTest {
         return new String(out);
     }
 
-    private record BundleClass(String name, boolean listResourceBundle) {
+    private record BundleClass(String name, String fullName, boolean listResourceBundle) {
     }
 
-    private record ClassInfo(String name, String superClass, Path file) {
+    private record ClassInfo(String name, String fullName, String superClass, Path file) {
+    }
+
+    private record MethodBody(String name, List<String> parameters, String body) {
+    }
+
+    private record Header(String name, String fullName, String superClass, Path file, int start, int bodyEnd) {
     }
 
     private record Forwarding(Map<String, List<Integer>> parameters, Map<Path, Set<Integer>> declarationOpens) {
@@ -594,27 +661,52 @@ class NativeResourceBundleGuardTest {
     private static final class ClassIndex {
         private final Path root;
         private final Map<Path, Map<String, ClassInfo>> byFile = new HashMap<>();
-        private final Map<String, Map<String, ClassInfo>> byModule = new HashMap<>();
+        private final Map<String, List<ClassInfo>> byModule = new HashMap<>();
 
         ClassIndex(Path root, List<Path> files) throws IOException {
             this.root = root;
             for (var file : files) {
                 var code = stripCommentsAndLiterals(Files.readString(file, StandardCharsets.UTF_8));
-                var declarations = new HashMap<String, ClassInfo>();
-                var module = moduleName(file);
-                var moduleDeclarations = byModule.computeIfAbsent(module, key -> new HashMap<>());
+                var packageName = packageName(code);
+                var headers = new ArrayList<Header>();
                 var matcher = CLASS_HEADER.matcher(code);
                 while (matcher.find()) {
                     var name = matcher.group(1);
                     var header = matcher.group();
                     var extendsMatcher = EXTENDS.matcher(header);
                     var superClass = extendsMatcher.find() ? simpleType(extendsMatcher.group(1)) : null;
-                    var info = new ClassInfo(name, superClass, file);
-                    declarations.putIfAbsent(name, info);
-                    moduleDeclarations.putIfAbsent(name, info);
+                    var bodyEnd = matchingBrace(code, matcher.end() - 1);
+                    var parent = enclosingHeader(headers, matcher.start());
+                    var fullName = parent != null ? parent.fullName() + "$" + name
+                                        : (packageName.isEmpty() ? name : packageName + "." + name);
+                    headers.add(new Header(name, fullName, superClass, file, matcher.start(), bodyEnd));
+                }
+                var declarations = new HashMap<String, ClassInfo>();
+                var moduleDeclarations = byModule.computeIfAbsent(moduleName(file), key -> new ArrayList<>());
+                for (var header : headers) {
+                    var info = new ClassInfo(header.name(), header.fullName(), header.superClass(), file);
+                    declarations.putIfAbsent(header.name(), info);
+                    moduleDeclarations.add(info);
                 }
                 byFile.put(file, declarations);
             }
+        }
+
+        private static String packageName(String code) {
+            var matcher = Pattern.compile("\\bpackage\\s+([A-Za-z_$][\\w$.]*)\\s*;").matcher(code);
+            return matcher.find() ? matcher.group(1) : "";
+        }
+
+        private static Header enclosingHeader(List<Header> headers, int start) {
+            Header enclosing = null;
+            for (var header : headers) {
+                if (header.start() < start && header.bodyEnd() > start) {
+                    if (enclosing == null || header.start() > enclosing.start()) {
+                        enclosing = header;
+                    }
+                }
+            }
+            return enclosing;
         }
 
         private String moduleName(Path file) {
@@ -626,21 +718,23 @@ class NativeResourceBundleGuardTest {
             if (local != null && local.containsKey(simpleName)) {
                 return local.get(simpleName);
             }
-            var sameModule = byModule.getOrDefault(moduleName(file), Map.of()).get(simpleName);
-            if (sameModule != null) {
-                return sameModule;
-            }
+            var matches = new ArrayList<ClassInfo>();
             for (var moduleDeclarations : byModule.values()) {
-                var info = moduleDeclarations.get(simpleName);
-                if (info != null) {
-                    return info;
+                for (var info : moduleDeclarations) {
+                    if (info.name().equals(simpleName)) {
+                        matches.add(info);
+                    }
                 }
             }
-            return null;
+            if (matches.size() == 1) {
+                return matches.getFirst();
+            }
+            var distinct = matches.stream().map(ClassInfo::fullName).distinct().toList();
+            return distinct.size() == 1 ? matches.getFirst() : null;
         }
 
         boolean isListResourceBundle(ClassInfo info, Set<String> visited) {
-            if (!visited.add(info.name())) {
+            if (!visited.add(info.fullName())) {
                 return false;
             }
             if (info.superClass() == null) {
