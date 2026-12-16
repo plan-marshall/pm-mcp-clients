@@ -140,7 +140,7 @@ class RowLayoutTest {
         assertAll(
                             () -> assertTrue(TuiLayout.displayWidth(drawn) <= 50, drawn),
                             () -> assertTrue(drawn.contains(lead + separator), drawn),
-                            () -> assertEquals(Style.Role.ATTENTION, roleOf(segments, lead)),
+                            () -> assertTrue(segments.contains(TuiSegment.styled(lead, Style.Role.ATTENTION)), drawn),
                             () -> assertTrue(drawn.contains("\u2026"), drawn),
                             () -> assertFalse(drawn.contains(tail), drawn));
     }

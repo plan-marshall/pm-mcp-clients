@@ -210,8 +210,21 @@ describe('epicPlans and planBelongsToEpic', () => {
 
     const collected = epicPlans(ep, [topDup], [ep]);
 
-    expect(collected.map((p) => p.plan_id)).toEqual(['p-nested', 'p-shared']);
+    expect(collected.map((p) => p.plan_id)).toEqual(['p-shared', 'p-nested']);
     expect(collected.find((p) => p.plan_id === 'p-shared')?.tasks_done).toBe(3);
+  });
+
+  it('preserves top-level served order when nested rows carry another order', () => {
+    const topA = plan('p-a', 'running', { epic_id: 'epc-1' });
+    const topB = plan('p-b', 'pausing', { epic_id: 'epc-1' });
+    const nestedB = plan('p-b', 'running');
+    const nestedC = plan('p-c', 'running');
+    const ep = epic('epc-1', 'Client work', [nestedB, nestedC]);
+
+    const collected = epicPlans(ep, [topA, topB], [ep]);
+
+    expect(collected.map((p) => p.plan_id)).toEqual(['p-a', 'p-b', 'p-c']);
+    expect(runningPlanCount(collected)).toBe(2);
   });
 
   it('does not match title-only plans when two epics share the title', () => {

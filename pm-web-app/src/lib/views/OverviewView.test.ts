@@ -1681,4 +1681,53 @@ describe('OverviewView component', () => {
     expect(within(menu).queryByTestId('action-settings')).toBeNull();
     expect(within(menu).queryByText(/Epic settings/i)).toBeNull();
   });
+
+  it('does not resurrect a stale nested duplicate when searching flat-overridden plans', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      ...mockDetailClients,
+      plans: [
+        {
+          plan_id: 'pln-shared',
+          title: 'Task',
+          current_phase: 'execute',
+          phase_state: 'paused',
+          epic_id: 'epc-main',
+        },
+      ],
+      epics: [
+        {
+          epic_id: 'epc-main',
+          title: 'Running work',
+          running_plans_count: 1,
+          staged_plans_count: 0,
+          plans: [
+            {
+              plan_id: 'pln-shared',
+              title: 'Task',
+              current_phase: 'execute',
+              phase_state: 'running',
+            },
+          ],
+        },
+      ],
+    });
+    runtimeStore.update((s) => ({ ...s, lensGroup: 'epic' }));
+
+    render(OverviewView);
+    const epicCard = await screen.findByTestId('epic-card');
+    expect(epicCard.querySelector('[data-testid^="epic-counts-"]')?.textContent?.trim()).toBe(
+      '0 running · 0 staged',
+    );
+
+    const searchInput = screen.getByTestId('filter-input');
+    await fireEvent.input(searchInput, { target: { value: 'running' } });
+
+    await waitFor(() => {
+      const updatedCard = screen.getByTestId('epic-card');
+      expect(updatedCard.querySelector('[data-testid^="epic-counts-"]')?.textContent?.trim()).toBe(
+        '0 running · 0 staged',
+      );
+      expect(within(updatedCard).queryByText('Task')).toBeNull();
+    });
+  });
 });

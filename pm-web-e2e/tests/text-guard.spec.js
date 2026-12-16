@@ -261,12 +261,15 @@ state landing.open</textarea>
     expect(violations).toEqual([]);
   });
 
-  test('passes plural suffixes like plan(s) done while failing a) b) c)', async ({ page }) => {
+  test('passes plural suffixes like plan(s) done and indented list markers while failing a) b) c)', async ({
+    page,
+  }) => {
     await page.setContent(`<!doctype html>
 <html lang="en">
   <head><title>Start</title></head>
   <body>
     <p>plan(s) done</p>
+    <p>  a) first</p>
   </body>
 </html>`);
 

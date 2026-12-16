@@ -1063,8 +1063,10 @@
 
   function getEpicPlans(
     e: ActiveEpicSummary,
-    plans: ActivePlanSummary[] = filteredPlans,
+    plans: ActivePlanSummary[] = detail?.plans ?? [],
   ): ActivePlanSummary[] {
+    // Resolve duplicate rows before filtering so a query cannot drop a flat row and resurrect a
+    // stale nested duplicate of the same plan id.
     const merged = resolveEpicPlans(e, plans, detail?.epics ?? []);
     const tokens = tokenize(runningQuery);
     if (tokens.length === 0) return merged;
@@ -1073,7 +1075,7 @@
 
   function getEpicRunningCount(
     e: ActiveEpicSummary,
-    plans: ActivePlanSummary[] = filteredPlans,
+    plans: ActivePlanSummary[] = detail?.plans ?? [],
   ): number {
     // The head count is derived from the drawn rows through the one rule all three epic rows share
     // (`runningPlanCount`, per `doc/design/shared/plan-overview.adoc`: only `running` counts as
@@ -1595,7 +1597,7 @@
                                 data-testid="epic-counts-{epicIdOf(epic)}"
                               >
                                 {$t('overview.epic.plans', {
-                                  running: getEpicRunningCount(epic, filteredPlans),
+                                  running: getEpicRunningCount(epic),
                                   staged: getEpicStagedCount(epic),
                                 })}
                               </span>
@@ -1614,9 +1616,9 @@
                         </div>
 
                         <!-- Nested Plans -->
-                        {#if getEpicPlans(epic, filteredPlans).length > 0}
+                        {#if getEpicPlans(epic).length > 0}
                           <div class="nested-plans">
-                            {#each getEpicPlans(epic, filteredPlans) as childPlan (planKeyOf(childPlan))}
+                            {#each getEpicPlans(epic) as childPlan (planKeyOf(childPlan))}
                               {@render planRow(childPlan, true)}
                             {/each}
                           </div>

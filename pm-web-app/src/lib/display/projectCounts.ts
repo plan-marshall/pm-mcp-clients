@@ -74,11 +74,13 @@ export function epicPlans(
   allEpics: ReadonlyArray<ActiveEpicSummary> | null | undefined,
 ): ActivePlanSummary[] {
   const byId = new Map<string, ActivePlanSummary>();
-  for (const plan of epic.plans ?? []) {
-    byId.set(plan.plan_id, plan);
-  }
   for (const plan of topLevelPlans ?? []) {
     if (planBelongsToEpic(plan, epic, allEpics)) {
+      byId.set(plan.plan_id, plan);
+    }
+  }
+  for (const plan of epic.plans ?? []) {
+    if (!byId.has(plan.plan_id)) {
       byId.set(plan.plan_id, plan);
     }
   }

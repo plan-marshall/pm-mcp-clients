@@ -21,8 +21,9 @@
  * a word repeated immediately (`ended ended`), a phrase or sentence of two to eight words repeated
  * immediately inside one text, and a terminal key hint that a web page shows instead of the action's
  * words (`r) entfernen`). A lone single-letter list enumerator (`a)`, `b)`, `c)`) stays silent only
- * at the start of a text when it is not followed immediately by another key hint (`a) b) c)`), and
- * plural suffixes such as `plan(s)` stay silent because `(` is not a hint separator. The rule
+ * at the start of a text (allowing leading whitespace) when it is not followed immediately by
+ * another key hint (`a) b) c)`), and plural suffixes such as `plan(s)` stay silent because `(` is
+ * not a hint separator. The rule
  * also does not see CC-F-05's other shape: a title repeated as the body beneath it is two elements,
  * and each of them reads clean on its own, which a per-text rule cannot report.
  *
@@ -59,13 +60,13 @@ const FIXED_RULES = Object.freeze([
   {
     // A repeated word, a repeated phrase (two to eight words, with the punctuation a sentence
     // carries), or a terminal key hint: a single letter before `)` (exempting only a lone `a)`/`b)`/`c)`
-    // list enumerator at start of text when not followed by another key hint, and excluding `(` so
-    // plural forms like `plan(s)` never trigger).
+    // list enumerator at start of text after optional whitespace when not followed by another key
+    // hint, and excluding `(` so plural forms like `plan(s)` never trigger).
     // Every shape needs a letter/number boundary on both ends, so `the plan` inside `the planner`
     // is no repeat; the comparison ignores case, so `The the plan` is one.
     rule: 'repeated-text',
     source:
-      "(?<![\\p{L}\\p{N}])(?<word>[\\p{L}]{2,})\\s+\\k<word>(?![\\p{L}\\p{N}])|(?<![\\p{L}\\p{N}])(?<phrase>[\\p{L}\\p{N}][\\p{L}\\p{N}]*(?:[ .,;:'’!?-]+[\\p{L}\\p{N}][\\p{L}\\p{N}]*){1,7})[.!?]?\\s+\\k<phrase>(?![\\p{L}\\p{N}])|(?<hint>(?<=^)(?:[d-zD-Z]|[a-cA-C](?=\\)\\s+[a-zA-Z]\\)(?:\\s|$)))|(?<=[\\s·|])[a-zA-Z])\\)(?=\\s|$)",
+      "(?<![\\p{L}\\p{N}])(?<word>[\\p{L}]{2,})\\s+\\k<word>(?![\\p{L}\\p{N}])|(?<![\\p{L}\\p{N}])(?<phrase>[\\p{L}\\p{N}][\\p{L}\\p{N}]*(?:[ .,;:'’!?-]+[\\p{L}\\p{N}][\\p{L}\\p{N}]*){1,7})[.!?]?\\s+\\k<phrase>(?![\\p{L}\\p{N}])|(?<hint>(?<=^\\s*)(?:[d-zD-Z]|[a-cA-C](?=\\)\\s+[a-zA-Z]\\)(?:\\s|$)))|(?<=\\S\\s+|[·|])[a-cA-C]|(?<=[\\s·|])[d-zD-Z])\\)(?=\\s|$)",
     flags: 'giu',
     skipInChip: false,
   },
