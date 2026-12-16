@@ -45,12 +45,12 @@ class NativeResourceBundleGuardTest {
     private static final Pattern BUNDLE_CALL = Pattern.compile(
                         "\\.\\s*(resourceBundle|setResourceBundle)\\s*\\(");
     private static final Pattern CLASS_HEADER = Pattern.compile(
-                        "\\b(?:class|record|enum|interface)\\s+([A-Za-z_$][\\w$]*)[^{;]*\\{");
+                        "\\b(?:class|record|enum|interface)\\s++([A-Za-z_$][\\w$]*)[^{;]*+\\{");
     private static final Pattern EXTENDS = Pattern.compile("\\bextends\\s+([A-Za-z_$][\\w$.]*)");
     private static final Pattern NEW_TYPE = Pattern.compile(
-                        "^\\s*new\\s+([A-Za-z_$][\\w$.]*)\\s*(?:<[^>]*>)?\\s*\\(");
+                        "^\\s*new\\s++([A-Za-z_$][\\w$.]*)\\s*+(?:<[^>]*+>)?\\s*+\\(");
     private static final Pattern METHOD_HEADER = Pattern.compile(
-                        "\\b([A-Za-z_$][\\w$]*)\\s*\\(([^()]*)\\)\\s*(?:throws\\s+[^{;]+)?\\{");
+                        "\\b([A-Za-z_$][\\w$]*)\\s*+\\(([^()]*)\\)\\s*+(?:throws\\s++[^{;]++)?\\{");
     private static final Pattern MESSAGE_CATALOGUE_FACTORY = Pattern.compile(
                         "^\\s*MessageCatalogue\\s*\\.\\s*resourceBundle\\s*\\(");
     private static final Set<String> CONTROL_KEYWORDS = Set.of(
@@ -501,7 +501,8 @@ class NativeResourceBundleGuardTest {
                 return "its implementation returns " + type + " which needs registration";
             }
         }
-        var localAssignment = Pattern.compile("(?:ResourceBundle|ListResourceBundle|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*([^;]+);")
+        var localAssignment = Pattern.compile(
+                            "(?:ResourceBundle|ListResourceBundle|var)\\s++([A-Za-z_$][\\w$]*)\\s*+=\\s*+([^;]++);")
                             .matcher(body);
         var assigned = new LinkedHashSet<String>();
         while (localAssignment.find()) {
@@ -806,10 +807,9 @@ class NativeResourceBundleGuardTest {
         private static Header enclosingHeader(List<Header> headers, int start) {
             Header enclosing = null;
             for (var header : headers) {
-                if (header.start() < start && header.bodyEnd() > start) {
-                    if (enclosing == null || header.start() > enclosing.start()) {
-                        enclosing = header;
-                    }
+                if (header.start() < start && header.bodyEnd() > start
+                                    && (enclosing == null || header.start() > enclosing.start())) {
+                    enclosing = header;
                 }
             }
             return enclosing;
