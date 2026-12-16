@@ -66,7 +66,9 @@ import picocli.CommandLine;
 /**
  * {@code pm-operator} as a real process (the native image when built, else the packaged JAR) against
  * the fake runtime: the start-up time to the first request (PM-TECH-3), the detached on-demand start
- * of {@code runtime start} (gate 8), and a status without a runtime that writes nothing.
+ * of {@code runtime start} (gate 8), and a status without a runtime that writes nothing. With
+ * {@code -Dpm.it.native.required=true} a missing native image fails the test instead of falling back
+ * to the JVM.
  */
 @DisplayName("pm-operator as a process")
 @EnableGeneratorController
