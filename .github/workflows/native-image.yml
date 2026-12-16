@@ -42,4 +42,9 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Verify with the native images
-        run: ./mvnw verify -Pnative,integration-tests -Dpm.it.native.required=true
+        env:
+          MAVEN_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          export GITHUB_TOKEN="$MAVEN_GITHUB_TOKEN"
+          unset MAVEN_GITHUB_TOKEN
+          ./mvnw verify -Pnative,integration-tests -Dpm.it.native.required=true
