@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.transcript;
 
+import static org.junit.jupiter.api.Assertions.fail;
+
 import io.nayuki.qrcodegen.QrCode;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -38,7 +40,8 @@ import picocli.CommandLine;
  * The transcript dialogues against the native binary (PM-TEST-7). The binary is driven through a
  * pseudo terminal, because it has no test seam and checks for a real interactive terminal. The
  * test runs only when {@code target/pm-operator} was built with {@code -Pnative}; on the JVM the
- * in-process transcript tests cover the same transcripts.
+ * in-process transcript tests cover the same transcripts. With
+ * {@code -Dpm.it.native.required=true} a missing native image fails the test instead of skipping.
  */
 @DisplayName("pm-operator native transcript dialogues")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -54,7 +57,7 @@ class NativeTranscriptIT {
     @Test
     @DisplayName("status matches the recorded transcript on the native binary")
     void statusMatchesRecordedTranscript() throws Exception {
-        Assumptions.assumeTrue(binary.nativeImage(), "target/pm-operator is not built; run -Pnative package first");
+        requireNativeImage();
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
                                  .scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build())) {
             MockMachine.recordLiveRuntime(runtime);
@@ -70,7 +73,7 @@ class NativeTranscriptIT {
     @Test
     @DisplayName("plan fix-relay matches the recorded transcript on the native binary")
     void planViewMatchesRecordedTranscript() throws Exception {
-        Assumptions.assumeTrue(binary.nativeImage(), "target/pm-operator is not built; run -Pnative package first");
+        requireNativeImage();
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
                                  .scenario(StandardScenarios.PLAN_VIEW).timing(MockTiming.ORDERED).build())) {
             MockMachine.recordLiveRuntime(runtime);
@@ -86,7 +89,7 @@ class NativeTranscriptIT {
     @Test
     @DisplayName("web pair matches the recorded transcript on the native binary")
     void webPairMatchesRecordedTranscript() throws Exception {
-        Assumptions.assumeTrue(binary.nativeImage(), "target/pm-operator is not built; run -Pnative package first");
+        requireNativeImage();
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
                                  .scenario(StandardScenarios.WEB_PAIRING).timing(MockTiming.ORDERED).build())) {
             MockMachine.recordLiveRuntime(runtime);
@@ -102,7 +105,7 @@ class NativeTranscriptIT {
     @Test
     @DisplayName("epic relay-hardening matches the recorded transcript on the native binary")
     void controlEpicMatchesRecordedTranscript() throws Exception {
-        Assumptions.assumeTrue(binary.nativeImage(), "target/pm-operator is not built; run -Pnative package first");
+        requireNativeImage();
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
                                  .scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build())) {
             MockMachine.recordLiveRuntime(runtime);
@@ -118,7 +121,7 @@ class NativeTranscriptIT {
     @Test
     @DisplayName("plan add --no-input matches the recorded transcript on the native binary")
     void startPlanMatchesRecordedTranscript() throws Exception {
-        Assumptions.assumeTrue(binary.nativeImage(), "target/pm-operator is not built; run -Pnative package first");
+        requireNativeImage();
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
                                  .scenario(StandardScenarios.START_SOURCES).timing(MockTiming.ORDERED).build())) {
             MockMachine.recordLiveRuntime(runtime);
@@ -130,6 +133,13 @@ class NativeTranscriptIT {
             TranscriptAssert.assertMatches("start-plan-no-input", rendered,
                                 new TranscriptNormalizer().replacing(runtime.base(), "<machine-root>"));
         }
+    }
+
+    private void requireNativeImage() {
+        if (Boolean.getBoolean("pm.it.native.required") && !binary.nativeImage()) {
+            fail("target/pm-operator is not built; -Dpm.it.native.required=true requires the native binary");
+        }
+        Assumptions.assumeTrue(binary.nativeImage(), "target/pm-operator is not built; run -Pnative package first");
     }
 
     private static Map<String, String> environment(MockRuntime runtime) {

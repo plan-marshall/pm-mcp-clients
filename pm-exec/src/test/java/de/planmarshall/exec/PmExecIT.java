@@ -12,6 +12,7 @@ package de.planmarshall.exec;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
@@ -43,7 +44,9 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 /**
  * Gate 3 (Linux) and the process-group contract (all platforms): {@code pm-exec} started as a child
  * process, the native binary {@code target/pm-exec} when it was built ({@code -Pnative}), otherwise
- * the JVM. Writes {@code target/verification-results/gate3-pm-exec-<os>-<native|jvm>.json}.
+ * the JVM. With {@code -Dpm.it.native.required=true} a missing native binary fails the test instead
+ * of falling back to the JVM. Writes
+ * {@code target/verification-results/gate3-pm-exec-<os>-<native|jvm>.json}.
  */
 @DisplayName("pm-exec as a child process")
 @EnableGeneratorController
@@ -98,6 +101,10 @@ class PmExecIT {
 
     static List<String> launcher() {
         var nativeBinary = Path.of(System.getProperty("pm.exec.native", "target/pm-exec"));
+        if (!Files.isExecutable(nativeBinary) && Boolean.getBoolean("pm.it.native.required")) {
+            fail("native binary " + nativeBinary.toAbsolutePath()
+                                + " is missing; -Dpm.it.native.required=true requires it");
+        }
         if (Files.isExecutable(nativeBinary)) {
             return List.of(nativeBinary.toAbsolutePath().toString());
         }
