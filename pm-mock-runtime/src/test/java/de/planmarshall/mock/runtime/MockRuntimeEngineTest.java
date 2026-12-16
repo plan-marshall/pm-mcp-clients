@@ -1360,12 +1360,10 @@ class MockRuntimeEngineTest {
                   }
                 }
                 """;
-        var localRegistry = new de.planmarshall.mock.scenario.ScenarioRegistry();
+        var localRegistry = new ScenarioRegistry();
         var badScenario = ScenarioLoader.load(scenarioJson, "bad-designer-goto");
         localRegistry.register(badScenario);
         try (var live = new MockRuntimeEngine(localRegistry, badScenario, runtimeToken, deviceSecret)) {
-            var auth = Map.of("Authorization", "Bearer " + runtimeToken);
-
             for (var badState : List.of("bad_machine_blocks", "bad_machine_units",
                     "bad_project_units", "bad_project_blocks")) {
                 var failure = assertThrows(IllegalStateException.class, () -> live.goToState(badState));
