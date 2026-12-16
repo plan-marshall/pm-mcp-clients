@@ -142,6 +142,32 @@ describe('WorkListColumn component', () => {
     expect(row.querySelector('.status-label--running')).not.toBeNull();
   });
 
+  it('reads an epic as running from top-level rows when epic.plans is empty', async () => {
+    const detail: ProjectDetailResponse = {
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      plans: [planRow('fix-relay', 'Fix Relay Transport', 'relay-hardening')],
+      epics: [
+        {
+          epic_id: 'relay-hardening',
+          title: 'Relay Hardening',
+          running_plans_count: 0,
+          staged_plans_count: 1,
+          plans: [],
+        },
+      ],
+      alongside_landings: [],
+    };
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(detail);
+
+    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
+
+    await waitFor(() => expect(screen.getByTestId('work-item-relay-hardening')).toBeInTheDocument());
+
+    const row = screen.getByTestId('work-item-relay-hardening');
+    expect(row.querySelector('.status-label--running')).not.toBeNull();
+  });
+
   /** Gives a rendered row the box a browser would report, so a scroll can be measured in jsdom. */
   function giveRowBox(element: HTMLElement, top: number): void {
     Object.defineProperty(element, 'offsetTop', { configurable: true, value: top });

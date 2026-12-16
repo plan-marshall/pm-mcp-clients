@@ -1,12 +1,13 @@
-import type { ActivePlanSummary, ProjectSummary } from '../api/client';
+import type { ActiveEpicSummary, ActivePlanSummary, ProjectSummary } from '../api/client';
 import type { Translate } from './index';
 
 /**
- * The plan states that are no running work: the operator paused the plan, it is cut and not
- * started, or it has ended. Every other state runs — `pausing` still runs its current task,
- * `waiting_for_you` and `held` are running work that waits.
+ * The only plan `phase_state` that counts as running in an epic's head
+ * (`doc/design/shared/plan-overview.adoc`, A Plan, an Epic — "An epic's head count"; operator
+ * decision 2026-12-14). Every other state, including `pausing`, `waiting_for_you`, `held`, and
+ * unknown values, never counts as running.
  */
-const NOT_RUNNING_STATES = new Set(['paused', 'staged', 'ended']);
+const RUNNING_PHASE_STATE = 'running';
 
 /**
  * How many plans of an epic count as running work.
@@ -20,11 +21,68 @@ const NOT_RUNNING_STATES = new Set(['paused', 'staged', 'ended']);
  * form `N running · M staged`, while the breakdown of the other states lives on the epic page
  * only (`EpicView.svelte`, `countsText`, e.g. `1 shipped · 1 running · 1 paused · 1 staged`).
  *
- * @param plans the epic's plans, as its `plans` member carries them
+ * @param plans the epic's plans, from the unified row source {@link epicPlans}
  * @returns the number of its plans that count as running
  */
 export function runningPlanCount(plans: ReadonlyArray<ActivePlanSummary> | null | undefined): number {
-  return (plans ?? []).filter((plan) => !NOT_RUNNING_STATES.has(plan.phase_state)).length;
+  return (plans ?? []).filter((plan) => plan.phase_state === RUNNING_PHASE_STATE).length;
+}
+
+/**
+ * Whether a top-level plan row belongs to an epic, either by being listed in `epic.plans`, by
+ * naming `epic_id`, or by naming an `epic_title` that uniquely identifies `epic` in `allEpics`.
+ *
+ * @param plan the plan row
+ * @param epic the candidate epic
+ * @param allEpics every epic of the project detail, to guard title-only matching against duplicates
+ * @returns `true` when `plan` belongs to `epic`
+ */
+export function planBelongsToEpic(
+  plan: ActivePlanSummary,
+  epic: ActiveEpicSummary,
+  allEpics: ReadonlyArray<ActiveEpicSummary> | null | undefined,
+): boolean {
+  if ((epic.plans ?? []).some((nested) => nested.plan_id === plan.plan_id)) {
+    return true;
+  }
+  if (plan.epic_id) {
+    return plan.epic_id === epic.epic_id;
+  }
+  if (!epic.title || plan.epic_title !== epic.title) {
+    return false;
+  }
+  // A plan that names only a title belongs to that epic only when the title identifies
+  // one epic; two epics of the same title would otherwise both show and count the row.
+  return (allEpics ?? []).filter((other) => other.title === epic.title).length === 1;
+}
+
+/**
+ * The one row source of an epic across the overview, project explorer, and work list column,
+ * uniting the nested `epic.plans` and the project's top-level `plans` matched to `epic`.
+ *
+ * Keyed by `plan_id`, letting the top-level row override a nested entry of the same id so fuller
+ * summary fields are kept while rows present on only one side are never dropped.
+ *
+ * @param epic the epic whose plans are collected
+ * @param topLevelPlans the project detail's top-level `plans`
+ * @param allEpics every epic of that detail, for unique-title matching
+ * @returns the deduplicated plan rows belonging to `epic`
+ */
+export function epicPlans(
+  epic: ActiveEpicSummary,
+  topLevelPlans: ReadonlyArray<ActivePlanSummary> | null | undefined,
+  allEpics: ReadonlyArray<ActiveEpicSummary> | null | undefined,
+): ActivePlanSummary[] {
+  const byId = new Map<string, ActivePlanSummary>();
+  for (const plan of epic.plans ?? []) {
+    byId.set(plan.plan_id, plan);
+  }
+  for (const plan of topLevelPlans ?? []) {
+    if (planBelongsToEpic(plan, epic, allEpics)) {
+      byId.set(plan.plan_id, plan);
+    }
+  }
+  return [...byId.values()];
 }
 
 /**

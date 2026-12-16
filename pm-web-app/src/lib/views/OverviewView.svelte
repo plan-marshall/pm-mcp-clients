@@ -19,7 +19,12 @@
   import { actsFor, handledActIds, type ActSpec } from '../actions/byState';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
   import { displayError, displayState, displayUnit, hasUnitName } from '../display';
-  import { projectCountsText, runningPlanCount } from '../display/projectCounts';
+  import {
+    epicPlans as resolveEpicPlans,
+    planBelongsToEpic,
+    projectCountsText,
+    runningPlanCount,
+  } from '../display/projectCounts';
   import { formatDuration, formatTime } from '../display/format';
   import {
     apiClient,
@@ -156,7 +161,7 @@
    * @returns every visible value
    */
   function epicFilterFields(epic: ActiveEpicSummary): Array<string | null | undefined> {
-    const epicPlans = getEpicPlans(epic, detail?.plans ?? []);
+    const childPlans = resolveEpicPlans(epic, detail?.plans ?? [], detail?.epics ?? []);
     return [
       epic.epic_id,
       epic.title,
@@ -165,7 +170,7 @@
       epic.needs_operator_kind,
       // A child plan's phase, state and off-track belong to its epic's haystack too, so a query that
       // matches the plan keeps its epic and never files the plan under "without epic" (L3-4).
-      ...epicPlans.flatMap((plan) => [
+      ...childPlans.flatMap((plan) => [
         plan.title,
         plan.plan_id,
         getPlanPhase(plan),
@@ -1060,16 +1065,10 @@
     e: ActiveEpicSummary,
     plans: ActivePlanSummary[] = filteredPlans,
   ): ActivePlanSummary[] {
-    return plans.filter(
-      (p) =>
-        p.epic_id === e.epic_id ||
-        (!p.epic_id &&
-          Boolean(e.title) &&
-          p.epic_title === e.title &&
-          // A plan that names only a title belongs to that epic only when the title identifies
-          // one epic; two epics of the same title would otherwise both show and count the row.
-          (detail?.epics ?? []).filter((other) => other.title === e.title).length === 1),
-    );
+    const merged = resolveEpicPlans(e, plans, detail?.epics ?? []);
+    const tokens = tokenize(runningQuery);
+    if (tokens.length === 0) return merged;
+    return merged.filter((p) => matchesHaystack(tokens, buildHaystack(planFilterFields(p))));
   }
 
   function getEpicRunningCount(
@@ -1626,11 +1625,11 @@
                     {/each}
 
                     <!-- Without Epic Section -->
-                    {#if filteredPlans.some((p) => !filteredEpics.some((e) => getEpicPlans(e, [p]).length > 0))}
+                    {#if filteredPlans.some((p) => !filteredEpics.some((e) => planBelongsToEpic(p, e, detail?.epics ?? [])))}
                       <div class="without-epic-section">
                         <h4 class="section-subtitle">{$t('overview.group.without_epic')}</h4>
                         <div class="plan-cards">
-                          {#each filteredPlans.filter((p) => !filteredEpics.some((e) => getEpicPlans(e, [p]).length > 0)) as plan (planKeyOf(plan))}
+                          {#each filteredPlans.filter((p) => !filteredEpics.some((e) => planBelongsToEpic(p, e, detail?.epics ?? []))) as plan (planKeyOf(plan))}
                             {@render planRow(plan, false)}
                           {/each}
                         </div>

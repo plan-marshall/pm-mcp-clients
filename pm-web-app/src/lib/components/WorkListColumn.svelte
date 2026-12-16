@@ -8,7 +8,7 @@
   import Skeleton from './Skeleton.svelte';
   import ErrorState from './ErrorState.svelte';
   import { displayState } from '../display';
-  import { runningPlanCount } from '../display/projectCounts';
+  import { epicPlans, runningPlanCount } from '../display/projectCounts';
   import {
     apiClient,
     type ProjectDetailResponse,
@@ -145,7 +145,9 @@
   function epicTone(
     epic: ActiveEpicSummary,
   ): 'neutral' | 'running' | 'attention' | 'danger' | 'success' {
-    return runningPlanCount(epic.plans) > 0 ? 'running' : 'neutral';
+    return runningPlanCount(epicPlans(epic, detail?.plans, detail?.epics)) > 0
+      ? 'running'
+      : 'neutral';
   }
 
   function toPlanItem(p: ActivePlanSummary): WorkRowItem {
@@ -163,9 +165,10 @@
   }
 
   function toEpicItem(e: ActiveEpicSummary): WorkRowItem {
-    // The epic's state and tone are the rows' own count (`runningPlanCount`), never the server's
-    // `running_plans_count`: an epic whose rows run is running, whatever the field says.
-    const isRunning = runningPlanCount(e.plans) > 0;
+    // The epic's state and tone are the rows' own count (`runningPlanCount` over `epicPlans`),
+    // never the server's `running_plans_count`: an epic whose rows run is running, whatever the
+    // field says.
+    const isRunning = runningPlanCount(epicPlans(e, detail?.plans, detail?.epics)) > 0;
     return {
       id: e.epic_id,
       kind: 'epic',
@@ -183,17 +186,13 @@
     const epics = detail.epics ?? [];
 
     if (parentEpicId) {
-      // The runtime's two views of one epic disagree in its own answer: the nested `plans` may
-      // omit a plan whose flat row still names the epic (the mock serves it so). The column takes
-      // both, keyed by plan id, so a sibling is never lost to the shape of the answer.
-      const siblings = new Map<string, ActivePlanSummary>();
+      // The runtime's two views of one epic may disagree in its own answer: the nested `plans` may
+      // omit a plan whose flat row still names the epic. `epicPlans` unites both, keyed by plan id.
       const parent = epics.find((epic) => epic.epic_id === parentEpicId);
-      for (const plan of parent?.plans ?? []) siblings.set(plan.plan_id, plan);
-      for (const plan of plans) {
-        if (plan.epic_id !== parentEpicId || siblings.has(plan.plan_id)) continue;
-        siblings.set(plan.plan_id, plan);
-      }
-      return [...siblings.values()].map(toPlanItem);
+      const siblings = parent
+        ? epicPlans(parent, plans, epics)
+        : plans.filter((plan) => plan.epic_id === parentEpicId);
+      return siblings.map(toPlanItem);
     }
 
     // The project's epics, and the plans that belong to none — a plan whose epic is not served

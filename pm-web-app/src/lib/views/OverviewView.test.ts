@@ -585,7 +585,7 @@ describe('OverviewView component', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('epic-card')).toBeInTheDocument();
-      expect(screen.getByText(/2 running/)).toBeInTheDocument();
+      expect(screen.getByText(/1 running/)).toBeInTheDocument();
       expect(screen.getByText('without epic')).toBeInTheDocument();
     });
 
@@ -652,7 +652,7 @@ describe('OverviewView component', () => {
     const epicRows = epicCard.querySelectorAll('[data-testid="plan-card"]');
     expect(epicRows).toHaveLength(2);
     expect(epicCard.querySelector('[data-testid^="epic-counts-"]')?.textContent?.trim()).toBe(
-      `${epicRows.length} running · 3 staged`,
+      '1 running · 3 staged',
     );
   });
 
@@ -1627,6 +1627,45 @@ describe('OverviewView component', () => {
   it('wraps project header actions at desktop/tablet widths including 768px', () => {
     const stylesheet = stylesheetOf(path.resolve(__dirname, 'OverviewView.svelte'));
     expect(ruleOf(stylesheet, '.project-header__actions')).toMatch(/flex-wrap:\s*wrap\s*;/);
+  });
+
+  it('counts and displays nested epic.plans rows even when detail.plans omits them', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      ...mockDetailClients,
+      plans: [],
+      epics: [
+        {
+          epic_id: 'epc-client-work',
+          title: 'client work',
+          running_plans_count: 9,
+          staged_plans_count: 2,
+          plans: [
+            {
+              plan_id: 'pln-nested-only',
+              title: 'Nested only running',
+              current_phase: 'execute',
+              phase_state: 'running',
+            },
+            {
+              plan_id: 'pln-nested-pausing',
+              title: 'Nested only pausing',
+              current_phase: 'execute',
+              phase_state: 'pausing',
+            },
+          ],
+        },
+      ],
+    });
+    runtimeStore.update((s) => ({ ...s, lensGroup: 'epic' }));
+
+    render(OverviewView);
+
+    const epicCard = await screen.findByTestId('epic-card');
+    expect(epicCard.querySelector('[data-testid^="epic-counts-"]')?.textContent?.trim()).toBe(
+      '1 running · 2 staged',
+    );
+    expect(within(epicCard).getByText('Nested only running')).toBeInTheDocument();
+    expect(within(epicCard).getByText('Nested only pausing')).toBeInTheDocument();
   });
 
   it('does not offer Epic settings… in the epic row menu without an epic resource', async () => {
