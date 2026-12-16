@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import { advisory } from '../utils/advisoryTitle';
   import { t } from '../i18n';
+  import { uniqueId } from '../utils/uniqueId';
 
   /**
    * An id, branch or version (VD-P-05, components-tags.adoc: chip) in `--text-xs` monospace on
@@ -17,6 +18,10 @@
   export let prefix = '';
   /** The id of an adjacent element that describes the chip (its connection mode). */
   export let describedBy: string | undefined = undefined;
+
+  /** The id of the hidden prefix, so it reaches the accessible description beside `describedBy`. */
+  const prefixId = uniqueId('chip-prefix');
+  $: descriptionIds = [describedBy, prefix ? prefixId : undefined].filter(Boolean).join(' ');
 
   /** How long the confirmation stays beside the value. */
   const COPIED_MS = 2000;
@@ -87,12 +92,12 @@
     type="button"
     class="chip"
     aria-label={$t('common.chip.copy', { value })}
-    aria-describedby={describedBy}
+    aria-describedby={descriptionIds || undefined}
     data-advisory={$t('web.common.copy.title')}
     use:advisory
     on:click={copy}
   >
-    {#if prefix}<span class="sr-only">{prefix}</span>{/if}
+    {#if prefix}<span class="sr-only" id={prefixId}>{prefix}</span>{/if}
     <span class="chip__value">{value}</span>
     <span class="chip__state" aria-live="polite">{copied ? $t('web.common.copied') : ''}</span>
   </button>

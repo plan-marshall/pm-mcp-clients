@@ -228,12 +228,11 @@ describe('TopBar component (PLAN-144 D2)', () => {
     expect(hiddenLabel).not.toBeNull();
     expect(hiddenLabel).toHaveTextContent('Machine:');
 
-    const describedBy = chip.getAttribute('aria-describedby');
-    expect(describedBy).toBeTruthy();
-    const description = document.getElementById(describedBy ?? '');
+    const description = screen.getByTestId('header-machine-connection');
     expect(description).not.toBeNull();
     expect(description).toHaveAttribute('data-connection-mode');
     expect(description?.textContent?.trim().length).toBeGreaterThan(0);
+    expect(chip.getAttribute('aria-describedby')?.split(' ')).toContain(description.id);
     expect(chip.getAttribute('title') ?? '').not.toContain(description?.textContent?.trim() ?? '');
 
     await fireEvent.click(chip);
@@ -283,7 +282,7 @@ describe('TopBar component (PLAN-144 D2)', () => {
     const description = screen.getByTestId('header-machine-connection');
     expect(description).toHaveClass('sr-only');
     const chip = screen.getByRole('button', { name: 'Copy test-machine' });
-    expect(chip.getAttribute('aria-describedby')).toBe(description.id);
+    expect(chip.getAttribute('aria-describedby')?.split(' ')).toContain(description.id);
   });
 
   it('pins the German label of the machine chip', () => {

@@ -79,7 +79,9 @@
 
   // The trail names the open report by its title or subject.
   $effect(() => {
-    const title = activeReport ? activeReport.title || subjectLabelOf(activeReport) : null;
+    const title = activeReport
+      ? activeReport.title || activeReport.subject || subjectLabelOf(activeReport)
+      : null;
     if ($runtimeStore.currentReportTitle !== title) {
       runtimeStore.update((s) => ({ ...s, currentReportTitle: title }));
     }

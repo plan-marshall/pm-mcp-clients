@@ -109,7 +109,9 @@
     const seen = new Set<string>();
     const unique: FindMatch[] = [];
     for (const match of $searchIndexStore.matches) {
-      const key = `${match.kind}:${match.id}`;
+      // A running and an ended plan with one id select different outcomes; keep both, dedupe only
+      // the same lifecycle entry (`matchKey` carries the ended marker).
+      const key = matchKey(match);
       if (seen.has(key)) continue;
       seen.add(key);
       unique.push(match);

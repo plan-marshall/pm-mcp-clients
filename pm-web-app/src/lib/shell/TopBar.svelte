@@ -59,7 +59,9 @@
         projectId: $runtimeStore.selectedProjectId || $runtimeStore.lensProject,
         projectDisplayName:
           $runtimeStore.currentRoute === 'project' ? $runtimeStore.currentProjectTitle : undefined,
+        decisionId: $runtimeStore.selectedDecisionId,
         decisionTitle: $runtimeStore.currentDecisionTitle,
+        reportId: $runtimeStore.selectedReportId,
         reportTitle: $runtimeStore.currentReportTitle,
         onboardingProjectName: $runtimeStore.currentOnboardingProjectName,
         titleState: {
@@ -215,8 +217,9 @@
 
   .app-header__actions {
     display: flex;
-    flex: 0 0 auto;
+    flex: 0 1 auto;
     flex-wrap: wrap;
+    min-inline-size: 0;
     align-items: center;
     justify-content: flex-end;
     margin-inline-start: auto;
@@ -225,6 +228,7 @@
 
   .app-header__machine {
     display: inline-flex;
+    flex: 0 1 auto;
     align-items: center;
     min-inline-size: 0;
   }

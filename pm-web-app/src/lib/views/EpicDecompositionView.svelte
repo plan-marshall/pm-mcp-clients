@@ -15,6 +15,7 @@
     type DecompositionCommitResult,
     type DecompositionInstructRequest,
     type EpicDecomposition,
+    type EpicResource,
     type StagedPlanRecord,
   } from '../api/client';
   import { runtimeStore, navigateTo, openAddress } from '../stores/runtime';
@@ -103,6 +104,7 @@
     instruction = '';
     projectId = '';
     projectResolvedFor = '';
+    runtimeStore.update((s) => ({ ...s, currentEpicResource: null }));
   }
 
   onDestroy(() => {
@@ -111,7 +113,7 @@
     loadGeneration += 1;
     // The tab named this epic while it stood: leaving the page drops that name, as the epic's own
     // page does, so the next route keeps its own loading text rather than a stale title.
-    runtimeStore.update((s) => ({ ...s, currentEpicTitle: null }));
+    runtimeStore.update((s) => ({ ...s, currentEpicTitle: null, currentEpicResource: null }));
     if (unsubscribeEvents) {
       unsubscribeEvents();
       unsubscribeEvents = null;
@@ -144,6 +146,11 @@
         if (generation !== loadGeneration) return;
         projectId = resource.project_id;
         projectResolvedFor = targetId;
+        const epicResource: EpicResource = resource;
+        runtimeStore.update((s) => ({
+          ...s,
+          currentEpicResource: epicResource.epic_id === targetId ? epicResource : null,
+        }));
       }
       // The tab names the epic as the epic's own page does, once per epic. A superseded or failed
       // read leaves this unset, so the next load retries it without repeating the project read.
