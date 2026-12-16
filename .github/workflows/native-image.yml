@@ -16,6 +16,7 @@ on:
       - 'pm-api/**'
       - 'pm-mock-runtime/**'
       - '.mvn/**'
+      - 'mvnw'
       - 'pom.xml'
       - '.github/workflows/native-image.yml'
   # Required when the repo uses a GitHub merge queue: without it the queued checks never report
