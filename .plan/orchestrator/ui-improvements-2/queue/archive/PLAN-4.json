@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-4",
+  "slug": "remove-live-indicator",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "remove-live-indicator",
+  "pr": "#867",
+  "landing": "landings/PLAN-4.md",
+  "seq": 4
+}
