@@ -20,12 +20,12 @@ test.describe('Web Client Entry & Connection (UC-ENT-1)', () => {
 
     const badge = page.getByTestId('header-machine');
     await expect(badge).toBeVisible();
-    await expect(badge).toHaveAttribute('data-connection-mode', 'loopback');
-    await expect(badge).toHaveAttribute(
-      'title',
-      /This browser is on the machine or reaches it through an SSH forward/,
+    const description = page.getByTestId('header-machine-connection');
+    await expect(description).toHaveAttribute('data-connection-mode', 'loopback');
+    await expect(description).toContainText(
+      'This browser is on the machine or reaches it through an SSH forward',
     );
-    await expect(badge).toHaveAttribute('title', /paired device/);
+    await expect(description).toContainText(/paired device/);
   });
 
   test('opens the network access modal from settings and shows the fingerprint', async ({
