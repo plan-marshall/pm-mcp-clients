@@ -103,7 +103,7 @@ class PmExecIT {
         var nativeBinary = Path.of(System.getProperty("pm.exec.native", "target/pm-exec"));
         if (!Files.isExecutable(nativeBinary) && Boolean.getBoolean("pm.it.native.required")) {
             fail("native binary " + nativeBinary.toAbsolutePath()
-                                + " is missing; -Dpm.it.native.required=true requires it");
+                    + " is missing; -Dpm.it.native.required=true requires it");
         }
         if (Files.isExecutable(nativeBinary)) {
             return List.of(nativeBinary.toAbsolutePath().toString());

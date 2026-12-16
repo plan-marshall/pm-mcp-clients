@@ -99,6 +99,7 @@ Order: as the runtime serves it, projects that need the operator first, then by 
 |===
 
 * *A paused plan* is no item of what needs the operator: the operator paused it, and its state says so (`paused`); it carries the marker only for what else waits in it, a decision for example.
+* *An epic's head count* counts only plans in state `running` as running (`pausing`, `paused`, `waiting for you`, `held`, `staged`, `ended`, and any unknown state never count), so the head keeps the form `N running · M staged` and the breakdown of the other states lives on the epic page only (link:epic-view.adoc[Epic View]).
 * *The holds* are exactly `stalled`, `overdue`, `condition`, `integrity_hold`, `held`, and `landing_failed`; each opens its acts (link:work-actions.adoc#holds[What Holds a Plan]). The other kinds are answered where they are asked.
 * Order within a project: as the runtime serves it, those that need the operator first, then the newest started; the plans below an epic in the same order. Activity moves no row, and a client does not sort again. The time beside a row says how recently it was active.
 * Times are shown as durations, rounded to what matters (`25 min`, `2 h 10 min`, `3 d`), and computed at each redraw; nothing counts in place by the second.

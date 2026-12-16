@@ -191,7 +191,7 @@ public final class ProjectWorkLevel {
         var kindText = OverviewFormatting.EPIC_GLYPH + " " + MessageCatalogue.format(locale, "common.kind.epic", Map.of());
         var title = OverviewFormatting.clean(epic.title());
         var progress = MessageCatalogue.format(locale, "overview.epic.plans",
-                            Map.of(RUNNING, epic.runningPlansCount(), "staged", epic.stagedPlansCount()));
+                            Map.of(RUNNING, OverviewFormatting.runningPlanCount(epic), "staged", epic.stagedPlansCount()));
 
         var detailsParts = new ArrayList<String>();
         if (epic.runningSince() != null) {

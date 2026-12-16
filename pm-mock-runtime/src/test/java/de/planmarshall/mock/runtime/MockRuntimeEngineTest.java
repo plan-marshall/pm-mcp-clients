@@ -1262,6 +1262,129 @@ class MockRuntimeEngineTest {
     }
 
     @Test
+    @DisplayName("goToState rejects malformed designer overrides without clearing state or registry")
+    void goToStateRejectsMalformedDesignerOverridesIntact() throws Exception {
+        var scenarioJson = """
+                {
+                  "format_version": 1,
+                  "name": "bad-designer-goto",
+                  "description": "Designer override failure containment",
+                  "start": "designer.ready",
+                  "pairing_code": "K7P2-M4Q9",
+                  "routes": {
+                    "GET /api/v1/workflows": {
+                      "representation": [
+                        { "name": "landing.pull-request" }
+                      ]
+                    },
+                    "GET /api/v1/workflows/catalogue": {
+                      "representation": {
+                        "version": "0.9.0",
+                        "blocks": [
+                          { "kind": "keyword", "name": "state" }
+                        ]
+                      }
+                    }
+                  },
+                  "states": {
+                    "designer.ready": {
+                      "representation": {
+                        "scope": { "kind": "machine" },
+                        "state": { "state_id": "designer.ready" },
+                        "facts": {
+                          "runtime": {
+                            "designer": {
+                              "projects": ["pm-mcp-clients"]
+                            }
+                          }
+                        },
+                        "links": []
+                      }
+                    },
+                    "bad_machine_blocks": {
+                      "representation": {
+                        "scope": { "kind": "machine" },
+                        "state": { "state_id": "bad_machine_blocks" },
+                        "facts": {
+                          "runtime": {
+                            "designer": {
+                              "machine_blocks": [{}]
+                            }
+                          }
+                        },
+                        "links": []
+                      }
+                    },
+                    "bad_machine_units": {
+                      "representation": {
+                        "scope": { "kind": "machine" },
+                        "state": { "state_id": "bad_machine_units" },
+                        "facts": {
+                          "runtime": {
+                            "designer": {
+                              "machine_units": [{}]
+                            }
+                          }
+                        },
+                        "links": []
+                      }
+                    },
+                    "bad_project_units": {
+                      "representation": {
+                        "scope": { "kind": "machine" },
+                        "state": { "state_id": "bad_project_units" },
+                        "facts": {
+                          "runtime": {
+                            "designer": {
+                              "project_units": { "pm-mcp-clients": [{}] }
+                            }
+                          }
+                        },
+                        "links": []
+                      }
+                    },
+                    "bad_project_blocks": {
+                      "representation": {
+                        "scope": { "kind": "machine" },
+                        "state": { "state_id": "bad_project_blocks" },
+                        "facts": {
+                          "runtime": {
+                            "designer": {
+                              "project_blocks": { "pm-mcp-clients": [{}] }
+                            }
+                          }
+                        },
+                        "links": []
+                      }
+                    }
+                  }
+                }
+                """;
+        var localRegistry = new ScenarioRegistry();
+        var badScenario = ScenarioLoader.load(scenarioJson, "bad-designer-goto");
+        localRegistry.register(badScenario);
+        try (var live = new MockRuntimeEngine(localRegistry, badScenario, runtimeToken, deviceSecret)) {
+            for (var badState : List.of("bad_machine_blocks", "bad_machine_units",
+                    "bad_project_units", "bad_project_blocks")) {
+                var failure = assertThrows(IllegalStateException.class, () -> live.goToState(badState));
+                assertTrue(failure.getMessage().contains("Malformed designer"), failure.getMessage());
+
+                var gotoRes = send(live, "POST", "/mock/goto/" + badState, Map.of(), new byte[0], false);
+                assertEquals(500, gotoRes.status());
+                assertEquals("state_fixture_invalid", gotoRes.json().get("error"));
+
+                assertEquals("designer.ready", live.currentStateId());
+                var unitsRes = send(live, "GET", "/api/v1/workflows", auth, new byte[0], false);
+                assertEquals(200, unitsRes.status());
+                assertTrue(unitsRes.body().contains("landing.pull-request"), unitsRes.body());
+                var catalogueRes = send(live, "GET", "/api/v1/workflows/catalogue", auth, new byte[0], false);
+                assertEquals(200, catalogueRes.status());
+                assertTrue(catalogueRes.body().contains("\"name\":\"state\""), catalogueRes.body());
+            }
+        }
+    }
+
+    @Test
     @DisplayName("a repeated cleanup delete returns the adjusted freed_bytes")
     void repeatedCleanupDeleteReturnsAdjustedFreedBytes() throws Exception {
         engine.switchScenario(StandardScenarios.REPORTS_AND_SYSTEM);

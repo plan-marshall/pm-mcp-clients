@@ -33,6 +33,7 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.api.control.ReviewResource;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.system.CleanupKind;
 import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.http.MockHttpRequest;
@@ -201,16 +202,41 @@ class FixtureConsistencyTest {
         }
 
         @Test
-        @DisplayName("the fully-onboarded fixture draws one running and one paused plan and counts one")
+        @DisplayName("the fully-onboarded fixture agrees on running and paused counts across epic resource, epic list, and project detail")
         void fullyOnboardedListAgreesWithItsRows() throws Exception {
             try (var engine = engine(StandardScenarios.FULLY_ONBOARDED)) {
                 var epic = epic(engine);
                 var listed = JsonTree.integer(epicListItem(engine, epic.epicId()), "running_plans_count");
+                var detail = ProjectDetailResponse.fromJson(body(engine, "/api/v1/projects/pm-mcp-clients"));
+                var detailEpic = detail.epics().stream()
+                        .filter(entry -> epic.epicId().equals(entry.epicId()))
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("project detail omits " + epic.epicId()));
+                var detailRunning = detail.plans().stream()
+                        .filter(plan -> epic.epicId().equals(plan.epicId()) && "running".equals(plan.phaseState()))
+                        .count();
+                var detailPaused = detail.plans().stream()
+                        .filter(plan -> epic.epicId().equals(plan.epicId()) && "paused".equals(plan.phaseState()))
+                        .count();
+                var nestedRunning = detailEpic.plans().stream()
+                        .filter(plan -> "running".equals(plan.phaseState()))
+                        .count();
+
                 assertEquals(1, rowsWithStatus(epic, "running"),
-                        "the fixture must draw one running plan");
+                        "the epic resource must draw one running plan");
+                assertEquals(2, rowsWithStatus(epic, "paused"),
+                        "the epic resource must draw two paused plans");
+                assertEquals(1L, detailRunning,
+                        "the project detail top-level rows must draw one running plan for the epic");
+                assertEquals(1L, detailPaused,
+                        "the project detail top-level rows must draw one paused plan for the epic");
+                assertEquals(1L, nestedRunning,
+                        "the project detail nested epic.plans must draw one running plan");
                 assertEquals(rowsWithStatus(epic, "running"), epic.running(),
                         "the epic resource's own running count");
-                assertEquals(epic.running(), listed, "running_plans_count");
+                assertEquals(epic.running(), listed, "/api/v1/epics running_plans_count");
+                assertEquals(epic.running(), detailEpic.runningPlansCount(),
+                        "/api/v1/projects/pm-mcp-clients epic running_plans_count");
             }
         }
     }

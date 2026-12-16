@@ -73,7 +73,7 @@ class NativeOperatorHealthIT {
         Assumptions.assumeTrue(binary.nativeImage(),
                             "target/pm-operator is not built; run -Pnative package first");
         runtime = MockRuntime.start(MockRuntimeConfig.builder()
-                                .scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build());
+                            .scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build());
         MockMachine.recordLiveRuntime(runtime);
     }
 

@@ -10,7 +10,6 @@
 package de.planmarshall.mock.runtime;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -102,34 +101,85 @@ final class DesignerRegistry {
      * {@code GET /api/v1/projects/<id>/workflows} with its catalogue for every enrolled project.
      * The states contribute only what a route cannot: the enrolled project list and the runtime
      * version of a case, read from {@code facts.runtime.designer} of the scenario's base state
-     * ({@code designer.ready}) merged over the state the scenario starts in.
+     * ({@code designer.ready}) merged over the active state.
      *
      * @param scenario the active scenario
      */
     synchronized void init(@Nullable Scenario scenario) {
-        clear();
+        init(scenario, scenario != null ? scenario.start() : null);
+    }
+
+    /**
+     * Resets and seeds this registry from the scenario's standard routes and the named state.
+     *
+     * @param scenario the active scenario
+     * @param stateId  the state whose overrides apply over the base state, or {@code null} to use
+     *                 the scenario's start state
+     */
+    synchronized void init(@Nullable Scenario scenario, @Nullable String stateId) {
         if (scenario == null) {
+            clear();
             return;
         }
-        var override = designerOverrideOf(scenario);
+        var seed = buildSeed(scenario, stateId);
+        clear();
+        runtimeVersion = seed.runtimeVersion();
+        machineUnits.addAll(seed.machineUnits());
+        machineBlocks.addAll(seed.machineBlocks());
+        projectUnits.putAll(seed.projectUnits());
+        projectBlocks.putAll(seed.projectBlocks());
+        enrolledProjects.addAll(seed.enrolledProjects());
+        revisions.putAll(seed.revisions());
+    }
+
+    /**
+     * Parses and validates the scenario's designer routes and state overrides without mutating the
+     * active registry state, so a malformed override rejects before any live store changes.
+     *
+     * @param scenario the active scenario
+     * @param stateId  the target state id, or {@code null} for the scenario start state
+     */
+    static void validateSeed(Scenario scenario, @Nullable String stateId) {
+        buildSeed(scenario, stateId);
+    }
+
+    private static SeedData buildSeed(Scenario scenario, @Nullable String stateId) {
+        var override = designerOverrideOf(scenario, stateId != null ? stateId : scenario.start());
         var machineCatalogue = routeRepresentation(scenario, "GET", PATH_WORKFLOWS + SEGMENT_CATALOGUE);
-        runtimeVersion = string(override, KEY_RUNTIME_VERSION, versionOf(machineCatalogue));
-        machineUnits.addAll(parseUnits(unitsOf(routeRepresentation(scenario, "GET", PATH_WORKFLOWS))));
-        machineBlocks.addAll(parseBlocks(blocksOf(machineCatalogue)));
+        var version = string(override, KEY_RUNTIME_VERSION, versionOf(machineCatalogue));
+        var nextMachineUnits = new ArrayList<>(
+                parseUnits(unitsOf(routeRepresentation(scenario, "GET", PATH_WORKFLOWS))));
+        var nextMachineBlocks = new ArrayList<>(parseBlocks(blocksOf(machineCatalogue)));
         var projects = projectIdsOf(scenario);
+        var nextProjectUnits = new LinkedHashMap<String, List<WorkflowUnit>>();
+        var nextProjectBlocks = new LinkedHashMap<String, List<BuildingBlock>>();
         for (var project : projects) {
-            projectUnits.put(project, parseUnits(unitsOf(routeRepresentation(scenario, "GET",
+            nextProjectUnits.put(project, parseUnits(unitsOf(routeRepresentation(scenario, "GET",
                     projectPath(project)))));
-            projectBlocks.put(project, parseBlocks(blocksOf(routeRepresentation(scenario, "GET",
+            nextProjectBlocks.put(project, parseBlocks(blocksOf(routeRepresentation(scenario, "GET",
                     projectPath(project) + SEGMENT_CATALOGUE))));
         }
-        applyUnitsOverride(override, KEY_MACHINE_UNITS, machineUnits);
-        applyBlocksOverride(override, KEY_MACHINE_BLOCKS, machineBlocks);
-        applyProjectUnitsOverride(override, KEY_PROJECT_UNITS, projectUnits);
-        applyProjectBlocksOverride(override, KEY_PROJECT_BLOCKS, projectBlocks);
-        addProjects(override.get(KEY_PROJECTS), projects);
-        revisions.put(MACHINE, 1);
-        projectUnits.keySet().forEach(project -> revisions.put(project, 1));
+        applyUnitsOverride(override, KEY_MACHINE_UNITS, nextMachineUnits);
+        applyBlocksOverride(override, KEY_MACHINE_BLOCKS, nextMachineBlocks);
+        applyProjectUnitsOverride(override, KEY_PROJECT_UNITS, nextProjectUnits);
+        applyProjectBlocksOverride(override, KEY_PROJECT_BLOCKS, nextProjectBlocks);
+        var nextEnrolled = new LinkedHashSet<String>();
+        addProjects(override.get(KEY_PROJECTS), projects, nextEnrolled);
+        var nextRevisions = new LinkedHashMap<String, Integer>();
+        nextRevisions.put(MACHINE, 1);
+        nextProjectUnits.keySet().forEach(project -> nextRevisions.put(project, 1));
+        return new SeedData(version, nextMachineUnits, nextMachineBlocks, nextProjectUnits, nextProjectBlocks,
+                nextEnrolled, nextRevisions);
+    }
+
+    private record SeedData(
+    String runtimeVersion,
+    List<WorkflowUnit> machineUnits,
+    List<BuildingBlock> machineBlocks,
+    Map<String, List<WorkflowUnit>> projectUnits,
+    Map<String, List<BuildingBlock>> projectBlocks,
+    Set<String> enrolledProjects,
+    Map<String, Integer> revisions) {
     }
 
     private static void applyUnitsOverride(Map<String, Object> override, String key, List<WorkflowUnit> target) {
@@ -174,13 +224,14 @@ final class DesignerRegistry {
 
     /**
      * @param scenario the active scenario
-     * @return the state-level designer overrides: the base state's fixture merged under the start
+     * @param stateId  the active state id
+     * @return the state-level designer overrides: the base state's fixture merged under the active
      *         state's, or an empty map when neither carries one
      */
-    private static Map<String, Object> designerOverrideOf(Scenario scenario) {
+    private static Map<String, Object> designerOverrideOf(Scenario scenario, String stateId) {
         var override = new LinkedHashMap<String, Object>();
         mergeDesignerOverride(scenario, BASE_STATE, override);
-        mergeDesignerOverride(scenario, scenario.start(), override);
+        mergeDesignerOverride(scenario, stateId, override);
         return override;
     }
 
@@ -240,12 +291,12 @@ final class DesignerRegistry {
         return PREFIX_PROJECTS + projectId + SEGMENT_WORKFLOWS;
     }
 
-    private void addProjects(@Nullable Object declared, List<String> routeProjects) {
+    private static void addProjects(@Nullable Object declared, List<String> routeProjects, Set<String> target) {
         if (declared instanceof List<?> projects) {
-            projects.stream().filter(Objects::nonNull).map(String::valueOf).forEach(enrolledProjects::add);
+            projects.stream().filter(Objects::nonNull).map(String::valueOf).forEach(target::add);
             return;
         }
-        enrolledProjects.addAll(routeProjects);
+        target.addAll(routeProjects);
     }
 
     private void clear() {
@@ -593,7 +644,7 @@ final class DesignerRegistry {
         try {
             return WorkflowUnit.fromMap(map);
         } catch (IOException e) {
-            throw new UncheckedIOException("Malformed designer unit fixture", e);
+            throw new IllegalStateException("Malformed designer unit fixture: " + e.getMessage(), e);
         }
     }
 
@@ -601,7 +652,7 @@ final class DesignerRegistry {
         try {
             return BuildingBlock.fromMap(map);
         } catch (IOException e) {
-            throw new UncheckedIOException("Malformed designer block fixture", e);
+            throw new IllegalStateException("Malformed designer block fixture: " + e.getMessage(), e);
         }
     }
 

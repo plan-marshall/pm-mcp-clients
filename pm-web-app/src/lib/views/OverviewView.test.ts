@@ -585,7 +585,7 @@ describe('OverviewView component', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('epic-card')).toBeInTheDocument();
-      expect(screen.getByText(/2 running/)).toBeInTheDocument();
+      expect(screen.getByText(/1 running/)).toBeInTheDocument();
       expect(screen.getByText('without epic')).toBeInTheDocument();
     });
 
@@ -652,7 +652,7 @@ describe('OverviewView component', () => {
     const epicRows = epicCard.querySelectorAll('[data-testid="plan-card"]');
     expect(epicRows).toHaveLength(2);
     expect(epicCard.querySelector('[data-testid^="epic-counts-"]')?.textContent?.trim()).toBe(
-      `${epicRows.length} running · 3 staged`,
+      '1 running · 3 staged',
     );
   });
 
@@ -1629,6 +1629,45 @@ describe('OverviewView component', () => {
     expect(ruleOf(stylesheet, '.project-header__actions')).toMatch(/flex-wrap:\s*wrap\s*;/);
   });
 
+  it('counts and displays nested epic.plans rows even when detail.plans omits them', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      ...mockDetailClients,
+      plans: [],
+      epics: [
+        {
+          epic_id: 'epc-client-work',
+          title: 'client work',
+          running_plans_count: 9,
+          staged_plans_count: 2,
+          plans: [
+            {
+              plan_id: 'pln-nested-only',
+              title: 'Nested only running',
+              current_phase: 'execute',
+              phase_state: 'running',
+            },
+            {
+              plan_id: 'pln-nested-pausing',
+              title: 'Nested only pausing',
+              current_phase: 'execute',
+              phase_state: 'pausing',
+            },
+          ],
+        },
+      ],
+    });
+    runtimeStore.update((s) => ({ ...s, lensGroup: 'epic' }));
+
+    render(OverviewView);
+
+    const epicCard = await screen.findByTestId('epic-card');
+    expect(epicCard.querySelector('[data-testid^="epic-counts-"]')?.textContent?.trim()).toBe(
+      '1 running · 2 staged',
+    );
+    expect(within(epicCard).getByText('Nested only running')).toBeInTheDocument();
+    expect(within(epicCard).getByText('Nested only pausing')).toBeInTheDocument();
+  });
+
   it('does not offer Epic settings… in the epic row menu without an epic resource', async () => {
     render(OverviewView);
     await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
@@ -1641,5 +1680,54 @@ describe('OverviewView component', () => {
     const menu = await screen.findByRole('menu');
     expect(within(menu).queryByTestId('action-settings')).toBeNull();
     expect(within(menu).queryByText(/Epic settings/i)).toBeNull();
+  });
+
+  it('does not resurrect a stale nested duplicate when searching flat-overridden plans', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      ...mockDetailClients,
+      plans: [
+        {
+          plan_id: 'pln-shared',
+          title: 'Task',
+          current_phase: 'execute',
+          phase_state: 'paused',
+          epic_id: 'epc-main',
+        },
+      ],
+      epics: [
+        {
+          epic_id: 'epc-main',
+          title: 'Running work',
+          running_plans_count: 1,
+          staged_plans_count: 0,
+          plans: [
+            {
+              plan_id: 'pln-shared',
+              title: 'Task',
+              current_phase: 'execute',
+              phase_state: 'running',
+            },
+          ],
+        },
+      ],
+    });
+    runtimeStore.update((s) => ({ ...s, lensGroup: 'epic' }));
+
+    render(OverviewView);
+    const epicCard = await screen.findByTestId('epic-card');
+    expect(epicCard.querySelector('[data-testid^="epic-counts-"]')?.textContent?.trim()).toBe(
+      '0 running · 0 staged',
+    );
+
+    const searchInput = screen.getByTestId('filter-input');
+    await fireEvent.input(searchInput, { target: { value: 'running' } });
+
+    await waitFor(() => {
+      const updatedCard = screen.getByTestId('epic-card');
+      expect(updatedCard.querySelector('[data-testid^="epic-counts-"]')?.textContent?.trim()).toBe(
+        '0 running · 0 staged',
+      );
+      expect(within(updatedCard).queryByText('Task')).toBeNull();
+    });
   });
 });
