@@ -254,6 +254,24 @@
 
     .app-header__path :global(.breadcrumb__list) {
       flex-wrap: nowrap;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .app-header__path :global(.breadcrumb__item) {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      overflow-wrap: normal;
+      text-overflow: ellipsis;
+    }
+
+    .app-header__path :global(.breadcrumb__link),
+    .app-header__path :global(.breadcrumb__current) {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
 
     .app-header__actions {
