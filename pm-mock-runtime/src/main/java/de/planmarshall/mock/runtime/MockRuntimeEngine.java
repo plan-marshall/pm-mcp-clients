@@ -4177,59 +4177,71 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS, KEY_MESSAGE, "the text is required"));
             return;
         }
-        UnitPlacingResult placed = null;
-        int refusalStatus = 0;
-        Map<String, Object> refusalBody = null;
+        DesignerPlaceOutcome outcome;
         synchronized (this) {
-            var existing = designer.findUnit(target, unit);
-            if (existing != null && WorkflowUnit.GROUP_COMPILED_ONLY.equals(existing.group())) {
-                refusalStatus = 409;
-                refusalBody = Map.of(KEY_ERROR, ERR_UNIT_NOT_DESIGNABLE, KEY_MESSAGE,
-                        unit + " is compiled only and can never be replaced");
-            } else if (DesignerRegistry.MACHINE.equals(target) && designer.enrolledProjects().isEmpty()) {
-                refusalStatus = 409;
-                refusalBody = Map.of(KEY_ERROR, ERR_NO_PROJECT_TO_COMPOSE, KEY_MESSAGE,
-                        "No project is enrolled: a unit for this machine is placed once a project exists");
-            } else {
-                var bodyDigest = JsonTree.string(body, FIELD_DIGEST);
-                if (bodyDigest != null && existing != null && !existing.levels().isEmpty()) {
-                    var currentDigest = existing.levels().getFirst().digest();
-                    if (!currentDigest.isBlank() && !currentDigest.equals(bodyDigest)) {
-                        refusalStatus = 409;
-                        refusalBody = Map.of(KEY_ERROR, ERR_CONFLICT, KEY_MESSAGE,
-                                unit + " changed since the comparison", KEY_CURRENT, existing.toMap());
-                    }
-                }
-                if (refusalBody == null) {
-                    var project = DesignerRegistry.MACHINE.equals(target) ? null : target;
-                    var result = designer.validate(new WorkflowValidationRequest(text,
-                            JsonTree.string(body, FIELD_UNIT_KIND), unit, project, bodyDigest));
-                    if (!result.valid()) {
-                        var resultMap = result.toMap();
-                        var payload = new LinkedHashMap<String, Object>();
-                        payload.put(KEY_ERROR, ERR_UNIT_INVALID);
-                        payload.put(KEY_MESSAGE, "the unit does not validate against its target");
-                        payload.put(FIELD_FINDINGS, resultMap.get(FIELD_FINDINGS));
-                        payload.put("stages", resultMap.get("stages"));
-                        refusalStatus = 409;
-                        refusalBody = payload;
-                    } else {
-                        placed = designer.place(unit, target, text, JsonTree.string(body, FIELD_AUTHOR),
-                                JsonTree.string(body, FIELD_RELEASE));
-                    }
-                }
-            }
+            outcome = prepareDesignerPlacement(unit, target, text, body);
         }
-        if (refusalBody != null) {
-            response.json(refusalStatus, refusalBody);
+        if (outcome.refusalBody() != null) {
+            response.json(409, outcome.refusalBody());
             return;
         }
+        var placed = outcome.placed();
         broadcastEvent(EVENT_UNIT_PLACED, Map.of(FIELD_UNIT, unit, FIELD_TARGET, target,
                 FIELD_CATALOGUE_DIGEST, placed.catalogueDigest()));
         broadcastEvent(EVENT_UNIT_LANDED, Map.of(FIELD_UNIT, unit, FIELD_TARGET, target,
                 KEY_STATUS, placed.status(), FIELD_CATALOGUE_DIGEST, placed.catalogueDigest(),
                 "by_web", isWeb));
         response.json(200, placed.toMap());
+    }
+
+    private record DesignerPlaceOutcome(@Nullable UnitPlacingResult placed,
+            @Nullable Map<String, Object> refusalBody) {
+    }
+
+    private DesignerPlaceOutcome prepareDesignerPlacement(String unit, String target, String text,
+            Map<String, Object> body) {
+        var existing = designer.findUnit(target, unit);
+        var refusal = designerPlaceRefusal(unit, target, existing, body);
+        if (refusal != null) {
+            return new DesignerPlaceOutcome(null, refusal);
+        }
+        var project = DesignerRegistry.MACHINE.equals(target) ? null : target;
+        var result = designer.validate(new WorkflowValidationRequest(text,
+                JsonTree.string(body, FIELD_UNIT_KIND), unit, project, JsonTree.string(body, FIELD_DIGEST)));
+        if (!result.valid()) {
+            var resultMap = result.toMap();
+            var payload = new LinkedHashMap<String, Object>();
+            payload.put(KEY_ERROR, ERR_UNIT_INVALID);
+            payload.put(KEY_MESSAGE, "the unit does not validate against its target");
+            payload.put(FIELD_FINDINGS, resultMap.get(FIELD_FINDINGS));
+            payload.put("stages", resultMap.get("stages"));
+            return new DesignerPlaceOutcome(null, payload);
+        }
+        return new DesignerPlaceOutcome(
+                designer.place(unit, target, text, JsonTree.string(body, FIELD_AUTHOR),
+                        JsonTree.string(body, FIELD_RELEASE)),
+                null);
+    }
+
+    private @Nullable Map<String, Object> designerPlaceRefusal(String unit, String target,
+            @Nullable WorkflowUnit existing, Map<String, Object> body) {
+        if (existing != null && WorkflowUnit.GROUP_COMPILED_ONLY.equals(existing.group())) {
+            return Map.of(KEY_ERROR, ERR_UNIT_NOT_DESIGNABLE, KEY_MESSAGE,
+                    unit + " is compiled only and can never be replaced");
+        }
+        if (DesignerRegistry.MACHINE.equals(target) && designer.enrolledProjects().isEmpty()) {
+            return Map.of(KEY_ERROR, ERR_NO_PROJECT_TO_COMPOSE, KEY_MESSAGE,
+                    "No project is enrolled: a unit for this machine is placed once a project exists");
+        }
+        var bodyDigest = JsonTree.string(body, FIELD_DIGEST);
+        if (bodyDigest != null && existing != null && !existing.levels().isEmpty()) {
+            var currentDigest = existing.levels().getFirst().digest();
+            if (!currentDigest.isBlank() && !currentDigest.equals(bodyDigest)) {
+                return Map.of(KEY_ERROR, ERR_CONFLICT, KEY_MESSAGE,
+                        unit + " changed since the comparison", KEY_CURRENT, existing.toMap());
+            }
+        }
+        return null;
     }
 
     private void handleDesignerRemove(MockHttpResponse response, String unit, String target) throws IOException {
