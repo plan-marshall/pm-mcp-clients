@@ -382,4 +382,30 @@ class ProjectWorkLevelTest {
         assertTrue(enDetails != null && enDetails.contains("2 d"), enDetails);
         assertTrue(deDetails != null && deDetails.contains("2 T"), deDetails);
     }
+
+    @Test
+    @DisplayName("epic head derives running count from its own rows as strictly running, ignoring served count")
+    void epicHeadDerivesStrictRunningCount() {
+        var epicId = "epc-" + Generators.letterStrings(4, 8).next();
+        var epicTitle = "Epic " + Generators.letterStrings(4, 8).next();
+        var running = new ActivePlanSummary("pln-1", "Running Plan", "execute", "running",
+                            null, baseInstant.minusSeconds(60), baseInstant.minusSeconds(600),
+                            1, 3, epicId, epicTitle, null, null, null, null, null, null, null);
+        var pausing = new ActivePlanSummary("pln-2", "Pausing Plan", "execute", "pausing",
+                            "task", baseInstant.minusSeconds(60), baseInstant.minusSeconds(600),
+                            1, 3, epicId, epicTitle, null, null, null, null, null, null, null);
+        var waiting = new ActivePlanSummary("pln-3", "Waiting Plan", "refine", "waiting_for_you",
+                            null, baseInstant.minusSeconds(60), baseInstant.minusSeconds(600),
+                            0, 2, epicId, epicTitle, null, null, null, "decision", 1, null, null);
+        var epic = new ActiveEpicSummary(epicId, epicTitle, baseInstant.minusSeconds(1800), 3, 2,
+                            0, 5, null, null, List.of(running, pausing, waiting));
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha",
+                            List.of(running, pausing, waiting), List.of(epic), List.of());
+
+        var epicRow = new ProjectWorkLevel(detail, true).rows("en", clock, false).getFirst();
+
+        assertAll(
+                            () -> assertTrue(epicRow.line().contains("1 running \u00b7 2 staged"), epicRow.line()),
+                            () -> assertFalse(epicRow.line().contains("3 running"), epicRow.line()));
+    }
 }

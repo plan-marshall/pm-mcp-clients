@@ -181,6 +181,20 @@ public final class OverviewFormatting {
     }
 
     /**
+     * Counts how many plans of an epic count as running in its head, using the strict rule
+     * ({@code phaseState == "running"} only; {@code doc/design/shared/plan-overview.adoc}).
+     *
+     * @param epic the active epic summary
+     * @return number of plans in {@code epic.plans()} whose {@code phaseState} is {@code "running"}
+     */
+    public static int runningPlanCount(ActiveEpicSummary epic) {
+        Objects.requireNonNull(epic, "epic");
+        return (int) epic.plans().stream()
+                            .filter(plan -> RUNNING.equals(plan.phaseState()))
+                            .count();
+    }
+
+    /**
      * Maps an attention kind name to its {@link MessageCatalogue} key.
      *
      * @param kind the attention kind

@@ -36,6 +36,7 @@ import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.runtime.RuntimeRecord;
 import de.planmarshall.api.runtime.RuntimeUnavailableException;
+import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
@@ -620,7 +621,7 @@ final class StatusCommand implements Callable<Integer> {
                                 : "           ";
             var epicTitle = OutputSafety.stripControlSequences(epic.title());
             var plansCount = MessageCatalogue.format(locale, "overview.epic.plans", Map.of(
-                                RUNNING, epic.runningPlansCount(),
+                                RUNNING, OverviewFormatting.runningPlanCount(epic),
                                 "staged", epic.stagedPlansCount()
             ));
             var epicWord = MessageCatalogue.format(locale, "common.kind.epic", Map.of());

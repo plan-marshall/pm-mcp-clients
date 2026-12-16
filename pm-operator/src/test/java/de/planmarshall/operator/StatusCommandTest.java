@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.overview.ActiveEpicSummary;
 import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.overview.ProjectOverviewResponse;
@@ -235,5 +236,48 @@ class StatusCommandTest {
                             () -> assertTrue(targets.stream().noneMatch(target -> target.startsWith("/api/v1/projects/" + project)),
                                                 targets.toString())
         );
+    }
+
+    @Test
+    @DisplayName("status --by-epic derives epic running count strictly from its own rows, ignoring served count")
+    void statusByEpicDerivesStrictRunningCount() throws Exception {
+        var projectId = "prj-" + Generators.letterStrings(4, 8).next();
+        var epicId = "epc-" + Generators.letterStrings(4, 8).next();
+        var epicTitle = "Epic " + Generators.letterStrings(4, 8).next();
+        var running = new ActivePlanSummary("pln-1", "Running Plan", "execute", "running",
+                            null, Instant.now(), Instant.now(), 1, 2, epicId, epicTitle,
+                            null, null, null, null, null, null, null);
+        var pausing = new ActivePlanSummary("pln-2", "Pausing Plan", "execute", "pausing",
+                            "task", Instant.now(), Instant.now(), 1, 2, epicId, epicTitle,
+                            null, null, null, null, null, null, null);
+        var waiting = new ActivePlanSummary("pln-3", "Waiting Plan", "refine", "waiting_for_you",
+                            null, Instant.now(), Instant.now(), 0, 2, epicId, epicTitle,
+                            null, null, null, "decision", 1, null, null);
+        var epic = new ActiveEpicSummary(epicId, epicTitle, Instant.now(), 3, 2,
+                            0, 5, null, null, List.of(running, pausing, waiting));
+        var summary = new ProjectSummary(projectId, "Project Alpha", 3, 1, 0, null, false, Instant.now());
+        var overview = new ProjectOverviewResponse(List.of(summary));
+        var detail = new ProjectDetailResponse(projectId, "Project Alpha",
+                            List.of(running, pausing, waiting), List.of(epic), List.of());
+
+        fixture.start((request, response) -> {
+            if ("/api/v1/projects".equals(request.target())) {
+                response.json(200, overview.toJson());
+            } else if (("/api/v1/projects/" + projectId).equals(request.target())) {
+                response.json(200, detail.toJson());
+            } else if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"version\":\"0.1.0\",\"running_since\":\"2026-11-14T10:00:00Z\",\"workers_count\":1,\"build_slots_used\":0,\"build_slots_total\":4}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int exitCode = execute("status", "--by-epic");
+        var output = out.toString();
+
+        assertAll(
+                            () -> assertEquals(0, exitCode, err.toString()),
+                            () -> assertTrue(output.contains("1 running \u00b7 2 staged"), output),
+                            () -> assertFalse(output.contains("3 running"), output));
     }
 }
