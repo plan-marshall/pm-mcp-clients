@@ -99,6 +99,7 @@ import de.planmarshall.api.decomposition.EpicDecomposition;
 import de.planmarshall.api.decomposition.InstructAction;
 import de.planmarshall.api.decomposition.StagedPlanRecord;
 import de.planmarshall.api.decomposition.WorkstreamRecord;
+import de.planmarshall.api.designer.UnitPlacingResult;
 import de.planmarshall.api.designer.WorkflowUnit;
 import de.planmarshall.api.designer.WorkflowValidationRequest;
 import de.planmarshall.api.entry.DeviceListResource;
@@ -1724,7 +1725,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         operatorActs.clear();
         configRoutes.clear();
         seedStateFixtures();
-        designer.init(scenario);
         // The reset goes first: it clears every ring buffer, and under ordered timing the start state
         // plays its events inline, so a reset after them would throw them away. The previous state's
         // scheduled events are cancelled before it, so none of them lands after the reset.
@@ -1745,7 +1745,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         this.pairingCounter = 0;
         this.fixtureStateId.set(currentScenario.get().start());
         seedStateFixtures();
-        designer.init(currentScenario.get());
         // The reset goes first, as in a scenario switch: the start state's ordered events must survive it.
         streamDropped = false;
         cancelPendingTasks();
@@ -1772,6 +1771,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         initDefaultDecomposition();
         initDefaultPlanChanges();
         initDefaultLessonSource();
+        designer.init(currentScenario.get(), fixtureStateId.get());
     }
 
     /**
@@ -2231,6 +2231,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         StartRegistry.validateEndedWork(scenario, stateId);
         validateStateFacts(scenario, stateId);
+        DesignerRegistry.validateSeed(scenario, stateId);
         var operatorDecisions = openOperatorCreatedDecisionIds();
         var previousStateId = this.fixtureStateId.get();
         this.fixtureStateId.set(stateId);
@@ -4176,41 +4177,33 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS, KEY_MESSAGE, "the text is required"));
             return;
         }
-        var existing = designer.findUnit(target, unit);
-        if (existing != null && WorkflowUnit.GROUP_COMPILED_ONLY.equals(existing.group())) {
-            response.json(409, Map.of(KEY_ERROR, ERR_UNIT_NOT_DESIGNABLE, KEY_MESSAGE,
-                    unit + " is compiled only and can never be replaced"));
-            return;
-        }
-        if (DesignerRegistry.MACHINE.equals(target) && designer.enrolledProjects().isEmpty()) {
-            response.json(409, Map.of(KEY_ERROR, ERR_NO_PROJECT_TO_COMPOSE, KEY_MESSAGE,
-                    "No project is enrolled: a unit for this machine is placed once a project exists"));
-            return;
-        }
-        var bodyDigest = JsonTree.string(body, FIELD_DIGEST);
-        if (bodyDigest != null && existing != null && !existing.levels().isEmpty()) {
-            var currentDigest = existing.levels().getFirst().digest();
-            if (!currentDigest.isBlank() && !currentDigest.equals(bodyDigest)) {
-                response.json(409, Map.of(KEY_ERROR, ERR_CONFLICT, KEY_MESSAGE,
-                        unit + " changed since the comparison", KEY_CURRENT, existing.toMap()));
-                return;
+        Map<String, Object> refusal;
+        UnitPlacingResult placed = null;
+        synchronized (this) {
+            refusal = designerPlaceRefusal(unit, target, body);
+            if (refusal == null) {
+                var project = DesignerRegistry.MACHINE.equals(target) ? null : target;
+                var result = designer.validate(new WorkflowValidationRequest(text,
+                        JsonTree.string(body, FIELD_UNIT_KIND), unit, project,
+                        JsonTree.string(body, FIELD_DIGEST)));
+                if (result.valid()) {
+                    placed = designer.place(unit, target, text, JsonTree.string(body, FIELD_AUTHOR),
+                            JsonTree.string(body, FIELD_RELEASE));
+                } else {
+                    var resultMap = result.toMap();
+                    var payload = new LinkedHashMap<String, Object>();
+                    payload.put(KEY_ERROR, ERR_UNIT_INVALID);
+                    payload.put(KEY_MESSAGE, "the unit does not validate against its target");
+                    payload.put(FIELD_FINDINGS, resultMap.get(FIELD_FINDINGS));
+                    payload.put("stages", resultMap.get("stages"));
+                    refusal = payload;
+                }
             }
         }
-        var project = DesignerRegistry.MACHINE.equals(target) ? null : target;
-        var result = designer.validate(new WorkflowValidationRequest(text,
-                JsonTree.string(body, FIELD_UNIT_KIND), unit, project, bodyDigest));
-        if (!result.valid()) {
-            var resultMap = result.toMap();
-            var payload = new LinkedHashMap<String, Object>();
-            payload.put(KEY_ERROR, ERR_UNIT_INVALID);
-            payload.put(KEY_MESSAGE, "the unit does not validate against its target");
-            payload.put(FIELD_FINDINGS, resultMap.get(FIELD_FINDINGS));
-            payload.put("stages", resultMap.get("stages"));
-            response.json(409, payload);
+        if (refusal != null) {
+            response.json(409, refusal);
             return;
         }
-        var placed = designer.place(unit, target, text, JsonTree.string(body, FIELD_AUTHOR),
-                JsonTree.string(body, FIELD_RELEASE));
         broadcastEvent(EVENT_UNIT_PLACED, Map.of(FIELD_UNIT, unit, FIELD_TARGET, target,
                 FIELD_CATALOGUE_DIGEST, placed.catalogueDigest()));
         broadcastEvent(EVENT_UNIT_LANDED, Map.of(FIELD_UNIT, unit, FIELD_TARGET, target,
@@ -4219,18 +4212,48 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         response.json(200, placed.toMap());
     }
 
+    private @Nullable Map<String, Object> designerPlaceRefusal(String unit, String target,
+            Map<String, Object> body) {
+        var existing = designer.findUnit(target, unit);
+        if (existing != null && WorkflowUnit.GROUP_COMPILED_ONLY.equals(existing.group())) {
+            return Map.of(KEY_ERROR, ERR_UNIT_NOT_DESIGNABLE, KEY_MESSAGE,
+                    unit + " is compiled only and can never be replaced");
+        }
+        if (DesignerRegistry.MACHINE.equals(target) && designer.enrolledProjects().isEmpty()) {
+            return Map.of(KEY_ERROR, ERR_NO_PROJECT_TO_COMPOSE, KEY_MESSAGE,
+                    "No project is enrolled: a unit for this machine is placed once a project exists");
+        }
+        var bodyDigest = JsonTree.string(body, FIELD_DIGEST);
+        if (bodyDigest != null && existing != null && !existing.levels().isEmpty()) {
+            var currentDigest = existing.levels().getFirst().digest();
+            if (!currentDigest.isBlank() && !currentDigest.equals(bodyDigest)) {
+                return Map.of(KEY_ERROR, ERR_CONFLICT, KEY_MESSAGE,
+                        unit + " changed since the comparison", KEY_CURRENT, existing.toMap());
+            }
+        }
+        return null;
+    }
+
     private void handleDesignerRemove(MockHttpResponse response, String unit, String target) throws IOException {
         if (!isValidUnitName(unit)) {
             response.json(400, unitNameInvalid(unit));
             return;
         }
-        var existing = designer.findUnit(target, unit);
-        if (existing != null && WorkflowUnit.GROUP_COMPILED_ONLY.equals(existing.group())) {
-            response.json(409, Map.of(KEY_ERROR, ERR_UNIT_NOT_DESIGNABLE, KEY_MESSAGE,
-                    unit + " is compiled only and can never be removed"));
+        Map<String, Object> refusal = null;
+        UnitPlacingResult removed = null;
+        synchronized (this) {
+            var existing = designer.findUnit(target, unit);
+            if (existing != null && WorkflowUnit.GROUP_COMPILED_ONLY.equals(existing.group())) {
+                refusal = Map.of(KEY_ERROR, ERR_UNIT_NOT_DESIGNABLE, KEY_MESSAGE,
+                        unit + " is compiled only and can never be removed");
+            } else {
+                removed = designer.remove(unit, target);
+            }
+        }
+        if (refusal != null) {
+            response.json(409, refusal);
             return;
         }
-        var removed = designer.remove(unit, target);
         broadcastEvent(EVENT_UNIT_REMOVED, Map.of(FIELD_UNIT, unit, FIELD_TARGET, target,
                 FIELD_CATALOGUE_DIGEST, removed.catalogueDigest()));
         response.json(200, removed.toMap());

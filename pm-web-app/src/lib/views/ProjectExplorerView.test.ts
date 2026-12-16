@@ -1097,6 +1097,52 @@ describe('the one project page', () => {
     expect(within(endedRows).getByText('completed')).toBeVisible();
   });
 
+  it('counts running epic plans from top-level rows when epic.plans is empty', async () => {
+    runtimeStore.set(
+      state({
+        currentRoute: 'project',
+        selectedProjectId: 'pm-mcp-clients',
+        objectTab: null,
+      }),
+    );
+
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      plans: [
+        {
+          plan_id: 'plan-running',
+          title: 'Running Plan',
+          current_phase: 'execute',
+          phase_state: 'running',
+          epic_id: 'epic-1',
+        },
+        {
+          plan_id: 'plan-pausing',
+          title: 'Pausing Plan',
+          current_phase: 'execute',
+          phase_state: 'pausing',
+          epic_id: 'epic-1',
+        },
+      ],
+      epics: [
+        {
+          epic_id: 'epic-1',
+          title: 'Epic Title',
+          running_plans_count: 2,
+          staged_plans_count: 0,
+          plans: [],
+        },
+      ],
+      alongside_landings: [],
+    });
+
+    render(ProjectExplorerView);
+
+    const workPanel = await screen.findByTestId('project-page-work');
+    expect(within(workPanel).getByText('1 plan')).toBeVisible();
+  });
+
   it('does not claim most used in the all-projects heading', async () => {
     render(ProjectExplorerView);
 
