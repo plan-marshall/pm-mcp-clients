@@ -41,17 +41,7 @@ import org.junit.jupiter.api.Test;
 @DisplayName("native image resource bundle guard")
 class NativeResourceBundleGuardTest {
 
-    private static final List<String> SCANNED_MODULE_SOURCES = List.of(
-                        "pm-operator/src/main/java",
-                        "pm-relay/src/main/java",
-                        "pm-exec/src/main/java");
-    private static final List<String> INDEXED_MODULE_SOURCES = List.of(
-                        "pm-api/src/main/java",
-                        "pm-operator/src/main/java",
-                        "pm-relay/src/main/java",
-                        "pm-exec/src/main/java");
-    private static final List<String> ALL_MODULES = List.of(
-                        "pm-api", "pm-exec", "pm-relay", "pm-operator", "pm-mock-runtime");
+    private static final String API_SOURCE_ROOT = "pm-api/src/main/java";
     private static final Pattern BUNDLE_CALL = Pattern.compile(
                         "\\.\\s*(resourceBundle|setResourceBundle)\\s*\\(");
     private static final Pattern CLASS_HEADER = Pattern.compile(
@@ -73,8 +63,12 @@ class NativeResourceBundleGuardTest {
     @DisplayName("every ResourceBundle passed to picocli is safe in the native image or registered")
     void bundlesPassedToPicocliAreNativeSafe() throws IOException {
         var root = repositoryRoot();
-        var files = javaFiles(root, SCANNED_MODULE_SOURCES);
-        var index = new ClassIndex(root, javaFiles(root, INDEXED_MODULE_SOURCES));
+        var sourceRoots = nativeModuleSourceRoots(root);
+        var files = javaFiles(root, sourceRoots);
+        var indexedRoots = new ArrayList<String>();
+        indexedRoots.add(API_SOURCE_ROOT);
+        indexedRoots.addAll(sourceRoots);
+        var index = new ClassIndex(root, javaFiles(root, indexedRoots));
         var registered = registeredBundles(root);
         var forwarding = forwardingMethods(files);
         var violations = new ArrayList<String>();
@@ -109,7 +103,7 @@ class NativeResourceBundleGuardTest {
             var receiver = receiver(code, matcher.start());
             var location = display(root, file) + ":" + lineNumber(code, matcher.start());
             if ("resourceBundle".equals(matcher.group(1)) && "MessageCatalogue".equals(receiver)) {
-                var issue = factoryIssue(root, index);
+                var issue = factoryIssue(root, index, registered);
                 if (issue != null) {
                     violations.add(location + " passes MessageCatalogue.resourceBundle: " + issue);
                 }
@@ -126,6 +120,9 @@ class NativeResourceBundleGuardTest {
         var checked = 0;
         var declarations = forwarding.declarationOpens().getOrDefault(file, Set.of());
         for (var entry : forwarding.parameters().entrySet()) {
+            if (entry.getValue().isEmpty()) {
+                continue;
+            }
             var callPattern = Pattern.compile("\\b" + Pattern.quote(entry.getKey()) + "\\s*\\(");
             var callMatcher = callPattern.matcher(code);
             while (callMatcher.find()) {
@@ -157,7 +154,7 @@ class NativeResourceBundleGuardTest {
 
     private static void analyze(Path root, ClassIndex index, Set<String> registered, Path file, String code,
                         String location, String expression, List<String> violations) throws IOException {
-        var bundleClass = resolveBundleClass(root, index, file, code, expression);
+        var bundleClass = resolveBundleClass(root, index, registered, file, code, expression);
         if (bundleClass == null) {
             violations.add(location + " passes a bundle of which the guard cannot determine the class: "
                                 + expression);
@@ -165,7 +162,8 @@ class NativeResourceBundleGuardTest {
         }
         if ("MessageCatalogue.resourceBundle".equals(bundleClass.name())) {
             if (bundleClass.listResourceBundle()) {
-                violations.add(location + " passes MessageCatalogue.resourceBundle: " + factoryIssue(root, index));
+                violations.add(location + " passes MessageCatalogue.resourceBundle: "
+                                    + factoryIssue(root, index, registered));
             }
             return;
         }
@@ -244,6 +242,9 @@ class NativeResourceBundleGuardTest {
     private static boolean forwardsParameter(String body, String parameterName,
                         Map<String, List<Integer>> parameters) {
         for (var entry : parameters.entrySet()) {
+            if (entry.getValue().isEmpty()) {
+                continue;
+            }
             var callMatcher = Pattern.compile("\\b" + Pattern.quote(entry.getKey()) + "\\s*\\(").matcher(body);
             while (callMatcher.find()) {
                 var open = body.indexOf('(', callMatcher.start());
@@ -299,6 +300,31 @@ class NativeResourceBundleGuardTest {
         throw new IllegalStateException("cannot locate the repository root from " + Path.of("").toAbsolutePath());
     }
 
+    private static List<String> modules(Path root) throws IOException {
+        var rootPom = Files.readString(root.resolve("pom.xml"), StandardCharsets.UTF_8);
+        var modules = new ArrayList<String>();
+        var matcher = Pattern.compile("<module>([^<]+)</module>").matcher(rootPom);
+        while (matcher.find()) {
+            modules.add(matcher.group(1).trim());
+        }
+        return modules;
+    }
+
+    private static List<String> nativeModuleSourceRoots(Path root) throws IOException {
+        var roots = new ArrayList<String>();
+        for (var module : modules(root)) {
+            var pom = root.resolve(module).resolve("pom.xml");
+            if (!Files.isRegularFile(pom)) {
+                continue;
+            }
+            var text = Files.readString(pom, StandardCharsets.UTF_8);
+            if (text.contains("<id>native</id>") && text.contains("native-maven-plugin")) {
+                roots.add(module + "/src/main/java");
+            }
+        }
+        return roots;
+    }
+
     private static List<Path> javaFiles(Path root, List<String> relativeRoots) throws IOException {
         var files = new ArrayList<Path>();
         for (var relative : relativeRoots) {
@@ -313,21 +339,26 @@ class NativeResourceBundleGuardTest {
         return files;
     }
 
-    private static BundleClass resolveBundleClass(Path root, ClassIndex index, Path file, String code,
-                        String argument) throws IOException {
+    private static BundleClass resolveBundleClass(Path root, ClassIndex index, Set<String> registered, Path file,
+                        String code, String argument) throws IOException {
+        return resolveBundleClass(root, index, registered, file, code, argument, new LinkedHashSet<>());
+    }
+
+    private static BundleClass resolveBundleClass(Path root, ClassIndex index, Set<String> registered, Path file,
+                        String code, String argument, Set<String> resolving) throws IOException {
         var expression = argument.trim();
         if (expression.startsWith("new ")) {
             return resolveNew(index, file, expression);
         }
         if (expression.matches("[A-Za-z_$][\\w$]*")) {
-            return resolveVariable(root, index, file, code, expression);
+            return resolveVariable(root, index, registered, file, code, expression, resolving);
         }
         var factory = MESSAGE_CATALOGUE_FACTORY.matcher(expression);
         if (factory.find()) {
             var open = expression.indexOf('(', factory.start());
             if (matchingClose(expression, open) == expression.length() - 1) {
                 return new BundleClass("MessageCatalogue.resourceBundle", "MessageCatalogue.resourceBundle",
-                                    factoryIssue(root, index) != null);
+                                    factoryIssue(root, index, registered) != null);
             }
         }
         return null;
@@ -352,55 +383,64 @@ class NativeResourceBundleGuardTest {
         return new BundleClass(type, info.fullName(), index.isListResourceBundle(info, new LinkedHashSet<>()));
     }
 
-    private static BundleClass resolveVariable(Path root, ClassIndex index, Path file, String code,
-                        String name) throws IOException {
-        var declaration = Pattern.compile("\\b([A-Za-z_$][\\w$.]*(?:<[^>]*>)?)\\s+" + Pattern.quote(name) + "\\b")
-                            .matcher(code);
-        if (!declaration.find()) {
+    private static BundleClass resolveVariable(Path root, ClassIndex index, Set<String> registered, Path file,
+                        String code, String name, Set<String> resolving) throws IOException {
+        if (!resolving.add(name)) {
             return null;
         }
-        var type = simpleType(declaration.group(1));
-        if (NON_TYPE_KEYWORDS.contains(type) || "var".equals(type)) {
-            var varAssignment = Pattern.compile("(?<![=!<>])\\b" + Pattern.quote(name) + "\\s*=(?!=)\\s*([^;]+);")
+        try {
+            var declaration = Pattern.compile("\\b([A-Za-z_$][\\w$.]*(?:<[^>]*>)?)\\s+" + Pattern.quote(name) + "\\b")
                                 .matcher(code);
-            if (!varAssignment.find()) {
+            if (!declaration.find()) {
                 return null;
             }
-            return resolveBundleClass(root, index, file, code, varAssignment.group(1).trim());
-        }
-        var assignment = Pattern.compile("(?<![=!<>])\\b" + Pattern.quote(name) + "\\s*=(?!=)\\s*([^;]+);")
-                            .matcher(code);
-        BundleClass assigned = null;
-        var unresolved = false;
-        var sawAssignment = false;
-        while (assignment.find()) {
-            sawAssignment = true;
-            var resolved = resolveBundleClass(root, index, file, code, assignment.group(1).trim());
-            if (resolved == null) {
-                unresolved = true;
-            } else if (resolved.listResourceBundle()) {
-                return resolved;
-            } else if (assigned == null) {
-                assigned = resolved;
+            var type = simpleType(declaration.group(1));
+            if (NON_TYPE_KEYWORDS.contains(type) || "var".equals(type)) {
+                var varAssignment = Pattern.compile("(?<![=!<>])\\b" + Pattern.quote(name)
+                                    + "\\s*=(?!=)\\s*([^;]+);").matcher(code);
+                if (!varAssignment.find()) {
+                    return null;
+                }
+                return resolveBundleClass(root, index, registered, file, code, varAssignment.group(1).trim(),
+                                    resolving);
             }
+            var assignment = Pattern.compile("(?<![=!<>])\\b" + Pattern.quote(name) + "\\s*=(?!=)\\s*([^;]+);")
+                                .matcher(code);
+            BundleClass assigned = null;
+            var unresolved = false;
+            var sawAssignment = false;
+            while (assignment.find()) {
+                sawAssignment = true;
+                var resolved = resolveBundleClass(root, index, registered, file, code, assignment.group(1).trim(),
+                                    resolving);
+                if (resolved == null) {
+                    unresolved = true;
+                } else if (resolved.listResourceBundle()) {
+                    return resolved;
+                } else if (assigned == null) {
+                    assigned = resolved;
+                }
+            }
+            if (sawAssignment) {
+                return unresolved ? null : assigned;
+            }
+            if ("ListResourceBundle".equals(type)) {
+                return new BundleClass(type, "java.util.ListResourceBundle", true);
+            }
+            if ("ResourceBundle".equals(type) || "PropertyResourceBundle".equals(type)) {
+                return new BundleClass(type, "java.util." + type, false);
+            }
+            var info = index.resolve(file, type);
+            if (info == null) {
+                return new BundleClass(type, type, true);
+            }
+            return new BundleClass(type, info.fullName(), index.isListResourceBundle(info, new LinkedHashSet<>()));
+        } finally {
+            resolving.remove(name);
         }
-        if (sawAssignment) {
-            return unresolved ? null : assigned;
-        }
-        if ("ListResourceBundle".equals(type)) {
-            return new BundleClass(type, "java.util.ListResourceBundle", true);
-        }
-        if ("ResourceBundle".equals(type) || "PropertyResourceBundle".equals(type)) {
-            return new BundleClass(type, "java.util." + type, false);
-        }
-        var info = index.resolve(file, type);
-        if (info == null) {
-            return new BundleClass(type, type, true);
-        }
-        return new BundleClass(type, info.fullName(), index.isListResourceBundle(info, new LinkedHashSet<>()));
     }
 
-    private static String factoryIssue(Path root, ClassIndex index) throws IOException {
+    private static String factoryIssue(Path root, ClassIndex index, Set<String> registered) throws IOException {
         var source = root.resolve("pm-api/src/main/java/de/planmarshall/api/message/MessageCatalogue.java");
         if (!Files.isRegularFile(source)) {
             return "MessageCatalogue source is not readable";
@@ -433,9 +473,15 @@ class NativeResourceBundleGuardTest {
             if ("ResourceBundle".equals(type) || "PropertyResourceBundle".equals(type)) {
                 continue;
             }
+            if ("ListResourceBundle".equals(type)) {
+                return "its implementation returns " + type + " which needs registration";
+            }
             var info = index.resolve(source, type);
-            if ("ListResourceBundle".equals(type) || info == null
-                                || index.isListResourceBundle(info, new LinkedHashSet<>())) {
+            if (info == null) {
+                return "its implementation returns " + type + " which needs registration";
+            }
+            if (index.isListResourceBundle(info, new LinkedHashSet<>())
+                                && !isRegistered(registered, info.fullName())) {
                 return "its implementation returns " + type + " which needs registration";
             }
         }
@@ -444,7 +490,7 @@ class NativeResourceBundleGuardTest {
 
     private static Set<String> registeredBundles(Path root) throws IOException {
         var names = new LinkedHashSet<String>();
-        for (var module : ALL_MODULES) {
+        for (var module : modules(root)) {
             var nativeImageDir = root.resolve(module).resolve("src/main/resources/META-INF/native-image");
             if (Files.isDirectory(nativeImageDir)) {
                 try (Stream<Path> paths = Files.walk(nativeImageDir)) {
