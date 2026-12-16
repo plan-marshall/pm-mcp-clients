@@ -248,6 +248,34 @@ class DesignerRegistryTest {
                     "the enrolled projects are those of the routes, a nested path names none");
         }
 
+        @Test
+        @DisplayName("seeds from the named state merged over base state, and falls back to start")
+        void seedsFromNamedStateOverBase() {
+            var project = lowerLetters();
+            var startState = new LinkedHashMap<String, Object>();
+            startState.put("scope", Map.of("kind", "machine"));
+            startState.put("state", Map.of("state_id", BASE_STATE, "kind", "operator_wait"));
+            startState.put("facts", Map.of("runtime", Map.of("designer", Map.of("projects", List.of(project)))));
+
+            var gotoStateId = "designer.no-project";
+            var gotoState = new LinkedHashMap<String, Object>();
+            gotoState.put("scope", Map.of("kind", "workspace", "project_id", project));
+            gotoState.put("state", Map.of("state_id", gotoStateId, "kind", "operator_wait"));
+            gotoState.put("facts", Map.of("runtime", Map.of("designer", Map.of("projects", List.of()))));
+
+            var states = new LinkedHashMap<String, StateDefinition>();
+            states.put(BASE_STATE, new StateDefinition(startState, Map.of(), List.of(), null));
+            states.put(gotoStateId, new StateDefinition(gotoState, Map.of(), List.of(), null));
+            var scenario = new Scenario(1, "designer-goto-test", "DesignerRegistry goto test",
+                    BASE_STATE, "CODE", Map.of(), states);
+
+            registry.init(scenario, gotoStateId);
+            assertTrue(registry.enrolledProjects().isEmpty(), "goto target clears projects over base state");
+
+            registry.init(scenario);
+            assertEquals(Set.of(project), registry.enrolledProjects(), "single-arg init seeds START state");
+        }
+
         private static Scenario scenario(Map<String, RouteDefinition> routes, Map<String, Object> designer) {
             var representation = new LinkedHashMap<String, Object>();
             representation.put("scope", Map.of("kind", "machine"));

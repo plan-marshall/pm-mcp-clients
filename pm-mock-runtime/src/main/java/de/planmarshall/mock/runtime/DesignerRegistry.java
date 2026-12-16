@@ -102,16 +102,27 @@ final class DesignerRegistry {
      * {@code GET /api/v1/projects/<id>/workflows} with its catalogue for every enrolled project.
      * The states contribute only what a route cannot: the enrolled project list and the runtime
      * version of a case, read from {@code facts.runtime.designer} of the scenario's base state
-     * ({@code designer.ready}) merged over the state the scenario starts in.
+     * ({@code designer.ready}) merged over the active state.
      *
      * @param scenario the active scenario
      */
     synchronized void init(@Nullable Scenario scenario) {
+        init(scenario, scenario != null ? scenario.start() : null);
+    }
+
+    /**
+     * Resets and seeds this registry from the scenario's standard routes and the named state.
+     *
+     * @param scenario the active scenario
+     * @param stateId  the state whose overrides apply over the base state, or {@code null} to use
+     *                 the scenario's start state
+     */
+    synchronized void init(@Nullable Scenario scenario, @Nullable String stateId) {
         clear();
         if (scenario == null) {
             return;
         }
-        var override = designerOverrideOf(scenario);
+        var override = designerOverrideOf(scenario, stateId != null ? stateId : scenario.start());
         var machineCatalogue = routeRepresentation(scenario, "GET", PATH_WORKFLOWS + SEGMENT_CATALOGUE);
         runtimeVersion = string(override, KEY_RUNTIME_VERSION, versionOf(machineCatalogue));
         machineUnits.addAll(parseUnits(unitsOf(routeRepresentation(scenario, "GET", PATH_WORKFLOWS))));
@@ -174,13 +185,14 @@ final class DesignerRegistry {
 
     /**
      * @param scenario the active scenario
-     * @return the state-level designer overrides: the base state's fixture merged under the start
+     * @param stateId  the active state id
+     * @return the state-level designer overrides: the base state's fixture merged under the active
      *         state's, or an empty map when neither carries one
      */
-    private static Map<String, Object> designerOverrideOf(Scenario scenario) {
+    private static Map<String, Object> designerOverrideOf(Scenario scenario, String stateId) {
         var override = new LinkedHashMap<String, Object>();
         mergeDesignerOverride(scenario, BASE_STATE, override);
-        mergeDesignerOverride(scenario, scenario.start(), override);
+        mergeDesignerOverride(scenario, stateId, override);
         return override;
     }
 

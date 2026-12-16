@@ -1724,7 +1724,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         operatorActs.clear();
         configRoutes.clear();
         seedStateFixtures();
-        designer.init(scenario);
         // The reset goes first: it clears every ring buffer, and under ordered timing the start state
         // plays its events inline, so a reset after them would throw them away. The previous state's
         // scheduled events are cancelled before it, so none of them lands after the reset.
@@ -1745,7 +1744,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         this.pairingCounter = 0;
         this.fixtureStateId.set(currentScenario.get().start());
         seedStateFixtures();
-        designer.init(currentScenario.get());
         // The reset goes first, as in a scenario switch: the start state's ordered events must survive it.
         streamDropped = false;
         cancelPendingTasks();
@@ -1772,6 +1770,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         initDefaultDecomposition();
         initDefaultPlanChanges();
         initDefaultLessonSource();
+        designer.init(currentScenario.get(), fixtureStateId.get());
     }
 
     /**
