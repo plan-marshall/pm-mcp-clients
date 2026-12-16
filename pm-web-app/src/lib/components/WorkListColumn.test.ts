@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import path from 'node:path';
@@ -66,13 +66,32 @@ describe('WorkListColumn component', () => {
   });
 
   // `installMatchMedia` assigns `window.matchMedia` directly, which `vi.restoreAllMocks` does not
-  // undo; the function the environment had (jsdom's own, which may be absent) is put back after
-  // every case, so a stub never leaks into the next one. The case that installs a stub also asserts
-  // that it starts from the environment's own function, so the check cannot pass by comparing the
-  // original with itself in whatever order the file runs.
-  const originalMatchMedia = window.matchMedia;
+  // undo. Because jsdom leaves `window.matchMedia` undefined, this suite installs a controlled
+  // baseline function before all cases, puts it back after every case, and restores the
+  // environment's own value in `afterAll`. Both stub-installing cases assert they start from that
+  // baseline function, so removing `afterEach` makes the restore failure turn a test red.
+  const envMatchMedia = window.matchMedia;
+  const baselineMatchMedia: typeof window.matchMedia = (query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => true,
+  });
+
+  beforeAll(() => {
+    window.matchMedia = baselineMatchMedia;
+  });
+
   afterEach(() => {
-    window.matchMedia = originalMatchMedia;
+    window.matchMedia = baselineMatchMedia;
+  });
+
+  afterAll(() => {
+    window.matchMedia = envMatchMedia;
   });
 
   it('renders loading skeleton while fetching project detail', () => {
@@ -309,9 +328,9 @@ describe('WorkListColumn component', () => {
   it('brings the open row into the column when the window widens from phone width (D2, D-3)', async () => {
     // The column is hidden below 1024 px; a window that widens past it must bring the open row in,
     // because the scroll box had no usable geometry while the column was hidden.
-    // The environment starts from its own function: a stub a previous case installed was restored by
-    // the hook, so this case never runs on another case's stub, in any order of the file.
-    expect(window.matchMedia).toBe(originalMatchMedia);
+    // The environment starts from the controlled baseline function: a stub a previous case installed
+    // was restored by the hook, so this case never runs on another case's stub, in any order of the file.
+    expect(window.matchMedia).toBe(baselineMatchMedia);
     const media = installMatchMedia(false);
     vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
 
@@ -337,9 +356,30 @@ describe('WorkListColumn component', () => {
     // Shown again, the column puts the open row inside its window.
     expect(column.scrollTop).toBe(60);
 
-    // The case really replaced the environment's function, so the hook's restore measures something:
+    // The case really replaced the baseline function, so the hook's restore measures something:
     // the check would be worthless if the stub had never been installed.
-    expect(window.matchMedia).not.toBe(originalMatchMedia);
+    expect(window.matchMedia).not.toBe(baselineMatchMedia);
+  });
+
+  it('starts from the restored baseline matchMedia and skips scrolling while narrow', async () => {
+    expect(window.matchMedia).toBe(baselineMatchMedia);
+    installMatchMedia(true);
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+
+    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'relay-hardening' });
+    await waitFor(() => expect(screen.getByTestId('work-list-items')).toBeInTheDocument());
+
+    const column = screen.getByTestId('work-list-column');
+    giveColumnHeight(column, 100);
+    giveRowBox(screen.getByTestId('work-item-staged-plan'), 0);
+    giveRowBox(screen.getByTestId('work-item-fix-relay'), 40);
+    giveRowBox(screen.getByTestId('work-item-staged-epic'), 80);
+    giveRowBox(screen.getByTestId('work-item-relay-hardening'), 120);
+    column.scrollTop = 0;
+    await tick();
+
+    expect(column.scrollTop).toBe(0);
+    expect(window.matchMedia).not.toBe(baselineMatchMedia);
   });
 
   it('replaces the address when a sibling plan is clicked (D4)', async () => {
