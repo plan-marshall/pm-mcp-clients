@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-5",
+  "slug": "web-list-separation",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "web-list-separation",
+  "pr": "#866",
+  "landing": "landings/PLAN-5.md",
+  "seq": 5
+}
