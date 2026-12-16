@@ -270,6 +270,7 @@ state landing.open</textarea>
   <body>
     <p>plan(s) done</p>
     <p>  a) first</p>
+    <p><span>a) first</span></p>
   </body>
 </html>`);
 
@@ -286,6 +287,22 @@ state landing.open</textarea>
 
     const hintViolations = await collectTextGuardViolations(page, { locale: 'en' });
     expect(hintViolations.some((v) => v.rule === 'repeated-text')).toBe(true);
+  });
+
+  test('reads a dangling key hint split across a text node and an inline element', async ({
+    page,
+  }) => {
+    await page.setContent(`<!doctype html>
+<html lang="en">
+  <head><title>Start</title></head>
+  <body>
+    <p>Pick <span>a) first</span></p>
+  </body>
+</html>`);
+
+    const violations = await collectTextGuardViolations(page, { locale: 'en' });
+
+    expect(violations.some((v) => v.rule === 'repeated-text')).toBe(true);
   });
 
   test('reads a class that merely contains the word tag', async ({ page }) => {

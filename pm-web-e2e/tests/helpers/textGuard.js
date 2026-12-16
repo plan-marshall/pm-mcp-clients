@@ -32,10 +32,11 @@
  * no allowlist, while 2-segment and 3+-segment dotted catalogue keys (`common.action.save`,
  * `state.plan.running`) continue to fail. Editable workflow source buffers marked with
  * `data-code-editor` (`ProcessDesigner`'s DSL `<textarea>`) are skipped as code, while ordinary form
- * textareas are scanned. Contiguous inline phrasing runs are joined across sibling tags without
- * crossing skipped subtrees (`[data-model-text]`, `code`, chips/badges, unrendered nodes) or block
- * boundaries so tokens split across inline elements (`<span>waiting</span><span>_for_you</span>`)
- * are caught without gluing unrelated spans.
+ * textareas are scanned. Contiguous inline phrasing runs are joined across sibling tags and between
+ * a text node and an inline element without crossing skipped subtrees (`[data-model-text]`, `code`,
+ * chips/badges, unrendered nodes) or block boundaries so tokens split across inline elements
+ * (`<span>waiting</span><span>_for_you</span>`, `Pick <span>a) first</span>`) are caught without
+ * gluing unrelated spans.
  *
  * Audited gaps from PLAN-01 review:
  * - `ThemeChoice.svelte` / CC-F-05: verified resolved; `ThemeChoice` uses `RadioGroup` with
@@ -279,13 +280,14 @@ function collectInPage({ foreignWords, isoPlaceholder, rules }) {
   }
 
   // Catch tokens split across contiguous sibling inline elements (e.g.
-  // `<span>waiting</span><span>_for_you</span>`) while breaking cleanly on blocks, `[data-model-text]`,
-  // code, chips/badges, DSL tokens, and unrendered nodes.
+  // `<span>waiting</span><span>_for_you</span>`) or between text and an inline element (e.g.
+  // `Pick <span>a) first</span>`) while breaking cleanly on blocks, `[data-model-text]`, code,
+  // chips/badges, DSL tokens, and unrendered nodes.
   function scanContainerInlineRuns(container) {
     let buf = '';
     let inlineParts = 0;
     const flush = () => {
-      if (inlineParts >= 2 && buf.trim()) {
+      if (inlineParts >= 1 && buf.trim()) {
         scan(buf, { context: describe(container), inChip: false });
       }
       buf = '';
