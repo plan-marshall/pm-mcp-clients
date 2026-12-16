@@ -1,0 +1,45 @@
+# Builds and runs all three native binaries (pm-operator, pm-relay as pm-mcp, pm-exec) with GraalVM 25.
+# The reusable integration-tests workflow has no GraalVM setup input at its pinned SHA, so this
+# caller carries its own steps with every action pinned by full SHA plus a version comment. This
+# check is not in a ruleset yet: the operator decides that after it has run green for a while.
+name: Native Image
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'pm-operator/**'
+      - 'pm-relay/**'
+      - 'pm-exec/**'
+      - 'pm-api/**'
+      - 'pm-mock-runtime/**'
+      - 'pom.xml'
+      - '.github/workflows/native-image.yml'
+  # Required when the repo uses a GitHub merge queue: without it the queued checks never report
+  # and the queue times out.
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  native-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up GraalVM 25
+        uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
+        with:
+          distribution: graalvm
+          java-version: '25'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify with the native images
+        run: ./mvnw verify -Pnative,integration-tests -Dpm.it.native.required=true

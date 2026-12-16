@@ -12,6 +12,7 @@ package de.planmarshall.exec;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
@@ -98,6 +99,10 @@ class PmExecIT {
 
     static List<String> launcher() {
         var nativeBinary = Path.of(System.getProperty("pm.exec.native", "target/pm-exec"));
+        if (!Files.isExecutable(nativeBinary) && Boolean.getBoolean("pm.it.native.required")) {
+            fail("native binary " + nativeBinary.toAbsolutePath()
+                                + " is missing; -Dpm.it.native.required=true requires it");
+        }
         if (Files.isExecutable(nativeBinary)) {
             return List.of(nativeBinary.toAbsolutePath().toString());
         }

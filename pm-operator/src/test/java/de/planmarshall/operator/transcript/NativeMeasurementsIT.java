@@ -11,6 +11,7 @@ package de.planmarshall.operator.transcript;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import io.nayuki.qrcodegen.QrCode;
 import java.io.IOException;
@@ -74,6 +75,9 @@ class NativeMeasurementsIT {
     @Test
     @DisplayName("records the footprint, the time to the first prompt, and the terminal provider")
     void recordsMeasurements() throws Exception {
+        if (Boolean.getBoolean("pm.it.native.required") && !binary.nativeImage()) {
+            fail("target/pm-operator is not built; -Dpm.it.native.required=true requires the native binary");
+        }
         Assumptions.assumeTrue(binary.nativeImage(),
                             "target/pm-operator is not built; run -Pnative package first");
         var executable = Path.of(binary.command().get(0));
