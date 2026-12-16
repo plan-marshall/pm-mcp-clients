@@ -13,6 +13,10 @@
    * rather than claiming a copy that did not happen, and the confirmation clears itself.
    */
   export let value: string;
+  /** Visually hidden text shown before the value, e.g. the "Machine:" label. */
+  export let prefix = '';
+  /** The id of an adjacent element that describes the chip (its connection mode). */
+  export let describedBy: string | undefined = undefined;
 
   /** How long the confirmation stays beside the value. */
   const COPIED_MS = 2000;
@@ -83,10 +87,12 @@
     type="button"
     class="chip"
     aria-label={$t('common.chip.copy', { value })}
+    aria-describedby={describedBy}
     data-advisory={$t('web.common.copy.title')}
     use:advisory
     on:click={copy}
   >
+    {#if prefix}<span class="sr-only">{prefix}</span>{/if}
     <span class="chip__value">{value}</span>
     <span class="chip__state" aria-live="polite">{copied ? $t('web.common.copied') : ''}</span>
   </button>
@@ -128,6 +134,18 @@
      arrives later is an update the screen reader announces, not a region it never saw. */
   .chip__state:not(:empty) {
     margin-inline-start: var(--space-1);
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   /* A phone gets the 44 px target, as every control of the design system does. */

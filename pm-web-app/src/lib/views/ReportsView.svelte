@@ -67,6 +67,24 @@
   let activeDetailReportId = $state<string | null>(null);
   let syncedRouteReportPlan: string | null | undefined;
 
+  /** The report whose detail stands in the object column, for the trail's title. */
+  const activeReport = $derived.by(() => {
+    if (activeDetailPlanId === null) return null;
+    if (activeDetailReportId) {
+      const byId = items.find((item) => item.id === activeDetailReportId);
+      if (byId) return byId;
+    }
+    return items.find((item) => planIdOf(item) === activeDetailPlanId) ?? null;
+  });
+
+  // The trail names the open report by its title or subject.
+  $effect(() => {
+    const title = activeReport ? activeReport.title || subjectLabelOf(activeReport) : null;
+    if ($runtimeStore.currentReportTitle !== title) {
+      runtimeStore.update((s) => ({ ...s, currentReportTitle: title }));
+    }
+  });
+
   /** The filter query; it runs over the loaded reports only. */
   let query = $state('');
   /** The reports whose body is open past its one line in the list. */

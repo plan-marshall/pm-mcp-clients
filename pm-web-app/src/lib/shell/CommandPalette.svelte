@@ -24,6 +24,7 @@
   import { uniqueId } from '../utils/uniqueId';
   import Button from '../components/Button.svelte';
   import TextField from '../components/TextField.svelte';
+  import KindMark from '../components/KindMark.svelte';
 
   /**
    * The command palette (UX-P-02, UC-PLN-8): the search button of the top bar and `Ctrl+K`/`⌘K` or
@@ -103,8 +104,18 @@
       .join(' › ');
   }
 
-  /** The matches the runtime served, in its order. */
-  const matches = $derived($searchIndexStore.matches);
+  /** The matches the runtime served, in its order, one entry per object. */
+  const matches = $derived.by<FindMatch[]>(() => {
+    const seen = new Set<string>();
+    const unique: FindMatch[] = [];
+    for (const match of $searchIndexStore.matches) {
+      const key = `${match.kind}:${match.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      unique.push(match);
+    }
+    return unique;
+  });
 
   /** The acts the answer offers: one per project it names. */
   const acts = $derived.by<ActRow[]>(() =>
@@ -446,6 +457,7 @@
                   onclick={() => openRow({ key: matchKey(match), kind: match.kind, match })}
                   onmouseenter={() => (selectedKey = matchKey(match))}
                 >
+                  <KindMark kind={match.kind} wordHidden />
                   <span class="command-palette__match-title">{plain(match.title)}</span>
                   {#if locationOf(match).length > 0}
                     <span class="command-palette__match-location">{locationOf(match)}</span>

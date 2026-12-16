@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import path from 'node:path';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import TopBar from './TopBar.svelte';
+import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import * as runtime from '../stores/runtime';
 import { runtimeStore } from '../stores/runtime';
 import { currentLocale, messagesStore } from '../i18n';
@@ -209,5 +211,65 @@ describe('TopBar component (PLAN-144 D2)', () => {
     expect(screen.getByText('Machine')).toBeInTheDocument();
     expect(screen.getByText('System')).toBeInTheDocument();
     expect(screen.getByText('Cleanup')).toBeInTheDocument();
+  });
+
+  it('shows the machine as a Chip that copies the bare name, with the label only visually hidden and the mode described beside it', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+    runtimeStore.update((s) => ({ ...s, currentRoute: 'overview' }));
+    render(TopBar);
+
+    const chip = screen.getByRole('button', { name: 'Copy test-machine' });
+    expect(chip).toHaveClass('chip');
+    expect(chip).toHaveTextContent('test-machine');
+    expect(chip.querySelector('.chip__value')?.textContent).toBe('test-machine');
+    const hiddenLabel = chip.querySelector('.sr-only');
+    expect(hiddenLabel).not.toBeNull();
+    expect(hiddenLabel).toHaveTextContent('Machine:');
+
+    const describedBy = chip.getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    const description = document.getElementById(describedBy ?? '');
+    expect(description).not.toBeNull();
+    expect(description).toHaveAttribute('data-connection-mode');
+    expect(description?.textContent?.trim().length).toBeGreaterThan(0);
+    expect(chip.getAttribute('title') ?? '').not.toContain(description?.textContent?.trim() ?? '');
+
+    await fireEvent.click(chip);
+    expect(writeText).toHaveBeenCalledWith('test-machine');
+  });
+
+  it('keeps the trail and the actions in one row by markup', () => {
+    runtimeStore.update((s) => ({ ...s, currentRoute: 'overview' }));
+    render(TopBar);
+
+    const header = screen.getByTestId('top-bar');
+    const path = header.querySelector('.app-header__path');
+    const actions = header.querySelector('.app-header__actions');
+    expect(path).not.toBeNull();
+    expect(actions).not.toBeNull();
+    expect(path?.parentElement).toBe(header);
+    expect(actions?.parentElement).toBe(header);
+  });
+
+  it('keeps one trail line on a phone and the actions right-aligned when they wrap', () => {
+    const style = stylesheetOf(path.resolve(__dirname, 'TopBar.svelte'));
+
+    expect(ruleOf(style, '.app-header')).toContain('flex-wrap: nowrap');
+    expect(ruleOf(style, '.app-header__actions')).toContain('flex-wrap: wrap');
+    expect(ruleOf(style, '.app-header__actions')).toContain('justify-content: flex-end');
+
+    const phone = blockOf(style, '@media (max-width: 767px)');
+    expect(ruleOf(phone, '.app-header')).toContain('flex-wrap: nowrap');
+    expect(ruleOf(phone, '.app-header__path')).toContain('overflow: hidden');
+    expect(ruleOf(phone, '.app-header__path :global(.breadcrumb__list)')).toContain(
+      'flex-wrap: nowrap',
+    );
+  });
+
+  it('pins the German label of the machine chip', () => {
+    const de = loadMessages('de');
+    expect(de['web.frame.machine.label']).toBe('Maschine:');
   });
 });

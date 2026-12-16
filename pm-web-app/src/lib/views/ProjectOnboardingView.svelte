@@ -20,7 +20,7 @@
     ProjectOnboardingStepStatus,
     StartStateResource,
   } from '../api/client';
-  import { navigateTo } from '../stores/runtime';
+  import { navigateTo, runtimeStore } from '../stores/runtime';
 
   /**
    * A project's onboarding (UC-PRJ-1): its ten steps, the build environment the terminal client
@@ -122,6 +122,14 @@
    * its owner and name).
    */
   const identity = $derived(identityDraft ?? identityProposal(run));
+
+  // The trail names the project this onboarding run is for, never the run's id.
+  $effect(() => {
+    const title = run || beingAdded || projectId ? identity.name || null : null;
+    if ($runtimeStore.currentOnboardingProjectName !== title) {
+      runtimeStore.update((s) => ({ ...s, currentOnboardingProjectName: title }));
+    }
+  });
 
   /**
    * Whether step 3 waits for something only the terminal can give it: the build environment of
