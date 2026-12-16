@@ -4177,15 +4177,33 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS, KEY_MESSAGE, "the text is required"));
             return;
         }
-        DesignerPlaceOutcome outcome;
+        Map<String, Object> refusal;
+        UnitPlacingResult placed = null;
         synchronized (this) {
-            outcome = prepareDesignerPlacement(unit, target, text, body);
+            refusal = designerPlaceRefusal(unit, target, body);
+            if (refusal == null) {
+                var project = DesignerRegistry.MACHINE.equals(target) ? null : target;
+                var result = designer.validate(new WorkflowValidationRequest(text,
+                        JsonTree.string(body, FIELD_UNIT_KIND), unit, project,
+                        JsonTree.string(body, FIELD_DIGEST)));
+                if (result.valid()) {
+                    placed = designer.place(unit, target, text, JsonTree.string(body, FIELD_AUTHOR),
+                            JsonTree.string(body, FIELD_RELEASE));
+                } else {
+                    var resultMap = result.toMap();
+                    var payload = new LinkedHashMap<String, Object>();
+                    payload.put(KEY_ERROR, ERR_UNIT_INVALID);
+                    payload.put(KEY_MESSAGE, "the unit does not validate against its target");
+                    payload.put(FIELD_FINDINGS, resultMap.get(FIELD_FINDINGS));
+                    payload.put("stages", resultMap.get("stages"));
+                    refusal = payload;
+                }
+            }
         }
-        if (outcome.refusalBody() != null) {
-            response.json(409, outcome.refusalBody());
+        if (refusal != null) {
+            response.json(409, refusal);
             return;
         }
-        var placed = outcome.placed();
         broadcastEvent(EVENT_UNIT_PLACED, Map.of(FIELD_UNIT, unit, FIELD_TARGET, target,
                 FIELD_CATALOGUE_DIGEST, placed.catalogueDigest()));
         broadcastEvent(EVENT_UNIT_LANDED, Map.of(FIELD_UNIT, unit, FIELD_TARGET, target,
@@ -4194,37 +4212,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         response.json(200, placed.toMap());
     }
 
-    private record DesignerPlaceOutcome(@Nullable UnitPlacingResult placed,
-            @Nullable Map<String, Object> refusalBody) {
-    }
-
-    private DesignerPlaceOutcome prepareDesignerPlacement(String unit, String target, String text,
+    private @Nullable Map<String, Object> designerPlaceRefusal(String unit, String target,
             Map<String, Object> body) {
         var existing = designer.findUnit(target, unit);
-        var refusal = designerPlaceRefusal(unit, target, existing, body);
-        if (refusal != null) {
-            return new DesignerPlaceOutcome(null, refusal);
-        }
-        var project = DesignerRegistry.MACHINE.equals(target) ? null : target;
-        var result = designer.validate(new WorkflowValidationRequest(text,
-                JsonTree.string(body, FIELD_UNIT_KIND), unit, project, JsonTree.string(body, FIELD_DIGEST)));
-        if (!result.valid()) {
-            var resultMap = result.toMap();
-            var payload = new LinkedHashMap<String, Object>();
-            payload.put(KEY_ERROR, ERR_UNIT_INVALID);
-            payload.put(KEY_MESSAGE, "the unit does not validate against its target");
-            payload.put(FIELD_FINDINGS, resultMap.get(FIELD_FINDINGS));
-            payload.put("stages", resultMap.get("stages"));
-            return new DesignerPlaceOutcome(null, payload);
-        }
-        return new DesignerPlaceOutcome(
-                designer.place(unit, target, text, JsonTree.string(body, FIELD_AUTHOR),
-                        JsonTree.string(body, FIELD_RELEASE)),
-                null);
-    }
-
-    private @Nullable Map<String, Object> designerPlaceRefusal(String unit, String target,
-            @Nullable WorkflowUnit existing, Map<String, Object> body) {
         if (existing != null && WorkflowUnit.GROUP_COMPILED_ONLY.equals(existing.group())) {
             return Map.of(KEY_ERROR, ERR_UNIT_NOT_DESIGNABLE, KEY_MESSAGE,
                     unit + " is compiled only and can never be replaced");
