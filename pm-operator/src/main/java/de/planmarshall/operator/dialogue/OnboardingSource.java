@@ -91,9 +91,17 @@ public final class OnboardingSource implements StateDialogue.Source {
 
     @Override
     public StateDialogue.Frame choose(String linkId) throws IOException {
+        return choose(linkId, Map.of());
+    }
+
+    @Override
+    public StateDialogue.Frame choose(String linkId, Map<String, Object> values) throws IOException {
         gate.verifyAct();
+        var body = new java.util.LinkedHashMap<String, Object>();
+        body.put("link", linkId);
+        body.putAll(values);
         var response = runtime.send(HttpRequest.json("POST", STEP_PATH,
-                            JsonTree.write(Map.of("link", linkId))));
+                            JsonTree.write(body)));
         if (response.status() != 200) {
             throw new IOException("the onboarding step answered HTTP " + response.status());
         }

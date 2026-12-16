@@ -81,7 +81,7 @@ class ChoicePromptTest {
     }
 
     @Test
-    @DisplayName("rule 2: the chosen answer is echoed")
+    @DisplayName("rule 2: the chosen answer is never echoed")
     void echoesTheAnswer() {
         var out = new StringWriter();
         var prompt = createPrompt("\n", out, "en");
@@ -89,7 +89,7 @@ class ChoicePromptTest {
         prompt.addChoice("task", "after the current task", null, null, true);
 
         prompt.ask();
-        assertTrue(out.toString().contains("Chosen: after the current task"), out.toString());
+        assertFalse(out.toString().contains("Chosen:"), out.toString());
     }
 
     @Test
@@ -463,17 +463,17 @@ class ChoicePromptTest {
     }
 
     @Test
-    @DisplayName("rule 14: the keep key is l in German and is offered with the other keys")
+    @DisplayName("rule 14: the keep key is b in German from the catalogue and is offered with the other keys")
     void keepKeyIsGermanAndOffered() {
         var out = new StringWriter();
-        var prompt = createPrompt("9\nl\n", out, "de").keepKey("l) lass sie laufen");
+        var prompt = createPrompt("9\nb\n", out, "de").keepKey("b) lass sie laufen");
         prompt.addChoice("drain", "Wenn fertig", null, null, true);
         prompt.addChoice("now", "Jetzt", null, null, false);
 
         assertThrows(ChoicePrompt.KeepException.class, prompt::ask);
         var output = out.toString();
-        assertTrue(output.contains("l) lass sie laufen"), output);
-        assertTrue(output.contains("1-2, v, l"), output);
+        assertTrue(output.contains("b) lass sie laufen"), output);
+        assertTrue(output.contains("1-2, v, b"), output);
     }
 
     @Test

@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -28,6 +29,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.operator.OperatorStyle;
+import de.planmarshall.operator.StartPrompt;
 import de.planmarshall.operator.TerminalSanitizer;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
@@ -97,16 +99,40 @@ public final class StateDialogue {
                         ASPECT, PROVIDER, "version", "current", "default", "cause", "fix");
 
     /**
+     * Creates one prompt whose locale the dialogue supplies, so a recorded language switch takes
+     * effect on the next state's prompt at once.
+     */
+    @FunctionalInterface
+    public interface PromptFactory {
+        ChoicePrompt create(String locale, String stateId);
+    }
+
+    /**
      * One link a state offers.
      *
      * @param id          the link's id as the runtime reports it
      * @param rel         the link relation, if the runtime reports one
      * @param preselected whether Enter takes this link
+     * @param params      the free-parameter descriptors of the link, by parameter name
      */
-    public record Link(String id, @Nullable String rel, boolean preselected) {
+    public record Link(String id, @Nullable String rel, boolean preselected,
+    Map<String, String> params) {
 
         public Link {
             Objects.requireNonNull(id, "id");
+            params = Collections.unmodifiableMap(new LinkedHashMap<>(
+                                Objects.requireNonNull(params, "params")));
+        }
+
+        /**
+         * A link that takes no parameters.
+         *
+         * @param id          the link's id
+         * @param rel         the link relation
+         * @param preselected whether Enter takes this link
+         */
+        public Link(String id, @Nullable String rel, boolean preselected) {
+            this(id, rel, preselected, Map.of());
         }
     }
 
@@ -171,14 +197,31 @@ public final class StateDialogue {
          * @throws IOException on transport failure
          */
         Frame choose(String linkId) throws IOException;
+
+        /**
+         * Sends the chosen link together with the values a link with parameters carries.
+         *
+         * @param linkId the link's id
+         * @param values the typed values, by parameter name
+         * @return the state the runtime reports afterwards
+         * @throws IOException on transport failure
+         */
+        default Frame choose(String linkId, Map<String, Object> values) throws IOException {
+            return choose(linkId);
+        }
+    }
+
+    /** One answered state: the link taken and the values typed into its parameters. */
+    private record Chosen(Link link, Map<String, Object> values) {
     }
 
     private final Source source;
     private final PrintWriter out;
-    private final String locale;
-    private final Function<String, ChoicePrompt> prompts;
+    private final @Nullable Function<String, ChoicePrompt> prompts;
+    private final @Nullable PromptFactory localizedPrompts;
     private final List<OnboardingAspect> aspects;
-    private final long workingTimeoutNanos;
+    private String locale;
+    private boolean suppressEntryIntro;
     private Style style = new Style(false, false);
 
     /**
@@ -195,12 +238,28 @@ public final class StateDialogue {
     }
 
     /**
+     * Creates a dialogue whose prompts follow a language switch.
+     *
+     * @param source  the runtime to read and act on
+     * @param out     the output of the dialogue
+     * @param locale  the interface locale
+     * @param prompts creates the strict choice prompt of one state, by locale and state id
+     */
+    public StateDialogue(Source source, PrintWriter out, String locale, PromptFactory prompts) {
+        this(source, Objects.requireNonNull(out, "out"), locale, null,
+                            Objects.requireNonNull(prompts, "prompts"),
+                            source instanceof OnboardingSource onboardingSource
+                                                ? onboardingSource.aspects()
+                                                : List.of(OnboardingAspect.values()),
+                            WORKING_TIMEOUT);
+    }
+
+    /**
      * @param source         the runtime to read and act on
      * @param out            the output of the dialogue
      * @param locale         the interface locale
      * @param prompts        creates the strict choice prompt of one state, by its state id
-     * @param workingTimeout how long one working state may stay without a link before the
-     *                       dialogue gives up; must be positive
+     * @param workingTimeout ignored; a working state waits without a time limit
      */
     public StateDialogue(Source source, PrintWriter out, String locale,
                         Function<String, ChoicePrompt> prompts, Duration workingTimeout) {
@@ -212,7 +271,7 @@ public final class StateDialogue {
     }
 
     /**
-     * Creates a dialogue that gives up on a working state after {@link #WORKING_TIMEOUT}.
+     * Creates a dialogue that waits on a working state without a time limit.
      *
      * @param source  the runtime to read and act on
      * @param out     the output of the dialogue
@@ -229,16 +288,52 @@ public final class StateDialogue {
     private StateDialogue(Source source, PrintWriter out, String locale,
                         Function<String, ChoicePrompt> prompts,
                         List<OnboardingAspect> aspects, Duration workingTimeout) {
+        this(source, out, locale, prompts, null, aspects, workingTimeout);
+    }
+
+    private StateDialogue(Source source, PrintWriter out, String locale,
+                        @Nullable Function<String, ChoicePrompt> prompts,
+                        @Nullable PromptFactory localizedPrompts, List<OnboardingAspect> aspects,
+                        Duration workingTimeout) {
         this.source = Objects.requireNonNull(source, "source");
         this.out = Objects.requireNonNull(out, "out");
         this.locale = Objects.requireNonNull(locale, "locale");
-        this.prompts = Objects.requireNonNull(prompts, "prompts");
+        this.prompts = prompts;
+        this.localizedPrompts = localizedPrompts;
+        if (prompts == null && localizedPrompts == null) {
+            throw new NullPointerException("prompts");
+        }
         this.aspects = List.copyOf(Objects.requireNonNull(aspects, "aspects"));
         Objects.requireNonNull(workingTimeout, "workingTimeout");
         if (workingTimeout.isNegative() || workingTimeout.isZero()) {
             throw new IllegalArgumentException("the working timeout must be positive");
         }
-        this.workingTimeoutNanos = workingTimeout.toNanos();
+    }
+
+    /**
+     * @return the interface locale the dialogue speaks now
+     */
+    public String locale() {
+        return locale;
+    }
+
+    /**
+     * Suppresses the {@code onboard.mode} intro and step overview where the entry already printed
+     * them, so a first entry never shows the intro twice.
+     *
+     * @param suppress whether the entry printed the intro
+     * @return this dialogue
+     */
+    public StateDialogue suppressEntryIntro(boolean suppress) {
+        this.suppressEntryIntro = suppress;
+        return this;
+    }
+
+    private ChoicePrompt promptFor(String stateId) {
+        if (localizedPrompts != null) {
+            return localizedPrompts.create(locale, stateId);
+        }
+        return Objects.requireNonNull(prompts).apply(stateId);
     }
 
     /**
@@ -259,49 +354,351 @@ public final class StateDialogue {
     public Frame run() throws IOException {
         var frame = source.fetch();
         @Nullable Frame last = null;
-        var deadline = System.nanoTime() + workingTimeoutNanos;
+        @Nullable String progressShown = null;
         while (true) {
             if (!frame.equals(last)) {
                 render(frame);
                 last = frame;
-                deadline = System.nanoTime() + workingTimeoutNanos;
             }
             if (frame.isFinal()) {
                 return frame;
             }
             if (frame.links().isEmpty()) {
-                if (System.nanoTime() > deadline) {
-                    out.println(style.paint(Style.Role.ATTENTION,
-                                        MessageCatalogue.format(locale, "onboard.state.waits", Map.of())));
-                    out.flush();
-                    return frame;
+                progressShown = showProgress(frame, progressShown);
+                if (promptFor(frame.stateId()).cancelRequested()) {
+                    finishProgress(progressShown);
+                    throw new StartPrompt.InterruptException();
                 }
                 LockSupport.parkNanos(POLL_PAUSE_NANOS);
                 frame = source.fetch();
+                if (!frame.links().isEmpty() || frame.isFinal()) {
+                    finishProgress(progressShown);
+                    progressShown = null;
+                }
                 continue;
             }
             var chosen = ask(frame);
-            frame = source.choose(chosen.id());
+            var next = source.choose(chosen.link().id(), chosen.values());
+            updateLocale(chosen.values());
+            if (isConsent(frame) && "no".equals(chosen.link().id())
+                                && next.stateId().equals(frame.stateId())) {
+                out.println(MessageCatalogue.format(locale, "onboard.state.nothing_done", Map.of()));
+                out.flush();
+                last = null;
+            }
+            frame = next;
         }
     }
 
-    private Link ask(Frame frame) {
-        var prompt = prompts.apply(frame.stateId())
-                            .leaveLabel(title(frame));
-        for (var link : frame.links()) {
-            prompt.addChoice(new ChoicePrompt.Choice(link.id(), label(frame, link.id()), null, null,
-                                link.preselected()));
+    private @Nullable String showProgress(Frame frame, @Nullable String shown) {
+        var summary = frame.summary();
+        var text = summary != null && !summary.isBlank() ? summary : title(frame);
+        var line = "  " + Glyphs.SPINNER + " " + TerminalSanitizer.sanitizeLine(text);
+        if (!line.equals(shown)) {
+            out.print("\r" + line);
+            out.flush();
         }
-        var chosen = prompt.ask();
+        return line;
+    }
+
+    private void finishProgress(@Nullable String shown) {
+        if (shown != null) {
+            out.println();
+            out.flush();
+        }
+    }
+
+    private void updateLocale(Map<String, Object> values) {
+        Object chosen = values.get("interface");
+        if (chosen == null) {
+            chosen = values.get("language_interface");
+        }
+        if (chosen instanceof String code && ("en".equals(code) || "de".equals(code))) {
+            locale = code;
+        }
+    }
+
+    private Chosen ask(Frame frame) {
+        var prompt = promptFor(frame.stateId()).leaveLabel(leaveLabel(frame))
+                            .leaveMessageKey("operator.dialogue.left_onboarding");
+        if (isConsent(frame)) {
+            var id = prompt.askStateConsent(title(frame), consentChoices(frame));
+            return new Chosen(linkById(frame, id), Map.of());
+        }
+        var id = prompt.askState(title(frame), stateChoices(frame), null);
+        var link = linkById(frame, id);
+        return new Chosen(link, readParams(prompt, link, frame));
+    }
+
+    private String leaveLabel(Frame frame) {
+        if (frame.step() >= 1 && frame.totalSteps() >= 1) {
+            var name = stepName(frame);
+            if (!name.isEmpty()) {
+                return "[" + frame.step() + "/" + frame.totalSteps() + "] " + name;
+            }
+        }
+        return title(frame);
+    }
+
+    private Link linkById(Frame frame, String id) {
         for (var link : frame.links()) {
-            if (link.id().equals(chosen.key())) {
+            if (link.id().equals(id)) {
                 return link;
             }
         }
         throw new IllegalStateException("the prompt answered a choice the state does not offer");
     }
 
+    private static boolean isConsent(Frame frame) {
+        if (!(frame.facts().get("kind") instanceof String)) {
+            return false;
+        }
+        var hasYes = frame.links().stream().anyMatch(link -> "yes".equals(link.id()));
+        var hasNo = frame.links().stream().anyMatch(link -> "no".equals(link.id()));
+        return hasYes || hasNo;
+    }
+
+    private List<ChoicePrompt.StateChoice> stateChoices(Frame frame) {
+        var choices = new ArrayList<ChoicePrompt.StateChoice>();
+        for (var link : frame.links()) {
+            choices.add(new ChoicePrompt.StateChoice(link.id(), label(frame, link.id()),
+                                linkKey(link), link.preselected()));
+        }
+        return choices;
+    }
+
+    private @Nullable String linkKey(Link link) {
+        var candidates = new ArrayList<String>();
+        candidates.add(link.id());
+        if (link.rel() != null && !link.rel().isBlank()) {
+            candidates.add(link.rel());
+        }
+        for (var candidate : candidates) {
+            var key = "operator.key." + candidate;
+            if (MessageCatalogue.hasKey(locale, key)) {
+                var text = MessageCatalogue.format(locale, key, Map.of());
+                if (!text.isBlank()) {
+                    return text;
+                }
+            }
+        }
+        return null;
+    }
+
+    private List<ChoicePrompt.StateChoice> consentChoices(Frame frame) {
+        var choices = new ArrayList<ChoicePrompt.StateChoice>();
+        for (var link : frame.links()) {
+            if ("yes".equals(link.id()) || "yes_remember".equals(link.id())
+                                || "remember".equals(link.id()) || "no".equals(link.id())) {
+                choices.add(new ChoicePrompt.StateChoice(link.id(), label(frame, link.id()),
+                                    null, false));
+            }
+        }
+        return choices;
+    }
+
+    private Map<String, Object> readParams(ChoicePrompt prompt, Link link, Frame frame) {
+        var values = new LinkedHashMap<String, Object>();
+        for (var entry : link.params().entrySet()) {
+            values.put(entry.getKey(), askParam(prompt, frame, entry.getKey(), entry.getValue()));
+        }
+        return values;
+    }
+
+    private Object askParam(ChoicePrompt prompt, Frame frame, String name, String rawType) {
+        var type = ParamType.parse(rawType);
+        var label = fieldLabel(name);
+        if (type.list()) {
+            return askToggle(prompt, frame, name, label, type);
+        }
+        if (type.enumValues() != null) {
+            return askEnum(prompt, label, type.enumValues());
+        }
+        if (isSecret(name)) {
+            return prompt.readSecretLine(label);
+        }
+        if ("int".equals(type.scalar())) {
+            return askInt(prompt, label);
+        }
+        return prompt.readPromptedLine(label);
+    }
+
+    private static boolean isSecret(String name) {
+        var lower = name.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("token") || lower.contains("secret") || lower.contains("password");
+    }
+
+    private String fieldLabel(String name) {
+        for (var key : List.of("onboard.field." + name, "operator.field." + name,
+                            "onboard.field." + name.replace('_', '-'))) {
+            if (MessageCatalogue.hasKey(locale, key)) {
+                return MessageCatalogue.format(locale, key, Map.of());
+            }
+        }
+        return name;
+    }
+
+    private Object askInt(ChoicePrompt prompt, String label) {
+        while (true) {
+            var line = prompt.readPromptedLine(label);
+            try {
+                return Integer.parseInt(line.trim());
+            } catch (NumberFormatException _) {
+                out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.enter_number", Map.of()));
+                out.flush();
+            }
+        }
+    }
+
+    private Object askEnum(ChoicePrompt prompt, String label, List<String> options) {
+        var rendered = new StringBuilder(label).append(":");
+        for (int i = 0; i < options.size(); i++) {
+            rendered.append("  ").append(i + 1).append(") ").append(options.get(i));
+        }
+        while (true) {
+            var line = prompt.readPromptedLine(rendered.toString()).trim();
+            var chosen = optionChoice(line, options);
+            if (chosen != null) {
+                return chosen;
+            }
+            out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.not_offered",
+                                Map.of("input", line, "offered", offered(options))));
+            out.flush();
+        }
+    }
+
+    private List<String> askToggle(ChoicePrompt prompt, Frame frame, String name, String label,
+                        ParamType type) {
+        var options = type.enumValues();
+        if (options == null) {
+            options = factList(frame, name);
+        }
+        if (options.isEmpty()) {
+            var line = prompt.readPromptedLine(label).trim();
+            if (line.isEmpty()) {
+                return List.of();
+            }
+            return List.of(line.split("[\\s,]+"));
+        }
+        var rendered = new StringBuilder(label).append(":");
+        for (int i = 0; i < options.size(); i++) {
+            rendered.append("  ").append(i + 1).append(") [ ] ").append(options.get(i));
+        }
+        while (true) {
+            var line = prompt.readPromptedLine(rendered.toString()).trim();
+            if (line.isEmpty()) {
+                return List.of();
+            }
+            var selected = new LinkedHashSet<String>();
+            var valid = true;
+            for (var token : line.split("[\\s,]+")) {
+                var chosen = optionChoice(token, options);
+                if (chosen == null) {
+                    valid = false;
+                    break;
+                }
+                if (!selected.add(chosen)) {
+                    selected.remove(chosen);
+                }
+            }
+            if (valid) {
+                var ordered = new ArrayList<String>();
+                for (var option : options) {
+                    if (selected.contains(option)) {
+                        ordered.add(option);
+                    }
+                }
+                return ordered;
+            }
+            out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.not_offered",
+                                Map.of("input", line, "offered", offered(options))));
+            out.flush();
+        }
+    }
+
+    private static @Nullable String optionChoice(String line, List<String> options) {
+        try {
+            var number = Integer.parseInt(line);
+            return number >= 1 && number <= options.size() ? options.get(number - 1) : null;
+        } catch (NumberFormatException _) {
+            for (var option : options) {
+                if (option.equalsIgnoreCase(line)) {
+                    return option;
+                }
+            }
+            return null;
+        }
+    }
+
+    private static String offered(List<String> options) {
+        var offered = new StringBuilder();
+        for (int i = 0; i < options.size(); i++) {
+            if (!offered.isEmpty()) {
+                offered.append(", ");
+            }
+            offered.append(i + 1);
+        }
+        return offered.toString();
+    }
+
+    private static List<String> factList(Frame frame, String name) {
+        var raw = frame.facts().get(name);
+        if (!(raw instanceof List<?> items)) {
+            return List.of();
+        }
+        var values = new ArrayList<String>();
+        for (var item : items) {
+            if (item instanceof Map<?, ?> map) {
+                for (var key : List.of("id", "name", "value")) {
+                    if (map.get(key) instanceof String text) {
+                        values.add(text);
+                        break;
+                    }
+                }
+            } else if (item != null) {
+                values.add(String.valueOf(item));
+            }
+        }
+        return values;
+    }
+
+    /** A parsed free-parameter type of the link grammar. */
+    private record ParamType(String scalar, boolean list, @Nullable List<String> enumValues) {
+
+        static ParamType parse(String raw) {
+            var text = raw.strip();
+            if (text.endsWith("?")) {
+                text = text.substring(0, text.length() - 1);
+            }
+            var list = false;
+            if (text.startsWith("list<") && text.endsWith(">")) {
+                list = true;
+                text = text.substring("list<".length(), text.length() - 1).strip();
+            }
+            var scalar = text;
+            List<String> enumValues = null;
+            var bracket = text.indexOf('[');
+            if (text.startsWith("enum[") && text.endsWith("]")) {
+                scalar = "enum";
+                enumValues = List.of(text.substring("enum[".length(), text.length() - 1).split("\\|"));
+            } else if (bracket > 0) {
+                scalar = text.substring(0, bracket);
+            }
+            return new ParamType(scalar, list, enumValues);
+        }
+    }
+
     private void render(Frame frame) {
+        if (ONBOARD_COMPLETED.equals(frame.stateId())) {
+            out.println(style.paint(Style.Role.DONE, Glyphs.CHECK + " " + title(frame)));
+            for (var line : content(frame)) {
+                for (var wrapped : wrap(line, CONTENT_WIDTH)) {
+                    out.println(style.paint(Style.Role.MUTED, "  " + wrapped));
+                }
+            }
+            out.flush();
+            return;
+        }
         var header = stepLine(frame);
         var kindRole = OperatorStyle.stateRole(frame.kind());
         if (kindRole != null) {
@@ -356,10 +753,13 @@ public final class StateDialogue {
      */
     String stepLine(Frame frame) {
         var title = title(frame);
+        var name = stepName(frame);
+        if (frame.totalSteps() == 1) {
+            return name.isEmpty() ? title : name + Glyphs.SEP + title;
+        }
         if (frame.step() < 1 || frame.totalSteps() < 1) {
             return title;
         }
-        var name = stepName(frame);
         if (name.isEmpty()) {
             // A state of an aspect the run does not inject names no step: the overview lists the
             // injected aspects only, and "Done" is reserved for the run's own last state.
@@ -383,7 +783,7 @@ public final class StateDialogue {
             return modeContent(frame);
         }
         if (ONBOARD_COMPLETED.equals(frame.stateId())) {
-            return List.of(MessageCatalogue.format(locale, "onboard.completed.next", Map.of()));
+            return completedContent(frame);
         }
         var lines = new ArrayList<String>();
         if (!hasTitle(frame) && frame.summary() != null && !frame.summary().isBlank()) {
@@ -393,8 +793,44 @@ public final class StateDialogue {
         return lines;
     }
 
+    private List<String> completedContent(Frame frame) {
+        var lines = new ArrayList<String>();
+        if (frame.facts().get("step_summaries") instanceof Map<?, ?> summaries) {
+            for (var entry : summaries.entrySet()) {
+                var step = String.valueOf(entry.getKey());
+                var value = rendered(entry.getValue());
+                if (value == null) {
+                    continue;
+                }
+                lines.add(MessageCatalogue.format(locale, "onboard.completed.summary_line", Map.of(
+                                    "step", stepLabel(step), "summary", TerminalSanitizer.sanitizeLine(value))));
+            }
+        }
+        lines.add(MessageCatalogue.format(locale, "onboard.completed.next", Map.of()));
+        return lines;
+    }
+
+    private String stepLabel(String stepNumber) {
+        try {
+            var step = Integer.parseInt(stepNumber);
+            var aspect = aspects.stream().filter(a -> a.step() == step).findFirst().orElse(null);
+            if (aspect != null) {
+                return MessageCatalogue.format(locale, aspect.stepNameKey(), Map.of());
+            }
+            if (step == 7) {
+                return MessageCatalogue.format(locale, "onboard.step.plans", Map.of());
+            }
+        } catch (NumberFormatException _) {
+            return stepNumber;
+        }
+        return stepNumber;
+    }
+
     private List<String> modeContent(Frame frame) {
         var lines = new ArrayList<String>();
+        if (suppressEntryIntro) {
+            return lines;
+        }
         lines.add(MessageCatalogue.format(locale, "onboard.entry.intro", Map.of(TOTAL_PARAM, frame.totalSteps())));
         addStepOverview(lines);
         return lines;
@@ -674,6 +1110,14 @@ public final class StateDialogue {
      * @return the link's label from the catalogue
      */
     String label(Frame frame, String linkId) {
+        if (linkId.startsWith("change:")) {
+            var aspect = linkId.substring("change:".length());
+            var aspectKey = "onboard.auto.aspect." + aspect;
+            var aspectName = MessageCatalogue.hasKey(locale, aspectKey)
+                                ? MessageCatalogue.format(locale, aspectKey, Map.of()) : aspect;
+            return MessageCatalogue.format(locale, "onboard.auto.result.change_label",
+                                Map.of("aspect", aspectName));
+        }
         var own = prefix(frame.stateId()) + normalise(frame.stateId()) + ".option." + linkId;
         if (MessageCatalogue.hasKey(locale, own)) {
             return MessageCatalogue.format(locale, own, Map.of());
@@ -804,8 +1248,13 @@ public final class StateDialogue {
             reportedTotal = JsonTree.positiveInteger(map, TOTAL_STEPS_FIELD);
         }
         int effectiveTotal = reportedTotal != null ? reportedTotal : totalSteps;
+        var facts = new LinkedHashMap<String, Object>(factsOf(source));
+        if (!facts.containsKey("step_summaries")
+                            && map.get("step_summaries") instanceof Map<?, ?> summaries) {
+            facts.put("step_summaries", summaries);
+        }
         return new Frame(stateId, kindOf(source), stepOf(source, map, stateId, effectiveTotal, project),
-                            effectiveTotal, summaryOf(source), factsOf(source), linksOf(source));
+                            effectiveTotal, summaryOf(source), facts, linksOf(source));
     }
 
     private static @Nullable String kindOf(Map<String, Object> source) {
@@ -899,11 +1348,25 @@ public final class StateDialogue {
                 var id = JsonTree.string(map, "id");
                 if (id != null) {
                     links.add(new Link(id, JsonTree.string(map, "rel"),
-                                        Boolean.TRUE.equals(JsonTree.bool(map, "preselected"))));
+                                        Boolean.TRUE.equals(JsonTree.bool(map, "preselected")),
+                                        paramsOf(JsonTree.asObject(map.get("params")))));
                 }
             }
         }
         return links;
+    }
+
+    private static Map<String, String> paramsOf(@Nullable Map<String, Object> params) {
+        var parsed = new LinkedHashMap<String, String>();
+        if (params == null) {
+            return parsed;
+        }
+        for (var entry : params.entrySet()) {
+            if (entry.getValue() instanceof String type) {
+                parsed.put(entry.getKey(), type);
+            }
+        }
+        return parsed;
     }
 
     private static List<Link> flatLinks(@Nullable Map<String, Object> flat) {
@@ -915,11 +1378,12 @@ public final class StateDialogue {
             var map = JsonTree.asObject(entry.getValue());
             var rel = map != null ? JsonTree.string(map, "rel") : null;
             var preselected = map != null && Boolean.TRUE.equals(JsonTree.bool(map, "preselected"));
-            links.add(new Link(entry.getKey(), rel, preselected));
+            var params = map != null ? paramsOf(JsonTree.asObject(map.get("params"))) : Map.<String, String>of();
+            links.add(new Link(entry.getKey(), rel, preselected, params));
         }
         if (!links.isEmpty() && links.stream().noneMatch(Link::preselected)) {
             var last = links.removeLast();
-            links.add(new Link(last.id(), last.rel(), true));
+            links.add(new Link(last.id(), last.rel(), true, last.params()));
         }
         return links;
     }

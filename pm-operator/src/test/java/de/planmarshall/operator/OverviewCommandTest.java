@@ -413,7 +413,7 @@ class OverviewCommandTest {
             var stateDialogue = executeMockLangC(projectsAndStart, "q\n", "project", "setup", "cui-parent");
             assertAll(
                                 () -> assertAsciiOutput("StateDialogue", stateDialogue),
-                                () -> assertTrue(stateDialogue.contains("1) Record this choice <-"), stateDialogue));
+                                () -> assertTrue(stateDialogue.contains("Record this choice? [Enter]"), stateDialogue));
 
             var noticeBuf = new StringWriter();
             var noticeOut = AsciiOutput.of(new PrintWriter(noticeBuf, true), Map.of("LANG", "C"));

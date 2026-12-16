@@ -376,13 +376,13 @@ class RuntimeActDialogueTest {
     }
 
     @Test
-    @DisplayName("the German dialogue says l instead of k")
-    void germanKeepsWithL() throws Exception {
+    @DisplayName("the German dialogue says b instead of k")
+    void germanKeepsWithB() throws Exception {
         serve(200, snapshotJson(1, 0, 1, 1, 0, 1));
 
         Answer answer;
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {
-            virtual.type("l\n");
+            virtual.type("b\n");
             answer = RuntimeActDialogue.confirm(context(virtual, GERMAN), new PrintWriter(out), new PrintWriter(err),
                                 Act.STOP, null, false, null);
         }
@@ -391,7 +391,7 @@ class RuntimeActDialogueTest {
         assertAll(
                             () -> assertNull(answer.when()),
                             () -> assertTrue(screen.contains("Runtime stoppen?"), screen),
-                            () -> assertTrue(screen.contains("l) lass sie laufen"), screen)
+                            () -> assertTrue(screen.contains("b) lass sie laufen"), screen)
         );
     }
 

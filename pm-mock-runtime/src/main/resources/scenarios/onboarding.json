@@ -308,7 +308,11 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/language/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "interface": "enum[de|en]",
+              "model": "enum[same|de|en]"
+            }
           }
         ]
       },
@@ -1548,7 +1552,10 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/catalogue/record",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "models": "list<text>"
+            }
           }
         ]
       },
@@ -1755,6 +1762,122 @@
           "method": "POST",
           "href": "/api/v1/onboarding/roles/consent",
           "next": "roles.validate"
+        }
+      }
+    },
+    "roles.propose": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "roles.propose",
+          "kind": "operator_wait",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "The steward proposes 2 departures",
+          "departures": [
+            {
+              "role": "qgate",
+              "class": "read_only",
+              "from": "OpenCode \u00b7 qwen-coder",
+              "to": "Claude Code \u00b7 sonnet-5.5",
+              "reason": "reads only; a fast model suffices"
+            },
+            {
+              "role": "refine",
+              "class": "read_only",
+              "from": "Claude Code \u00b7 opus-5.5",
+              "to": "Claude Code \u00b7 sonnet-5.5",
+              "reason": "refine loops back twice as often on sonnet-5.5."
+            }
+          ]
+        },
+        "links": [
+          {
+            "id": "back",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/propose-back"
+          },
+          {
+            "id": "accept",
+            "rel": "submit",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/propose",
+            "preselected": true,
+            "params": {
+              "reject": "list<text>"
+            }
+          }
+        ]
+      },
+      "links": {
+        "back": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/propose-back",
+          "next": "roles.review"
+        },
+        "accept": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/propose",
+          "next": "roles.review"
+        }
+      }
+    },
+    "roles.speech-consent": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "roles.speech-consent",
+          "kind": "operator_wait",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "Allow these methods for dictation?",
+          "kind": "transcribe_browser",
+          "runs": "the microphone of the web app only; the terminal records no audio"
+        },
+        "links": [
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/speech-decline"
+          },
+          {
+            "id": "yes_remember",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/speech-remember"
+          },
+          {
+            "id": "yes",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/speech",
+            "preselected": true
+          }
+        ]
+      },
+      "links": {
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/speech-decline",
+          "next": "roles.review"
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/speech-remember",
+          "next": "roles.review"
+        },
+        "yes": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/speech",
+          "next": "roles.review"
         }
       }
     },
@@ -2217,16 +2340,19 @@
         },
         "links": [
           {
-            "id": "continue",
-            "rel": "next",
+            "id": "set",
+            "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/providers/credentials",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "token": "text[1..2000]"
+            }
           }
         ]
       },
       "links": {
-        "continue": {
+        "set": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/credentials",
           "next": "providers.verify-consent"

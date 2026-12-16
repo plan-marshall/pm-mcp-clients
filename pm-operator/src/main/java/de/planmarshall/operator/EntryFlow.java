@@ -209,8 +209,53 @@ public final class EntryFlow {
             out.println();
         }
         out.flush();
-        runOnboardingDialogue(runtime, out, reader, locale);
-        return refreshedAfterDialogue(runtime, status, cBadges);
+        runOnboardingDialogue(runtime, out, reader, locale, completedStep == 0);
+        var refreshed = refreshedAfterDialogue(runtime, status, cBadges);
+        if (!isMachineOnboarded(refreshed.status())) {
+            return refreshed;
+        }
+        if (context.gate().permits() && askConnectWebApp(reader, context, out, locale)) {
+            var afterWeb = openWebAccess(runtime, refreshed.status(), out, isSsh, webPort,
+                                refreshed.initialBadges(), refreshed.consoleBadges());
+            return afterWeb;
+        }
+        return refreshed;
+    }
+
+    /**
+     * Asks one {@code y}/{@code n} consent before the entry connects the web app after the last
+     * onboarding step. {@code Enter} never grants; only {@code y} (German {@code j}) does.
+     *
+     * @return {@code true} only when the operator answered yes
+     */
+    private boolean askConnectWebApp(LineReader reader, OperatorContext context, PrintWriter out,
+                        String locale) {
+        var prompt = MessageCatalogue.format(locale, "operator.entry.web_consent", Map.of());
+        while (true) {
+            String line;
+            try {
+                line = reader.readLine(AsciiOutput.text(context, prompt));
+            } catch (EndOfFileException | UserInterruptException _) {
+                return false;
+            }
+            var answer = line == null ? "" : line.trim().toLowerCase(Locale.ROOT);
+            if (answer.isEmpty()) {
+                out.println(MessageCatalogue.format(locale, "operator.dialogue.consent.type_yn", Map.of()));
+                out.flush();
+                continue;
+            }
+            if ("y".equals(answer) || "j".equals(answer)) {
+                return true;
+            }
+            if ("n".equals(answer) || ChoicePrompt.isLeave(locale, answer)) {
+                return false;
+            }
+            out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered",
+                                Map.of("input", TerminalSanitizer.sanitizeLine(line),
+                                                    "offered", locale.toLowerCase(Locale.ROOT).startsWith("de")
+                                                                        ? "j, n, v" : "y, n, q")));
+            out.flush();
+        }
     }
 
     private void printUnonboardedHeader(PrintWriter out, String locale, int completedStep, int totalSteps) {
@@ -355,10 +400,11 @@ public final class EntryFlow {
      * @param locale  the interface locale
      */
     private void runOnboardingDialogue(RuntimeClient runtime, PrintWriter out, LineReader reader,
-                        String locale) {
+                        String locale, boolean introAlreadyShown) {
         var style = OperatorStyle.of(context);
         var dialogue = new StateDialogue(new OnboardingSource(runtime, context.gate(), this.aspects), out, locale,
-                            stateId -> new ChoicePrompt(reader, out, locale, stateId).style(style)).style(style);
+                            (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId).style(style)).style(style)
+                            .suppressEntryIntro(introAlreadyShown);
         try {
             dialogue.run();
         } catch (StartPrompt.StartLeftException | StartPrompt.MissingInputException _) {

@@ -25,8 +25,8 @@ import de.planmarshall.api.message.MessageCatalogue;
  * Reads a secret from the terminal with the echo off, character by character, into a {@code char[]}
  * that the caller clears after the request (04-console.adoc#line-editor). It never goes through
  * {@code LineReader.readLine}, whose result is a {@code String} that cannot be cleared and whose
- * history must never see a secret; nothing of what is typed is echoed, only one {@code *} per
- * character, and the buffer is filled with {@code '\0'} when the secret is discarded.
+ * history must never see a secret; nothing of what is typed is echoed, no mask and no length is
+ * shown, and the buffer is filled with {@code '\0'} when the secret is discarded.
  */
 public final class SecretReader {
 
@@ -85,12 +85,8 @@ public final class SecretReader {
                 throw new UserInterruptException("secret entry cancelled");
             } else if ((c == BACKSPACE || c == DELETE) && buffer.length() > 0) {
                 buffer.backspace();
-                out.print("\b \b");
-                out.flush();
             } else if (c >= 32) {
                 buffer.add((char) c);
-                out.print('*');
-                out.flush();
             }
         }
     }

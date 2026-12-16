@@ -13,6 +13,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -27,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.AsciiOutput;
+import de.planmarshall.operator.SecretReader;
 import de.planmarshall.operator.StartPrompt;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
@@ -99,10 +101,26 @@ public final class ChoicePrompt {
         String readLine(String prompt) throws IOException;
     }
 
+    /**
+     * One choice of a state dialogue, as the state's prompt renders it.
+     *
+     * @param id          the link id the runtime reports
+     * @param label       the label the catalogue gives the link
+     * @param key         the letter key the catalogue gives the link's relation, or {@code null}
+     * @param preselected whether Enter takes this link
+     */
+    public record StateChoice(String id, String label, @Nullable String key, boolean preselected) {
+        public StateChoice {
+            Objects.requireNonNull(id, "id");
+            Objects.requireNonNull(label, "label");
+        }
+    }
+
     private final LineInput input;
     private final PrintWriter out;
     private final String locale;
     private final String stateId;
+    private final @Nullable BufferedReader buffered;
     private final List<Choice> choices = new ArrayList<>();
     private Style style = Style.forProcess();
     private @Nullable StartPrompt startPrompt;
@@ -114,6 +132,7 @@ public final class ChoicePrompt {
     private @Nullable String epicTold;
     private boolean noInput;
     private @Nullable String leaveLabel;
+    private @Nullable String leaveMessageKey;
     private @Nullable String keepLabel;
     private boolean keyed;
     private @Nullable String leaveKeyLabel;
@@ -130,6 +149,7 @@ public final class ChoicePrompt {
     public ChoicePrompt(LineReader reader, PrintWriter out, String locale, String stateId) {
         Objects.requireNonNull(reader, "reader");
         this.input = reader::readLine;
+        this.buffered = null;
         this.out = Objects.requireNonNull(out, "out");
         this.locale = Objects.requireNonNull(locale, "locale");
         this.stateId = Objects.requireNonNull(stateId, "stateId");
@@ -146,6 +166,7 @@ public final class ChoicePrompt {
      */
     public ChoicePrompt(BufferedReader in, PrintWriter out, String locale, String stateId) {
         Objects.requireNonNull(in, "in");
+        this.buffered = in;
         this.input = prompt -> {
             out.print(prompt);
             out.flush();
@@ -166,6 +187,7 @@ public final class ChoicePrompt {
      */
     public ChoicePrompt(StartPrompt prompt, String stateId) {
         this.input = promptText -> prompt.reader().readLine(promptText);
+        this.buffered = null;
         this.out = prompt.out();
         this.locale = prompt.locale();
         this.stateId = stateId;
@@ -234,6 +256,15 @@ public final class ChoicePrompt {
      */
     public ChoicePrompt leaveLabel(String leaveLabel) {
         this.leaveLabel = Objects.requireNonNull(leaveLabel, "leaveLabel");
+        return this;
+    }
+
+    /**
+     * @param key the catalogue key of the leave message, defaulting to {@code operator.dialogue.left}
+     * @return this prompt
+     */
+    public ChoicePrompt leaveMessageKey(String key) {
+        this.leaveMessageKey = Objects.requireNonNull(key, "key");
         return this;
     }
 
@@ -461,10 +492,6 @@ public final class ChoicePrompt {
     }
 
     private Choice echoed(Choice choice) {
-        if (!keyed) {
-            out.println(MessageCatalogue.format(locale, "operator.dialogue.answer", Map.of("answer", choice.label())));
-            out.flush();
-        }
         return choice;
     }
 
@@ -739,6 +766,307 @@ public final class ChoicePrompt {
         return question + "   " + Glyphs.CHEVRON + " ";
     }
 
+    /**
+     * Asks an onboarding or project state: the primary link as the question {@code
+     * {action}? [Enter]}, the other links by their catalogue letter keys, and {@code ?} for the
+     * one generic help of every state.
+     *
+     * @param stateTitle   the title of the state, for the generic help
+     * @param stateChoices the links the state offers
+     * @param keepLabel    the keep line the caller declares, or {@code null}
+     * @return the id of the chosen link
+     */
+    public String askState(String stateTitle, List<StateChoice> stateChoices,
+                        @Nullable String keepLabel) {
+        if (noInput) {
+            throw new StartPrompt.MissingInputException(stateId,
+                                stateChoices.stream().filter(StateChoice::preselected)
+                                                    .map(StateChoice::label).findFirst()
+                                                    .orElse("choice"),
+                                null);
+        }
+        prepare();
+        var primary = stateChoices.stream().filter(StateChoice::preselected).findFirst()
+                            .orElse(null);
+        while (true) {
+            var line = nextLine(statePrompt(primary, stateChoices, keepLabel));
+            if (isKeep(line)) {
+                throw new KeepException();
+            }
+            if (isQuit(line)) {
+                throw left();
+            }
+            if ("?".equals(line)) {
+                printStateHelp(stateTitle, offeredStateKeys(stateChoices, keepLabel));
+                continue;
+            }
+            if (line.isEmpty()) {
+                if (primary != null) {
+                    return primary.id();
+                }
+                printLine("operator.dialogue.enter_no_default", Map.of());
+                continue;
+            }
+            var matched = stateChoiceFor(line, stateChoices);
+            if (matched != null) {
+                return matched.id();
+            }
+            printNotOffered(line, offeredStateKeys(stateChoices, keepLabel));
+        }
+    }
+
+    /**
+     * Asks a consent state one by one: no Enter default, the keys {@code y}, {@code r} and
+     * {@code n} (German {@code j}, {@code m}, {@code n}) and an Enter that re-prompts.
+     *
+     * @param stateTitle   the title of the state, for the generic help
+     * @param stateChoices the consent links ({@code yes}, {@code yes_remember} where offered,
+     *                     {@code no})
+     * @return the id of the chosen consent link
+     */
+    public String askStateConsent(String stateTitle, List<StateChoice> stateChoices) {
+        if (noInput) {
+            throw new StartPrompt.MissingInputException(stateId, "consent", null);
+        }
+        prepare();
+        var keys = consentKeys(stateChoices);
+        var rememberable = stateChoices.stream()
+                            .anyMatch(c -> "yes_remember".equals(c.id()) || "remember".equals(c.id()));
+        while (true) {
+            printTitle();
+            var parts = new ArrayList<String>();
+            for (var choice : stateChoices) {
+                var key = keys.get(choice.id());
+                if (key != null) {
+                    parts.add(key + ") " + choice.label());
+                }
+            }
+            parts.add("?");
+            var line = nextLine(String.join("   ", parts) + StartPrompt.SUFFIX);
+            if (isQuit(line)) {
+                throw left();
+            }
+            if ("?".equals(line)) {
+                printStateHelp(stateTitle, offeredConsentKeys(stateChoices));
+                continue;
+            }
+            if (line.isEmpty()) {
+                printLine(rememberable ? "operator.dialogue.consent.type_ynr"
+                                    : "operator.dialogue.consent.type_yn", Map.of());
+                continue;
+            }
+            var matched = consentChoiceFor(line, stateChoices, keys);
+            if (matched != null) {
+                return matched.id();
+            }
+            printNotOffered(line, offeredConsentKeys(stateChoices));
+        }
+    }
+
+    /**
+     * Reads one line behind a plain label, such as a value field of a state link.
+     *
+     * @param label the prompt label
+     * @return the typed line
+     */
+    public String readPromptedLine(String label) {
+        var line = nextLine(label + ": " + Glyphs.CHEVRON + " ");
+        if (isQuit(line)) {
+            throw left();
+        }
+        return line;
+    }
+
+    /**
+     * Reads a secret without echoing it and without printing a mask or its length.
+     *
+     * @param label the prompt label
+     * @return the secret
+     */
+    public String readSecretLine(String label) {
+        if (buffered != null) {
+            out.print(label + ": " + Glyphs.CHEVRON + " ");
+            out.flush();
+            try {
+                var line = buffered.readLine();
+                if (line == null) {
+                    throw left();
+                }
+                return line.trim();
+            } catch (IOException e) {
+                throw new IllegalStateException("Failed to read input: " + e.getMessage(), e);
+            }
+        }
+        var terminal = terminal();
+        if (terminal != null) {
+            try {
+                var secret = SecretReader.read(terminal, out, locale);
+                try {
+                    return new String(secret);
+                } finally {
+                    SecretReader.dispose(secret);
+                }
+            } catch (UserInterruptException _) {
+                throw new StartPrompt.InterruptException();
+            } catch (IOException e) {
+                throw new IllegalStateException("Failed to read input: " + e.getMessage(), e);
+            }
+        }
+        return readPromptedLine(label);
+    }
+
+    /**
+     * @return whether the operator pressed Ctrl+C since the last check, without blocking
+     */
+    public boolean cancelRequested() {
+        try {
+            if (buffered != null) {
+                if (buffered.ready()) {
+                    buffered.mark(1);
+                    int c = buffered.read();
+                    buffered.reset();
+                    return c == 3;
+                }
+                return false;
+            }
+            var terminal = terminal();
+            if (terminal != null) {
+                var reader = terminal.reader();
+                if (reader.ready() && reader.peek(0L) == 3) {
+                    reader.read();
+                    return true;
+                }
+            }
+        } catch (IOException | RuntimeException _) {
+            return false;
+        }
+        return false;
+    }
+
+    private @Nullable Terminal terminal() {
+        if (reader != null) {
+            return reader.getTerminal();
+        }
+        if (startPrompt != null) {
+            return startPrompt.reader().getTerminal();
+        }
+        return null;
+    }
+
+    private String statePrompt(@Nullable StateChoice primary, List<StateChoice> stateChoices,
+                        @Nullable String keepLabel) {
+        var parts = new ArrayList<String>();
+        if (primary != null) {
+            parts.add(MessageCatalogue.format(locale, "operator.prompt.primary",
+                                Map.of("action", primary.label())));
+        }
+        for (var choice : stateChoices) {
+            if (choice != primary && choice.key() != null) {
+                parts.add(choice.key() + ") " + choice.label());
+            }
+        }
+        if (keepLabel != null) {
+            parts.add(keepLabel);
+        }
+        parts.add(leaveKey() + ") " + MessageCatalogue.format(locale, "operator.dialogue.leave", Map.of()));
+        parts.add("?");
+        return String.join("   ", parts) + StartPrompt.SUFFIX;
+    }
+
+    private @Nullable StateChoice stateChoiceFor(String line, List<StateChoice> stateChoices) {
+        var number = numberOfStateChoice(line, stateChoices.size());
+        if (number != null) {
+            return stateChoices.get(number - 1);
+        }
+        for (var choice : stateChoices) {
+            if (line.equalsIgnoreCase(choice.id())
+                                || choice.key() != null && line.equalsIgnoreCase(choice.key())) {
+                return choice;
+            }
+        }
+        return null;
+    }
+
+    private static @Nullable Integer numberOfStateChoice(String line, int size) {
+        try {
+            var number = Integer.parseInt(line);
+            return number >= 1 && number <= size ? number : null;
+        } catch (NumberFormatException _) {
+            return null;
+        }
+    }
+
+    private String offeredStateKeys(List<StateChoice> stateChoices, @Nullable String keepLabel) {
+        var offered = new StringBuilder();
+        for (var choice : stateChoices) {
+            if (choice.key() != null) {
+                appendPart(offered, choice.key());
+            }
+        }
+        appendPart(offered, leaveKey());
+        if (keepLabel != null) {
+            appendPart(offered, keepKey());
+        }
+        appendPart(offered, "?");
+        return offered.toString();
+    }
+
+    private static void appendPart(StringBuilder offered, String part) {
+        if (!offered.isEmpty()) {
+            offered.append(", ");
+        }
+        offered.append(part);
+    }
+
+    private Map<String, String> consentKeys(List<StateChoice> stateChoices) {
+        var keys = new LinkedHashMap<String, String>();
+        for (var choice : stateChoices) {
+            switch (choice.id()) {
+                case "yes" -> keys.put(choice.id(), isGerman() ? "j" : "y");
+                case "yes_remember", "remember" -> keys.put(choice.id(), isGerman() ? "m" : "r");
+                case "no" -> keys.put(choice.id(), "n");
+                default -> {
+                    if (choice.key() != null) {
+                        keys.put(choice.id(), choice.key());
+                    }
+                }
+            }
+        }
+        return keys;
+    }
+
+    private @Nullable StateChoice consentChoiceFor(String line, List<StateChoice> stateChoices,
+                        Map<String, String> keys) {
+        for (var choice : stateChoices) {
+            var key = keys.get(choice.id());
+            if (key != null && line.equalsIgnoreCase(key)) {
+                return choice;
+            }
+            if (line.equalsIgnoreCase(choice.id())) {
+                return choice;
+            }
+        }
+        return null;
+    }
+
+    private String offeredConsentKeys(List<StateChoice> stateChoices) {
+        var keys = consentKeys(stateChoices);
+        var offered = new StringBuilder();
+        for (var choice : stateChoices) {
+            var key = keys.get(choice.id());
+            if (key != null) {
+                appendPart(offered, key);
+            }
+        }
+        return offered.toString();
+    }
+
+    private void printStateHelp(String stateTitle, String keysOffered) {
+        out.println("  " + MessageCatalogue.format(locale, "operator.state.help",
+                            Map.of("title", stateTitle, "keys", keysOffered)));
+        out.flush();
+    }
+
     private String nextLine() {
         return nextLine(StartPrompt.SUFFIX);
     }
@@ -785,7 +1113,11 @@ public final class ChoicePrompt {
     }
 
     private String keepKey() {
-        return isGerman() ? "l" : "k";
+        var key = "operator.key.keep";
+        if (MessageCatalogue.hasKey(locale, key)) {
+            return MessageCatalogue.format(locale, key, Map.of());
+        }
+        return isGerman() ? "b" : "k";
     }
 
     private String leaveKey() {
@@ -809,7 +1141,8 @@ public final class ChoicePrompt {
     }
 
     private StartPrompt.StartLeftException left() {
-        out.println(MessageCatalogue.format(locale, "operator.dialogue.left",
+        out.println(MessageCatalogue.format(locale,
+                            leaveMessageKey != null ? leaveMessageKey : "operator.dialogue.left",
                             Map.of("state", leaveLabel != null ? leaveLabel : stateId)));
         out.flush();
         return new StartPrompt.StartLeftException();

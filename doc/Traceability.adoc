@@ -164,9 +164,9 @@ Verified by: link:../pm-web-app/src/lib/components/ChatPanel.test.ts[`ChatPanel.
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-WF-26[PM-WF-26]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the onboarding dialogue and its aspects), link:../pm-web-app/[`pm-web-app`]
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the onboarding dialogue and its aspects), link:../pm-operator/src/main/java/de/planmarshall/operator/dialogue/StateDialogue.java[`StateDialogue`], link:../pm-operator/src/main/java/de/planmarshall/operator/SecretReader.java[`SecretReader`], link:../pm-web-app/[`pm-web-app`]
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-web-e2e/[`pm-web-e2e`]
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/dialogue/StateDialogueTest.java[`StateDialogueTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/SecretReaderTest.java[`SecretReaderTest`], link:../pm-mock-runtime/src/test/java/de/planmarshall/mock/OnboardingScenarioTest.java[`OnboardingScenarioTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-web-e2e/[`pm-web-e2e`]
 
 == link:../../plan-marshall-documentation/doc/requirements/03-skills.adoc[Skills]
 
@@ -242,9 +242,9 @@ Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tes
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-CRED-2[PM-CRED-2]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the store choice in the onboarding)
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the store choice in the onboarding), link:../pm-operator/src/main/java/de/planmarshall/operator/SecretReader.java[`SecretReader`]
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/SecretReaderTest.java[`SecretReaderTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
 
 [#PM-CRED-3]
 === PM-CRED-3: Permission-Guarded File Credential Store

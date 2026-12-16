@@ -9,6 +9,7 @@
  */
 package de.planmarshall.mock;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -64,6 +65,37 @@ import de.planmarshall.mock.scenario.StateDefinition;
 class OnboardingScenarioTest {
 
     private static final String STATE_VERIFY_PROVIDERS = "settings.verify-providers";
+
+    @Test
+    @DisplayName("carries the value, toggle and secret link params and the speech and steward states")
+    void shouldCarryTheNewOnboardingStatesAndParams() throws Exception {
+        var scenario = ScenarioLoader.load(StandardScenarios.ONBOARDING);
+        assertAll(
+                            () -> assertNotNull(scenario.states().get("roles.propose")),
+                            () -> assertNotNull(scenario.states().get("roles.speech-consent")));
+        assertTrue(paramTypes(scenario, "language.choose", "set").containsKey("interface"),
+                            "the language state carries the value field");
+        assertTrue(paramTypes(scenario, "catalogue.select", "set").containsKey("models"),
+                            "the catalogue state carries the toggle");
+        assertTrue(paramTypes(scenario, "providers.credentials", "set").containsKey("token"),
+                            "the credential state carries the secret field");
+        assertTrue(paramTypes(scenario, "roles.propose", "accept").containsKey("reject"),
+                            "the steward proposal sends the rejected departures");
+    }
+
+    private static Map<String, Object> paramTypes(Scenario scenario, String state, String link)
+                        throws Exception {
+        var representation = JsonTree.asObject(scenario.states().get(state).representation());
+        var links = JsonTree.asArray(representation.get("links"));
+        for (var element : links) {
+            var map = JsonTree.asObject(element);
+            if (link.equals(JsonTree.string(map, "id"))) {
+                var params = JsonTree.asObject(map.get("params"));
+                return params != null ? params : Map.of();
+            }
+        }
+        return Map.of();
+    }
 
     @Test
     @DisplayName("loads the onboarding scenario and registers it among the standard scenarios")

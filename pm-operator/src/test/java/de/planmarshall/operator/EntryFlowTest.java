@@ -520,6 +520,97 @@ class EntryFlowTest {
         }
 
         @Test
+        @DisplayName("after the last onboarding step the entry asks one y/n consent, connects only on y and prints its line after the step")
+        void entryConnectsWebAppOnlyOnYesAfterOnboarding() throws Exception {
+            var completed = new java.util.concurrent.atomic.AtomicBoolean(false);
+            var pairings = new AtomicInteger();
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if ("/api/v1/status".equals(path)) {
+                    response.json(200, completed.get()
+                                        ? "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"0.9.0\",\"web\":{\"enabled\":true,\"port\":7420}}"
+                                        : "{\"status\":\"onboarding\",\"onboarded\":false,\"version\":\"0.9.0\",\"onboard\":{\"step\":0},\"web\":{\"enabled\":true,\"port\":7420}}");
+                } else if (OnboardingSource.STATE_PATH.equals(path)) {
+                    response.json(200, """
+                                        {"state":"onboard.mode","summary":"Set up this machine for plan-marshall",
+                                         "completed_steps":0,
+                                         "links":{"begin":{"href":"/api/v1/onboarding/language","method":"POST",
+                                                           "next":"language.choose","preselected":true}}}
+                                        """);
+                } else if (OnboardingSource.STEP_PATH.equals(path)) {
+                    completed.set(true);
+                    response.json(200, "{\"state\":\"onboard.completed\",\"summary\":\"This machine is ready\"}");
+                } else if ("/api/v1/web".equals(path)) {
+                    response.json(200, "{\"enabled\":true}");
+                } else if ("/api/v1/web/devices".equals(path)) {
+                    response.json(200, "[]");
+                } else if ("/api/v1/web/pairings".equals(path)) {
+                    pairings.incrementAndGet();
+                    response.json(201, "{\"code\":\"WEB-CODE1\",\"url\":\"http://127.0.0.1:7420/pair#code=WEB-CODE1\"}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var context = new OperatorContext(fixture.environment(), tempDir, true);
+            var writer = new StringWriter();
+            var terminalOut = new ByteArrayOutputStream();
+            var terminal = new DumbTerminal(
+                                new ByteArrayInputStream("h\n\ny\n".getBytes(StandardCharsets.UTF_8)), terminalOut);
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+
+            new EntryFlow(context).run(new PrintWriter(writer), reader);
+
+            var text = writer.toString();
+            var completedAt = text.indexOf("This machine is ready");
+            var consentAt = text.indexOf("Connect the web app?");
+            var lineAt = text.indexOf("\u2713 Web access on");
+            assertAll(
+                                () -> assertTrue(terminalOut.toString(StandardCharsets.UTF_8)
+                                                    .contains("Connect the web app?"),
+                                                    "the entry asks one y/n consent: "
+                                                                        + terminalOut.toString(StandardCharsets.UTF_8)),
+                                () -> assertTrue(lineAt > completedAt, "the web line follows the last step: " + text),
+                                () -> assertEquals(1, pairings.get(), "connected only on y"));
+
+            var noCompleted = new java.util.concurrent.atomic.AtomicBoolean(false);
+            var noPairings = new AtomicInteger();
+            fixture.close();
+            fixture = RuntimeFixture.create();
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if ("/api/v1/status".equals(path)) {
+                    response.json(200, noCompleted.get()
+                                        ? "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"0.9.0\",\"web\":{\"enabled\":true,\"port\":7420}}"
+                                        : "{\"status\":\"onboarding\",\"onboarded\":false,\"version\":\"0.9.0\",\"onboard\":{\"step\":0},\"web\":{\"enabled\":true,\"port\":7420}}");
+                } else if (OnboardingSource.STATE_PATH.equals(path)) {
+                    response.json(200, """
+                                        {"state":"onboard.mode","summary":"Set up this machine for plan-marshall",
+                                         "completed_steps":0,
+                                         "links":{"begin":{"href":"/api/v1/onboarding/language","method":"POST",
+                                                           "next":"language.choose","preselected":true}}}
+                                        """);
+                } else if (OnboardingSource.STEP_PATH.equals(path)) {
+                    noCompleted.set(true);
+                    response.json(200, "{\"state\":\"onboard.completed\",\"summary\":\"This machine is ready\"}");
+                } else if ("/api/v1/web/pairings".equals(path)) {
+                    noPairings.incrementAndGet();
+                    response.json(201, "{}");
+                } else if ("/api/v1/web".equals(path)) {
+                    response.json(200, "{\"enabled\":true}");
+                } else if ("/api/v1/web/devices".equals(path)) {
+                    response.json(200, "[]");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var noContext = new OperatorContext(fixture.environment(), tempDir, true);
+            var noWriter = new StringWriter();
+            new EntryFlow(noContext).run(new PrintWriter(noWriter), createReader("h\n\nn\n"));
+            assertEquals(0, noPairings.get(), "n never connects the web app");
+            assertFalse(noWriter.toString().contains("\u2713 Web access on"), noWriter.toString());
+        }
+
+        @Test
         @DisplayName("the bare pm-operator runs the onboarding from where it stands, as the dialogue's first frame")
         void bareOnboardingShowsTheCurrentState() throws Exception {
             seedHarnessOnboarding();
