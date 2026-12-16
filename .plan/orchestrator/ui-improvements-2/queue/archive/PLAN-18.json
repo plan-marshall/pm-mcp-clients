@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-18",
+  "slug": "native-binary-runs-again",
+  "workstream": "WS-04",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "18-native-binary-runs-again",
+  "pr": "869",
+  "landing": "landings/PLAN-18.md",
+  "seq": 18
+}
