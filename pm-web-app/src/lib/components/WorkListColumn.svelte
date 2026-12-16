@@ -8,7 +8,7 @@
   import Skeleton from './Skeleton.svelte';
   import ErrorState from './ErrorState.svelte';
   import { displayState } from '../display';
-  import { epicPlans, runningPlanCount } from '../display/projectCounts';
+  import { epicPlans, planBelongsToEpic, runningPlanCount } from '../display/projectCounts';
   import {
     apiClient,
     type ProjectDetailResponse,
@@ -197,9 +197,8 @@
 
     // The project's epics, and the plans that belong to none — a plan whose epic is not served
     // beside it would otherwise be visible in no column, so it is listed here.
-    const servedEpics = new Set(epics.map((epic) => epic.epic_id));
     return [
-      ...plans.filter((plan) => !plan.epic_id || !servedEpics.has(plan.epic_id)).map(toPlanItem),
+      ...plans.filter((plan) => !epics.some((epic) => planBelongsToEpic(plan, epic, epics))).map(toPlanItem),
       ...epics.map(toEpicItem),
     ];
   });

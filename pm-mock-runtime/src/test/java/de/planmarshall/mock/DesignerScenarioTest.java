@@ -537,10 +537,23 @@ class DesignerScenarioTest {
                     .withHeader("Authorization", auth));
             assertEquals(200, restoredPlace.status(),
                     "unit-invalid restores enrolled projects from base state after no-project");
+        }
+    }
 
-            // 4. Resetting after goToState returns DesignerRegistry to scenario START (designer.ready), not the goto target
+    @Test
+    @DisplayName("restores scenario START designer facts and projects when reset follows goToState")
+    void shouldRestoreStartDesignerFactsOnResetAfterGoTo() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.DESIGNER)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var placeBody = JsonTree.write(Map.of("text", MACHINE_UNIT, "unit_name", "landing.custom"));
+
+            assertEquals(200, client.send(HttpRequest.json("PUT", "/api/v1/workflows/landing.custom", placeBody)
+                    .withHeader("Authorization", auth)).status());
             runtime.goToState("designer.empty-catalogue");
+
             runtime.reset();
+
             assertEquals("designer.ready", runtime.currentStateName());
             var resetCatalogue = WorkflowCatalogue.fromJson(new String(
                     client.send(HttpRequest.get("/api/v1/workflows/catalogue").withHeader("Authorization", auth))
@@ -548,7 +561,11 @@ class DesignerScenarioTest {
             assertEquals(BlockKind.wireValues().size(), resetCatalogue.blocks().size());
             var resetUnits = WorkflowUnit.parseList(new String(
                     client.send(HttpRequest.get("/api/v1/workflows").withHeader("Authorization", auth)).body()));
-            assertEquals(3, resetUnits.size(), "reset removes units placed before the reset");
+            assertEquals(3, resetUnits.size(), "reset restores scenario START units and clears placed units");
+            var placeAfterReset = client.send(HttpRequest.json("PUT", "/api/v1/workflows/landing.custom", placeBody)
+                    .withHeader("Authorization", auth));
+            assertEquals(200, placeAfterReset.status(),
+                    "reset restores START scenario enrolled projects instead of staying empty from the goto target");
         }
     }
 }
