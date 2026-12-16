@@ -55,12 +55,7 @@ test.describe('Onboarding route (UC-ONB-1..10)', () => {
     // No destination, no way into the pages of the app and no search before onboarding is done.
     const destinations = destinationTestIds();
     expect(destinations.length).toBeGreaterThan(0);
-    for (const control of [
-      'brand-home',
-      'search-trigger',
-      'live-indicator',
-      ...destinations,
-    ]) {
+    for (const control of ['brand-home', 'search-trigger', ...destinations]) {
       await expect(page.getByTestId(control)).toHaveCount(0);
     }
 

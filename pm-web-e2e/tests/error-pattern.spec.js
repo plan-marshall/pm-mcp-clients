@@ -109,8 +109,12 @@ test.describe('The one error and loading pattern (UX-S-06)', () => {
       'plan-marshall is not reachable on this machine',
     );
     // The open view stays mounted behind it, hidden, so nothing the operator had open is lost;
-    // its error block is not what the operator sees.
+    // its error block is not what the operator sees, and the stream-offline notice is not drawn
+    // beside the unreachable page.
     await expect(page.getByTestId('open-view')).toBeHidden();
     await expect(page.getByTestId('error-state')).toBeHidden();
+    await expect(
+      page.getByRole('heading', { name: 'The event stream is offline' }),
+    ).toHaveCount(0);
   });
 });

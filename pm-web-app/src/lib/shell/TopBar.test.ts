@@ -39,7 +39,7 @@ describe('TopBar on the onboarding frame (D3)', () => {
     });
   });
 
-  it('shows the machine only while the onboarding fills the app: no path, no search, no live indicator', () => {
+  it('shows the machine only while the onboarding fills the app: no path, no search', () => {
     render(TopBar);
 
     expect(screen.getByTestId('header-machine')).toHaveTextContent('test-machine');

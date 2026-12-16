@@ -7,16 +7,45 @@ import { MOCK_RUNTIME_URL, MOCK_WEB_PORT } from './ports.js';
 /**
  * Stops and restarts the mock runtime the suite started.
  *
- * The live indicator § UX-V-01 asks for the state of the stream while the machine goes away and
- * comes back, which a browser-level simulation cannot show: the stream is the machine's. The
- * global setup writes what a restart needs — the process id, the classpath and the fixed device
- * secret — so the pairing survives the restart and the page recognises the machine again.
+ * The unreachable-page check stops the whole mock to prove the runtime being gone is a page of its
+ * own, which a browser-level simulation cannot show. The global setup writes what a restart needs —
+ * the process id, the classpath and the fixed device secret — so the pairing survives the restart
+ * and the page recognises the machine again.
  */
 
 const DESCRIPTOR = path.resolve(
   process.env.PLAYWRIGHT_OUTPUT_DIR || fileURLToPath(new URL('../../target', import.meta.url)),
   'mock-runtime.json',
 );
+
+/**
+ * How long the offline notice may take after the stream is dropped.
+ *
+ * The client retries ten times with a two-second backoff (`STREAM_RETRY_LIMIT = 10`,
+ * `STREAM_RETRY_DELAY_MS = 2000`), so nine backoffs are 18 seconds; the 30-second budget adds a
+ * 12-second margin for the connect attempts.
+ */
+export const STREAM_OFFLINE_NOTICE_TIMEOUT_MS = 30_000;
+
+/**
+ * Drops the mock runtime's event streams and refuses new ones while the HTTP API keeps answering.
+ */
+export async function dropMockStream() {
+  const response = await fetch(`${MOCK_RUNTIME_URL}/mock/stream/drop`, { method: 'POST' });
+  if (!response.ok) {
+    throw new Error(`dropping the event stream failed with ${response.status}`);
+  }
+}
+
+/**
+ * Lets the mock runtime accept event streams again.
+ */
+export async function restoreMockStream() {
+  const response = await fetch(`${MOCK_RUNTIME_URL}/mock/stream/restore`, { method: 'POST' });
+  if (!response.ok) {
+    throw new Error(`restoring the event stream failed with ${response.status}`);
+  }
+}
 
 /** @returns the descriptor the global setup wrote, or `null` when it left no process behind */
 function readDescriptor() {
@@ -40,13 +69,6 @@ async function isUp() {
   } finally {
     clearTimeout(timer);
   }
-}
-
-/**
- * @returns whether this suite started the mock and may therefore stop it
- */
-export function mockRuntimeOwned() {
-  return Boolean(readDescriptor()?.pid);
 }
 
 /**

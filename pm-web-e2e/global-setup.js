@@ -151,7 +151,7 @@ export default async function globalSetup() {
 
   console.log(`[pm-web-e2e] pm-mock-runtime is ready on port ${MOCK_WEB_PORT}`);
 
-  // The restart helper stops and starts this process for the live-indicator check, so it needs
+  // The restart helper stops and starts this process for the unreachable-page check, so it needs
   // the classpath, the root and the fixed secret the pairing depends on — never a fresh one.
   try {
     fs.mkdirSync(path.dirname(DESCRIPTOR_FILE), { recursive: true });
@@ -171,8 +171,8 @@ export default async function globalSetup() {
       'utf8',
     );
   } catch (err) {
-    // Without the descriptor the live check cannot restart the mock, so a run that cannot write it
-    // must fail here instead of in an unrelated assertion later.
+    // Without the descriptor the unreachable-page check cannot restart the mock, so a run that
+    // cannot write it must fail here instead of in an unrelated assertion later.
     if (mockProcess) {
       mockProcess.kill('SIGTERM');
       mockProcess = null;
@@ -183,7 +183,7 @@ export default async function globalSetup() {
   // Return teardown function
   return () => {
     cleanupAuditCache();
-    // The live-indicator check restarts the mock; the descriptor names the process that runs now.
+    // The unreachable-page check restarts the mock; the descriptor names the process that runs now.
     let pid = mockProcess ? mockProcess.pid : null;
     try {
       pid = JSON.parse(fs.readFileSync(DESCRIPTOR_FILE, 'utf8')).pid ?? pid;

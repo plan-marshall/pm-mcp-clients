@@ -2,11 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import { createRawSnippet, tick } from 'svelte';
 import { get, type Writable } from 'svelte/store';
-import { messagesStore } from '../lib/i18n';
+import { currentLocale, messagesStore } from '../lib/i18n';
 import Layout from './+layout.svelte';
 import AppRouter from '../lib/views/AppRouter.svelte';
 import {
   apiClient,
+  EVENT_STREAM_STATES,
   type ProcessTree,
   type ReportsPage,
   type StatusResponse,
@@ -17,6 +18,7 @@ import {
 import { ClientError } from '../lib/api/errors';
 import {
   runtimeStore,
+  retryEventStream,
   handleRuntimeEvent,
   isRuntimeRecovering,
   RECONNECT_INTERVAL_MS,
@@ -59,6 +61,12 @@ function planTree(planId: string, title: string): ProcessTree {
 vi.mock('../lib/stores/heldFigure', async () => {
   const { writable } = await import('svelte/store');
   return { heldFigure: writable(''), holdFigure: vi.fn() };
+});
+
+// The offline notice's act is observed without reconnecting a live stream in the shell test.
+vi.mock('../lib/stores/runtime', async () => {
+  const actual = await vi.importActual<typeof import('../lib/stores/runtime')>('../lib/stores/runtime');
+  return { ...actual, retryEventStream: vi.fn() };
 });
 
 const held = heldFigure as Writable<string>;
@@ -1024,7 +1032,7 @@ describe('the app shell', () => {
       await waitFor(() => expect(probe).toHaveBeenCalledTimes(1));
 
       // The machine was reported offline; the next heartbeat reaches it again and clears the flag
-      // the requests keep, which the live indicator no longer needs to paint a banner for.
+      // the requests keep, so the shell drops the unreachable page again.
       runtimeStore.update((state) => ({ ...state, isOffline: true }));
       expect(get(runtimeStore).isOffline).toBe(true);
       vi.advanceTimersByTime(30_000);
@@ -1035,6 +1043,104 @@ describe('the app shell', () => {
       globalThis.fetch = originalFetch;
       vi.useRealTimers();
     }
+  });
+});
+
+/**
+ * The stream that gave up is the one connection notice: a compact `ErrorState` in the shell's
+ * notices slot with `Try again`; nothing is drawn while the stream connects, reconnects or is
+ * connected, and the unreachable page is not shown beside the notice.
+ */
+describe('the stream offline notice', () => {
+  beforeEach(() => {
+    vi.mocked(retryEventStream).mockClear();
+    localStorage.clear();
+    localStorage.setItem('pm_device_secret', 'pmw_valid');
+    runtimeStore.set(
+      makeRuntimeState({ isInitialized: false, isPaired: false, currentRoute: 'pair' }),
+    );
+    window.history.replaceState(null, '', '/reports');
+    currentLocale.set('en');
+    vi.spyOn(apiClient, 'getMessages').mockResolvedValue(loadMessages('en'));
+    messagesStore.set(loadMessages('en'));
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue(STATUS);
+    vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue({
+      loopback_open: true,
+      lan_enabled: false,
+      paired_devices_count: 1,
+      onboarded: true,
+    });
+    vi.spyOn(apiClient, 'getProjects').mockResolvedValue({ projects: [] });
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue(REPORTS);
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
+  });
+
+  it.each(EVENT_STREAM_STATES)('draws no status named live in the top bar while the stream is %s', async (streamState) => {
+    render(Layout);
+    await screen.findByTestId('top-bar');
+    runtimeStore.set(makeRuntimeState({ streamState }));
+    await tick();
+
+    const topBar = screen.getByTestId('top-bar');
+    expect(within(topBar).queryByRole('status')).not.toBeInTheDocument();
+    expect(within(topBar).queryByText(/^Live$/)).not.toBeInTheDocument();
+  });
+
+  it.each(EVENT_STREAM_STATES.filter((state) => state !== 'offline'))(
+    'draws no offline notice while the stream is %s',
+    async (streamState) => {
+      render(Layout);
+      await screen.findByTestId('top-bar');
+      runtimeStore.set(makeRuntimeState({ streamState }));
+      await tick();
+
+      expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'The event stream is offline' }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it('shows the compact ErrorState notice in the shell notices slot with Try again that retries the stream', async () => {
+    render(Layout);
+    await screen.findByTestId('top-bar');
+    runtimeStore.set(makeRuntimeState({ streamState: 'offline' }));
+
+    const heading = await screen.findByRole('heading', {
+      level: 2,
+      name: 'The event stream is offline',
+    });
+    const notice = screen.getByTestId('error-state');
+    expect(notice).toHaveClass('error-state--compact');
+    expect(notice).toContainElement(heading);
+    expect(notice.querySelector('.error-state__mark')).toBeNull();
+    expect(notice.querySelector('.error-state__message')).toBeNull();
+    const details = notice.querySelector('details');
+    expect(details).not.toBeNull();
+    expect(details).not.toHaveAttribute('open');
+    expect(details?.textContent).toContain(
+      'The runtime stopped answering on the event stream after repeated attempts; its other answers may still arrive.',
+    );
+    const main = document.querySelector('main.app-body');
+    expect(main).not.toBeNull();
+    expect(main).not.toContainElement(notice);
+    expect(notice.compareDocumentPosition(main!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+    expect(retryEventStream).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws no offline notice beside the unreachable page', async () => {
+    render(Layout);
+    await screen.findByTestId('top-bar');
+    runtimeStore.set(makeRuntimeState({ streamState: 'offline', isOffline: true }));
+
+    expect(await screen.findByTestId('unreachable-view')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'The event stream is offline' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
   });
 });
 
@@ -1215,7 +1321,7 @@ describe('the recovery of a failed start', () => {
       if (!reachable) throw new ClientError('network_offline');
       return STATUS;
     });
-    // The stream itself is retried by the live indicator; only a successful initialization opens
+    // The stream itself is retried by the offline notice; only a successful initialization opens
     // it through the store and then reads the counts, which is what this test observes.
     const subscribe = vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
     const decisions = vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);

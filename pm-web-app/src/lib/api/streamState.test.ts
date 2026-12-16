@@ -12,8 +12,8 @@ function hangingBody() {
 }
 
 /**
- * The state of the shared event stream: what the live indicator shows while the machine goes
- * away, while the client retries, and after it gave up (UX-P-12).
+ * The state of the shared event stream: what the stream reports while the machine goes away,
+ * while the client retries, and after it gave up (UX-P-12).
  */
 describe('the event stream state', () => {
   let client: ApiClient;
@@ -115,7 +115,7 @@ describe('the event stream state', () => {
   });
 
   it('keeps an entry stream retrying past the shared stream limit', async () => {
-    // An entry has no indicator and no Try again: it must outlast the shared stream's limit.
+    // An entry has no offline notice and no Try again: it must outlast the shared stream's limit.
     globalThis.fetch = vi.fn().mockRejectedValue(new Error('the machine is away'));
     const unsubscribe = client.subscribeEntryEvents('ent-1', () => {});
 

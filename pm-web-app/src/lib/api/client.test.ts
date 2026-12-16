@@ -1224,7 +1224,7 @@ describe('ApiClient', () => {
         await vi.advanceTimersByTimeAsync(0);
         await vi.advanceTimersByTimeAsync(9 * 2000);
 
-        // Assert: the indicator names what the stream does, and the attempts stop at the limit
+        // Assert: the stream state names what the stream does, and the attempts stop at the limit
         expect(fetchMock).toHaveBeenCalledTimes(10);
         expect(states).toEqual(['connecting', 'reconnecting', 'offline']);
         await vi.advanceTimersByTimeAsync(10 * 2000);
