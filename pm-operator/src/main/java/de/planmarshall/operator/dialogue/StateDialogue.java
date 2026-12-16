@@ -58,8 +58,8 @@ public final class StateDialogue {
     static final Map<String, String> PROJECT_STEP_BY_STATE = projectSteps();
 
     /**
-     * How long one working state may stay without a link before the dialogue gives up, unless the
-     * caller names its own bound.
+     * Kept for source compatibility with callers that pass the old timeout; a working state waits
+     * without a time limit since PLAN-19 D3. The value is not used as a deadline.
      */
     public static final Duration WORKING_TIMEOUT = Duration.ofSeconds(60);
     private static final long POLL_PAUSE_NANOS = 100_000_000L;
@@ -225,7 +225,7 @@ public final class StateDialogue {
     private Style style = new Style(false, false);
 
     /**
-     * Creates a dialogue that gives up on a working state after {@link #WORKING_TIMEOUT}.
+     * Creates a dialogue that waits on a working state without a time limit.
      *
      * @param source  the runtime to read and act on
      * @param out     the output of the dialogue
@@ -382,7 +382,7 @@ public final class StateDialogue {
             updateLocale(chosen.values());
             if (isConsent(frame) && "no".equals(chosen.link().id())
                                 && next.stateId().equals(frame.stateId())) {
-                out.println(MessageCatalogue.format(locale, "onboard.state.nothing_done", Map.of()));
+                out.println("  " + MessageCatalogue.format(locale, "common.consent.nothing_done", Map.of()));
                 out.flush();
                 last = null;
             }
@@ -431,6 +431,9 @@ public final class StateDialogue {
     }
 
     private String leaveLabel(Frame frame) {
+        if (frame.totalSteps() == 1) {
+            return title(frame);
+        }
         if (frame.step() >= 1 && frame.totalSteps() >= 1) {
             var name = stepName(frame);
             if (!name.isEmpty()) {
@@ -488,11 +491,9 @@ public final class StateDialogue {
     private List<ChoicePrompt.StateChoice> consentChoices(Frame frame) {
         var choices = new ArrayList<ChoicePrompt.StateChoice>();
         for (var link : frame.links()) {
-            if ("yes".equals(link.id()) || "yes_remember".equals(link.id())
-                                || "remember".equals(link.id()) || "no".equals(link.id())) {
-                choices.add(new ChoicePrompt.StateChoice(link.id(), label(frame, link.id()),
-                                    null, false));
-            }
+            var key = linkKey(link);
+            choices.add(new ChoicePrompt.StateChoice(link.id(), label(frame, link.id()),
+                                key != null ? key : link.id(), false));
         }
         return choices;
     }
@@ -519,6 +520,15 @@ public final class StateDialogue {
         }
         if ("int".equals(type.scalar())) {
             return askInt(prompt, label);
+        }
+        if ("schema".equals(type.scalar())) {
+            var line = prompt.readPromptedLine(label);
+            try {
+                var parsed = JsonTree.parse(line);
+                return parsed != null ? parsed : line;
+            } catch (IOException _) {
+                return line;
+            }
         }
         return prompt.readPromptedLine(label);
     }
@@ -649,7 +659,7 @@ public final class StateDialogue {
         var values = new ArrayList<String>();
         for (var item : items) {
             if (item instanceof Map<?, ?> map) {
-                for (var key : List.of("id", "name", "value")) {
+                for (var key : List.of("id", "name", "value", "model_id", "role", "harness_id")) {
                     if (map.get(key) instanceof String text) {
                         values.add(text);
                         break;
@@ -806,6 +816,7 @@ public final class StateDialogue {
                                     "step", stepLabel(step), "summary", TerminalSanitizer.sanitizeLine(value))));
             }
         }
+        lines.add("");
         lines.add(MessageCatalogue.format(locale, "onboard.completed.next", Map.of()));
         return lines;
     }

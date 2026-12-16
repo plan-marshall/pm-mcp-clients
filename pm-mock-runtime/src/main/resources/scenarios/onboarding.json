@@ -1808,7 +1808,7 @@
             "href": "/api/v1/onboarding/roles/propose",
             "preselected": true,
             "params": {
-              "reject": "list<text>"
+              "reject": "list<enum[qgate|refine]>"
             }
           }
         ]
@@ -1853,13 +1853,6 @@
             "rel": "alt",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/speech-remember"
-          },
-          {
-            "id": "yes",
-            "rel": "next",
-            "method": "POST",
-            "href": "/api/v1/onboarding/roles/speech",
-            "preselected": true
           }
         ]
       },
@@ -1872,11 +1865,6 @@
         "yes_remember": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/speech-remember",
-          "next": "roles.review"
-        },
-        "yes": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/roles/speech",
           "next": "roles.review"
         }
       }
@@ -2885,7 +2873,11 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/language/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "interface": "enum[de|en]",
+              "model": "enum[same|de|en]"
+            }
           }
         ]
       },
@@ -2997,7 +2989,11 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/harness/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "harnesses": "list<text>",
+              "default": "text"
+            }
           }
         ]
       },
@@ -3041,7 +3037,10 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/catalogue/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "models": "list<text>"
+            }
           }
         ]
       },
@@ -3116,7 +3115,10 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "roles": "list<text>"
+            }
           }
         ]
       },
@@ -3160,7 +3162,10 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/store/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "store": "text"
+            }
           }
         ]
       },
@@ -3311,7 +3316,10 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/providers/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "providers": "list<text>"
+            }
           }
         ]
       },
@@ -3358,7 +3366,13 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/defaults/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "landing": "text",
+              "method": "text",
+              "asking": "text",
+              "posture": "text?"
+            }
           }
         ]
       },

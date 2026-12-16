@@ -81,7 +81,7 @@ class ChoicePromptTest {
     }
 
     @Test
-    @DisplayName("rule 2: the chosen answer is never echoed")
+    @DisplayName("rule 2: the chosen answer is echoed by the numbered choice prompt")
     void echoesTheAnswer() {
         var out = new StringWriter();
         var prompt = createPrompt("\n", out, "en");
@@ -89,7 +89,7 @@ class ChoicePromptTest {
         prompt.addChoice("task", "after the current task", null, null, true);
 
         prompt.ask();
-        assertFalse(out.toString().contains("Chosen:"), out.toString());
+        assertTrue(out.toString().contains("Chosen: after the current task"), out.toString());
     }
 
     @Test

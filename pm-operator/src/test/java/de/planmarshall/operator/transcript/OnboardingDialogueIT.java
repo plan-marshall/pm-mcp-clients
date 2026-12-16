@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.List;
+import java.util.Map;
 
 import de.planmarshall.mock.StandardScenarios;
 
@@ -118,16 +119,36 @@ class OnboardingDialogueIT {
             enterHere(session);
 
             for (var title : GUIDED_PATH) {
-                DialogueHarness.type(session, "\n");
+                var input = GUIDED_INPUTS.getOrDefault(title, "\n");
+                DialogueHarness.type(session, input);
                 assertTrue(session.awaitText(title, DialogueHarness.TIMEOUT),
                                     title + " never reached:\n" + session.rawOutput());
             }
 
-            DialogueHarness.type(session, "exit\n");
+            DialogueHarness.type(session, "n\nexit\n");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
             harness.assertAct("POST", "/api/v1/onboarding/step");
         }
     }
+
+    private static final Map<String, String> GUIDED_INPUTS = Map.ofEntries(
+                        Map.entry("Choose your languages", "\n"),
+                        Map.entry("Look for harnesses on this machine?", "\n2\n1\n"),
+                        Map.entry("Choose the harnesses to enrol", "y\n"),
+                        Map.entry("Check whether the 2 chosen harnesses are logged in?", "\n"),
+                        Map.entry("Enrol 2 harnesses", "y\n"),
+                        Map.entry("Ask the harnesses for their models, and a model for advice?", "\n"),
+                        Map.entry("Choose the models plans may use", "y\n"),
+                        Map.entry("Give every role a harness and a model", "\n1 2\n"),
+                        Map.entry("Where should this machine keep its tokens?", "\n"),
+                        Map.entry("Check the macOS Keychain with a test entry?", "\n"),
+                        Map.entry("Look for CLI tools and stored tokens?", "y\n"),
+                        Map.entry("Choose what this machine works with", "y\n"),
+                        Map.entry("SonarCloud needs a token", "\n"),
+                        Map.entry("Check the providers with their tokens?", "\ntoken\n"),
+                        Map.entry("How should plans run on this machine?", "y\n"),
+                        Map.entry("Review the setup of this machine", "\n"),
+                        Map.entry("This machine is ready", "\n"));
 
     @Test
     @DisplayName("onboard is no verb: the binary reports it as unknown with exit 2")

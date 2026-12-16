@@ -748,10 +748,12 @@ class StateDialogueTest {
     void speechRoleAndStewardProposalSendTheirValues() throws Exception {
         var propose = StateDialogue.fromJson("""
                             {"state":"roles.propose","operator":{"state":{"state_id":"roles.propose","kind":"operator_wait"},
-                              "facts":{"summary":"The steward proposes 2 departures"},
+                              "facts":{"summary":"The steward proposes 2 departures","departures":[
+                                {"role":"qgate","class":"read_only","from":"OpenCode","to":"Claude Code","reason":"fast model"},
+                                {"role":"refine","class":"read_only","from":"opus","to":"sonnet","reason":"loops back"}]},
                               "links":[{"id":"back","rel":"abort","method":"POST"},
                                 {"id":"accept","rel":"submit","method":"POST","preselected":true,
-                                 "params":{"reject":"list<text>"}}]}}
+                                 "params":{"reject":"list<enum[qgate|refine]>"}}]}}
                             """, 7, false);
         var source = new RecordingSource(propose, completed());
         var writer = new StringWriter();
@@ -762,8 +764,7 @@ class StateDialogueTest {
                             {"state":"roles.speech-consent","operator":{"state":{"state_id":"roles.speech-consent","kind":"operator_wait"},
                               "facts":{"summary":"Allow these methods for dictation?","kind":"transcribe_browser"},
                               "links":[{"id":"no","rel":"alt","method":"POST"},
-                                {"id":"yes_remember","rel":"alt","method":"POST"},
-                                {"id":"yes","rel":"next","method":"POST","preselected":true}]}}
+                                {"id":"yes_remember","rel":"alt","method":"POST"}]}}
                             """, 7, false);
         var speechSource = new RecordingSource(speech, completed());
         var speechWriter = new StringWriter();
@@ -772,15 +773,20 @@ class StateDialogueTest {
 
         assertAll(
                             () -> assertEquals(List.of("accept"), source.sent),
-                            () -> assertEquals(List.of("2"), source.bodies.getFirst().get("reject")),
+                            () -> assertEquals(List.of("refine"), source.bodies.getFirst().get("reject")),
                             () -> assertTrue(proposalOutput.contains("The steward proposes departures"),
                                                 proposalOutput),
+                            () -> assertTrue(proposalOutput.contains("Proposed departures"), proposalOutput),
+                            () -> assertTrue(proposalOutput.contains("qgate"), proposalOutput),
                             () -> assertTrue(proposalOutput.contains("Accept these? [Enter]"),
                                                 proposalOutput),
                             () -> assertEquals(List.of("yes_remember"), speechSource.sent),
                             () -> assertTrue(speechOutput.contains("Allow these methods for dictation?"),
                                                 speechOutput),
-                            () -> assertTrue(speechOutput.contains("y) Yes"), speechOutput));
+                            () -> assertTrue(speechOutput.contains("r) Yes, and don't ask again"),
+                                                speechOutput),
+                            () -> assertFalse(speechOutput.contains("y) Yes"),
+                                                "transcribe_browser is remembered only: " + speechOutput));
     }
 
     /**

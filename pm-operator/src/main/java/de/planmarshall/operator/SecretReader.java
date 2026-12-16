@@ -42,7 +42,7 @@ public final class SecretReader {
      * Reads a secret with the echo off.
      *
      * @param terminal the terminal the secret is read from
-     * @param out      the writer the prompt and the mask are written to
+     * @param out      the writer the prompt is written to
      * @param locale   the interface locale, for the prompt
      * @return the secret in a fresh {@code char[]}; the caller must dispose of it with
      *         {@link #dispose(char[])}
@@ -62,7 +62,7 @@ public final class SecretReader {
             var raw = terminal.getAttributes();
             raw.setLocalFlag(Attributes.LocalFlag.ISIG, false);
             terminal.setAttributes(raw);
-            fill(terminal.reader(), out, buffer);
+            fill(terminal.reader(), buffer);
         } catch (UserInterruptException e) {
             buffer.clear();
             throw e;
@@ -74,7 +74,7 @@ public final class SecretReader {
         return buffer.take();
     }
 
-    private static void fill(NonBlockingReader reader, PrintWriter out, Buffer buffer)
+    private static void fill(NonBlockingReader reader, Buffer buffer)
                         throws IOException {
         boolean done = false;
         while (!done) {

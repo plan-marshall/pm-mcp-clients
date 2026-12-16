@@ -24,25 +24,36 @@ PLAN-19-value-80x24-en | onboarding | language.choose |  | q\nexit\n | 80x24 | e
 PLAN-19-value-120x40-en | onboarding | language.choose |  | q\nexit\n | 120x40 | en_US.UTF-8 | - | h\n\n
 PLAN-19-value-200x50-en | onboarding | language.choose |  | q\nexit\n | 200x50 | en_US.UTF-8 | - | h\n\n
 PLAN-19-value-80x24-de | onboarding | language.choose |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n\n
+PLAN-19-value-120x40-de | onboarding | language.choose |  | v\nexit\n | 120x40 | de_DE.UTF-8 | - | h\n\n
+PLAN-19-value-200x50-de | onboarding | language.choose |  | v\nexit\n | 200x50 | de_DE.UTF-8 | - | h\n\n
 
 PLAN-19-toggle-80x24-en | onboarding | catalogue.select |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n\n
 PLAN-19-toggle-120x40-en | onboarding | catalogue.select |  | q\nexit\n | 120x40 | en_US.UTF-8 | - | h\n\n
+PLAN-19-toggle-200x50-en | onboarding | catalogue.select |  | q\nexit\n | 200x50 | en_US.UTF-8 | - | h\n\n
 PLAN-19-toggle-80x24-de | onboarding | catalogue.select |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n\n
+PLAN-19-toggle-120x40-de | onboarding | catalogue.select |  | v\nexit\n | 120x40 | de_DE.UTF-8 | - | h\n\n
+PLAN-19-toggle-200x50-de | onboarding | catalogue.select |  | v\nexit\n | 200x50 | de_DE.UTF-8 | - | h\n\n
 
 PLAN-19-secret-80x24-en | onboarding | providers.credentials |  | \cexit\n | 80x24 | en_US.UTF-8 | - | h\n\n
 PLAN-19-secret-120x40-en | onboarding | providers.credentials |  | \cexit\n | 120x40 | en_US.UTF-8 | - | h\n\n
 PLAN-19-secret-200x50-en | onboarding | providers.credentials |  | \cexit\n | 200x50 | en_US.UTF-8 | - | h\n\n
 PLAN-19-secret-80x24-de | onboarding | providers.credentials |  | \cexit\n | 80x24 | de_DE.UTF-8 | - | h\n\n
+PLAN-19-secret-120x40-de | onboarding | providers.credentials |  | \cexit\n | 120x40 | de_DE.UTF-8 | - | h\n\n
+PLAN-19-secret-200x50-de | onboarding | providers.credentials |  | \cexit\n | 200x50 | de_DE.UTF-8 | - | h\n\n
 
 PLAN-19-speech-80x24-en | onboarding | roles.speech-consent |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
 PLAN-19-speech-120x40-en | onboarding | roles.speech-consent |  | q\nexit\n | 120x40 | en_US.UTF-8 | - | h\n
 PLAN-19-speech-200x50-en | onboarding | roles.speech-consent |  | q\nexit\n | 200x50 | en_US.UTF-8 | - | h\n
 PLAN-19-speech-80x24-de | onboarding | roles.speech-consent |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n
+PLAN-19-speech-120x40-de | onboarding | roles.speech-consent |  | v\nexit\n | 120x40 | de_DE.UTF-8 | - | h\n
+PLAN-19-speech-200x50-de | onboarding | roles.speech-consent |  | v\nexit\n | 200x50 | de_DE.UTF-8 | - | h\n
 
 PLAN-19-propose-80x24-en | onboarding | roles.propose |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
 PLAN-19-propose-120x40-en | onboarding | roles.propose |  | q\nexit\n | 120x40 | en_US.UTF-8 | - | h\n
 PLAN-19-propose-200x50-en | onboarding | roles.propose |  | q\nexit\n | 200x50 | en_US.UTF-8 | - | h\n
 PLAN-19-propose-80x24-de | onboarding | roles.propose |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n
+PLAN-19-propose-120x40-de | onboarding | roles.propose |  | v\nexit\n | 120x40 | de_DE.UTF-8 | - | h\n
+PLAN-19-propose-200x50-de | onboarding | roles.propose |  | v\nexit\n | 200x50 | de_DE.UTF-8 | - | h\n
 
 PLAN-19-consent-80x24-nocolor-en | onboarding | harness.consent |  | q\nexit\n | 80x24 | en_US.UTF-8 | NO_COLOR=1 | h\n
 PLAN-19-consent-80x24-dumb-en | onboarding | harness.consent |  | q\nexit\n | 80x24 | en_US.UTF-8 | TERM=dumb | h\n

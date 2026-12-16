@@ -43,7 +43,7 @@ import de.planmarshall.operator.tui.Style;
  *   <li>{@code ?} prints the dialogue explanation and {@code ?n} the explanation of item n, both only
  *       where an explanation was declared; without one the prompt says so and offers no {@code ?}</li>
  *   <li>{@code q} (or German {@code v}) leaves with {@code "Left <state>. Nothing was sent."}</li>
- *   <li>A declared keep key ({@code k}, German {@code l}) keeps the current state: it leaves like
+ *   <li>A declared keep key ({@code k}, German {@code b}) keeps the current state: it leaves like
  *       {@code q} and prints nothing, because the act was offered as a button and not abandoned</li>
  *   <li>Unknown input re-asks with offered keys; never falls through to a default</li>
  *   <li>Consent and irreversible acts have no Enter default (re-prompts with {@code "Type y or n."})</li>
@@ -273,8 +273,8 @@ public final class ChoicePrompt {
      *
      * <p>It renders as its own line below the choices and leaves the dialogue without sending
      * anything, like {@code q}; it prints nothing, because the act was offered as a button the
-     * operator declined and not as a dialogue they abandoned. The key is {@code k} (German
-     * {@code l}).
+     * operator declined and not as a dialogue they abandoned. The key comes from the catalogue
+     * ({@code operator.key.keep}: {@code k} English, {@code b} German).
      *
      * @param label the rendered label, its key included
      * @return this prompt
@@ -492,6 +492,10 @@ public final class ChoicePrompt {
     }
 
     private Choice echoed(Choice choice) {
+        if (!keyed) {
+            out.println(MessageCatalogue.format(locale, "operator.dialogue.answer", Map.of("answer", choice.label())));
+            out.flush();
+        }
         return choice;
     }
 
@@ -960,10 +964,13 @@ public final class ChoicePrompt {
             parts.add(MessageCatalogue.format(locale, "operator.prompt.primary",
                                 Map.of("action", primary.label())));
         }
-        for (var choice : stateChoices) {
-            if (choice != primary && choice.key() != null) {
-                parts.add(choice.key() + ") " + choice.label());
+        for (int i = 0; i < stateChoices.size(); i++) {
+            var choice = stateChoices.get(i);
+            if (choice == primary) {
+                continue;
             }
+            var label = choice.key() != null ? choice.key() : String.valueOf(i + 1);
+            parts.add(label + ") " + choice.label());
         }
         if (keepLabel != null) {
             parts.add(keepLabel);
@@ -998,10 +1005,9 @@ public final class ChoicePrompt {
 
     private String offeredStateKeys(List<StateChoice> stateChoices, @Nullable String keepLabel) {
         var offered = new StringBuilder();
-        for (var choice : stateChoices) {
-            if (choice.key() != null) {
-                appendPart(offered, choice.key());
-            }
+        for (int i = 0; i < stateChoices.size(); i++) {
+            var choice = stateChoices.get(i);
+            appendPart(offered, choice.key() != null ? choice.key() : String.valueOf(i + 1));
         }
         appendPart(offered, leaveKey());
         if (keepLabel != null) {
@@ -1025,11 +1031,8 @@ public final class ChoicePrompt {
                 case "yes" -> keys.put(choice.id(), isGerman() ? "j" : "y");
                 case "yes_remember", "remember" -> keys.put(choice.id(), isGerman() ? "m" : "r");
                 case "no" -> keys.put(choice.id(), "n");
-                default -> {
-                    if (choice.key() != null) {
-                        keys.put(choice.id(), choice.key());
-                    }
-                }
+                default -> keys.put(choice.id(),
+                                    choice.key() != null ? choice.key() : choice.id());
             }
         }
         return keys;

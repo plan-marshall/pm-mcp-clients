@@ -209,12 +209,12 @@ public final class EntryFlow {
             out.println();
         }
         out.flush();
-        runOnboardingDialogue(runtime, out, reader, locale, completedStep == 0);
+        var activeLocale = runOnboardingDialogue(runtime, out, reader, locale, completedStep == 0);
         var refreshed = refreshedAfterDialogue(runtime, status, cBadges);
         if (!isMachineOnboarded(refreshed.status())) {
             return refreshed;
         }
-        if (context.gate().permits() && askConnectWebApp(reader, context, out, locale)) {
+        if (context.gate().permits() && askConnectWebApp(reader, context, out, activeLocale)) {
             var afterWeb = openWebAccess(runtime, refreshed.status(), out, isSsh, webPort,
                                 refreshed.initialBadges(), refreshed.consoleBadges());
             return afterWeb;
@@ -399,7 +399,7 @@ public final class EntryFlow {
      * @param reader  the console's line reader
      * @param locale  the interface locale
      */
-    private void runOnboardingDialogue(RuntimeClient runtime, PrintWriter out, LineReader reader,
+    private String runOnboardingDialogue(RuntimeClient runtime, PrintWriter out, LineReader reader,
                         String locale, boolean introAlreadyShown) {
         var style = OperatorStyle.of(context);
         var dialogue = new StateDialogue(new OnboardingSource(runtime, context.gate(), this.aspects), out, locale,
@@ -416,6 +416,7 @@ public final class EntryFlow {
             out.println(MessageCatalogue.format(locale, "onboard.error.no_state", Map.of()));
             out.flush();
         }
+        return dialogue.locale();
     }
 
     private EntryResult runOnboarded(RuntimeClient runtime, Map<String, Object> status,

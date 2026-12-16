@@ -55,7 +55,7 @@ class SecretReaderTest {
     }
 
     @Test
-    @DisplayName("a backspace removes the last character of the buffer and of the mask")
+    @DisplayName("a backspace removes the last character of the buffer without echoing anything")
     void backspace() throws Exception {
         try (var terminal = terminal("ab\u007Fc\n")) {
             var secret = SecretReader.read(terminal, new PrintWriter(rendered, true), "en");

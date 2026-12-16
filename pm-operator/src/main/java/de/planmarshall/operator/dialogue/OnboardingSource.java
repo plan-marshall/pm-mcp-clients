@@ -23,8 +23,8 @@ import de.planmarshall.operator.OperatorGate;
 /**
  * The machine onboarding as a {@link StateDialogue.Source}: the runtime's onboarding state machine
  * ({@code CLI-UC-S-06}, {@code CLI-UC-P-01}). A chosen link is sent as {@code POST
- * /api/v1/onboarding/step} with the link's id, which is how both clients drive the machine
- * onboarding.
+ * /api/v1/onboarding/step} with the link's id and the values of its typed fields, which is how both
+ * clients drive the machine onboarding.
  */
 @SuppressWarnings("java:S1075")
 public final class OnboardingSource implements StateDialogue.Source {
