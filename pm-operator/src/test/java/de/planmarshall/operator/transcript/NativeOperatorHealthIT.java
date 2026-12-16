@@ -107,7 +107,7 @@ class NativeOperatorHealthIT {
             assertNotNull(exit, "did not end; stderr: " + process.stderr());
             assertAll(
                                 () -> assertEquals(0, exit.intValue(), "stderr: " + process.stderr()),
-                                () -> assertTrue(stdout.contains("runtime   running"), "stdout: " + stdout),
+                                () -> assertTrue(stdout.contains("Runtime pm-mcpd"), "stdout: " + stdout),
                                 () -> assertEquals("", process.stderr(), "stderr")
             );
         }
