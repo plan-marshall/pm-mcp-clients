@@ -266,6 +266,24 @@ describe('TopBar component (PLAN-144 D2)', () => {
     expect(ruleOf(phone, '.app-header__path :global(.breadcrumb__list)')).toContain(
       'flex-wrap: nowrap',
     );
+    expect(ruleOf(phone, '.app-header__actions')).toContain('flex-wrap: nowrap');
+    const item = ruleOf(phone, '.app-header__path :global(.breadcrumb__item)');
+    expect(item).toContain('white-space: nowrap');
+    expect(item).toContain('overflow: hidden');
+    expect(item).toContain('text-overflow: ellipsis');
+    expect(item).toContain('overflow-wrap: normal');
+    const link = ruleOf(phone, '.app-header__path :global(.breadcrumb__link)');
+    expect(link).toContain('text-overflow: ellipsis');
+  });
+
+  it('draws the machine chip with the visually hidden label and an adjacent connection description', () => {
+    runtimeStore.update((s) => ({ ...s, currentRoute: 'overview' }));
+    render(TopBar);
+
+    const description = screen.getByTestId('header-machine-connection');
+    expect(description).toHaveClass('sr-only');
+    const chip = screen.getByRole('button', { name: 'Copy test-machine' });
+    expect(chip.getAttribute('aria-describedby')).toBe(description.id);
   });
 
   it('pins the German label of the machine chip', () => {

@@ -279,6 +279,7 @@
     const { key, args } = ROUTE_TITLES[$runtimeStore.currentRoute]({
       ...$runtimeStore,
       attentionTotal: count,
+      onboardingProjectName: $runtimeStore.currentOnboardingProjectName,
     });
     // The address bar never shows a raw key: the title waits for the catalogue to arrive.
     if (!$messagesStore[key]) return;

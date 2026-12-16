@@ -154,6 +154,10 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |Machine: {name}
 |Maschine: {name}
 
+|`web.frame.machine.label`
+|Machine:
+|Maschine:
+
 |`web.frame.settings`
 |Settings
 |Einstellungen

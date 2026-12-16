@@ -59,14 +59,14 @@
     })}
   </p>
 
-  {#if blocks.length === 0}
+  {#if catalogue !== null && blocks.length === 0}
     <EmptyState
       title={$t('designer.blocks.title')}
       message={$t('designer.blocks.none')}
       titleLevel={3}
       testid="blocks-none"
     />
-  {:else}
+  {:else if catalogue !== null}
     <input
       class="palette__search"
       type="search"

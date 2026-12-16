@@ -267,7 +267,12 @@
       text-overflow: ellipsis;
     }
 
-    .app-header__path :global(.breadcrumb__link),
+    .app-header__path :global(.breadcrumb__link) {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
     .app-header__path :global(.breadcrumb__current) {
       overflow: hidden;
       white-space: nowrap;
