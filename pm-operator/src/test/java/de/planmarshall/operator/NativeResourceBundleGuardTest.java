@@ -208,14 +208,15 @@ class NativeResourceBundleGuardTest {
         while (changed) {
             changed = false;
             for (var method : methods) {
-                var known = parameters.computeIfAbsent(method.name(), key -> new ArrayList<>());
+                var known = parameters.get(method.name());
                 for (var i = 0; i < method.parameters().size(); i++) {
                     var parameterName = method.parameters().get(i);
-                    if (parameterName == null || known.contains(i)) {
+                    if (parameterName == null || (known != null && known.contains(i))) {
                         continue;
                     }
                     if (forwardsParameter(method.body(), parameterName, parameters)) {
-                        known.add(i);
+                        parameters.computeIfAbsent(method.name(), key -> new ArrayList<>()).add(i);
+                        known = parameters.get(method.name());
                         changed = true;
                     }
                 }
@@ -226,7 +227,6 @@ class NativeResourceBundleGuardTest {
 
     private static void seedDirectForwarding(List<MethodBody> methods, Map<String, List<Integer>> parameters) {
         for (var method : methods) {
-            var known = parameters.computeIfAbsent(method.name(), key -> new ArrayList<>());
             for (var i = 0; i < method.parameters().size(); i++) {
                 var parameterName = method.parameters().get(i);
                 if (parameterName == null) {
@@ -235,7 +235,7 @@ class NativeResourceBundleGuardTest {
                 var usedPattern = Pattern.compile("\\.\\s*(?:setResourceBundle|resourceBundle)\\s*\\(\\s*"
                                     + Pattern.quote(parameterName) + "\\s*\\)");
                 if (usedPattern.matcher(method.body()).find()) {
-                    known.add(i);
+                    parameters.computeIfAbsent(method.name(), key -> new ArrayList<>()).add(i);
                 }
             }
         }
