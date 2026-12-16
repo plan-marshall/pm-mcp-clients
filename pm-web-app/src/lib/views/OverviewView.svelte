@@ -1077,8 +1077,10 @@
     plans: ActivePlanSummary[] = filteredPlans,
   ): number {
     // The head count is derived from the drawn rows through the one rule all three epic rows share
-    // (`runningPlanCount`), never from the server's `running_plans_count` field: a fixture whose
-    // count disagrees with its own plans still shows what its rows say.
+    // (`runningPlanCount`, per `doc/design/shared/plan-overview.adoc`: only `running` counts as
+    // running in an epic's head, reading `N running · M staged`, while the breakdown of other states
+    // lives on the epic page only), never from the server's `running_plans_count` field: a fixture
+    // whose count disagrees with its own plans still shows what its rows say.
     return runningPlanCount(getEpicPlans(e, plans));
   }
 
