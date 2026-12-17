@@ -3269,7 +3269,8 @@
     min-inline-size: 0;
   }
 
-  :global(.plan-head-disclosure) {
+  /* The Button's own .btn rule is more specific than a bare class; scope through the tab strip. */
+  .plan-tabstrip :global(.plan-head-disclosure) {
     display: none;
   }
 
@@ -3416,7 +3417,7 @@
     }
 
     /* The head folds its tokens and change line behind one disclosure, closed on load. */
-    :global(.plan-head-disclosure) {
+    .plan-tabstrip :global(.plan-head-disclosure) {
       display: inline-flex;
       align-self: flex-start;
     }
