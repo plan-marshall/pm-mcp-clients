@@ -464,7 +464,11 @@ public final class StateDialogue {
     private Next answerAndSend(Frame frame) throws IOException {
         var chosen = ask(frame);
         var next = source.choose(chosen.link().id(), chosen.values());
-        updateLocale(chosen.values());
+        if (!next.stateId().equals(frame.stateId())) {
+            // A value the runtime refused with 200 leaves the dialogue on the same state: it never
+            // switches the interface language.
+            updateLocale(chosen.values());
+        }
         if (isConsent(frame) && "no".equals(chosen.link().id())
                             && next.stateId().equals(frame.stateId())) {
             out.println("  " + MessageCatalogue.format(locale, "common.consent.nothing_done", Map.of()));
@@ -537,12 +541,11 @@ public final class StateDialogue {
     }
 
     private static boolean isConsent(Frame frame) {
-        if (!(frame.facts().get("kind") instanceof String)) {
-            return false;
-        }
-        var hasYes = frame.links().stream().anyMatch(link -> "yes".equals(link.id()));
+        // A state whose links answer with yes and no is a consent even when its facts carry no
+        // kind: answering it with an Enter default would grant a consent nobody named.
+        var hasYes = frame.links().stream().anyMatch(link -> "yes".equals(link.id()) || "yes_remember".equals(link.id()));
         var hasNo = frame.links().stream().anyMatch(link -> "no".equals(link.id()));
-        return hasYes || hasNo;
+        return hasYes && hasNo;
     }
 
     private List<ChoicePrompt.StateChoice> stateChoices(Frame frame) {
@@ -582,10 +585,15 @@ public final class StateDialogue {
         return choices;
     }
 
+    private static final Object SKIP = new Object();
+
     private Map<String, Object> readParams(ChoicePrompt prompt, Link link, Frame frame) {
         var values = new LinkedHashMap<String, Object>();
         for (var entry : link.params().entrySet()) {
-            values.put(entry.getKey(), askParam(prompt, frame, entry.getKey(), entry.getValue()));
+            var result = askParam(prompt, frame, entry.getKey(), entry.getValue());
+            if (result != SKIP) {
+                values.put(entry.getKey(), result);
+            }
         }
         return values;
     }
@@ -593,21 +601,30 @@ public final class StateDialogue {
     private Object askParam(ChoicePrompt prompt, Frame frame, String name, String rawType) {
         var type = ParamType.parse(rawType);
         var label = fieldLabel(name);
+        if (isSecret(name)) {
+            // A secret is never read through the line reader: its echo would show it and its
+            // history would keep it. A list of tokens is read the same way, one secret per line.
+            var secret = prompt.readSecretLine(label);
+            if (secret == null || secret.isBlank()) {
+                return type.optional() ? SKIP : "";
+            }
+            return type.list() ? List.of(secret.split("[\\s,]+")) : secret;
+        }
         if (type.list()) {
             return askToggle(prompt, frame, name, label, type);
         }
         var enumValues = type.enumValues();
         if (enumValues != null) {
-            return askEnum(prompt, label, enumValues);
-        }
-        if (isSecret(name)) {
-            return prompt.readSecretLine(label);
+            return askEnum(prompt, frame, name, label, enumValues, type.optional());
         }
         if ("int".equals(type.scalar())) {
-            return askInt(prompt, label);
+            return askInt(prompt, label, type.optional());
         }
         if ("schema".equals(type.scalar())) {
             var line = prompt.readPromptedLine(label);
+            if (line.isBlank() && type.optional()) {
+                return SKIP;
+            }
             try {
                 var parsed = JsonTree.parse(line);
                 return parsed != null ? parsed : line;
@@ -615,12 +632,21 @@ public final class StateDialogue {
                 return line;
             }
         }
-        return prompt.readPromptedLine(label);
+        var line = prompt.readPromptedLine(label);
+        if (line.isBlank() && type.optional()) {
+            return SKIP;
+        }
+        return line;
     }
 
     private static boolean isSecret(String name) {
         var lower = name.toLowerCase(Locale.ROOT);
-        return lower.contains("token") || lower.contains("secret") || lower.contains("password");
+        if (lower.contains("token") || lower.contains("secret") || lower.contains("password")
+                            || lower.contains("passphrase") || lower.contains("credential")
+                            || lower.contains("api_key") || lower.contains("apikey")) {
+            return true;
+        }
+        return lower.equals("pat") || lower.endsWith("_pat") || lower.startsWith("pat_");
     }
 
     private String fieldLabel(String name) {
@@ -633,11 +659,14 @@ public final class StateDialogue {
         return name;
     }
 
-    private Object askInt(ChoicePrompt prompt, String label) {
+    private Object askInt(ChoicePrompt prompt, String label, boolean optional) {
         while (true) {
-            var line = prompt.readPromptedLine(label);
+            var line = prompt.readPromptedLine(label).trim();
+            if (line.isEmpty() && optional) {
+                return SKIP;
+            }
             try {
-                return Integer.parseInt(line.trim());
+                return Integer.parseInt(line);
             } catch (NumberFormatException _) {
                 out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.enter_number", Map.of()));
                 out.flush();
@@ -645,13 +674,30 @@ public final class StateDialogue {
         }
     }
 
-    private Object askEnum(ChoicePrompt prompt, String label, List<String> options) {
+    private Object askEnum(ChoicePrompt prompt, Frame frame, String name, String label, List<String> options,
+                        boolean optional) {
+        var defaultOption = defaultOption(frame, name, options);
         var rendered = new StringBuilder(label).append(":");
         for (int i = 0; i < options.size(); i++) {
             rendered.append("  ").append(i + 1).append(") ").append(options.get(i));
+            if (options.get(i).equals(defaultOption)) {
+                rendered.append(" ").append(Glyphs.ARROW_LEFT);
+            }
         }
         while (true) {
             var line = prompt.readPromptedLine(rendered.toString()).trim();
+            if (line.isEmpty()) {
+                if (defaultOption != null) {
+                    return defaultOption;
+                }
+                if (optional) {
+                    return SKIP;
+                }
+                out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.not_offered",
+                                    Map.of("input", line, "offered", offered(options))));
+                out.flush();
+                continue;
+            }
             var chosen = optionChoice(line, options);
             if (chosen != null) {
                 return chosen;
@@ -662,21 +708,48 @@ public final class StateDialogue {
         }
     }
 
-    private List<String> askToggle(ChoicePrompt prompt, Frame frame, String name, String label,
-                        ParamType type) {
+    /**
+     * @param frame   the state whose facts carry the runtime's recommendation or current value
+     * @param name    the parameter's name
+     * @param options the offered options
+     * @return the option the field's own fact, the recommendation or the current value names, or
+     *         {@code null} when the state names none
+     */
+    private static @Nullable String defaultOption(Frame frame, String name, List<String> options) {
+        for (var key : List.of(name, "recommendation", "current")) {
+            var raw = frame.facts().get(key);
+            if (raw instanceof String value) {
+                for (var option : options) {
+                    if (option.equalsIgnoreCase(value)) {
+                        return option;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private Object askToggle(ChoicePrompt prompt, Frame frame, String name, String label, ParamType type) {
         var options = type.enumValues();
         if (options == null) {
             options = factList(frame, name);
         }
         if (options.isEmpty()) {
             var line = prompt.readPromptedLine(label).trim();
-            return line.isEmpty() ? List.of() : List.of(line.split("[\\s,]+"));
+            if (line.isEmpty()) {
+                return type.optional() ? SKIP : List.of();
+            }
+            return List.of(line.split("[\\s,]+"));
         }
-        var rendered = togglePrompt(label, options);
+        var defaults = defaultSelection(frame, name, options);
+        var rendered = togglePrompt(label, options, defaults);
         while (true) {
             var line = prompt.readPromptedLine(rendered).trim();
             if (line.isEmpty()) {
-                return List.of();
+                if (!defaults.isEmpty()) {
+                    return defaults;
+                }
+                return type.optional() ? SKIP : List.of();
             }
             var selected = toggleChoice(line, options);
             if (selected != null) {
@@ -688,10 +761,47 @@ public final class StateDialogue {
         }
     }
 
-    private static String togglePrompt(String label, List<String> options) {
+    /**
+     * @param frame   the state whose facts carry the runtime's current list or recommendation
+     * @param name    the parameter's name
+     * @param options the offered options
+     * @return the options selected by default, in the order the prompt shows them
+     */
+    private static List<String> defaultSelection(Frame frame, String name, List<String> options) {
+        var candidates = new ArrayList<String>();
+        for (var key : List.of(name, "recommendation", "current")) {
+            var raw = frame.facts().get(key);
+            if (raw instanceof List<?> items) {
+                for (var item : items) {
+                    if (item instanceof Map<?, ?> map) {
+                        for (var field : List.of("id", NAME, VALUE, MODEL_ID, ROLE, HARNESS_ID)) {
+                            if (map.get(field) instanceof String text) {
+                                candidates.add(text);
+                                break;
+                            }
+                        }
+                    } else if (item != null) {
+                        candidates.add(String.valueOf(item));
+                    }
+                }
+            } else if (raw instanceof String text) {
+                candidates.add(text);
+            }
+        }
+        var selected = new ArrayList<String>();
+        for (var option : options) {
+            if (candidates.stream().anyMatch(candidate -> candidate.equalsIgnoreCase(option))) {
+                selected.add(option);
+            }
+        }
+        return selected;
+    }
+
+    private static String togglePrompt(String label, List<String> options, List<String> selected) {
         var rendered = new StringBuilder(label).append(":");
         for (int i = 0; i < options.size(); i++) {
-            rendered.append("  ").append(i + 1).append(") [ ] ").append(options.get(i));
+            var mark = selected.contains(options.get(i)) ? "[x]" : "[ ]";
+            rendered.append("  ").append(i + 1).append(") ").append(mark).append(" ").append(options.get(i));
         }
         return rendered.toString();
     }
@@ -773,11 +883,13 @@ public final class StateDialogue {
     }
 
     /** A parsed free-parameter type of the link grammar. */
-    private record ParamType(String scalar, boolean list, @Nullable List<String> enumValues) {
+    private record ParamType(String scalar, boolean list, @Nullable List<String> enumValues, boolean optional) {
 
         static ParamType parse(String raw) {
             var text = raw.strip();
+            var optional = false;
             if (text.endsWith("?")) {
+                optional = true;
                 text = text.substring(0, text.length() - 1);
             }
             var list = false;
@@ -794,7 +906,7 @@ public final class StateDialogue {
             } else if (bracket > 0) {
                 scalar = text.substring(0, bracket);
             }
-            return new ParamType(scalar, list, enumValues);
+            return new ParamType(scalar, list, enumValues, optional);
         }
     }
 

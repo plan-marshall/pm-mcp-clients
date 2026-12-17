@@ -358,7 +358,6 @@ public final class AspectRunSource implements StateDialogue.Source {
                         Map<String, Object> values) throws IOException {
         gate.verifyAct();
         var body = new LinkedHashMap<String, Object>();
-        body.put("link", chosenLinkId);
         if (answered != null) {
             for (var entry : facts.entrySet()) {
                 if (answered.facts().containsKey(entry.getKey())) {
@@ -367,6 +366,8 @@ public final class AspectRunSource implements StateDialogue.Source {
             }
         }
         body.putAll(values);
+        // A typed value named link never overwrites the link id the state is answering.
+        body.put("link", chosenLinkId);
         var response = runtime.send(HttpRequest.json("POST", stepScopePath, JsonTree.write(body)));
         if (response.status() != 200) {
             throw new OperatorRefusedException("the onboarding step", response);

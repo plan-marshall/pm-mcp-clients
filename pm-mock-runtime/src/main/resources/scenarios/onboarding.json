@@ -1696,10 +1696,10 @@
             "href": "/api/v1/onboarding/roles/consent"
           },
           {
-            "id": "dictation",
+            "id": "speech",
             "rel": "alt",
             "method": "POST",
-            "href": "/api/v1/onboarding/roles/speech-consent"
+            "href": "/api/v1/onboarding/roles/speech"
           },
           {
             "id": "accept",
@@ -1716,10 +1716,10 @@
           "href": "/api/v1/onboarding/roles/consent",
           "next": "roles.consent"
         },
-        "dictation": {
+        "speech": {
           "method": "POST",
-          "href": "/api/v1/onboarding/roles/speech-consent",
-          "next": "roles.speech-consent"
+          "href": "/api/v1/onboarding/roles/speech",
+          "next": "roles.speech"
         },
         "accept": {
           "method": "POST",
@@ -1749,30 +1749,83 @@
         },
         "links": [
           {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/roles/consent-decline"
-          },
-          {
             "id": "yes",
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/consent",
             "preselected": true
+          },
+          {
+            "id": "yes_remember",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/consent"
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/consent-decline"
           }
         ]
       },
       "links": {
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/roles/consent-decline",
-          "next": "roles.review"
-        },
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/consent",
           "next": "roles.propose"
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/consent",
+          "next": "roles.propose"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/consent-decline",
+          "next": "roles.review"
+        }
+      }
+    },
+    "roles.speech": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "roles.speech",
+          "kind": "operator_wait",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "Which methods of transcription may be used?"
+        },
+        "links": [
+          {
+            "id": "allow",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/speech-consent",
+            "preselected": true
+          },
+          {
+            "id": "back",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/review"
+          }
+        ]
+      },
+      "links": {
+        "allow": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/speech-consent",
+          "next": "roles.speech-consent"
+        },
+        "back": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/review",
+          "next": "roles.review"
         }
       }
     },
@@ -1783,7 +1836,7 @@
         },
         "state": {
           "state_id": "roles.propose",
-          "kind": "operator_wait",
+          "kind": "job",
           "level": "machine"
         },
         "facts": {
@@ -1807,33 +1860,19 @@
         },
         "links": [
           {
-            "id": "back",
-            "rel": "abort",
-            "method": "POST",
-            "href": "/api/v1/onboarding/roles/propose-back"
-          },
-          {
-            "id": "accept",
-            "rel": "submit",
+            "id": "submitted",
+            "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/propose",
-            "preselected": true,
-            "params": {
-              "reject": "list<enum[qgate|refine]>"
-            }
+            "preselected": true
           }
         ]
       },
       "links": {
-        "back": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/roles/propose-back",
-          "next": "roles.review"
-        },
-        "accept": {
+        "submitted": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/propose",
-          "next": "roles.validate"
+          "next": "roles.review"
         }
       }
     },
@@ -1854,28 +1893,40 @@
         },
         "links": [
           {
-            "id": "no",
-            "rel": "alt",
+            "id": "yes",
+            "rel": "next",
             "method": "POST",
-            "href": "/api/v1/onboarding/roles/speech-decline"
+            "href": "/api/v1/onboarding/roles/speech-remember",
+            "preselected": true
           },
           {
             "id": "yes_remember",
             "rel": "alt",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/speech-remember"
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/speech-decline"
           }
         ]
       },
       "links": {
-        "no": {
+        "yes": {
           "method": "POST",
-          "href": "/api/v1/onboarding/roles/speech-decline",
+          "href": "/api/v1/onboarding/roles/speech-remember",
           "next": "roles.review"
         },
         "yes_remember": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/speech-remember",
+          "next": "roles.review"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/speech-decline",
           "next": "roles.review"
         }
       }
@@ -2339,7 +2390,7 @@
         },
         "links": [
           {
-            "id": "set",
+            "id": "set:sonar",
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/providers/credentials",
@@ -2347,13 +2398,24 @@
             "params": {
               "token": "text[1..2000]"
             }
+          },
+          {
+            "id": "continue",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/continue"
           }
         ]
       },
       "links": {
-        "set": {
+        "set:sonar": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/credentials",
+          "next": "providers.credentials"
+        },
+        "continue": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/continue",
           "next": "providers.verify-consent"
         }
       }
@@ -2377,30 +2439,41 @@
         },
         "links": [
           {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/verify-decline"
-          },
-          {
             "id": "yes",
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/providers/verify",
             "preselected": true
+          },
+          {
+            "id": "yes_remember",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/verify"
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/verify-decline"
           }
         ]
       },
       "links": {
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/verify-decline",
-          "next": "providers.verify-consent"
-        },
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/verify",
           "next": "providers.verify"
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/verify",
+          "next": "providers.verify"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/verify-decline",
+          "next": "providers.verify-consent"
         }
       }
     },

@@ -969,7 +969,8 @@ class OnboardingScenarioTest {
             assertAll(
                     () -> assertEquals("roles.speech", linkNext(scenario, "roles.review", "speech")),
                     () -> assertTrue(linkIds(scenario, "providers.credentials").contains("continue")),
-                    () -> assertEquals("providers.verify", linkNext(scenario, "providers.credentials", "continue")),
+                    () -> assertEquals("providers.verify-consent",
+                            linkNext(scenario, "providers.credentials", "continue")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
                             linkIds(scenario, "providers.verify-consent")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
