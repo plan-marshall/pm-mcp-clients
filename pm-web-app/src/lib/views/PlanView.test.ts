@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import path from 'node:path';
 import PlanView from './PlanView.svelte';
 import {
@@ -211,6 +212,53 @@ describe('PlanView component', () => {
     runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: taskId }));
   }
 
+  /** Opens the Process tab on the outline view: the stored choice the Flow / Outline switch remembers. */
+  function useOutlineView(): void {
+    window.localStorage.setItem('pm_flow_view', 'outline');
+  }
+
+  /**
+   * @returns the mock plan with a nested sub-workflow under the execute phase
+   */
+  function nestedPlan(): ProcessTree {
+    return {
+      ...mockPlan,
+      nodes: [
+        mockPlan.nodes[0],
+        {
+          ...mockPlan.nodes[1],
+          leaf_tasks: [],
+          sub_nodes: [
+            {
+              node_id: 'execute.envelope',
+              title: 'execute.envelope',
+              kind: 'tasks',
+              state: 'running',
+              run_count: 1,
+              current_run: 1,
+              duration_seconds: 360,
+              sub_nodes: [
+                {
+                  node_id: 'execute.envelope.remediation',
+                  title: 'remediation.ci-failure',
+                  kind: 'sub_workflow',
+                  state: 'planned',
+                  run_count: 0,
+                  current_run: 0,
+                  duration_seconds: 0,
+                  sub_nodes: [],
+                  leaf_tasks: [],
+                },
+              ],
+              leaf_tasks: [],
+            },
+          ],
+        },
+        mockPlan.nodes[2],
+      ],
+    };
+  }
+
   it('renders the plan head on the object page with tokens', async () => {
     render(PlanView);
 
@@ -331,13 +379,18 @@ describe('PlanView component', () => {
     ).toContain(workflowIconUrl('phase.execute'));
   });
 
-  it('renders process tree nodes with glyphs, state, and task rows', async () => {
+  it('renders process nodes on the flow rail with the count of their tasks, and the tasks on the outline', async () => {
     render(PlanView);
 
     expect(await screen.findByTestId('node-init')).toBeInTheDocument();
     expect(screen.getByTestId('node-execute')).toBeInTheDocument();
     expect(screen.getByTestId('node-finalize')).toBeInTheDocument();
+    expect(screen.getByTestId('node-tasks-execute')).toHaveTextContent('1');
+    expect(screen.queryByTestId('task-TASK-003')).toBeNull();
 
+    await fireEvent.click(
+      within(screen.getByTestId('plan-process-switch')).getByRole('radio', { name: 'Outline' }),
+    );
     const taskRow = await screen.findByTestId('task-TASK-003');
     expect(taskRow).toBeInTheDocument();
     expect(taskRow).toHaveTextContent('TASK-003');
@@ -944,6 +997,7 @@ describe('PlanView component', () => {
   });
 
   it('renders the activity entries of a done leaf task', async () => {
+    useOutlineView();
     const planWithDoneTask: ProcessTree = {
       ...mockPlan,
       nodes: [
@@ -1000,6 +1054,7 @@ describe('PlanView component', () => {
   });
 
   it('shows the empty feed for a done task whose explicit activity route is empty', async () => {
+    useOutlineView();
     const planWithQuietTask: ProcessTree = {
       ...mockPlan,
       nodes: [
@@ -1042,6 +1097,7 @@ describe('PlanView component', () => {
   });
 
   it('shows the fallback empty state when a task activity request fails', async () => {
+    useOutlineView();
     const planWithQuietTask: ProcessTree = {
       ...mockPlan,
       nodes: [
@@ -1158,19 +1214,20 @@ describe('PlanView component', () => {
     expect(screen.queryByTestId('node-child-node-execute.pruned')).not.toBeInTheDocument();
   });
 
-  it('keeps the selection when the expand toggle collapses a node', async () => {
+  it('keeps the selection when a row of the outline collapses', async () => {
+    useOutlineView();
     render(PlanView);
     await screen.findByTestId('plan-title');
 
-    const toggle = screen.getByTestId('toggle-node-execute');
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const row = screen.getByTestId('select-node-execute');
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(row).toHaveAttribute('aria-current', 'true');
     const narrativeBefore = screen.getByTestId('node-narrative').textContent;
-    expect(screen.getByTestId('select-node-execute')).toHaveAttribute('aria-current', 'true');
 
-    await fireEvent.click(toggle);
+    await fireEvent.keyDown(row, { key: 'ArrowLeft' });
 
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByTestId('select-node-execute')).toHaveAttribute('aria-current', 'true');
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    expect(row).toHaveAttribute('aria-current', 'true');
     expect(screen.getByTestId('node-narrative').textContent).toBe(narrativeBefore);
   });
 
@@ -1305,6 +1362,7 @@ describe('PlanView component', () => {
   });
 
   it('keeps the newest activity when an older task load resolves late', async () => {
+    useOutlineView();
     const planWithTwoTasks: ProcessTree = {
       ...mockPlan,
       nodes: [
@@ -1365,7 +1423,7 @@ describe('PlanView component', () => {
     expect(screen.getByTestId('activity-feed')).not.toHaveTextContent('Stale selection');
   });
 
-  it('renders and selects nested sub-workflows at every depth', async () => {
+  it('opens nested sub-workflows one step down and selects a nested node', async () => {
     vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
       ...mockPlan,
       nodes: [
@@ -1406,6 +1464,11 @@ describe('PlanView component', () => {
     render(PlanView);
     await screen.findByTestId('plan-title');
 
+    expect(screen.queryByTestId('node-execute.envelope')).toBeNull();
+    await fireEvent.click(await screen.findByTestId('open-node-execute'));
+    expect(await screen.findByTestId('node-execute.envelope')).toBeInTheDocument();
+
+    await fireEvent.click(screen.getByTestId('open-node-execute.envelope'));
     const nested = await screen.findByTestId('node-execute.envelope.remediation');
     expect(nested).toBeInTheDocument();
 
@@ -1415,23 +1478,20 @@ describe('PlanView component', () => {
     expect(screen.getByTestId('node-narrative-state')).toHaveTextContent('planned');
   });
 
-  it('makes the row body a separately announced selection control', async () => {
+  it('makes the rail node a separately announced selection control', async () => {
     render(PlanView);
     await screen.findByTestId('plan-title');
 
     const select = screen.getByTestId('select-node-execute');
-    const toggle = screen.getByTestId('toggle-node-execute');
 
     expect(select.tagName).toBe('BUTTON');
     expect(select).toHaveAccessibleName(/execute/);
     expect(select.querySelector('button')).toBeNull();
-    expect(toggle).toHaveAccessibleName('Toggle execute');
 
     await fireEvent.click(select);
 
     expect(select).toHaveAttribute('aria-current', 'true');
-    expect(select).toHaveAttribute('aria-pressed', 'true');
-    expect(select.closest('.node-row')).toHaveClass('node-row--selected');
+    expect(screen.getByTestId('node-execute')).toHaveClass('flow-rail__node--selected');
   });
 
   describe('the rows of the tree', () => {
@@ -1456,20 +1516,18 @@ describe('PlanView component', () => {
       };
     }
 
-    it('gives a leaf no toggle and keeps its state icon, and keeps the toggle of a parent', async () => {
+    it('gives a leaf no way down, keeps its state glyph and gives a parent its Open', async () => {
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(nestedPlan());
       render(PlanView);
       await screen.findByTestId('plan-title');
 
-      expect(screen.queryByTestId('toggle-node-init')).not.toBeInTheDocument();
-      expect(screen.queryByTestId('toggle-node-finalize')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('open-node-init')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('open-node-finalize')).not.toBeInTheDocument();
       expect(
         screen.getByTestId('node-state-icon-init').querySelector('[data-icon="state.check"]'),
       ).toBeInTheDocument();
-      expect(screen.getByTestId('toggle-node-execute')).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByTestId('open-node-execute')).toBeInTheDocument();
       expect(screen.getByTestId('node-state-icon-execute')).toBeInTheDocument();
-      // A leaf renders no (empty) children container below its row.
-      expect(screen.getByTestId('node-init').querySelector('.node-children')).toBeNull();
-      expect(screen.getByTestId('node-execute').querySelector('.node-children')).not.toBeNull();
     });
 
     it('draws the kind as an icon named by the kind word and shows no kind word', async () => {
@@ -1518,9 +1576,10 @@ describe('PlanView component', () => {
 
       render(PlanView);
       await screen.findByTestId('plan-title');
+      await fireEvent.click(await screen.findByTestId('open-node-execute'));
 
-      const child = screen.getByTestId('node-execute.skipped');
-      expect(child).toHaveClass('node-item--not_taken');
+      const child = await screen.findByTestId('node-execute.skipped');
+      expect(child).toHaveClass('flow-rail__node--not_taken');
       expect(child).toHaveTextContent('not taken');
     });
 
@@ -1544,6 +1603,187 @@ describe('PlanView component', () => {
         'data-workflow-icon',
         'workflow.default',
       );
+    });
+  });
+
+  describe('the process tab’s rail and outline', () => {
+    const flowRailStyles = stylesheetOf(path.resolve(__dirname, '../components/FlowRail.svelte'));
+    const outlineStyles = stylesheetOf(path.resolve(__dirname, '../components/OutlineTree.svelte'));
+
+    it('draws the rail with each phase’s icon, glyph, word and duration and the list rule’s separator', async () => {
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      const init = screen.getByTestId('node-init');
+      expect(init).toHaveClass('list-row');
+      expect(init).toHaveTextContent('init');
+      expect(init).toHaveTextContent('done');
+      expect(init.querySelector('.workflow-icon')).not.toBeNull();
+
+      const execute = screen.getByTestId('node-execute');
+      expect(execute).toHaveClass('flow-rail__node--running');
+      expect(execute).toHaveTextContent('running');
+      expect(execute).toHaveTextContent('25 min');
+      expect(
+        screen.getByTestId('node-state-icon-execute').querySelector('[data-icon="act.start"]'),
+      ).not.toBeNull();
+      expect(
+        screen.getByTestId('node-state-icon-init').querySelector('[data-icon="state.check"]'),
+      ).not.toBeNull();
+      expect(screen.getByTestId('select-node-execute')).toHaveAttribute('aria-current', 'true');
+    });
+
+    it('paints the running bar with the running token and the done bar with success, never the brand colour', () => {
+      expect(ruleOf(flowRailStyles, '.flow-rail__node--running')).toContain(
+        'var(--color-running)',
+      );
+      expect(ruleOf(flowRailStyles, '.flow-rail__node--running')).not.toContain('--color-brand');
+      expect(ruleOf(flowRailStyles, '.flow-rail__node--success')).toContain(
+        'var(--color-success)',
+      );
+    });
+
+    it('opens a sub-workflow one step down with the path and Back to, returns the focus to the opener and goes back one step on Escape', async () => {
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(nestedPlan());
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      await fireEvent.click(await screen.findByTestId('open-node-execute'));
+      expect(await screen.findByTestId('node-execute.envelope')).toBeInTheDocument();
+      expect(screen.getByTestId('flow-rail-path')).toHaveTextContent('fix-relay › execute');
+      expect(screen.getByTestId('flow-rail-back')).toHaveTextContent('Back to fix-relay');
+      expect(screen.getByTestId('select-node-execute.envelope')).toHaveFocus();
+
+      await fireEvent.click(screen.getByTestId('open-node-execute.envelope'));
+      expect(await screen.findByTestId('node-execute.envelope.remediation')).toBeInTheDocument();
+      expect(screen.getByTestId('flow-rail-path')).toHaveTextContent(
+        'fix-relay › execute › execute.envelope',
+      );
+      expect(screen.getByTestId('flow-rail-back')).toHaveTextContent('Back to execute');
+
+      const remediation = screen.getByTestId('select-node-execute.envelope.remediation');
+      remediation.focus();
+      await fireEvent.keyDown(remediation, { key: 'Escape' });
+      expect(await screen.findByTestId('node-execute.envelope')).toBeInTheDocument();
+      expect(screen.queryByTestId('node-execute.envelope.remediation')).toBeNull();
+      expect(screen.getByTestId('flow-rail-path')).toHaveTextContent('fix-relay › execute');
+      expect(screen.getByTestId('select-node-execute.envelope')).toHaveFocus();
+
+      await fireEvent.keyDown(screen.getByTestId('select-node-execute.envelope'), {
+        key: 'ArrowLeft',
+        altKey: true,
+      });
+      expect(screen.getByTestId('flow-rail-path')).toHaveTextContent('fix-relay › execute');
+
+      await fireEvent.click(screen.getByTestId('flow-rail-back'));
+      expect(await screen.findByTestId('node-execute')).toBeInTheDocument();
+      expect(screen.queryByTestId('flow-rail-path')).toBeNull();
+      expect(screen.getByTestId('select-node-execute')).toHaveFocus();
+    });
+
+    it('draws the outline as a tree with the state glyph and word on each row and the leaf tasks as treeitems with StatusLabel', async () => {
+      useOutlineView();
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      expect(screen.getByRole('tree', { name: 'Process Tree' })).toBeInTheDocument();
+      const execute = screen.getByTestId('select-node-execute');
+      expect(execute).toHaveAttribute('role', 'treeitem');
+      expect(execute).toHaveAttribute('aria-level', '1');
+      expect(execute).toHaveAttribute('aria-expanded', 'true');
+      expect(execute).toHaveTextContent('execute');
+      expect(execute).toHaveTextContent('running');
+      expect(execute.querySelector('.list-row')).not.toBeNull();
+      expect(
+        screen.getByTestId('node-state-icon-execute').querySelector('[data-icon="act.start"]'),
+      ).not.toBeNull();
+
+      const task = screen.getByTestId('task-TASK-003');
+      expect(task).toHaveAttribute('role', 'treeitem');
+      expect(task).toHaveAttribute('aria-level', '2');
+      expect(task.querySelector('.status-label')).not.toBeNull();
+      expect(task.querySelector('.list-row')).not.toBeNull();
+      expect(task).toHaveTextContent('TASK-003');
+      expect(task).toHaveTextContent('running');
+      expect(task).toHaveTextContent('off track: repeating');
+
+      const tree = screen.getByTestId('process-tree');
+      for (const element of Array.from(tree.querySelectorAll('[class]'))) {
+        const classes = (element.getAttribute('class') ?? '').split(/\s+/);
+        expect(classes.filter((name) => name === 'badge' || name.startsWith('badge--'))).toEqual(
+          [],
+        );
+      }
+    });
+
+    it('opens a task level from the outline and marks its row as current', async () => {
+      useOutlineView();
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      await fireEvent.click(await screen.findByTestId('task-TASK-003'));
+
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('task'));
+      expect(window.location.pathname).toBe('/plans/fix-relay/tasks/TASK-003');
+      expect(await screen.findByTestId('task-column')).toBeInTheDocument();
+      const row = await screen.findByTestId('task-TASK-003');
+      expect(row).toHaveAttribute('aria-current', 'true');
+    });
+
+    it('switches the Process tab between Flow and Outline with the switch and with Alt+O, and remembers the choice', async () => {
+      const user = userEvent.setup();
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      const switchControl = screen.getByTestId('plan-process-switch');
+      expect(within(switchControl).getByRole('radio', { name: 'Flow' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+      expect(screen.getByTestId('flow-rail')).toBeInTheDocument();
+
+      const railSelect = screen.getByTestId('select-node-execute');
+      railSelect.focus();
+      await user.keyboard('{Alt>}o{/Alt}');
+      expect(screen.getByRole('tree', { name: 'Process Tree' })).toBeInTheDocument();
+      expect(window.localStorage.getItem('pm_flow_view')).toBe('outline');
+
+      const outlineRow = screen.getByTestId('select-node-execute');
+      outlineRow.focus();
+      await user.keyboard('{Alt>}o{/Alt}');
+      expect(screen.getByTestId('flow-rail')).toBeInTheDocument();
+      expect(window.localStorage.getItem('pm_flow_view')).toBe('flow');
+    });
+
+    it('opens the Process tab on Outline at the phone width with nothing stored', async () => {
+      const original = window.matchMedia;
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(max-width: 767px)',
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      try {
+        render(PlanView);
+        await screen.findByTestId('plan-title');
+        expect(screen.getByRole('tree', { name: 'Process Tree' })).toBeInTheDocument();
+        expect(screen.queryByTestId('flow-rail')).toBeNull();
+      } finally {
+        window.matchMedia = original;
+      }
+    });
+
+    it('hovers an outline row with the subtle ground, never the raised one', () => {
+      expect(ruleOf(outlineStyles, '.outline-tree__row:hover')).toMatch(
+        /background-color:\s*var\(--color-bg-subtle\);/,
+      );
+      expect(ruleOf(outlineStyles, '.outline-tree__row:hover')).not.toContain(
+        '--color-bg-subtle-hover',
+      );
+    });
+
+    it('clips no row content and no focus ring on the rail', () => {
+      expect(ruleOf(flowRailStyles, '.flow-rail__node')).not.toMatch(/overflow:\s*hidden/);
     });
   });
 
@@ -1633,7 +1873,7 @@ describe('PlanView component', () => {
       expect(scrolled.mock.contexts[0]).toBe(screen.getByTestId('node-execute.envelope'));
     });
 
-    it('scrolls to a waiting child below a node the operator had collapsed', async () => {
+    it('opens the path one step down and scrolls to a waiting child below the top level', async () => {
       const waitingChild = {
         node_id: 'execute.envelope',
         title: 'execute.envelope',
@@ -1657,8 +1897,7 @@ describe('PlanView component', () => {
       runtimeStore.update((s) => ({ ...s, selectedTaskId: null }));
       render(PlanView);
       await screen.findByTestId('plan-title');
-      await fireEvent.click(screen.getByTestId('toggle-node-execute'));
-      // Collapsed: the child's row is not drawn before the jump opens the path again.
+      // The rail shows the top level: the child's row is not drawn before the jump opens its path.
       expect(screen.queryByTestId('node-execute.envelope')).not.toBeInTheDocument();
 
       await fireEvent.click(screen.getByTestId('jump-btn'));
@@ -1690,15 +1929,17 @@ describe('PlanView component', () => {
     });
 
     it('opens the path, selects the running task and scrolls to it', async () => {
+      useOutlineView();
       render(PlanView);
       await screen.findByTestId('plan-title');
       await fireEvent.click(screen.getByTestId('select-node-init'));
-      await fireEvent.click(screen.getByTestId('toggle-node-execute'));
+      // Collapsed: the task's row is not drawn before the jump opens its path again.
+      await fireEvent.keyDown(screen.getByTestId('select-node-execute'), { key: 'ArrowLeft' });
       expect(screen.queryByTestId('task-TASK-003')).not.toBeInTheDocument();
 
       await fireEvent.click(screen.getByTestId('jump-btn'));
 
-      expect(await screen.findByTestId('task-TASK-003')).toHaveAttribute('aria-current', 'page');
+      expect(await screen.findByTestId('task-TASK-003')).toHaveAttribute('aria-current', 'true');
       await waitFor(() =>
         expect(scrolled).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' }),
       );
@@ -1807,6 +2048,7 @@ describe('PlanView component', () => {
   );
 
   it('says the attempt in the interface language, in the task row and the activity head', async () => {
+    useOutlineView();
     const { setLocale, messagesStore, currentLocale } = await import('../i18n');
     const { loadMessages } = await import('../../test/catalogue-fixture');
     vi.spyOn(apiClient, 'getMessages').mockImplementation(async (locale) => loadMessages(locale));
@@ -2104,6 +2346,7 @@ describe('PlanView’s Changes tab', () => {
     });
 
     it('writes a selected node as node= by a replace, and a task as its own path', async () => {
+      useOutlineView();
       render(PlanView);
       await screen.findByTestId('plan-title');
       const push = vi.spyOn(window.history, 'pushState');
@@ -2122,6 +2365,7 @@ describe('PlanView’s Changes tab', () => {
     });
 
     it('drops the node from the address and the memory when a task is selected after it', async () => {
+      useOutlineView();
       render(PlanView);
       await screen.findByTestId('plan-title');
       await fireEvent.click(screen.getByTestId('select-node-execute'));
@@ -4140,65 +4384,25 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     expect(screen.queryByTestId('plan-changes')).toBeNull();
   });
 
-  describe('the tree’s rows', () => {
-    const stylesheet = stylesheetOf(path.resolve(__dirname, 'PlanView.svelte'));
-
-    it('names each toggle after the node it opens', async () => {
+  describe('the process tab’s rows', () => {
+    it('names each outline row after the node it opens', async () => {
+      useOutlineView();
       render(PlanView);
 
-      const toggle = await screen.findByTestId('toggle-node-execute');
-      expect(toggle).toHaveAccessibleName(/execute/);
-      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      const row = await screen.findByTestId('select-node-execute');
+      expect(row).toHaveAccessibleName(/execute/);
+      expect(row).toHaveAttribute('aria-expanded', 'true');
+      expect(row).toHaveAttribute('aria-level', '1');
     });
 
-    it('draws a task row as a link to the task', async () => {
+    it('opens the task level when a task row of the outline is chosen', async () => {
+      useOutlineView();
       render(PlanView);
 
       const row = await screen.findByTestId('task-TASK-003');
-      expect(row.tagName).toBe('A');
-      expect(row).toHaveAttribute('href', '/plans/fix-relay/tasks/TASK-003');
-    });
-
-    it('pushes the task level on a plain click and leaves a modified one to the browser', async () => {
-      render(PlanView);
-
-      const row = await screen.findByTestId('task-TASK-003');
-      // A ctrl-click opens the address in a new tab, so the default must not be prevented.
-      expect(await fireEvent.click(row, { ctrlKey: true })).toBe(true);
-      expect(get(runtimeStore).currentRoute).toBe('plan');
-
+      expect(row).toHaveAttribute('role', 'treeitem');
       await fireEvent.click(row);
       expect(get(runtimeStore).currentRoute).toBe('task');
-    });
-
-    it('sizes the toggle to its minimum and the phone control height', () => {
-      expect(ruleOf(stylesheet, '.node-row')).toMatch(/--toggle-size:\s*24px;/);
-      const toggle = ruleOf(stylesheet, ':global(.toggle-btn)');
-      expect(toggle).toMatch(/min-inline-size:\s*var\(--toggle-size\)/);
-      expect(toggle).toMatch(/min-block-size:\s*var\(--control-height\)/);
-    });
-
-    it('gives the leaf spacer the toggle’s width', () => {
-      expect(ruleOf(stylesheet, '.toggle-spacer')).toMatch(/inline-size:\s*var\(--toggle-size\)/);
-    });
-
-    it('gives the node row the control height', () => {
-      expect(ruleOf(stylesheet, '.node-row')).toMatch(/min-block-size:\s*var\(--control-height\)/);
-    });
-
-    it('hovers the node selection with the subtle ground, never the raised one', () => {
-      expect(ruleOf(stylesheet, ':global(.node-select):hover')).toMatch(
-        /background-color:\s*var\(--color-bg-subtle\);/,
-      );
-      expect(ruleOf(stylesheet, ':global(.node-select):hover')).not.toContain('--color-bg-subtle-hover');
-    });
-
-    it('keeps a task’s id whole', () => {
-      expect(ruleOf(stylesheet, '.task-id')).toMatch(/white-space:\s*nowrap;/);
-    });
-
-    it('clips no row content and no focus ring', () => {
-      expect(ruleOf(stylesheet, '.node-item')).not.toMatch(/overflow:\s*hidden/);
     });
   });
 
@@ -4699,6 +4903,7 @@ describe('PlanView on a task’s level', () => {
   });
 
   it('opens a task on its own address, with the plan as the list column and no tab of the plan', async () => {
+    useOutlineView();
     window.history.replaceState({}, '', '/plans/fix-relay');
 
     render(PlanView);
@@ -4743,6 +4948,7 @@ describe('PlanView on a task’s level', () => {
   });
 
   it('returns to the part the process is at when the plan’s head closes the task', async () => {
+    useOutlineView();
     // The plan was loaded on a part (`node=`), so its address remembers one and the view's fallback
     // is empty: only the return from the task can name the part the plan shows.
     window.history.replaceState({}, '', '/plans/fix-relay?node=execute');
