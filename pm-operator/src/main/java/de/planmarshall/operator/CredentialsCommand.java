@@ -313,14 +313,14 @@ public final class CredentialsCommand implements Callable<Integer> {
             if ("1".equals(answer) || "fine-grained".equalsIgnoreCase(answer)) {
                 out.println(MessageCatalogue.format(locale, "operator.credentials.kind", Map.of()) + "  "
                                     + MessageCatalogue.format(locale, "operator.credentials.kind_fine_grained",
-                                                        Map.of()));
+                                    Map.of()));
                 out.flush();
                 return "fine-grained";
             }
             if ("2".equals(answer) || "classic".equalsIgnoreCase(answer)) {
                 out.println(MessageCatalogue.format(locale, "operator.credentials.kind", Map.of()) + "  "
                                     + MessageCatalogue.format(locale, "operator.credentials.kind_classic",
-                                                        Map.of()));
+                                    Map.of()));
                 out.flush();
                 return "classic";
             }

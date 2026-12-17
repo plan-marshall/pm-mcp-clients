@@ -1620,7 +1620,7 @@ public final class ConfigCommand implements Callable<Integer> {
                                                                 Map.of(RANGE, "1-" + current.consents().size()))
                                                                 + "   " + ChoicePrompt.leaveKey(locale) + ") "
                                                                 + MessageCatalogue.format(locale,
-                                                                                    "operator.consents.quit", Map.of())
+                                                                "operator.consents.quit", Map.of())
                                                                 + "   ?   " + Glyphs.CHEVRON + " "));
                     } catch (EndOfFileException _) {
                         return;
