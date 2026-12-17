@@ -65,6 +65,9 @@ public final class ChoicePrompt {
     }
 
     private static final String PRESELECT_ARROW = " " + Glyphs.ARROW_LEFT;
+    private static final String KEY = "key";
+    private static final String LABEL = "label";
+    private static final String CHOICE = "choice";
     private static final String KEYED_GAP = "   ";
     private static final int MAX_ROW = 80;
     private static final int MIN_CONSEQUENCE_COLUMN = 20;
@@ -86,8 +89,8 @@ public final class ChoicePrompt {
     boolean preselected
     ) {
         public Choice {
-            Objects.requireNonNull(key, "key");
-            Objects.requireNonNull(label, "label");
+            Objects.requireNonNull(key, KEY);
+            Objects.requireNonNull(label, LABEL);
         }
 
         public static Choice of(String key, String label) {
@@ -112,7 +115,7 @@ public final class ChoicePrompt {
     public record StateChoice(String id, String label, @Nullable String key, boolean preselected) {
         public StateChoice {
             Objects.requireNonNull(id, "id");
-            Objects.requireNonNull(label, "label");
+            Objects.requireNonNull(label, LABEL);
         }
     }
 
@@ -264,7 +267,7 @@ public final class ChoicePrompt {
      * @return this prompt
      */
     public ChoicePrompt leaveMessageKey(String key) {
-        this.leaveMessageKey = Objects.requireNonNull(key, "key");
+        this.leaveMessageKey = Objects.requireNonNull(key, KEY);
         return this;
     }
 
@@ -318,12 +321,12 @@ public final class ChoicePrompt {
      * @return this prompt
      */
     public ChoicePrompt consentPromptLabel(String label) {
-        this.consentPromptLabel = Objects.requireNonNull(label, "label");
+        this.consentPromptLabel = Objects.requireNonNull(label, LABEL);
         return this;
     }
 
     public ChoicePrompt addChoice(Choice choice) {
-        choices.add(Objects.requireNonNull(choice, "choice"));
+        choices.add(Objects.requireNonNull(choice, CHOICE));
         return this;
     }
 
@@ -450,7 +453,7 @@ public final class ChoicePrompt {
 
     private String neededChoice() {
         return choices.stream().filter(Choice::preselected).findFirst()
-                            .map(Choice::label).orElse("choice");
+                            .map(Choice::label).orElse(CHOICE);
     }
 
     private @Nullable Boolean consentAnswer(String line) {
@@ -786,7 +789,7 @@ public final class ChoicePrompt {
             throw new StartPrompt.MissingInputException(stateId,
                                 stateChoices.stream().filter(StateChoice::preselected)
                                                     .map(StateChoice::label).findFirst()
-                                                    .orElse("choice"),
+                                                    .orElse(CHOICE),
                                 null);
         }
         prepare();
@@ -802,20 +805,18 @@ public final class ChoicePrompt {
             }
             if ("?".equals(line)) {
                 printStateHelp(stateTitle, offeredStateKeys(stateChoices, keepLabel));
-                continue;
-            }
-            if (line.isEmpty()) {
+            } else if (line.isEmpty()) {
                 if (primary != null) {
                     return primary.id();
                 }
                 printLine("operator.dialogue.enter_no_default", Map.of());
-                continue;
+            } else {
+                var matched = stateChoiceFor(line, stateChoices);
+                if (matched != null) {
+                    return matched.id();
+                }
+                printNotOffered(line, offeredStateKeys(stateChoices, keepLabel));
             }
-            var matched = stateChoiceFor(line, stateChoices);
-            if (matched != null) {
-                return matched.id();
-            }
-            printNotOffered(line, offeredStateKeys(stateChoices, keepLabel));
         }
     }
 
@@ -838,33 +839,35 @@ public final class ChoicePrompt {
                             .anyMatch(c -> "yes_remember".equals(c.id()) || "remember".equals(c.id()));
         while (true) {
             printTitle();
-            var parts = new ArrayList<String>();
-            for (var choice : stateChoices) {
-                var key = keys.get(choice.id());
-                if (key != null) {
-                    parts.add(key + ") " + choice.label());
-                }
-            }
-            parts.add("?");
-            var line = nextLine(String.join("   ", parts) + StartPrompt.SUFFIX);
+            var line = nextLine(consentPromptLine(stateChoices, keys));
             if (isQuit(line)) {
                 throw left();
             }
             if ("?".equals(line)) {
                 printStateHelp(stateTitle, offeredConsentKeys(stateChoices));
-                continue;
-            }
-            if (line.isEmpty()) {
+            } else if (line.isEmpty()) {
                 printLine(rememberable ? "operator.dialogue.consent.type_ynr"
                                     : "operator.dialogue.consent.type_yn", Map.of());
-                continue;
+            } else {
+                var matched = consentChoiceFor(line, stateChoices, keys);
+                if (matched != null) {
+                    return matched.id();
+                }
+                printNotOffered(line, offeredConsentKeys(stateChoices));
             }
-            var matched = consentChoiceFor(line, stateChoices, keys);
-            if (matched != null) {
-                return matched.id();
-            }
-            printNotOffered(line, offeredConsentKeys(stateChoices));
         }
+    }
+
+    private String consentPromptLine(List<StateChoice> stateChoices, Map<String, String> keys) {
+        var parts = new ArrayList<String>();
+        for (var choice : stateChoices) {
+            var key = keys.get(choice.id());
+            if (key != null) {
+                parts.add(key + ") " + choice.label());
+            }
+        }
+        parts.add("?");
+        return String.join("   ", parts) + StartPrompt.SUFFIX;
     }
 
     /**
@@ -935,10 +938,9 @@ public final class ChoicePrompt {
             }
             var terminal = terminal();
             if (terminal != null) {
-                var reader = terminal.reader();
-                if (reader.ready() && reader.peek(0L) == 3) {
-                    reader.read();
-                    return true;
+                var terminalReader = terminal.reader();
+                if (terminalReader.ready() && terminalReader.peek(0L) == 3) {
+                    return terminalReader.read() == 3;
                 }
             }
         } catch (IOException | RuntimeException _) {
@@ -1006,8 +1008,8 @@ public final class ChoicePrompt {
     private String offeredStateKeys(List<StateChoice> stateChoices, @Nullable String keepLabel) {
         var offered = new StringBuilder();
         for (int i = 0; i < stateChoices.size(); i++) {
-            var choice = stateChoices.get(i);
-            appendPart(offered, choice.key() != null ? choice.key() : String.valueOf(i + 1));
+            var key = stateChoices.get(i).key();
+            appendPart(offered, key != null ? key : String.valueOf(i + 1));
         }
         appendPart(offered, leaveKey());
         if (keepLabel != null) {

@@ -566,7 +566,6 @@ class EntryFlowTest {
 
             var text = writer.toString();
             var completedAt = text.indexOf("This machine is ready");
-            var consentAt = text.indexOf("Connect the web app?");
             var lineAt = text.indexOf("\u2713 Web access on");
             assertAll(
                                 () -> assertTrue(terminalOut.toString(StandardCharsets.UTF_8)

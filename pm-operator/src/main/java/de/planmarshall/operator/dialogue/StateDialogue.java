@@ -67,6 +67,13 @@ public final class StateDialogue {
     private static final String PROVIDER = "provider";
     private static final String ASPECT = "aspect";
     private static final String STATE = "state";
+    private static final String PARAMS = "params";
+    private static final String STEP_SUMMARIES = "step_summaries";
+    private static final String ONBOARD_FIELD = "onboard.field.";
+    private static final String OPERATOR_FIELD = "operator.field.";
+    private static final String ROLE = "role";
+    private static final String MODEL_ID = "model_id";
+    private static final String HARNESS_ID = "harness_id";
     private static final String FACTS = "facts";
     private static final String LINKS = "links";
     private static final String STEP_KEY_PREFIX = "onboard.step.";
@@ -115,7 +122,7 @@ public final class StateDialogue {
         public Link {
             Objects.requireNonNull(id, "id");
             params = Collections.unmodifiableMap(new LinkedHashMap<>(
-                                Objects.requireNonNull(params, "params")));
+                                Objects.requireNonNull(params, PARAMS)));
         }
 
         /**
@@ -333,30 +340,52 @@ public final class StateDialogue {
                 return frame;
             }
             if (frame.links().isEmpty()) {
-                progressShown = showProgress(frame, progressShown);
-                if (promptFor(frame.stateId()).cancelRequested()) {
-                    finishProgress(progressShown);
-                    throw new StartPrompt.InterruptException();
-                }
-                LockSupport.parkNanos(POLL_PAUSE_NANOS);
-                frame = source.fetch();
-                if (!frame.links().isEmpty() || frame.isFinal()) {
-                    finishProgress(progressShown);
-                    progressShown = null;
-                }
+                var awaited = awaitWorking(frame, progressShown);
+                frame = awaited.frame();
+                progressShown = awaited.progressShown();
                 continue;
             }
-            var chosen = ask(frame);
-            var next = source.choose(chosen.link().id(), chosen.values());
-            updateLocale(chosen.values());
-            if (isConsent(frame) && "no".equals(chosen.link().id())
-                                && next.stateId().equals(frame.stateId())) {
-                out.println("  " + MessageCatalogue.format(locale, "common.consent.nothing_done", Map.of()));
-                out.flush();
+            var next = answerAndSend(frame);
+            if (next.redraw()) {
                 last = null;
             }
-            frame = next;
+            frame = next.frame();
         }
+    }
+
+    private record Next(Frame frame, boolean redraw) {
+    }
+
+    private record WorkingStep(Frame frame, @Nullable String progressShown) {
+    }
+
+    private WorkingStep awaitWorking(Frame frame, @Nullable String progressShown)
+                        throws IOException {
+        var progress = showProgress(frame, progressShown);
+        if (promptFor(frame.stateId()).cancelRequested()) {
+            finishProgress(progress);
+            throw new StartPrompt.InterruptException();
+        }
+        LockSupport.parkNanos(POLL_PAUSE_NANOS);
+        var next = source.fetch();
+        if (!next.links().isEmpty() || next.isFinal()) {
+            finishProgress(progress);
+            return new WorkingStep(next, null);
+        }
+        return new WorkingStep(next, progress);
+    }
+
+    private Next answerAndSend(Frame frame) throws IOException {
+        var chosen = ask(frame);
+        var next = source.choose(chosen.link().id(), chosen.values());
+        updateLocale(chosen.values());
+        if (isConsent(frame) && "no".equals(chosen.link().id())
+                            && next.stateId().equals(frame.stateId())) {
+            out.println("  " + MessageCatalogue.format(locale, "common.consent.nothing_done", Map.of()));
+            out.flush();
+            return new Next(next, true);
+        }
+        return new Next(next, false);
     }
 
     private @Nullable String showProgress(Frame frame, @Nullable String shown) {
@@ -481,8 +510,9 @@ public final class StateDialogue {
         if (type.list()) {
             return askToggle(prompt, frame, name, label, type);
         }
-        if (type.enumValues() != null) {
-            return askEnum(prompt, label, type.enumValues());
+        var enumValues = type.enumValues();
+        if (enumValues != null) {
+            return askEnum(prompt, label, enumValues);
         }
         if (isSecret(name)) {
             return prompt.readSecretLine(label);
@@ -508,8 +538,8 @@ public final class StateDialogue {
     }
 
     private String fieldLabel(String name) {
-        for (var key : List.of("onboard.field." + name, "operator.field." + name,
-                            "onboard.field." + name.replace('_', '-'))) {
+        for (var key : List.of(ONBOARD_FIELD + name, OPERATOR_FIELD + name,
+                            ONBOARD_FIELD + name.replace('_', '-'))) {
             if (MessageCatalogue.hasKey(locale, key)) {
                 return MessageCatalogue.format(locale, key, Map.of());
             }
@@ -554,45 +584,50 @@ public final class StateDialogue {
         }
         if (options.isEmpty()) {
             var line = prompt.readPromptedLine(label).trim();
-            if (line.isEmpty()) {
-                return List.of();
-            }
-            return List.of(line.split("[\\s,]+"));
+            return line.isEmpty() ? List.of() : List.of(line.split("[\\s,]+"));
         }
-        var rendered = new StringBuilder(label).append(":");
-        for (int i = 0; i < options.size(); i++) {
-            rendered.append("  ").append(i + 1).append(") [ ] ").append(options.get(i));
-        }
+        var rendered = togglePrompt(label, options);
         while (true) {
-            var line = prompt.readPromptedLine(rendered.toString()).trim();
+            var line = prompt.readPromptedLine(rendered).trim();
             if (line.isEmpty()) {
                 return List.of();
             }
-            var selected = new LinkedHashSet<String>();
-            var valid = true;
-            for (var token : line.split("[\\s,]+")) {
-                var chosen = optionChoice(token, options);
-                if (chosen == null) {
-                    valid = false;
-                    break;
-                }
-                if (!selected.add(chosen)) {
-                    selected.remove(chosen);
-                }
-            }
-            if (valid) {
-                var ordered = new ArrayList<String>();
-                for (var option : options) {
-                    if (selected.contains(option)) {
-                        ordered.add(option);
-                    }
-                }
-                return ordered;
+            var selected = toggleChoice(line, options);
+            if (selected != null) {
+                return selected;
             }
             out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.not_offered",
                                 Map.of("input", line, "offered", offered(options))));
             out.flush();
         }
+    }
+
+    private static String togglePrompt(String label, List<String> options) {
+        var rendered = new StringBuilder(label).append(":");
+        for (int i = 0; i < options.size(); i++) {
+            rendered.append("  ").append(i + 1).append(") [ ] ").append(options.get(i));
+        }
+        return rendered.toString();
+    }
+
+    private static @Nullable List<String> toggleChoice(String line, List<String> options) {
+        var selected = new LinkedHashSet<String>();
+        for (var token : line.split("[\\s,]+")) {
+            var chosen = optionChoice(token, options);
+            if (chosen == null) {
+                return null;
+            }
+            if (!selected.add(chosen)) {
+                selected.remove(chosen);
+            }
+        }
+        var ordered = new ArrayList<String>();
+        for (var option : options) {
+            if (selected.contains(option)) {
+                ordered.add(option);
+            }
+        }
+        return ordered;
     }
 
     private static @Nullable String optionChoice(String line, List<String> options) {
@@ -628,7 +663,7 @@ public final class StateDialogue {
         var values = new ArrayList<String>();
         for (var item : items) {
             if (item instanceof Map<?, ?> map) {
-                for (var key : List.of("id", "name", "value", "model_id", "role", "harness_id")) {
+                for (var key : List.of("id", NAME, VALUE, MODEL_ID, ROLE, HARNESS_ID)) {
                     if (map.get(key) instanceof String text) {
                         values.add(text);
                         break;
@@ -669,36 +704,43 @@ public final class StateDialogue {
 
     private void render(Frame frame) {
         if (ONBOARD_COMPLETED.equals(frame.stateId())) {
-            out.println(style.paint(Style.Role.DONE, Glyphs.CHECK + " " + title(frame)));
-            for (var line : content(frame)) {
-                for (var wrapped : wrap(line, CONTENT_WIDTH)) {
-                    out.println(style.paint(Style.Role.MUTED, "  " + wrapped));
-                }
-            }
-            out.flush();
+            renderCompleted(frame);
             return;
         }
-        var header = stepLine(frame);
-        var kindRole = OperatorStyle.stateRole(frame.kind());
-        if (kindRole != null) {
-            var separator = Glyphs.SEP + title(frame);
-            int sepIndex = header.indexOf(separator);
-            int split = sepIndex > 0 ? sepIndex + Glyphs.SEP.length() : header.indexOf("] ") + 2;
-            if (split > 1 && split < header.length()) {
-                out.println(style.paint(Style.Role.PLACE, header.substring(0, split))
-                                    + style.paint(kindRole, header.substring(split)));
-            } else {
-                out.println(style.paint(kindRole, header));
-            }
-        } else {
-            out.println(style.paint(Style.Role.PLACE, header));
-        }
+        renderHeader(stepLine(frame), frame);
         for (var line : content(frame)) {
             for (var wrapped : wrap(line, CONTENT_WIDTH)) {
                 out.println(style.paint(Style.Role.MUTED, "  " + wrapped));
             }
         }
         out.flush();
+    }
+
+    private void renderCompleted(Frame frame) {
+        out.println(style.paint(Style.Role.DONE, Glyphs.CHECK + " " + title(frame)));
+        for (var line : content(frame)) {
+            for (var wrapped : wrap(line, CONTENT_WIDTH)) {
+                out.println(style.paint(Style.Role.MUTED, "  " + wrapped));
+            }
+        }
+        out.flush();
+    }
+
+    private void renderHeader(String header, Frame frame) {
+        var kindRole = OperatorStyle.stateRole(frame.kind());
+        if (kindRole == null) {
+            out.println(style.paint(Style.Role.PLACE, header));
+            return;
+        }
+        var separator = Glyphs.SEP + title(frame);
+        int sepIndex = header.indexOf(separator);
+        int split = sepIndex > 0 ? sepIndex + Glyphs.SEP.length() : header.indexOf("] ") + 2;
+        if (split > 1 && split < header.length()) {
+            out.println(style.paint(Style.Role.PLACE, header.substring(0, split))
+                                + style.paint(kindRole, header.substring(split)));
+        } else {
+            out.println(style.paint(kindRole, header));
+        }
     }
 
     /**
@@ -774,7 +816,7 @@ public final class StateDialogue {
 
     private List<String> completedContent(Frame frame) {
         var lines = new ArrayList<String>();
-        if (frame.facts().get("step_summaries") instanceof Map<?, ?> summaries) {
+        if (frame.facts().get(STEP_SUMMARIES) instanceof Map<?, ?> summaries) {
             for (var entry : summaries.entrySet()) {
                 var step = String.valueOf(entry.getKey());
                 var value = rendered(entry.getValue());
@@ -782,7 +824,8 @@ public final class StateDialogue {
                     continue;
                 }
                 lines.add(MessageCatalogue.format(locale, "onboard.completed.summary_line", Map.of(
-                                    "step", stepLabel(step), "summary", TerminalSanitizer.sanitizeLine(value))));
+                                    STEP_FIELD, stepLabel(step), SUMMARY,
+                                    TerminalSanitizer.sanitizeLine(value))));
             }
         }
         lines.add("");
@@ -1072,7 +1115,7 @@ public final class StateDialogue {
         if (MessageCatalogue.hasKey(locale, own)) {
             return MessageCatalogue.format(locale, own, Map.of());
         }
-        var shared = "onboard.field." + field;
+        var shared = ONBOARD_FIELD + field;
         if (MessageCatalogue.hasKey(locale, shared)) {
             return MessageCatalogue.format(locale, shared, Map.of());
         }
@@ -1094,7 +1137,7 @@ public final class StateDialogue {
             var aspectName = MessageCatalogue.hasKey(locale, aspectKey)
                                 ? MessageCatalogue.format(locale, aspectKey, Map.of()) : aspect;
             return MessageCatalogue.format(locale, "onboard.auto.result.change_label",
-                                Map.of("aspect", aspectName));
+                                Map.of(ASPECT, aspectName));
         }
         var own = prefix(frame.stateId()) + normalise(frame.stateId()) + ".option." + linkId;
         if (MessageCatalogue.hasKey(locale, own)) {
@@ -1327,7 +1370,7 @@ public final class StateDialogue {
                 if (id != null) {
                     links.add(new Link(id, JsonTree.string(map, "rel"),
                                         Boolean.TRUE.equals(JsonTree.bool(map, "preselected")),
-                                        paramsOf(JsonTree.asObject(map.get("params")))));
+                                        paramsOf(JsonTree.asObject(map.get(PARAMS)))));
                 }
             }
         }
@@ -1356,7 +1399,7 @@ public final class StateDialogue {
             var map = JsonTree.asObject(entry.getValue());
             var rel = map != null ? JsonTree.string(map, "rel") : null;
             var preselected = map != null && Boolean.TRUE.equals(JsonTree.bool(map, "preselected"));
-            var params = map != null ? paramsOf(JsonTree.asObject(map.get("params"))) : Map.<String, String>of();
+            var params = map != null ? paramsOf(JsonTree.asObject(map.get(PARAMS))) : Map.<String, String>of();
             links.add(new Link(entry.getKey(), rel, preselected, params));
         }
         if (!links.isEmpty() && links.stream().noneMatch(Link::preselected)) {

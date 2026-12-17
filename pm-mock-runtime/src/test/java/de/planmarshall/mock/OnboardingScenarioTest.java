@@ -83,8 +83,7 @@ class OnboardingScenarioTest {
                             "the steward proposal sends the rejected departures");
     }
 
-    private static Map<String, Object> paramTypes(Scenario scenario, String state, String link)
-                        throws Exception {
+    private static Map<String, Object> paramTypes(Scenario scenario, String state, String link) {
         var representation = JsonTree.asObject(scenario.states().get(state).representation());
         var links = JsonTree.asArray(representation.get("links"));
         for (var element : links) {
@@ -953,7 +952,7 @@ class OnboardingScenarioTest {
                                     "{\"link\":\"set\",\"language_interface\":\"en\",\"language_model\":\"en\"}"));
                 var set = client.send(HttpRequest.get("/api/v1/onboarding/state")
                                     .withHeader("Authorization", auth.get("Authorization")));
-                assertTrue(set.status() == 200);
+                assertEquals(200, set.status());
             }
         }
 

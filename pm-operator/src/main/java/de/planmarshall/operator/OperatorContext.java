@@ -30,7 +30,6 @@ import de.planmarshall.api.MachinePaths;
 import de.planmarshall.api.PmVersion;
 import de.planmarshall.api.runtime.RuntimeAccess;
 import de.planmarshall.api.runtime.RuntimeClient;
-import de.planmarshall.operator.dialogue.StateDialogue;
 import de.planmarshall.operator.layout.OperatorLayout;
 
 /**

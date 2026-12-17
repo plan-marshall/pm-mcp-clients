@@ -27,7 +27,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Stream;
 
 import de.planmarshall.api.message.MessageCatalogue;
@@ -849,6 +848,7 @@ class StateDialogueTest {
             return fetch();
         }
 
+        @Override
         public StateDialogue.Frame choose(String linkId, Map<String, Object> values) {
             sent.add(linkId);
             bodies.add(new LinkedHashMap<>(values));
