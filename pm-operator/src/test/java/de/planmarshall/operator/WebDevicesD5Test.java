@@ -158,8 +158,9 @@ class WebDevicesD5Test {
         assertAll(
                             () -> assertEquals(0, code, output + termText),
                             () -> assertEquals(List.of("/api/v1/web/devices/dev-2"), deletes),
-                            () -> assertTrue(termText.contains("Revoke Safari on iPad?"), termText),
-                            () -> assertTrue(termText.contains("signed out at once"), termText),
+                            () -> assertTrue(output.contains("Revoke Safari on iPad?"), output),
+                            () -> assertTrue(output.contains("signed out at once"), output),
+                            () -> assertTrue(termText.contains("Revoke?"), termText),
                             () -> assertTrue(output.contains("Revoked: Safari on iPad"), output),
                             () -> assertFalse(output.contains("web pair issues a new code"), output));
     }
@@ -217,7 +218,7 @@ class WebDevicesD5Test {
 
         assertAll(
                             () -> assertEquals(2, code, err.toString()),
-                            () -> assertTrue(err.toString().contains("Unknown option"), err.toString()),
+                            () -> assertTrue(err.toString().contains("-i is not an option"), err.toString()),
                             () -> assertNotEquals(0, code));
     }
 
