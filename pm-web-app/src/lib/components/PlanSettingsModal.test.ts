@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import path from 'node:path';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import PlanSettingsModal from './PlanSettingsModal.svelte';
-import { ruleOf, stylesheetOf } from '../test/stylesheet';
+import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import type { PlanSettingsRecord } from '../api/client';
 
 describe('PlanSettingsModal component', () => {
