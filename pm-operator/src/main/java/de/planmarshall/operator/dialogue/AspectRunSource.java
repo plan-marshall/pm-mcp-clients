@@ -171,7 +171,13 @@ public final class AspectRunSource implements StateDialogue.Source {
 
     @Override
     public StateDialogue.Frame choose(String chosenLinkId) throws IOException {
-        var frame = send(chosenLinkId);
+        return choose(chosenLinkId, Map.of());
+    }
+
+    @Override
+    public StateDialogue.Frame choose(String chosenLinkId, Map<String, Object> values)
+                        throws IOException {
+        var frame = send(chosenLinkId, values);
         return advance(frame);
     }
 
@@ -297,7 +303,12 @@ public final class AspectRunSource implements StateDialogue.Source {
     }
 
     private StateDialogue.Frame send(String chosenLinkId) throws IOException {
-        return send(chosenLinkId, null);
+        return send(chosenLinkId, null, Map.of());
+    }
+
+    private StateDialogue.Frame send(String chosenLinkId, Map<String, Object> values)
+                        throws IOException {
+        return send(chosenLinkId, null, values);
     }
 
     /**
@@ -309,6 +320,11 @@ public final class AspectRunSource implements StateDialogue.Source {
      */
     private StateDialogue.Frame send(String chosenLinkId, StateDialogue.@Nullable Frame answered)
                         throws IOException {
+        return send(chosenLinkId, answered, Map.of());
+    }
+
+    private StateDialogue.Frame send(String chosenLinkId, StateDialogue.@Nullable Frame answered,
+                        Map<String, Object> values) throws IOException {
         gate.verifyAct();
         var body = new LinkedHashMap<String, Object>();
         body.put("link", chosenLinkId);
@@ -319,6 +335,7 @@ public final class AspectRunSource implements StateDialogue.Source {
                 }
             }
         }
+        body.putAll(values);
         var response = runtime.send(HttpRequest.json("POST", OnboardingSource.STEP_PATH, JsonTree.write(body)));
         if (response.status() != 200) {
             throw new OperatorRefusedException("the onboarding step", response);

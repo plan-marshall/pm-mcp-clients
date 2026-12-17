@@ -174,7 +174,7 @@ final class ConfigAspectRun {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var style = OperatorStyle.of(context);
             var dialogue = new StateDialogue(source, out, locale,
-                                stateId -> new ChoicePrompt(reader, out, locale, stateId).style(style)).style(style);
+                                (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId).style(style)).style(style);
             dialogue.run();
         } catch (StartPrompt.InterruptException _) {
             return outcome(source, StartPrompt.EXIT_INTERRUPTED);

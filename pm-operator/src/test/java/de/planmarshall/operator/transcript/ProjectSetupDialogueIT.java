@@ -67,7 +67,11 @@ class ProjectSetupDialogueIT {
             DialogueHarness.type(session, unknown + "\nq\n");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
-            assertTrue(DialogueHarness.times(session.rawOutput(), PROMPT) >= 2, session.screenText());
+            assertTrue(DialogueHarness.times(session.rawOutput(), PROMPT) >= 1, session.screenText());
+            assertTrue(DialogueHarness.times(session.rawOutput(), "Record this choice? [Enter]") >= 2,
+                                "the choice prompt appears again after the unknown input: " + session.screenText());
+            assertTrue(DialogueHarness.times(session.rawOutput(), "is not offered here") >= 1,
+                                session.screenText());
             harness.assertNoAct();
         }
     }

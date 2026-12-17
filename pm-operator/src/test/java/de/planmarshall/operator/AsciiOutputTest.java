@@ -405,7 +405,7 @@ class AsciiOutputTest {
                                 () -> assertFalse(hasHighByte(combined), combined),
                                 () -> assertTrue(combined.contains("[2/10] Identity - How should the project be named?"),
                                                     combined),
-                                () -> assertTrue(combined.contains("1) Record this choice <-"), combined),
+                                () -> assertTrue(combined.contains("Record this choice? [Enter]"), combined),
                                 () -> assertTrue(combined.contains("  > "), combined));
         }
     }

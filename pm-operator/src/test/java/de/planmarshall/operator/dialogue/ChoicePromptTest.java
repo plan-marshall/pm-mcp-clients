@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.dialogue;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -16,16 +17,26 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import org.jline.reader.LineReaderBuilder;
+import org.jline.terminal.Terminal;
+import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.StartPrompt;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Unit tests for {@link ChoicePrompt} covering every rule of CLI-UC-P-02 / PLAN-10:
@@ -81,7 +92,7 @@ class ChoicePromptTest {
     }
 
     @Test
-    @DisplayName("rule 2: the chosen answer is echoed")
+    @DisplayName("rule 2: the chosen answer is echoed by the numbered choice prompt")
     void echoesTheAnswer() {
         var out = new StringWriter();
         var prompt = createPrompt("\n", out, "en");
@@ -463,17 +474,17 @@ class ChoicePromptTest {
     }
 
     @Test
-    @DisplayName("rule 14: the keep key is l in German and is offered with the other keys")
+    @DisplayName("rule 14: the keep key is b in German from the catalogue and is offered with the other keys")
     void keepKeyIsGermanAndOffered() {
         var out = new StringWriter();
-        var prompt = createPrompt("9\nl\n", out, "de").keepKey("l) lass sie laufen");
+        var prompt = createPrompt("9\nb\n", out, "de").keepKey("b) lass sie laufen");
         prompt.addChoice("drain", "Wenn fertig", null, null, true);
         prompt.addChoice("now", "Jetzt", null, null, false);
 
         assertThrows(ChoicePrompt.KeepException.class, prompt::ask);
         var output = out.toString();
-        assertTrue(output.contains("l) lass sie laufen"), output);
-        assertTrue(output.contains("1-2, v, l"), output);
+        assertTrue(output.contains("b) lass sie laufen"), output);
+        assertTrue(output.contains("1-2, v, b"), output);
     }
 
     @Test
@@ -547,6 +558,129 @@ class ChoicePromptTest {
         var chunked = ChoicePrompt.chunk("abcdefghij", 4);
 
         assertEquals(List.of("abcd", "efgh", "ij"), chunked.lines().toList());
+    }
+
+    @Test
+    @DisplayName("rule 15: a state prompt offers and answers the keep key, explains with ?, and rejects Enter without a primary")
+    void statePromptKeepNoPrimaryAndHelp() {
+        var out = new StringWriter();
+        var choices = List.of(new ChoicePrompt.StateChoice("now", "Now", null, false),
+                            new ChoicePrompt.StateChoice("later", "Later", null, false));
+        var prompt = createPrompt("?\n9\nk\n", out, "en").keepKey("k) keep it running");
+        assertThrows(ChoicePrompt.KeepException.class,
+                            () -> prompt.askState("Pick", choices, "k) keep it running"));
+        var output = out.toString();
+        assertAll(
+                            () -> assertTrue(output.contains("Pick    Keys:"), output),
+                            () -> assertTrue(output.contains("k"), output),
+                            () -> assertTrue(output.contains("9 is not offered here"), output));
+
+        var enterOut = new StringWriter();
+        var noPrimary = createPrompt("\n1\n", enterOut, "en");
+        assertEquals("now", noPrimary.askState("Pick", choices, null));
+        assertTrue(enterOut.toString().contains("Enter does nothing here; type one of the keys."),
+                            enterOut.toString());
+    }
+
+    @Test
+    @DisplayName("rule 11: a state consent explains on ?, lists custom keys and accepts a choice id")
+    void stateConsentHelpIdsAndCustomKeys() {
+        var out = new StringWriter();
+        var prompt = createPrompt("?\nmaybe\n", out, "en").explanation("Consent explained.");
+        var choices = List.of(new ChoicePrompt.StateChoice("yes", "Yes", null, false),
+                            new ChoicePrompt.StateChoice("no", "No", null, false),
+                            new ChoicePrompt.StateChoice("maybe", "Maybe", "m", false),
+                            new ChoicePrompt.StateChoice("extra", "Extra", null, false));
+
+        assertEquals("maybe", prompt.askStateConsent("Allow?", choices));
+        var output = out.toString();
+        assertAll(
+                            () -> assertTrue(output.contains("Allow?    Keys: y, n, m, extra"), output),
+                            () -> assertTrue(output.contains("m) Maybe"), output));
+    }
+
+    @Test
+    @DisplayName("rule 11: a state consent refuses --no-input before asking")
+    void stateConsentNoInput(@TempDir Path tempDir) {
+        var context = new OperatorContext(Map.of(), tempDir, false);
+        var prompt = new ChoicePrompt(
+                            new StartPrompt(context, new PrintWriter(new StringWriter()), "en", true),
+                            "harness.consent");
+        var choices = List.of(new ChoicePrompt.StateChoice("yes", "Yes", null, false));
+        assertThrows(StartPrompt.MissingInputException.class,
+                            () -> prompt.askStateConsent("Allow?", choices));
+    }
+
+    @Test
+    @DisplayName("a stream secret read leaves at EOF and reports a read failure; a prompted line leaves on q")
+    void streamSecretAndPromptedLineBranches() {
+        assertThrows(StartPrompt.StartLeftException.class,
+                            () -> createPrompt("", new StringWriter(), "en").readSecretLine("Token"));
+        var failing = new BufferedReader(new StringReader("")) {
+            @Override
+            public String readLine() throws IOException {
+                throw new IOException("stream gone");
+            }
+        };
+        var prompt = new ChoicePrompt(failing, new PrintWriter(new StringWriter()), "en", STATE);
+        var failure = assertThrows(IllegalStateException.class, () -> prompt.readSecretLine("Token"));
+        assertTrue(failure.getMessage().contains("stream gone"), failure.getMessage());
+        assertThrows(StartPrompt.StartLeftException.class,
+                            () -> createPrompt("q\n", new StringWriter(), "en").readPromptedLine("Name"));
+    }
+
+    @Test
+    @DisplayName("a stream checks Ctrl+C without blocking, and reports not-ready input as no cancel")
+    void streamCancelRequestedBranches() {
+        assertFalse(createPrompt("x\n", new StringWriter(), "en").cancelRequested());
+        assertTrue(createPrompt("\u0003\n", new StringWriter(), "en").cancelRequested());
+        var neverReady = new BufferedReader(new StringReader("")) {
+            @Override
+            public boolean ready() throws IOException {
+                return false;
+            }
+        };
+        assertFalse(new ChoicePrompt(neverReady, new PrintWriter(new StringWriter()), "en", STATE)
+                            .cancelRequested());
+    }
+
+    @Test
+    @DisplayName("a working-state wait catches the interrupt signal without consuming typed-ahead input")
+    void workingWaitInterruptAttributes() throws Exception {
+        try (var terminal = new DumbTerminal(
+                                 new ByteArrayInputStream("x".getBytes(StandardCharsets.UTF_8)),
+                                 new ByteArrayOutputStream())) {
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var prompt = new ChoicePrompt(reader, new PrintWriter(new StringWriter(), true), "en", STATE);
+
+            var watch = prompt.interruptAsKey();
+
+            assertFalse(prompt.cancelRequested(), "typed-ahead input is not a cancellation");
+            terminal.raise(Terminal.Signal.INT);
+            assertTrue(prompt.cancelRequested(), "Ctrl+C reaches the working wait as a cancellation");
+            prompt.restoreTerminal(watch);
+            assertEquals('x', terminal.reader().peek(10L), "typed-ahead input stays for the next prompt");
+        }
+    }
+
+    @Test
+    @DisplayName("a terminal secret read does not echo and Ctrl+C interrupts it")
+    void terminalSecretBranches() throws Exception {
+        var rendered = new ByteArrayOutputStream();
+        try (var terminal = new DumbTerminal(
+                                 new ByteArrayInputStream("s3cret\n".getBytes(StandardCharsets.UTF_8)), rendered)) {
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var prompt = new ChoicePrompt(reader, new PrintWriter(new StringWriter(), true), "en", STATE);
+            assertEquals("s3cret", prompt.readSecretLine("Token"));
+            assertFalse(rendered.toString(StandardCharsets.UTF_8).contains("s3cret"));
+        }
+        try (var terminal = new DumbTerminal(
+                                 new ByteArrayInputStream("abc\u0003".getBytes(StandardCharsets.UTF_8)),
+                                 new ByteArrayOutputStream())) {
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var prompt = new ChoicePrompt(reader, new PrintWriter(new StringWriter(), true), "en", STATE);
+            assertThrows(StartPrompt.InterruptException.class, () -> prompt.readSecretLine("Token"));
+        }
     }
 
     private ChoicePrompt keyedPrompt(String input, StringWriter out, String locale) {
