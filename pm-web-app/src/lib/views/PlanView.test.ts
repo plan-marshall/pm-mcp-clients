@@ -27,6 +27,11 @@ import { loadMessages } from '../../test/catalogue-fixture';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
 
+/** Opens the Process tab on the outline view: the stored choice the Flow / Outline switch remembers. */
+function useOutlineView(): void {
+  window.localStorage.setItem('pm_flow_view', 'outline');
+}
+
 describe('PlanView component', () => {
   const mockPlan: ProcessTree = {
     plan_id: 'fix-relay',
@@ -210,11 +215,6 @@ describe('PlanView component', () => {
   function openTaskLevelInStore(taskId = 'TASK-003'): void {
     window.history.replaceState({}, '', `/plans/fix-relay/tasks/${taskId}`);
     runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: taskId }));
-  }
-
-  /** Opens the Process tab on the outline view: the stored choice the Flow / Outline switch remembers. */
-  function useOutlineView(): void {
-    window.localStorage.setItem('pm_flow_view', 'outline');
   }
 
   /**

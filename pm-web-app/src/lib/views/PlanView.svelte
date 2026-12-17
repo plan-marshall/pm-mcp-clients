@@ -1517,8 +1517,8 @@
   }
 
   /**
-   * The Flow / Outline switch key (`Alt`+`O`) from the rail and from the outline, and Escape one
-   * step back out of an opened sub-workflow. `Alt`+`←` is bound to nothing.
+   * The Flow / Outline switch key (`Alt`+`O`) from the rail and from the outline. `Alt`+`←` is
+   * bound to nothing; Escape one step back is the rail's own key, handled where the rail stands.
    *
    * @param event the key press inside the process panel
    */
@@ -1526,11 +1526,6 @@
     if (isAltOKey(event)) {
       event.preventDefault();
       setProcessView(processView === 'flow' ? 'outline' : 'flow');
-      return;
-    }
-    if (event.key === 'Escape' && processView === 'flow' && drillNodes.length > 0) {
-      event.preventDefault();
-      goBackOneStep();
     }
   }
 
