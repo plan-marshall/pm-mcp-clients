@@ -388,7 +388,7 @@ public final class StateDialogue {
     }
 
     private static boolean isWorkingUpdate(Frame frame, @Nullable Frame last, boolean working) {
-        return working && last != null && frame.links().isEmpty()
+        return working && last != null && !frame.isFinal() && frame.links().isEmpty()
                             && frame.stateId().equals(last.stateId());
     }
 
