@@ -43,7 +43,7 @@
           aria-pressed={departure.role !== undefined && rejected.includes(departure.role)}
           onclick={() => toggleReject(departure.role)}
         >
-          Reject
+          {translator.current('onboard.roles.review.reject_departure')}
         </Button>
       </li>
     {/each}
