@@ -82,6 +82,29 @@
     target?.focus();
     onAct(id);
   }
+
+  let previousPhoneLayout = $phoneLayout;
+
+  /**
+   * A breakpoint change can remove the focused overflow entry from the menu. Close the menu and
+   * put the focus back on the overflow trigger (or the first act when the trigger disappears).
+   */
+  async function restoreFocusAfterLayoutChange(): Promise<void> {
+    await tick();
+    if (overflowButton?.isConnected) {
+      overflowButton.focus();
+      return;
+    }
+    document.querySelector<HTMLElement>('.action-bar .btn')?.focus();
+  }
+
+  $: if ($phoneLayout !== previousPhoneLayout) {
+    previousPhoneLayout = $phoneLayout;
+    if (open) {
+      open = false;
+      void restoreFocusAfterLayoutChange();
+    }
+  }
 </script>
 
 {#if acts.length > 0}
