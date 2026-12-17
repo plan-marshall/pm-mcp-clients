@@ -416,43 +416,65 @@ class StateDialogueTest {
     }
 
     @Test
-    @DisplayName("a working state waits without a time limit and rewrites one progress line in place")
+    @DisplayName("a working state waits past the former 60 s bound on a fake clock and rewrites one progress line")
     void workingStateWaitsWithoutATimeLimit() throws Exception {
         var working = new StateDialogue.Frame("harness.probe", "working", 2, 7,
                             "Checking 2 harnesses", Map.of(), List.of());
-        var source = new SlowWorkingSource(6, working, completed());
+        var source = new SlowWorkingSource(2000, working, completed());
+        var clock = new long[] {0};
+        var pacer = new StateDialogue.Pacer() {
+            @Override
+            public long nanoTime() {
+                return clock[0];
+            }
+
+            @Override
+            public void pauseNanos(long nanos) {
+                clock[0] += nanos;
+            }
+        };
         var writer = new StringWriter();
         var out = new PrintWriter(writer, true);
         var dialogue = new StateDialogue(source, out, "en",
                             stateId -> new ChoicePrompt(new BufferedReader(new StringReader("")), out, "en",
-                                                stateId));
+                                                stateId),
+                            pacer);
 
         var last = dialogue.run();
 
+        var text = writer.toString();
         assertAll(
                             () -> assertEquals(COMPLETED, last.stateId()),
-                            () -> assertFalse(writer.toString().contains(
+                            () -> assertTrue(clock[0] > 60_000_000_000L, "held past 60 s: " + clock[0]),
+                            () -> assertFalse(text.contains(
                                                                     MessageCatalogue.format("en", "onboard.state.waits", Map.of())),
-                                                writer.toString()),
-                            () -> assertTrue(writer.toString().contains("\r  "),
-                                                "the progress line is rewritten in place: " + writer.toString()),
-                            () -> assertTrue(writer.toString().contains("Checking 2 harnesses"),
-                                                writer.toString()));
+                                                text),
+                            () -> assertTrue(text.contains("\u2839"), "the spinner glyph is drawn: " + text),
+                            () -> assertEquals(1, DialogueOutput.count(text, "\r"),
+                                                "one progress line rewritten in place: " + text));
     }
 
     @Test
-    @DisplayName("Ctrl+C during a working state leaves the dialogue and a re-entry resumes the state")
+    @DisplayName("Ctrl+C during a working state polls before the interrupt, prints where it stopped and resumes")
     void ctrlCLeavesWorkingStateAndReentryResumes() throws Exception {
         var working = new StateDialogue.Frame("harness.probe", "working", 2, 7,
                             "Checking 2 harnesses", Map.of(), List.of());
-        var source = new SlowWorkingSource(1_000_000, working, completed());
+        var source = new CountingSlowWorkingSource(1_000_000, working, completed());
         var writer = new StringWriter();
         var out = new PrintWriter(writer, true);
-        var input = new CtrlCInput();
+        var input = new DeferredCtrlCInput(source);
         var dialogue = new StateDialogue(source, out, "en",
                             stateId -> new ChoicePrompt(input, out, "en", stateId));
 
         assertThrows(StartPrompt.InterruptException.class, dialogue::run);
+
+        var text = writer.toString();
+        assertAll(
+                            () -> assertTrue(source.fetched >= 2,
+                                                "the source was polled before Ctrl+C: " + source.fetched),
+                            () -> assertTrue(text.contains("Nothing was sent"), text),
+                            () -> assertTrue(text.contains("Enter continues the setup"), text),
+                            () -> assertTrue(text.contains("Harnesses"), text));
 
         var resumed = new WorkingSource(List.of(working, completed()));
         var second = new StateDialogue(resumed, out, "en",
@@ -489,17 +511,39 @@ class StateDialogueTest {
         }
     }
 
-    /** A scripted reader whose first ready poll carries Ctrl+C, then answers a line. */
-    private static final class CtrlCInput extends BufferedReader {
+    private static final class CountingSlowWorkingSource implements StateDialogue.Source {
+        private final SlowWorkingSource delegate;
+        volatile int fetched;
+
+        CountingSlowWorkingSource(int holds, StateDialogue.Frame working, StateDialogue.Frame done) {
+            this.delegate = new SlowWorkingSource(holds, working, done);
+        }
+
+        @Override
+        public StateDialogue.Frame fetch() {
+            fetched++;
+            return delegate.fetch();
+        }
+
+        @Override
+        public StateDialogue.Frame choose(String linkId) {
+            return delegate.choose(linkId);
+        }
+    }
+
+    /** A scripted reader whose ready poll carries Ctrl+C only after the source was polled. */
+    private static final class DeferredCtrlCInput extends BufferedReader {
+        private final CountingSlowWorkingSource source;
         private boolean armed = true;
 
-        CtrlCInput() {
+        DeferredCtrlCInput(CountingSlowWorkingSource source) {
             super(new StringReader(""));
+            this.source = source;
         }
 
         @Override
         public boolean ready() {
-            return armed;
+            return armed && source.fetched >= 2;
         }
 
         @Override
@@ -525,7 +569,7 @@ class StateDialogueTest {
     }
 
     @Test
-    @DisplayName("a value field, a toggle and a secret are entered and sent through the link contract")
+    @DisplayName("a value field, a toggle and a secret are entered and sent and echo-off is proven on a terminal reader")
     void valueToggleAndSecretAreSentThroughTheLinkContract() throws Exception {
         var frame = StateDialogue.fromJson("""
                             {"state":"form.choose","completed_steps":0,
@@ -537,18 +581,26 @@ class StateDialogueTest {
                             """, 7, false);
         var source = new RecordingSource(frame, completed());
         var writer = new StringWriter();
+        var out = new PrintWriter(writer, true);
+        var rendered = new java.io.ByteArrayOutputStream();
+        try (var terminal = new org.jline.terminal.impl.DumbTerminal(
+                                 new java.io.ByteArrayInputStream(
+                                                     "\nAda\n1\ns3cret\n".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                                 rendered)) {
+            var reader = org.jline.reader.LineReaderBuilder.builder().terminal(terminal).build();
+            new StateDialogue(source, out, "en",
+                                (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId)).run();
 
-        dialogue(source, "\nAda\n1\ns3cret\n", writer).run();
-
-        assertEquals(List.of("submit"), source.sent);
-        assertEquals("Ada", source.bodies.getFirst().get("name"));
-        assertEquals(List.of("alpha"), source.bodies.getFirst().get("toggles"));
-        assertEquals("s3cret", source.bodies.getFirst().get("token"));
-        var output = writer.toString();
-        assertAll(
-                            () -> assertFalse(output.contains("s3cret"), "the secret was echoed: " + output),
-                            () -> assertFalse(output.contains("******"), "the secret length was shown: " + output),
-                            () -> assertFalse(output.contains("***"), "the secret length was shown: " + output));
+            assertEquals(List.of("submit"), source.sent);
+            assertEquals("Ada", source.bodies.getFirst().get("name"));
+            assertEquals(List.of("alpha"), source.bodies.getFirst().get("toggles"));
+            assertEquals("s3cret", source.bodies.getFirst().get("token"));
+            var output = writer + rendered.toString(java.nio.charset.StandardCharsets.UTF_8);
+            assertAll(
+                                () -> assertFalse(output.contains("s3cret"), "the secret was echoed: " + output),
+                                () -> assertFalse(output.contains("******"), "the secret length was shown: " + output),
+                                () -> assertFalse(output.contains("***"), "the secret length was shown: " + output));
+        }
     }
 
     @Test
