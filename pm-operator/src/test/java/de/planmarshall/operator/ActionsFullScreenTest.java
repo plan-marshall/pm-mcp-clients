@@ -459,13 +459,22 @@ class ActionsFullScreenTest {
     }
 
     private static void select(VirtualScreenTerminal virtual, String title) {
-        for (int step = 0; step < 8; step++) {
-            if (virtual.screen().lines().stream()
-                                .anyMatch(line -> line.startsWith("\u25b6") && line.contains(title))) {
+        ControlFixture.await(() -> virtual.screen().lines().stream()
+                            .anyMatch(line -> line.startsWith("\u25b6")));
+        for (int step = 0; step < 12; step++) {
+            var current = virtual.screen().lines().stream()
+                                .filter(line -> line.startsWith("\u25b6"))
+                                .findFirst()
+                                .orElse("");
+            if (current.contains(title)) {
                 return;
             }
             virtual.type("j");
-            ControlFixture.delay(60L);
+            ControlFixture.await(() -> virtual.screen().lines().stream()
+                                .filter(line -> line.startsWith("\u25b6"))
+                                .findFirst()
+                                .map(line -> !line.equals(current))
+                                .orElse(false));
         }
         fail("the row " + title + " was not reached: " + virtual.screen().lines());
     }
