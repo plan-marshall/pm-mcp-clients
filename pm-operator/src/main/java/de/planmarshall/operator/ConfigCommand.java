@@ -1027,6 +1027,10 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable
         String modelLocale;
 
+        @Option(names = "--project", description = "The project whose own level is shown and changed")
+        @Nullable
+        String project;
+
         LanguageCommand(OperatorContext context) {
             this.context = context;
         }
@@ -1038,7 +1042,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (interfaceLocale != null) facts.put("interface", interfaceLocale);
             if (modelLocale != null) facts.put("model", modelLocale);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), LANGUAGE,
-                                ConfigAspectRun.Answers.of(facts));
+                                project, ConfigAspectRun.Answers.of(facts));
         }
     }
 
@@ -1071,6 +1075,10 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable
         List<String> consent;
 
+        @Option(names = "--project", description = "The project whose own level is shown and changed")
+        @Nullable
+        String project;
+
         HarnessesCommand(OperatorContext context) {
             this.context = context;
         }
@@ -1078,6 +1086,9 @@ public final class ConfigCommand implements Callable<Integer> {
         @Override
         public Integer call() throws IOException {
             context.gate().verify();
+            if (project != null) {
+                return noProjectLevel(context, spec.commandLine().getErr(), HARNESSES);
+            }
             var facts = new LinkedHashMap<String, String>();
             if (add != null && !add.isEmpty()) {
                 facts.put("add", String.join(",", add));
@@ -1107,6 +1118,10 @@ public final class ConfigCommand implements Callable<Integer> {
         @Option(names = "--no-advice", description = "Decline model advice")
         boolean noAdvice;
 
+        @Option(names = "--project", description = "The project whose own level is shown and changed")
+        @Nullable
+        String project;
+
         ModelsCommand(OperatorContext context) {
             this.context = context;
         }
@@ -1120,7 +1135,7 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             var answers = new ConfigAspectRun.Answers(facts, List.of(), false, noAdvice, false, false);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), MODELS,
-                                answers);
+                                project, answers);
         }
     }
 
@@ -1137,6 +1152,10 @@ public final class ConfigCommand implements Callable<Integer> {
         @Option(names = "--plan", description = "The plan whose own settings are shown and changed")
         @Nullable
         String plan;
+
+        @Option(names = "--project", description = "The project whose own level is shown and changed")
+        @Nullable
+        String project;
 
         @Option(names = "--set", description = "Set role=client:model[:effort]")
         @Nullable
@@ -1171,7 +1190,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (set != null && !set.isEmpty()) facts.put("set", String.join(",", set));
             if (reset != null) facts.put("reset", reset);
             if (resetAll) facts.put("reset_all", "true");
-            return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), ROLES,
+            return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), ROLES, project,
                                 ConfigAspectRun.Answers.of(facts));
         }
     }
@@ -1187,6 +1206,10 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable
         String store;
 
+        @Option(names = "--project", description = "The project whose own level is shown and changed")
+        @Nullable
+        String project;
+
         CredentialsCommand(OperatorContext context) {
             this.context = context;
         }
@@ -1194,6 +1217,9 @@ public final class ConfigCommand implements Callable<Integer> {
         @Override
         public Integer call() throws IOException {
             context.gate().verify();
+            if (project != null) {
+                return noProjectLevel(context, spec.commandLine().getErr(), CREDENTIALS);
+            }
             var facts = new LinkedHashMap<String, String>();
             if (store != null) facts.put("current", store);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), CREDENTIALS,
@@ -1223,6 +1249,10 @@ public final class ConfigCommand implements Callable<Integer> {
         @Option(names = "--verify", description = "Verify recorded providers")
         boolean verify;
 
+        @Option(names = "--project", description = "The project whose own level is shown and changed")
+        @Nullable
+        String project;
+
         ProvidersCommand(OperatorContext context) {
             this.context = context;
         }
@@ -1244,7 +1274,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (use != null && !use.isEmpty()) facts.put("use", String.join(",", use));
             if (without != null && !without.isEmpty()) facts.put("without", String.join(",", without));
             if (verify) facts.put("verify", "true");
-            return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), PROVIDERS,
+            return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), PROVIDERS, project,
                                 ConfigAspectRun.Answers.of(facts));
         }
     }
@@ -1259,6 +1289,10 @@ public final class ConfigCommand implements Callable<Integer> {
         @Option(names = "--plan", description = "The plan whose own settings are shown and changed")
         @Nullable
         String plan;
+
+        @Option(names = "--project", description = "The project whose own level is shown and changed")
+        @Nullable
+        String project;
 
         @Option(names = "--landing", description = "Default landing method: pull-request, main, files")
         @Nullable
@@ -1302,8 +1336,24 @@ public final class ConfigCommand implements Callable<Integer> {
             if (asking != null) facts.put("asking", asking);
             if (posture != null) facts.put("posture", posture);
             var answers = new ConfigAspectRun.Answers(facts, List.of(), false, false, yes, false);
-            return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), PLAN_DEFAULTS, answers);
+            return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), PLAN_DEFAULTS, project,
+                                answers);
         }
+    }
+
+    /**
+     * Refuses {@code --project} on an aspect whose only level is the machine, with the usage exit code.
+     *
+     * @param context the operator context
+     * @param err     the error output
+     * @param aspect  the aspect's verb name
+     * @return the usage exit code
+     */
+    private static int noProjectLevel(OperatorContext context, PrintWriter err, String aspect) {
+        err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
+                            "operator.config.aspect_no_project_level", Map.of(ASPECT, aspect)));
+        err.flush();
+        return 2;
     }
 
     @Command(name = "consents", description = "Lists the remembered consents to withdraw one.")

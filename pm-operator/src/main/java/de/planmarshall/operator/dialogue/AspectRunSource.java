@@ -25,6 +25,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.operator.OperatorGate;
 import de.planmarshall.operator.OperatorRefusedException;
+import de.planmarshall.operator.OperatorUrlUtil;
 import de.planmarshall.operator.StartPrompt;
 
 /**
@@ -63,6 +64,8 @@ public final class AspectRunSource implements StateDialogue.Source {
     private final OperatorGate gate;
     private final String linkId;
     private final String locale;
+    private final String scopePath;
+    private final String stepScopePath;
     private final Map<String, String> facts;
     private final Set<String> consents;
     private final Flags flags;
@@ -93,11 +96,13 @@ public final class AspectRunSource implements StateDialogue.Source {
      * @param flags    the boolean answers the verb carries
      */
     public AspectRunSource(RuntimeClient runtime, OperatorGate gate, String linkId, String locale,
-                        Map<String, String> facts, List<String> consents, Flags flags) {
+                        @Nullable String project, Map<String, String> facts, List<String> consents, Flags flags) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.gate = Objects.requireNonNull(gate, "gate");
         this.linkId = Objects.requireNonNull(linkId, "linkId");
         this.locale = Objects.requireNonNull(locale, "locale");
+        this.scopePath = OperatorUrlUtil.appendScope(STATE_PATH, project, null);
+        this.stepScopePath = OperatorUrlUtil.appendScope(OnboardingSource.STEP_PATH, project, null);
         this.facts = Map.copyOf(Objects.requireNonNull(facts, "facts"));
         this.consents = Set.copyOf(Objects.requireNonNull(consents, "consents"));
         this.flags = Objects.requireNonNull(flags, "flags");
@@ -295,7 +300,7 @@ public final class AspectRunSource implements StateDialogue.Source {
     }
 
     private StateDialogue.Frame read() throws IOException {
-        var response = runtime.send(HttpRequest.get(STATE_PATH));
+        var response = runtime.send(HttpRequest.get(scopePath));
         if (response.status() != 200) {
             throw new OperatorRefusedException("the onboarding state", response);
         }
@@ -336,7 +341,7 @@ public final class AspectRunSource implements StateDialogue.Source {
             }
         }
         body.putAll(values);
-        var response = runtime.send(HttpRequest.json("POST", OnboardingSource.STEP_PATH, JsonTree.write(body)));
+        var response = runtime.send(HttpRequest.json("POST", stepScopePath, JsonTree.write(body)));
         if (response.status() != 200) {
             throw new OperatorRefusedException("the onboarding step", response);
         }

@@ -67,7 +67,11 @@ class ConfigAspectProjectTest {
     }
 
     private int execute(String... args) {
-        var input = new ByteArrayInputStream("q\n".getBytes(StandardCharsets.UTF_8));
+        return executeWithTyped("q\n", args);
+    }
+
+    private int executeWithTyped(String typed, String... args) {
+        var input = new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8));
         var context = new OperatorContext(fixture.environment(), tempDir, true,
                             ClientEnvironment.capture(fixture.environment()),
                             () -> new DumbTerminal(input, new ByteArrayOutputStream()), null);
@@ -132,7 +136,7 @@ class ConfigAspectProjectTest {
             }
         });
 
-        int code = execute("config", "language", "--project", "?");
+        int code = executeWithTyped("1\nq\n", "config", "language", "--project", "?");
 
         assertAll(
                             () -> assertNotEquals(2, code, err.toString()),

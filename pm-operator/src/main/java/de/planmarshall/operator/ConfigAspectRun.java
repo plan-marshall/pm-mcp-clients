@@ -74,13 +74,16 @@ final class ConfigAspectRun {
     private final PrintWriter out;
     private final PrintWriter err;
     private final String locale;
+    private final @Nullable String project;
     private final Answers answers;
 
-    private ConfigAspectRun(OperatorContext context, PrintWriter out, PrintWriter err, Answers answers) {
+    private ConfigAspectRun(OperatorContext context, PrintWriter out, PrintWriter err, @Nullable String project,
+                        Answers answers) {
         this.context = Objects.requireNonNull(context, "context");
         this.out = Objects.requireNonNull(out, "out");
         this.err = Objects.requireNonNull(err, "err");
         this.locale = context.clientEnvironment().locale();
+        this.project = project;
         this.answers = Objects.requireNonNull(answers, "answers");
     }
 
@@ -118,7 +121,24 @@ final class ConfigAspectRun {
      */
     static int run(OperatorContext context, PrintWriter out, PrintWriter err, String aspect, Answers answers)
                         throws IOException {
-        return runFor(context, out, err, aspect, answers).exitCode();
+        return run(context, out, err, aspect, null, answers);
+    }
+
+    /**
+     * Runs one aspect of the machine's onboarding again, scoped to a project where its verb named one.
+     *
+     * @param context the operator context
+     * @param out     the verb's output
+     * @param err     the verb's error output
+     * @param aspect  the aspect's name as the verb spells it
+     * @param project the project scope, or {@code null} for the machine level
+     * @param answers the answers the verb carries
+     * @return the exit code
+     * @throws IOException on transport failure
+     */
+    static int run(OperatorContext context, PrintWriter out, PrintWriter err, String aspect,
+                        @Nullable String project, Answers answers) throws IOException {
+        return runFor(context, out, err, aspect, project, answers).exitCode();
     }
 
     /**
@@ -135,7 +155,24 @@ final class ConfigAspectRun {
      */
     static Outcome runFor(OperatorContext context, PrintWriter out, PrintWriter err, String aspect,
                         Answers answers) throws IOException {
-        return runFor(context, out, err, aspect, answers, null);
+        return runFor(context, out, err, aspect, null, answers, null);
+    }
+
+    /**
+     * Runs one aspect of the machine's onboarding again, scoped to a project where its verb named one.
+     *
+     * @param context the operator context
+     * @param out     the verb's output
+     * @param err     the verb's error output
+     * @param aspect  the aspect's name as the verb spells it
+     * @param project the project scope, or {@code null} for the machine level
+     * @param answers the answers the verb carries
+     * @return the outcome
+     * @throws IOException on transport failure
+     */
+    static Outcome runFor(OperatorContext context, PrintWriter out, PrintWriter err, String aspect,
+                        @Nullable String project, Answers answers) throws IOException {
+        return runFor(context, out, err, aspect, project, answers, null);
     }
 
     /**
@@ -153,12 +190,18 @@ final class ConfigAspectRun {
      */
     static Outcome runFor(OperatorContext context, PrintWriter out, PrintWriter err, String aspect,
                         Answers answers, @Nullable Terminal terminal) throws IOException {
-        return new ConfigAspectRun(context, out, err, answers).execute(aspect, terminal);
+        return runFor(context, out, err, aspect, null, answers, terminal);
+    }
+
+    static Outcome runFor(OperatorContext context, PrintWriter out, PrintWriter err, String aspect,
+                        @Nullable String project, Answers answers, @Nullable Terminal terminal) throws IOException {
+        return new ConfigAspectRun(context, out, err, project, answers).execute(aspect, terminal);
     }
 
     private Outcome execute(String aspect, @Nullable Terminal terminal) throws IOException {
         var source = new AspectRunSource(context.runtime(true), context.gate(),
-                            AspectRunSource.reconfigureLink(aspect), locale, answers.facts(), answers.consents(),
+                            AspectRunSource.reconfigureLink(aspect), locale, project, answers.facts(),
+                            answers.consents(),
                             new AspectRunSource.Flags(answers.noIcons(), answers.noAdvice(), answers.yes(),
                                                 answers.noInput()));
         if (terminal != null) {

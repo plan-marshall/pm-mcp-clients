@@ -213,7 +213,6 @@ class ProjectSelectorTest {
         var nested = top.resolve("module").resolve("sub");
         Files.createDirectories(nested);
         Files.createDirectories(top.resolve(".git"));
-        var previous = System.getProperty("user.dir");
         try (var fixture = RuntimeFixture.create()) {
             PmOperatorTest.writeLiveRecord(fixture);
             fixture.start((request, response) -> {
@@ -225,8 +224,8 @@ class ProjectSelectorTest {
                     response.send(404, null, "");
                 }
             });
-            System.setProperty("user.dir", nested.toString());
-            var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), false);
+            var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), false,
+                                ClientEnvironment.capture(fixture.environment()), null, null, null, nested);
             var err = new StringWriter();
 
             var outcome = ProjectSelector.rewrite(context, new PrintWriter(new StringWriter()),
@@ -236,8 +235,6 @@ class ProjectSelectorTest {
                                 () -> assertTrue(outcome.proceed(), err.toString()),
                                 () -> assertEquals(List.of(verb, "--project", "pm-mcp-clients"), outcome.args(),
                                                     err.toString()));
-        } finally {
-            restoreUserDir(previous);
         }
     }
 
@@ -246,7 +243,6 @@ class ProjectSelectorTest {
     void projectDotOutsideEveryEnrolledProjectIsRefused() throws Exception {
         var top = tempDir.resolve("elsewhere");
         Files.createDirectories(top.resolve(".git"));
-        var previous = System.getProperty("user.dir");
         try (var fixture = RuntimeFixture.create()) {
             PmOperatorTest.writeLiveRecord(fixture);
             fixture.start((request, response) -> {
@@ -258,8 +254,8 @@ class ProjectSelectorTest {
                     response.send(404, null, "");
                 }
             });
-            System.setProperty("user.dir", top.toString());
-            var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), false);
+            var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), false,
+                                ClientEnvironment.capture(fixture.environment()), null, null, null, top);
             var err = new StringWriter();
 
             var outcome = ProjectSelector.rewrite(context, new PrintWriter(new StringWriter()),
@@ -270,8 +266,6 @@ class ProjectSelectorTest {
                                 () -> assertFalse(outcome.proceed(), err.toString()),
                                 () -> assertEquals(1, outcome.exitCode(), err.toString()),
                                 () -> assertTrue(err.toString().contains("project_not_enrolled"), err.toString()));
-        } finally {
-            restoreUserDir(previous);
         }
     }
 
@@ -324,14 +318,6 @@ class ProjectSelectorTest {
         assertAll(
                             () -> assertFalse(outcome.proceed(), err.toString()),
                             () -> assertEquals(3, outcome.exitCode(), err.toString()));
-    }
-
-    private static void restoreUserDir(@org.jspecify.annotations.Nullable String previous) {
-        if (previous == null) {
-            System.clearProperty("user.dir");
-        } else {
-            System.setProperty("user.dir", previous);
-        }
     }
 
     private static EnrolledProject project(String id) {
