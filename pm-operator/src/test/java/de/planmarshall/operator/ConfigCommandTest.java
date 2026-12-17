@@ -807,9 +807,10 @@ class ConfigCommandTest {
             }
         });
 
-        int code = execute("config", "documents", "--mode", "copy");
+        int code = execute("config", "documents", "--mode", "copy", "--yes");
         assertEquals(0, code, out.toString());
-        assertTrue(out.toString().contains("✓ Documents mode updated: copy"), out.toString());
+        assertTrue(out.toString().contains("Documents are copied into a plan; the start no longer asks."),
+                            out.toString());
     }
 
     @Test

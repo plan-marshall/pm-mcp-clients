@@ -286,6 +286,11 @@ public final class AspectRunSource implements StateDialogue.Source {
             markAnsweredFacts(frame);
             return primary.id();
         }
+        if (frame.stateId().contains(CONFIRM_MARKER)) {
+            // A confirmation state is answered by --yes alone: a fact the verb carries (a --default
+            // harness, say) is never a confirmation of the change it describes.
+            return null;
+        }
         return markAnsweredFacts(frame) ? primary.id() : null;
     }
 

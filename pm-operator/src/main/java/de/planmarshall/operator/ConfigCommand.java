@@ -144,13 +144,88 @@ public final class ConfigCommand implements Callable<Integer> {
         // cause on stderr.
         var settings = readSettingsQuiet();
         var items = settings != null ? itemsOf(locale, settings, devicesItem(locale)) : itemsOfValues(locale);
-        printSettings(context, out, locale, settings, items);
-        if (context.isInteractiveTerminal() && !items.isEmpty()) {
+        if (!context.isInteractiveTerminal() || items.isEmpty()) {
+            printSettings(context, out, locale, settings, items);
             out.flush();
-            openItem(out, locale, items);
+            return 0;
         }
-        out.flush();
-        return 0;
+        boolean firstMenu = true;
+        while (true) {
+            printSettings(context, out, locale, settings, items);
+            out.flush();
+            var chosen = readMenuChoice(out, locale, items, firstMenu);
+            firstMenu = false;
+            if (chosen == null) {
+                out.flush();
+                return 0;
+            }
+            PmOperator.execute(context, out, out, chosen.command().toArray(new String[0]));
+            settings = readSettingsQuiet();
+            items = settings != null ? itemsOf(locale, settings, devicesItem(locale)) : itemsOfValues(locale);
+            if (items.isEmpty()) {
+                printSettings(context, out, locale, settings, items);
+                out.flush();
+                return 0;
+            }
+        }
+    }
+
+    private @Nullable Item readMenuChoice(PrintWriter out, String locale, List<Item> items, boolean firstMenu)
+                        throws IOException {
+        try (var lease = context.openTerminal()) {
+            var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
+            var prompt = AsciiOutput.text(context, settingsPrompt(locale, items.size()));
+            while (true) {
+                out.print(prompt);
+                out.flush();
+                String line;
+                try {
+                    line = reader.readLine("");
+                } catch (EndOfFileException _) {
+                    if (firstMenu) {
+                        // the reader's own exception carries no message, so the refusal names the cause itself
+                        out.println();
+                        out.flush();
+                        throw new OperatorRefusedException(
+                                            MessageCatalogue.format(locale, "operator.settings.input_ended", Map.of()));
+                    }
+                    return null;
+                }
+                if (line == null) {
+                    return null;
+                }
+                var trimmed = line.trim();
+                if (trimmed.isEmpty() || "q".equalsIgnoreCase(trimmed) || ChoicePrompt.isLeave(locale, trimmed)) {
+                    return null;
+                }
+                if ("?".equals(trimmed)) {
+                    out.println(MessageCatalogue.format(locale, "operator.dialogue.no_explanation", Map.of()));
+                    out.flush();
+                    continue;
+                }
+                int choice;
+                try {
+                    choice = Integer.parseInt(trimmed);
+                } catch (NumberFormatException _) {
+                    choice = 0;
+                }
+                if (choice >= 1 && choice <= items.size()) {
+                    return items.get(choice - 1);
+                }
+                out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered", Map.of(
+                                    "input", OutputSafety.stripControlSequences(trimmed),
+                                    "offered", "1-" + items.size() + ", q")));
+                out.flush();
+            }
+        }
+    }
+
+    private static String settingsPrompt(String locale, int count) {
+        return MessageCatalogue.format(locale, "operator.settings.open_prompt",
+                            Map.of(RANGE, "1-" + count))
+                            + "   " + ChoicePrompt.leaveKey(locale) + ") "
+                            + MessageCatalogue.format(locale, "operator.devices.leave", Map.of())
+                            + "   ?   " + Glyphs.CHEVRON + " ";
     }
 
     /**
@@ -230,7 +305,7 @@ public final class ConfigCommand implements Callable<Integer> {
             var verb = verbOf(aspect.aspect());
             items.add(new Item("operator.settings.aspects.title",
                                 MessageCatalogue.format(locale, aspect.aspect().stepNameKey(), Map.of()),
-                                TerminalSanitizer.sanitizeLine(aspect.summary()),
+                                localizedSummary(locale, aspect.aspect(), aspect.summary(), settings),
                                 List.of(CONFIG_VERB, verb)));
         }
         for (var credential : settings.credentials()) {
@@ -325,21 +400,57 @@ public final class ConfigCommand implements Callable<Integer> {
      */
     private static void printSettings(OperatorContext context, PrintWriter out, String locale,
                         @Nullable MachineSettingsRecord settings, List<Item> items) {
-        out.println(MessageCatalogue.format(locale, "onboard.settings.title", Map.of()));
-        if (settings != null) {
-            out.println("  " + MessageCatalogue.format(locale, "operator.settings.revision_short",
-                                Map.of("revision", settings.revision())));
-        }
+        out.println(MessageCatalogue.format(locale, "operator.settings.header",
+                            Map.of(TITLE, MessageCatalogue.format(locale, "onboard.settings.title", Map.of()))));
         printItems(out, locale, items);
-        if (!items.isEmpty()) {
-            out.print(AsciiOutput.text(context,
-                                MessageCatalogue.format(locale, "operator.settings.open_prompt",
-                                                    Map.of(RANGE, "1-" + items.size()))
-                                                    + "   q) " + MessageCatalogue.format(locale, "operator.devices.leave", Map.of())
-                                                    + "   ?   " + Glyphs.CHEVRON + " "));
-        } else {
+        if (items.isEmpty()) {
             out.println(MessageCatalogue.format(locale, "operator.settings.none", Map.of()));
         }
+    }
+
+    /**
+     * @param locale  the interface locale
+     * @param aspect  the aspect the summary describes
+     * @param summary the runtime's summary text
+     * @param settings the machine settings the summary describes
+     * @return the summary in the interface language, never the runtime's English words
+     */
+    static String localizedSummary(String locale, OnboardingAspect aspect, String summary,
+                        MachineSettingsRecord settings) {
+        var clean = TerminalSanitizer.sanitizeLine(summary);
+        if (!locale.toLowerCase(java.util.Locale.ROOT).startsWith("de")) {
+            return clean;
+        }
+        if (aspect == OnboardingAspect.MODELS || summary.contains("models on") || summary.contains("models")) {
+            var models = java.util.regex.Pattern.compile("(\\d+) models on (\\d+) harnesses").matcher(summary);
+            if (models.matches()) {
+                return models.group(1) + " Modelle auf " + models.group(2) + " Harnesses";
+            }
+            var modelPair = java.util.regex.Pattern.compile("(.+), models (.+)").matcher(summary);
+            if (modelPair.matches()) {
+                return germanLanguage(modelPair.group(1), locale) + ", Modelle "
+                                    + germanLanguage(modelPair.group(2), locale);
+            }
+        }
+        var roles = java.util.regex.Pattern.compile("(\\d+) roles.*").matcher(summary);
+        if (roles.matches()) {
+            return roles.group(1) + " Rollen";
+        }
+        return clean.replace("(default)", "(Vorgabe)")
+                            .replace("not ready", "nicht bereit")
+                            .replace("ready", "bereit");
+    }
+
+    private static String germanLanguage(String word, String locale) {
+        var key = "onboard.value." + word.toLowerCase(java.util.Locale.ROOT);
+        if (MessageCatalogue.hasKey(locale, key)) {
+            return MessageCatalogue.format(locale, key, Map.of());
+        }
+        return switch (word) {
+            case "English" -> "Englisch";
+            case "Deutsch" -> "Deutsch";
+            default -> word;
+        };
     }
 
     private static void printItems(PrintWriter out, String locale, List<Item> items) {
@@ -355,7 +466,7 @@ public final class ConfigCommand implements Callable<Integer> {
             var itemGroup = item.group();
             if (itemGroup != null && !itemGroup.equals(group)) {
                 group = itemGroup;
-                out.println(MessageCatalogue.format(locale, itemGroup, Map.of()));
+                out.println("  " + MessageCatalogue.format(locale, itemGroup, Map.of()));
             }
             out.println(MessageCatalogue.format(locale, "operator.settings.row", Map.of(
                                 INDEX, rightAligned(String.valueOf(number++), indexWidth),
@@ -552,44 +663,6 @@ public final class ConfigCommand implements Callable<Integer> {
             text = MessageCatalogue.format(locale, "operator.settings.tokens.no_expiry", Map.of());
         }
         return text;
-    }
-
-    /**
-     * Reads the number the prompt offers and runs the act it names. The prompt lists every number it
-     * offers, so a number outside the list opens nothing.
-     *
-     * @throws OperatorRefusedException when the input ends before a number was typed: the verb then
-     *                                  fails with that cause on stderr instead of an empty line
-     */
-    private void openItem(PrintWriter out, String locale, List<Item> items) throws IOException {
-        try (var lease = context.openTerminal()) {
-            var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
-            String line;
-            try {
-                line = reader.readLine("");
-            } catch (EndOfFileException _) {
-                // the reader's own exception carries no message, so the refusal names the cause itself
-                out.println();
-                out.flush();
-                throw new OperatorRefusedException(
-                                    MessageCatalogue.format(locale, "operator.settings.input_ended", Map.of()));
-            }
-            if (line == null || "q".equalsIgnoreCase(line.trim()) || line.isBlank()) {
-                return;
-            }
-            int choice;
-            try {
-                choice = Integer.parseInt(line.trim());
-            } catch (NumberFormatException _) {
-                return;
-            }
-            if (choice < 1 || choice > items.size()) {
-                return;
-            }
-            var item = items.get(choice - 1);
-            var command = item.command().toArray(new String[0]);
-            PmOperator.execute(context, out, out, command);
-        }
     }
 
     static boolean isAspectOwned(@Nullable String key) {
@@ -1073,6 +1146,9 @@ public final class ConfigCommand implements Callable<Integer> {
         @Option(names = "--no-input", description = "Do not prompt if choices needed")
         boolean noInput;
 
+        @Option(names = {"-y", "--yes"}, description = "Confirm the displayed change")
+        boolean yes;
+
         @Option(names = "--consent", description = "Grant consent for operation")
         @Nullable
         List<String> consent;
@@ -1100,7 +1176,7 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             if (defaultHarness != null) facts.put("default", defaultHarness);
             var answers = new ConfigAspectRun.Answers(facts,
-                                consent != null ? consent : List.of(), noIcons, false, false, noInput);
+                                consent != null ? consent : List.of(), noIcons, false, yes, noInput);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), HARNESSES,
                                 answers);
         }
@@ -1519,24 +1595,63 @@ public final class ConfigCommand implements Callable<Integer> {
         }
 
         private void interact(PrintWriter out, String locale, MachineSettingsRecord settings) throws IOException {
+            var current = settings;
+            boolean first = true;
             try (var lease = context.openTerminal()) {
                 var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
-                var line = reader.readLine(AsciiOutput.text(context,
-                                    MessageCatalogue.format(locale, "operator.consents.withdraw_prompt",
-                                                        Map.of(RANGE, "1-" + settings.consents().size()))
-                                                        + "   q) " + MessageCatalogue.format(locale, "operator.consents.quit", Map.of())
-                                                        + "   ?   " + Glyphs.CHEVRON + " "));
-                if (line == null || line.isBlank() || "q".equalsIgnoreCase(line.trim())) {
-                    return;
-                }
-                int choice;
-                try {
-                    choice = Integer.parseInt(line.trim());
-                } catch (NumberFormatException _) {
-                    return;
-                }
-                if (choice >= 1 && choice <= settings.consents().size()) {
-                    withdraw(out, locale, settings, settings.consents().get(choice - 1));
+                while (true) {
+                    if (!first) {
+                        printConsents(out, locale, current.consents());
+                        out.println();
+                        out.println(MessageCatalogue.format(locale, "operator.consents.asked_again", Map.of()));
+                    }
+                    first = false;
+                    if (current.consents().isEmpty()) {
+                        out.println(MessageCatalogue.format(locale, "operator.consents.none", Map.of()));
+                        out.flush();
+                        return;
+                    }
+                    out.print(AsciiOutput.text(context,
+                                        MessageCatalogue.format(locale, "operator.consents.withdraw_prompt",
+                                                            Map.of(RANGE, "1-" + current.consents().size()))
+                                                            + "   " + ChoicePrompt.leaveKey(locale) + ") "
+                                                            + MessageCatalogue.format(locale, "operator.consents.quit",
+                                                                                Map.of())
+                                                            + "   ?   " + Glyphs.CHEVRON + " "));
+                    out.flush();
+                    String line;
+                    try {
+                        line = reader.readLine("");
+                    } catch (EndOfFileException _) {
+                        return;
+                    }
+                    if (line == null) {
+                        return;
+                    }
+                    var trimmed = line.trim();
+                    if (trimmed.isEmpty() || "q".equalsIgnoreCase(trimmed) || ChoicePrompt.isLeave(locale, trimmed)) {
+                        return;
+                    }
+                    if ("?".equals(trimmed)) {
+                        out.println(MessageCatalogue.format(locale, "operator.dialogue.no_explanation", Map.of()));
+                        out.flush();
+                        continue;
+                    }
+                    int choice;
+                    try {
+                        choice = Integer.parseInt(trimmed);
+                    } catch (NumberFormatException _) {
+                        choice = 0;
+                    }
+                    if (choice < 1 || choice > current.consents().size()) {
+                        out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered", Map.of(
+                                            "input", OutputSafety.stripControlSequences(trimmed),
+                                            "offered", "1-" + current.consents().size() + ", q")));
+                        out.flush();
+                        continue;
+                    }
+                    withdraw(out, locale, current, current.consents().get(choice - 1));
+                    current = new ConfigCommand(context).readSettings();
                 }
             }
         }
@@ -1579,12 +1694,17 @@ public final class ConfigCommand implements Callable<Integer> {
             var chosen = mode;
             printChoice(out, locale, settings.documentsMode());
             if (chosen == null || chosen.isBlank()) {
-                chosen = readChoice(locale, settings.documentsMode());
+                chosen = readChoice(out, locale, settings.documentsMode());
                 if (chosen == null) {
                     out.println(MessageCatalogue.format(locale, "operator.config.documents_unchanged", Map.of()));
                     out.flush();
                     return 0;
                 }
+            }
+            if (!yes && context.isInteractiveTerminal() && !confirmApply(out, locale, chosen)) {
+                out.println(MessageCatalogue.format(locale, "operator.config.documents_unchanged", Map.of()));
+                out.flush();
+                return 0;
             }
             return apply(out, locale, settings, chosen);
         }
@@ -1603,6 +1723,48 @@ public final class ConfigCommand implements Callable<Integer> {
             out.flush();
         }
 
+        private boolean confirmApply(PrintWriter out, String locale, String wireMode) throws IOException {
+            var values = DocumentsMode.values();
+            var modeName = MessageCatalogue.format(locale, DOCUMENTS_TEXT_PREFIX + wireMode, Map.of());
+            try (var lease = openTerminalOrNull()) {
+                if (lease == null) {
+                    return false;
+                }
+                var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
+                while (true) {
+                    out.print(AsciiOutput.text(context,
+                                        MessageCatalogue.format(locale, "operator.config.documents_confirm",
+                                                            Map.of("mode", modeName))));
+                    out.flush();
+                    String line;
+                    try {
+                        line = reader.readLine("");
+                    } catch (EndOfFileException _) {
+                        return false;
+                    }
+                    if (line == null) {
+                        return false;
+                    }
+                    var answer = line.trim();
+                    if (answer.isEmpty()) {
+                        return true;
+                    }
+                    if ("b".equalsIgnoreCase(answer) || "back".equalsIgnoreCase(answer)) {
+                        return false;
+                    }
+                    if ("?".equals(answer)) {
+                        out.println(MessageCatalogue.format(locale, "operator.config.documents_help", Map.of()));
+                        out.flush();
+                        continue;
+                    }
+                    out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered", Map.of(
+                                        "input", OutputSafety.stripControlSequences(answer),
+                                        "offered", "Enter, b")));
+                    out.flush();
+                }
+            }
+        }
+
         private @Nullable OperatorContext.TerminalLease openTerminalOrNull() {
             try {
                 return context.openTerminal();
@@ -1612,7 +1774,21 @@ public final class ConfigCommand implements Callable<Integer> {
             }
         }
 
-        private @Nullable String readChoice(String locale, DocumentsMode current) throws IOException {
+        private static String otherNumbers(DocumentsMode current) {
+            var values = DocumentsMode.values();
+            var numbers = new java.util.ArrayList<Integer>();
+            for (int index = 0; index < values.length; index++) {
+                if (values[index] != current) {
+                    numbers.add(index + 1);
+                }
+            }
+            if (numbers.size() == 2 && numbers.get(1) == numbers.get(0) + 1) {
+                return numbers.get(0) + "-" + numbers.get(1);
+            }
+            return numbers.stream().map(String::valueOf).reduce((a, b) -> a + ", " + b).orElse("");
+        }
+
+        private @Nullable String readChoice(PrintWriter out, String locale, DocumentsMode current) throws IOException {
             if (!context.isInteractiveTerminal()) {
                 return null;
             }
@@ -1621,19 +1797,45 @@ public final class ConfigCommand implements Callable<Integer> {
                     return null;
                 }
                 var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
-                var line = reader.readLine(AsciiOutput.text(context,
-                                    MessageCatalogue.format(locale, "operator.config.documents.prompt", Map.of())));
-                if (line == null || line.isBlank()) {
-                    return null;
-                }
+                var other = otherNumbers(current);
                 var values = DocumentsMode.values();
-                int choice;
-                try {
-                    choice = Integer.parseInt(line.trim());
-                } catch (NumberFormatException _) {
-                    return null;
+                while (true) {
+                    out.print(AsciiOutput.text(context,
+                                        MessageCatalogue.format(locale, "operator.config.documents_prompt",
+                                                            Map.of("other", other))));
+                    out.flush();
+                    String line;
+                    try {
+                        line = reader.readLine("");
+                    } catch (EndOfFileException _) {
+                        return null;
+                    }
+                    if (line == null || line.isBlank()) {
+                        return null;
+                    }
+                    var answer = line.trim();
+                    if ("?".equals(answer)) {
+                        out.println(MessageCatalogue.format(locale, "operator.dialogue.no_explanation", Map.of()));
+                        out.flush();
+                        continue;
+                    }
+                    int choice;
+                    try {
+                        choice = Integer.parseInt(answer);
+                    } catch (NumberFormatException _) {
+                        choice = 0;
+                    }
+                    if (choice >= 1 && choice <= values.length) {
+                        if (values[choice - 1] == current) {
+                            return null;
+                        }
+                        return values[choice - 1].wireValue();
+                    }
+                    out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered", Map.of(
+                                        "input", OutputSafety.stripControlSequences(answer),
+                                        "offered", "other: " + other)));
+                    out.flush();
                 }
-                return choice >= 1 && choice <= values.length ? values[choice - 1].wireValue() : null;
             }
         }
 
@@ -1656,7 +1858,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 }
             }
             if (response.status() == 200 || response.status() == 204) {
-                out.println(MessageCatalogue.format(locale, "operator.config.documents_done", Map.of("mode", value)));
+                out.println(MessageCatalogue.format(locale, "onboard.settings.documents.done", Map.of("mode", value)));
                 out.flush();
                 return 0;
             }

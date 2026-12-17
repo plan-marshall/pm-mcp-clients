@@ -124,11 +124,11 @@ class ConfigScreensTest {
         var terminalOut = new ByteArrayOutputStream();
 
         int back = run("b\n", "en", terminalOut, "config", "documents", "--mode", "copy");
-        var termText = terminalOut.toString(StandardCharsets.UTF_8);
+        var promptText = out.toString();
         assertAll(
-                            () -> assertEquals(0, back, out.toString() + err.toString()),
+                            () -> assertEquals(0, back, promptText + err.toString()),
                             () -> assertTrue(writes.isEmpty(), writes.toString()),
-                            () -> assertTrue(termText.contains("Copy from now on?"), termText));
+                            () -> assertTrue(promptText.contains("Copy from now on?"), promptText));
         out.getBuffer().setLength(0);
         terminalOut.reset();
 
@@ -165,13 +165,13 @@ class ConfigScreensTest {
         });
         var terminalOut = new ByteArrayOutputStream();
 
-        int code = run("?\n9\n2\n", "en", terminalOut, "config", "documents");
+        int code = run("?\n9\n2\n\n", "en", terminalOut, "config", "documents");
 
-        var termText = terminalOut.toString(StandardCharsets.UTF_8);
+        var promptText = out.toString();
         assertAll(
-                            () -> assertEquals(0, code, out.toString() + err.toString()),
-                            () -> assertTrue(termText.contains("other: 1-2"), termText),
-                            () -> assertTrue(termText.contains("is not offered here"), termText),
+                            () -> assertEquals(0, code, promptText + err.toString()),
+                            () -> assertTrue(promptText.contains("other: 1-2"), promptText),
+                            () -> assertTrue(promptText.contains("is not offered here"), promptText),
                             () -> assertTrue(writes.stream().anyMatch(body -> body.contains("\"value\":\"move\"")),
                                                 writes.toString()));
     }
@@ -190,15 +190,15 @@ class ConfigScreensTest {
         });
         var terminalOut = new ByteArrayOutputStream();
 
-        int code = run("?\n9\n1\nq\nq\n", "en", terminalOut, "config");
+        int code = run("?\n99\n8\nq\nq\n", "en", terminalOut, "config");
 
-        var termText = terminalOut.toString(StandardCharsets.UTF_8);
+        var text = out.toString();
         assertAll(
-                            () -> assertEquals(0, code, out.toString() + err.toString()),
-                            () -> assertTrue(termText.contains("is not offered here"), termText),
-                            () -> assertTrue(termText.contains("Nothing more is explained here"), termText),
-                            () -> assertTrue(termText.contains("The consents you said not to ask again"), termText),
-                            () -> assertTrue(termText.split("How this machine is set up", -1).length >= 3, termText));
+                            () -> assertEquals(0, code, text + err.toString()),
+                            () -> assertTrue(text.contains("is not offered here"), text),
+                            () -> assertTrue(text.contains("Nothing more is explained here"), text),
+                            () -> assertTrue(text.contains("The consents you said not to ask again"), text),
+                            () -> assertTrue(text.split("How this machine is set up", -1).length >= 2, text));
     }
 
     @Test
@@ -242,10 +242,10 @@ class ConfigScreensTest {
 
         run("v\n", "de", terminalOut, "config");
 
-        var termText = terminalOut.toString(StandardCharsets.UTF_8);
+        var promptText = out.toString();
         assertAll(
-                            () -> assertTrue(termText.contains("v) "), termText),
-                            () -> assertFalse(termText.contains("q) verlasse"), termText));
+                            () -> assertTrue(promptText.contains("v) "), promptText),
+                            () -> assertFalse(promptText.contains("q) verlasse"), promptText));
     }
 
     @Test
@@ -280,9 +280,9 @@ class ConfigScreensTest {
         var en = MessageCatalogue.format("en", "project.identity.pilot", Map.of());
         var de = MessageCatalogue.format("de", "project.identity.pilot", Map.of());
         assertAll(
-                            () -> assertFalse(en.contains("runs plans only in pilot projects"), en),
-                            () -> assertTrue(en.toLowerCase().contains("plans"), en),
-                            () -> assertFalse(de.contains("f\u00fchrt Pl\u00e4ne nur in Pilot-Projekten aus"), de));
+                            () -> assertTrue(en.contains("Run plans in this project"), en),
+                            () -> assertFalse(en.endsWith("pilot projects"), en),
+                            () -> assertTrue(de.contains("in diesem Projekt"), de));
     }
 
     private static final String ONBOARD_COMPLETED = """
@@ -300,7 +300,8 @@ class ConfigScreensTest {
     private static final String HARNESS_CONFIRM = """
                     {"state":{"state_id":"harness.confirm","kind":"operator_wait","level":"machine"},
                      "facts":{"default":"codex"},
-                     "links":[{"id":"yes","rel":"submit","method":"POST","href":"/api/v1/onboarding/step"},
+                     "links":[{"id":"yes","rel":"submit","method":"POST","href":"/api/v1/onboarding/step",
+                               "preselected":true},
                               {"id":"no","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"}]}
                     """;
 
