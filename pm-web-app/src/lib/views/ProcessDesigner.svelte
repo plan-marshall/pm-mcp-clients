@@ -7,6 +7,8 @@
   import BlockPalette from '../components/BlockPalette.svelte';
   import WorkflowIcon from '../components/WorkflowIcon.svelte';
   import Icon from '../components/Icon.svelte';
+  import OutlineTree, { type OutlineTreeRow } from '../components/OutlineTree.svelte';
+  import { unitIconId } from '../icons/workflowIcons';
   import WorkflowValidationResults from '../components/WorkflowValidationResults.svelte';
   import SegmentedControl, {
     type SegmentedControlOption,
@@ -243,6 +245,68 @@
       marked[finding.line] = finding.rule;
     }
     return marked;
+  });
+
+  /** The unit's structure as the outline tree rows, the text equivalent of the flow. */
+  let structureOutline = $derived.by<OutlineTreeRow[]>(() => {
+    if (!structure) return [];
+    const children: OutlineTreeRow[] = [];
+    for (const entry of structure.entries) {
+      children.push({
+        id: `entry:${entry}`,
+        label: entry,
+        iconId: 'flow-entry',
+        testid: `outline-entry-${entry}`,
+      });
+    }
+    for (const state of structure.states) {
+      const stateChildren: OutlineTreeRow[] = [];
+      for (const call of state.calls) {
+        stateChildren.push({
+          id: `call:${state.id}:${call}`,
+          label: call,
+          iconId: unitIconId(call),
+          link: true,
+          testid: `outline-call-${state.id}-${call}`,
+        });
+      }
+      state.outcomes.forEach((outcome, index) => {
+        stateChildren.push({
+          id: `outcome:${state.id}:${index}`,
+          label: outcome,
+          testid: `outline-outcome-${state.id}-${index}`,
+        });
+      });
+      const start = stateRangeStart(state.id);
+      children.push({
+        id: `state:${state.id}`,
+        label: state.id,
+        iconId: state.kind === 'job' ? unitIconId(state.id) : undefined,
+        secondary: state.kind === 'job' ? $t('common.kind.side_job') : undefined,
+        line: start,
+        finding: findingLines[start],
+        testid: `outline-state-${state.id}`,
+        children: stateChildren,
+      });
+    }
+    for (const exit of structure.exits) {
+      children.push({
+        id: `exit:${exit}`,
+        label: exit,
+        iconId: 'flow-exit',
+        testid: `outline-exit-${exit}`,
+      });
+    }
+    return [
+      {
+        id: `unit:${unitName}`,
+        label: structure.display_name || unitName,
+        iconId: currentIcon,
+        secondary: unitKind,
+        testid: 'outline-unit',
+        children,
+      },
+    ];
   });
 
   /** The author prompt is offered once per device, when the unit names no author yet. */
@@ -752,11 +816,11 @@
   }
 
   /**
-   * Moves the text to a line and selects the state it belongs to.
+   * Moves the text cursor to a line without taking the focus out of the flow.
    *
    * @param line the 1-based line
    */
-  function selectLine(line: number): void {
+  function moveCursorToLine(line: number): void {
     const bounded = Math.max(1, Math.min(line, lines.length));
     cursorLine = bounded;
     activeStateId =
@@ -764,7 +828,6 @@
       null;
     if (!textareaElement) return;
     const offset = lines.slice(0, bounded - 1).join('\n').length + (bounded > 1 ? 1 : 0);
-    textareaElement.focus();
     textareaElement.setSelectionRange(offset, offset);
     const lineHeight = 1.6 * 14;
     textareaElement.scrollTop = Math.max(0, (bounded - 3) * lineHeight);
@@ -772,14 +835,47 @@
   }
 
   /**
-   * Selects a structure state and moves the text to its first line.
+   * Moves the text to a line and puts the focus there (a finding's jump).
+   *
+   * @param line the 1-based line
+   */
+  function selectLine(line: number): void {
+    moveCursorToLine(line);
+    textareaElement?.focus();
+  }
+
+  /**
+   * Selects a state from the flow and moves the text cursor to its first line; the focus stays
+   * where the choice was made.
    *
    * @param id the state's id
    */
   function selectState(id: string): void {
     const range = stateRanges.find((entry) => entry.id === id);
-    if (range) selectLine(range.start + 1);
+    if (range) moveCursorToLine(range.start + 1);
     activeStateId = id;
+  }
+
+  /**
+   * Chooses a row of the outline: a state moves the text cursor to its first line and the focus
+   * stays in the outline.
+   *
+   * @param row the row chosen
+   */
+  function selectOutlineRow(row: OutlineTreeRow): void {
+    if (row.id.startsWith('state:')) {
+      selectState(row.id.slice('state:'.length));
+    }
+  }
+
+  /**
+   * Opens the unit a call names in the designer, as the installed list opens it.
+   *
+   * @param name the called unit's name
+   */
+  function openCalledUnit(name: string): void {
+    const unit = units.find((entry) => entry.name === name);
+    if (unit) guardDraft(() => openUnit(unit));
   }
 
   /** Keeps the gutter aligned with the text as it scrolls. */
@@ -1455,43 +1551,13 @@
 
       <h2 class="designer__structure-title">{$t('designer.pane.structure')}</h2>
       {#if structure}
-        <p class="designer__structure-name">{structure.display_name || unitName}</p>
-        {#if structure.entries.length > 0}
-          <p class="designer__structure-io">
-            {structure.entries.map((entry) => `→ ${entry}`).join('  ')}
-          </p>
-        {/if}
-        {#if structure.exits.length > 0}
-          <p class="designer__structure-io">
-            {structure.exits.map((exit) => `◂ ${exit}`).join('  ')}
-          </p>
-        {/if}
-        <ul class="designer__structure-states">
-          {#each structure.states as state (state.id)}
-            <li
-              class="designer__structure-state"
-              class:designer__structure-state--active={activeStateId === state.id}
-              class:designer__structure-state--finding={Boolean(
-                findingLines[stateRangeStart(state.id)],
-              )}
-              data-testid={`structure-state-${state.id}`}
-            >
-              <Button
-                look="bare"
-                class="designer__structure-open"
-                onclick={() => selectState(state.id)}
-              >
-                <span class="designer__structure-state-id">{state.id}</span>
-                {#if state.calls.length > 0}
-                  <span class="designer__structure-call">↳ {state.calls.join(', ')}</span>
-                {/if}
-                {#each state.outcomes as outcome}
-                  <span class="designer__structure-outcome">{outcome}</span>
-                {/each}
-              </Button>
-            </li>
-          {/each}
-        </ul>
+        <OutlineTree
+          rows={structureOutline}
+          label={$t('designer.pane.structure')}
+          selectedId={activeStateId ? `state:${activeStateId}` : null}
+          onSelect={selectOutlineRow}
+          onActivate={(row) => openCalledUnit(row.label)}
+        />
       {:else}
         <p class="designer__structure-empty">—</p>
       {/if}
@@ -1995,70 +2061,6 @@
     letter-spacing: 0.05em;
     color: var(--color-text-secondary);
     margin-bottom: var(--space-2);
-  }
-
-  .designer__structure-name {
-    font-weight: 600;
-    color: var(--color-text-primary);
-    margin: 0 0 var(--space-1) 0;
-  }
-
-  .designer__structure-io {
-    font-family: var(--font-mono, monospace);
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-    margin: 0 0 var(--space-1) 0;
-  }
-
-  .designer__structure-states {
-    list-style: none;
-    margin: var(--space-2) 0 0 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .designer__structure-state {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding-left: var(--space-2);
-    border-left: 2px solid var(--color-border);
-  }
-
-  .designer__structure-state--active {
-    border-left-color: var(--color-brand);
-    background-color: var(--color-brand-subtle);
-  }
-
-  .designer__structure-state--finding {
-    border-left-color: var(--color-danger);
-  }
-
-  :global(.designer__structure-open) {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    background: none;
-    border: none;
-    padding: 0;
-    text-align: left;
-    cursor: pointer;
-    font: inherit;
-    color: inherit;
-  }
-
-  .designer__structure-state-id {
-    font-family: var(--font-mono, monospace);
-    font-size: var(--text-sm);
-  }
-
-  .designer__structure-call,
-  .designer__structure-outcome {
-    font-family: var(--font-mono, monospace);
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
   }
 
   .designer__structure-empty,
