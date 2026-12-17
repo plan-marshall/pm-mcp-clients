@@ -105,13 +105,6 @@
 <div class="pairing-frame" bind:this={pairingFrame}>
   <div class="pairing-page">
     <div class="pair-card" data-testid="pairing-view">
-      <!-- Below 768 px the rail is hidden, so this page carries the browser's two choices; from
-           768 px up the rail foot carries them, and two controls never stand on one screen. -->
-      <div class="entry-preferences" data-testid="pairing-preferences">
-        <ThemeChoice idPrefix="pairing" />
-        <LocaleSwitch idPrefix="pairing" />
-      </div>
-
       {#if $runtimeStore.isRevoked}
         <div class="revoked-banner" role="alert">
           <h2 class="revoked-banner__title">{$t('web.revoked.page.title')}</h2>
@@ -182,6 +175,12 @@
           </div>
         </form>
       {/if}
+      <!-- Below 768 px the rail is hidden, so this page carries the browser's two choices; from
+           768 px up the rail foot carries them, and two controls never stand on one screen. -->
+      <div class="entry-preferences" data-testid="pairing-preferences">
+        <ThemeChoice idPrefix="pairing" />
+        <LocaleSwitch idPrefix="pairing" />
+      </div>
     </div>
     <div class="pairing-page__hero" data-testid="pairing-hero">
       <MascotFigure pose="welcome" height={HERO_HEIGHT} eager={isHeroVisible} entrance />
@@ -206,7 +205,7 @@
     align-items: center;
     justify-content: flex-end;
     gap: var(--space-2);
-    padding: var(--space-3) var(--space-6) 0;
+    padding: 0 var(--space-6) var(--space-4);
   }
 
   .pairing-page {

@@ -12,7 +12,6 @@
   import ActionBar from '../components/ActionBar.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import LanListenerModal from '../components/LanListenerModal.svelte';
-  import CredentialEntry from '../components/CredentialEntry.svelte';
   import BrowserSettingsView from './BrowserSettingsView.svelte';
   import DashboardPage from '../templates/DashboardPage.svelte';
   import { DEVICE_ACTS, type ActSpec } from '../actions/byState';
@@ -1388,14 +1387,6 @@
                   {aspect.step}. {stepName(aspect.aspect)}
                 </span>
                 <span class="aspect-row__value">{aspect.summary}</span>
-                <Button
-                  variant="ghost"
-                  on:click={() => openOnboardingStep(aspect.step)}
-                  aria-label={`${$t('web.settings.aspects.change')} ${stepName(aspect.aspect)}`}
-                  data-testid={`change-aspect-${aspect.aspect}`}
-                >
-                  {$t('web.settings.aspects.change')}
-                </Button>
               </li>
             {/each}
           </ul>
@@ -1416,20 +1407,22 @@
                   <span class="credential-row__expiry" class:warn={credential.expired}>
                     {expiryLabel(credential)}
                   </span>
-                  <Button
-                    variant="ghost"
-                    on:click={() => startRotate(credential, 'rotate')}
-                    data-testid={`rotate-${credential.key}`}
-                  >
-                    {$t('web.settings.credentials.rotate')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    on:click={() => startRotate(credential, 'replace')}
-                    data-testid={`replace-${credential.key}`}
-                  >
-                    {$t('web.settings.credentials.replace')}
-                  </Button>
+                  <span class="credential-row__acts">
+                    <Button
+                      variant="ghost"
+                      on:click={() => startRotate(credential, 'rotate')}
+                      data-testid={`rotate-${credential.key}`}
+                    >
+                      {$t('web.settings.credentials.rotate')}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      on:click={() => startRotate(credential, 'replace')}
+                      data-testid={`replace-${credential.key}`}
+                    >
+                      {$t('web.settings.credentials.replace')}
+                    </Button>
+                  </span>
                 </li>
               {/each}
             </ul>
@@ -1441,14 +1434,6 @@
           {#if tokenError}
             <p class="error-text" role="alert">{tokenError}</p>
           {/if}
-        </section>
-
-        <section class="settings-section">
-          <h2 class="settings-section__title">{$t('onboard.step.credentials')}</h2>
-          <CredentialEntry
-            credentialKey="github"
-            label={$t('web.settings.credentials.provider.github')}
-          />
         </section>
       {/if}
     </div>
@@ -1856,6 +1841,13 @@
   .credential-row__expiry {
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
+  }
+
+  .credential-row__acts {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-inline-start: auto;
   }
 
   .devices-card {

@@ -188,6 +188,9 @@ describe('Tabs', () => {
       const { rerender } = render(Tabs, {
         props: { tabs: TABS, active: 'open', label: LABEL },
       });
+      const tablist = screen.getByRole('tablist', { name: LABEL });
+      Object.defineProperty(tablist, 'scrollWidth', { configurable: true, value: 300 });
+      Object.defineProperty(tablist, 'clientWidth', { configurable: true, value: 120 });
       scrolled.length = 0;
       await rerender({ tabs: TABS, active: 'failed' });
 
