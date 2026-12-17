@@ -2,8 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import RolesProposeScreen from './RolesProposeScreen.svelte';
 import type { OnboardingScreenContext } from './screens';
-import { currentLocale, messagesStore } from '../../../i18n';
-import { loadMessages } from '../../../../test/catalogue-fixture';
+import { currentLocale, messagesStore } from '../../i18n';
+import { loadMessages } from '../../../test/catalogue-fixture';
 
 describe('RolesProposeScreen', () => {
   it('renders the departures, rejects one and sends the rejection with accept', async () => {
