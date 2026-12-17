@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-19",
+  "slug": "terminal-state-dialogue-values",
+  "workstream": "WS-04",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "19-terminal-state-dialogue-values",
+  "pr": "876",
+  "landing": "landings/PLAN-19.md",
+  "seq": 19
+}
