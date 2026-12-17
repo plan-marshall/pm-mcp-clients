@@ -134,6 +134,11 @@ build to what is recorded here. A conflict between it and § The Agreed Scheme i
      active projects of the machine), the machine-local rule and the restore rule, each in one place; one e2e step adds a project and starts an epic on the
      mock with a changed colour and sees both marks in the overview; the landing report lists ② Identity and ② Ready checked at 1440 and 390 px,
      `en` and `de`, light and dark (evidence order: `test-first`).
+4. The epic row's wait text can be read on a phone, the compact row follows the column and not the window, and the running-work list states one rule at every width
+   - Skills: pm-dev-frontend:css, pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Persona: plan-marshall:persona-implementer
+
+Done when: (Provenance: folded in 2026-12-17 from the landing analysis of PLAN-9, PR #879 merged as 99f59e90, findings L3-2 (major), L3-6, L2-3 and L1-3 of landings/PLAN-9.md; read by the orchestrator's leaf and re-read by the orchestrator at that merge: EpicView.svelte .workstream__wait in its max-width 480px block is white-space nowrap with overflow hidden and an ellipsis, the span carries no title and no disclosure, and the lane's own report lists the phone disclosure as accepted residue; OverviewView.svelte removes the bound of the running-work list at 767 px and carries a scroll-snap proximity rule that cannot apply where the bound is gone; re-read again at this plan's head before anything is built, a point that no longer holds is recorded, not built.) (a) On a phone the reason an epic's plan waits and the time since are readable: the row keeps its two lines and the wait text is reachable by a person on a touch screen without hover (a third line, a disclosure or a title that a screen reader announces; one of them is chosen and stated in the landing report); an EpicView test asserts that choice for a long English and a long German wait text and fails when the text is clipped with nothing to reach it (evidence order: mutation-after). (b) The compact epic row switches on the width of its column through a container query and not on the width of the window, so an epic column narrower than 480 px inside a wide window gets the compact anatomy; a test reads the rule from the style source and fails when it is the media query again. (c) The running-work list of OverviewView states one rule: the bound ends at a row edge where the bound exists, and where it is removed on a phone the rule says so and the page grows with the rows; the snap rule is either reachable where the bound exists or removed, and a test fails when the rule that applies at 768 px and at 390 px is the other one. The landing report names, per point, the test that went red and the removal that did it.
 
 ## Standing Constraints
 
@@ -203,6 +208,8 @@ build to what is recorded here. A conflict between it and § The Agreed Scheme i
 - OBSERVED: `doc/design/shared/project-onboarding.adoc` (the uniqueness and machine-local rules of the mark, written here, no longer by PLAN-6)
 - OBSERVED: `doc/design/shared/starting-work.adoc` (the same rules for the epic)
 - OBSERVED: `doc/design/shared/starting-work-texts.adoc` (the texts of the epic's ② Ready)
+- OBSERVED: `pm-web-app/src/lib/views/EpicView.test.ts`
+- OBSERVED: `pm-web-app/src/lib/views/OverviewView.test.ts`
 
 ## Dependencies and Sequencing
 
