@@ -500,7 +500,7 @@ public final class ConfigCommand implements Callable<Integer> {
      * @param origin a level, or {@code null}
      * @return the level's own word in the interface language
      */
-    private static String levelText(String locale, @Nullable ConfigOrigin origin) {
+    static String levelText(String locale, @Nullable ConfigOrigin origin) {
         if (origin == null) {
             return "";
         }
@@ -511,7 +511,7 @@ public final class ConfigCommand implements Callable<Integer> {
         return origin.wire();
     }
 
-    private static String renderedValue(String locale, ConfigValueResource value) {
+    static String renderedValue(String locale, ConfigValueResource value) {
         if (value.value() == null) {
             return "";
         }
@@ -1542,11 +1542,23 @@ public final class ConfigCommand implements Callable<Integer> {
             out.flush();
         }
 
+        private @Nullable OperatorContext.TerminalLease openTerminalOrNull() {
+            try {
+                return context.openTerminal();
+            } catch (IOException _) {
+                // No terminal to ask on: the run changes nothing.
+                return null;
+            }
+        }
+
         private @Nullable String readChoice(String locale, DocumentsMode current) throws IOException {
             if (!context.isInteractiveTerminal()) {
-                return current.wireValue();
+                return null;
             }
-            try (var lease = context.openTerminal()) {
+            try (var lease = openTerminalOrNull()) {
+                if (lease == null) {
+                    return null;
+                }
                 var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
                 var line = reader.readLine(AsciiOutput.text(context,
                                     MessageCatalogue.format(locale, "operator.config.documents.prompt", Map.of())));

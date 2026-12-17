@@ -71,7 +71,7 @@ class ConfigAspectValuesTest {
 
     @ParameterizedTest(name = "{0} prints its effective values and their source")
     @CsvSource(delimiter = '|', value = {
-                            "language|language.reconfigure|language.interface|de|machine",
+                            "language|language.reconfigure|language.interface|fr|machine",
                             "harnesses|harness.reconfigure|harness.enrolled|claude|machine",
                             "models|catalogue.reconfigure|models.allowed|anthropic:claude|project",
                             "roles|roles.reconfigure|roles|default|machine",
@@ -88,7 +88,7 @@ class ConfigAspectValuesTest {
             } else if ("/api/v1/onboarding/step".equals(request.target())) {
                 var body = request.bodyText();
                 if (body.contains("reconfigure:" + verb)) {
-                    response.json(200, frame(stateId, "{" + field(stateId) + ":\"" + value + "\"}"));
+                    response.json(200, frame(stateId, "{\"" + field(stateId) + "\":\"" + value + "\"}"));
                 } else {
                     response.json(200, SETTINGS_CHOOSE);
                 }
@@ -215,8 +215,12 @@ class ConfigAspectValuesTest {
                 response.send(404, null, "");
             }
         });
+        var context = new OperatorContext(fixture.environment(), tempDir, true,
+                            ClientEnvironment.capture(fixture.environment()), () -> {
+                                throw new IOException("no terminal available");
+                            }, null);
 
-        int code = execute("", false, "config", "documents");
+        int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "config", "documents");
 
         var text = out.toString();
         assertAll(
@@ -245,7 +249,14 @@ class ConfigAspectValuesTest {
 
     private static final String SETTINGS_CHOOSE = """
                     {"state":{"state_id":"settings.choose","kind":"operator_wait","level":"machine"},
-                     "links":[{"id":"done","rel":"next","method":"POST","href":"/api/v1/onboarding/step",
+                     "links":[{"id":"reconfigure:language","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
+                              {"id":"reconfigure:harnesses","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
+                              {"id":"reconfigure:models","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
+                              {"id":"reconfigure:roles","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
+                              {"id":"reconfigure:credentials","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
+                              {"id":"reconfigure:providers","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
+                              {"id":"reconfigure:plan-defaults","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
+                              {"id":"done","rel":"next","method":"POST","href":"/api/v1/onboarding/step",
                                "preselected":true}]}
                     """;
 

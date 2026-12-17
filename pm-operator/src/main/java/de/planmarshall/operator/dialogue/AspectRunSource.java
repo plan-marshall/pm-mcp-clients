@@ -202,13 +202,34 @@ public final class AspectRunSource implements StateDialogue.Source {
             var answer = answerFor(current);
             if (answer == null) {
                 if (flags.noInput()) {
-                    throw new StartPrompt.MissingInputException(current.stateId(), "a choice", null);
+                    throw new StartPrompt.MissingInputException(current.stateId(), noInputNeed(current), null);
                 }
                 return current;
             }
             current = send(answer, current);
         }
         return current;
+    }
+
+    /**
+     * @param current the state the run stopped at
+     * @return the option that answers the state's choice: the consent of a consent state, the
+     *         confirmation of a confirm state, or the primary link's own option
+     */
+    private String noInputNeed(StateDialogue.Frame current) {
+        var kind = current.facts().get(KIND);
+        if (kind instanceof String consentKind) {
+            return "--consent " + consentKind;
+        }
+        var primary = current.primary();
+        if (primary != null) {
+            if (flags.confirm() || YES.equals(primary.id()) || current.stateId().contains(CONFIRM_MARKER)
+                                || current.stateId().endsWith(RECONFIGURE_SUFFIX)) {
+                return "--yes";
+            }
+            return "--" + primary.id();
+        }
+        return "a choice";
     }
 
     private boolean returnedToSettings(StateDialogue.Frame frame) {

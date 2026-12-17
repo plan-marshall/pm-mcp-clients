@@ -18,10 +18,13 @@ import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.config.AspectOwnedKeys;
+import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.dialogue.AspectRunSource;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.StateDialogue;
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * One aspect of the machine's onboarding as a later run: the verb {@code config <aspect>} walks the
@@ -37,6 +40,7 @@ final class ConfigAspectRun {
 
     private static final String VALUE_FLAG = "--";
     private static final String ASPECT = "aspect";
+    private static final String STATE = "state";
     private static final String CONSENT = "consent";
     private static final String CONSENT_MARKER = "consent:";
     /** The store step names its fact {@code current}; the operator types {@code --store}. */
@@ -221,9 +225,13 @@ final class ConfigAspectRun {
             dialogue.run();
         } catch (StartPrompt.InterruptException _) {
             return outcome(source, StartPrompt.EXIT_INTERRUPTED);
-        } catch (StartPrompt.MissingInputException _) {
+        } catch (StartPrompt.MissingInputException missing) {
             reportUnused(source);
             out.println(MessageCatalogue.format(locale, "operator.config.aspect_stopped", Map.of()));
+            out.println(MessageCatalogue.format(locale, "operator.config.aspect_stopped_state",
+                                Map.of(STATE, missing.state())));
+            out.println(MessageCatalogue.format(locale, "operator.config.needs_choice",
+                                Map.of("option", missing.need())));
             out.flush();
             return outcome(source, EXIT_MISSING_INPUT);
         } catch (StartPrompt.StartLeftException _) {
@@ -240,9 +248,56 @@ final class ConfigAspectRun {
             return outcome(source, PmOperator.EXIT_FAILURE);
         }
         reportUnused(source);
+        reportChanges(source, aspect);
         out.println(MessageCatalogue.format(locale, "operator.config.aspect_done", Map.of(ASPECT, aspect)));
         out.flush();
         return outcome(source, 0);
+    }
+
+    /**
+     * Prints what the run changed: the facts of the last aspect state, labelled where the catalogue
+     * names the field, and the aspect's effective values with their source.
+     *
+     * @param source the run's source
+     * @param aspect the aspect's verb name
+     */
+    private void reportChanges(AspectRunSource source, String aspect) {
+        for (var entry : source.lastFacts().entrySet()) {
+            var labelKey = "onboard.field." + entry.getKey();
+            if (entry.getValue() instanceof String text && !text.isBlank()
+                                && MessageCatalogue.hasKey(locale, labelKey)) {
+                out.println("  " + Glyphs.CHECK + " "
+                                    + MessageCatalogue.format(locale, labelKey, Map.of()) + "   " + text);
+            }
+        }
+        try {
+            var response = context.runtime(true).send(HttpRequest.get(ConfigCommand.CONFIG_PATH));
+            if (response.status() == 200) {
+                for (var value : ConfigCommand.parseValues(response.bodyText())) {
+                    if (!AspectOwnedKeys.owningAspect(value.key()).map(aspect::equals).orElse(false)) {
+                        continue;
+                    }
+                    var line = MessageCatalogue.format(locale, "operator.config.aspect_value", Map.of(
+                                        "key", value.key(),
+                                        "value", ConfigCommand.renderedValue(locale, value),
+                                        "origin", ConfigCommand.levelText(locale, value.origin())));
+                    var field = fieldOf(value.key());
+                    if (field != null && answers.facts().containsKey(field)) {
+                        line += "   " + MessageCatalogue.format(locale, "operator.config.aspect_value_changed",
+                                            Map.of("argument", VALUE_FLAG + field + " " + answers.facts().get(field)));
+                    }
+                    out.println(line);
+                }
+            }
+        } catch (IOException _) {
+            // The values line is informational; a runtime that cannot read them changes no result.
+        }
+        out.flush();
+    }
+
+    private static @Nullable String fieldOf(String key) {
+        var dot = key.lastIndexOf('.');
+        return dot < 0 || dot == key.length() - 1 ? null : key.substring(dot + 1);
     }
 
     private static Outcome outcome(AspectRunSource source, int exitCode) {
