@@ -1044,7 +1044,11 @@
 {/snippet}
 
 {#snippet listPane()}
-    <section class="projects-list" aria-labelledby="projects-list-title">
+    <section
+      class="projects-list"
+      class:projects-list--bounded={requestedProjectId !== null}
+      aria-labelledby="projects-list-title"
+    >
       <header class="explorer-header">
         <div class="explorer-header__title-row">
           <h1 class="explorer-title" id="projects-list-title">{$t('project.explorer.title')}</h1>
@@ -1757,6 +1761,11 @@
     min-inline-size: 220px;
     container-type: inline-size;
     container-name: projects-list;
+  }
+
+  /* Beside an open project page the list column keeps the shared inline-size bound (navigation.adoc). */
+  .projects-list--bounded {
+    max-inline-size: 320px;
   }
 
   /* At the narrow list-column bound (320 px) the explorer's rows keep the one-line anatomy. */

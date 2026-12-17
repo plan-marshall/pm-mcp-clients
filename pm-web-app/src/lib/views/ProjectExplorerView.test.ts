@@ -1169,8 +1169,22 @@ describe('the one project page', () => {
     const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectExplorerView.svelte'));
     const list = ruleOf(sheet, '.projects-list');
     expect(list).toMatch(/min-inline-size:\s*220px;/);
+    expect(ruleOf(sheet, '.projects-list--bounded')).toMatch(/max-inline-size:\s*320px;/);
     const narrow = blockOf(sheet, '@container projects-list (max-width: 320px)');
     expect(ruleOf(narrow, '.projects-list :global(.row-link)')).toMatch(/flex-wrap:\s*nowrap;/);
     expect(ruleOf(narrow, '.projects-list :global(.row-link__detail)')).toMatch(/display:\s*none;/);
+  });
+
+  it('bounds the list column at the maximum while a project page is open', async () => {
+    runtimeStore.set(
+      state({ currentRoute: 'project', selectedProjectId: 'pm-mcp-clients' }),
+    );
+    window.history.replaceState(null, '', '/projects/pm-mcp-clients');
+
+    render(ProjectExplorerView);
+    await screen.findByTestId('project-page');
+
+    const list = screen.getByTestId('triage-list').querySelector('.projects-list');
+    expect(list).toHaveClass('projects-list--bounded');
   });
 });
