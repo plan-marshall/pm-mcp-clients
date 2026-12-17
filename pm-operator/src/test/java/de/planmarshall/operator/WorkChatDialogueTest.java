@@ -24,7 +24,6 @@ import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -2926,8 +2925,7 @@ class WorkChatDialogueTest {
                 env.put("LANG", "en_US.UTF-8");
                 var chatContext = new OperatorContext(env, fixture.base().getParent(), true,
                                     ClientEnvironment.capture(env),
-                                    new OperatorContext.Seams(provider, null, Clock.systemUTC(),
-                                                        Duration.ofSeconds(5)));
+                                    new OperatorContext.Seams(provider, null, Clock.systemUTC()));
                 var prompt = new StartPrompt(chatContext, new PrintWriter(new StringWriter()), "en_US.UTF-8", false);
                 var first = new AtomicReference<LineReader>();
                 var second = new AtomicReference<LineReader>();

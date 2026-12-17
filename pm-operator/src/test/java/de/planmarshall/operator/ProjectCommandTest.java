@@ -25,7 +25,6 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -37,7 +36,6 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.api.testsupport.RuntimeFixture;
-import de.planmarshall.operator.dialogue.StateDialogue;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,9 +46,6 @@ import org.junit.jupiter.api.io.TempDir;
 @EnableGeneratorController
 @DisplayName("ProjectCommand and ProjectsCommand")
 class ProjectCommandTest {
-
-    /** The short working timeout the tests that wait it out pass instead of the production 60 s. */
-    private static final Duration WORKING_TIMEOUT = Duration.ofMillis(300);
 
     @TempDir
     Path tempDir;
@@ -89,16 +84,12 @@ class ProjectCommandTest {
     }
 
     private int executeWithInput(String input, String... args) throws IOException {
-        return executeWithInput(input, StateDialogue.WORKING_TIMEOUT, args);
-    }
-
-    private int executeWithInput(String input, Duration workingTimeout, String... args) throws IOException {
         var inStream = new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8));
         var outStream = new ByteArrayOutputStream();
         var terminal = new DumbTerminal(inStream, outStream);
         var context = new OperatorContext(fixture.environment(), tempDir, true,
                             ClientEnvironment.capture(fixture.environment()),
-                            new OperatorContext.Seams(() -> terminal, null, null, workingTimeout));
+                            new OperatorContext.Seams(() -> terminal, null, null));
         var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
         out.write(outStream.toString(StandardCharsets.UTF_8));
         return code;
@@ -138,39 +129,33 @@ class ProjectCommandTest {
     }
 
     @Test
-    @DisplayName("a project setup that ends without its final state leaves with 3, not 0")
-    void projectSetupWithoutItsFinalStateNeedsInput() throws Exception {
+    @DisplayName("a working state waits without a time limit until the runtime moves it to its final state")
+    void projectSetupWaitsOnAWorkingStateWithoutGivingUp() throws Exception {
+        var reads = new AtomicInteger();
         fixture.start((request, response) -> {
             if ("/api/v1/projects/cui-parent/setup".equals(request.target())) {
-                // A state with no link and no final state: the run ends where it stood.
-                response.json(200, """
-                                    {"project_id":"cui-parent","state":"project.identity","step":2,
-                                     "total_steps":10,"id":"cui-parent","name":"cui-parent","pilot":false,
-                                     "links":{}}
-                                    """);
+                if (reads.getAndIncrement() == 0) {
+                    response.json(200, """
+                                        {"project_id":"cui-parent","state":"project.detect","step":2,
+                                         "total_steps":10,"summary":"Detecting build setup","links":{}}
+                                        """);
+                } else {
+                    response.json(200, """
+                                        {"project_id":"cui-parent","state":"project.completed","step":10,
+                                         "total_steps":10,"summary":"cui-parent is ready","links":{}}
+                                        """);
+                }
             } else {
                 response.send(404, null, "");
             }
         });
 
-        var started = System.nanoTime();
-        var code = executeWithInput("", WORKING_TIMEOUT, "project", "setup", "cui-parent");
-        var elapsed = Duration.ofNanos(System.nanoTime() - started);
+        var code = executeWithInput("", "project", "setup", "cui-parent");
 
         assertAll(
-                            () -> assertEquals(ProjectCommand.EXIT_NEEDS_INPUT, code, out.toString()),
-                            () -> assertTrue(elapsed.compareTo(WORKING_TIMEOUT) >= 0,
-                                                "the run gave up before its working timeout: " + elapsed),
-                            () -> assertTrue(elapsed.compareTo(Duration.ofSeconds(10)) < 0,
-                                                "the run waited past its working timeout: " + elapsed));
-    }
-
-    @Test
-    @DisplayName("the operator context hands the project setup the 60 s working timeout by default")
-    void projectSetupWorkingTimeoutDefault() {
-        var context = new OperatorContext(fixture.environment(), tempDir, true);
-
-        assertEquals(Duration.ofSeconds(60), context.projectSetupWorkingTimeout());
+                            () -> assertEquals(0, code, out.toString()),
+                            () -> assertTrue(out.toString().contains("cui-parent is ready"), out.toString()),
+                            () -> assertTrue(reads.get() >= 2, "the working state was read again"));
     }
 
     @Test

@@ -39,24 +39,27 @@ class OnboardingDialogueIT {
 
     private static final String PROMPT = "Set up this machine for plan-marshall";
 
-    private static final List<String> GUIDED_PATH = List.of(
-                        "Choose your languages",
-                        "Look for harnesses on this machine?",
-                        "Choose the harnesses to enrol",
-                        "Check whether the 2 chosen harnesses are logged in?",
-                        "Enrol 2 harnesses",
-                        "Ask the harnesses for their models, and a model for advice?",
-                        "Choose the models plans may use",
-                        "Give every role a harness and a model",
-                        "Where should this machine keep its tokens?",
-                        "Check the macOS Keychain with a test entry?",
-                        "Look for CLI tools and stored tokens?",
-                        "Choose what this machine works with",
-                        "SonarCloud needs a token",
-                        "Check the providers with their tokens?",
-                        "How should plans run on this machine?",
-                        "Review the setup of this machine",
-                        "This machine is ready");
+    private record GuidedStep(String title, String input) {
+    }
+
+    private static final List<GuidedStep> GUIDED_PATH = List.of(
+                        new GuidedStep("Choose your languages", "\n"),
+                        new GuidedStep("Look for harnesses on this machine?", "\n2\n1\n"),
+                        new GuidedStep("Choose the harnesses to enrol", "y\n"),
+                        new GuidedStep("Check whether the 2 chosen harnesses are logged in?", "\n"),
+                        new GuidedStep("Enrol 2 harnesses", "y\n"),
+                        new GuidedStep("Ask the harnesses for their models, and a model for advice?", "\n"),
+                        new GuidedStep("Choose the models plans may use", "y\n"),
+                        new GuidedStep("Give every role a harness and a model", "\n1 2\n"),
+                        new GuidedStep("Where should this machine keep its tokens?", "\n"),
+                        new GuidedStep("Check the macOS Keychain with a test entry?", "\n"),
+                        new GuidedStep("Look for CLI tools and stored tokens?", "y\n"),
+                        new GuidedStep("Choose what this machine works with", "y\n"),
+                        new GuidedStep("SonarCloud needs a token", "\n"),
+                        new GuidedStep("Check the providers with their tokens?", "\ntoken\n"),
+                        new GuidedStep("How should plans run on this machine?", "y\n"),
+                        new GuidedStep("Review the setup of this machine", "\n"),
+                        new GuidedStep("This machine is ready", "\n"));
 
     /**
      * Opens the bare {@code pm-operator} and answers the entry's choice with {@code h}, so the
@@ -117,13 +120,13 @@ class OnboardingDialogueIT {
              var session = harness.open()) {
             enterHere(session);
 
-            for (var title : GUIDED_PATH) {
-                DialogueHarness.type(session, "\n");
-                assertTrue(session.awaitText(title, DialogueHarness.TIMEOUT),
-                                    title + " never reached:\n" + session.rawOutput());
+            for (var step : GUIDED_PATH) {
+                DialogueHarness.type(session, step.input());
+                assertTrue(session.awaitText(step.title(), DialogueHarness.TIMEOUT),
+                                    step.title() + " never reached:\n" + session.rawOutput());
             }
 
-            DialogueHarness.type(session, "exit\n");
+            DialogueHarness.type(session, "n\nexit\n");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
             harness.assertAct("POST", "/api/v1/onboarding/step");
         }

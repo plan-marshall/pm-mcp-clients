@@ -38,15 +38,16 @@ class SecretReaderTest {
     }
 
     @Test
-    @DisplayName("reads the secret without echoing it and masks every character")
-    void readsAndMasks() throws Exception {
+    @DisplayName("reads the secret without echoing it and without showing a mask or its length")
+    void readsWithoutEchoOrMask() throws Exception {
         try (var terminal = terminal("s3cret\n")) {
             var secret = SecretReader.read(terminal, new PrintWriter(rendered, true), "en");
             try {
                 assertArrayEquals("s3cret".toCharArray(), secret);
                 var text = rendered.toString(StandardCharsets.UTF_8);
-                assertTrue(text.contains("******"), text);
+                assertTrue(text.contains("not shown while you type"), text);
                 assertFalse(text.contains("s3cret"), text);
+                assertFalse(text.contains("*"), "the secret length must not be shown: " + text);
             } finally {
                 SecretReader.dispose(secret);
             }
@@ -54,7 +55,7 @@ class SecretReaderTest {
     }
 
     @Test
-    @DisplayName("a backspace removes the last character of the buffer and of the mask")
+    @DisplayName("a backspace removes the last character of the buffer without echoing anything")
     void backspace() throws Exception {
         try (var terminal = terminal("ab\u007Fc\n")) {
             var secret = SecretReader.read(terminal, new PrintWriter(rendered, true), "en");

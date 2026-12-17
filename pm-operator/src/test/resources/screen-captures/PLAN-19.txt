@@ -1,0 +1,60 @@
+# Screen captures for PLAN-19: The state dialogue takes values: onboarding, project setup, the aspects
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys
+#
+# Each capture opens the bare pm-operator, answers the entry prompt with `h`, and takes the state the
+# scenario is placed at. The value, toggle and secret states type one Enter so the field prompt is on
+# screen. Sizes: 80x24, 120x40, 200x50 in en and de; degradation at 80x24 with NO_COLOR, LANG=C (ASCII)
+# and TERM=dumb.
+
+PLAN-19-mode-80x24-en | onboarding | - |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
+PLAN-19-mode-120x40-en | onboarding | - |  | q\nexit\n | 120x40 | en_US.UTF-8 | - | h\n
+PLAN-19-mode-200x50-en | onboarding | - |  | q\nexit\n | 200x50 | en_US.UTF-8 | - | h\n
+PLAN-19-mode-80x24-de | onboarding | - |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n
+PLAN-19-mode-120x40-de | onboarding | - |  | v\nexit\n | 120x40 | de_DE.UTF-8 | - | h\n
+PLAN-19-mode-200x50-de | onboarding | - |  | v\nexit\n | 200x50 | de_DE.UTF-8 | - | h\n
+
+PLAN-19-consent-80x24-en | onboarding | harness.consent |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
+PLAN-19-consent-120x40-en | onboarding | harness.consent |  | q\nexit\n | 120x40 | en_US.UTF-8 | - | h\n
+PLAN-19-consent-200x50-en | onboarding | harness.consent |  | q\nexit\n | 200x50 | en_US.UTF-8 | - | h\n
+PLAN-19-consent-80x24-de | onboarding | harness.consent |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n
+PLAN-19-consent-120x40-de | onboarding | harness.consent |  | v\nexit\n | 120x40 | de_DE.UTF-8 | - | h\n
+PLAN-19-consent-200x50-de | onboarding | harness.consent |  | v\nexit\n | 200x50 | de_DE.UTF-8 | - | h\n
+
+PLAN-19-value-80x24-en | onboarding | language.choose |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n\n
+PLAN-19-value-120x40-en | onboarding | language.choose |  | q\nexit\n | 120x40 | en_US.UTF-8 | - | h\n\n
+PLAN-19-value-200x50-en | onboarding | language.choose |  | q\nexit\n | 200x50 | en_US.UTF-8 | - | h\n\n
+PLAN-19-value-80x24-de | onboarding | language.choose |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n\n
+PLAN-19-value-120x40-de | onboarding | language.choose |  | v\nexit\n | 120x40 | de_DE.UTF-8 | - | h\n\n
+PLAN-19-value-200x50-de | onboarding | language.choose |  | v\nexit\n | 200x50 | de_DE.UTF-8 | - | h\n\n
+
+PLAN-19-toggle-80x24-en | onboarding | catalogue.select |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n\n
+PLAN-19-toggle-120x40-en | onboarding | catalogue.select |  | q\nexit\n | 120x40 | en_US.UTF-8 | - | h\n\n
+PLAN-19-toggle-200x50-en | onboarding | catalogue.select |  | q\nexit\n | 200x50 | en_US.UTF-8 | - | h\n\n
+PLAN-19-toggle-80x24-de | onboarding | catalogue.select |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n\n
+PLAN-19-toggle-120x40-de | onboarding | catalogue.select |  | v\nexit\n | 120x40 | de_DE.UTF-8 | - | h\n\n
+PLAN-19-toggle-200x50-de | onboarding | catalogue.select |  | v\nexit\n | 200x50 | de_DE.UTF-8 | - | h\n\n
+
+PLAN-19-secret-80x24-en | onboarding | providers.credentials |  | \cexit\n | 80x24 | en_US.UTF-8 | - | h\n\n
+PLAN-19-secret-120x40-en | onboarding | providers.credentials |  | \cexit\n | 120x40 | en_US.UTF-8 | - | h\n\n
+PLAN-19-secret-200x50-en | onboarding | providers.credentials |  | \cexit\n | 200x50 | en_US.UTF-8 | - | h\n\n
+PLAN-19-secret-80x24-de | onboarding | providers.credentials |  | \cexit\n | 80x24 | de_DE.UTF-8 | - | h\n\n
+PLAN-19-secret-120x40-de | onboarding | providers.credentials |  | \cexit\n | 120x40 | de_DE.UTF-8 | - | h\n\n
+PLAN-19-secret-200x50-de | onboarding | providers.credentials |  | \cexit\n | 200x50 | de_DE.UTF-8 | - | h\n\n
+
+PLAN-19-speech-80x24-en | onboarding | roles.speech-consent |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
+PLAN-19-speech-120x40-en | onboarding | roles.speech-consent |  | q\nexit\n | 120x40 | en_US.UTF-8 | - | h\n
+PLAN-19-speech-200x50-en | onboarding | roles.speech-consent |  | q\nexit\n | 200x50 | en_US.UTF-8 | - | h\n
+PLAN-19-speech-80x24-de | onboarding | roles.speech-consent |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n
+PLAN-19-speech-120x40-de | onboarding | roles.speech-consent |  | v\nexit\n | 120x40 | de_DE.UTF-8 | - | h\n
+PLAN-19-speech-200x50-de | onboarding | roles.speech-consent |  | v\nexit\n | 200x50 | de_DE.UTF-8 | - | h\n
+
+PLAN-19-propose-80x24-en | onboarding | roles.propose |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
+PLAN-19-propose-120x40-en | onboarding | roles.propose |  | q\nexit\n | 120x40 | en_US.UTF-8 | - | h\n
+PLAN-19-propose-200x50-en | onboarding | roles.propose |  | q\nexit\n | 200x50 | en_US.UTF-8 | - | h\n
+PLAN-19-propose-80x24-de | onboarding | roles.propose |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n
+PLAN-19-propose-120x40-de | onboarding | roles.propose |  | v\nexit\n | 120x40 | de_DE.UTF-8 | - | h\n
+PLAN-19-propose-200x50-de | onboarding | roles.propose |  | v\nexit\n | 200x50 | de_DE.UTF-8 | - | h\n
+
+PLAN-19-consent-80x24-nocolor-en | onboarding | harness.consent |  | q\nexit\n | 80x24 | en_US.UTF-8 | NO_COLOR=1 | h\n
+PLAN-19-consent-80x24-dumb-en | onboarding | harness.consent |  | q\nexit\n | 80x24 | en_US.UTF-8 | TERM=dumb | h\n
+PLAN-19-consent-80x24-ascii-en | onboarding | harness.consent |  | q\nexit\n | 80x24 | C | - | h\n

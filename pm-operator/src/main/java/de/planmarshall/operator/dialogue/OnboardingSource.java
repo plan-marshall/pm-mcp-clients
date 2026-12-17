@@ -10,6 +10,7 @@
 package de.planmarshall.operator.dialogue;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -23,8 +24,8 @@ import de.planmarshall.operator.OperatorGate;
 /**
  * The machine onboarding as a {@link StateDialogue.Source}: the runtime's onboarding state machine
  * ({@code CLI-UC-S-06}, {@code CLI-UC-P-01}). A chosen link is sent as {@code POST
- * /api/v1/onboarding/step} with the link's id, which is how both clients drive the machine
- * onboarding.
+ * /api/v1/onboarding/step} with the link's id and the values of its typed fields, which is how both
+ * clients drive the machine onboarding.
  */
 @SuppressWarnings("java:S1075")
 public final class OnboardingSource implements StateDialogue.Source {
@@ -91,9 +92,17 @@ public final class OnboardingSource implements StateDialogue.Source {
 
     @Override
     public StateDialogue.Frame choose(String linkId) throws IOException {
+        return choose(linkId, Map.of());
+    }
+
+    @Override
+    public StateDialogue.Frame choose(String linkId, Map<String, Object> values) throws IOException {
         gate.verifyAct();
+        var body = new LinkedHashMap<String, Object>();
+        body.put("link", linkId);
+        body.putAll(values);
         var response = runtime.send(HttpRequest.json("POST", STEP_PATH,
-                            JsonTree.write(Map.of("link", linkId))));
+                            JsonTree.write(body)));
         if (response.status() != 200) {
             throw new IOException("the onboarding step answered HTTP " + response.status());
         }

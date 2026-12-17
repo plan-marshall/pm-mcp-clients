@@ -9,6 +9,7 @@
  */
 package de.planmarshall.mock;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -64,6 +65,45 @@ import de.planmarshall.mock.scenario.StateDefinition;
 class OnboardingScenarioTest {
 
     private static final String STATE_VERIFY_PROVIDERS = "settings.verify-providers";
+
+    @Test
+    @DisplayName("carries the value, toggle and secret link params and the speech and steward states")
+    void shouldCarryTheNewOnboardingStatesAndParams() {
+        var scenario = ScenarioLoader.load(StandardScenarios.ONBOARDING);
+        assertAll(
+                () -> assertNotNull(scenario.states().get("roles.propose")),
+                () -> assertNotNull(scenario.states().get("roles.speech-consent")));
+        assertTrue(paramTypes(scenario, "language.choose", "set").containsKey("language_interface"),
+                "the language state carries the value field");
+        assertTrue(paramTypes(scenario, "catalogue.select", "set").containsKey("models"),
+                "the catalogue state carries the toggle");
+        assertTrue(paramTypes(scenario, "providers.credentials", "set").containsKey("token"),
+                "the credential state carries the secret field");
+        assertTrue(paramTypes(scenario, "roles.propose", "accept").containsKey("reject"),
+                "the steward proposal sends the rejected departures");
+        var propose = JsonTree.asObject(scenario.states().get("roles.propose").representation());
+        var departures = JsonTree.asArray(JsonTree.asObject(propose.get("facts")).get("departures"));
+        var roles = departures.stream()
+                .map(JsonTree::asObject)
+                .map(departure -> JsonTree.string(departure, "role"))
+                .collect(Collectors.joining("|"));
+        assertEquals("list<enum[" + roles + "]>",
+                paramTypes(scenario, "roles.propose", "accept").get("reject"),
+                "the reject enum enumerates the departure roles");
+    }
+
+    private static Map<String, Object> paramTypes(Scenario scenario, String state, String link) {
+        var representation = JsonTree.asObject(scenario.states().get(state).representation());
+        var links = JsonTree.asArray(representation.get("links"));
+        for (var element : links) {
+            var map = JsonTree.asObject(element);
+            if (link.equals(JsonTree.string(map, "id"))) {
+                var params = JsonTree.asObject(map.get("params"));
+                return params != null ? params : Map.of();
+            }
+        }
+        return Map.of();
+    }
 
     @Test
     @DisplayName("loads the onboarding scenario and registers it among the standard scenarios")
@@ -883,7 +923,8 @@ class OnboardingScenarioTest {
                 runtime.goToState("roles.consent");
                 assertEquals("roles.review", step(client, auth, "no").get("state"));
                 runtime.goToState("roles.consent");
-                assertEquals("roles.validate", step(client, auth, "yes").get("state"));
+                assertEquals("roles.propose", step(client, auth, "yes").get("state"));
+                assertEquals("roles.validate", step(client, auth, "accept").get("state"));
 
                 runtime.goToState("providers.verify-consent");
                 assertEquals("providers.verify-consent", step(client, auth, "no").get("state"));
@@ -891,6 +932,36 @@ class OnboardingScenarioTest {
 
                 runtime.goToState("defaults.review");
                 assertEquals("defaults.validate", step(client, auth, "accept").get("state"));
+            }
+        }
+
+        @Test
+        @DisplayName("carries the path from roles.review to roles.propose and roles.speech-consent")
+        void shouldReachTheSpeechAndStewardStates() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+                runtime.goToState("roles.review");
+                assertEquals("roles.consent", step(client, auth, "ask_steward").get("state"));
+                assertEquals("roles.propose", step(client, auth, "yes").get("state"));
+                runtime.goToState("roles.review");
+                assertEquals("roles.speech-consent", step(client, auth, "dictation").get("state"));
+                assertEquals("roles.review", step(client, auth, "yes_remember").get("state"));
+            }
+        }
+
+        @Test
+        @DisplayName("records the language values of the first run's link params")
+        void shouldRecordTheFirstRunLanguageParams() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+                runtime.goToState("language.choose");
+                assertEquals(200, stepStatus(client, auth.get("Authorization"),
+                        "{\"link\":\"set\",\"language_interface\":\"en\",\"language_model\":\"en\"}"));
+                var set = client.send(HttpRequest.get("/api/v1/onboarding/state")
+                        .withHeader("Authorization", auth.get("Authorization")));
+                assertEquals(200, set.status());
             }
         }
 

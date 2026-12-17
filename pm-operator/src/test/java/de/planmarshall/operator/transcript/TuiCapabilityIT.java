@@ -841,7 +841,7 @@ class TuiCapabilityIT {
         }
         runtime.goToState("projects.being-added");
         try (var session = start(List.of("project", "setup", "cui-parent"), langC, 120, 30)) {
-            assertTrue(session.awaitText("1) Record this choice <-", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("Record this choice? [Enter]", TIMEOUT), session.rawOutput());
             assertTrue(session.awaitText("  >", TIMEOUT), session.rawOutput());
             assertNoHighByte("StateDialogue", session.screenText());
             session.send("q\n");
