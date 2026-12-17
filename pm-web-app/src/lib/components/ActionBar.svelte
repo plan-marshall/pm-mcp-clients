@@ -27,6 +27,7 @@
   import IconButton from './IconButton.svelte';
   import ActMenu from './ActMenu.svelte';
   import { t } from '../i18n';
+  import { phoneLayout } from '../utils/narrowLayout';
 
   /** The acts, most important first. */
   export let acts: ActionBarAct[] = [];
@@ -60,6 +61,11 @@
   // A state can name no primary act (a running plan's acts are pause, chat, settings and cancel):
   // the compact head then carries the first act the bar would draw as its main act.
   $: compactAct = primary ?? secondary[0] ?? null;
+  // At phone width the bar keeps one primary act — the first act when the state names no primary —
+  // and folds every other act into the overflow menu, so the two stand on one row.
+  $: shownPrimary = $phoneLayout ? (primary ?? secondary[0] ?? null) : primary;
+  $: shownSecondary = $phoneLayout ? [] : secondary;
+  $: shownOverflow = $phoneLayout ? rest.filter((act) => act !== shownPrimary) : overflow;
 
   async function handleTriggerClick(event: CustomEvent | MouseEvent): Promise<void> {
     overflowButton = (event.currentTarget as HTMLElement) ?? null;
@@ -97,23 +103,23 @@
         </Button>
       {/if}
     {:else}
-      {#if primary}
+      {#if shownPrimary}
         <Button
           variant="primary"
-          disabled={busy || primary.disabled}
-          disabledReason={primary.disabledReason}
-          title={primary.advisory}
-          data-testid={`action-${primary.id}`}
-          on:click={(event) => chooseAct(primary.id, event.currentTarget as HTMLElement)}
+          disabled={busy || shownPrimary.disabled}
+          disabledReason={shownPrimary.disabledReason}
+          title={shownPrimary.advisory}
+          data-testid={`action-${shownPrimary.id}`}
+          on:click={(event) => chooseAct(shownPrimary.id, event.currentTarget as HTMLElement)}
         >
-          {primary.label}{#if primary.count}<CountBadge
-              count={primary.count}
-              label={primary.countLabel}
+          {shownPrimary.label}{#if shownPrimary.count}<CountBadge
+              count={shownPrimary.count}
+              label={shownPrimary.countLabel}
             />{/if}
         </Button>
       {/if}
 
-      {#each secondary as act (act.id)}
+      {#each shownSecondary as act (act.id)}
         <Button
           variant="secondary"
           disabled={busy || act.disabled}
@@ -129,7 +135,7 @@
         </Button>
       {/each}
 
-      {#if overflow.length > 0}
+      {#if shownOverflow.length > 0}
         <div class="action-bar__overflow">
           <IconButton
             icon="act.more"
@@ -144,7 +150,7 @@
           <ActMenu
             bind:this={actMenu}
             bind:open
-            items={overflow}
+            items={shownOverflow}
             label={$t('web.common.more')}
             {busy}
             confirmDestructive={false}
@@ -173,15 +179,16 @@
     display: inline-flex;
   }
 
-  /* A phone stacks the bar, so no act is squeezed out of reach. */
+  /* A phone keeps the primary act and the overflow menu on one row. */
   @media (max-width: 767px) {
     .action-bar {
-      flex-direction: column;
-      align-items: stretch;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: center;
     }
 
     .action-bar__overflow {
-      align-self: flex-end;
+      margin-inline-start: auto;
     }
   }
 </style>

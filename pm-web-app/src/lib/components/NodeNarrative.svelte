@@ -171,31 +171,39 @@
               >{stripControlSequences(task.task_id)}</span
             >
             <span class="child-task__role">{stripControlSequences(task.role)}</span>
-            <span class="child-task__model">
-              {stripControlSequences(task.harness)}
-              {stripControlSequences(task.model)}
-            </span>
-            <span class="child-task__attempt">
-              {$t('plan.node.attempt', { attempt: task.attempt })}
-            </span>
-            <span class="child-task__status badge badge--state badge--state-{task.status}"
-              >{displayState('task', task.status, $t)}</span
-            >
-            {#if task.duration_seconds > 0}
-              <span class="child-task__duration mono">
-                {formatDuration(task.duration_seconds * 1000, $currentLocale)}
+            <span class="child-task__facts">
+              <span class="child-task__fact child-task__model">
+                {stripControlSequences(task.harness)}
+                {stripControlSequences(task.model)}
               </span>
-            {/if}
-            {#if task.tokens_so_far > 0}
-              <span class="child-task__tokens mono" title={$t('plan.view.tokens')}>
-                {formatTokens(task.tokens_so_far, false, $currentLocale)}
+              <span class="child-task__fact child-task__attempt">
+                {$t('plan.node.attempt', { attempt: task.attempt })}
               </span>
-            {/if}
-            <span
-              class="child-task__activity"
-              data-testid="node-child-task-activity-{task.task_id}"
-            >
-              {task.activity_link ? $t('plan.node.has_activity') : $t('plan.node.no_activity_link')}
+              <span
+                class="child-task__fact child-task__status badge badge--state badge--state-{task.status}"
+                >{displayState('task', task.status, $t)}</span
+              >
+              {#if task.duration_seconds > 0}
+                <span class="child-task__fact child-task__duration mono">
+                  {formatDuration(task.duration_seconds * 1000, $currentLocale)}
+                </span>
+              {/if}
+              {#if task.tokens_so_far > 0}
+                <span
+                  class="child-task__fact child-task__tokens mono"
+                  title={$t('plan.view.tokens')}
+                >
+                  {formatTokens(task.tokens_so_far, false, $currentLocale)}
+                </span>
+              {/if}
+              <span
+                class="child-task__fact child-task__activity"
+                data-testid="node-child-task-activity-{task.task_id}"
+              >
+                {task.activity_link
+                  ? $t('plan.node.has_activity')
+                  : $t('plan.node.no_activity_link')}
+              </span>
             </span>
           </a>
         {/each}
@@ -338,6 +346,7 @@
   .child-task,
   .child-node {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     width: 100%;
@@ -378,6 +387,21 @@
     white-space: nowrap;
   }
 
+  /* The facts take the remaining slot and wrap as a group to a second line in a narrow container. */
+  .child-task__facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    flex: 1 1 14rem;
+    min-inline-size: 0;
+  }
+
+  /* A fact is one token, so a figure never separates from its unit. */
+  .child-task__fact {
+    white-space: nowrap;
+  }
+
   .child-task__model,
   .child-task__attempt,
   .child-task__duration,
@@ -393,9 +417,8 @@
   }
 
   .child-task__activity {
-    margin-left: auto;
+    margin-inline-start: auto;
     color: var(--color-text-muted);
-    white-space: nowrap;
   }
 
   .child-node__title {

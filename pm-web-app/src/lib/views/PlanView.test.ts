@@ -266,6 +266,8 @@ describe('PlanView component', () => {
   });
 
   it('keeps the plan chips on one line and the action bar to its primary and overflow at the phone width', async () => {
+    vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue({ state: 'running' } as never);
+    vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValue([]);
     const original = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
       matches: query === '(max-width: 767px)',
@@ -283,8 +285,8 @@ describe('PlanView component', () => {
       expect(ruleOf(stylesheet, '.plan-id-chip')).toMatch(/white-space:\s*nowrap;/);
       expect(ruleOf(stylesheet, '.plan-pr-chip')).toMatch(/white-space:\s*nowrap;/);
 
-      const bar = screen.getByTestId('action-bar');
-      expect(within(bar).getByTestId('action-pause')).toBeInTheDocument();
+      const bar = await screen.findByTestId('action-bar');
+      expect(await within(bar).findByTestId('action-pause')).toBeInTheDocument();
       expect(within(bar).queryByTestId('action-chat')).toBeNull();
       expect(within(bar).getByTestId('action-bar-overflow')).toBeInTheDocument();
       await fireEvent.click(within(bar).getByTestId('action-bar-overflow'));

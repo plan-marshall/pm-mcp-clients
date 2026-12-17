@@ -251,6 +251,8 @@
     ),
   );
   let showTokenBreakdown = $state(false);
+  /** Whether the phone head's folded tokens and change line are open. */
+  let headDetailsOpen = $state(false);
   let isLoadingBreakdown = $state(false);
   let reportPhaseBreakdown = $state<TokenBreakdownItem[] | null>(null);
   let reportRoleBreakdown = $state<TokenBreakdownItem[] | null>(null);
@@ -2254,11 +2256,13 @@
         <ObjectPage side={planChatSide} sideOpen={chatDocked} onHideSide={hidePlanChat}>
           <span slot="kind" data-testid="plan-kind"><KindMark kind="plan" /></span>
           <span slot="title" data-testid="plan-title">{stripControlSequences(plan.title)}</span>
-          <span slot="id" data-testid="plan-id-chip"><Chip value={plan.plan_id} /></span>
+          <span slot="id" class="plan-id-chip" data-testid="plan-id-chip"
+          ><Chip value={plan.plan_id} /></span
+        >
 
           <span slot="state" class="plan-state-line" data-testid="plan-state-line">
             {#if plan.pull_request_number}
-              <span data-testid="plan-pr-chip">
+              <span class="plan-pr-chip" data-testid="plan-pr-chip">
                 <PrChip
                   number={plan.pull_request_number}
                   href={plan.pull_request_url ?? undefined}
@@ -2398,115 +2402,133 @@
           </div>
 
           <div slot="tabs" class="plan-tabstrip">
-            <!-- Tokens So Far -->
-            <div class="plan-tokens mono" data-testid="plan-tokens">
-              <span class="tokens-label">{$t('plan.view.tokens')}</span>
-              <span class="tokens-value"
-                >{formatTokensLine(plan.tokens_so_far, $currentLocale)}</span
-              >
-              {#if !plan.tokens_so_far.none_yet}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-expanded={showTokenBreakdown}
-                  aria-controls="plan-token-breakdown"
-                  onclick={toggleTokenBreakdown}
-                  data-testid="tokens-toggle"
+            <div
+              class="plan-head-details"
+              class:plan-head-details--open={headDetailsOpen}
+              id="plan-head-details"
+            >
+              <!-- Tokens So Far -->
+              <div class="plan-tokens mono" data-testid="plan-tokens">
+                <span class="tokens-label">{$t('plan.view.tokens')}</span>
+                <span class="tokens-value"
+                  >{formatTokensLine(plan.tokens_so_far, $currentLocale)}</span
                 >
-                  {showTokenBreakdown
-                    ? $t('plan.view.tokens_detail_hide')
-                    : $t('plan.view.tokens_detail')}
-                </Button>
+                {#if !plan.tokens_so_far.none_yet}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-expanded={showTokenBreakdown}
+                    aria-controls="plan-token-breakdown"
+                    onclick={toggleTokenBreakdown}
+                    data-testid="tokens-toggle"
+                  >
+                    {showTokenBreakdown
+                      ? $t('plan.view.tokens_detail_hide')
+                      : $t('plan.view.tokens_detail')}
+                  </Button>
+                {/if}
+              </div>
+
+              {#if showTokenBreakdown}
+                <div class="token-breakdown" id="plan-token-breakdown" data-testid="token-breakdown">
+                  {#if isLoadingBreakdown}
+                    <div class="token-breakdown__empty">
+                      <Spinner size="1rem" label={$t('plan.view.tokens_detail')} />
+                    </div>
+                  {:else if tokenBreakdown.byPhase.length === 0 && tokenBreakdown.byRole.length === 0}
+                    <p class="token-breakdown__empty text-muted">
+                      {$t('plan.view.tokens_detail_waiting')}
+                    </p>
+                  {:else}
+                    {#if tokenBreakdown.byPhase.length > 0}
+                      <section class="token-breakdown__group" data-testid="token-breakdown-phase">
+                        <h3 class="token-breakdown__title">{$t('report.completion.by_phase')}</h3>
+                        <table class="token-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">{$t('report.completion.by_phase')}</th>
+                              <th scope="col">{$t('plan.tokens.col.input')}</th>
+                              <th scope="col">{$t('plan.tokens.col.cached')}</th>
+                              <th scope="col">{$t('plan.tokens.col.output')}</th>
+                              <th scope="col">{$t('plan.tokens.col.total')}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {#each tokenBreakdown.byPhase as item (item.name)}
+                              <tr data-testid="token-phase-{item.name}">
+                                <th scope="row" class="mono">{item.name}</th>
+                                <td class="mono">{formatBreakdownValue(item.input)}</td>
+                                <td class="mono">{formatComponent(cachedOf(item))}</td>
+                                <td class="mono">{formatBreakdownValue(item.output)}</td>
+                                <td class="mono">{formatBreakdownValue(item.total)}</td>
+                              </tr>
+                            {/each}
+                          </tbody>
+                        </table>
+                      </section>
+                    {/if}
+
+                    {#if tokenBreakdown.byRole.length > 0}
+                      <section class="token-breakdown__group" data-testid="token-breakdown-role">
+                        <h3 class="token-breakdown__title">{$t('report.completion.by_role')}</h3>
+                        <table class="token-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">{$t('report.completion.by_role')}</th>
+                              <th scope="col">{$t('plan.tokens.col.input')}</th>
+                              <th scope="col">{$t('plan.tokens.col.cached')}</th>
+                              <th scope="col">{$t('plan.tokens.col.output')}</th>
+                              <th scope="col">{$t('plan.tokens.col.total')}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {#each tokenBreakdown.byRole as item (item.name)}
+                              <tr data-testid="token-role-{item.name}">
+                                <th scope="row" class="mono">{item.name}</th>
+                                <td class="mono">{formatBreakdownValue(item.input)}</td>
+                                <td class="mono">{formatComponent(cachedOf(item))}</td>
+                                <td class="mono">{formatBreakdownValue(item.output)}</td>
+                                <td class="mono">{formatBreakdownValue(item.total)}</td>
+                              </tr>
+                            {/each}
+                          </tbody>
+                        </table>
+                      </section>
+                    {/if}
+                  {/if}
+                </div>
+              {/if}
+              <!-- The size line of the change: it opens the Changes tab, and is absent before the first capture -->
+              {#if changeSize}
+                <div class="plan-change-size" data-testid="plan-change-size-row">
+                  <span class="tokens-label">{$t('plan.change.so_far')}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    data-testid="plan-change-size"
+                    onclick={() => {
+                      if (activeTab !== 'changes') {
+                        selectObjectTab('changes');
+                      }
+                    }}
+                  >
+                    {changeText(changeSize)}
+                  </Button>
+                </div>
               {/if}
             </div>
 
-            {#if showTokenBreakdown}
-              <div class="token-breakdown" id="plan-token-breakdown" data-testid="token-breakdown">
-                {#if isLoadingBreakdown}
-                  <div class="token-breakdown__empty">
-                    <Spinner size="1rem" label={$t('plan.view.tokens_detail')} />
-                  </div>
-                {:else if tokenBreakdown.byPhase.length === 0 && tokenBreakdown.byRole.length === 0}
-                  <p class="token-breakdown__empty text-muted">
-                    {$t('plan.view.tokens_detail_waiting')}
-                  </p>
-                {:else}
-                  {#if tokenBreakdown.byPhase.length > 0}
-                    <section class="token-breakdown__group" data-testid="token-breakdown-phase">
-                      <h3 class="token-breakdown__title">{$t('report.completion.by_phase')}</h3>
-                      <table class="token-table">
-                        <thead>
-                          <tr>
-                            <th scope="col">{$t('report.completion.by_phase')}</th>
-                            <th scope="col">{$t('plan.tokens.col.input')}</th>
-                            <th scope="col">{$t('plan.tokens.col.cached')}</th>
-                            <th scope="col">{$t('plan.tokens.col.output')}</th>
-                            <th scope="col">{$t('plan.tokens.col.total')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {#each tokenBreakdown.byPhase as item (item.name)}
-                            <tr data-testid="token-phase-{item.name}">
-                              <th scope="row" class="mono">{item.name}</th>
-                              <td class="mono">{formatBreakdownValue(item.input)}</td>
-                              <td class="mono">{formatComponent(cachedOf(item))}</td>
-                              <td class="mono">{formatBreakdownValue(item.output)}</td>
-                              <td class="mono">{formatBreakdownValue(item.total)}</td>
-                            </tr>
-                          {/each}
-                        </tbody>
-                      </table>
-                    </section>
-                  {/if}
-
-                  {#if tokenBreakdown.byRole.length > 0}
-                    <section class="token-breakdown__group" data-testid="token-breakdown-role">
-                      <h3 class="token-breakdown__title">{$t('report.completion.by_role')}</h3>
-                      <table class="token-table">
-                        <thead>
-                          <tr>
-                            <th scope="col">{$t('report.completion.by_role')}</th>
-                            <th scope="col">{$t('plan.tokens.col.input')}</th>
-                            <th scope="col">{$t('plan.tokens.col.cached')}</th>
-                            <th scope="col">{$t('plan.tokens.col.output')}</th>
-                            <th scope="col">{$t('plan.tokens.col.total')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {#each tokenBreakdown.byRole as item (item.name)}
-                            <tr data-testid="token-role-{item.name}">
-                              <th scope="row" class="mono">{item.name}</th>
-                              <td class="mono">{formatBreakdownValue(item.input)}</td>
-                              <td class="mono">{formatComponent(cachedOf(item))}</td>
-                              <td class="mono">{formatBreakdownValue(item.output)}</td>
-                              <td class="mono">{formatBreakdownValue(item.total)}</td>
-                            </tr>
-                          {/each}
-                        </tbody>
-                      </table>
-                    </section>
-                  {/if}
-                {/if}
-              </div>
-            {/if}
-            <!-- The size line of the change: it opens the Changes tab, and is absent before the first capture -->
-            {#if changeSize}
-              <div class="plan-change-size" data-testid="plan-change-size-row">
-                <span class="tokens-label">{$t('plan.change.so_far')}</span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  data-testid="plan-change-size"
-                  onclick={() => {
-                    if (activeTab !== 'changes') {
-                      selectObjectTab('changes');
-                    }
-                  }}
-                >
-                  {changeText(changeSize)}
-                </Button>
-              </div>
-            {/if}
+            <Button
+              variant="ghost"
+              size="sm"
+              class="plan-head-disclosure"
+              aria-expanded={headDetailsOpen}
+              aria-controls="plan-head-details"
+              onclick={() => (headDetailsOpen = !headDetailsOpen)}
+              data-testid="plan-head-disclosure"
+            >
+              {$t('plan.view.head_fold')}
+            </Button>
 
             <Tabs tabs={tabItems} active={activeTab} label={$t('plan.tabs')} onSelect={selectTab} />
           </div>
@@ -3231,6 +3253,26 @@
     min-inline-size: 0;
   }
 
+  .plan-id-chip {
+    white-space: nowrap;
+  }
+
+  .plan-pr-chip {
+    white-space: nowrap;
+  }
+
+  /* On a wide screen the tokens and change line are always visible; the disclosure is for the phone. */
+  .plan-head-details {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .plan-head-disclosure {
+    display: none;
+  }
+
   .plan-revision {
     display: flex;
     flex-wrap: wrap;
@@ -3309,9 +3351,9 @@
   }
 
   .plan-panel-host[data-layout='side'] .plan-tree-panel {
-    flex: 0 0 320px;
-    min-width: 280px;
-    max-width: 360px;
+    flex: 0 1 420px;
+    min-width: 320px;
+    max-width: 480px;
   }
 
   .plan-panel-host[data-layout='side'] .plan-detail-panel {
@@ -3371,6 +3413,47 @@
 
     .plan-view-layout--with-object .plan-view {
       display: none;
+    }
+
+    /* The head folds its tokens and change line behind one disclosure, closed on load. */
+    .plan-head-disclosure {
+      display: inline-flex;
+      align-self: flex-start;
+    }
+
+    .plan-head-details:not(.plan-head-details--open) {
+      display: none;
+    }
+
+    /* The id chip, PR chip and state line keep one line; the sentence yields with an ellipsis. */
+    .plan-view :global(.object-page__state) {
+      flex-wrap: nowrap;
+      align-items: center;
+    }
+
+    .plan-state-line {
+      flex-wrap: nowrap;
+      min-inline-size: 0;
+    }
+
+    .plan-state__sentence {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .plan-id-chip :global(.chip),
+    .plan-pr-chip :global(.link--chip) {
+      min-block-size: auto;
+    }
+
+    .plan-head-links {
+      flex-wrap: nowrap;
+    }
+
+    .plan-acts {
+      flex-wrap: nowrap;
     }
   }
 </style>
