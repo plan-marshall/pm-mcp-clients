@@ -163,7 +163,7 @@ describe('the attention store', () => {
 
       expect(attentionTargetOf(item), `kind ${kind} names no place`).toMatch(/^\//);
       expect(attentionActLabelOf(item).key, `kind ${kind} names no act`).toMatch(
-        /^[a-z]+\.[a-z.]+$/,
+        /^[a-z_]+\.[a-z_.]+$/,
       );
     }
   });

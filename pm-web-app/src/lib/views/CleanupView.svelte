@@ -555,7 +555,9 @@
               <div class="project-header">
                 <div class="project-name">
                   <h3>{project.display_name}</h3>
-                  <span class="mono text-muted text-xs">{project.project_id}</span>
+                  {#if project.display_name !== project.project_id}
+                    <span class="mono text-muted text-xs">{project.project_id}</span>
+                  {/if}
                 </div>
               </div>
 
