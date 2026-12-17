@@ -341,8 +341,7 @@ public final class StateDialogue {
         try {
             while (true) {
                 if (!frame.equals(last)) {
-                    if (workingPrompt != null && last != null && frame.links().isEmpty()
-                                        && frame.stateId().equals(last.stateId())) {
+                    if (isWorkingUpdate(frame, last, workingPrompt != null)) {
                         last = frame;
                     } else {
                         if (workingPrompt != null) {
@@ -382,6 +381,11 @@ public final class StateDialogue {
                 workingPrompt.restoreTerminal(workingAttributes);
             }
         }
+    }
+
+    private static boolean isWorkingUpdate(Frame frame, @Nullable Frame last, boolean working) {
+        return working && last != null && frame.links().isEmpty()
+                            && frame.stateId().equals(last.stateId());
     }
 
     private record Next(Frame frame, boolean redraw) {
