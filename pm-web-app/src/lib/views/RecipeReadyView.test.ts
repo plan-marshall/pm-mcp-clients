@@ -100,7 +100,7 @@ describe('RecipeReadyView', () => {
             kind: 'document',
             reference: 'README.md',
             title: 'README',
-            state: 'ready',
+            state: 'stored',
             trust: 'trusted',
           },
         ],
