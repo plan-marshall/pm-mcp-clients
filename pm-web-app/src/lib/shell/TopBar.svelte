@@ -215,12 +215,13 @@
 
   .app-header__path {
     min-inline-size: 0;
-    flex: 1 1 auto;
+    flex: 1 1 0;
   }
 
   .app-header__actions {
     display: flex;
     flex: 0 1 auto;
+    max-inline-size: 60%;
     flex-wrap: wrap;
     min-inline-size: 0;
     align-items: center;
@@ -234,6 +235,7 @@
     flex: 0 1 auto;
     align-items: center;
     min-inline-size: 0;
+    overflow: hidden;
   }
 
   .sr-only {

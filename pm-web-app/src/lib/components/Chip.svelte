@@ -108,6 +108,7 @@
     display: inline-flex;
     align-items: center;
     max-inline-size: 100%;
+    min-inline-size: 0;
     padding: var(--space-1) var(--space-2);
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
@@ -125,6 +126,7 @@
   }
 
   .chip__value {
+    min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
