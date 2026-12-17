@@ -600,7 +600,7 @@ class ChoicePromptTest {
 
     @Test
     @DisplayName("rule 11: a state consent refuses --no-input before asking")
-    void stateConsentNoInput(@TempDir Path tempDir) throws Exception {
+    void stateConsentNoInput(@TempDir Path tempDir) {
         var context = new OperatorContext(Map.of(), tempDir, false);
         var prompt = new ChoicePrompt(
                             new StartPrompt(context, new PrintWriter(new StringWriter()), "en", true),
@@ -621,9 +621,8 @@ class ChoicePromptTest {
                 throw new IOException("stream gone");
             }
         };
-        var failure = assertThrows(IllegalStateException.class,
-                            () -> new ChoicePrompt(failing, new PrintWriter(new StringWriter()), "en", STATE)
-                                                .readSecretLine("Token"));
+        var prompt = new ChoicePrompt(failing, new PrintWriter(new StringWriter()), "en", STATE);
+        var failure = assertThrows(IllegalStateException.class, () -> prompt.readSecretLine("Token"));
         assertTrue(failure.getMessage().contains("stream gone"), failure.getMessage());
         assertThrows(StartPrompt.StartLeftException.class,
                             () -> createPrompt("q\n", new StringWriter(), "en").readPromptedLine("Name"));
@@ -631,7 +630,7 @@ class ChoicePromptTest {
 
     @Test
     @DisplayName("a stream checks Ctrl+C without blocking, and reports not-ready input as no cancel")
-    void streamCancelRequestedBranches() throws Exception {
+    void streamCancelRequestedBranches() {
         assertFalse(createPrompt("x\n", new StringWriter(), "en").cancelRequested());
         assertTrue(createPrompt("\u0003\n", new StringWriter(), "en").cancelRequested());
         var neverReady = new BufferedReader(new StringReader("")) {

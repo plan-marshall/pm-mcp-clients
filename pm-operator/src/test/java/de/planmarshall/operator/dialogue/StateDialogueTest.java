@@ -826,7 +826,7 @@ class StateDialogueTest {
 
     @Test
     @DisplayName("state step labels name Plans without the plans aspect, keep unknown numbers, and refuse no prompts")
-    void stepLabelsAndConstructorGuards() throws Exception {
+    void stepLabelsAndConstructorGuards() {
         var done = new StateDialogue.Frame("onboard.completed", "completed", 7, 7, null,
                             Map.of("step_summaries", Map.of("7", "Summary", "42", "Other")), List.of());
         var writer = new StringWriter();
@@ -836,16 +836,16 @@ class StateDialogueTest {
         var content = String.join("\n", dialogue.content(done));
         assertAll(
                             () -> assertTrue(content.contains("Plans"), content),
-                            () -> assertTrue(content.contains("42"), content),
-                            () -> assertThrows(NullPointerException.class,
-                                                () -> new StateDialogue(new FakeSource(done), out, "en",
-                                                                    (Function<String, ChoicePrompt>) null,
-                                                                    List.of())));
+                            () -> assertTrue(content.contains("42"), content));
+        assertThrows(NullPointerException.class,
+                            () -> new StateDialogue(new FakeSource(done), out, "en",
+                                                (Function<String, ChoicePrompt>) null,
+                                                List.of()));
     }
 
     @Test
     @DisplayName("auto result items translate their aspect, reason and provider through the catalogue")
-    void autoResultItemsTranslateTheirFields() throws Exception {
+    void autoResultItemsTranslateTheirFields() {
         var frame = new StateDialogue.Frame("auto.result", "operator_wait", 0, 7, "Result",
                             Map.of("results", List.of(Map.of("aspect", "language", "reason", "asked",
                                                 "provider", "github"))),
