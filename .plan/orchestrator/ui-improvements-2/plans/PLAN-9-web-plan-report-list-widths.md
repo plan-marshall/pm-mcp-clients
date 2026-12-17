@@ -51,6 +51,11 @@ controls. Fix them with a test that fails first for each.
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: the landing report names each place checked and what was seen (evidence order: `none`).
+7. The list column's narrow-layout case can fail on the suppression, and lastScrollKey is settled by the code's own reading
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Persona: plan-marshall:persona-implementer
+
+Done when: (Provenance: folded in 2026-12-17 from the landing analysis of PLAN-8, PR #874 merged as 49b0029d; the PLAN-8 deliverable that asked for this was reported met and is not; read by the orchestrator's leaf and re-read by the orchestrator at that merge; re-read again at this plan's head before the test is written, a case that no longer holds is recorded, not built.) The case 'starts from the restored baseline matchMedia and keeps the geometry still while narrow although it scrolls when wide' of WorkListColumn.test.ts installs the row geometry after the scroll effect has run, and nothing runs the effect again while the window is narrow, so its first assertion (scrollTop 0 while narrow) cannot fail; the later widening step turns red when the narrow read is removed, which shows the effect reacts to the store, not that it suppresses scrolling, and a mutant that keeps the read and drops the early return on the narrow layout stays green. The case is rewritten so that the effect runs while narrow after the geometry exists (the open row changes by a new prop while narrow) and the scroll position stays 0, and it fails when the narrow condition is dropped from the early return while the store is still read (evidence order: mutation-after, the mutation named in the landing report). The guard lastScrollKey is settled one way: the effect reads only rowSignature (a derived string), the open row id, the narrow store and the column element, and the component's own comment says an equal re-render does not reach the effect, so the existing case 'keeps the place a reader scrolled to…' cannot go red when the guard is removed; either a new case reaches the guard (for example the open row named by currentEpicId and then by currentPlanId with the same id) and fails when it is removed, shown by that removal, or the guard is removed with the reason stated in the landing report. The landing report states the removal run of each mutation with its log, and does not count a case as evidence that was not shown red.
 
 ## Standing Constraints
 
@@ -89,6 +94,7 @@ controls. Fix them with a test that fails first for each.
 - OBSERVED: `pm-web-app/src/lib/views/PairingView.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/PlanView.test.ts`
 - OBSERVED: `pm-web-e2e/tests/reports.spec.js` (the VA-17 Playwright assertion; the operator, 2026-12-14)
+- OBSERVED: `pm-web-app/src/lib/components/WorkListColumn.test.ts`
 
 ## Dependencies and Sequencing
 
