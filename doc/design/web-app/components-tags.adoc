@@ -292,7 +292,7 @@ image::../../resources/diagrams/web-component-row-slots.svg[A row with its slots
 KindMark · title · Chip(id)                 ReasonBadge · PhaseLabel · time · StatusLabel · ⋯
 ----
 
-* The right group ends with the state (`StatusLabel`, in the fixed state slot) and then the row's acts (its `RowMenu`, link:components.adoc#row-menu[Components, RowMenu]), which are always the last element. Where a row carries a reason badge, it leads the right group's tags, because it is what the operator acts on.
+* The right group ends with the state (`StatusLabel`, in the fixed state slot) and then the row's acts (its `RowMenu`, link:components.adoc#row-menu[Components, RowMenu]), which are always the last element. The row's other tags stand before the state; where a row carries a reason badge, it names what the operator acts on (in a project row the counts and age stand before it).
 * At most one tag of each type per row.
 * The row's detail line never repeats a fact one of its tags shows: a side job that failed says `failed` once, in its `StatusLabel`, and `! landing failed` once, in its `ReasonBadge`.
 * `time` is an age in a list, in the `relative` style (link:../shared/texts-and-languages.adoc#time[Texts and Languages, Time and Duration]: minutes, hours, days, then months and years from the language's relative-time data, never weeks).

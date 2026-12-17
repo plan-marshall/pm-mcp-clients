@@ -206,4 +206,4 @@ Keys of the area `overview`, shared by both clients. A reason's word is the row'
 |Gib einen Namen zum Suchen ein.
 |===
 
-The kind of a row and of a match is the word of its kind mark, `common.kind.<kind>` (link:texts-and-languages.adoc#kinds[Texts and Languages, Kinds]), the same key in both clients; the reason of a row is `overview.needs.<reason>` in `overview.needs.badge`. The word of an act is its kind's own key `overview.needs.act.<kind>` in this list.
+The kind of a row and of a match is the word of its kind mark, `common.kind.<kind>` (link:texts-and-languages.adoc#kinds[Texts and Languages, Kinds]), the same key in both clients; the reason of a row is `overview.needs.<reason>` in `overview.needs.badge`. The word of an act is its kind's key `overview.needs.act.<kind>` in this list; several kinds share a word (`check`, `unblock`, `open`).
