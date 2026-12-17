@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import path from 'node:path';
 import { get } from 'svelte/store';
 import ProcessDesigner from './ProcessDesigner.svelte';
@@ -521,22 +522,75 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     expect(screen.getByText(/The signature was removed/)).toBeInTheDocument();
   });
 
-  it('moves the text to the state selected in the structure', async () => {
+  it('moves the text to the state selected in the outline', async () => {
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
     await fireEvent.click(screen.getByTestId('validate-button'));
     await waitFor(() =>
-      expect(screen.getByTestId('structure-state-finalize.review')).toBeInTheDocument(),
+      expect(screen.getByTestId('outline-state-finalize.review')).toBeInTheDocument(),
     );
 
-    const stateRow = screen.getByTestId('structure-state-finalize.review');
-    const stateButton = stateRow.querySelector('button');
-    expect(stateButton).not.toBeNull();
-    await fireEvent.click(stateButton as HTMLButtonElement);
+    await fireEvent.click(screen.getByTestId('outline-state-finalize.review'));
 
     const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
     const line = editor.value.slice(0, editor.selectionStart).split('\n').length;
     expect(editor.value.split('\n')[line - 1]).toContain('state finalize.review');
+  });
+
+  it('replaces the structure list with the outline tree of the runtime structure', async () => {
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    const pane = screen.getByTestId('structure-pane');
+    const tree = await within(pane).findByRole('tree', { name: 'Structure' });
+    expect(tree).toBeInTheDocument();
+    expect(pane.querySelector('.designer__structure-states')).toBeNull();
+    expect(screen.queryByTestId('structure-state-finalize.review')).toBeNull();
+
+    expect(screen.getByTestId('outline-unit')).toHaveTextContent('Finalize');
+    expect(screen.getByTestId('outline-entry-start')).toHaveTextContent('start');
+    const stateRow = screen.getByTestId('outline-state-finalize.review');
+    expect(stateRow).toHaveAttribute('role', 'treeitem');
+    expect(stateRow).toHaveAttribute('aria-level', '2');
+    expect(stateRow).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('outline-outcome-finalize.review-0')).toHaveTextContent(
+      'done -> finalize.archive-plan',
+    );
+    expect(screen.getByTestId('outline-exit-merged')).toHaveTextContent('merged');
+  });
+
+  it('opens a called unit from a call in the outline with Enter and writes no address', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      structure: {
+        display_name: '',
+        entries: [],
+        exits: [],
+        states: [
+          {
+            id: 'finalize.review',
+            kind: 'state',
+            outcomes: [],
+            calls: ['epic'],
+          },
+        ],
+      },
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    const call = await screen.findByTestId('outline-call-finalize.review-epic');
+    const before = window.location.href;
+    call.focus();
+    await user.keyboard('{Enter}');
+
+    await waitFor(() =>
+      expect(screen.getByTestId('workflow-text')).toHaveValue('workflow epic version 1 format 1'),
+    );
+    expect(window.location.href).toBe(before);
   });
 
   it('jumps to a validation finding when it is clicked', async () => {
@@ -977,8 +1031,10 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     await fireEvent.click(screen.getByTestId('validate-button'));
 
     const pane = screen.getByTestId('structure-pane');
-    await waitFor(() => expect(pane).toHaveTextContent('↳ git.commit_and_push'));
+    await waitFor(() => expect(pane).toHaveTextContent('git.commit_and_push'));
     expect(pane).toHaveTextContent('phase-6-finalize');
+    expect(pane).toHaveTextContent('finalize.review');
+    expect(pane).not.toHaveTextContent('↳');
     expect(pane).not.toHaveTextContent('→');
     expect(pane).not.toHaveTextContent('◂');
   });
