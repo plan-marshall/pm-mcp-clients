@@ -216,8 +216,17 @@ const WORKING_STATES = new Set([
   'defaults.record',
 ]);
 
-/** States whose design is a read-only summary: the runtime reports what happened, in its words. */
-const STATUS_STATES = new Set(['providers.credentials', 'providers.verified', 'sonar.key']);
+/**
+ * States whose design is a read-only summary: the runtime reports what happened, in its words.
+ * The speech role's methods (`roles.speech`) are read-only here until the speech role is built
+ * (the design document keeps `AGREED`): its title and the links the runtime offers are drawn.
+ */
+const STATUS_STATES = new Set([
+  'providers.credentials',
+  'providers.verified',
+  'sonar.key',
+  'roles.speech',
+]);
 
 /**
  * The states whose design is a working state: the ones named above, plus every state whose id
