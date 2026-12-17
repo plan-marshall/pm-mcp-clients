@@ -64,6 +64,11 @@ view) is still open. Build one registry that holds every binding with its scope,
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: `keyboard.spec.js` passes under `-Pe2e` on the final head and its first run is recorded in the landing report; the spec asserts that one `Escape` press closes the help dialog opened by keyboard (decision Q7; a Playwright assertion, first-failing if the Close-button focus path needs two presses); the spec also checks the skip link and the focus after a palette navigation, both built in Deliverable 3 (evidence order: `none`).
+7. The machine chip's focus ring is not clipped, and the shell's chip and trail tests can fail
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Persona: plan-marshall:persona-implementer
+
+Done when: (Provenance: folded in 2026-12-17 from the landing analysis of PLAN-8, PR #874 merged as 49b0029d; read by the orchestrator's leaf and the CSS re-read by the orchestrator at that merge; re-read again at this plan's head, since the keyboard work changes focus handling.) The machine chip became a button, and `.app-header__machine` of TopBar.svelte is an inline-flex wrapper with `overflow: hidden` and no padding directly around it, while the app's focus indicator is a box-shadow outside the border box (`styles/base.css`, `button:focus-visible`), so a keyboard focus ring of the chip is cut on every side (WCAG 2.4.7): the wrapper keeps the ring whole while still letting the chip shrink and truncate, shown in the browser at 1440, 1024 and 390 px with the chip focused by the keyboard, and a test reads the `<style>` source through `stylesheetOf` and fails while the wrapper clips its child's outline (evidence order: test-first). The screen-reader description of the chip leads with the label 'Machine:' and then the connection sentence (today `descriptionIds` is `[describedBy, prefixId]` in Chip.svelte, so the label trails). TopBar.test.ts asserts 'visually hidden' by the `.sr-only` class alone, which stays green when the rule is deleted: the rule's declarations are read through `stylesheetOf`, and the case 'keeps the trail and the actions in one row by markup', which passes on the old markup, is dropped or rewritten to assert what the change made; the case fails when the rule is removed (evidence order: mutation-after). routeTitles.test.ts uses an onboarding id and project name that are equal, so reverting the read of `routes.ts` to the old field stays green: the case uses two different values and fails on the old field.
 
 ## Decisions (taken by the operator 2026-12-14, "as proposed")
 
@@ -141,6 +146,9 @@ The four questions that changed the Audit Notary plan's design, answered for thi
 - OBSERVED: `doc/design/web-app/navigation.adoc`
 - HYPOTHESIS: `pm-api/src/main/resources/messages/shortcuts.en.properties` and `pm-api/src/main/resources/messages/shortcuts.de.properties` (new; verify-at-outline, Claim Labels)
 - OBSERVED: `pm-web-e2e/tests/keyboard.spec.js` (new)
+- OBSERVED: `pm-web-app/src/lib/shell/TopBar.test.ts`
+- OBSERVED: `pm-web-app/src/lib/components/Chip.svelte`
+- OBSERVED: `pm-web-app/src/lib/routeTitles.test.ts`
 
 ## Dependencies and Sequencing
 
