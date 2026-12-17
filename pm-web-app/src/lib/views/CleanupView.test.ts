@@ -162,6 +162,37 @@ describe('CleanupView component', () => {
     }
   });
 
+  it('names a project group once in its head', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+
+    render(CleanupView);
+
+    await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
+
+    const heads = Array.from(document.querySelectorAll('.project-header'));
+    expect(heads).toHaveLength(2);
+    for (const head of heads) {
+      const title = head.querySelector('h3')?.textContent?.trim() ?? '';
+      expect(title).not.toBe('');
+      // split() returns one more part than occurrences: one occurrence is two parts.
+      expect(head.textContent?.split(title)).toHaveLength(2);
+    }
+  });
+
+  it('keeps the primary delete label whole, without a trailing ellipsis', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+
+    render(CleanupView);
+
+    await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
+
+    const primary = screen.getByRole('button', { name: /^Delete 1 plan/ });
+    expect(primary.textContent?.trim()).toBe('Delete 1 plan · 1 log · 1 unenrolled project');
+    expect(primary.textContent).not.toContain('…');
+  });
+
   it('unchecking an item excludes it and updates freed bytes in delete button', async () => {
     vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
     vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });

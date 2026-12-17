@@ -125,11 +125,36 @@ describe('the attention store', () => {
     expect(attentionTargetOf(item)).toBe('/decisions/Q-016');
     expect(attentionTitleOf(item)).toBe('');
     expect(attentionFallbackKeyOf(item)).toBe('overview.needs.decision');
-    // The act names the decision by its id, never by the rail's own word.
-    expect(attentionActLabelOf(item)).toEqual({
-      key: 'overview.needs.decision',
-      append: 'Q-016',
-    });
+    // The act names what the row asks for, never the object or its bare id again.
+    expect(attentionActLabelOf(item)).toEqual({ key: 'overview.needs.act.decision' });
+  });
+
+  it('gives every kind the runtime serves its act word', () => {
+    const expected: Record<string, string> = {
+      decision: 'overview.needs.act.decision',
+      waiver: 'overview.needs.act.waiver',
+      waits_for_you: 'overview.needs.act.waits_for_you',
+      stalled: 'overview.needs.act.check',
+      condition: 'overview.needs.act.check',
+      integrity_hold: 'overview.needs.act.unblock',
+      held: 'overview.needs.act.unblock',
+      landing_failed: 'overview.needs.act.check',
+      findings: 'overview.needs.act.findings',
+      setup: 'overview.needs.act.setup',
+      credential: 'overview.needs.act.credential',
+      cleanup_due: 'overview.needs.act.cleanup_due',
+      other: 'overview.needs.act.open',
+    };
+
+    for (const kind of ATTENTION_KINDS) {
+      expect(attentionActLabelOf(itemOf(kind)).key, `kind ${kind}`).toBe(expected[kind]);
+    }
+    expect(attentionActLabelOf(itemOf('overdue' as AttentionKind)).key).toBe(
+      'overview.needs.act.check',
+    );
+    expect(attentionActLabelOf(itemOf('something_new' as AttentionKind)).key).toBe(
+      'overview.needs.act.open',
+    );
   });
 
   it('gives every kind the runtime serves a place and an act', () => {
@@ -148,6 +173,7 @@ describe('the attention store', () => {
       pageOf([
         { kind: 'waiver_request', blocks: 'nothing' },
         { kind: 'operator_wait', blocks: 'nothing' },
+        { kind: 'integrity_pause', blocks: 'nothing' },
         { kind: 'something_new', blocks: 'nothing' },
       ]),
     );
@@ -157,6 +183,7 @@ describe('the attention store', () => {
     expect(get(attentionStore).items.map((item) => item.kind)).toEqual([
       'waiver',
       'waits_for_you',
+      'integrity_hold',
       'other',
     ]);
   });
