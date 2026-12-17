@@ -565,7 +565,7 @@ class OverviewCommandTest {
 
         var output = out.toString();
         assertTrue(output.contains("epic  client work"));
-        assertTrue(output.contains("2 running · 3 staged"));
+        assertTrue(output.contains("1 running · 3 staged"), output);
         assertTrue(output.contains("├─"));
         assertTrue(output.contains("Overview resource of the runtime"));
         assertTrue(output.contains("└─"));

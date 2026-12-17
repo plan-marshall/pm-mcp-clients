@@ -483,4 +483,89 @@ class DesignerScenarioTest {
                     Map.of("Authorization", auth), new byte[0])).status());
         }
     }
+
+    @Test
+    @DisplayName("re-seeds the designer registry on goToState and restores START on reset")
+    void shouldSeedDesignerFactsOnGoToAndRestoreStartOnReset() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.DESIGNER)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var placeBody = JsonTree.write(Map.of("text", MACHINE_UNIT, "unit_name", "landing.custom"));
+
+            // 1. Jumping to designer.empty-catalogue clears blocks and enrolled projects
+            runtime.goToState("designer.empty-catalogue");
+            var emptyCatalogue = WorkflowCatalogue.fromJson(new String(
+                    client.send(HttpRequest.get("/api/v1/workflows/catalogue").withHeader("Authorization", auth))
+                            .body()));
+            assertTrue(emptyCatalogue.blocks().isEmpty(), "empty-catalogue clears machine blocks");
+            var emptyProjectCatalogue = WorkflowCatalogue.fromJson(new String(
+                    client.send(HttpRequest.get("/api/v1/projects/pm-mcp-clients/workflows/catalogue")
+                            .withHeader("Authorization", auth)).body()));
+            assertTrue(emptyProjectCatalogue.blocks().isEmpty(), "empty-catalogue clears project blocks");
+            var emptyPlace = client.send(HttpRequest.json("PUT", "/api/v1/workflows/landing.custom", placeBody)
+                    .withHeader("Authorization", auth));
+            assertEquals(409, emptyPlace.status(), "empty-catalogue clears enrolled projects");
+            assertEquals("no_project_to_compose",
+                    JsonTree.string(JsonTree.asObject(JsonTree.parse(emptyPlace.body())), "error"));
+
+            // 2. Jumping to designer.no-project keeps catalogue blocks from base state while dropping projects
+            runtime.goToState("designer.no-project");
+            var noProjectCatalogue = WorkflowCatalogue.fromJson(new String(
+                    client.send(HttpRequest.get("/api/v1/workflows/catalogue").withHeader("Authorization", auth))
+                            .body()));
+            assertEquals(BlockKind.wireValues().size(), noProjectCatalogue.blocks().size(),
+                    "no-project keeps the base state catalogue blocks");
+            var noProjectPlace = client.send(HttpRequest.json("PUT", "/api/v1/workflows/landing.custom", placeBody)
+                    .withHeader("Authorization", auth));
+            assertEquals(409, noProjectPlace.status(), "no-project refuses machine placing");
+            assertEquals("no_project_to_compose",
+                    JsonTree.string(JsonTree.asObject(JsonTree.parse(noProjectPlace.body())), "error"));
+
+            // 3. Jumping to designer.unit-invalid restores base-state designer facts after no-project and validates invalid units
+            runtime.goToState("designer.unit-invalid");
+            assertEquals("designer.unit-invalid", runtime.currentStateName());
+            var invalidValidateBody = JsonTree.write(Map.of(
+                    "text",
+                    "workflow landing.custom version 1 format 1\n---\nname: Custom\nauthor: Oliver Wolff\n---\nstate a\n  goto merged\n"));
+            var validateRes = client.send(HttpRequest.json("POST", "/api/v1/workflows/validate", invalidValidateBody)
+                    .withHeader("Authorization", auth));
+            assertEquals(200, validateRes.status());
+            var validation = WorkflowValidationResult.fromJson(new String(validateRes.body()));
+            assertFalse(validation.valid());
+            assertEquals("Rule 6", validation.findings().getFirst().rule());
+            var restoredPlace = client.send(HttpRequest.json("PUT", "/api/v1/workflows/landing.custom", placeBody)
+                    .withHeader("Authorization", auth));
+            assertEquals(200, restoredPlace.status(),
+                    "unit-invalid restores enrolled projects from base state after no-project");
+        }
+    }
+
+    @Test
+    @DisplayName("restores scenario START designer facts and projects when reset follows goToState")
+    void shouldRestoreStartDesignerFactsOnResetAfterGoTo() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.DESIGNER)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var placeBody = JsonTree.write(Map.of("text", MACHINE_UNIT, "unit_name", "landing.custom"));
+
+            assertEquals(200, client.send(HttpRequest.json("PUT", "/api/v1/workflows/landing.custom", placeBody)
+                    .withHeader("Authorization", auth)).status());
+            runtime.goToState("designer.empty-catalogue");
+
+            runtime.reset();
+
+            assertEquals("designer.ready", runtime.currentStateName());
+            var resetCatalogue = WorkflowCatalogue.fromJson(new String(
+                    client.send(HttpRequest.get("/api/v1/workflows/catalogue").withHeader("Authorization", auth))
+                            .body()));
+            assertEquals(BlockKind.wireValues().size(), resetCatalogue.blocks().size());
+            var resetUnits = WorkflowUnit.parseList(new String(
+                    client.send(HttpRequest.get("/api/v1/workflows").withHeader("Authorization", auth)).body()));
+            assertEquals(3, resetUnits.size(), "reset restores scenario START units and clears placed units");
+            var placeAfterReset = client.send(HttpRequest.json("PUT", "/api/v1/workflows/landing.custom", placeBody)
+                    .withHeader("Authorization", auth));
+            assertEquals(200, placeAfterReset.status(),
+                    "reset restores START scenario enrolled projects instead of staying empty from the goto target");
+        }
+    }
 }

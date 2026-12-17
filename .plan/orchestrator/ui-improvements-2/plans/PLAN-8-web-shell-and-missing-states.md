@@ -52,6 +52,11 @@ no project is drawn as an error, an empty Projects screen and a stopped System e
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: the landing report names each state checked and what was seen (evidence order: `none`).
+7. The list column's narrow-layout test proves what it names, and the scroll guard is settled
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Persona: plan-marshall:persona-implementer
+
+Done when: (Provenance: folded in 2026-12-16 from the landing analysis of PLAN-7, PR #871 merged as 9ff95f7b; read by the orchestrator's leaf and re-read at that merge; re-read again at this plan's head before the test is written, a case that no longer holds is recorded, not built.) The case 'starts from the restored baseline matchMedia and skips scrolling while narrow' of WorkListColumn.test.ts sets column.scrollTop to 0 itself and then asserts 0, so it passes whether or not the narrow layout suppresses scrolling; the case is rewritten so that it gives the rows a geometry that would scroll in a wide window and asserts that the same geometry does not scroll while narrow, and it fails when the narrow check of the scroll effect is removed (evidence order: mutation-after, the removal named in the landing report). The guard lastScrollKey in WorkListColumn.svelte is settled one way: either a new case fails when it is removed, shown by that removal, or the guard is removed with the reason stated; the existing case 'keeps the place a reader scrolled to when the rows are read again with the same ids' is not counted as evidence unless the removal run shows it red (PLAN-7 reported such a run, the landing analysis could not settle it by reading).
 
 ## Standing Constraints
 
@@ -104,6 +109,7 @@ no project is drawn as an error, an empty Projects screen and a stopped System e
 - OBSERVED: `pm-api/src/main/resources/messages/designer.en.properties`
 - OBSERVED: `pm-api/src/main/resources/messages/designer.de.properties`
 - OBSERVED: `doc/design/web-app/process-designer-texts.adoc`
+- OBSERVED: `pm-web-app/src/lib/components/WorkListColumn.test.ts`
 
 ## Dependencies and Sequencing
 

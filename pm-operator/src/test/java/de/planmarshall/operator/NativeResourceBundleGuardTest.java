@@ -60,7 +60,7 @@ class NativeResourceBundleGuardTest {
 
     @Test
     @DisplayName("every ResourceBundle passed to picocli is safe in the native image or registered")
-    void bundlesPassedToPicocliAreNativeSafe() throws IOException {
+    void bundlesPassedToPicocliAreNativeSafe() throws Exception {
         var root = repositoryRoot();
         var sourceRoots = nativeModuleSourceRoots(root);
         var files = javaFiles(root, sourceRoots);
@@ -554,7 +554,7 @@ class NativeResourceBundleGuardTest {
                                 new LinkedHashSet<>());
             if (resolved == null
                                 || (resolved.listResourceBundle()
-                                                    && !isRegistered(registered, resolved.fullName()))) {
+                                && !isRegistered(registered, resolved.fullName()))) {
                 return "its implementation returns a bundle that needs registration";
             }
         }
@@ -608,7 +608,7 @@ class NativeResourceBundleGuardTest {
         }
         try (Stream<Path> paths = Files.walk(nativeImageDir)) {
             var configFiles = paths.filter(path -> path.toString().endsWith(".json")
-                                            || path.toString().endsWith(".properties"))
+                                || path.toString().endsWith(".properties"))
                                 .sorted().toList();
             for (var config : configFiles) {
                 var text = Files.readString(config, StandardCharsets.UTF_8);

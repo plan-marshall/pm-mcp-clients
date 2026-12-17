@@ -9,6 +9,8 @@
  */
 package de.planmarshall.api.testsupport;
 
+import static org.junit.jupiter.api.Assertions.fail;
+
 import java.io.File;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
@@ -16,8 +18,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-
-import org.junit.jupiter.api.Assertions;
 
 /**
  * The client binary an IT runs as a real process: the native image under {@code target/} when it
@@ -40,8 +40,8 @@ public record BinaryUnderTest(List<String> command, boolean nativeImage) {
     public static BinaryUnderTest locate(String binaryName, Class<?> mainClass, Class<?>... classPathAnchors) {
         var nativeBinary = Path.of("target", binaryName).toAbsolutePath();
         if (!Files.isExecutable(nativeBinary) && Boolean.getBoolean("pm.it.native.required")) {
-            Assertions.fail("native binary " + nativeBinary
-                                + " is missing; -Dpm.it.native.required=true requires it");
+            fail("native binary " + nativeBinary
+                    + " is missing; -Dpm.it.native.required=true requires it");
         }
         if (Files.isExecutable(nativeBinary) && !Boolean.getBoolean("pm.it.jvm")) {
             return new BinaryUnderTest(List.of(nativeBinary.toString()), true);

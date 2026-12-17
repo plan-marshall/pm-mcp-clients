@@ -3,7 +3,7 @@
   import { t, currentLocale } from '../i18n';
   import { formatTime } from '../display/format';
   import { displayState } from '../display';
-  import { runningPlanCount } from '../display/projectCounts';
+  import { epicPlans, runningPlanCount } from '../display/projectCounts';
   import { writeAddress } from '../navigation/history';
   import { pathForRoute } from '../routes';
   import {
@@ -1365,7 +1365,7 @@
                           {/if}
                           <span class="text-xs text-secondary"
                             >{$t('project.explorer.plans_count', {
-                              count: runningPlanCount(epic.plans),
+                              count: runningPlanCount(epicPlans(epic, detail?.plans, detail?.epics)),
                             })}</span
                           >
                         {/snippet}
