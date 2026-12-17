@@ -141,10 +141,13 @@ function buildPlanChain(facts: ChainFacts, translate: Translator): ChainSegment[
 function buildEpicChain(facts: ChainFacts, translate: Translator): ChainSegment[] {
   const epic = facts.epic;
   const epicId = facts.epicId || epic?.epic_id || '';
+  const epicProjectId = epic?.project_id || '';
+  // The project and its link both come from the epic's own resource when it is loaded, so a stale
+  // selection can never label one project and link to another.
+  const projectId = epicProjectId || facts.projectId || '';
+  const projectTitle = facts.projectDisplayName || epic?.display_name || projectId;
   // The epic's own title, never the resource's `display_name`, which is the project's by contract.
   const epicTitle = facts.epicTitle || epicId;
-  const projectId = facts.projectId || epic?.project_id || '';
-  const projectTitle = facts.projectDisplayName || epic?.display_name || projectId;
 
   const segments: ChainSegment[] = [
     {

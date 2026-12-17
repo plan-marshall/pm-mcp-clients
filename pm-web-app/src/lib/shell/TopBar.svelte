@@ -51,7 +51,10 @@
       $runtimeStore.currentRoute,
       {
         plan: $runtimeStore.currentProcessTree,
-        epic: $runtimeStore.currentEpicResource,
+        epic:
+          $runtimeStore.currentEpicResource?.epic_id === $runtimeStore.selectedEpicId
+            ? $runtimeStore.currentEpicResource
+            : null,
         epicTitle,
         planId: $runtimeStore.selectedPlanId,
         epicId: $runtimeStore.selectedEpicId,

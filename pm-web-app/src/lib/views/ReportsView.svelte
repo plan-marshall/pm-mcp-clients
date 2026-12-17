@@ -70,9 +70,10 @@
   /** The report whose detail stands in the object column, for the trail's title. */
   const activeReport = $derived.by(() => {
     if (activeDetailPlanId === null) return null;
+    // A selected report id is only that report: a plan can carry more than one report, and another
+    // report's title never stands in for the one the address names.
     if (activeDetailReportId) {
-      const byId = items.find((item) => item.id === activeDetailReportId);
-      if (byId) return byId;
+      return items.find((item) => item.id === activeDetailReportId) ?? null;
     }
     return items.find((item) => planIdOf(item) === activeDetailPlanId) ?? null;
   });
