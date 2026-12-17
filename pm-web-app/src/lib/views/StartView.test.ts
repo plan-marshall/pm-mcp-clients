@@ -331,6 +331,9 @@ describe('StartView', () => {
         element.textContent?.trim(),
       );
       expect(names).toEqual(['Sources', 'Ready', 'Started']);
+      const current = trail.querySelectorAll('[aria-current="step"]');
+      expect(current).toHaveLength(1);
+      expect(current[0]).toHaveTextContent('Sources');
     });
 
     it('names the decomposition step of an epic trail', async () => {

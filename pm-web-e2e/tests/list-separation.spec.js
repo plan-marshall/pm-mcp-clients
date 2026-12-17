@@ -27,13 +27,28 @@ async function separatorOf(page, selector) {
 
 /**
  * @param {import('@playwright/test').Page} page the running app
+ * @returns {Promise<string>} the browser-resolved colour of `--color-border`
+ */
+async function expectedBorderColor(page) {
+  return page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.borderBottom = '1px solid var(--color-border)';
+    document.body.appendChild(probe);
+    const color = getComputedStyle(probe).borderBottomColor;
+    probe.remove();
+    return color;
+  });
+}
+
+/**
+ * @param {import('@playwright/test').Page} page the running app
  * @param {string} selector the element that carries the separator
  */
 async function expectSeparator(page, selector) {
   const separator = await separatorOf(page, selector);
   expect(separator.width, selector).toBe('1px');
   expect(separator.style, selector).toBe('solid');
-  expect(separator.color, selector).not.toBe('rgba(0, 0, 0, 0)');
+  expect(separator.color, selector).toBe(await expectedBorderColor(page));
 }
 
 test.describe('List separation at 1024 px', () => {

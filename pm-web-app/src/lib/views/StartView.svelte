@@ -1122,6 +1122,7 @@
               class="start-view__trail-step"
               class:start-view__trail-step--active={trailStep.active}
               class:start-view__trail-step--done={trailStep.done}
+              aria-current={trailStep.current ? 'step' : undefined}
             >
               <span
                 class="start-view__mark"

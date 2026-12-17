@@ -435,7 +435,7 @@
     gap: var(--space-2);
   }
 
-  @media (max-width: 480px) {
+  @media (max-width: 767px) {
     .settings-modal__row {
       grid-template-columns: 1fr;
     }

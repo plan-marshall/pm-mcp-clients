@@ -130,24 +130,19 @@ describe('the attention store', () => {
   });
 
   it('gives every kind the runtime serves its act word', () => {
-    const expected: Record<string, string> = {
-      decision: 'overview.needs.act.decision',
-      waiver: 'overview.needs.act.waiver',
-      waits_for_you: 'overview.needs.act.waits_for_you',
-      stalled: 'overview.needs.act.check',
-      condition: 'overview.needs.act.check',
-      integrity_hold: 'overview.needs.act.unblock',
-      held: 'overview.needs.act.unblock',
-      landing_failed: 'overview.needs.act.check',
-      findings: 'overview.needs.act.findings',
-      setup: 'overview.needs.act.setup',
-      credential: 'overview.needs.act.credential',
-      cleanup_due: 'overview.needs.act.cleanup_due',
-      other: 'overview.needs.act.open',
+    const shared: Partial<Record<AttentionKind, string>> = {
+      stalled: 'check',
+      condition: 'check',
+      landing_failed: 'check',
+      integrity_hold: 'unblock',
+      held: 'unblock',
     };
+    const expected = new Map<AttentionKind, string>(
+      ATTENTION_KINDS.map((kind) => [kind, `overview.needs.act.${shared[kind] ?? kind}`]),
+    );
 
     for (const kind of ATTENTION_KINDS) {
-      expect(attentionActLabelOf(itemOf(kind)).key, `kind ${kind}`).toBe(expected[kind]);
+      expect(attentionActLabelOf(itemOf(kind)).key, `kind ${kind}`).toBe(expected.get(kind));
     }
     expect(attentionActLabelOf(itemOf('overdue' as AttentionKind)).key).toBe(
       'overview.needs.act.check',

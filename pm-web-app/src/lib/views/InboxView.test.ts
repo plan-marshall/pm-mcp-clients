@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/svelte';
 import InboxView from './InboxView.svelte';
 import {
   attentionStore,
+  ATTENTION_KINDS,
   resetAttention,
   type AttentionItem,
   type AttentionState,
@@ -14,23 +15,33 @@ import { loadMessages } from '../../test/catalogue-fixture';
 /**
  * The act word of each kind of the list, as the table of the plan's Deliverable 2 names it in
  * English and in German: the right slot names what the row asks for, never the object again.
+ * The supported kinds come from `ATTENTION_KINDS`, so a new kind cannot miss its words here.
  */
-const ACT_WORDS: ReadonlyArray<readonly [string, string, string]> = [
-  ['decision', 'Decide', 'Entscheiden'],
-  ['waiver', 'Review', 'Prüfen'],
-  ['waits_for_you', 'Answer', 'Antworten'],
-  ['stalled', 'Check', 'Nachsehen'],
-  ['condition', 'Check', 'Nachsehen'],
-  ['landing_failed', 'Check', 'Nachsehen'],
+type SupportedKind = (typeof ATTENTION_KINDS)[number];
+const ACT_WORD: Record<SupportedKind, readonly [string, string]> = {
+  decision: ['Decide', 'Entscheiden'],
+  waiver: ['Review', 'Prüfen'],
+  waits_for_you: ['Answer', 'Antworten'],
+  stalled: ['Check', 'Nachsehen'],
+  condition: ['Check', 'Nachsehen'],
+  integrity_hold: ['Unblock', 'Freigeben'],
+  held: ['Unblock', 'Freigeben'],
+  landing_failed: ['Check', 'Nachsehen'],
+  findings: ['Triage', 'Sichten'],
+  setup: ['Set up', 'Einrichten'],
+  credential: ['Renew', 'Erneuern'],
+  cleanup_due: ['Clean up', 'Aufräumen'],
+  other: ['Open', 'Öffnen'],
+};
+const UNKNOWN_ACT_WORDS: ReadonlyArray<readonly [string, string, string]> = [
   ['overdue', 'Check', 'Nachsehen'],
-  ['integrity_hold', 'Unblock', 'Freigeben'],
-  ['held', 'Unblock', 'Freigeben'],
-  ['findings', 'Triage', 'Sichten'],
-  ['setup', 'Set up', 'Einrichten'],
-  ['credential', 'Renew', 'Erneuern'],
-  ['cleanup_due', 'Clean up', 'Aufräumen'],
-  ['other', 'Open', 'Öffnen'],
   ['something_new', 'Open', 'Öffnen'],
+];
+const ACT_WORDS: ReadonlyArray<readonly [string, string, string]> = [
+  ...ATTENTION_KINDS.map(
+    (kind) => [kind, ACT_WORD[kind][0], ACT_WORD[kind][1]] as const,
+  ),
+  ...UNKNOWN_ACT_WORDS,
 ];
 
 /**
