@@ -118,7 +118,7 @@ class ConsentWithdrawTest {
                             () -> assertTrue(text.contains("every project"), text),
                             () -> assertTrue(text.contains("in the step it belongs to"), text),
                             () -> assertFalse(text.contains("Apply yours again"), text),
-                            () -> assertTrue(bodies.size() == 1, bodies.toString()));
+                            () -> assertEquals(1, bodies.size(), bodies.toString()));
     }
 
     @Test
@@ -136,15 +136,15 @@ class ConsentWithdrawTest {
     }
 
     private static final String SETTINGS = """
-                    {"revision":1,
-                     "aspects":[{"aspect":"language","step":1,"summary":"English, models English"}],
-                     "language_interface":"en","language_model":"en","documents_mode":"ask",
-                     "cleanup_durations":{"plans_after_days":30,"epics_after_days":30,"logs_after_days":30,
-                                          "reports_after_days":30,"unenrolled_after_days":30,"remind_after_days":3},
-                     "plan_defaults":{"landing":"landing.pull-request","method":"method.test-first",
-                                      "asking":"ask.key-points"},
-                     "consents":[{"kind":"scan_harnesses","status":"remembered","remember":true,
-                                  "channel":"terminal"}],
-                     "credentials":[]}
-                    """;
+                        {"revision":1,
+                         "aspects":[{"aspect":"language","step":1,"summary":"English, models English"}],
+                         "language_interface":"en","language_model":"en","documents_mode":"ask",
+                         "cleanup_durations":{"plans_after_days":30,"epics_after_days":30,"logs_after_days":30,
+                                              "reports_after_days":30,"unenrolled_after_days":30,"remind_after_days":3},
+                         "plan_defaults":{"landing":"landing.pull-request","method":"method.test-first",
+                                          "asking":"ask.key-points"},
+                         "consents":[{"kind":"scan_harnesses","status":"remembered","remember":true,
+                                      "channel":"terminal"}],
+                         "credentials":[]}
+                        """;
 }

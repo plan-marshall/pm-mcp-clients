@@ -160,16 +160,16 @@ public final class CredentialsCommand implements Callable<Integer> {
         out.println(MessageCatalogue.format(locale, "operator.credentials.header", Map.of("title", title)));
         out.println("  " + pad(MessageCatalogue.format(locale, "operator.credentials.entry", Map.of()))
                             + MessageCatalogue.format(locale, "operator.credentials.entry_value",
-                                                Map.of(KEY, key, "providers", providerHint(status, locale))));
+                            Map.of(KEY, key, "providers", providerHint(status, locale))));
         out.println("  " + pad(MessageCatalogue.format(locale, ROTATE.equals(mode)
                             ? "operator.credentials.rotate" : "operator.credentials.replace", Map.of()))
                             + MessageCatalogue.format(locale, ROTATE.equals(mode)
                                                 ? "operator.credentials.rotate_value" : "operator.credentials.replace_value",
-                                                Map.of()));
+                            Map.of()));
         out.println("  " + pad(MessageCatalogue.format(locale, "operator.credentials.now", Map.of()))
                             + MessageCatalogue.format(locale, "operator.credentials.now_value",
-                                                Map.of("kind", kindOf(status, locale),
-                                                                    "expiry", expiryOf(status, locale))));
+                            Map.of("kind", kindOf(status, locale),
+                                                "expiry", expiryOf(status, locale))));
         out.println("  " + MessageCatalogue.format(locale, "operator.credentials.store_hint",
                             Map.of("store", storeHint(status, locale))));
         out.flush();

@@ -12,7 +12,6 @@ package de.planmarshall.operator.dialogue;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -89,7 +88,7 @@ class DialogueSafetyTest {
 
     @ParameterizedTest(name = "a {0} of type {1} is read without echo")
     @CsvSource(delimiter = '|', value = {"credential|text", "api_key|text", "pat|text", "passphrase|text",
-                            "tokens|list<text>"})
+                        "tokens|list<text>"})
     @DisplayName("a secret field is never read through the echoing line reader")
     void secretFieldNamesAreReadWithoutEcho(String name, String type) throws Exception {
         var frame = StateDialogue.fromJson("""
@@ -103,7 +102,7 @@ class DialogueSafetyTest {
         var writer = new StringWriter();
         var out = new PrintWriter(writer, true);
         try (var terminal = new DumbTerminal(
-                                 new ByteArrayInputStream(("\ns3cret\n").getBytes(StandardCharsets.UTF_8)), rendered)) {
+                                 new ByteArrayInputStream("\ns3cret\n".getBytes(StandardCharsets.UTF_8)), rendered)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var dialogue = new StateDialogue(source, out, "en",
                                 (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId));
@@ -202,7 +201,7 @@ class DialogueSafetyTest {
                             "Checking 2 harnesses", Map.of(), List.of());
         var source = new SlowWorkingSource(6, working, completed());
         var delays = new ArrayList<Long>();
-        var clock = new long[] {0};
+        var clock = new long[]{0};
         var pacer = new StateDialogue.Pacer() {
             @Override
             public long nanoTime() {

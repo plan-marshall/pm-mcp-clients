@@ -16,31 +16,30 @@ plan-marshall läuft. Diese Maschine ist noch nicht eingerichtet.
 
 Wo möchtest du sie einrichten?   w) in der Web-App [Enter]   h) hier, im Termina l   ?   › q
 pm [Einrichtung 0/7 · Einrichtung cui-parent 2/10] › config
-Wie diese Maschine eingerichtet ist
-  Revision der Einstellungen 4
-Bereiche
-   1) Sprache                 English, models English
-   2) Harnesses               Claude Code 2.4.1 (default), OpenCode 1.9.0
-   3) Modelle                 4 models on 2 harnesses
-   4) Rollen                  31 roles
+Einstellungen · Wie diese Maschine eingerichtet ist
+  Bereiche
+   1) Sprache                 Englisch, Modelle Englisch
+   2) Harnesses               Claude Code 2.4.1 (Vorgabe), OpenCode 1.9.0
+   3) Modelle                 4 Modelle auf 2 Harnesses
+   4) Rollen                  31 Rollen
    5) Zugangsdaten            macOS Keychain
    6) Provider                GitHub (gh); SonarCloud not available
    7) Pläne                   Pull Request · Test first · key points
-Tokens
+  Tokens
    8) github                  GitHub · fine-grained · ⚠ läuft in 9 Tagen ab
    9) sonar                   SonarCloud · user token · kein Ablauf bekannt
   10) Gemerkte Zustimmungen   2
   11) Dokumente               Jedes Mal fragen
   12) Gekoppelte Geräte       3 Geräte · Netzwerk-Listener an
   13) Aufräumen               30 Tage, Erinnerung 3 Tage
-Öffne: 1-13   q) verlasse   ?   › q
+Öffne: 1-13   v) verlasse   ?   › q
 pm [Einrichtung 0/7 · Einrichtung cui-parent 2/10] › web devices
 Gekoppelte Geräte · Die Browser, die auf dieser Maschine handeln können
-    1) Firefox on mbp-oliver   gekoppelt 12. Mai von loopback   zuletzt benutzt <ago>
-    2) Safari on iPad   gekoppelt 20. Mai von network   zuletzt benutzt <ago>
-    3) Chrome on build-box   gekoppelt 2. Juni von loopback   zuletzt benutzt <ago>
-
+    1) Firefox on mbp-oliver   dev-1   gekoppelt 12. Mai von lokaler Verbindung   zuletzt benutzt <ago>
+    2) Safari on iPad   dev-2   gekoppelt 20. Mai von einem Netzwerk   zuletzt benutzt <ago>
+    3) Chrome on build-box   dev-3   gekoppelt 2. Juni von lokaler Verbindung   zuletzt benutzt <ago>
   Die Konsole braucht keine Kopplung und steht nicht in der Liste. Netzwerk-Listener: an.
+eines wählen: web devices revoke <n>
 pm [Einrichtung 0/7 · Einrichtung cui-parent 2/10] › config consents
 Die Zustimmungen, die du dir gemerkt hast
     1) nach Harnesses suchen    scan_harnesses
@@ -49,5 +48,5 @@ Die Zustimmungen, die du dir gemerkt hast
          <timestamp> · Firefox
 
 Eine zurückgenommene Zustimmung wird beim nächsten Lauf ihrer Aktion wieder erfragt.
-Nimm zurück: 1-2   q) verlasse   ?   › q
+Nimm zurück: 1-2   v) verlasse   ?   › q
 pm [Einrichtung 0/7 · Einrichtung cui-parent 2/10] › exit

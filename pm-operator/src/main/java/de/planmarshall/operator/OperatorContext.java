@@ -152,7 +152,7 @@ public final class OperatorContext {
     @Nullable Clock clock, @Nullable Path workingDirectory) {
 
         Seams(@Nullable TerminalProvider terminalProvider, @Nullable BrowserOpener browserOpener,
-                @Nullable Clock clock) {
+                            @Nullable Clock clock) {
             this(terminalProvider, browserOpener, clock, null);
         }
     }

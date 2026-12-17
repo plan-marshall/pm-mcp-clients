@@ -25,7 +25,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.message.MessageCatalogue;
@@ -144,7 +143,7 @@ class ConfigScreensTest {
                             () -> assertEquals(0, code, out.toString() + err.toString()),
                             () -> assertEquals(1, writes.size(), writes.toString()),
                             () -> assertTrue(out.toString().contains(
-                                                "Documents are copied into a plan; the start no longer asks."),
+                                                                    "Documents are copied into a plan; the start no longer asks."),
                                                 out.toString()),
                             () -> assertFalse(out.toString().contains("Documents mode updated: copy"), out.toString()));
     }
@@ -286,41 +285,41 @@ class ConfigScreensTest {
     }
 
     private static final String ONBOARD_COMPLETED = """
-                    {"state":{"state_id":"onboard.completed","kind":"completed","level":"machine"},
-                     "links":[{"id":"settings","rel":"next","method":"POST","href":"/api/v1/onboarding/step"}]}
-                    """;
+                        {"state":{"state_id":"onboard.completed","kind":"completed","level":"machine"},
+                         "links":[{"id":"settings","rel":"next","method":"POST","href":"/api/v1/onboarding/step"}]}
+                        """;
 
     private static final String SETTINGS_CHOOSE = """
-                    {"state":{"state_id":"settings.choose","kind":"operator_wait","level":"machine"},
-                     "links":[{"id":"reconfigure:harnesses","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
-                              {"id":"done","rel":"next","method":"POST","href":"/api/v1/onboarding/step",
-                               "preselected":true}]}
-                    """;
+                        {"state":{"state_id":"settings.choose","kind":"operator_wait","level":"machine"},
+                         "links":[{"id":"reconfigure:harnesses","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
+                                  {"id":"done","rel":"next","method":"POST","href":"/api/v1/onboarding/step",
+                                   "preselected":true}]}
+                        """;
 
     private static final String HARNESS_CONFIRM = """
-                    {"state":{"state_id":"harness.confirm","kind":"operator_wait","level":"machine"},
-                     "facts":{"default":"codex"},
-                     "links":[{"id":"yes","rel":"submit","method":"POST","href":"/api/v1/onboarding/step",
-                               "preselected":true},
-                              {"id":"no","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"}]}
-                    """;
+                        {"state":{"state_id":"harness.confirm","kind":"operator_wait","level":"machine"},
+                         "facts":{"default":"codex"},
+                         "links":[{"id":"yes","rel":"submit","method":"POST","href":"/api/v1/onboarding/step",
+                                   "preselected":true},
+                                  {"id":"no","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"}]}
+                        """;
 
     private static final String SETTINGS = """
-                    {"revision":4,
-                     "aspects":[{"aspect":"language","step":1,"summary":"English, models English"},
-                                {"aspect":"harness","step":2,"summary":"Claude Code 2.4.1 (default)"},
-                                {"aspect":"catalogue","step":3,"summary":"4 models on 2 harnesses"},
-                                {"aspect":"roles","step":4,"summary":"31 roles"},
-                                {"aspect":"providers","step":6,"summary":"GitHub (gh) ready"},
-                                {"aspect":"defaults","step":7,"summary":"pull-request, test-first"}],
-                     "language_interface":"en","language_model":"en","documents_mode":"ask",
-                     "cleanup_durations":{"plans_after_days":30,"epics_after_days":30,"logs_after_days":30,
-                                          "reports_after_days":30,"unenrolled_after_days":30,"remind_after_days":3},
-                     "plan_defaults":{"landing":"landing.pull-request","method":"method.test-first",
-                                      "asking":"ask.key-points"},
-                     "consents":[{"kind":"scan_harnesses","status":"remembered","remember":true,
-                                  "channel":"terminal"}],
-                     "credentials":[{"key":"github","provider":"GitHub","kind":"fine-grained",
-                                     "expires_in_days":9,"expired":false}]}
-                    """;
+                        {"revision":4,
+                         "aspects":[{"aspect":"language","step":1,"summary":"English, models English"},
+                                    {"aspect":"harness","step":2,"summary":"Claude Code 2.4.1 (default)"},
+                                    {"aspect":"catalogue","step":3,"summary":"4 models on 2 harnesses"},
+                                    {"aspect":"roles","step":4,"summary":"31 roles"},
+                                    {"aspect":"providers","step":6,"summary":"GitHub (gh) ready"},
+                                    {"aspect":"defaults","step":7,"summary":"pull-request, test-first"}],
+                         "language_interface":"en","language_model":"en","documents_mode":"ask",
+                         "cleanup_durations":{"plans_after_days":30,"epics_after_days":30,"logs_after_days":30,
+                                              "reports_after_days":30,"unenrolled_after_days":30,"remind_after_days":3},
+                         "plan_defaults":{"landing":"landing.pull-request","method":"method.test-first",
+                                          "asking":"ask.key-points"},
+                         "consents":[{"kind":"scan_harnesses","status":"remembered","remember":true,
+                                      "channel":"terminal"}],
+                         "credentials":[{"key":"github","provider":"GitHub","kind":"fine-grained",
+                                         "expires_in_days":9,"expired":false}]}
+                        """;
 }

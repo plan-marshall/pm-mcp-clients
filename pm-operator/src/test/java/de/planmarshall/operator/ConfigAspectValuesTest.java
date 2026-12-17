@@ -71,13 +71,13 @@ class ConfigAspectValuesTest {
 
     @ParameterizedTest(name = "{0} prints its effective values and their source")
     @CsvSource(delimiter = '|', value = {
-                            "language|language.reconfigure|language.interface|fr|machine",
-                            "harnesses|harness.reconfigure|harness.enrolled|claude|machine",
-                            "models|catalogue.reconfigure|models.allowed|anthropic:claude|project",
-                            "roles|roles.reconfigure|roles|default|machine",
-                            "credentials|store.reconfigure|credentials.store|os|machine",
-                            "providers|providers.reconfigure|providers.verified|github|team",
-                            "plan-defaults|defaults.reconfigure|plan_defaults.landing|pull-request|machine"
+                        "language|language.reconfigure|language.interface|fr|machine",
+                        "harnesses|harness.reconfigure|harness.enrolled|claude|machine",
+                        "models|catalogue.reconfigure|models.allowed|anthropic:claude|project",
+                        "roles|roles.reconfigure|roles|default|machine",
+                        "credentials|store.reconfigure|credentials.store|os|machine",
+                        "providers|providers.reconfigure|providers.verified|github|team",
+                        "plan-defaults|defaults.reconfigure|plan_defaults.landing|pull-request|machine"
     })
     @DisplayName("each aspect prints its effective values and their source after the run")
     void eachAspectPrintsEffectiveValuesAndSource(String verb, String stateId, String key, String value,
@@ -121,7 +121,7 @@ class ConfigAspectValuesTest {
                 if (body.contains("reconfigure:plan-defaults")) {
                     response.json(200, frame("defaults.reconfigure",
                                         "{\"landing\":\"main\",\"method\":\"test-first\","
-                                            + "\"asking\":\"key-points\",\"posture\":\"standard\"}"));
+                                                            + "\"asking\":\"key-points\",\"posture\":\"standard\"}"));
                 } else {
                     response.json(200, SETTINGS_CHOOSE);
                 }
@@ -243,39 +243,39 @@ class ConfigAspectValuesTest {
     }
 
     private static final String ONBOARD_COMPLETED = """
-                    {"state":{"state_id":"onboard.completed","kind":"completed","level":"machine"},
-                     "links":[{"id":"settings","rel":"next","method":"POST","href":"/api/v1/onboarding/step"}]}
-                    """;
+                        {"state":{"state_id":"onboard.completed","kind":"completed","level":"machine"},
+                         "links":[{"id":"settings","rel":"next","method":"POST","href":"/api/v1/onboarding/step"}]}
+                        """;
 
     private static final String SETTINGS_CHOOSE = """
-                    {"state":{"state_id":"settings.choose","kind":"operator_wait","level":"machine"},
-                     "links":[{"id":"reconfigure:language","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
-                              {"id":"reconfigure:harnesses","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
-                              {"id":"reconfigure:models","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
-                              {"id":"reconfigure:roles","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
-                              {"id":"reconfigure:credentials","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
-                              {"id":"reconfigure:providers","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
-                              {"id":"reconfigure:plan-defaults","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
-                              {"id":"done","rel":"next","method":"POST","href":"/api/v1/onboarding/step",
-                               "preselected":true}]}
-                    """;
+                        {"state":{"state_id":"settings.choose","kind":"operator_wait","level":"machine"},
+                         "links":[{"id":"reconfigure:language","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
+                                  {"id":"reconfigure:harnesses","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
+                                  {"id":"reconfigure:models","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
+                                  {"id":"reconfigure:roles","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
+                                  {"id":"reconfigure:credentials","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
+                                  {"id":"reconfigure:providers","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
+                                  {"id":"reconfigure:plan-defaults","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
+                                  {"id":"done","rel":"next","method":"POST","href":"/api/v1/onboarding/step",
+                                   "preselected":true}]}
+                        """;
 
     private static final String HARNESS_CONSENT = """
-                    {"state":{"state_id":"harness.consent","kind":"operator_wait","level":"machine"},
-                     "facts":{"summary":"Look for harnesses?","kind":"scan_harnesses"},
-                     "links":[{"id":"no","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
-                              {"id":"yes","rel":"next","method":"POST","href":"/api/v1/onboarding/step",
-                               "preselected":true}]}
-                    """;
+                        {"state":{"state_id":"harness.consent","kind":"operator_wait","level":"machine"},
+                         "facts":{"summary":"Look for harnesses?","kind":"scan_harnesses"},
+                         "links":[{"id":"no","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
+                                  {"id":"yes","rel":"next","method":"POST","href":"/api/v1/onboarding/step",
+                                   "preselected":true}]}
+                        """;
 
     private static final String SETTINGS = """
-                    {"revision":4,
-                     "aspects":[{"aspect":"language","step":1,"summary":"English, models English"}],
-                     "language_interface":"en","language_model":"en","documents_mode":"ask",
-                     "cleanup_durations":{"plans_after_days":30,"epics_after_days":30,"logs_after_days":30,
-                                          "reports_after_days":30,"unenrolled_after_days":30,"remind_after_days":3},
-                     "plan_defaults":{"landing":"landing.pull-request","method":"method.test-first",
-                                      "asking":"ask.key-points"},
-                     "consents":[],"credentials":[]}
-                    """;
+                        {"revision":4,
+                         "aspects":[{"aspect":"language","step":1,"summary":"English, models English"}],
+                         "language_interface":"en","language_model":"en","documents_mode":"ask",
+                         "cleanup_durations":{"plans_after_days":30,"epics_after_days":30,"logs_after_days":30,
+                                              "reports_after_days":30,"unenrolled_after_days":30,"remind_after_days":3},
+                         "plan_defaults":{"landing":"landing.pull-request","method":"method.test-first",
+                                          "asking":"ask.key-points"},
+                         "consents":[],"credentials":[]}
+                        """;
 }

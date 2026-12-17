@@ -420,9 +420,9 @@ public final class StateDialogue {
                     return frame;
                 }
                 if (frame.links().isEmpty()) {
-                    if (!"working".equals(frame.kind())) {
-                        // A non-final state without links that is not working cannot advance on its
-                        // own: the wait ends with the missing-input exit instead of polling forever.
+                    if ("operator_wait".equals(frame.kind())) {
+                        // A non-final operator wait without links cannot advance on its own: the
+                        // wait ends with the missing-input exit instead of polling forever.
                         throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
                     }
                     if (workingPrompt == null) {
@@ -756,7 +756,7 @@ public final class StateDialogue {
                             || lower.contains("api_key") || lower.contains("apikey")) {
             return true;
         }
-        return lower.equals("pat") || lower.endsWith("_pat") || lower.startsWith("pat_");
+        return "pat".equals(lower) || lower.endsWith("_pat") || lower.startsWith("pat_");
     }
 
     private String fieldLabel(String name) {

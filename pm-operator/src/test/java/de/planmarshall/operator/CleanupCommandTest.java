@@ -1956,7 +1956,7 @@ class CleanupCommandTest {
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(output.contains("20) ▸ item-20"), output),
                             () -> assertTrue(targets.stream().anyMatch(
-                                                target -> target.contains("project=pm-mcp-clients")),
+                                                                    target -> target.contains("project=pm-mcp-clients")),
                                                 targets.toString()));
     }
 

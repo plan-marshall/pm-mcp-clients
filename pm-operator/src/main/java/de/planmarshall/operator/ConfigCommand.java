@@ -14,9 +14,11 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
+import java.util.regex.Pattern;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReaderBuilder;
 import org.jspecify.annotations.Nullable;
@@ -418,21 +420,21 @@ public final class ConfigCommand implements Callable<Integer> {
     static String localizedSummary(String locale, OnboardingAspect aspect, String summary,
                         MachineSettingsRecord settings) {
         var clean = TerminalSanitizer.sanitizeLine(summary);
-        if (!locale.toLowerCase(java.util.Locale.ROOT).startsWith("de")) {
+        if (!locale.toLowerCase(Locale.ROOT).startsWith("de")) {
             return clean;
         }
         if (aspect == OnboardingAspect.MODELS || summary.contains("models on") || summary.contains("models")) {
-            var models = java.util.regex.Pattern.compile("(\\d+) models on (\\d+) harnesses").matcher(summary);
+            var models = Pattern.compile("(\\d+) models on (\\d+) harnesses").matcher(summary);
             if (models.matches()) {
                 return models.group(1) + " Modelle auf " + models.group(2) + " Harnesses";
             }
-            var modelPair = java.util.regex.Pattern.compile("(.+), models (.+)").matcher(summary);
+            var modelPair = Pattern.compile("(.+), models (.+)").matcher(summary);
             if (modelPair.matches()) {
                 return germanLanguage(modelPair.group(1), locale) + ", Modelle "
                                     + germanLanguage(modelPair.group(2), locale);
             }
         }
-        var roles = java.util.regex.Pattern.compile("(\\d+) roles.*").matcher(summary);
+        var roles = Pattern.compile("(\\d+) roles.*").matcher(summary);
         if (roles.matches()) {
             return roles.group(1) + " Rollen";
         }
@@ -442,7 +444,7 @@ public final class ConfigCommand implements Callable<Integer> {
     }
 
     private static String germanLanguage(String word, String locale) {
-        var key = "onboard.value." + word.toLowerCase(java.util.Locale.ROOT);
+        var key = "onboard.value." + word.toLowerCase(Locale.ROOT);
         if (MessageCatalogue.hasKey(locale, key)) {
             return MessageCatalogue.format(locale, key, Map.of());
         }
@@ -1616,7 +1618,7 @@ public final class ConfigCommand implements Callable<Integer> {
                                                             Map.of(RANGE, "1-" + current.consents().size()))
                                                             + "   " + ChoicePrompt.leaveKey(locale) + ") "
                                                             + MessageCatalogue.format(locale, "operator.consents.quit",
-                                                                                Map.of())
+                                                            Map.of())
                                                             + "   ?   " + Glyphs.CHEVRON + " "));
                     out.flush();
                     String line;
@@ -1776,7 +1778,7 @@ public final class ConfigCommand implements Callable<Integer> {
 
         private static String otherNumbers(DocumentsMode current) {
             var values = DocumentsMode.values();
-            var numbers = new java.util.ArrayList<Integer>();
+            var numbers = new ArrayList<Integer>();
             for (int index = 0; index < values.length; index++) {
                 if (values[index] != current) {
                     numbers.add(index + 1);

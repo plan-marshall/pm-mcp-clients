@@ -20,16 +20,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import org.jline.reader.LineReaderBuilder;
+import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
@@ -421,7 +426,7 @@ class StateDialogueTest {
         var working = new StateDialogue.Frame("harness.probe", "working", 2, 7,
                             "Checking 2 harnesses", Map.of(), List.of());
         var source = new SlowWorkingSource(2000, working, completed());
-        var clock = new long[] {0};
+        var clock = new long[]{0};
         var pacer = new StateDialogue.Pacer() {
             @Override
             public long nanoTime() {
@@ -582,12 +587,12 @@ class StateDialogueTest {
         var source = new RecordingSource(frame, completed());
         var writer = new StringWriter();
         var out = new PrintWriter(writer, true);
-        var rendered = new java.io.ByteArrayOutputStream();
-        try (var terminal = new org.jline.terminal.impl.DumbTerminal(
-                                 new java.io.ByteArrayInputStream(
-                                                     "\nAda\n1\ns3cret\n".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+        var rendered = new ByteArrayOutputStream();
+        try (var terminal = new DumbTerminal(
+                                 new ByteArrayInputStream(
+                                                     "\nAda\n1\ns3cret\n".getBytes(StandardCharsets.UTF_8)),
                                  rendered)) {
-            var reader = org.jline.reader.LineReaderBuilder.builder().terminal(terminal).build();
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
             new StateDialogue(source, out, "en",
                                 (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId)).run();
 
@@ -595,7 +600,7 @@ class StateDialogueTest {
             assertEquals("Ada", source.bodies.getFirst().get("name"));
             assertEquals(List.of("alpha"), source.bodies.getFirst().get("toggles"));
             assertEquals("s3cret", source.bodies.getFirst().get("token"));
-            var output = writer + rendered.toString(java.nio.charset.StandardCharsets.UTF_8);
+            var output = writer + rendered.toString(StandardCharsets.UTF_8);
             assertAll(
                                 () -> assertFalse(output.contains("s3cret"), "the secret was echoed: " + output),
                                 () -> assertFalse(output.contains("******"), "the secret length was shown: " + output),

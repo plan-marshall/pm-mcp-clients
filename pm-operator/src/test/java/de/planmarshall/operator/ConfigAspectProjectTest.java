@@ -24,10 +24,9 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
 import org.junit.jupiter.api.AfterEach;
@@ -145,21 +144,21 @@ class ConfigAspectProjectTest {
                                                 targets.toString()));
     }
 
-    private static String path(de.planmarshall.api.testsupport.FakeRuntimeServer.Request request) {
+    private static String path(FakeRuntimeServer.Request request) {
         var target = request.target();
         var question = target.indexOf('?');
         return question < 0 ? target : target.substring(0, question);
     }
 
     private static final String ONBOARD_COMPLETED = """
-                    {"state":{"state_id":"onboard.completed","kind":"completed"},
-                     "facts":{"summary":"done"},
-                     "links":[{"id":"settings","rel":"next","method":"POST","href":"/api/v1/onboarding/step"}]}
-                    """;
+                        {"state":{"state_id":"onboard.completed","kind":"completed"},
+                         "facts":{"summary":"done"},
+                         "links":[{"id":"settings","rel":"next","method":"POST","href":"/api/v1/onboarding/step"}]}
+                        """;
 
     private static final String SETTINGS_CHOOSE = """
-                    {"state":{"state_id":"settings.choose","kind":"operator_wait"},
-                     "facts":{},
-                     "links":[{"id":"done","rel":"next","method":"POST","href":"/api/v1/onboarding/step"}]}
-                    """;
+                        {"state":{"state_id":"settings.choose","kind":"operator_wait"},
+                         "facts":{},
+                         "links":[{"id":"done","rel":"next","method":"POST","href":"/api/v1/onboarding/step"}]}
+                        """;
 }

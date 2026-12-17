@@ -18,7 +18,9 @@ import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
@@ -151,7 +153,7 @@ class DialogueSourceTest {
     @Test
     @DisplayName("a project's setup link with parameters sends the typed values and keeps its own link id")
     void projectSetupLinkSendsTypedValuesAndKeepsLinkId() throws Exception {
-        var bodies = new java.util.ArrayList<String>();
+        var bodies = new ArrayList<String>();
         fixture.start((request, response) -> {
             if ("/api/v1/projects/cui-parent/setup".equals(request.target()) && "POST".equals(request.method())) {
                 bodies.add(request.bodyText());
@@ -164,7 +166,7 @@ class DialogueSourceTest {
 
         var context = context();
         var source = new ProjectOnboardingSource(context.runtime(true), context.gate(), "cui-parent");
-        source.choose("set", java.util.Map.of("name", "Ada", "link", "hijack"));
+        source.choose("set", Map.of("name", "Ada", "link", "hijack"));
 
         assertAll(
                             () -> assertEquals(1, bodies.size(), bodies.toString()),
@@ -176,7 +178,7 @@ class DialogueSourceTest {
     @Test
     @DisplayName("the machine onboarding source keeps its link id when a typed value is named link")
     void onboardingLinkIdCannotBeOverwrittenByAValue() throws Exception {
-        var bodies = new java.util.ArrayList<String>();
+        var bodies = new ArrayList<String>();
         fixture.start((request, response) -> {
             if (OnboardingSource.STEP_PATH.equals(request.target()) && "POST".equals(request.method())) {
                 bodies.add(request.bodyText());
@@ -188,7 +190,7 @@ class DialogueSourceTest {
 
         var context = context();
         var source = new OnboardingSource(context.runtime(true), context.gate());
-        source.choose("begin", java.util.Map.of("link", "hijack", "x", "1"));
+        source.choose("begin", Map.of("link", "hijack", "x", "1"));
 
         assertAll(
                             () -> assertEquals(1, bodies.size(), bodies.toString()),

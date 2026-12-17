@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.jline.terminal.impl.DumbTerminal;
 
@@ -36,6 +37,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
 import picocli.CommandLine;
 
 @EnableGeneratorController
@@ -63,7 +65,7 @@ class WebDevicesD5Test {
 
     private OperatorContext context(String typed, String language, ByteArrayOutputStream terminalOut) {
         var input = new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8));
-        var env = new ClientEnvironment(language, false, List.of(), java.util.Map.of());
+        var env = new ClientEnvironment(language, false, List.of(), Map.of());
         return new OperatorContext(fixture.environment(), tempDir, true, env,
                             () -> new DumbTerminal(input, terminalOut == null ? new ByteArrayOutputStream() : terminalOut),
                             null);
@@ -138,7 +140,7 @@ class WebDevicesD5Test {
         cmd.execute();
 
         var lines = writer.toString().lines().filter(line -> !line.isBlank()).toList();
-        assertEquals(MessageCatalogue.format("de", "operator.devices.act_on_one", java.util.Map.of()),
+        assertEquals(MessageCatalogue.format("de", "operator.devices.act_on_one", Map.of()),
                             lines.getLast(), writer.toString());
     }
 

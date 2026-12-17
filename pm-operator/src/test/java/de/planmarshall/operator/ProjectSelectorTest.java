@@ -260,7 +260,7 @@ class ProjectSelectorTest {
 
             var outcome = ProjectSelector.rewrite(context, new PrintWriter(new StringWriter()),
                                 new PrintWriter(err), new String[]{"status", "--project", ".",
-                                    "--json"});
+                                                    "--json"});
 
             assertAll(
                                 () -> assertFalse(outcome.proceed(), err.toString()),
@@ -273,7 +273,7 @@ class ProjectSelectorTest {
     @DisplayName("--plan ? offers the live plans as a list and replaces the question with the chosen plan id")
     void planQuestionOffersTheLivePlans() throws Exception {
         try (var fixture = RuntimeFixture.create();
-                            var borrowed = VirtualScreenTerminal.create(120, 30)) {
+             var borrowed = VirtualScreenTerminal.create(120, 30)) {
             PmOperatorTest.writeLiveRecord(fixture);
             fixture.start((request, response) -> {
                 if ("/api/v1/plans".equals(request.target())) {

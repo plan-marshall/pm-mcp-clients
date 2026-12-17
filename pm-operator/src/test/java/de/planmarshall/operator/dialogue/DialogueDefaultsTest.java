@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringReader;
 import java.io.StringWriter;
@@ -74,7 +75,7 @@ class DialogueDefaultsTest {
         return new StateDialogue(source, out, "en", stateId -> new ChoicePrompt(reader, out, "en", stateId));
     }
 
-    private static StateDialogue.Frame form(String facts, String params) throws java.io.IOException {
+    private static StateDialogue.Frame form(String facts, String params) throws IOException {
         return StateDialogue.fromJson("""
                             {"state":"form.choose","operator":{"state":{"state_id":"form.choose","kind":"operator_wait"},
                               "facts":%s,

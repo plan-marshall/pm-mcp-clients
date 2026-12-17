@@ -24,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -79,7 +80,7 @@ class CredentialsVerbsTest {
     }
 
     private void present() throws IOException {
-        var current = new java.util.concurrent.atomic.AtomicReference<>("settings.choose");
+        var current = new AtomicReference<>("settings.choose");
         fixture.start((request, response) -> {
             requests.add(request.method() + " " + request.target());
             if ("/api/v1/credentials/github".equals(request.target()) && "GET".equals(request.method())) {
@@ -249,7 +250,7 @@ class CredentialsVerbsTest {
     }
 
     private void verificationFixture() throws IOException {
-        var current = new java.util.concurrent.atomic.AtomicReference<>("settings.choose");
+        var current = new AtomicReference<>("settings.choose");
         fixture.start((request, response) -> {
             requests.add(request.method() + " " + request.target());
             if ("/api/v1/credentials/github".equals(request.target()) && "GET".equals(request.method())) {

@@ -18,12 +18,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Attributes;
 import org.jline.terminal.impl.DumbTerminal;
+import org.jline.utils.NonBlockingReader;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -90,19 +92,19 @@ class SecretReaderTest {
         var buffer = new SecretReader.Buffer();
         buffer.add('a');
         buffer.add('b');
-        var failing = new org.jline.utils.NonBlockingReader() {
+        var failing = new NonBlockingReader() {
             private int calls;
 
             @Override
-            public int read(long timeout, boolean isPeek) throws java.io.IOException {
+            public int read(long timeout, boolean isPeek) throws IOException {
                 if (calls++ > 0) {
-                    throw new java.io.IOException("terminal gone");
+                    throw new IOException("terminal gone");
                 }
                 return 'x';
             }
 
             @Override
-            public int readBuffered(char[] b, int off, int len, long timeout) throws java.io.IOException {
+            public int readBuffered(char[] b, int off, int len, long timeout) throws IOException {
                 return -1;
             }
 
@@ -112,7 +114,7 @@ class SecretReaderTest {
             }
         };
 
-        assertThrows(java.io.IOException.class, () -> SecretReader.readInto(failing, buffer));
+        assertThrows(IOException.class, () -> SecretReader.readInto(failing, buffer));
         assertEquals(0, buffer.length(), "the half-read secret is cleared on the error path");
     }
 

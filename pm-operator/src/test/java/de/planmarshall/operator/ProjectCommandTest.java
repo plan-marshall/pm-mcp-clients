@@ -150,7 +150,9 @@ class ProjectCommandTest {
             }
         });
 
-        var code = executeWithInput("", "project", "setup", "cui-parent");
+        // Standard input stays open with a pending key: a closed standard input now ends the wait
+        // with the missing-input exit instead of polling on.
+        var code = executeWithInput("x", "project", "setup", "cui-parent");
 
         assertAll(
                             () -> assertEquals(0, code, out.toString()),
