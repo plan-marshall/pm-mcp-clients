@@ -1133,6 +1133,10 @@
 
   .step-line-wrap {
     position: relative;
+    /* The horizontal scroll of the step line stays inside its own bar; the clip keeps a little
+       room so the bar's focus ring is not cut. */
+    overflow: clip;
+    overflow-clip-margin: 4px;
   }
 
   .step-line {
