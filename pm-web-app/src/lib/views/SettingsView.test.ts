@@ -772,6 +772,22 @@ describe('the machine settings panels of the one settings view', () => {
     expect(screen.getByText(/GitHub · Fine-grained/)).toBeInTheDocument();
   });
 
+  it('offers the credential acts only at the credential row', async () => {
+    render(SettingsView);
+    await openTab('Credentials');
+
+    await waitFor(() => expect(screen.getByTestId('rotate-sonar')).toBeInTheDocument());
+    const panel = screen.getByTestId('settings-panel-credentials');
+    expect(screen.queryByTestId('credential-entry')).toBeNull();
+    expect(panel.querySelectorAll('[data-testid^="change-aspect-"]')).toHaveLength(0);
+    expect(screen.getAllByTestId('rotate-github')).toHaveLength(1);
+    expect(screen.getAllByTestId('replace-github')).toHaveLength(1);
+    for (const row of Array.from(panel.querySelectorAll('.credential-row'))) {
+      expect(row.querySelector('[data-testid^="rotate-"]')).not.toBeNull();
+      expect(row.querySelector('[data-testid^="replace-"]')).not.toBeNull();
+    }
+  });
+
   it('stores a rotated token and never shows it again', async () => {
     const setCredentialSpy = vi.spyOn(apiClient, 'setCredential').mockResolvedValue();
     vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({

@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import path from 'node:path';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import CompletionReportView from './CompletionReportView.svelte';
 import { apiClient, type PlanCompletionReport } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 
 function useCatalogue(locale: 'de' | 'en'): void {
   currentLocale.set(locale);
@@ -135,6 +137,15 @@ describe('CompletionReportView component', () => {
 
   beforeEach(() => {
     vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(mockReport);
+  });
+
+  it('wraps the report path as text and keeps the report content inset from its column edge', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'CompletionReportView.svelte'));
+    const breadcrumb = ruleOf(sheet, '.report-breadcrumb');
+    expect(breadcrumb).toMatch(/display:\s*block;/);
+    expect(breadcrumb).toMatch(/overflow-wrap:\s*anywhere;/);
+    expect(breadcrumb).not.toMatch(/flex-wrap:\s*wrap/);
+    expect(ruleOf(sheet, '.completion-report')).toMatch(/padding-inline:\s*var\(--space-4\);/);
   });
 
   it('renders completion report details, deliverables, and decisions', async () => {

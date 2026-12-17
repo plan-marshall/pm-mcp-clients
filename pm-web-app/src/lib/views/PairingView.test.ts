@@ -87,6 +87,15 @@ describe('PairingView component', () => {
     }
   });
 
+  it('places the pairing form before the theme and language controls in DOM order', () => {
+    render(PairingView);
+
+    const form = document.querySelector('.pair-card__form') as HTMLElement;
+    const preferences = screen.getByTestId('pairing-preferences');
+    expect(form).not.toBeNull();
+    expect(form.compareDocumentPosition(preferences) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('renders pairing page title and input with CodeField', () => {
     render(PairingView);
 

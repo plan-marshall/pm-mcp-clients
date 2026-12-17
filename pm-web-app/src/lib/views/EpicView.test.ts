@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import path from 'node:path';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import EpicView from './EpicView.svelte';
+import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { apiClient, type EpicProcess, type EpicResource, type ReviewResource } from '../api/client';
 import { ClientError } from '../api/errors';
 import { runtimeStore } from '../stores/runtime';
@@ -333,6 +335,38 @@ describe('EpicView component', () => {
     expect(screen.getByTestId('epic-next-plan')).toHaveTextContent(
       'Next plan: relay-reconnect-metrics',
     );
+  });
+
+  it('shows the plan id chip only where the title differs from the id', async () => {
+    const resource: EpicResource = {
+      ...mockResource,
+      workstreams: [
+        {
+          ...mockResource.workstreams[0],
+          rows: [
+            ...mockResource.workstreams[0].rows,
+            {
+              plan_id: 'relay-auth-v2',
+              title: 'relay-auth-v2',
+              status: 'staged',
+            },
+          ],
+        },
+      ],
+    };
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(resource);
+    render(EpicView);
+
+    await screen.findByTestId('epic-row-relay-docs');
+    expect(screen.getByTestId('epic-plan-chip-relay-docs')).toBeInTheDocument();
+    expect(screen.queryByTestId('epic-plan-chip-relay-auth-v2')).toBeNull();
+  });
+
+  it('keeps the workstream row in two lines at the phone width instead of stacking it', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'EpicView.svelte'));
+    const narrow = blockOf(sheet, '@media (max-width: 480px)');
+    expect(ruleOf(narrow, '.workstream__row')).toMatch(/flex-wrap:\s*wrap;/);
+    expect(ruleOf(narrow, '.workstream__row')).not.toMatch(/flex-direction:\s*column/);
   });
 
   it('names an unreadable wait, a held wait, and echoes an unknown reason', async () => {

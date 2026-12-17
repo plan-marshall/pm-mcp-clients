@@ -418,4 +418,34 @@ describe('NodeNarrative component', () => {
 
     expect(ruleOf(css, '.child-task__id')).toContain('white-space: nowrap;');
   });
+
+  it('lays a child task out as row slots and wraps its facts without breaking a value from its unit', () => {
+    render(NodeNarrative, {
+      props: { node: execute, plan, onSelectTask: vi.fn(), onSelectNode: vi.fn() },
+    });
+
+    const row = screen.getByTestId('node-child-task-TASK-001');
+    expect(row.querySelector('.child-task__glyph')).not.toBeNull();
+    expect(row.querySelector('.child-task__id')).not.toBeNull();
+    expect(row.querySelector('.child-task__role')).not.toBeNull();
+
+    const facts = row.querySelector('.child-task__facts');
+    expect(facts).not.toBeNull();
+    expect(facts?.querySelector('.child-task__model')).toHaveTextContent('claude sonnet');
+    expect(facts?.querySelector('.child-task__attempt')).toHaveTextContent('attempt 1');
+    expect(facts?.querySelector('.child-task__status')).toHaveTextContent('done');
+    expect(facts?.querySelector('.child-task__duration')).toHaveTextContent('4 min');
+    expect(facts?.querySelector('.child-task__tokens')).toHaveTextContent('22 k');
+    expect(facts?.querySelector('.child-task__activity')).toHaveTextContent('Activity recorded');
+
+    for (const fact of Array.from(facts?.querySelectorAll('.child-task__fact') ?? [])) {
+      expect(fact).toHaveClass('child-task__fact');
+    }
+    expect(facts?.querySelector('.child-task__duration')).toHaveClass('child-task__fact');
+    expect(facts?.querySelector('.child-task__tokens')).toHaveClass('child-task__fact');
+
+    const css = stylesheetOf(path.resolve(__dirname, './NodeNarrative.svelte'));
+    expect(ruleOf(css, '.child-task__facts')).toMatch(/flex-wrap:\s*wrap;/);
+    expect(ruleOf(css, '.child-task__fact')).toMatch(/white-space:\s*nowrap;/);
+  });
 });

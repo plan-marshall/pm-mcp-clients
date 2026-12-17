@@ -20,8 +20,9 @@ import { formatTime } from '../display/format';
 import { runtimeStore, openPlanView, adoptRouteFromLocation } from '../stores/runtime';
 import { resetChatStores } from '../chat/registry';
 import { PLAN_PROCESS_REFRESH_EVENTS } from '../stores/refreshEvents';
-import { ruleOf, stylesheetOf } from '../test/stylesheet';
+import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { makeRuntimeState } from '../test/runtimeState';
+import { loadMessages } from '../../test/catalogue-fixture';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
 
@@ -223,6 +224,86 @@ describe('PlanView component', () => {
     expect(screen.getByTestId('plan-pr-chip')).toHaveTextContent('PR #214');
 
     expect(screen.getByTestId('plan-tokens')).toHaveTextContent(/412 k/);
+  });
+
+  it('folds the tokens and the change line behind one disclosure in the phone head', async () => {
+    vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
+      ...mockPlan,
+      change: { files: 12, insertions: 340, deletions: 27, unplanned: 2 },
+    });
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(max-width: 767px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      const disclosure = screen.getByTestId('plan-head-disclosure');
+      expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+      const controlled = document.getElementById(disclosure.getAttribute('aria-controls') ?? '');
+      expect(controlled).not.toBeNull();
+      expect(controlled?.id).toBe('plan-head-details');
+      expect(controlled).toContainElement(screen.getByTestId('plan-tokens'));
+      expect(controlled).toContainElement(screen.getByTestId('plan-change-size-row'));
+
+      await fireEvent.click(disclosure);
+      expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+      expect(controlled).toHaveClass('plan-head-details--open');
+
+      const stylesheet = stylesheetOf(path.resolve(__dirname, 'PlanView.svelte'));
+      const phone = blockOf(stylesheet, '@media (max-width: 767px)');
+      expect(ruleOf(phone, '.plan-head-details:not(.plan-head-details--open)')).toMatch(
+        /display:\s*none;/,
+      );
+      expect(ruleOf(phone, '.plan-head-disclosure')).toMatch(/display:\s*inline-flex;/);
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('keeps the plan chips on one line and the action bar to its primary and overflow at the phone width', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(max-width: 767px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      expect(screen.getByTestId('plan-id-chip')).toBeInTheDocument();
+      expect(screen.getByTestId('plan-pr-chip')).toBeInTheDocument();
+      const stylesheet = stylesheetOf(path.resolve(__dirname, 'PlanView.svelte'));
+      expect(ruleOf(stylesheet, '.plan-id-chip')).toMatch(/white-space:\s*nowrap;/);
+      expect(ruleOf(stylesheet, '.plan-pr-chip')).toMatch(/white-space:\s*nowrap;/);
+
+      const bar = screen.getByTestId('action-bar');
+      expect(within(bar).getByTestId('action-pause')).toBeInTheDocument();
+      expect(within(bar).queryByTestId('action-chat')).toBeNull();
+      expect(within(bar).getByTestId('action-bar-overflow')).toBeInTheDocument();
+      await fireEvent.click(within(bar).getByTestId('action-bar-overflow'));
+      const menu = await screen.findByRole('menu');
+      expect(menu).toHaveTextContent('Chat');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('pins the German label of the phone head disclosure', () => {
+    expect(loadMessages('de')['plan.view.head_fold']).toBe('Tokens und Änderung');
+  });
+
+  it('gives the task page’s tree column the width a node needs on one line', () => {
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'PlanView.svelte'));
+    const rule = ruleOf(stylesheet, ".plan-panel-host[data-layout='side'] .plan-tree-panel");
+    expect(rule).toMatch(/flex:\s*0\s+1\s+420px;/);
+    expect(rule).toMatch(/min-width:\s*320px;/);
   });
 
   it('shows the phase icon on the phase label and the process-tree phase header', async () => {

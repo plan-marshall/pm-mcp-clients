@@ -1,6 +1,8 @@
+import path from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import Tabs from './Tabs.svelte';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 
 /**
  * `Tabs` (VD-P-05, VD-S-03): the underline tab list, the active tab in the brand colour, and the
@@ -166,6 +168,33 @@ describe('Tabs', () => {
     await rerender({ tabs: TABS, active: 'done' });
 
     expect(screen.getByRole('tab', { name: /Done/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('scrolls the tab list on one line and brings the selected tab into view', async () => {
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'Tabs.svelte'));
+    const list = ruleOf(stylesheet, '.tabs');
+    expect(list).toMatch(/flex-wrap:\s*nowrap;/);
+    expect(list).toMatch(/overflow-x:\s*auto;/);
+    const tab = ruleOf(stylesheet, '.tabs__tab');
+    expect(tab).toMatch(/flex:\s*0\s+0\s+auto;/);
+    expect(tab).toMatch(/scroll-snap-align:\s*start;/);
+
+    const scrolled: HTMLElement[] = [];
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function scrollIntoView(this: HTMLElement) {
+      scrolled.push(this);
+    } as typeof HTMLElement.prototype.scrollIntoView;
+    try {
+      const { rerender } = render(Tabs, {
+        props: { tabs: TABS, active: 'open', label: LABEL },
+      });
+      scrolled.length = 0;
+      await rerender({ tabs: TABS, active: 'failed' });
+
+      expect(scrolled.at(-1)).toBe(screen.getByRole('tab', { name: /Failed/ }));
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
   });
 
   it('names the count and the panel a tab controls when the view does', () => {
