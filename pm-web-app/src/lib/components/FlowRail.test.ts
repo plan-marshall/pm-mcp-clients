@@ -174,7 +174,7 @@ describe('FlowRail', () => {
         id: 'execute',
         label: 'execute',
         iconId: 'phase.execute',
-        state: { glyph: 'act.start', tone: 'running', label: 'running', bar: 'running' },
+        status: { glyph: 'act.start', tone: 'running', label: 'running', bar: 'running' },
         duration: '25 min',
         tasks: 2,
         opens: true,

@@ -23,14 +23,24 @@
     label: string;
     /** A workflow icon id shown before the label. */
     iconId?: string;
+    /** A UI icon name shown after the label (the plan node's state glyph). */
+    glyph?: string;
+    /** The state glyph's test id. */
+    glyphTestid?: string;
     /** A status word with its tone, drawn through `StatusLabel`. */
     status?: OutlineTreeStatus;
-    /** Secondary text after the label (a state word, a duration). */
+    /** Secondary text after the label (a state word, a role line). */
     secondary?: string;
+    /** A duration text after the label. */
+    duration?: string;
+    /** A note after the status (an off-track signal). */
+    note?: string;
     /** The source line the row stands for; drawn muted when positive. */
     line?: number;
     /** Whether the row is a link-like row (a call) that Enter and click open. */
     link?: boolean;
+    /** Whether the row stands for a step the process did not take (muted). */
+    notTaken?: boolean;
     /** The finding's rule; drawn with a `✗` before the label so the mark is never colour alone. */
     finding?: string;
     /** Whether the row starts open; a row with children opens by default. */
@@ -43,6 +53,7 @@
 </script>
 
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import WorkflowIcon from './WorkflowIcon.svelte';
   import StatusLabel from './StatusLabel.svelte';
 
@@ -162,6 +173,32 @@
   }
 
   /**
+   * Opens the rows that enclose a row, so the row is drawn (the plan view's jump to now).
+   *
+   * @param id the row's id
+   */
+  export function reveal(id: string): void {
+    const next: Record<string, boolean> = { ...toggled };
+    const walk = (items: OutlineTreeRow[], ancestors: string[]): boolean => {
+      for (const row of items) {
+        if (row.id === id) {
+          for (const ancestor of ancestors) {
+            next[ancestor] = true;
+          }
+          return true;
+        }
+        if (row.children && walk(row.children, [...ancestors, row.id])) {
+          return true;
+        }
+      }
+      return false;
+    };
+    if (walk(rows, [])) {
+      toggled = next;
+    }
+  }
+
+  /**
    * @param row the row whose children are opened or closed
    */
   function toggle(row: OutlineTreeRow): void {
@@ -248,6 +285,7 @@
     {@const expanded = hasChildren && isExpanded(row)}
     <li
       class="outline-tree__item"
+      class:outline-tree__item--not_taken={Boolean(row.notTaken)}
       role="treeitem"
       aria-level={level}
       aria-expanded={hasChildren ? expanded : undefined}
@@ -279,6 +317,7 @@
         class:outline-tree__row--selected={selectedId === row.id}
         class:outline-tree__row--finding={Boolean(row.finding)}
         class:outline-tree__row--link={Boolean(row.link)}
+        class:outline-tree__row--not_taken={Boolean(row.notTaken)}
       >
         {#if hasChildren}
           <span class="outline-tree__chevron" aria-hidden="true">{expanded ? '▾' : '▸'}</span>
@@ -293,6 +332,11 @@
           {#if row.finding}<span class="outline-tree__finding">✗</span>{/if}
           {row.label}
         </span>
+        {#if row.glyph}
+          <span class="outline-tree__glyph" data-testid={row.glyphTestid}
+            ><Icon name={row.glyph} size={16} /></span
+          >
+        {/if}
         {#if row.finding}
           <span class="outline-tree__rule">{row.finding}</span>
         {/if}
@@ -302,8 +346,14 @@
         {#if row.secondary}
           <span class="outline-tree__secondary">{row.secondary}</span>
         {/if}
+        {#if row.duration}
+          <span class="outline-tree__duration">{row.duration}</span>
+        {/if}
         {#if row.status}
           <StatusLabel tone={row.status.tone} label={row.status.label} />
+        {/if}
+        {#if row.note}
+          <span class="outline-tree__note">{row.note}</span>
         {/if}
       </div>
       {#if expanded && row.children}
@@ -351,6 +401,10 @@
     border-inline-start-color: var(--color-brand);
   }
 
+  .outline-tree__row--not_taken {
+    color: var(--color-text-muted);
+  }
+
   .outline-tree__row--finding {
     border-inline-start-color: var(--color-danger);
   }
@@ -388,9 +442,16 @@
   }
 
   .outline-tree__line,
-  .outline-tree__secondary {
+  .outline-tree__secondary,
+  .outline-tree__duration,
+  .outline-tree__note {
     color: var(--color-text-secondary);
     font-size: var(--text-xs);
+    flex: 0 0 auto;
+  }
+
+  .outline-tree__glyph {
+    display: inline-flex;
     flex: 0 0 auto;
   }
 

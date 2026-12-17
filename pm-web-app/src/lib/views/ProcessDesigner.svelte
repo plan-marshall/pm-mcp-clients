@@ -8,7 +8,11 @@
   import WorkflowIcon from '../components/WorkflowIcon.svelte';
   import Icon from '../components/Icon.svelte';
   import OutlineTree, { type OutlineTreeRow } from '../components/OutlineTree.svelte';
-  import FlowRail, { type FlowRailNode, type FlowRailPill } from '../components/FlowRail.svelte';
+  import FlowRail, {
+    isAltOKey,
+    type FlowRailNode,
+    type FlowRailPill,
+  } from '../components/FlowRail.svelte';
   import { unitIconId } from '../icons/workflowIcons';
   import {
     defaultFlowView,
@@ -965,30 +969,28 @@
   }
 
   /**
-   * @param event a key press
-   * @returns whether the press is `Alt`+`O` (the macOS option key composes a character)
-   */
-  function isAltO(event: KeyboardEvent): boolean {
-    if (!event.altKey || event.ctrlKey || event.metaKey) return false;
-    return (
-      event.code === 'KeyO' ||
-      event.key.toLowerCase() === 'o' ||
-      event.key === 'ø' ||
-      event.key === 'Ø'
-    );
-  }
-
-  /**
    * The Flow / Outline switch's key: `Alt`+`O` toggles the view from the rail and from the
    * outline, never from a text field (the handler sits on the flow pane, not on the document).
    *
    * @param event the key press inside the flow pane
    */
   function onFlowPaneKeydown(event: KeyboardEvent): void {
-    if (isAltO(event)) {
+    if (isAltOKey(event)) {
       event.preventDefault();
       setProcessView(processView === 'flow' ? 'outline' : 'flow');
     }
+  }
+
+  /**
+   * Binds the Flow / Outline key on the flow pane's element.
+   *
+   * @param node the flow pane's element
+   * @returns the cleanup
+   */
+  function attachFlowKeydown(node: HTMLElement): () => void {
+    const listener = (event: KeyboardEvent) => onFlowPaneKeydown(event);
+    node.addEventListener('keydown', listener);
+    return () => node.removeEventListener('keydown', listener);
   }
 
   /**
@@ -1676,7 +1678,7 @@
         class="designer__flow"
         role="group"
         data-testid="designer-flow"
-        onkeydown={onFlowPaneKeydown}
+        {@attach attachFlowKeydown}
       >
         <div class="designer__flow-head">
           <h2 class="designer__structure-title">{$t('designer.pane.structure')}</h2>

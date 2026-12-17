@@ -36,6 +36,8 @@
     label: string;
     /** The workflow icon before the title. */
     iconId?: string;
+    /** The kind's word, naming the icon where it stands alone (the plan view's kind mark). */
+    iconLabel?: string;
     /** The called units (the designer's structure): the unit's icon and name with _Open_. */
     calls?: FlowRailCall[];
     /** A side job: its icon and name. */
@@ -45,7 +47,7 @@
     /** The rule of a finding inside the node's lines: danger border, `✗` and the rule. */
     finding?: string;
     /** The plan node's state: glyph, word and bar. */
-    state?: FlowRailState;
+    status?: FlowRailState;
     /** The plan node's duration text. */
     duration?: string;
     /** How many leaf tasks the plan node holds. */
@@ -71,12 +73,28 @@
     /** The pill's test id. */
     testid?: string;
   }
+
+  /**
+   * @param event a key press
+   * @returns whether the press is `Alt`+`O`, the Flow / Outline switch key; the macOS option key
+   *   composes a character, so the code is read as well as the key
+   */
+  export function isAltOKey(event: KeyboardEvent): boolean {
+    if (!event.altKey || event.ctrlKey || event.metaKey) return false;
+    return (
+      event.code === 'KeyO' ||
+      event.key.toLowerCase() === 'o' ||
+      event.key === 'ø' ||
+      event.key === 'Ø'
+    );
+  }
 </script>
 
 <script lang="ts">
   import { t } from '../i18n';
   import WorkflowIcon from './WorkflowIcon.svelte';
   import Icon from './Icon.svelte';
+  import CountBadge from './CountBadge.svelte';
 
   interface Props {
     /** The nodes of the rail, in the flow's order. */
@@ -200,6 +218,18 @@
       }
     }
   }
+
+  /**
+   * Binds the keyboard handler on the rail's element.
+   *
+   * @param node the rail's element
+   * @returns the cleanup
+   */
+  function attachKeydown(node: HTMLElement): () => void {
+    const listener = (event: KeyboardEvent) => onKeydown(event);
+    node.addEventListener('keydown', listener);
+    return () => node.removeEventListener('keydown', listener);
+  }
 </script>
 
 <div
@@ -208,7 +238,7 @@
   aria-label={label}
   data-testid="flow-rail"
   bind:this={railElement}
-  onkeydown={onKeydown}
+  {@attach attachKeydown}
 >
   {#if path.length > 0}
     <div class="flow-rail__path" data-testid="flow-rail-path">
@@ -253,12 +283,12 @@
           class="flow-rail__node list-row"
           class:flow-rail__node--selected={selectedId === node.id}
           class:flow-rail__node--finding={Boolean(node.finding)}
-          class:flow-rail__node--success={node.state?.bar === 'success'}
-          class:flow-rail__node--running={node.state?.bar === 'running'}
-          class:flow-rail__node--danger={node.state?.bar === 'danger'}
-          class:flow-rail__node--attention={node.state?.bar === 'attention'}
-          class:flow-rail__node--neutral={node.state?.bar === 'neutral'}
-          class:flow-rail__node--not_taken={node.state?.bar === 'not_taken'}
+          class:flow-rail__node--success={node.status?.bar === 'success'}
+          class:flow-rail__node--running={node.status?.bar === 'running'}
+          class:flow-rail__node--danger={node.status?.bar === 'danger'}
+          class:flow-rail__node--attention={node.status?.bar === 'attention'}
+          class:flow-rail__node--neutral={node.status?.bar === 'neutral'}
+          class:flow-rail__node--not_taken={node.status?.bar === 'not_taken'}
           data-testid={node.testid ?? `rail-node-${node.id}`}
           data-node-id={node.id}
         >
@@ -275,17 +305,17 @@
             <span class="flow-rail__head">
               {#if node.finding}<span class="flow-rail__finding" aria-hidden="true">✗</span>{/if}
               {#if node.iconId}
-                <WorkflowIcon id={node.iconId} size={16} />
+                <WorkflowIcon id={node.iconId} size={16} label={node.iconLabel} />
               {/if}
               <span class="flow-rail__label node-title">{node.label}</span>
               {#if node.finding}<span class="flow-rail__rule">{node.finding}</span>{/if}
             </span>
-            {#if node.state}
+            {#if node.status}
               <span class="flow-rail__state">
                 <span class="flow-rail__glyph" data-testid="node-state-icon-{node.id}"
-                  ><Icon name={node.state.glyph} size={16} /></span
+                  ><Icon name={node.status.glyph} size={16} /></span
                 >
-                <span class="flow-rail__state-word">{node.state.label}</span>
+                <span class="flow-rail__state-word">{node.status.label}</span>
                 {#if node.duration}
                   <span class="flow-rail__duration">{node.duration}</span>
                 {/if}
@@ -333,7 +363,7 @@
 
           {#if node.tasks !== undefined && node.tasks > 0}
             <div class="flow-rail__tasks" data-testid="node-tasks-{node.id}">
-              {node.tasks} {$t('plan.node.kind.tasks')}
+              <CountBadge count={node.tasks} label={$t('plan.node.child_tasks')} />
             </div>
           {/if}
 
@@ -495,6 +525,7 @@
   }
 
   .flow-rail__node--selected {
+    outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
   }
 
