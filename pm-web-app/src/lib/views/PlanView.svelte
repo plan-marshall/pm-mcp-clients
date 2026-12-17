@@ -46,6 +46,7 @@
     runtimeStore,
     addressOfState,
     closeTaskLevel,
+    navigateTo,
     openTaskLevel,
     selectObjectTab,
     selectPlanChangeFile,
@@ -2217,8 +2218,11 @@
       <div class="plan-view__error" data-testid="plan-error">
         <ErrorState
           code={errorCode}
-          actionLabel={$t('common.action.retry')}
-          onAct={() => loadPlanProcess(true)}
+          actionLabel={errorCode === 'scope_not_found'
+            ? $t('plan.view.back_to_list')
+            : $t('common.action.retry')}
+          onAct={() =>
+            errorCode === 'scope_not_found' ? navigateTo('overview') : loadPlanProcess(true)}
           titleLevel={2}
           announce={plan !== null}
         />

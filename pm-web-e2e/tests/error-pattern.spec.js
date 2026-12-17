@@ -33,7 +33,7 @@ test.describe('The one error and loading pattern (UX-S-06)', () => {
     await expect(error).toBeVisible({ timeout: 15000 });
     await expect(error.getByRole('heading')).toHaveText('This entry does not exist');
     await expect(error).toContainText('Check the id or pick the entry from the list again.');
-    await expect(error.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(error.getByRole('button', { name: 'Back to the plans list' })).toBeVisible();
 
     const details = error.locator('details');
     await expect(details.locator('summary')).toHaveText('Details');

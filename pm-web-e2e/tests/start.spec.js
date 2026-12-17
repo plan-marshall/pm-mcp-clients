@@ -184,9 +184,9 @@ test.describe('Web Client Starting Work (UC-STA-1..5)', () => {
     const pattern = page.getByTestId('start-no-project');
     await expect(pattern).toBeVisible();
     await expect(pattern).toContainText('There is no project to start work in');
-    await expect(pattern).toContainText('A start needs a project');
+    await expect(pattern.locator('.error-state')).toHaveCount(0);
 
-    await page.getByTestId('start-choose-project').click();
+    await pattern.getByRole('button', { name: 'Choose a project' }).click();
     await expect(page.getByTestId('project-explorer-view')).toBeVisible({ timeout: 15000 });
   });
 });

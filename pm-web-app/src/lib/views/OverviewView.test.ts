@@ -1465,6 +1465,49 @@ describe('OverviewView component', () => {
     ).toBeNull();
   });
 
+  it('shows the project’s own empty sentence and a disabled start while setup is open', async () => {
+    runtimeStore.update((s) => ({ ...s, lensProject: 'plan-marshall' }));
+    vi.spyOn(apiClient, 'getProjects').mockResolvedValue({
+      projects: [
+        {
+          project_id: 'plan-marshall',
+          display_name: 'plan-marshall',
+          active_plans_count: 0,
+          active_epics_count: 1,
+          needs_operator_count: 1,
+          needs_operator_summary: 'setup',
+          setup_needs_operator: true,
+          last_activity_at: '2026-10-16T14:38:00Z',
+        },
+      ],
+    });
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: 'plan-marshall',
+      display_name: 'plan-marshall',
+      plans: [],
+      epics: [
+        {
+          epic_id: 'platform-setup',
+          title: 'platform setup',
+          running_plans_count: 0,
+          staged_plans_count: 1,
+          plans: [],
+        },
+      ],
+      alongside_landings: [],
+    });
+
+    render(OverviewView);
+
+    expect(await screen.findByTestId('running-none-active')).toHaveTextContent(
+      'No active work in this project.',
+    );
+    expect(screen.queryByText('Nothing matches the filter.')).toBeNull();
+    const start = screen.getByRole('button', { name: 'Start the plan' });
+    expect(start).toHaveAttribute('aria-disabled', 'true');
+    expect(start).toHaveClass('btn--disabled');
+  });
+
   it('shows the since column as the duration alone, without the phase token', async () => {
     render(OverviewView);
     await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));

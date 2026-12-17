@@ -433,7 +433,7 @@ describe('ProjectExplorerView component', () => {
     );
   });
 
-  it('renders the empty state when no project is enrolled', async () => {
+  it('renders the empty state with one brand act and hides the filter and sort', async () => {
     vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
       favourites: [],
       recent: [],
@@ -441,9 +441,15 @@ describe('ProjectExplorerView component', () => {
       being_added: [],
     });
 
-    render(ProjectExplorerView);
+    const { container } = render(ProjectExplorerView);
 
-    expect(await screen.findByTestId('empty-projects-state')).toBeInTheDocument();
+    const empty = await screen.findByTestId('empty-projects-state');
+    expect(container.querySelectorAll('.btn--primary')).toHaveLength(1);
+    expect(within(empty).getByRole('button', { name: /Add a project/i })).toHaveClass(
+      'btn--primary',
+    );
+    expect(screen.queryByTestId('project-filter-input')).toBeNull();
+    expect(screen.queryByTestId('project-sort-select')).toBeNull();
   });
 
   it('keeps the list when a background refresh fails', async () => {

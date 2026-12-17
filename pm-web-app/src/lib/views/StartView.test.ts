@@ -148,14 +148,17 @@ describe('StartView', () => {
     expect(timeoutMs).toBe(20_000);
   });
 
-  it('draws the error pattern with its act when the start names no project, and leads to the projects', async () => {
+  it('draws a neutral empty state with its act inside the card when the start names no project, and leads to the projects', async () => {
     runtimeStore.set(makeRuntimeState({ currentRoute: 'start', startEntryId: null }));
 
     render(StartView, {});
 
     const pattern = await screen.findByTestId('start-no-project');
     expect(pattern).toHaveTextContent('There is no project to start work in');
-    await fireEvent.click(screen.getByRole('button', { name: 'Choose a project' }));
+    expect(pattern.querySelector('.error-state')).toBeNull();
+    const card = pattern.querySelector<HTMLElement>('.empty-state');
+    expect(card).not.toBeNull();
+    await fireEvent.click(within(card as HTMLElement).getByRole('button', { name: 'Choose a project' }));
 
     expect(get(runtimeStore).currentRoute).toBe('projects');
   });

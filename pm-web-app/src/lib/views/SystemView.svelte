@@ -755,7 +755,7 @@
       </div>
     {/if}
 
-    {#if snapshot?.runtime.upgrade_available_version && upgradePhase === 'idle' && !$runtimeStore.isDraining}
+    {#if snapshot?.runtime.upgrade_available_version && upgradePhase === 'idle' && !$runtimeStore.isDraining && !$runtimeStore.isStopped}
       <section class="upgrade-panel upgrade-panel--available" aria-labelledby="upgrade-available">
         <div class="upgrade-panel__head">
           <h2 id="upgrade-available" class="upgrade-panel__title">

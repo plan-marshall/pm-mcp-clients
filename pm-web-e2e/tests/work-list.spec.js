@@ -172,6 +172,74 @@ test.describe('Work list column and navigation (PLAN-144 D5)', () => {
     expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(listBox.y + listBox.height + 1);
   });
 
+  test('keeps the top bar one trail line at 390 px, right-aligns the actions at 1024 px and lets the list column ground reach the page end', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/plans/fix-relay');
+    await expect(page.getByTestId('plan-view')).toBeVisible();
+    await expect(page.getByTestId('top-bar')).toBeVisible();
+    const phone = await page.evaluate(() => {
+      const box = (selector) => document.querySelector(selector)?.getBoundingClientRect() ?? null;
+      const header = box('.app-header');
+      const path = box('.app-header__path');
+      const actions = box('.app-header__actions');
+      return {
+        headerHeight: header?.height ?? 0,
+        pathHeight: path?.height ?? 0,
+        sameRow:
+          header !== null &&
+          path !== null &&
+          actions !== null &&
+          actions.top >= header.top &&
+          actions.bottom <= header.bottom &&
+          path.top >= header.top &&
+          path.bottom <= header.bottom,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    expect(phone.headerHeight).toBeLessThanOrEqual(72);
+    expect(phone.pathHeight).toBeLessThanOrEqual(24);
+    expect(phone.sameRow).toBe(true);
+    expect(phone.overflow).toBeLessThanOrEqual(1);
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto('/plans/fix-relay');
+    await expect(page.getByTestId('plan-view')).toBeVisible();
+    const mid = await page.evaluate(() => {
+      const box = (selector) => document.querySelector(selector)?.getBoundingClientRect() ?? null;
+      const header = box('.app-header');
+      const path = box('.app-header__path');
+      const actions = box('.app-header__actions');
+      return {
+        headerHeight: header?.height ?? 0,
+        actionsRightGap: header !== null && actions !== null ? header.right - actions.right : 999,
+        actionsInside:
+          header !== null &&
+          path !== null &&
+          actions !== null &&
+          actions.top >= header.top &&
+          actions.bottom <= header.bottom &&
+          path.top >= header.top &&
+          path.bottom <= header.bottom,
+      };
+    });
+    expect(mid.headerHeight).toBeLessThanOrEqual(80);
+    expect(mid.actionsInside).toBe(true);
+    expect(mid.actionsRightGap).toBeGreaterThanOrEqual(0);
+    expect(mid.actionsRightGap).toBeLessThanOrEqual(32);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/plans/fix-relay');
+    await expect(page.getByTestId('plan-view')).toBeVisible();
+    const wide = await page.evaluate(() => {
+      const ground = document.querySelector('.work-list-column')?.getBoundingClientRect() ?? null;
+      const view = document.querySelector('[data-testid="plan-view"]')?.getBoundingClientRect() ?? null;
+      return { groundBottom: ground?.bottom ?? 0, viewBottom: view?.bottom ?? 0 };
+    });
+    expect(Math.abs(wide.groundBottom - wide.viewBottom)).toBeLessThanOrEqual(2);
+  });
+
   test('hides work list column on phone, shows Up there, and displays bottom bar', async ({
     page,
   }) => {

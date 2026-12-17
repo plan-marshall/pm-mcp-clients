@@ -176,6 +176,14 @@ export interface RuntimeState {
   currentEpicResource?: EpicResource | null;
   /** The title of the currently loaded epic, beside its resource, keyed by the epic's id. */
   currentEpicTitle?: EpicTitle | null;
+  /** The display name of the project the Projects lens shows, for the trail. */
+  currentProjectTitle?: string | null;
+  /** The title of the decision the decisions view shows, for the trail. */
+  currentDecisionTitle?: string | null;
+  /** The title of the report the reports view shows, for the trail. */
+  currentReportTitle?: string | null;
+  /** The project name of the onboarding run on screen, for the trail. */
+  currentOnboardingProjectName?: string | null;
   /**
    * The node of the plan's phase tree and the file of its changes, as the address names them. The
    * node is the path of ids from the plan down, joined by `/`, exactly as `node=` carries it.
@@ -265,6 +273,10 @@ const initialState: RuntimeState = {
   currentProcessTree: null,
   currentEpicResource: null,
   currentEpicTitle: null,
+  currentProjectTitle: null,
+  currentDecisionTitle: null,
+  currentReportTitle: null,
+  currentOnboardingProjectName: null,
 };
 
 export const runtimeStore = writable<RuntimeState>(initialState);

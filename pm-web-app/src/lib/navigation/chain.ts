@@ -30,6 +30,14 @@ export interface ChainFacts {
   epicTitle?: string | null;
   taskId?: string | null;
   taskTitle?: string | null;
+  /** The title of the open decision, so the trail names the object rather than only its lens. */
+  decisionId?: string | null;
+  decisionTitle?: string | null;
+  /** The title of the open report, so the trail names the object rather than only its lens. */
+  reportId?: string | null;
+  reportTitle?: string | null;
+  /** The project name of an onboarding run, never the run's id. */
+  onboardingProjectName?: string | null;
   titleState?: TitleState;
 }
 
@@ -133,10 +141,13 @@ function buildPlanChain(facts: ChainFacts, translate: Translator): ChainSegment[
 function buildEpicChain(facts: ChainFacts, translate: Translator): ChainSegment[] {
   const epic = facts.epic;
   const epicId = facts.epicId || epic?.epic_id || '';
+  const epicProjectId = epic?.project_id || '';
+  // The project and its link both come from the epic's own resource when it is loaded, so a stale
+  // selection can never label one project and link to another.
+  const projectId = epicProjectId || facts.projectId || '';
+  const projectTitle = facts.projectDisplayName || epic?.display_name || projectId;
   // The epic's own title, never the resource's `display_name`, which is the project's by contract.
   const epicTitle = facts.epicTitle || epicId;
-  const projectId = facts.projectId || epic?.project_id || '';
-  const projectTitle = facts.projectDisplayName || epic?.display_name || projectId;
 
   const segments: ChainSegment[] = [
     {
@@ -192,6 +203,84 @@ function buildOverviewChain(facts: ChainFacts, translate: Translator): ChainSegm
   ];
 }
 
+function buildProjectChain(facts: ChainFacts, translate: Translator): ChainSegment[] {
+  const projectId = facts.projectId || '';
+  const projectTitle = facts.projectDisplayName || projectId || translate('project.explorer.title');
+  const segments: ChainSegment[] = [
+    {
+      kind: 'project',
+      title: translate('project.explorer.title'),
+      address: { route: 'projects' },
+    },
+  ];
+  if (projectId || facts.projectDisplayName) {
+    segments.push({
+      kind: 'project',
+      title: projectTitle,
+      // A project's display name is copy; only a project with no name shows its id.
+      ...(facts.projectDisplayName ? {} : { id: true }),
+    });
+  }
+  return segments;
+}
+
+function buildDecisionChain(facts: ChainFacts, translate: Translator): ChainSegment[] {
+  const decisionTitle = facts.decisionTitle || facts.decisionId || '';
+  const segments: ChainSegment[] = [
+    {
+      kind: 'decision',
+      title: translate('decisions.list.title'),
+      address: { route: 'decisions' },
+    },
+  ];
+  if (decisionTitle) {
+    segments.push({
+      kind: 'decision',
+      title: decisionTitle,
+      ...(facts.decisionTitle ? {} : { id: true }),
+    });
+  }
+  return segments;
+}
+
+function buildReportChain(facts: ChainFacts, translate: Translator): ChainSegment[] {
+  const reportTitle = facts.reportTitle || facts.reportId || '';
+  const segments: ChainSegment[] = [
+    {
+      kind: 'report',
+      title: translate('report.list.title'),
+      address: { route: 'reports' },
+    },
+  ];
+  if (reportTitle) {
+    segments.push({
+      kind: 'report',
+      title: reportTitle,
+      ...(facts.reportTitle ? {} : { id: true }),
+    });
+  }
+  return segments;
+}
+
+function buildOnboardingChain(facts: ChainFacts, translate: Translator): ChainSegment[] {
+  const projectTitle =
+    facts.onboardingProjectName ||
+    facts.projectDisplayName ||
+    translate('project.onboarding.title_new');
+  return [
+    {
+      kind: 'project',
+      title: translate('project.explorer.title'),
+      address: { route: 'projects' },
+    },
+    {
+      kind: 'project',
+      title: projectTitle,
+      ...(facts.onboardingProjectName || facts.projectDisplayName ? {} : { id: true }),
+    },
+  ];
+}
+
 function buildFallbackChain(
   route: AppRoute,
   facts: ChainFacts,
@@ -231,6 +320,19 @@ export function buildChain(
       return buildEpicChain(facts, translate);
     case 'overview':
       return buildOverviewChain(facts, translate);
+    case 'project':
+      return buildProjectChain(facts, translate);
+    case 'decision':
+      return buildDecisionChain(facts, translate);
+    case 'report':
+      return buildReportChain(facts, translate);
+    case 'project-onboarding':
+      return buildOnboardingChain(facts, translate);
+    case 'decomposition':
+      if (facts.epicId || facts.epic || facts.epicTitle) {
+        return buildEpicChain(facts, translate);
+      }
+      return buildFallbackChain(route, facts, translate);
     default:
       return buildFallbackChain(route, facts, translate);
   }

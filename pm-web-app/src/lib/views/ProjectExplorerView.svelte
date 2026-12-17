@@ -173,6 +173,22 @@
     return listProjects.find((p) => p.project_id === requestedProjectId) ?? null;
   });
 
+  /** Whether the list holds nothing: the empty state carries the only act, with no filter or sort. */
+  const isEmptyList = $derived(
+    explorer !== null && explorer.all_projects.length === 0 && explorer.being_added.length === 0,
+  );
+
+  // The trail names the project, never its lens alone ("Work / Projects").
+  $effect(() => {
+    const title =
+      $runtimeStore.currentRoute === 'project'
+        ? (selectedProject?.display_name ?? requestedProjectId ?? null)
+        : null;
+    if ($runtimeStore.currentProjectTitle !== title) {
+      runtimeStore.update((s) => ({ ...s, currentProjectTitle: title }));
+    }
+  });
+
   const filteredProjects = $derived.by(() => {
     const query = filter.trim().toLowerCase();
     if (!query) return [];
@@ -1032,35 +1048,39 @@
       <header class="explorer-header">
         <div class="explorer-header__title-row">
           <h1 class="explorer-title" id="projects-list-title">{$t('project.explorer.title')}</h1>
-          <Button variant="primary" on:click={handleStartOnboarding} data-testid="add-project-btn">
-            + {$t('project.explorer.add')}
-          </Button>
+          {#if !isEmptyList}
+            <Button variant="primary" on:click={handleStartOnboarding} data-testid="add-project-btn">
+              + {$t('project.explorer.add')}
+            </Button>
+          {/if}
         </div>
 
-        <div class="explorer-controls">
-          <FilterInput
-            value={filter}
-            label={$t('common.filter.label', { what: $t('project.explorer.title') })}
-            placeholder={$t('project.explorer.filter')}
-            testid="project-filter-input"
-            onchange={(value) => (filter = value)}
-          />
-
-          <div class="explorer-sort">
-            <label for="sort-select" class="sort-label">{$t('project.explorer.sort_label')}</label>
-            <SelectField
-              id="sort-select"
-              ariaLabel={$t('project.explorer.sort_label')}
-              options={[
-                { value: 'name', label: $t('project.explorer.by_name') },
-                { value: 'most_used', label: $t('project.explorer.most_used') },
-              ]}
-              value={sortBy}
-              onchange={(value) => (sortBy = value as 'name' | 'most_used')}
-              testid="project-sort-select"
+        {#if !isEmptyList}
+          <div class="explorer-controls">
+            <FilterInput
+              value={filter}
+              label={$t('common.filter.label', { what: $t('project.explorer.title') })}
+              placeholder={$t('project.explorer.filter')}
+              testid="project-filter-input"
+              onchange={(value) => (filter = value)}
             />
+
+            <div class="explorer-sort">
+              <label for="sort-select" class="sort-label">{$t('project.explorer.sort_label')}</label>
+              <SelectField
+                id="sort-select"
+                ariaLabel={$t('project.explorer.sort_label')}
+                options={[
+                  { value: 'name', label: $t('project.explorer.by_name') },
+                  { value: 'most_used', label: $t('project.explorer.most_used') },
+                ]}
+                value={sortBy}
+                onchange={(value) => (sortBy = value as 'name' | 'most_used')}
+                testid="project-sort-select"
+              />
+            </div>
           </div>
-        </div>
+        {/if}
       </header>
 
       {#if isLoading && !explorer}
