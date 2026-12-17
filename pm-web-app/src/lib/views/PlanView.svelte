@@ -3269,7 +3269,7 @@
     min-inline-size: 0;
   }
 
-  .plan-head-disclosure {
+  :global(.plan-head-disclosure) {
     display: none;
   }
 
@@ -3416,7 +3416,7 @@
     }
 
     /* The head folds its tokens and change line behind one disclosure, closed on load. */
-    .plan-head-disclosure {
+    :global(.plan-head-disclosure) {
       display: inline-flex;
       align-self: flex-start;
     }

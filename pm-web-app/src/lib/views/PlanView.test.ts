@@ -259,7 +259,8 @@ describe('PlanView component', () => {
       expect(ruleOf(phone, '.plan-head-details:not(.plan-head-details--open)')).toMatch(
         /display:\s*none;/,
       );
-      expect(ruleOf(phone, '.plan-head-disclosure')).toMatch(/display:\s*inline-flex;/);
+      expect(ruleOf(phone, ':global(.plan-head-disclosure)')).toMatch(/display:\s*inline-flex;/);
+      expect(ruleOf(stylesheet, ':global(.plan-head-disclosure)')).toMatch(/display:\s*none;/);
     } finally {
       window.matchMedia = original;
     }
