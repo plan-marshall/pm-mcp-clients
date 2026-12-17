@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import path from 'node:path';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import CleanupView from './CleanupView.svelte';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { runtimeStore } from '../stores/runtime';
 import { get } from 'svelte/store';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -178,6 +180,28 @@ describe('CleanupView component', () => {
       // split() returns one more part than occurrences: one occurrence is two parts.
       expect(head.textContent?.split(title)).toHaveLength(2);
     }
+  });
+
+  it('draws one head element with the overline, title and due line (D5)', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+
+    const { container } = render(CleanupView);
+    await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
+
+    const heads = container.querySelectorAll('.dashboard-page__head');
+    expect(heads).toHaveLength(1);
+    expect(container.querySelector('.cleanup-header')).toBeNull();
+    expect(heads[0].querySelector('h1')).toHaveTextContent('Cleanup');
+    expect(heads[0]).toHaveTextContent('System');
+    expect(heads[0]).toHaveTextContent('today 03:00');
+    expect(heads[0].querySelector('[role="tablist"]')).not.toBeNull();
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'CleanupView.svelte'));
+    const titles = ruleOf(sheet, '.cleanup-header__titles');
+    expect(titles).toContain('display: flex');
+    expect(titles).toContain('flex-direction: column');
+    expect(titles).toMatch(/gap:\s*var\(--space-\d\)/);
   });
 
   it('keeps the primary delete label whole, without a trailing ellipsis', async () => {
@@ -405,6 +429,9 @@ describe('CleanupView component', () => {
 
     expect(screen.getByTestId('cleanup-preview')).toBeInTheDocument();
     expect(screen.getByText(/Read-only: opening an item decides nothing/i)).toBeInTheDocument();
+    const preview = screen.getByTestId('cleanup-preview');
+    expect(within(preview).getByTestId('key-value-list')).toBeInTheDocument();
+    expect(preview.querySelector('.preview-facts')).toBeNull();
     expect(get(runtimeStore).cleanupPreviewItemId).toBe('plan-1');
 
     await fireEvent.click(screen.getByRole('button', { name: /Back to the job/i }));
