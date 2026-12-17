@@ -696,6 +696,34 @@ class StateDialogueTest {
     }
 
     @Test
+    @DisplayName("typed parameters accept names, optional types, retried toggles and list facts")
+    void typedParametersAcceptNamesOptionalTypesAndFacts() throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"form.more","operator":{"state":{"state_id":"form.more","kind":"operator_wait"},
+                              "facts":{"summary":"More typed fields",
+                                "roles":[{"id":"one"},{"name":"two"},{"value":"three"},{"model_id":"four"},
+                                  {"role":"five"},{"harness_id":"six"},{"other":"x"},"seven",null]},
+                              "links":[{"id":"submit","rel":"submit","method":"POST","preselected":true,
+                                "params":{"count":"int?","choice":"enum[alpha|beta]",
+                                  "toggles":"list<enum[alpha|beta]>","payload":"schema[payload]",
+                                  "blank":"list<enum[alpha|beta]>","roles":"list<text?>"}}]}}
+                            """, 7, false);
+        var source = new RecordingSource(frame, completed());
+        var writer = new StringWriter();
+
+        dialogue(source, "\nxx\n7\n9\nalpha\nnope\n1 2 1\n{\n\n1 3 7\n", writer).run();
+
+        var body = source.bodies.getFirst();
+        assertAll(
+                            () -> assertEquals(7, body.get("count")),
+                            () -> assertEquals("alpha", body.get("choice")),
+                            () -> assertEquals(List.of("beta"), body.get("toggles")),
+                            () -> assertEquals("{", body.get("payload")),
+                            () -> assertEquals(List.of(), body.get("blank")),
+                            () -> assertEquals(List.of("one", "three", "seven"), body.get("roles")));
+    }
+
+    @Test
     @DisplayName("q leaves a typed parameter prompt without sending anything")
     void quitLeavesAParameterPrompt() throws Exception {
         var frame = StateDialogue.fromJson("""
@@ -781,14 +809,50 @@ class StateDialogueTest {
         assertEquals("de", dialogue.locale());
 
         var done = new StateDialogue.Frame("onboard.completed", "completed", 7, 7, null,
-                            Map.of("step_summaries", Map.of("1", "Deutsch, models English", "7", "Pull Request", "x", "Odd")),
+                            Map.of("step_summaries", Map.of("1", "Deutsch, models English", "7", "Pull Request",
+                                                "x", "Odd", "2", "unknown.value", "99", "Other")),
                             List.of());
         var content = String.join("\n", dialogue(new FakeSource(done), "", new StringWriter()).content(done));
         assertAll(
                             () -> assertTrue(content.contains("Deutsch, models English"), content),
                             () -> assertTrue(content.contains("Plans"), content),
                             () -> assertTrue(content.contains("Odd"), content),
+                            () -> assertTrue(content.contains("99  Other"), content),
+                            () -> assertFalse(content.contains("unknown.value"), content),
                             () -> assertTrue(content.contains("pm-operator project add"), content));
+    }
+
+    @Test
+    @DisplayName("state step labels name Plans without the plans aspect, keep unknown numbers, and refuse no prompts")
+    void stepLabelsAndConstructorGuards() throws Exception {
+        var done = new StateDialogue.Frame("onboard.completed", "completed", 7, 7, null,
+                            Map.of("step_summaries", Map.of("7", "Summary", "42", "Other")), List.of());
+        var writer = new StringWriter();
+        var out = new PrintWriter(writer, true);
+        var aspects = List.of(OnboardingAspect.LANGUAGE);
+        var dialogue = new StateDialogue(new FakeSource(done), out, "en", stateId -> null, aspects);
+        var content = String.join("\n", dialogue.content(done));
+        assertAll(
+                            () -> assertTrue(content.contains("Plans"), content),
+                            () -> assertTrue(content.contains("42"), content),
+                            () -> assertThrows(NullPointerException.class,
+                                                () -> new StateDialogue(new FakeSource(done), out, "en",
+                                                                    (java.util.function.Function<String, ChoicePrompt>) null,
+                                                                    List.of())));
+    }
+
+    @Test
+    @DisplayName("auto result items translate their aspect, reason and provider through the catalogue")
+    void autoResultItemsTranslateTheirFields() throws Exception {
+        var frame = new StateDialogue.Frame("auto.result", "operator_wait", 0, 7, "Result",
+                            Map.of("results", List.of(Map.of("aspect", "language", "reason", "asked",
+                                                "provider", "github"))),
+                            List.of());
+        var content = String.join("\n", dialogue(new FakeSource(frame), "", new StringWriter()).content(frame));
+        assertAll(
+                            () -> assertTrue(content.contains("Language"), content),
+                            () -> assertTrue(content.contains("you were asked"), content),
+                            () -> assertTrue(content.contains("GitHub"), content));
     }
 
     @Test
