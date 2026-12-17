@@ -119,6 +119,11 @@ test.describe('Fully onboarded showroom', () => {
       await expect(page.getByTestId(`node-${phase}`)).toBeVisible();
     }
 
+    // The leaf tasks stand on the outline, one switch away from the rail.
+    await page
+      .getByTestId('plan-process-switch')
+      .getByRole('radio', { name: 'Outline' })
+      .click();
     await expect(page.getByTestId('task-TASK-003')).toBeVisible();
     // The task is the plan's next level: selecting its row opens its own column and address.
     await page.getByTestId('task-TASK-003').click();
