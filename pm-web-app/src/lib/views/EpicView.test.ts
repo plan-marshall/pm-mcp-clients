@@ -358,7 +358,9 @@ describe('EpicView component', () => {
     render(EpicView);
 
     await screen.findByTestId('epic-row-relay-docs');
-    expect(screen.getByTestId('epic-plan-chip-relay-docs')).toBeInTheDocument();
+    const planChip = screen.getByTestId('epic-plan-chip-relay-docs');
+    expect(planChip).toBeInTheDocument();
+    expect(planChip).toHaveClass('workstream__row__chip');
     expect(screen.queryByTestId('epic-plan-chip-relay-auth-v2')).toBeNull();
   });
 
@@ -367,6 +369,9 @@ describe('EpicView component', () => {
     const narrow = blockOf(sheet, '@media (max-width: 480px)');
     expect(ruleOf(narrow, '.workstream__row')).toMatch(/flex-wrap:\s*wrap;/);
     expect(ruleOf(narrow, '.workstream__row')).not.toMatch(/flex-direction:\s*column/);
+    const chip = ruleOf(narrow, '.workstream__row__meta .workstream__row__chip');
+    expect(chip).toMatch(/flex:\s*0\s+1\s+auto;/);
+    expect(chip).toMatch(/min-inline-size:\s*0;/);
   });
 
   it('names an unreadable wait, a held wait, and echoes an unknown reason', async () => {

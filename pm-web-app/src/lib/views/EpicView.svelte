@@ -1282,7 +1282,9 @@
                 </span>
                 <span class="workstream__row__meta">
                   {#if row.title !== row.plan_id}
-                    <span data-testid={`epic-plan-chip-${row.plan_id}`}
+                    <span
+                      class="workstream__row__chip"
+                      data-testid={`epic-plan-chip-${row.plan_id}`}
                       ><Chip value={row.plan_id} /></span
                     >
                   {/if}
@@ -1740,6 +1742,13 @@
 
     .workstream__row__meta > :global(*) {
       flex: 0 0 auto;
+    }
+
+    .workstream__row__meta .workstream__row__chip {
+      display: inline-flex;
+      flex: 0 1 auto;
+      min-inline-size: 0;
+      max-inline-size: 100%;
     }
 
     .workstream__row :global(.status-label--fixed) {
