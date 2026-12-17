@@ -258,10 +258,10 @@
   });
 
   const roleColumns = $derived<DataTableColumn[]>([
-    { id: 'name', header: $t('report.completion.by_role'), width: '10rem' },
-    { id: 'pin', header: $t('report.completion.by_model'), width: '14rem' },
-    { id: 'tokens', header: $t('report.completion.tokens'), width: '16rem', numeric: true },
-    { id: 'coverage', header: $t('report.completion.coverage'), width: '10rem', numeric: true },
+    { id: 'name', header: $t('report.completion.by_role'), width: '23%' },
+    { id: 'pin', header: $t('report.completion.by_model'), width: '23%' },
+    { id: 'tokens', header: $t('report.completion.tokens'), width: '36%', numeric: true },
+    { id: 'coverage', header: $t('report.completion.coverage'), width: '18%', numeric: true },
   ]);
 
   const roleRows = $derived<DataTableRow[]>(
@@ -283,9 +283,9 @@
   );
 
   const modelColumns = $derived<DataTableColumn[]>([
-    { id: 'name', header: $t('report.completion.by_model'), width: '16rem' },
-    { id: 'tokens', header: $t('report.completion.tokens'), width: '16rem', numeric: true },
-    { id: 'coverage', header: $t('report.completion.coverage'), width: '10rem', numeric: true },
+    { id: 'name', header: $t('report.completion.by_model'), width: '30%' },
+    { id: 'tokens', header: $t('report.completion.tokens'), width: '45%', numeric: true },
+    { id: 'coverage', header: $t('report.completion.coverage'), width: '25%', numeric: true },
   ]);
 
   const modelRows = $derived<DataTableRow[]>(
@@ -683,6 +683,29 @@
   .completion-report {
     inline-size: 100%;
     min-inline-size: 0;
+    padding-inline: var(--space-4);
+  }
+
+  /* The token tables fit their card and wrap by cell, never inside a figure. */
+  .tokens-section :global(.data-table__scroll) {
+    max-inline-size: 100%;
+  }
+
+  .tokens-section :global(.data-table) {
+    inline-size: 100%;
+    max-inline-size: 100%;
+  }
+
+  .tokens-section :global(.data-table tbody td) {
+    block-size: auto;
+    min-block-size: 2rem;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
+  .tokens-section :global(.data-table thead th) {
+    overflow-wrap: break-word;
+    white-space: normal;
   }
 
   .completion-report__loading {
@@ -695,10 +718,9 @@
     font-size: var(--text-sm);
     color: var(--color-text-muted);
     margin-bottom: var(--space-2);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    flex-wrap: wrap;
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .breadcrumb-sep {
@@ -889,12 +911,16 @@
 
   .breakdown-table {
     width: 100%;
+    max-inline-size: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
     font-size: var(--text-sm);
   }
 
   .breakdown-table td {
     padding: var(--space-1) 0;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .col-name {
@@ -902,11 +928,11 @@
   }
 
   .col-value {
-    width: 45%;
+    width: 50%;
   }
 
   .col-extra {
-    width: 30%;
+    width: 25%;
     font-size: var(--text-xs);
   }
 

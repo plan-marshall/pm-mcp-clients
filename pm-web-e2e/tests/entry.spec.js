@@ -49,15 +49,18 @@ test.describe('Web Client Entry & Connection (UC-ENT-1)', () => {
     await expect(page.getByTestId('lan-turn-off-button')).toBeVisible();
   });
 
-  test('offers the credential entry on the loopback connection', async ({ page, request }) => {
+  test('keeps the credential act in the credential row on the loopback connection', async ({
+    page,
+    request,
+  }) => {
     await request.post(`${MOCK_RUNTIME_URL}/mock/scenario`, {
       data: { scenario: 'entry-device-lifecycle' },
     });
     await page.goto('/settings');
     await page.getByRole('tab', { name: 'Credentials' }).click();
     await expect(page.getByTestId('credentials-section')).toBeVisible();
-    await expect(page.getByTestId('credential-entry')).toBeVisible();
-    await expect(page.getByTestId('credential-form')).toBeVisible();
+    await expect(page.getByTestId('credential-entry')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="change-aspect-"]')).toHaveCount(0);
   });
 
   test('shows the pairing page for an unpaired browser', async ({ page }) => {

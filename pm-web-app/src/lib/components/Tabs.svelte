@@ -19,6 +19,7 @@
 </script>
 
 <script lang="ts">
+  import { afterUpdate } from 'svelte';
   import CountBadge from './CountBadge.svelte';
 
   /**
@@ -59,6 +60,19 @@
 
   /** The list's own element, for the keyboard to move within. */
   let host: HTMLDivElement | undefined = undefined;
+  /** The selection and tab list last scrolled into view, so an unrelated update does not move it. */
+  let scrolledFor = '';
+
+  // A one-line tab strip scrolls sideways: every selection change brings the selected tab into view
+  // where the strip overflows.
+  afterUpdate(() => {
+    if (!host || host.scrollWidth <= host.clientWidth) return;
+    const key = `${selected}|${tabs.map((tab) => tab.id).join(',')}`;
+    if (key === scrolledFor) return;
+    scrolledFor = key;
+    const activeTab = host.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]');
+    activeTab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  });
 
   /** @param id the tab to select */
   function select(id: string): void {
@@ -147,14 +161,18 @@
 <style>
   .tabs {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: flex-end;
     gap: var(--space-4);
+    overflow-x: auto;
+    scroll-snap-type: inline proximity;
+    scrollbar-width: none;
     border-block-end: 1px solid var(--color-border);
   }
 
   .tabs__tab {
     display: inline-flex;
+    flex: 0 0 auto;
     align-items: center;
     gap: var(--space-2);
     padding: var(--space-2) 0;
@@ -164,6 +182,8 @@
     color: var(--color-text-secondary);
     font-size: var(--text-sm);
     line-height: var(--line-height-sm);
+    white-space: nowrap;
+    scroll-snap-align: start;
     cursor: pointer;
   }
 

@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import path from 'node:path';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import ReportsView from './ReportsView.svelte';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { formatTime } from '../display/format';
 import { runtimeStore } from '../stores/runtime';
 import { ClientError } from '../api/errors';
@@ -208,6 +210,29 @@ describe('ReportsView component', () => {
         `${formatTime('2026-10-16T09:02:00Z', 'relative', 'en')} · sent ${formatTime('2026-10-16T09:40:00Z', 'short', 'en')}`,
       ),
     ).toBeInTheDocument();
+  });
+
+  it('keeps the list head and the object head in separate columns and wraps a report path as text', async () => {
+    vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
+
+    render(ReportsView);
+    const details = await screen.findAllByRole('button', { name: /Show the details/i });
+    await fireEvent.click(details[0]);
+    await waitFor(() => expect(document.querySelector('.report-title')).not.toBeNull());
+
+    const listColumn = screen.getByTestId('triage-list');
+    const detailColumn = screen.getByTestId('triage-detail');
+    expect(listColumn).toContainElement(screen.getByTestId('unread-count'));
+    expect(listColumn).not.toContainElement(document.querySelector('.report-breadcrumb'));
+    expect(detailColumn).toContainElement(document.querySelector('.report-breadcrumb'));
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ReportsView.svelte'));
+    expect(ruleOf(sheet, '.reports-container')).toMatch(/padding-inline:\s*var\(--space-4\);/);
+    const pathRule = ruleOf(sheet, '.report-from');
+    expect(pathRule).toMatch(/display:\s*block;/);
+    expect(pathRule).toMatch(/white-space:\s*normal;/);
+    expect(pathRule).toMatch(/overflow-wrap:\s*anywhere;/);
+    expect(pathRule).not.toMatch(/flex-wrap:\s*wrap/);
   });
 
   it('follows the route report plan while the reports route stays mounted', async () => {

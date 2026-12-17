@@ -1510,6 +1510,11 @@
     min-inline-size: 0;
   }
 
+  .reports-container {
+    min-inline-size: 0;
+    padding-inline: var(--space-4);
+  }
+
   .reports-header__actions {
     display: flex;
     align-items: center;
@@ -1716,12 +1721,11 @@
   }
 
   .report-from {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
     color: var(--color-text-secondary);
     font-size: var(--text-xs);
-    flex-wrap: wrap;
     padding-left: var(--space-4);
   }
 

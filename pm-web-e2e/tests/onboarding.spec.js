@@ -378,12 +378,11 @@ test.describe('The one settings view', () => {
   test('opens the onboarding at the aspect whose Change was clicked', async ({ page, request }) => {
     await openOnboarding(page, request, 'entry-device-lifecycle');
     await page.goto('/settings');
-    await page.getByRole('tab', { name: 'Credentials' }).click();
-    await expect(page.getByTestId('settings-panel-credentials')).toBeVisible();
+    await expect(page.getByTestId('aspect-list')).toBeVisible();
 
-    await page.getByTestId('change-aspect-providers').click();
+    await page.getByTestId('change-aspect-language').click();
 
-    await expect(page).toHaveURL(/\/onboarding\?step=6$/);
+    await expect(page).toHaveURL(/\/onboarding\?step=1$/);
     await expect(page.getByTestId('onboarding-view')).toBeVisible();
   });
 

@@ -366,7 +366,10 @@ describe('WorkListColumn component', () => {
     const media = installMatchMedia(true);
     vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
 
-    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'relay-hardening' });
+    const { rerender } = render(WorkListColumn, {
+      projectId: 'pm-mcp-clients',
+      currentPlanId: 'staged-plan',
+    });
     await waitFor(() => expect(screen.getByTestId('work-list-items')).toBeInTheDocument());
 
     const column = screen.getByTestId('work-list-column');
@@ -376,17 +379,50 @@ describe('WorkListColumn component', () => {
     giveRowBox(screen.getByTestId('work-item-staged-epic'), 80);
     giveRowBox(screen.getByTestId('work-item-relay-hardening'), 120);
     column.scrollTop = 0;
-    await tick();
 
-    // The same geometry would scroll the open row into the window in a wide layout; while narrow
-    // the scroll effect leaves it untouched.
+    // The open row changes by a new prop while narrow, after the geometry exists: the effect runs
+    // again and must leave the scroll position alone although the new row would scroll into view
+    // in a wide layout.
+    await rerender({ projectId: 'pm-mcp-clients', currentPlanId: 'relay-hardening' });
+    await tick();
     expect(column.scrollTop).toBe(0);
+
     media.set(false);
     await tick();
     await tick();
     expect(column.scrollTop).toBe(60);
 
     expect(window.matchMedia).not.toBe(baselineMatchMedia);
+  });
+
+  it('keeps a reader’s place when the open row is named by another prop with the same id (D7)', async () => {
+    expect(window.matchMedia).toBe(baselineMatchMedia);
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+
+    const { rerender } = render(WorkListColumn, {
+      projectId: 'pm-mcp-clients',
+      currentEpicId: 'fix-relay',
+      currentPlanId: 'fix-relay',
+    });
+    await waitFor(() => expect(screen.getByTestId('work-list-items')).toBeInTheDocument());
+
+    const column = screen.getByTestId('work-list-column');
+    giveColumnHeight(column, 100);
+    giveRowBox(screen.getByTestId('work-item-staged-plan'), 0);
+    giveRowBox(screen.getByTestId('work-item-fix-relay'), 120);
+    giveRowBox(screen.getByTestId('work-item-staged-epic'), 40);
+    giveRowBox(screen.getByTestId('work-item-relay-hardening'), 80);
+    // The reader scrolled away from the open row, which sits below the window.
+    column.scrollTop = 20;
+
+    // The same open row now comes from the other prop: the scroll guard keeps the reader's place.
+    await rerender({
+      projectId: 'pm-mcp-clients',
+      currentEpicId: null,
+      currentPlanId: 'fix-relay',
+    });
+    await tick();
+    expect(column.scrollTop).toBe(20);
   });
 
   it('replaces the address when a sibling plan is clicked (D4)', async () => {

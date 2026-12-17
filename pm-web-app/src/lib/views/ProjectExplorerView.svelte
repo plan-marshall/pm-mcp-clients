@@ -1044,7 +1044,11 @@
 {/snippet}
 
 {#snippet listPane()}
-    <section class="projects-list" aria-labelledby="projects-list-title">
+    <section
+      class="projects-list"
+      class:projects-list--bounded={requestedProjectId !== null}
+      aria-labelledby="projects-list-title"
+    >
       <header class="explorer-header">
         <div class="explorer-header__title-row">
           <h1 class="explorer-title" id="projects-list-title">{$t('project.explorer.title')}</h1>
@@ -1754,7 +1758,70 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
-    min-inline-size: 0;
+    min-inline-size: 220px;
+    container-type: inline-size;
+    container-name: projects-list;
+  }
+
+  /* Beside an open project page the list column keeps the shared inline-size bound (navigation.adoc). */
+  .projects-list--bounded {
+    max-inline-size: 320px;
+  }
+
+  /* At the narrow list-column bound (320 px) the explorer's rows keep the one-line anatomy. */
+  @container projects-list (max-width: 320px) {
+    .projects-list :global(.row-link) {
+      flex-wrap: nowrap;
+      gap: var(--space-1);
+      padding-inline: var(--space-1);
+      min-inline-size: 0;
+    }
+
+    .projects-list :global(.row-link__title) {
+      flex: 1 1 4rem;
+      min-inline-size: 4rem;
+    }
+
+    .projects-list :global(.row-link__tags) {
+      flex: 0 1 auto;
+      max-inline-size: 5rem;
+      flex-wrap: nowrap;
+      gap: var(--space-1);
+      min-inline-size: 0;
+      overflow: hidden;
+    }
+
+    .projects-list :global(.row-link__tags .status-label--fixed) {
+      display: inline-flex;
+      inline-size: auto;
+      max-inline-size: none;
+      white-space: nowrap;
+    }
+
+    .projects-list :global(.row-link__tags .status-label__word) {
+      white-space: nowrap;
+      overflow-wrap: normal;
+    }
+
+    .projects-list :global(.row-link__acts) {
+      flex: 0 0 auto;
+    }
+
+    .projects-list :global(.reason-badge),
+    .projects-list .project-counts,
+    .projects-list .project-last-active {
+      display: none;
+    }
+
+    .projects-list :global(.row-link__detail) {
+      display: none;
+    }
+
+    .projects-list .being-added-step {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 
   .explorer-header {

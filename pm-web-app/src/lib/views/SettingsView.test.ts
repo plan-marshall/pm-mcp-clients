@@ -323,7 +323,7 @@ describe('SettingsView component', () => {
     });
   });
 
-  it('opens the network access modal and shows the credential entry section', async () => {
+  it('opens the network access modal and shows the credentials tab without a second credential act', async () => {
     vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue({
       loopback_open: true,
       lan_enabled: true,
@@ -341,9 +341,9 @@ describe('SettingsView component', () => {
     await waitFor(() => expect(screen.getByTestId('lan-listener-modal')).toBeInTheDocument());
     expect(screen.getByTestId('lan-fingerprint')).toHaveTextContent('4F:1A:9C');
 
-    // The credential entry lives on its own tab of the one settings view.
     await openTab('Credentials');
-    await waitFor(() => expect(screen.getByTestId('credential-entry')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('credentials-section')).toBeInTheDocument());
+    expect(screen.queryByTestId('credential-entry')).toBeNull();
   });
 
   it('ends a devices read that times out in the error state instead of waiting for it', async () => {
@@ -772,6 +772,22 @@ describe('the machine settings panels of the one settings view', () => {
     expect(screen.getByText(/GitHub · Fine-grained/)).toBeInTheDocument();
   });
 
+  it('offers the credential acts only at the credential row', async () => {
+    render(SettingsView);
+    await openTab('Credentials');
+
+    await waitFor(() => expect(screen.getByTestId('rotate-sonar')).toBeInTheDocument());
+    const panel = screen.getByTestId('settings-panel-credentials');
+    expect(screen.queryByTestId('credential-entry')).toBeNull();
+    expect(panel.querySelectorAll('[data-testid^="change-aspect-"]')).toHaveLength(0);
+    expect(screen.getAllByTestId('rotate-github')).toHaveLength(1);
+    expect(screen.getAllByTestId('replace-github')).toHaveLength(1);
+    for (const row of Array.from(panel.querySelectorAll('.credential-row'))) {
+      expect(row.querySelector('[data-testid^="rotate-"]')).not.toBeNull();
+      expect(row.querySelector('[data-testid^="replace-"]')).not.toBeNull();
+    }
+  });
+
   it('stores a rotated token and never shows it again', async () => {
     const setCredentialSpy = vi.spyOn(apiClient, 'setCredential').mockResolvedValue();
     vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
@@ -799,16 +815,16 @@ describe('the machine settings panels of the one settings view', () => {
 
   it('opens the onboarding at the aspect whose Change was clicked', async () => {
     render(SettingsView);
-    await openTab('Credentials');
+    await openTab('Setup');
 
     await waitFor(() => {
-      expect(screen.getByTestId('change-aspect-providers')).toBeInTheDocument();
+      expect(screen.getByTestId('change-aspect-language')).toBeInTheDocument();
     });
 
-    await fireEvent.click(screen.getByTestId('change-aspect-providers'));
+    await fireEvent.click(screen.getByTestId('change-aspect-language'));
 
     const state = get(runtimeStore);
     expect(state.currentRoute).toBe('onboarding');
-    expect(state.onboardingStep).toBe(6);
+    expect(state.onboardingStep).toBe(1);
   });
 });

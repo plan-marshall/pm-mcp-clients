@@ -2,7 +2,7 @@ import path from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import OverviewView from './OverviewView.svelte';
-import { ruleOf, stylesheetOf } from '../test/stylesheet';
+import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { workflowIconUrl } from '../icons/workflowIcons';
 import { runtimeStore } from '../stores/runtime';
 import { ClientError } from '../api/errors';
@@ -1670,6 +1670,20 @@ describe('OverviewView component', () => {
   it('wraps project header actions at desktop/tablet widths including 768px', () => {
     const stylesheet = stylesheetOf(path.resolve(__dirname, 'OverviewView.svelte'));
     expect(ruleOf(stylesheet, '.project-header__actions')).toMatch(/flex-wrap:\s*wrap\s*;/);
+  });
+
+  it('ends the bounded running-work list on a row edge and lets a side job line wrap at the phone width', async () => {
+    render(OverviewView);
+    await screen.findByTestId('alongside-section');
+    expect(document.querySelector('.alongside-row .alongside-desc')).not.toBeNull();
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'OverviewView.svelte'));
+    expect(ruleOf(sheet, '.project-list')).toMatch(/scroll-snap-type:\s*y proximity;/);
+    expect(ruleOf(sheet, '.project-row')).toMatch(/scroll-snap-align:\s*start;/);
+    const phone = blockOf(sheet, '@media (max-width: 767px)');
+    expect(ruleOf(phone, '.overview-sidebar')).toMatch(/max-height:\s*none;/);
+    expect(ruleOf(sheet, '.alongside-row')).toMatch(/flex-wrap:\s*wrap;/);
+    expect(ruleOf(sheet, '.alongside-desc')).toMatch(/overflow-wrap:\s*anywhere;/);
   });
 
   it('counts and displays nested epic.plans rows even when detail.plans omits them', async () => {
