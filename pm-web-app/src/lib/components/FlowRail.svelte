@@ -253,7 +253,12 @@
           class="flow-rail__node list-row"
           class:flow-rail__node--selected={selectedId === node.id}
           class:flow-rail__node--finding={Boolean(node.finding)}
-          class:flow-rail__node--{node.state?.bar ?? 'neutral'}
+          class:flow-rail__node--success={node.state?.bar === 'success'}
+          class:flow-rail__node--running={node.state?.bar === 'running'}
+          class:flow-rail__node--danger={node.state?.bar === 'danger'}
+          class:flow-rail__node--attention={node.state?.bar === 'attention'}
+          class:flow-rail__node--neutral={node.state?.bar === 'neutral'}
+          class:flow-rail__node--not_taken={node.state?.bar === 'not_taken'}
           data-testid={node.testid ?? `rail-node-${node.id}`}
           data-node-id={node.id}
         >

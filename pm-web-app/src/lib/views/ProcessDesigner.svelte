@@ -1672,7 +1672,12 @@
         </div>
       {/if}
 
-      <div class="designer__flow" data-testid="designer-flow" onkeydown={onFlowPaneKeydown}>
+      <div
+        class="designer__flow"
+        role="group"
+        data-testid="designer-flow"
+        onkeydown={onFlowPaneKeydown}
+      >
         <div class="designer__flow-head">
           <h2 class="designer__structure-title">{$t('designer.pane.structure')}</h2>
           <SegmentedControl

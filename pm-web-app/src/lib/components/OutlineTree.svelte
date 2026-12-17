@@ -238,7 +238,6 @@
   role="tree"
   aria-label={label}
   bind:this={treeElement}
-  onkeydown={onKeydown}
 >
   {@render renderRows(rows, 1)}
 </ul>
@@ -257,6 +256,12 @@
       tabindex={activeId === row.id ? 0 : -1}
       data-outline-id={row.id}
       data-testid={row.testid}
+      onkeydown={(event) => {
+        if ((event.target as HTMLElement).closest('[role="treeitem"]') !== event.currentTarget) {
+          return;
+        }
+        onKeydown(event);
+      }}
       onclick={(event) => {
         const target = event.target as HTMLElement;
         if (target.closest('[role="treeitem"]') !== event.currentTarget) {
