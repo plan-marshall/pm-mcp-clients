@@ -803,21 +803,32 @@ public final class ChoicePrompt {
             if (isQuit(line)) {
                 throw left();
             }
-            if ("?".equals(line)) {
-                printStateHelp(stateTitle, offeredStateKeys(stateChoices, keepLabel));
-            } else if (line.isEmpty()) {
-                if (primary != null) {
-                    return primary.id();
-                }
-                printLine("operator.dialogue.enter_no_default", Map.of());
-            } else {
-                var matched = stateChoiceFor(line, stateChoices);
-                if (matched != null) {
-                    return matched.id();
-                }
-                printNotOffered(line, offeredStateKeys(stateChoices, keepLabel));
+            var chosen = chooseState(stateTitle, stateChoices, keepLabel, primary, line);
+            if (chosen != null) {
+                return chosen;
             }
         }
+    }
+
+    private @Nullable String chooseState(String stateTitle, List<StateChoice> stateChoices,
+                        @Nullable String keepLabel, @Nullable StateChoice primary, String line) {
+        if ("?".equals(line)) {
+            printStateHelp(stateTitle, offeredStateKeys(stateChoices, keepLabel));
+            return null;
+        }
+        if (line.isEmpty()) {
+            if (primary != null) {
+                return primary.id();
+            }
+            printLine("operator.dialogue.enter_no_default", Map.of());
+            return null;
+        }
+        var matched = stateChoiceFor(line, stateChoices);
+        if (matched != null) {
+            return matched.id();
+        }
+        printNotOffered(line, offeredStateKeys(stateChoices, keepLabel));
+        return null;
     }
 
     /**

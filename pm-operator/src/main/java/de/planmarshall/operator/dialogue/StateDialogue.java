@@ -96,7 +96,7 @@ public final class StateDialogue {
     private static final String COMPLETED_STEPS_FIELD = "completed_steps";
     private static final int CONTENT_WIDTH = 76;
     private static final Set<String> BARE_FIELDS = Set.of(
-                        NAME, SUMMARY, VALUE, REASON, "model_id", "role", "effort",
+                        NAME, SUMMARY, VALUE, REASON, MODEL_ID, ROLE, "effort",
                         ASPECT, PROVIDER, "version", "current", "default", "cause", "fix");
 
     /**
@@ -1270,9 +1270,9 @@ public final class StateDialogue {
         }
         int effectiveTotal = reportedTotal != null ? reportedTotal : totalSteps;
         var facts = new LinkedHashMap<String, Object>(factsOf(source));
-        if (!facts.containsKey("step_summaries")
-                            && map.get("step_summaries") instanceof Map<?, ?> summaries) {
-            facts.put("step_summaries", summaries);
+        if (!facts.containsKey(STEP_SUMMARIES)
+                            && map.get(STEP_SUMMARIES) instanceof Map<?, ?> summaries) {
+            facts.put(STEP_SUMMARIES, summaries);
         }
         return new Frame(stateId, kindOf(source), stepOf(source, map, stateId, effectiveTotal, project),
                             effectiveTotal, summaryOf(source), facts, linksOf(source));
@@ -1344,7 +1344,7 @@ public final class StateDialogue {
         return switch (key) {
             case STATE, "scope", LINKS, FACTS, SUMMARY, "runtime", OPERATOR,
                 COMPLETED_STEPS_FIELD, "steps", STEP_FIELD, TOTAL_STEPS_FIELD, "auto",
-                "step_summaries", "verification", "usage", "link" -> true;
+                STEP_SUMMARIES, "verification", "usage", "link" -> true;
             default -> false;
         };
     }

@@ -210,17 +210,24 @@ public final class EntryFlow {
         }
         out.flush();
         var activeLocale = runOnboardingDialogue(runtime, out, reader, locale, completedStep == 0);
-        return afterOnboardingDialogue(runtime, status, out, reader, isSsh, webPort, activeLocale,
-                            cBadges);
+        return afterOnboardingDialogue(runtime, status, out, reader, new WebTarget(isSsh, webPort),
+                            activeLocale, cBadges);
+    }
+
+    /**
+     * @param ssh  whether the entry runs over SSH
+     * @param port the web app port
+     */
+    private record WebTarget(boolean ssh, int port) {
     }
 
     private EntryResult afterOnboardingDialogue(RuntimeClient runtime, Map<String, Object> status,
-                        PrintWriter out, LineReader reader, boolean isSsh, int webPort,
+                        PrintWriter out, LineReader reader, WebTarget web,
                         String activeLocale, List<ConsoleBadge> cBadges) throws IOException {
         var refreshed = refreshedAfterDialogue(runtime, status, cBadges);
         if (isMachineOnboarded(refreshed.status()) && context.gate().permits()
                             && askConnectWebApp(reader, context, out, activeLocale)) {
-            return openWebAccess(runtime, refreshed.status(), out, isSsh, webPort,
+            return openWebAccess(runtime, refreshed.status(), out, web.ssh(), web.port(),
                                 refreshed.initialBadges(), refreshed.consoleBadges());
         }
         return refreshed;

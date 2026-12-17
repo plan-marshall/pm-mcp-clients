@@ -68,7 +68,7 @@ class OnboardingScenarioTest {
 
     @Test
     @DisplayName("carries the value, toggle and secret link params and the speech and steward states")
-    void shouldCarryTheNewOnboardingStatesAndParams() throws Exception {
+    void shouldCarryTheNewOnboardingStatesAndParams() {
         var scenario = ScenarioLoader.load(StandardScenarios.ONBOARDING);
         assertAll(
                             () -> assertNotNull(scenario.states().get("roles.propose")),
