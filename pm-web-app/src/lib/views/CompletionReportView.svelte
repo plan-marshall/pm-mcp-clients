@@ -703,6 +703,11 @@
     word-break: normal;
   }
 
+  .tokens-section :global(.data-table thead th) {
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+
   .completion-report__loading {
     display: flex;
     justify-content: center;

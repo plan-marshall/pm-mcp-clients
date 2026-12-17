@@ -146,6 +146,9 @@ describe('CompletionReportView component', () => {
     expect(breadcrumb).toMatch(/overflow-wrap:\s*anywhere;/);
     expect(breadcrumb).not.toMatch(/flex-wrap:\s*wrap/);
     expect(ruleOf(sheet, '.completion-report')).toMatch(/padding-inline:\s*var\(--space-4\);/);
+    expect(ruleOf(sheet, '.tokens-section :global(.data-table thead th)')).toMatch(
+      /white-space:\s*normal;/,
+    );
   });
 
   it('renders completion report details, deliverables, and decisions', async () => {

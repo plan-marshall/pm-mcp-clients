@@ -393,7 +393,7 @@ test.describe('Reports: token tables fit the card at 1024 px (VA-17)', () => {
       expect(tableBox.x).toBeGreaterThanOrEqual(cardBox.x - 1);
       expect(tableBox.x + tableBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1);
 
-      const cells = table.locator('td');
+      const cells = table.locator('th, td');
       const count = await cells.count();
       expect(count).toBeGreaterThan(0);
       for (let index = 0; index < count; index += 1) {
@@ -401,6 +401,23 @@ test.describe('Reports: token tables fit the card at 1024 px (VA-17)', () => {
           .nth(index)
           .evaluate((cell) => cell.scrollWidth - cell.clientWidth);
         expect(cut, `${name} cell ${index} is cut`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  test('keeps the token-table headers inside their columns at 390 px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const name of ['By phase', 'By model']) {
+      const table = page.getByRole('table', { name, exact: true });
+      await expect(table).toBeVisible();
+      const headers = table.locator('th');
+      const count = await headers.count();
+      expect(count).toBeGreaterThan(0);
+      for (let index = 0; index < count; index += 1) {
+        const cut = await headers
+          .nth(index)
+          .evaluate((cell) => cell.scrollWidth - cell.clientWidth);
+        expect(cut, `${name} header ${index} is cut`).toBeLessThanOrEqual(1);
       }
     }
   });
