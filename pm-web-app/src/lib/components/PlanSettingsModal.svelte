@@ -445,6 +445,11 @@
     .settings-modal__changed,
     .settings-modal__inherit {
       grid-column: 1;
+    }
+
+    .settings-modal__origin,
+    .settings-modal__changed,
+    .settings-modal__inherit {
       justify-self: start;
     }
   }

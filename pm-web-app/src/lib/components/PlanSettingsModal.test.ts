@@ -383,5 +383,8 @@ describe('PlanSettingsModal component', () => {
     expect(phone).toMatch(
       /\.settings-modal__field,\s*\.settings-modal__origin,\s*\.settings-modal__changed,\s*\.settings-modal__inherit\s*\{[^}]*grid-column:\s*1;/,
     );
+    expect(phone).toMatch(
+      /\.settings-modal__origin,\s*\.settings-modal__changed,\s*\.settings-modal__inherit\s*\{[^}]*justify-self:\s*start;/,
+    );
   });
 });
