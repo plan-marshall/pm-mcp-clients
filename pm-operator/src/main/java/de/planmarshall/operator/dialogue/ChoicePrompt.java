@@ -73,7 +73,7 @@ public final class ChoicePrompt {
     private static final String KEYED_GAP = "   ";
     private static final int MAX_ROW = 80;
     private static final int MIN_CONSEQUENCE_COLUMN = 20;
-    private static final long CANCEL_POLL_TIMEOUT_MILLIS = 10L;
+    static final long CANCEL_POLL_TIMEOUT_MILLIS = 10L;
 
     /**
      * One option in a choice prompt.
@@ -957,7 +957,12 @@ public final class ChoicePrompt {
                 if (key == NonBlockingReader.READ_EXPIRED || key == NonBlockingReader.EOF) {
                     return false;
                 }
-                return key == 3 && terminalReader.read() == 3;
+                if (key == 3) {
+                    return terminalReader.read() == 3;
+                }
+                // A typed-ahead ordinary key must not block Ctrl+C behind it forever.
+                terminalReader.read();
+                return false;
             }
         } catch (IOException | IllegalStateException _) {
             return false;
@@ -967,7 +972,8 @@ public final class ChoicePrompt {
 
     /**
      * Reads Ctrl+C as a key during a working-state wait: a terminal that keeps ISIG would turn it
-     * into a signal that ends the console before {@link #cancelRequested()} can see the byte.
+     * into a signal that ends the console, and one that keeps ICANON would hold the byte until
+     * Enter. The wait therefore runs in noncanonical mode without echo.
      *
      * @return the attributes to restore, or {@code null} when no terminal is attached
      */

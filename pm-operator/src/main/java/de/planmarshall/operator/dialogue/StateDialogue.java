@@ -20,6 +20,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 import org.jline.terminal.Attributes;
@@ -338,8 +342,17 @@ public final class StateDialogue {
         try {
             while (true) {
                 if (!frame.equals(last)) {
-                    render(frame);
-                    last = frame;
+                    if (workingPrompt != null && last != null && frame.links().isEmpty()
+                                        && frame.stateId().equals(last.stateId())) {
+                        last = frame;
+                    } else {
+                        if (workingPrompt != null) {
+                            finishProgress(progressShown);
+                            progressShown = null;
+                        }
+                        render(frame);
+                        last = frame;
+                    }
                 }
                 if (frame.isFinal()) {
                     return frame;
@@ -386,12 +399,53 @@ public final class StateDialogue {
             throw new StartPrompt.InterruptException();
         }
         LockSupport.parkNanos(POLL_PAUSE_NANOS);
-        var next = source.fetch();
+        var next = fetchInterruptibly(prompt);
+        if (next == null || prompt.cancelRequested()) {
+            finishProgress(progress);
+            throw new StartPrompt.InterruptException();
+        }
         if (!next.links().isEmpty() || next.isFinal()) {
             finishProgress(progress);
             return new WorkingStep(next, null);
         }
         return new WorkingStep(next, progress);
+    }
+
+    /**
+     * Fetches the next state on a virtual thread while the working wait keeps polling the terminal,
+     * so Ctrl+C interrupts a pending runtime read instead of waiting for its response.
+     *
+     * @param prompt the prompt that observes Ctrl+C
+     * @return the fetched state, or {@code null} when the operator cancelled the wait
+     * @throws IOException on transport failure
+     */
+    private @Nullable Frame fetchInterruptibly(ChoicePrompt prompt) throws IOException {
+        var task = new FutureTask<Frame>(source::fetch);
+        Thread.ofVirtual().name("state-dialogue-fetch").start(task);
+        while (true) {
+            if (prompt.cancelRequested()) {
+                task.cancel(true);
+                return null;
+            }
+            try {
+                return task.get(ChoicePrompt.CANCEL_POLL_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+            } catch (TimeoutException _) {
+                // poll again while the runtime prepares the next state
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                task.cancel(true);
+                throw new IOException("interrupted while reading the runtime state", interrupted);
+            } catch (ExecutionException failure) {
+                var cause = failure.getCause();
+                if (cause instanceof IOException io) {
+                    throw io;
+                }
+                if (cause instanceof Error error) {
+                    throw error;
+                }
+                throw new IOException("the runtime state read failed: " + cause, cause);
+            }
+        }
     }
 
     private Next answerAndSend(Frame frame) throws IOException {
