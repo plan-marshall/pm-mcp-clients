@@ -240,6 +240,70 @@ test.describe('The cut-back onboarding states (D1, D2)', () => {
   });
 });
 
+test.describe('Project onboarding step line and page edges (VA-29)', () => {
+  async function openProjectOnboarding(page, request) {
+    const res = await request.post(`${MOCK_RUNTIME_URL}/mock/scenario`, {
+      data: { scenario: 'fully-onboarded' },
+    });
+    expect(res.ok()).toBeTruthy();
+
+    await page.goto('/');
+    await page.evaluate(() => localStorage.clear());
+    await page.goto('/pair#code=KXQB-MRTN');
+    await expect(page.locator('.app-header__machine')).toContainText('Machine:');
+    await page.goto('/projects/onboarding');
+    await expect(page.getByTestId('project-onboarding-view')).toBeVisible();
+  }
+
+  test('keeps the step bar inside its column or shows a visible scroll cue, and puts title, bar and card on one left edge at 1440 px', async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openProjectOnboarding(page, request);
+    await expect(page.locator('.step-line__item')).toHaveCount(10);
+
+    const reading = await page.evaluate(() => {
+      const rect = (selector) => {
+        const element = document.querySelector(selector);
+        if (element === null) return null;
+        const box = element.getBoundingClientRect();
+        return { left: box.left, right: box.right, width: box.width };
+      };
+      const line = document.querySelector('.step-line');
+      const items = Array.from(document.querySelectorAll('.step-line__item'));
+      const cue = document.querySelector('.step-line__cue');
+      const cueStyle = cue === null ? null : getComputedStyle(cue);
+      return {
+        title: rect('.project-onboarding__title'),
+        bar: rect('.step-line'),
+        card: rect('.state-card'),
+        lastItemRight: Math.max(...items.map((item) => item.getBoundingClientRect().right)),
+        lineRight: line === null ? 0 : line.getBoundingClientRect().right,
+        lineOverflow: line === null ? 0 : line.scrollWidth - line.clientWidth,
+        cueVisible:
+          cueStyle !== null &&
+          cueStyle.display !== 'none' &&
+          cueStyle.visibility !== 'hidden' &&
+          cueStyle.visibility !== '',
+      };
+    });
+
+    // The bar fits its column — every step stays inside the bar's right edge — or shows a cue.
+    if (reading.lineOverflow <= 1) {
+      expect(reading.lastItemRight).toBeLessThanOrEqual(reading.lineRight + 1);
+    } else {
+      expect(reading.cueVisible).toBe(true);
+    }
+    expect(reading.title).not.toBeNull();
+    expect(reading.bar).not.toBeNull();
+    expect(reading.card).not.toBeNull();
+    // Title, step bar and card share one left edge.
+    expect(Math.abs(reading.title.left - reading.bar.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(reading.bar.left - reading.card.left)).toBeLessThanOrEqual(1);
+  });
+});
+
 test.describe('The Change round trips of the harness and the store (D2)', () => {
   /** Moves the mock to auto.result and reloads, so every case starts at the result. */
   async function openResult(page, request) {
