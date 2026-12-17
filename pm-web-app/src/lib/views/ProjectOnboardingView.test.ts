@@ -121,6 +121,39 @@ describe('ProjectOnboardingView component', () => {
     expect(ruleOf(phone, '.step-line__cue')).toContain('display: block');
   });
 
+  it('draws the nested identity and build environment as dividers instead of surfaces', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectOnboardingView.svelte'));
+
+    for (const selector of ['.identity', '.build-env']) {
+      const rule = ruleOf(sheet, selector);
+      expect(rule, selector).toContain('border-block-start: 1px solid var(--color-border)');
+      expect(rule, selector).not.toContain('background-color');
+      expect(rule, selector).not.toContain('border-radius');
+    }
+  });
+
+  it('keeps every act of the step in the one act row at the card’s foot', async () => {
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+      ...RUN,
+      step: 2,
+      state: 'project.identity',
+    });
+
+    render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+    await waitFor(() => expect(screen.getByTestId('project-onboarding-step')).toBeInTheDocument());
+
+    const card = screen.getByTestId('project-onboarding-step');
+    expect(card.querySelector('.step-chat')).toBeNull();
+    expect(card.querySelector('.identity__actions')).toBeNull();
+    const rows = card.querySelectorAll('.state-card__actions');
+    expect(rows).toHaveLength(1);
+    expect(within(card).getByTestId('project-chat-open')).toBeInTheDocument();
+    expect(within(card).getByTestId('project-identity-save')).toBeInTheDocument();
+    for (const button of within(card).getAllByRole('button')) {
+      expect(rows[0].contains(button), button.textContent?.trim() ?? '').toBe(true);
+    }
+  });
+
   it('re-measures the step line when the language switches', async () => {
     vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(RUN);
     messagesStore.set(loadMessages('de'));

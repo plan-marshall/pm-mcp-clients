@@ -371,6 +371,18 @@ describe('StartView', () => {
     });
   });
 
+  describe('the card’s divider (D4)', () => {
+    it('draws the nested panel as a divider instead of a card inside the card', () => {
+      const sheet = stylesheetOf(path.resolve(__dirname, 'StartView.svelte'));
+      const panel = ruleOf(sheet, '.start-view__panel');
+
+      expect(panel).toContain('border-block-start: 1px solid var(--color-border)');
+      expect(panel).not.toContain('background-color');
+      expect(panel).not.toContain('border-radius');
+      expect(panel).not.toContain('border: 1px');
+    });
+  });
+
   describe("the project's own repository (D3)", () => {
     it('adds an issue of the own repository without a grant while the read is pending', async () => {
       arrangeOpen();
