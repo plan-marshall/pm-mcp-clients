@@ -52,6 +52,14 @@ title and subtitle without space; Setup numbers its aspects 1–4, 7; the plan s
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: the landing report names each place checked and what was seen (evidence order: `none`).
+7. The eight lists the separation inventory left unchanged take the shared list row, and the visual minors of the same rule are closed
+   - Skills: pm-dev-frontend:css, pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Persona: plan-marshall:persona-implementer
+8. The epic-settings doc sentence names a command that does not exist, and three guards of the epic settings and the offline notice are pinned by a test that can fail
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing, pm-documents:ref-asciidoc
+   - Persona: plan-marshall:persona-implementer
+
+Done when: (Provenance: folded in 2026-12-17 from the landing analysis of PLAN-5, PR #868 merged, finding L2-1 (major) and the visual minors of landings/PLAN-5.md; read by the orchestrator's leaf and re-read by the orchestrator in the inventory lines of doc/claude_review/ux/list-separation-inventory.adoc at ba6e3cd4 and again at 05e053dc; re-read again at this plan's head before anything is built, a list that no longer holds is recorded, not built.) The inventory itself records eight lists as gap-only and 'left unchanged' (EpicIntentPanel, LocalChangesDiffPreview, WorkControlPanel's archive checks, PlanIntentPanel, PlanChanges, ConfinedFilePicker, BuilderCheckList, RecipeReadyView) while components.adoc says a view never hand-draws a gap-only list. Every one of them that is still a hand-drawn list at this plan's head takes its separation through the shared pieces or the .list-row of pm-web-app/src/styles/lists.css, and a test per component reads the separator's class or element in the markup and its rule from the component's style through stylesheetOf and fails when the separator is removed (evidence order: mutation-after, shown by the removal run). The inventory rows of the eight lists no longer say 'left unchanged' unless the row states the reason as a decision; the WorkControlPanel archive-check list is read as the inventory row for it, and a list in a file that another plan of this epic owns is recorded in the landing report with that plan, never edited here. The visual minors are closed or recorded with a reason: the group heads of ReportsView and EpicView draw a closing rule, RowLink does not double the rule inside a DataTable cell, the hover and selected tint does not touch the text edge where inline padding was dropped, and the .result-list and .list-rows specificity tie at screens.css:200 is resolved by one of the two selectors winning by rule, not by order. A Playwright check at 1024 px reads the computed separator of one list of each kind and is the only place a computed style is asserted. The landing report names, per list, the test that went red when its separator was removed; (Provenance: folded in 2026-12-17 from the landing analyses of PLAN-4 and PLAN-16, finding H2 of the epic's open defects; read by the orchestrator's leaf and re-read by the orchestrator at 05e053dc for (a) in work-actions.adoc:266 and EpicCommand.java:726, and for (b), (c) and (d) in WorkControlPanel.svelte:196-206 and :785-787 and +layout.svelte:361; re-read again at this plan's head before anything is written, a point that no longer holds is recorded, not built.) (a) The sentence of doc/design/shared/work-actions.adoc about the terminal no longer names a command epic common-files; it names the real surface, epic auto with its option --common-files, as the code of pm-operator carries it, and a grep of the document for epic common-files finds nothing. (b) A WorkControlPanel test gives the server an epic act that the table EPIC_ACTS does not list for that state and asserts the setting is not editable, and it fails when the epicTableActs conjunct of epicAutoEditable or of epicCommonFilesEditable is removed (evidence order: mutation-after, one removal run per conjunct). (c) A WorkControlPanel test makes applyEpicAction reject through the dialog and asserts the refusal notice is shown (epicSettingsNotice receives the failure), and it fails when that assignment is removed. (d) A layout test asserts the stream-offline notice is absent for an unpaired runtime and for a revoked one while the stream state is offline, and it fails when either the isPaired guard or the not-revoked guard is removed from the condition. The landing report names, per guard, the test that went red and the removal that did it. The spec wording point of the PLAN-16 D4 order (test-first cannot be met once D2 and D3 exist) is not a deliverable; it is recorded in the landing report only.
 
 ## Standing Constraints
 
@@ -95,6 +103,18 @@ title and subtitle without space; Setup numbers its aspects 1–4, 7; the plan s
 - OBSERVED: `pm-web-app/src/lib/components/PlanSettingsModal.svelte`
 - OBSERVED: `pm-web-e2e/tests/work-list.spec.js` (the VA-25 Playwright assertion; the operator, 2026-12-14)
 - OBSERVED: `pm-web-e2e/tests/onboarding.spec.js` (the VA-29 Playwright assertion)
+- OBSERVED: `pm-web-app/src/lib/components/EpicIntentPanel.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/LocalChangesDiffPreview.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/PlanIntentPanel.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/PlanChanges.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/ConfinedFilePicker.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/BuilderCheckList.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/RecipeReadyView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/onboarding/screens.css`
+- OBSERVED: `doc/claude_review/ux/list-separation-inventory.adoc`
+- OBSERVED: `doc/design/shared/work-actions.adoc`
+- OBSERVED: `pm-web-app/src/lib/components/WorkControlPanel.test.ts`
+- OBSERVED: `pm-web-app/src/routes/layout.test.ts`
 
 ## Dependencies and Sequencing
 

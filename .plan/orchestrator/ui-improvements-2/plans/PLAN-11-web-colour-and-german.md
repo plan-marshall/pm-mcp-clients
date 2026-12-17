@@ -49,6 +49,11 @@ a bottom bar that hyphenates "Entscheidun-gen". Fix them with a test that fails 
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: the landing report names each place checked and what was seen (evidence order: `none`).
+7. The roles-proposal screen built for a state the catalogue does not have is removed
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Persona: plan-marshall:persona-implementer
+
+Done when: (Provenance: folded in 2026-12-17 from the landing analysis of PLAN-19, PR #876 merged as 279de317, finding L2-8 of landings/PLAN-19.md, and the operator's decision of 2026-12-17 at handle-open ("remove it"); read by the orchestrator's leaf and re-read by the orchestrator at 05e053dc: the screens.ts rule roles-propose claims the state roles.propose at :339-341, the mock serves it as an operator wait at onboarding.json:1779, and the catalogue has it as a job leading to roles.consent (state-catalogue/19-onboarding-aspects-models-providers.adoc:108-110); re-read again at this plan's head before anything is removed: when the mock still serves roles.propose as an operator wait, the removal is recorded as not yet possible and the landing report says why, nothing is removed.) RolesProposeScreen.svelte, RolesProposeScreen.test.ts and the roles-propose rule with its import in screens.ts are gone, a test of screens.ts asserts that a state with no rule renders the generic screen and not an error, and no file under pm-web-app/src names RolesProposeScreen. The message key onboard.roles.origin.rejected, which only this screen used, is removed from the en and de catalogues in the same change, and the key onboard.roles.review.reject_departure stays because RolesReview.svelte uses it; a grep of pm-web-app/src and pm-operator/src for each removed key finds nothing, and the en and de catalogues keep the same key set. The landing report states the grep and the run of the web tests.
 
 ## Closed Lists
 
@@ -197,6 +202,11 @@ Not here (PLAN-26): every key with the prefix `operator.` (`operator.de.properti
 - OBSERVED: `pm-api/src/main/resources/messages/control.en.properties` and `control.de.properties`, `plan_view.de.properties`, `epic_view.de.properties`, `decisions.de.properties`, `designer.en.properties` and `designer.de.properties`, `error.de.properties`, `intent.de.properties`, `onboarding.en.properties` and `onboarding.de.properties`, `lesson_source.en.properties` and `lesson_source.de.properties` (the closed lists)
 - OBSERVED: `pm-api/src/test/java/de/planmarshall/api/message/GermanCatalogueTest.java` (new; the pinned values and the glossary check)
 - OBSERVED: `doc/design/shared/texts-and-languages.adoc` (the retry rule at `:98-99`, amended to the operator rule)
+- OBSERVED: `pm-web-app/src/lib/views/onboarding/RolesProposeScreen.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/onboarding/RolesProposeScreen.test.ts`
+- OBSERVED: `pm-web-app/src/lib/views/onboarding/screens.ts`
+- OBSERVED: `pm-api/src/main/resources/messages/onboarding.de.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/onboarding.en.properties`
 
 ## Dependencies and Sequencing
 
