@@ -1275,7 +1275,9 @@
                 >
                   <span class="plan-title font-semibold">{row.title}</span>
                 </Button>
-                <span data-testid={`epic-plan-chip-${row.plan_id}`}><Chip value={row.plan_id} /></span>
+                {#if row.title !== row.plan_id}
+                  <span data-testid={`epic-plan-chip-${row.plan_id}`}><Chip value={row.plan_id} /></span>
+                {/if}
                 <span data-testid={`epic-plan-status-${row.plan_id}`}>
                   <StatusLabel tone={rowTone(row.status)} label={rowStatus(row.status)} fixed />
                 </span>
@@ -1687,12 +1689,15 @@
     }
 
     .workstream__row {
-      flex-direction: column;
-      align-items: flex-start;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: var(--space-2);
+      row-gap: var(--space-1);
     }
 
     .workstream__wait {
-      flex: 1 1 100%;
+      flex: 0 1 auto;
       max-width: 100%;
       overflow-wrap: anywhere;
     }

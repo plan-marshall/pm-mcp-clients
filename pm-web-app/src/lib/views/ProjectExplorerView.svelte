@@ -1754,7 +1754,24 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
+    min-inline-size: 220px;
+    max-inline-size: 320px;
+  }
+
+  /* The explorer's list rows keep the one-line anatomy of the narrow column. */
+  .projects-list :global(.row-link) {
+    flex-wrap: nowrap;
     min-inline-size: 0;
+  }
+
+  .projects-list :global(.row-link__tags) {
+    flex-wrap: nowrap;
+    min-inline-size: 0;
+    overflow: hidden;
+  }
+
+  .projects-list :global(.row-link__detail) {
+    display: none;
   }
 
   .explorer-header {
