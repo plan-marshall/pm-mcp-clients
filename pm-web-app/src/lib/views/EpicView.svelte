@@ -1276,9 +1276,6 @@
                   >
                     <span class="plan-title font-semibold">{row.title}</span>
                   </Button>
-                  <span data-testid={`epic-plan-status-${row.plan_id}`}>
-                    <StatusLabel tone={rowTone(row.status)} label={rowStatus(row.status)} fixed />
-                  </span>
                 </span>
                 <span class="workstream__row__meta">
                   {#if row.title !== row.plan_id}
@@ -1317,6 +1314,9 @@
                       </span>
                     {/if}
                   {/if}
+                  <span data-testid={`epic-plan-status-${row.plan_id}`}>
+                    <StatusLabel tone={rowTone(row.status)} label={rowStatus(row.status)} fixed />
+                  </span>
                 </span>
               </div>
             {/each}
@@ -1579,6 +1579,7 @@
     flex: 1 1 auto;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: var(--space-2);
     min-inline-size: 0;
   }

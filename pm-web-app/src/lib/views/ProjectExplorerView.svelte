@@ -969,10 +969,6 @@
         <KindMark kind="project" wordHidden />
       {/snippet}
       {#snippet tags()}
-        <StatusLabel tone={readinessTone(project)} label={readinessWord(project)} fixed />
-        {#if project.needs_operator_count > 0}
-          <ReasonBadge reason={projectNeedsReason(project)} count={project.needs_operator_count} />
-        {/if}
         <span class="project-counts text-xs text-secondary">
           {$t('project.explorer.counts', {
             plans: project.active_plans_count,
@@ -984,6 +980,10 @@
             >{formatRelative(project.last_active)}</span
           >
         {/if}
+        {#if project.needs_operator_count > 0}
+          <ReasonBadge reason={projectNeedsReason(project)} count={project.needs_operator_count} />
+        {/if}
+        <StatusLabel tone={readinessTone(project)} label={readinessWord(project)} fixed />
       {/snippet}
       {#snippet acts()}
         <Toggle
@@ -1401,16 +1401,17 @@
                       <RowLink href={`/plans/${plan.plan_id}`} title={plan.title}>
                         {#snippet kind()}<KindMark kind="plan" wordHidden />{/snippet}
                         {#snippet tags()}
-                          <StatusLabel
-                            tone="running"
-                            label={displayState('plan', plan.phase_state, $t)}
-                          />
                           {#if (plan.needs_operator_count ?? 0) > 0}
                             <ReasonBadge
                               reason={plan.needs_operator_kind || 'decision'}
                               count={plan.needs_operator_count ?? 1}
                             />
                           {/if}
+                          <StatusLabel
+                            tone="running"
+                            label={displayState('plan', plan.phase_state, $t)}
+                            fixed
+                          />
                         {/snippet}
                       </RowLink>
                     </li>
@@ -1467,11 +1468,13 @@
                                 <StatusLabel
                                   tone={outcomeTone(item.outcome)}
                                   label={$t('overview.ended.outcome', { outcome: item.outcome })}
+                                  fixed
                                 />
                               {:else if item.terminal_reason}
                                 <StatusLabel
                                   tone={outcomeTone(item.terminal_reason)}
                                   label={$t('overview.ended.epic_end', { end: item.terminal_reason })}
+                                  fixed
                                 />
                               {/if}
                               <span class="text-xs text-muted">{formatRelative(item.ended_at)}</span>

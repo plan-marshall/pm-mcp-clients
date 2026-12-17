@@ -5,7 +5,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import RowLink from './RowLink.svelte';
 import { AUTHORITY_FORM } from '../../test/appPathAuthorityForms';
 import { ruleOf, rulesOf, styleOf } from '../../test/templateStyle';
-import { ruleOf as stylesheetRuleOf, stylesheetOf } from '../test/stylesheet';
+import { blockOf, ruleOf as stylesheetRuleOf, stylesheetOf } from '../test/stylesheet';
 
 /**
  * `RowLink` (components.adoc, RowLink): a row that opens the object it stands for. The title is the
@@ -156,7 +156,7 @@ describe('RowLink', () => {
     expect(line).toHaveTextContent('pm-mcp-clients › Relay Hardening');
     // The second line is text, not a target of its own: one anchor per row stays the rule.
     expect(container.querySelectorAll('a')).toHaveLength(1);
-    expect(ruleOf(STYLE, '.row-link__detail')).toContain('flex: 1 0 100%');
+    expect(ruleOf(STYLE, '.row-link__detail')).toContain('grid-column: 1 / -1');
   });
 
   it('lifts and points on no row that opens nothing', () => {
@@ -204,9 +204,11 @@ describe('RowLink', () => {
   });
 
   it('lets the row wrap on a narrow screen instead of overflowing it', () => {
-    expect(ruleOf(STYLE, '.row-link')).toContain('flex-wrap: wrap');
+    expect(ruleOf(STYLE, '.row-link__grid')).toContain('grid-template-areas');
     expect(ruleOf(STYLE, '.row-link__title')).toContain('min-inline-size: 0');
     expect(ruleOf(STYLE, '.row-link__tags')).toContain('flex-wrap: wrap');
+    const narrow = blockOf(STYLE, '@container (max-width: 48rem)');
+    expect(ruleOf(narrow, '.row-link__grid--kind')).toContain('tags tags tags');
   });
 
   it('keeps a copy chip in the tags slot above the stretched target', () => {
