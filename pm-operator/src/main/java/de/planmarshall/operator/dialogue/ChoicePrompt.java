@@ -73,7 +73,7 @@ public final class ChoicePrompt {
     private static final String KEYED_GAP = "   ";
     private static final int MAX_ROW = 80;
     private static final int MIN_CONSEQUENCE_COLUMN = 20;
-    private static final long CANCEL_POLL_TIMEOUT_MILLIS = 1L;
+    private static final long CANCEL_POLL_TIMEOUT_MILLIS = 10L;
 
     /**
      * One option in a choice prompt.

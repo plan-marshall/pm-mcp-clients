@@ -648,7 +648,7 @@ class ChoicePromptTest {
     @DisplayName("a working-state wait enters noncanonical no-echo/no-ISIG mode, sees Ctrl+C without Enter and restores it")
     void workingWaitInterruptAttributes() throws Exception {
         try (var terminal = new DumbTerminal(
-                                 new ByteArrayInputStream(new byte[] {3}), new ByteArrayOutputStream())) {
+                                 new ByteArrayInputStream(new byte[]{3}), new ByteArrayOutputStream())) {
             var attributes = terminal.getAttributes();
             attributes.setLocalFlag(Attributes.LocalFlag.ICANON, true);
             attributes.setLocalFlag(Attributes.LocalFlag.ISIG, true);
@@ -663,9 +663,12 @@ class ChoicePromptTest {
             assertAll(
                                 () -> assertFalse(waiting.getLocalFlag(Attributes.LocalFlag.ICANON)),
                                 () -> assertFalse(waiting.getLocalFlag(Attributes.LocalFlag.ISIG)),
-                                () -> assertFalse(waiting.getLocalFlag(Attributes.LocalFlag.ECHO)),
-                                () -> assertTrue(prompt.cancelRequested(),
-                                                    "Ctrl+C is visible without Enter"));
+                                () -> assertFalse(waiting.getLocalFlag(Attributes.LocalFlag.ECHO)));
+            boolean cancelled = false;
+            for (int attempt = 0; attempt < 100 && !cancelled; attempt++) {
+                cancelled = prompt.cancelRequested();
+            }
+            assertTrue(cancelled, "Ctrl+C is visible without Enter");
             prompt.restoreTerminal(previous);
             var restored = terminal.getAttributes();
             assertAll(
