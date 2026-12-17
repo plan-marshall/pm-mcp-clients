@@ -39,10 +39,16 @@ import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @EnableGeneratorController
 @DisplayName("ProjectSelector")
 class ProjectSelectorTest {
+
+    @TempDir
+    Path tempDir;
 
     @Test
     @DisplayName("orders favourites first, then recent, then the rest without duplicates")
@@ -196,6 +202,135 @@ class ProjectSelectorTest {
             assertFalse(borrowed.isClosed(), "the borrowed console terminal must stay open");
             assertEquals("plans", outcome.args().get(0));
             assertEquals("--project", outcome.args().get(1));
+        }
+    }
+
+    @ParameterizedTest(name = "{0} --project . resolves to the enrolled project of the git top level")
+    @ValueSource(strings = {"status", "system", "reports", "cleanup", "config"})
+    @DisplayName("--project . resolves to the enrolled project that contains the working directory, found by its git top level")
+    void projectDotResolvesByGitTopLevel(String verb) throws Exception {
+        var top = tempDir.resolve("checkout").resolve("pm-mcp-clients");
+        var nested = top.resolve("module").resolve("sub");
+        Files.createDirectories(nested);
+        Files.createDirectories(top.resolve(".git"));
+        var previous = System.getProperty("user.dir");
+        try (var fixture = RuntimeFixture.create()) {
+            PmOperatorTest.writeLiveRecord(fixture);
+            fixture.start((request, response) -> {
+                if ("/api/v1/projects".equals(request.target())) {
+                    response.json(200, "{\"favourites\":[],\"recent\":[],\"all_projects\":["
+                                        + "{\"project_id\":\"pm-mcp-clients\",\"display_name\":\"pm-mcp-clients\"}],"
+                                        + "\"being_added\":[]}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            System.setProperty("user.dir", nested.toString());
+            var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), false);
+            var err = new StringWriter();
+
+            var outcome = ProjectSelector.rewrite(context, new PrintWriter(new StringWriter()),
+                                new PrintWriter(err), new String[]{verb, "--project", "."});
+
+            assertAll(
+                                () -> assertTrue(outcome.proceed(), err.toString()),
+                                () -> assertEquals(List.of(verb, "--project", "pm-mcp-clients"), outcome.args(),
+                                                    err.toString()));
+        } finally {
+            restoreUserDir(previous);
+        }
+    }
+
+    @Test
+    @DisplayName("a directory outside every enrolled project is refused with project_not_enrolled")
+    void projectDotOutsideEveryEnrolledProjectIsRefused() throws Exception {
+        var top = tempDir.resolve("elsewhere");
+        Files.createDirectories(top.resolve(".git"));
+        var previous = System.getProperty("user.dir");
+        try (var fixture = RuntimeFixture.create()) {
+            PmOperatorTest.writeLiveRecord(fixture);
+            fixture.start((request, response) -> {
+                if ("/api/v1/projects".equals(request.target())) {
+                    response.json(200, "{\"favourites\":[],\"recent\":[],\"all_projects\":["
+                                        + "{\"project_id\":\"pm-mcp-clients\",\"display_name\":\"pm-mcp-clients\"}],"
+                                        + "\"being_added\":[]}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            System.setProperty("user.dir", top.toString());
+            var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), false);
+            var err = new StringWriter();
+
+            var outcome = ProjectSelector.rewrite(context, new PrintWriter(new StringWriter()),
+                                new PrintWriter(err), new String[]{"status", "--project", ".",
+                                    "--json"});
+
+            assertAll(
+                                () -> assertFalse(outcome.proceed(), err.toString()),
+                                () -> assertEquals(1, outcome.exitCode(), err.toString()),
+                                () -> assertTrue(err.toString().contains("project_not_enrolled"), err.toString()));
+        } finally {
+            restoreUserDir(previous);
+        }
+    }
+
+    @Test
+    @DisplayName("--plan ? offers the live plans as a list and replaces the question with the chosen plan id")
+    void planQuestionOffersTheLivePlans() throws Exception {
+        try (var fixture = RuntimeFixture.create();
+                            var borrowed = VirtualScreenTerminal.create(120, 30)) {
+            PmOperatorTest.writeLiveRecord(fixture);
+            fixture.start((request, response) -> {
+                if ("/api/v1/plans".equals(request.target())) {
+                    response.json(200, "{\"plans\":["
+                                        + "{\"id\":\"fix-relay\",\"title\":\"Fix Relay\",\"project\":\"pm-mcp-clients\","
+                                        + "\"phase\":\"execute\",\"state\":\"running\"},"
+                                        + "{\"id\":\"session-log\",\"title\":\"Session Log\",\"project\":\"pm-mcp-core\","
+                                        + "\"phase\":\"finalize\",\"state\":\"waiting_for_you\"}]}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), true,
+                                ClientEnvironment.capture(fixture.environment()), () -> {
+                                    throw new IllegalStateException("a scoped terminal must be used");
+                                }, null);
+            context.useTerminal(borrowed.terminal());
+            borrowed.type("2\n");
+            var out = new StringWriter();
+            var err = new StringWriter();
+
+            var outcome = ProjectSelector.rewrite(context, new PrintWriter(out), new PrintWriter(err),
+                                new String[]{"config", "roles", "--plan", "?"});
+
+            assertAll(
+                                () -> assertTrue(outcome.proceed(), err.toString()),
+                                () -> assertEquals(List.of("config", "roles", "--plan", "session-log"),
+                                                    outcome.args(), err.toString()),
+                                () -> assertTrue(out.toString().contains("Which plan?"), out.toString()),
+                                () -> assertTrue(out.toString().contains("fix-relay"), out.toString()),
+                                () -> assertTrue(out.toString().contains("session-log"), out.toString()));
+        }
+    }
+
+    @Test
+    @DisplayName("--plan ? stops with exit 3 when the run is not interactive")
+    void planQuestionStopsWithoutATerminal() throws Exception {
+        var context = new OperatorContext(Map.of(), Path.of("."), false);
+        var err = new StringWriter();
+        var outcome = ProjectSelector.rewrite(context, new PrintWriter(new StringWriter()),
+                            new PrintWriter(err), new String[]{"config", "roles", "--plan", "?"});
+        assertAll(
+                            () -> assertFalse(outcome.proceed(), err.toString()),
+                            () -> assertEquals(3, outcome.exitCode(), err.toString()));
+    }
+
+    private static void restoreUserDir(@org.jspecify.annotations.Nullable String previous) {
+        if (previous == null) {
+            System.clearProperty("user.dir");
+        } else {
+            System.setProperty("user.dir", previous);
         }
     }
 
