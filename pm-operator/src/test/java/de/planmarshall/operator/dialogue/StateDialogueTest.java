@@ -846,6 +846,26 @@ class StateDialogueTest {
     }
 
     @Test
+    @DisplayName("a language value the runtime refused with 200 does not switch the locale")
+    void refusedLanguageChoiceDoesNotSwitchLocale() throws Exception {
+        var language = StateDialogue.fromJson("""
+                            {"state":"language.choose","operator":{"state":{"state_id":"language.choose","kind":"operator_wait"},
+                              "facts":{"summary":"Choose your languages"},
+                              "links":[{"id":"set","rel":"submit","method":"POST","preselected":true,
+                                "params":{"language_interface":"enum[de|en]","language_model":"enum[same|en|de]"}}]}}
+                            """, 7, false);
+        var source = new RecordingSource(language, language);
+        var writer = new StringWriter();
+        var out = new PrintWriter(writer, true);
+        var reader = new BufferedReader(new StringReader("\n1\n1\nq\n"));
+        var dialogue = new StateDialogue(source, out, "en",
+                            (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId));
+
+        assertThrows(StartPrompt.StartLeftException.class, dialogue::run);
+        assertEquals("en", dialogue.locale());
+    }
+
+    @Test
     @DisplayName("state step labels name Plans without the plans aspect, keep unknown numbers, and refuse no prompts")
     void stepLabelsAndConstructorGuards() {
         var done = new StateDialogue.Frame("onboard.completed", "completed", 7, 7, null,
