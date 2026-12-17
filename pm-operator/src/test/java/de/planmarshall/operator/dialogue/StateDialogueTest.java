@@ -837,10 +837,11 @@ class StateDialogueTest {
         assertAll(
                             () -> assertTrue(content.contains("Plans"), content),
                             () -> assertTrue(content.contains("42"), content));
+        var noPrompts = (Function<String, ChoicePrompt>) null;
+        var noAspects = List.<OnboardingAspect>of();
+        var source = new FakeSource(done);
         assertThrows(NullPointerException.class,
-                            () -> new StateDialogue(new FakeSource(done), out, "en",
-                                                (Function<String, ChoicePrompt>) null,
-                                                List.of()));
+                            () -> new StateDialogue(source, out, "en", noPrompts, noAspects));
     }
 
     @Test
