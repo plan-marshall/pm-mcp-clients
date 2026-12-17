@@ -591,6 +591,24 @@ class StateDialogueTest {
     }
 
     @Test
+    @DisplayName("in German the dictation key d does not collide with the leave key v")
+    void germanDictationKeyDoesNotLeave() throws Exception {
+        var frame = new StateDialogue.Frame("roles.review", "operator_wait", 4, 7, "Rollen vergeben",
+                            Map.of(), List.of(new StateDialogue.Link("dictation", "alt", false),
+                                                new StateDialogue.Link("accept", "next", true)));
+        var source = new RecordingSource(frame, completed());
+        var writer = new StringWriter();
+        var out = new PrintWriter(writer, true);
+        var reader = new BufferedReader(new StringReader("d\n"));
+
+        new StateDialogue(source, out, "de", stateId -> new ChoicePrompt(reader, out, "de", stateId)).run();
+
+        assertAll(
+                            () -> assertEquals(List.of("dictation"), source.sent),
+                            () -> assertTrue(writer.toString().contains("d) Diktieren"), writer.toString()));
+    }
+
+    @Test
     @DisplayName("a consent has no Enter default, names y/n/r and grants only the typed key")
     void consentEnterRePromptsAndNeverGrants() throws Exception {
         var consent = new StateDialogue.Frame("harness.consent", "operator_wait", 2, 7,
@@ -704,16 +722,18 @@ class StateDialogueTest {
                             {"state":"form.more","operator":{"state":{"state_id":"form.more","kind":"operator_wait"},
                               "facts":{"summary":"More typed fields",
                                 "roles":[{"id":"one"},{"name":"two"},{"value":"three"},{"model_id":"four"},
-                                  {"role":"five"},{"harness_id":"six"},{"other":"x"},"seven",null]},
+                                  {"role":"five"},{"harness_id":"six"},{"other":"x"},"seven",null],
+                                "harnesses":[{"harness_id":"claude","name":"Claude Code"}]},
                               "links":[{"id":"submit","rel":"submit","method":"POST","preselected":true,
                                 "params":{"count":"int?","choice":"enum[alpha|beta]",
                                   "toggles":"list<enum[alpha|beta]>","payload":"schema[payload]",
-                                  "blank":"list<enum[alpha|beta]>","roles":"list<text?>"}}]}}
+                                  "blank":"list<enum[alpha|beta]>","roles":"list<text?>",
+                                  "harnesses":"list<text>"}}]}}
                             """, 7, false);
         var source = new RecordingSource(frame, completed());
         var writer = new StringWriter();
 
-        dialogue(source, "\nxx\n7\n9\nalpha\nnope\n1 2 1\n{\n\n1 3 7\n", writer).run();
+        dialogue(source, "\nxx\n7\n9\nalpha\nnope\n1 2 1\n{\n\n1 3 7\n1\n", writer).run();
 
         var body = source.bodies.getFirst();
         assertAll(
@@ -722,7 +742,8 @@ class StateDialogueTest {
                             () -> assertEquals(List.of("beta"), body.get("toggles")),
                             () -> assertEquals("{", body.get("payload")),
                             () -> assertEquals(List.of(), body.get("blank")),
-                            () -> assertEquals(List.of("one", "three", "seven"), body.get("roles")));
+                            () -> assertEquals(List.of("one", "three", "seven"), body.get("roles")),
+                            () -> assertEquals(List.of("claude"), body.get("harnesses")));
     }
 
     @Test

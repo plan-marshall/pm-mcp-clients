@@ -227,10 +227,32 @@ public final class EntryFlow {
         var refreshed = refreshedAfterDialogue(runtime, status, cBadges);
         if (isMachineOnboarded(refreshed.status()) && context.gate().permits()
                             && askConnectWebApp(reader, context, out, activeLocale)) {
-            return openWebAccess(runtime, refreshed.status(), out, web.ssh(), web.port(),
+            return openWebAccess(runtime, refreshed.status(), out, activeLocale, web,
                                 refreshed.initialBadges(), refreshed.consoleBadges());
         }
         return refreshed;
+    }
+
+    /**
+     * The keys the entry's web-app consent accepts in one locale: the catalogue's answer keys and
+     * the locale's leave key, used both for dispatch and for the offered-keys line.
+     *
+     * @param yes   the yes key
+     * @param no    the no key
+     * @param leave the leave key
+     */
+    private record WebConsentKeys(String yes, String no, String leave) {
+
+        static WebConsentKeys forLocale(String locale) {
+            return new WebConsentKeys(
+                                MessageCatalogue.format(locale, "operator.key.yes", Map.of()),
+                                MessageCatalogue.format(locale, "operator.key.no", Map.of()),
+                                ChoicePrompt.leaveKey(locale));
+        }
+
+        String offered() {
+            return yes + ", " + no + ", " + leave;
+        }
     }
 
     /**
@@ -242,6 +264,7 @@ public final class EntryFlow {
     private boolean askConnectWebApp(LineReader reader, OperatorContext context, PrintWriter out,
                         String locale) {
         var prompt = MessageCatalogue.format(locale, "operator.entry.web_consent", Map.of());
+        var keys = WebConsentKeys.forLocale(locale);
         while (true) {
             String line;
             try {
@@ -255,16 +278,15 @@ public final class EntryFlow {
                 out.flush();
                 continue;
             }
-            if ("y".equals(answer) || "j".equals(answer)) {
+            if (keys.yes().equals(answer)) {
                 return true;
             }
-            if ("n".equals(answer) || ChoicePrompt.isLeave(locale, answer)) {
+            if (keys.no().equals(answer) || keys.leave().equals(answer)) {
                 return false;
             }
             out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered",
                                 Map.of("input", TerminalSanitizer.sanitizeLine(line),
-                                                    "offered", locale.toLowerCase(Locale.ROOT).startsWith("de")
-                                                                        ? "j, n, v" : "y, n, q")));
+                                                    "offered", keys.offered())));
             out.flush();
         }
     }
@@ -298,15 +320,15 @@ public final class EntryFlow {
     private @Nullable PairingCode openWebAccess(RuntimeClient runtime, PrintWriter out, String locale, boolean isSsh,
                         int webPort) throws IOException {
         ensureLoopbackListener(runtime, webPort);
-        var pairing = issueOrReport(runtime, webPort, out);
+        var pairing = issueOrReport(runtime, webPort, out, locale);
         if (pairing == null) {
             out.flush();
             return null;
         }
         if (!isSsh) {
-            tryOpenBrowser(out, pairing.url(), pairing.code(), webPort);
+            tryOpenBrowser(out, pairing.url(), pairing.code(), webPort, locale);
         } else {
-            printSshWaysIn(out, webPort, pairing.code());
+            printSshWaysIn(out, webPort, pairing.code(), locale);
         }
         out.println(MessageCatalogue.format(locale, "operator.entry.web_opens_setup", Map.of()));
         out.flush();
@@ -437,7 +459,8 @@ public final class EntryFlow {
                             readProjectSetupConsoleBadgesQuiet(loc, runtime), aspects.size());
         var badges = cBadges.stream().map(ConsoleBadge::text).toList();
         var result = context.gate().permits()
-                            ? openWebAccess(runtime, status, out, isSsh, webPort, badges, cBadges)
+                            ? openWebAccess(runtime, status, out, loc, new WebTarget(isSsh, webPort),
+                                                badges, cBadges)
                             : new EntryResult(status, badges, null, null, cBadges);
         printReportsArrivalNotice(runtime, out);
         out.flush();
@@ -452,31 +475,31 @@ public final class EntryFlow {
      * @param runtime       the runtime client
      * @param status        the status the entry flow read
      * @param out           the console's writer
-     * @param isSsh         whether this is an SSH session
-     * @param webPort       the web port
+     * @param locale        the interface locale in effect after the dialogue
+     * @param web           whether this is an SSH session and the web port
      * @param badges        the prompt badges
      * @param consoleBadges the structured prompt badges
      * @return the entry result carrying the pairing code
      * @throws IOException on transport failure
      */
     private EntryResult openWebAccess(RuntimeClient runtime, Map<String, Object> status, PrintWriter out,
-                        boolean isSsh, int webPort, List<String> badges,
+                        String locale, WebTarget web, List<String> badges,
                         List<ConsoleBadge> consoleBadges) throws IOException {
+        var webPort = web.port();
         ensureLoopbackListener(runtime, webPort);
 
         EntryResult result;
-        var locale = context.clientEnvironment().locale();
-        if (isSsh) {
+        if (web.ssh()) {
             out.println(MessageCatalogue.format(locale, "operator.entry.web_access",
                                 Map.of("url", LOOPBACK_URL_PREFIX + webPort)));
-            var pairing = issueOrReport(runtime, webPort, out);
+            var pairing = issueOrReport(runtime, webPort, out, locale);
             if (pairing == null) {
                 return new EntryResult(status, badges, null, null, consoleBadges);
             }
-            printSshWaysIn(out, webPort, pairing.code());
+            printSshWaysIn(out, webPort, pairing.code(), locale);
             result = new EntryResult(status, badges, pairing.code(), pairing.url(), consoleBadges);
         } else {
-            var pairedDevice = findPairedBrowser(runtime);
+            var pairedDevice = findPairedBrowser(runtime, locale);
             if (pairedDevice != null) {
                 out.println(MessageCatalogue.format(locale, "operator.entry.web_app_paired",
                                     Map.of("url", LOOPBACK_URL_PREFIX + webPort,
@@ -485,11 +508,11 @@ public final class EntryFlow {
             } else {
                 out.println(MessageCatalogue.format(locale, "operator.entry.web_access",
                                     Map.of("url", LOOPBACK_URL_PREFIX + webPort)));
-                var pairing = issueOrReport(runtime, webPort, out);
+                var pairing = issueOrReport(runtime, webPort, out, locale);
                 if (pairing == null) {
                     return new EntryResult(status, badges, null, null, consoleBadges);
                 }
-                tryOpenBrowser(out, pairing.url(), pairing.code(), webPort);
+                tryOpenBrowser(out, pairing.url(), pairing.code(), webPort, locale);
                 result = new EntryResult(status, badges, pairing.code(), pairing.url(), consoleBadges);
             }
         }
@@ -526,8 +549,7 @@ public final class EntryFlow {
         }
     }
 
-    private void tryOpenBrowser(PrintWriter out, String url, String code, int port) {
-        var locale = context.clientEnvironment().locale();
+    private void tryOpenBrowser(PrintWriter out, String url, String code, int port, String locale) {
         var validUntil = LocalTime.now(ZoneId.systemDefault()).plusMinutes(10).format(TIME_FORMATTER);
         try {
             context.openBrowser(URI.create(url));
@@ -539,18 +561,16 @@ public final class EntryFlow {
             out.println(MessageCatalogue.format(locale, "operator.entry.no_browser",
                                 Map.of("reason", TerminalSanitizer.sanitizeLine(e.getMessage() != null
                                                     ? e.getMessage() : e.getClass().getSimpleName()))));
-            printWaysIn(out, port, code);
+            printWaysIn(out, port, code, locale);
         }
     }
 
-    private void printSshWaysIn(PrintWriter out, int port, String code) {
-        out.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                            "operator.entry.ssh_session", Map.of()));
-        printWaysIn(out, port, code);
+    private void printSshWaysIn(PrintWriter out, int port, String code, String locale) {
+        out.println(MessageCatalogue.format(locale, "operator.entry.ssh_session", Map.of()));
+        printWaysIn(out, port, code, locale);
     }
 
-    private void printWaysIn(PrintWriter out, int port, String code) {
-        var locale = context.clientEnvironment().locale();
+    private void printWaysIn(PrintWriter out, int port, String code, String locale) {
         var validUntil = LocalTime.now(ZoneId.systemDefault()).plusMinutes(10).format(TIME_FORMATTER);
         var user = context.environment().getOrDefault("USER", System.getProperty("user.name", "user"));
         var host = getHostname();
@@ -597,6 +617,10 @@ public final class EntryFlow {
      *                     the screen shows the runtime's reason in the operator's locale
      */
     public PairingCode issuePairingCode(RuntimeClient runtime, int port) throws IOException {
+        return issuePairingCode(runtime, port, context.clientEnvironment().locale());
+    }
+
+    private PairingCode issuePairingCode(RuntimeClient runtime, int port, String locale) throws IOException {
         var response = runtime.send(HttpRequest.json("POST", "/api/v1/web/pairings", "{}"));
         if (response.status() >= 400) {
             var refusal = new OperatorRefusedException("web pair", response);
@@ -614,7 +638,7 @@ public final class EntryFlow {
                 return new PairingCode(code, url);
             }
         }
-        throw new IOException(MessageCatalogue.format(context.clientEnvironment().locale(),
+        throw new IOException(MessageCatalogue.format(locale,
                             "operator.entry.no_code", Map.of("status", response.status())));
     }
 
@@ -627,11 +651,11 @@ public final class EntryFlow {
      * @param out     the entry's writer
      * @return the issued code, or {@code null} when the runtime issued none
      */
-    private @Nullable PairingCode issueOrReport(RuntimeClient runtime, int port, PrintWriter out) {
+    private @Nullable PairingCode issueOrReport(RuntimeClient runtime, int port, PrintWriter out,
+                        String locale) {
         try {
-            return issuePairingCode(runtime, port);
+            return issuePairingCode(runtime, port, locale);
         } catch (IOException e) {
-            var locale = context.clientEnvironment().locale();
             var reason = OperatorRefusedException.screenText(e, locale);
             out.println(MessageCatalogue.format(locale, "operator.console.code_failed",
                                 Map.of("reason", TerminalSanitizer.sanitizeLine(reason.isEmpty()
@@ -647,6 +671,10 @@ public final class EntryFlow {
      * @return device label if paired, or {@code null}
      */
     public @Nullable String findPairedBrowser(RuntimeClient runtime) {
+        return findPairedBrowser(runtime, context.clientEnvironment().locale());
+    }
+
+    private @Nullable String findPairedBrowser(RuntimeClient runtime, String locale) {
         try {
             var response = runtime.send(HttpRequest.get("/api/v1/web/devices"));
             if (response.status() == 200 && JsonTree.parse(response.body()) instanceof List<?> list) {
@@ -655,7 +683,7 @@ public final class EntryFlow {
                                         && ("loopback".equals(dev.get("paired_from")) || "open".equals(dev.get("paired_by")))) {
                         return dev.get("label") instanceof String label && !label.isBlank()
                                             ? label
-                                            : MessageCatalogue.format(context.clientEnvironment().locale(),
+                                            : MessageCatalogue.format(locale,
                                             "operator.entry.local_browser", Map.of());
                     }
                 }

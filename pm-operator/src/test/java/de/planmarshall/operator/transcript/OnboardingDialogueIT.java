@@ -15,7 +15,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.List;
-import java.util.Map;
 
 import de.planmarshall.mock.StandardScenarios;
 
@@ -40,24 +39,27 @@ class OnboardingDialogueIT {
 
     private static final String PROMPT = "Set up this machine for plan-marshall";
 
-    private static final List<String> GUIDED_PATH = List.of(
-                        "Choose your languages",
-                        "Look for harnesses on this machine?",
-                        "Choose the harnesses to enrol",
-                        "Check whether the 2 chosen harnesses are logged in?",
-                        "Enrol 2 harnesses",
-                        "Ask the harnesses for their models, and a model for advice?",
-                        "Choose the models plans may use",
-                        "Give every role a harness and a model",
-                        "Where should this machine keep its tokens?",
-                        "Check the macOS Keychain with a test entry?",
-                        "Look for CLI tools and stored tokens?",
-                        "Choose what this machine works with",
-                        "SonarCloud needs a token",
-                        "Check the providers with their tokens?",
-                        "How should plans run on this machine?",
-                        "Review the setup of this machine",
-                        "This machine is ready");
+    private record GuidedStep(String title, String input) {
+    }
+
+    private static final List<GuidedStep> GUIDED_PATH = List.of(
+                        new GuidedStep("Choose your languages", "\n"),
+                        new GuidedStep("Look for harnesses on this machine?", "\n2\n1\n"),
+                        new GuidedStep("Choose the harnesses to enrol", "y\n"),
+                        new GuidedStep("Check whether the 2 chosen harnesses are logged in?", "\n"),
+                        new GuidedStep("Enrol 2 harnesses", "y\n"),
+                        new GuidedStep("Ask the harnesses for their models, and a model for advice?", "\n"),
+                        new GuidedStep("Choose the models plans may use", "y\n"),
+                        new GuidedStep("Give every role a harness and a model", "\n1 2\n"),
+                        new GuidedStep("Where should this machine keep its tokens?", "\n"),
+                        new GuidedStep("Check the macOS Keychain with a test entry?", "\n"),
+                        new GuidedStep("Look for CLI tools and stored tokens?", "y\n"),
+                        new GuidedStep("Choose what this machine works with", "y\n"),
+                        new GuidedStep("SonarCloud needs a token", "\n"),
+                        new GuidedStep("Check the providers with their tokens?", "\ntoken\n"),
+                        new GuidedStep("How should plans run on this machine?", "y\n"),
+                        new GuidedStep("Review the setup of this machine", "\n"),
+                        new GuidedStep("This machine is ready", "\n"));
 
     /**
      * Opens the bare {@code pm-operator} and answers the entry's choice with {@code h}, so the
@@ -118,11 +120,10 @@ class OnboardingDialogueIT {
              var session = harness.open()) {
             enterHere(session);
 
-            for (var title : GUIDED_PATH) {
-                var input = GUIDED_INPUTS.getOrDefault(title, "\n");
-                DialogueHarness.type(session, input);
-                assertTrue(session.awaitText(title, DialogueHarness.TIMEOUT),
-                                    title + " never reached:\n" + session.rawOutput());
+            for (var step : GUIDED_PATH) {
+                DialogueHarness.type(session, step.input());
+                assertTrue(session.awaitText(step.title(), DialogueHarness.TIMEOUT),
+                                    step.title() + " never reached:\n" + session.rawOutput());
             }
 
             DialogueHarness.type(session, "n\nexit\n");
@@ -130,25 +131,6 @@ class OnboardingDialogueIT {
             harness.assertAct("POST", "/api/v1/onboarding/step");
         }
     }
-
-    private static final Map<String, String> GUIDED_INPUTS = Map.ofEntries(
-                        Map.entry("Choose your languages", "\n"),
-                        Map.entry("Look for harnesses on this machine?", "\n2\n1\n"),
-                        Map.entry("Choose the harnesses to enrol", "y\n"),
-                        Map.entry("Check whether the 2 chosen harnesses are logged in?", "\n"),
-                        Map.entry("Enrol 2 harnesses", "y\n"),
-                        Map.entry("Ask the harnesses for their models, and a model for advice?", "\n"),
-                        Map.entry("Choose the models plans may use", "y\n"),
-                        Map.entry("Give every role a harness and a model", "\n1 2\n"),
-                        Map.entry("Where should this machine keep its tokens?", "\n"),
-                        Map.entry("Check the macOS Keychain with a test entry?", "\n"),
-                        Map.entry("Look for CLI tools and stored tokens?", "y\n"),
-                        Map.entry("Choose what this machine works with", "y\n"),
-                        Map.entry("SonarCloud needs a token", "\n"),
-                        Map.entry("Check the providers with their tokens?", "\ntoken\n"),
-                        Map.entry("How should plans run on this machine?", "y\n"),
-                        Map.entry("Review the setup of this machine", "\n"),
-                        Map.entry("This machine is ready", "\n"));
 
     @Test
     @DisplayName("onboard is no verb: the binary reports it as unknown with exit 2")

@@ -23,6 +23,7 @@ import java.util.Set;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.UserInterruptException;
+import org.jline.terminal.Attributes;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
@@ -960,6 +961,39 @@ public final class ChoicePrompt {
         return false;
     }
 
+    /**
+     * Reads Ctrl+C as a key during a working-state wait: a terminal that keeps ISIG would turn it
+     * into a signal that ends the console before {@link #cancelRequested()} can see the byte.
+     *
+     * @return the attributes to restore, or {@code null} when no terminal is attached
+     */
+    @Nullable Attributes interruptAsKey() {
+        var terminal = terminal();
+        if (terminal == null) {
+            return null;
+        }
+        var previous = terminal.getAttributes();
+        var raw = new Attributes(previous);
+        raw.setLocalFlag(Attributes.LocalFlag.ISIG, false);
+        terminal.setAttributes(raw);
+        return previous;
+    }
+
+    /**
+     * Restores the terminal attributes taken by {@link #interruptAsKey()}.
+     *
+     * @param previous the attributes returned by {@link #interruptAsKey()}, or {@code null}
+     */
+    void restoreTerminal(@Nullable Attributes previous) {
+        if (previous == null) {
+            return;
+        }
+        var terminal = terminal();
+        if (terminal != null) {
+            terminal.setAttributes(previous);
+        }
+    }
+
     private @Nullable Terminal terminal() {
         if (reader != null) {
             return reader.getTerminal();
@@ -1040,15 +1074,21 @@ public final class ChoicePrompt {
     private Map<String, String> consentKeys(List<StateChoice> stateChoices) {
         var keys = new LinkedHashMap<String, String>();
         for (var choice : stateChoices) {
-            switch (choice.id()) {
-                case "yes" -> keys.put(choice.id(), isGerman() ? "j" : "y");
-                case "yes_remember", "remember" -> keys.put(choice.id(), isGerman() ? "m" : "r");
-                case "no" -> keys.put(choice.id(), "n");
-                default -> keys.put(choice.id(),
-                                    choice.key() != null ? choice.key() : choice.id());
-            }
+            var key = switch (choice.id()) {
+                case "yes" -> catalogueKey("operator.key.yes", "y");
+                case "yes_remember", "remember" -> catalogueKey("operator.key.yes_remember", "r");
+                case "no" -> catalogueKey("operator.key.no", "n");
+                default -> choice.key() != null ? choice.key() : choice.id();
+            };
+            keys.put(choice.id(), key);
         }
         return keys;
+    }
+
+    private String catalogueKey(String key, String fallback) {
+        return MessageCatalogue.hasKey(locale, key)
+                            ? MessageCatalogue.format(locale, key, Map.of())
+                            : fallback;
     }
 
     private @Nullable StateChoice consentChoiceFor(String line, List<StateChoice> stateChoices,
@@ -1137,7 +1177,15 @@ public final class ChoicePrompt {
     }
 
     private String leaveKey() {
-        return isGerman() ? "v" : "q";
+        return leaveKey(locale);
+    }
+
+    /**
+     * @param locale the interface locale
+     * @return the leave key of the locale: {@code v} in German, {@code q} otherwise
+     */
+    public static String leaveKey(String locale) {
+        return locale.toLowerCase(Locale.ROOT).startsWith("de") ? "v" : "q";
     }
 
     /**

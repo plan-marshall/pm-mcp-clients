@@ -569,10 +569,13 @@ class EntryFlowTest {
             var completedAt = text.indexOf("This machine is ready");
             var lineAt = text.indexOf("\u2713 Web access on");
             assertAll(
+                                () -> assertTrue(completedAt >= 0, "the Done frame was drawn: " + text),
                                 () -> assertTrue(terminalOut.toString(StandardCharsets.UTF_8)
                                                                         .contains("Connect the web app?"),
                                                     "the entry asks one y/n consent: "
                                                                         + terminalOut.toString(StandardCharsets.UTF_8)),
+                                () -> assertTrue(text.contains("bad is not offered here: y, n, q"),
+                                                    "the offered keys match what the consent accepts: " + text),
                                 () -> assertTrue(lineAt > completedAt, "the web line follows the last step: " + text),
                                 () -> assertEquals(1, pairings.get(), "connected only on y"));
 

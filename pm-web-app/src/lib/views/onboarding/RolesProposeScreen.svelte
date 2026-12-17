@@ -13,6 +13,7 @@
   );
   const departures = $derived(view.arrayField<Record<string, string>>('departures'));
   let rejected = $state<string[]>([]);
+  const rejectedSet = $derived(new Set(rejected));
 
   /** @param role the role name to reject or un-reject */
   function toggleReject(role: string | undefined): void {
@@ -35,15 +36,17 @@
   {/if}
   <ul class="roles-group__list list-rows">
     {#each departures as departure}
-      <li>
+      <li class:departure--rejected={departure.role !== undefined && rejectedSet.has(departure.role)}>
         {departure.role} · {departure.from} → {departure.to} · {departure.reason}
         <Button
           variant="secondary"
           loading={view.busy}
-          aria-pressed={departure.role !== undefined && rejected.includes(departure.role)}
+          aria-pressed={departure.role !== undefined && rejectedSet.has(departure.role)}
           onclick={() => toggleReject(departure.role)}
         >
-          {translator.current('onboard.roles.review.reject_departure')}
+          {rejectedSet.has(departure.role ?? '')
+            ? translator.current('onboard.roles.origin.rejected')
+            : translator.current('onboard.roles.review.reject_departure')}
         </Button>
       </li>
     {/each}
@@ -60,3 +63,10 @@
     {/each}
   </div>
 </div>
+
+<style>
+  .departure--rejected {
+    border-inline-start: 3px solid var(--color-danger);
+    padding-inline-start: var(--space-2);
+  }
+</style>

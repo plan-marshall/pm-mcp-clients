@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.jline.reader.LineReaderBuilder;
+import org.jline.terminal.Attributes;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.operator.OperatorContext;
@@ -641,6 +642,25 @@ class ChoicePromptTest {
         };
         assertFalse(new ChoicePrompt(neverReady, new PrintWriter(new StringWriter()), "en", STATE)
                             .cancelRequested());
+    }
+
+    @Test
+    @DisplayName("a working-state wait turns ISIG off so Ctrl+C arrives as a key, and restores it")
+    void workingWaitInterruptAttributes() throws Exception {
+        try (var terminal = new DumbTerminal(
+                                 new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream())) {
+            var attributes = terminal.getAttributes();
+            attributes.setLocalFlag(Attributes.LocalFlag.ISIG, true);
+            terminal.setAttributes(attributes);
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var prompt = new ChoicePrompt(reader, new PrintWriter(new StringWriter(), true), "en", STATE);
+
+            var previous = prompt.interruptAsKey();
+
+            assertFalse(terminal.getAttributes().getLocalFlag(Attributes.LocalFlag.ISIG));
+            prompt.restoreTerminal(previous);
+            assertTrue(terminal.getAttributes().getLocalFlag(Attributes.LocalFlag.ISIG));
+        }
     }
 
     @Test

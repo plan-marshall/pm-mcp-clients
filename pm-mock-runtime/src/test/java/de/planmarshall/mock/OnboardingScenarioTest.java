@@ -81,6 +81,15 @@ class OnboardingScenarioTest {
                 "the credential state carries the secret field");
         assertTrue(paramTypes(scenario, "roles.propose", "accept").containsKey("reject"),
                 "the steward proposal sends the rejected departures");
+        var propose = JsonTree.asObject(scenario.states().get("roles.propose").representation());
+        var departures = JsonTree.asArray(JsonTree.asObject(propose.get("facts")).get("departures"));
+        var roles = departures.stream()
+                .map(JsonTree::asObject)
+                .map(departure -> JsonTree.string(departure, "role"))
+                .collect(Collectors.joining("|"));
+        assertEquals("list<enum[" + roles + "]>",
+                paramTypes(scenario, "roles.propose", "accept").get("reject"),
+                "the reject enum enumerates the departure roles");
     }
 
     private static Map<String, Object> paramTypes(Scenario scenario, String state, String link) {

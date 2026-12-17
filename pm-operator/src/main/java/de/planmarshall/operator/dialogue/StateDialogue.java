@@ -22,6 +22,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
+import org.jline.terminal.Attributes;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
@@ -332,25 +333,42 @@ public final class StateDialogue {
         var frame = source.fetch();
         @Nullable Frame last = null;
         @Nullable String progressShown = null;
-        while (true) {
-            if (!frame.equals(last)) {
-                render(frame);
-                last = frame;
+        @Nullable ChoicePrompt workingPrompt = null;
+        @Nullable Attributes workingAttributes = null;
+        try {
+            while (true) {
+                if (!frame.equals(last)) {
+                    render(frame);
+                    last = frame;
+                }
+                if (frame.isFinal()) {
+                    return frame;
+                }
+                if (frame.links().isEmpty()) {
+                    if (workingPrompt == null) {
+                        workingPrompt = promptFor(frame.stateId());
+                        workingAttributes = workingPrompt.interruptAsKey();
+                    }
+                    var awaited = awaitWorking(workingPrompt, frame, progressShown);
+                    frame = awaited.frame();
+                    progressShown = awaited.progressShown();
+                    continue;
+                }
+                if (workingPrompt != null) {
+                    workingPrompt.restoreTerminal(workingAttributes);
+                    workingPrompt = null;
+                    workingAttributes = null;
+                }
+                var next = answerAndSend(frame);
+                if (next.redraw()) {
+                    last = null;
+                }
+                frame = next.frame();
             }
-            if (frame.isFinal()) {
-                return frame;
+        } finally {
+            if (workingPrompt != null) {
+                workingPrompt.restoreTerminal(workingAttributes);
             }
-            if (frame.links().isEmpty()) {
-                var awaited = awaitWorking(frame, progressShown);
-                frame = awaited.frame();
-                progressShown = awaited.progressShown();
-                continue;
-            }
-            var next = answerAndSend(frame);
-            if (next.redraw()) {
-                last = null;
-            }
-            frame = next.frame();
         }
     }
 
@@ -360,10 +378,10 @@ public final class StateDialogue {
     private record WorkingStep(Frame frame, @Nullable String progressShown) {
     }
 
-    private WorkingStep awaitWorking(Frame frame, @Nullable String progressShown)
+    private WorkingStep awaitWorking(ChoicePrompt prompt, Frame frame, @Nullable String progressShown)
                         throws IOException {
         var progress = showProgress(frame, progressShown);
-        if (promptFor(frame.stateId()).cancelRequested()) {
+        if (prompt.cancelRequested()) {
             finishProgress(progress);
             throw new StartPrompt.InterruptException();
         }
@@ -662,9 +680,10 @@ public final class StateDialogue {
             return List.of();
         }
         var values = new ArrayList<String>();
+        var keys = factKeys(name);
         for (var item : items) {
             if (item instanceof Map<?, ?> map) {
-                for (var key : List.of("id", NAME, VALUE, MODEL_ID, ROLE, HARNESS_ID)) {
+                for (var key : keys) {
                     if (map.get(key) instanceof String text) {
                         values.add(text);
                         break;
@@ -675,6 +694,15 @@ public final class StateDialogue {
             }
         }
         return values;
+    }
+
+    private static List<String> factKeys(String name) {
+        return switch (name) {
+            case "harnesses" -> List.of("id", HARNESS_ID, NAME, VALUE, MODEL_ID, ROLE);
+            case "models" -> List.of("id", MODEL_ID, NAME, VALUE, ROLE, HARNESS_ID);
+            case "roles" -> List.of("id", ROLE, NAME, VALUE, MODEL_ID, HARNESS_ID);
+            default -> List.of("id", NAME, VALUE, MODEL_ID, ROLE, HARNESS_ID);
+        };
     }
 
     /** A parsed free-parameter type of the link grammar. */
@@ -841,8 +869,8 @@ public final class StateDialogue {
             if (aspect != null) {
                 return MessageCatalogue.format(locale, aspect.stepNameKey(), Map.of());
             }
-            if (step == 7) {
-                return MessageCatalogue.format(locale, "onboard.step.plans", Map.of());
+            if (step == OnboardingAspect.PLANS.step()) {
+                return MessageCatalogue.format(locale, OnboardingAspect.PLANS.stepNameKey(), Map.of());
             }
         } catch (NumberFormatException _) {
             return stepNumber;

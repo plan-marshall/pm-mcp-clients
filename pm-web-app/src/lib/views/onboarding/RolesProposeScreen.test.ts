@@ -40,6 +40,7 @@ describe('RolesProposeScreen', () => {
 
     expect(getByText(/qgate/)).toBeTruthy();
     await fireEvent.click(getAllByText('Reject')[0]);
+    expect(getByText('Departure rejected')).toBeTruthy();
     await fireEvent.click(getByText('Accept these'));
 
     expect(onLink).toHaveBeenCalledWith('accept', { reject: ['qgate'] });
