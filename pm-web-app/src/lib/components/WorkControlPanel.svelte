@@ -1422,6 +1422,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   .work-control__notice,

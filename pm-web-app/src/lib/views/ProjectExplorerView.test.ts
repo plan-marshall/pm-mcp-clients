@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import path from 'node:path';
 import { get } from 'svelte/store';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import ProjectExplorerView from './ProjectExplorerView.svelte';
+import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type ProjectExplorer } from '../api/client';
@@ -1155,5 +1157,37 @@ describe('the one project page', () => {
     const section = await screen.findByTestId('section-all-projects');
     const heading = within(section).getByRole('heading', { level: 2 });
     expect(heading.textContent).not.toContain('most used');
+  });
+
+  it('bounds the explorer’s list column by the shared list-column bound and keeps its rows on one line', async () => {
+    render(ProjectExplorerView);
+    await screen.findByTestId('section-all-projects');
+
+    const listColumn = screen.getByTestId('triage-list');
+    expect(listColumn.querySelector('.projects-list')).not.toBeNull();
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectExplorerView.svelte'));
+    const list = ruleOf(sheet, '.projects-list');
+    expect(list).toMatch(/min-inline-size:\s*220px;/);
+    expect(ruleOf(sheet, '.projects-list--bounded')).toMatch(/max-inline-size:\s*320px;/);
+    const narrow = blockOf(sheet, '@container projects-list (max-width: 320px)');
+    expect(ruleOf(narrow, '.projects-list :global(.row-link)')).toMatch(/flex-wrap:\s*nowrap;/);
+    expect(ruleOf(narrow, '.projects-list :global(.row-link__detail)')).toMatch(/display:\s*none;/);
+    expect(ruleOf(narrow, '.projects-list .being-added-step')).toMatch(
+      /white-space:\s*nowrap;/,
+    );
+  });
+
+  it('bounds the list column at the maximum while a project page is open', async () => {
+    runtimeStore.set(
+      state({ currentRoute: 'project', selectedProjectId: 'pm-mcp-clients' }),
+    );
+    window.history.replaceState(null, '', '/projects/pm-mcp-clients');
+
+    render(ProjectExplorerView);
+    await screen.findByTestId('project-page');
+
+    const list = screen.getByTestId('triage-list').querySelector('.projects-list');
+    expect(list).toHaveClass('projects-list--bounded');
   });
 });

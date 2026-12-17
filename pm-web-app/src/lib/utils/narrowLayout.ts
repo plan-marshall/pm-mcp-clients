@@ -25,3 +25,23 @@ export const narrowLayout = readable(false, (set) => {
   media.addEventListener('change', onChange);
   return () => media.removeEventListener('change', onChange);
 });
+
+/** The phone width below which the plan head folds and the action bar keeps its primary and overflow. */
+export const PHONE_LAYOUT_QUERY = '(max-width: 767px)';
+
+/**
+ * Whether the window is at phone width.
+ *
+ * A layout without a media-query API (a unit test) is read as wide, which is the unfolded head.
+ */
+export const phoneLayout = readable(false, (set) => {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    set(false);
+    return;
+  }
+  const media = window.matchMedia(PHONE_LAYOUT_QUERY);
+  set(media.matches);
+  const onChange = (event: MediaQueryListEvent): void => set(event.matches);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+});

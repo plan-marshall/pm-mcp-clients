@@ -358,3 +358,67 @@ test.describe('Reports: paths, details, and the quiet notice (UC-PLN-6)', () => 
     await expect(page.locator('.report-card--active')).toBeVisible();
   });
 });
+
+test.describe('Reports: token tables fit the card at 1024 px (VA-17)', () => {
+  test.beforeEach(async ({ page, request }) => {
+    await page.setViewportSize({ width: 1024, height: 900 });
+    const res = await request.post(`${MOCK_RUNTIME_URL}/mock/scenario`, {
+      data: { scenario: 'reports' },
+    });
+    expect(res.ok()).toBeTruthy();
+
+    await page.goto('/');
+    await page.evaluate(() => localStorage.clear());
+    await page.goto('/#code=KXQB-MRTN');
+    await expect(page.locator('.app-header__machine')).toContainText('Machine:');
+    await page.locator('.nav-rail').getByRole('link', { name: /Reports/i }).click();
+    await expect(page.locator('.reports-view')).toBeVisible();
+    const card = page.locator('.report-card', { hasText: 'Ended: merged (#214)' });
+    await card.getByRole('button', { name: /Show the details/i }).click();
+    await expect(page.locator('.completion-report')).toBeVisible();
+    await expect(page.locator('.tokens-section')).toBeVisible();
+  });
+
+  test('keeps the By phase, By role and By model tables inside the card with no cut cell', async ({
+    page,
+  }) => {
+    for (const name of ['By phase', 'By role', 'By model']) {
+      const table = page.getByRole('table', { name, exact: true });
+      await expect(table).toBeVisible();
+      const card = page.locator('[data-card]').filter({ has: table }).first();
+      const cardBox = await card.boundingBox();
+      const tableBox = await table.boundingBox();
+      expect(cardBox).not.toBeNull();
+      expect(tableBox).not.toBeNull();
+      expect(tableBox.x).toBeGreaterThanOrEqual(cardBox.x - 1);
+      expect(tableBox.x + tableBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1);
+
+      const cells = table.locator('th, td');
+      const count = await cells.count();
+      expect(count).toBeGreaterThan(0);
+      for (let index = 0; index < count; index += 1) {
+        const cut = await cells
+          .nth(index)
+          .evaluate((cell) => cell.scrollWidth - cell.clientWidth);
+        expect(cut, `${name} cell ${index} is cut`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  test('keeps the token-table headers inside their columns at 390 px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const name of ['By role', 'By model']) {
+      const table = page.getByRole('table', { name, exact: true });
+      await expect(table).toBeVisible();
+      const headers = table.locator('th');
+      const count = await headers.count();
+      expect(count).toBeGreaterThan(0);
+      for (let index = 0; index < count; index += 1) {
+        const cut = await headers
+          .nth(index)
+          .evaluate((cell) => cell.scrollWidth - cell.clientWidth);
+        expect(cut, `${name} header ${index} is cut`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+});

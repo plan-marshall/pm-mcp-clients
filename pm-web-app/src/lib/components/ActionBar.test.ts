@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/svelte';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/svelte';
 import ActionBar from './ActionBar.svelte';
 
 /**
@@ -30,6 +30,36 @@ describe('ActionBar', () => {
     const menu = screen.getByRole('menu');
     expect(within(menu).getByText('Archive')).toBeInTheDocument();
     expect(within(menu).getAllByRole('menuitem')).toHaveLength(1);
+  });
+
+  it('closes the open menu and returns focus when the breakpoint changes', async () => {
+    const original = window.matchMedia;
+    let phoneListener: ((event: MediaQueryListEvent) => void) | undefined;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(max-width: 767px)',
+      media: query,
+      addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+        if (query === '(max-width: 767px)') {
+          phoneListener = listener;
+        }
+      },
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(ActionBar, { props: { acts: FIVE_ACTS } });
+      const overflow = screen.getByTestId('action-bar-overflow');
+      await fireEvent.click(overflow);
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+
+      phoneListener?.({ matches: false, media: '(max-width: 767px)' } as MediaQueryListEvent);
+
+      await waitFor(() => {
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      });
+      expect(document.activeElement).toBe(overflow);
+    } finally {
+      window.matchMedia = original;
+    }
   });
 
   it('needs no overflow while every act fits', () => {

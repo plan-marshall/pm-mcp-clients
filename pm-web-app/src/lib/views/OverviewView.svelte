@@ -1775,10 +1775,12 @@
     display: flex;
     flex-direction: column;
     overflow-y: auto;
+    scroll-snap-type: y proximity;
   }
 
   .project-row {
     border-block-end: 1px solid var(--color-border);
+    scroll-snap-align: start;
   }
 
   /* The project row carries the rule here, so the RowLink inside draws no second one. */
@@ -1915,6 +1917,7 @@
 
   .alongside-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
     padding-block: var(--space-2);
@@ -1926,7 +1929,9 @@
   }
 
   .alongside-desc {
-    flex: 1;
+    flex: 1 1 12rem;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   /* The id of a unit the catalogue does not name: a chip beside the unknown word, so two
@@ -2040,7 +2045,7 @@
       width: 100%;
       border-right: none;
       border-bottom: 1px solid var(--color-border);
-      max-height: 200px;
+      max-height: none;
     }
 
     .overview-main {
