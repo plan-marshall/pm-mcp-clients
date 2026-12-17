@@ -378,5 +378,10 @@ describe('PlanSettingsModal component', () => {
     const row = ruleOf(sheet, '.settings-modal__row');
     expect(row).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\)\s+\S+\s+\S+\s+\S+;/);
     expect(row).not.toContain('max-content');
+    const phone = blockOf(sheet, '@media (max-width: 480px)');
+    expect(ruleOf(phone, '.settings-modal__row')).toContain('grid-template-columns: 1fr');
+    expect(phone).toMatch(
+      /\.settings-modal__field,\s*\.settings-modal__origin,\s*\.settings-modal__changed,\s*\.settings-modal__inherit\s*\{[^}]*grid-column:\s*1;/,
+    );
   });
 });

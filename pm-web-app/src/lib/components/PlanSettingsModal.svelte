@@ -439,5 +439,13 @@
     .settings-modal__row {
       grid-template-columns: 1fr;
     }
+
+    .settings-modal__field,
+    .settings-modal__origin,
+    .settings-modal__changed,
+    .settings-modal__inherit {
+      grid-column: 1;
+      justify-self: start;
+    }
   }
 </style>

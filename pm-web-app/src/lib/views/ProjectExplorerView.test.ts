@@ -1179,7 +1179,7 @@ describe('the one project page', () => {
     expect(rule).toMatch(/color:\s*var\(--color-text-muted\);/);
   });
 
-  it('bounds the explorer’s list column by the shared list-column bound and keeps its rows on one line', async () => {
+  it('bounds the explorer’s list column by the shared list-column bound and keeps its fixed state slot', async () => {
     render(ProjectExplorerView);
     await screen.findByTestId('section-all-projects');
 
@@ -1191,11 +1191,9 @@ describe('the one project page', () => {
     expect(list).toMatch(/min-inline-size:\s*220px;/);
     expect(ruleOf(sheet, '.projects-list--bounded')).toMatch(/max-inline-size:\s*320px;/);
     const narrow = blockOf(sheet, '@container projects-list (max-width: 320px)');
-    expect(ruleOf(narrow, '.projects-list :global(.row-link)')).toMatch(/flex-wrap:\s*nowrap;/);
     expect(ruleOf(narrow, '.projects-list :global(.row-link__detail)')).toMatch(/display:\s*none;/);
-    expect(ruleOf(narrow, '.projects-list .being-added-step')).toMatch(
-      /white-space:\s*nowrap;/,
-    );
+    expect(narrow).not.toContain('.status-label--fixed');
+    expect(narrow).not.toContain('row-link__tags');
   });
 
   it('bounds the list column at the maximum while a project page is open', async () => {

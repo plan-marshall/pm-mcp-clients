@@ -298,9 +298,10 @@ test.describe('Project onboarding step line and page edges (VA-29)', () => {
     expect(reading.title).not.toBeNull();
     expect(reading.bar).not.toBeNull();
     expect(reading.card).not.toBeNull();
-    // Title, step bar and card share one left edge.
+    // Title, step bar and card share one left edge, and the bar stays inside the card's column.
     expect(Math.abs(reading.title.left - reading.bar.left)).toBeLessThanOrEqual(1);
     expect(Math.abs(reading.bar.left - reading.card.left)).toBeLessThanOrEqual(1);
+    expect(reading.bar.right).toBeLessThanOrEqual(reading.card.right + 1);
   });
 });
 

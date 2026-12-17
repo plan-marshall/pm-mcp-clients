@@ -244,6 +244,14 @@ test.describe('Work list column and navigation (PLAN-144 D5)', () => {
           `${where}: projects state dots`,
         );
 
+        await page.goto('/projects/pm-mcp-clients');
+        await expect(page.getByTestId('project-page')).toBeVisible();
+        await expect(page.locator('.projects-list--bounded .project-row').first()).toBeVisible();
+        expectSharedEdge(
+          await dotLefts(page, '.projects-list--bounded .project-row'),
+          `${where}: project panel state dots`,
+        );
+
         await page.goto('/epics/relay-hardening');
         await expect(page.locator('.workstream__row').first()).toBeVisible();
         expectSharedEdge(
