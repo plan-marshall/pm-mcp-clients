@@ -1613,17 +1613,15 @@ public final class ConfigCommand implements Callable<Integer> {
                         out.flush();
                         return;
                     }
-                    out.print(AsciiOutput.text(context,
-                                        MessageCatalogue.format(locale, "operator.consents.withdraw_prompt",
-                                                            Map.of(RANGE, "1-" + current.consents().size()))
-                                                            + "   " + ChoicePrompt.leaveKey(locale) + ") "
-                                                            + MessageCatalogue.format(locale, "operator.consents.quit",
-                                                            Map.of())
-                                                            + "   ?   " + Glyphs.CHEVRON + " "));
-                    out.flush();
                     String line;
                     try {
-                        line = reader.readLine("");
+                        line = reader.readLine(AsciiOutput.text(context,
+                                            MessageCatalogue.format(locale, "operator.consents.withdraw_prompt",
+                                                                Map.of(RANGE, "1-" + current.consents().size()))
+                                                                + "   " + ChoicePrompt.leaveKey(locale) + ") "
+                                                                + MessageCatalogue.format(locale,
+                                                                                    "operator.consents.quit", Map.of())
+                                                                + "   ?   " + Glyphs.CHEVRON + " "));
                     } catch (EndOfFileException _) {
                         return;
                     }
@@ -1761,7 +1759,8 @@ public final class ConfigCommand implements Callable<Integer> {
                     }
                     out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered", Map.of(
                                         "input", OutputSafety.stripControlSequences(answer),
-                                        "offered", "Enter, b")));
+                                        "offered", MessageCatalogue.format(locale,
+                                                            "operator.config.documents_confirm_offered", Map.of()))));
                     out.flush();
                 }
             }

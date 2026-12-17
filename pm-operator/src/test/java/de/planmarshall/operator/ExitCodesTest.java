@@ -887,7 +887,7 @@ class ExitCodesTest {
 
                 var code = interruptedAt(virtual, "Revoke?", () -> PmOperator.execute(context,
                                     new PrintWriter(out, true), new PrintWriter(err, true),
-                                    "web", "devices", "revoke", id, "--interactive"));
+                                    "web", "devices", "revoke", id));
 
                 assertEquals(StartPrompt.EXIT_INTERRUPTED, code, streams());
                 assertEquals("", err.toString(), streams());
