@@ -87,7 +87,13 @@
   import CompletionReportView from './CompletionReportView.svelte';
   import DecisionView from './DecisionView.svelte';
   import { narrowLayout } from '../utils/narrowLayout';
-  import { initialFlowView, defaultFlowView, readFlowView, writeFlowView, type FlowView } from '../utils/storage';
+  import {
+    initialFlowView,
+    defaultFlowView,
+    readFlowView,
+    writeFlowView,
+    type FlowView,
+  } from '../utils/storage';
   import Icon from '../components/Icon.svelte';
   import ErrorState from '../components/ErrorState.svelte';
   import Skeleton from '../components/Skeleton.svelte';

@@ -526,7 +526,7 @@ The rule uses only the tokens link:theme-readability.adoc[Theme Readability] alr
 |Each turn and each palette result is a flat-list element with a 1px rule in `--color-border` under it, including the last (`ChatTranscript` / `ChatTurn`, `CommandPalette`); the hover and selected ground sits above the rule and never erases it.
 
 |Tree and outline
-|The process designer's units and palette and the plan view's process tree are out of scope here (PLAN-13 and PLAN-14 apply this rule); the child-task list and outline rows in `NodeNarrative` and the plan's child-task list follow the flat-list rule.
+|The process designer's units and palette and the plan view's process rail and outline are out of scope here (PLAN-13 and PLAN-14 apply this rule); the child-task list and outline rows in `NodeNarrative` and the plan's child-task list follow the flat-list rule.
 |===
 
 A component that draws a list takes its separation from this section through the shared pieces (`DataTable`, `KeyValueList`, `WorkListColumn`, `RowLink`, `SourceList`, `Card`) or, for a plain list row, from `.list-row` in `pm-web-app/src/styles/lists.css`; a view never hand-draws a gap-only list. A test that guards a separator reads the separator's class or element in the markup and its rule from the component's `<style>` through `stylesheetOf` (`pm-web-app/src/lib/test/stylesheet.ts`); a computed style is read only in Playwright, never by a jsdom test and never by a screenshot alone.
