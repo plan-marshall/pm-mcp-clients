@@ -28,7 +28,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.jline.reader.LineReaderBuilder;
-import org.jline.terminal.Attributes;
+import org.jline.terminal.Terminal;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.operator.OperatorContext;
@@ -645,37 +645,21 @@ class ChoicePromptTest {
     }
 
     @Test
-    @DisplayName("a working-state wait enters noncanonical no-echo/no-ISIG mode, sees Ctrl+C without Enter and restores it")
+    @DisplayName("a working-state wait catches the interrupt signal without consuming typed-ahead input")
     void workingWaitInterruptAttributes() throws Exception {
         try (var terminal = new DumbTerminal(
-                                 new ByteArrayInputStream(new byte[] {' ', 3}), new ByteArrayOutputStream())) {
-            var attributes = terminal.getAttributes();
-            attributes.setLocalFlag(Attributes.LocalFlag.ICANON, true);
-            attributes.setLocalFlag(Attributes.LocalFlag.ISIG, true);
-            attributes.setLocalFlag(Attributes.LocalFlag.ECHO, true);
-            terminal.setAttributes(attributes);
+                                 new ByteArrayInputStream("x".getBytes(StandardCharsets.UTF_8)),
+                                 new ByteArrayOutputStream())) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var prompt = new ChoicePrompt(reader, new PrintWriter(new StringWriter(), true), "en", STATE);
 
-            var previous = prompt.interruptAsKey();
+            var watch = prompt.interruptAsKey();
 
-            var waiting = terminal.getAttributes();
-            assertAll(
-                                () -> assertFalse(waiting.getLocalFlag(Attributes.LocalFlag.ICANON)),
-                                () -> assertFalse(waiting.getLocalFlag(Attributes.LocalFlag.ISIG)),
-                                () -> assertFalse(waiting.getLocalFlag(Attributes.LocalFlag.ECHO)));
-            assertFalse(prompt.cancelRequested(), "a typed-ahead ordinary key is consumed, not kept");
-            boolean cancelled = false;
-            for (int attempt = 0; attempt < 100 && !cancelled; attempt++) {
-                cancelled = prompt.cancelRequested();
-            }
-            assertTrue(cancelled, "Ctrl+C is visible without Enter");
-            prompt.restoreTerminal(previous);
-            var restored = terminal.getAttributes();
-            assertAll(
-                                () -> assertTrue(restored.getLocalFlag(Attributes.LocalFlag.ICANON)),
-                                () -> assertTrue(restored.getLocalFlag(Attributes.LocalFlag.ISIG)),
-                                () -> assertTrue(restored.getLocalFlag(Attributes.LocalFlag.ECHO)));
+            assertFalse(prompt.cancelRequested(), "typed-ahead input is not a cancellation");
+            terminal.raise(Terminal.Signal.INT);
+            assertTrue(prompt.cancelRequested(), "Ctrl+C reaches the working wait as a cancellation");
+            prompt.restoreTerminal(watch);
+            assertEquals('x', terminal.reader().peek(10L), "typed-ahead input stays for the next prompt");
         }
     }
 

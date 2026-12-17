@@ -26,7 +26,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
-import org.jline.terminal.Attributes;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
@@ -338,7 +337,7 @@ public final class StateDialogue {
         @Nullable Frame last = null;
         @Nullable String progressShown = null;
         @Nullable ChoicePrompt workingPrompt = null;
-        @Nullable Attributes workingAttributes = null;
+        ChoicePrompt.@Nullable InterruptWatch workingAttributes = null;
         try {
             while (true) {
                 if (!frame.equals(last)) {

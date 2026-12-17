@@ -20,10 +20,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.UserInterruptException;
-import org.jline.terminal.Attributes;
 import org.jline.terminal.Terminal;
 import org.jline.utils.NonBlockingReader;
 import org.jspecify.annotations.Nullable;
@@ -143,6 +143,7 @@ public final class ChoicePrompt {
     private boolean keyed;
     private @Nullable String leaveKeyLabel;
     private @Nullable String consentPromptLabel;
+    private final AtomicBoolean interruptRequested = new AtomicBoolean();
 
     /**
      * Creates a choice prompt over a JLine {@link LineReader}.
@@ -937,9 +938,22 @@ public final class ChoicePrompt {
     }
 
     /**
+     * Watches the terminal's interrupt signal during a working-state wait, so Ctrl+C reaches the
+     * dialogue as a cancellation while typed-ahead input stays available to the next prompt.
+     *
+     * @param terminal the watched terminal
+     * @param previous the handler to restore
+     */
+    record InterruptWatch(Terminal terminal, Terminal.SignalHandler previous) {
+    }
+
+    /**
      * @return whether the operator pressed Ctrl+C since the last check, without blocking
      */
     public boolean cancelRequested() {
+        if (interruptRequested.get()) {
+            return true;
+        }
         try {
             if (buffered != null) {
                 if (buffered.ready()) {
@@ -957,12 +971,7 @@ public final class ChoicePrompt {
                 if (key == NonBlockingReader.READ_EXPIRED || key == NonBlockingReader.EOF) {
                     return false;
                 }
-                if (key == 3) {
-                    return terminalReader.read() == 3;
-                }
-                // A typed-ahead ordinary key must not block Ctrl+C behind it forever.
-                terminalReader.read();
-                return false;
+                return key == 3 && terminalReader.read() == 3;
             }
         } catch (IOException | IllegalStateException _) {
             return false;
@@ -971,40 +980,32 @@ public final class ChoicePrompt {
     }
 
     /**
-     * Reads Ctrl+C as a key during a working-state wait: a terminal that keeps ISIG would turn it
-     * into a signal that ends the console, and one that keeps ICANON would hold the byte until
-     * Enter. The wait therefore runs in noncanonical mode without echo.
+     * Installs an interrupt handler for a working-state wait and restores it after the wait.
      *
-     * @return the attributes to restore, or {@code null} when no terminal is attached
+     * @return the previous handler, or {@code null} when no terminal is attached
      */
     @Nullable
-    Attributes interruptAsKey() {
+    InterruptWatch interruptAsKey() {
         var terminal = terminal();
         if (terminal == null) {
             return null;
         }
-        var previous = terminal.getAttributes();
-        var raw = new Attributes(previous);
-        raw.setLocalFlag(Attributes.LocalFlag.ICANON, false);
-        raw.setLocalFlag(Attributes.LocalFlag.ISIG, false);
-        raw.setLocalFlag(Attributes.LocalFlag.ECHO, false);
-        terminal.setAttributes(raw);
-        return previous;
+        interruptRequested.set(false);
+        var previous = terminal.handle(Terminal.Signal.INT, signal -> interruptRequested.set(true));
+        return new InterruptWatch(terminal, previous);
     }
 
     /**
-     * Restores the terminal attributes taken by {@link #interruptAsKey()}.
+     * Restores the interrupt handler taken by {@link #interruptAsKey()}.
      *
-     * @param previous the attributes returned by {@link #interruptAsKey()}, or {@code null}
+     * @param watch the handler watch returned by {@link #interruptAsKey()}, or {@code null}
      */
-    void restoreTerminal(@Nullable Attributes previous) {
-        if (previous == null) {
+    void restoreTerminal(@Nullable InterruptWatch watch) {
+        if (watch == null) {
             return;
         }
-        var terminal = terminal();
-        if (terminal != null) {
-            terminal.setAttributes(previous);
-        }
+        watch.terminal().handle(Terminal.Signal.INT, watch.previous());
+        interruptRequested.set(false);
     }
 
     private @Nullable Terminal terminal() {
