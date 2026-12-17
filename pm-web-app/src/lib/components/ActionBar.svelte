@@ -185,9 +185,24 @@
       flex-direction: row;
       flex-wrap: nowrap;
       align-items: center;
+      max-inline-size: 100%;
+      min-inline-size: 0;
+    }
+
+    .action-bar > :global(.btn) {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+
+    .action-bar :global(.btn__content) {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .action-bar__overflow {
+      flex: 0 0 auto;
       margin-inline-start: auto;
     }
   }

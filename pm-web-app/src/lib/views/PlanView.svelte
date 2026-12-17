@@ -3357,7 +3357,7 @@
   }
 
   .plan-panel-host[data-layout='side'] .plan-detail-panel {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-width: 0;
   }
 
@@ -3429,14 +3429,27 @@
     .plan-view :global(.object-page__state) {
       flex-wrap: nowrap;
       align-items: center;
+      min-inline-size: 0;
+    }
+
+    .plan-view :global(.object-page__state-sentence) {
+      min-inline-size: 0;
+      overflow: hidden;
     }
 
     .plan-state-line {
       flex-wrap: nowrap;
       min-inline-size: 0;
+      max-inline-size: 100%;
+      overflow: hidden;
+    }
+
+    .plan-state-line > :global(*) {
+      flex-shrink: 0;
     }
 
     .plan-state__sentence {
+      flex: 0 1 auto;
       min-inline-size: 0;
       overflow: hidden;
       text-overflow: ellipsis;

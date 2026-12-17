@@ -402,6 +402,8 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   .object-page__body {

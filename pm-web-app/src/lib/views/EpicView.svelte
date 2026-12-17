@@ -1266,50 +1266,56 @@
           <div class="workstream__rows list-rows">
             {#each workstream.rows as row (row.plan_id)}
               <div class="workstream__row list-row" data-testid={`epic-row-${row.plan_id}`}>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  data-testid={`epic-open-${row.plan_id}`}
-                  data-advisory={$t('epic.views.open_plan.title')}
-                  onclick={() => openPlan(row.plan_id)}
-                >
-                  <span class="plan-title font-semibold">{row.title}</span>
-                </Button>
-                {#if row.title !== row.plan_id}
-                  <span data-testid={`epic-plan-chip-${row.plan_id}`}><Chip value={row.plan_id} /></span>
-                {/if}
-                <span data-testid={`epic-plan-status-${row.plan_id}`}>
-                  <StatusLabel tone={rowTone(row.status)} label={rowStatus(row.status)} fixed />
-                </span>
-                {#if waitLabel(row)}
-                  <span class="workstream__wait" data-testid={`wait-${row.plan_id}`}>
-                    <span>{waitLabel(row)}</span>
-                    {#if row.wait_since && waitSince(row.wait_since)}
-                      <span class="workstream__sep" aria-hidden="true">·</span>
-                      <time
-                        class="workstream__since"
-                        datetime={row.wait_since}
-                        data-testid={`wait-since-${row.plan_id}`}
-                        >{waitSince(row.wait_since)}</time
-                      >
-                    {/if}
+                <span class="workstream__row__title">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    data-testid={`epic-open-${row.plan_id}`}
+                    data-advisory={$t('epic.views.open_plan.title')}
+                    onclick={() => openPlan(row.plan_id)}
+                  >
+                    <span class="plan-title font-semibold">{row.title}</span>
+                  </Button>
+                  <span data-testid={`epic-plan-status-${row.plan_id}`}>
+                    <StatusLabel tone={rowTone(row.status)} label={rowStatus(row.status)} fixed />
                   </span>
-                {/if}
-                {#if row.pull_request_number}
-                  <!-- A row shows its pull request whatever its state; only a shipped row is a landing. -->
-                  {#if pullRequestUrl(row.pull_request_url)}
-                    <ExternalLink
-                      href={pullRequestUrl(row.pull_request_url)}
-                      label={$t('epic.views.pr', { number: row.pull_request_number })}
-                      chip
-                      testid={`epic-pr-${row.plan_id}`}
-                    />
-                  {:else}
-                    <span class="pr-link mono" data-testid={`epic-pr-${row.plan_id}`}>
-                      {$t('epic.views.pr', { number: row.pull_request_number })}
+                </span>
+                <span class="workstream__row__meta">
+                  {#if row.title !== row.plan_id}
+                    <span data-testid={`epic-plan-chip-${row.plan_id}`}
+                      ><Chip value={row.plan_id} /></span
+                    >
+                  {/if}
+                  {#if waitLabel(row)}
+                    <span class="workstream__wait" data-testid={`wait-${row.plan_id}`}>
+                      <span>{waitLabel(row)}</span>
+                      {#if row.wait_since && waitSince(row.wait_since)}
+                        <span class="workstream__sep" aria-hidden="true">·</span>
+                        <time
+                          class="workstream__since"
+                          datetime={row.wait_since}
+                          data-testid={`wait-since-${row.plan_id}`}
+                          >{waitSince(row.wait_since)}</time
+                        >
+                      {/if}
                     </span>
                   {/if}
-                {/if}
+                  {#if row.pull_request_number}
+                    <!-- A row shows its pull request whatever its state; only a shipped row is a landing. -->
+                    {#if pullRequestUrl(row.pull_request_url)}
+                      <ExternalLink
+                        href={pullRequestUrl(row.pull_request_url)}
+                        label={$t('epic.views.pr', { number: row.pull_request_number })}
+                        chip
+                        testid={`epic-pr-${row.plan_id}`}
+                      />
+                    {:else}
+                      <span class="pr-link mono" data-testid={`epic-pr-${row.plan_id}`}>
+                        {$t('epic.views.pr', { number: row.pull_request_number })}
+                      </span>
+                    {/if}
+                  {/if}
+                </span>
               </div>
             {/each}
           </div>
@@ -1427,6 +1433,13 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .epic-acts :global(.work-control) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   /* The list column's own body, under the compact head (`epic-view.adoc#tabs`). Its inset comes
@@ -1550,6 +1563,22 @@
     gap: var(--space-2);
     padding: var(--space-2) 0;
     border-block-end: 1px solid var(--color-border);
+  }
+
+  .workstream__row__title {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .workstream__row__meta {
+    display: inline-flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
   }
 
   .workstream__wait {
@@ -1692,14 +1721,51 @@
       flex-direction: row;
       flex-wrap: wrap;
       align-items: center;
-      column-gap: var(--space-2);
-      row-gap: var(--space-1);
+      column-gap: var(--space-1);
+      row-gap: 2px;
+    }
+
+    .workstream__row__title {
+      flex: 1 1 100%;
+      flex-wrap: nowrap;
+      column-gap: var(--space-1);
+    }
+
+    .workstream__row__meta {
+      flex: 1 1 100%;
+      flex-wrap: nowrap;
+      column-gap: var(--space-1);
+      overflow: hidden;
+    }
+
+    .workstream__row__meta > :global(*) {
+      flex: 0 0 auto;
+    }
+
+    .workstream__row :global(.status-label--fixed) {
+      display: inline-flex;
+      inline-size: auto;
+      max-inline-size: none;
+      white-space: nowrap;
+    }
+
+    .workstream__row :global(.status-label__word) {
+      white-space: nowrap;
+      overflow-wrap: normal;
     }
 
     .workstream__wait {
-      flex: 0 1 auto;
+      display: block;
+      flex: 1 1 0;
+      min-width: 0;
       max-width: 100%;
-      overflow-wrap: anywhere;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .workstream__wait > :global(*) {
+      display: inline;
     }
 
     .epic-registers {

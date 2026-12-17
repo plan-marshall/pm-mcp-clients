@@ -258,10 +258,10 @@
   });
 
   const roleColumns = $derived<DataTableColumn[]>([
-    { id: 'name', header: $t('report.completion.by_role'), width: '20%' },
-    { id: 'pin', header: $t('report.completion.by_model'), width: '25%' },
-    { id: 'tokens', header: $t('report.completion.tokens'), width: '35%', numeric: true },
-    { id: 'coverage', header: $t('report.completion.coverage'), width: '20%', numeric: true },
+    { id: 'name', header: $t('report.completion.by_role'), width: '23%' },
+    { id: 'pin', header: $t('report.completion.by_model'), width: '23%' },
+    { id: 'tokens', header: $t('report.completion.tokens'), width: '36%', numeric: true },
+    { id: 'coverage', header: $t('report.completion.coverage'), width: '18%', numeric: true },
   ]);
 
   const roleRows = $derived<DataTableRow[]>(
@@ -699,7 +699,7 @@
   .tokens-section :global(.data-table tbody td) {
     block-size: auto;
     min-block-size: 2rem;
-    overflow-wrap: normal;
+    overflow-wrap: break-word;
     word-break: normal;
   }
 
@@ -914,7 +914,7 @@
 
   .breakdown-table td {
     padding: var(--space-1) 0;
-    overflow-wrap: normal;
+    overflow-wrap: break-word;
     word-break: normal;
   }
 
