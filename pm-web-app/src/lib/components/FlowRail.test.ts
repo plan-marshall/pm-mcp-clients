@@ -199,8 +199,8 @@ describe('FlowRail', () => {
     expect(node).toHaveTextContent('running');
     expect(node).toHaveTextContent('25 min');
     expect(screen.getByTestId('node-tasks-execute')).toHaveTextContent('2');
-    expect(screen.getByTestId('node-state-icon-execute').querySelector('[data-icon="act.start"]'))
-      .not.toBeNull();
+    const glyph = screen.getByTestId('node-state-icon-execute');
+    expect(glyph.querySelector('[data-icon="act.start"]')).not.toBeNull();
     expect(screen.getByTestId('flow-rail-path')).toHaveTextContent('fix-relay › execute');
     expect(screen.getByTestId('flow-rail-back')).toHaveTextContent('Back to fix-relay');
 

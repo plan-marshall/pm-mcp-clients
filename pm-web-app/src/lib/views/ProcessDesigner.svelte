@@ -8,7 +8,15 @@
   import WorkflowIcon from '../components/WorkflowIcon.svelte';
   import Icon from '../components/Icon.svelte';
   import OutlineTree, { type OutlineTreeRow } from '../components/OutlineTree.svelte';
+  import FlowRail, { type FlowRailNode, type FlowRailPill } from '../components/FlowRail.svelte';
   import { unitIconId } from '../icons/workflowIcons';
+  import {
+    defaultFlowView,
+    initialFlowView,
+    readFlowView,
+    writeFlowView,
+    type FlowView,
+  } from '../utils/storage';
   import WorkflowValidationResults from '../components/WorkflowValidationResults.svelte';
   import SegmentedControl, {
     type SegmentedControlOption,
@@ -136,6 +144,8 @@
   let gutterElement = $state<HTMLDivElement | null>(null);
   let cursorLine = $state(1);
   let activeStateId = $state<string | null>(null);
+  /** The view of the structure pane: the flow rail or its text equivalent, the outline. */
+  let processView = $state<FlowView>('flow');
   let isPhone = $state(false);
   let mediaQuery: MediaQueryList | null = null;
 
@@ -247,6 +257,67 @@
     return marked;
   });
 
+  /** The rule of a finding inside each state's lines: the whole range, not the first line only. */
+  let stateFindings = $derived.by<Record<string, string>>(() => {
+    const found: Record<string, string> = {};
+    const findings = result?.findings ?? [];
+    for (const range of stateRanges) {
+      const finding = findings.find(
+        (entry) => entry.line - 1 >= range.start && entry.line - 1 <= range.end,
+      );
+      if (finding) found[range.id] = finding.rule;
+    }
+    return found;
+  });
+
+  /** The two views of the structure pane, as the Flow / Outline switch offers them. */
+  let viewOptions = $derived<SegmentedControlOption[]>([
+    { id: 'flow', label: $t('designer.view.flow') },
+    { id: 'outline', label: $t('designer.view.outline') },
+  ]);
+
+  /** The unit's structure as the flow rail nodes: one node per state, in the order of the text. */
+  let flowNodes = $derived.by<FlowRailNode[]>(() => {
+    if (!structure) return [];
+    return structure.states.map((state) => {
+      const calls = state.calls.map((call) => ({ name: call, iconId: unitIconId(call) }));
+      return {
+        id: state.id,
+        label: state.id,
+        calls: calls.length > 0 ? calls : undefined,
+        job: state.kind === 'job' ? { name: state.id, iconId: unitIconId(state.id) } : undefined,
+        outcomes: state.outcomes.length > 0 ? state.outcomes : undefined,
+        finding: stateFindings[state.id],
+        testid: `rail-node-${state.id}`,
+        selectTestid: `rail-select-${state.id}`,
+      };
+    });
+  });
+
+  /** The unit's entries as the pills above the rail. */
+  let flowEntries = $derived.by<FlowRailPill[]>(() => {
+    if (!structure) return [];
+    return structure.entries.map((entry) => ({
+      id: `entry:${entry}`,
+      label: entry,
+      iconId: 'flow-entry',
+      accessibleName: $t('designer.flow.entry', { entry }),
+      testid: `rail-entry-${entry}`,
+    }));
+  });
+
+  /** The unit's exits as the pills below the rail. */
+  let flowExits = $derived.by<FlowRailPill[]>(() => {
+    if (!structure) return [];
+    return structure.exits.map((exit) => ({
+      id: `exit:${exit}`,
+      label: exit,
+      iconId: 'flow-exit',
+      accessibleName: $t('designer.flow.exit', { exit }),
+      testid: `rail-exit-${exit}`,
+    }));
+  });
+
   /** The unit's structure as the outline tree rows, the text equivalent of the flow. */
   let structureOutline = $derived.by<OutlineTreeRow[]>(() => {
     if (!structure) return [];
@@ -284,7 +355,7 @@
         iconId: state.kind === 'job' ? unitIconId(state.id) : undefined,
         secondary: state.kind === 'job' ? $t('common.kind.side_job') : undefined,
         line: start,
-        finding: findingLines[start],
+        finding: stateFindings[state.id],
         testid: `outline-state-${state.id}`,
         children: stateChildren,
       });
@@ -344,6 +415,7 @@
       isPhone = mediaQuery.matches;
       mediaQuery.addEventListener('change', onMediaChange);
     }
+    processView = initialFlowView(isPhone);
     window.addEventListener('beforeunload', onBeforeUnload);
     void loadAll().then((loaded) => {
       // A restored draft names its own project; the route follows what the editor shows, so a
@@ -362,6 +434,10 @@
 
   function onMediaChange(event: MediaQueryListEvent): void {
     isPhone = event.matches;
+    // With nothing stored the width decides; a remembered choice wins over the default.
+    if (readFlowView() === null) {
+      processView = defaultFlowView(event.matches);
+    }
   }
 
   /**
@@ -865,6 +941,53 @@
   function selectOutlineRow(row: OutlineTreeRow): void {
     if (row.id.startsWith('state:')) {
       selectState(row.id.slice('state:'.length));
+    }
+  }
+
+  /**
+   * Chooses a node of the flow rail: the text cursor moves to the state's first line and the
+   * focus stays in the rail.
+   *
+   * @param node the node chosen
+   */
+  function selectRailNode(node: FlowRailNode): void {
+    selectState(node.id);
+  }
+
+  /**
+   * Switches the structure pane's view and remembers the choice in this browser.
+   *
+   * @param view the chosen view
+   */
+  function setProcessView(view: FlowView): void {
+    processView = view;
+    writeFlowView(view);
+  }
+
+  /**
+   * @param event a key press
+   * @returns whether the press is `Alt`+`O` (the macOS option key composes a character)
+   */
+  function isAltO(event: KeyboardEvent): boolean {
+    if (!event.altKey || event.ctrlKey || event.metaKey) return false;
+    return (
+      event.code === 'KeyO' ||
+      event.key.toLowerCase() === 'o' ||
+      event.key === 'ø' ||
+      event.key === 'Ø'
+    );
+  }
+
+  /**
+   * The Flow / Outline switch's key: `Alt`+`O` toggles the view from the rail and from the
+   * outline, never from a text field (the handler sits on the flow pane, not on the document).
+   *
+   * @param event the key press inside the flow pane
+   */
+  function onFlowPaneKeydown(event: KeyboardEvent): void {
+    if (isAltO(event)) {
+      event.preventDefault();
+      setProcessView(processView === 'flow' ? 'outline' : 'flow');
     }
   }
 
@@ -1549,18 +1672,44 @@
         </div>
       {/if}
 
-      <h2 class="designer__structure-title">{$t('designer.pane.structure')}</h2>
-      {#if structure}
-        <OutlineTree
-          rows={structureOutline}
-          label={$t('designer.pane.structure')}
-          selectedId={activeStateId ? `state:${activeStateId}` : null}
-          onSelect={selectOutlineRow}
-          onActivate={(row) => openCalledUnit(row.label)}
-        />
-      {:else}
-        <p class="designer__structure-empty">—</p>
-      {/if}
+      <div class="designer__flow" data-testid="designer-flow" onkeydown={onFlowPaneKeydown}>
+        <div class="designer__flow-head">
+          <h2 class="designer__structure-title">{$t('designer.pane.structure')}</h2>
+          <SegmentedControl
+            options={viewOptions}
+            value={processView}
+            label={$t('designer.view.switch')}
+            onChange={(id) => setProcessView(id as FlowView)}
+            data-testid="designer-view-switch"
+          />
+        </div>
+        {#if structure}
+          {#if processView === 'flow'}
+            <FlowRail
+              nodes={flowNodes}
+              entries={flowEntries}
+              exits={flowExits}
+              label={$t('designer.flow.name', {
+                unit: structure.display_name || unitName,
+              })}
+              selectedId={activeStateId}
+              note={$t('designer.flow.first_step')}
+              onSelect={selectRailNode}
+              onOpenCall={openCalledUnit}
+            />
+          {:else}
+            <OutlineTree
+              rows={structureOutline}
+              label={$t('designer.pane.structure')}
+              selectedId={activeStateId ? `state:${activeStateId}` : null}
+              onSelect={selectOutlineRow}
+              onActivate={(row) => openCalledUnit(row.label)}
+            />
+          {/if}
+        {:else}
+          <p class="designer__structure-empty">—</p>
+        {/if}
+      </div>
     </aside>
   </div>
 
@@ -2061,6 +2210,20 @@
     letter-spacing: 0.05em;
     color: var(--color-text-secondary);
     margin-bottom: var(--space-2);
+  }
+
+  .designer__flow {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .designer__flow-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
   }
 
   .designer__structure-empty,

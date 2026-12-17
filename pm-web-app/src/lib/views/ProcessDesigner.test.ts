@@ -761,10 +761,10 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     const node = await screen.findByTestId('rail-node-finalize.review');
     expect(node.querySelector('[data-workflow-icon="unit.epic"]')).not.toBeNull();
     expect(within(node).getByRole('button', { name: 'Open' })).toBeInTheDocument();
-    expect(screen.getByTestId('rail-entry-start').querySelector('[data-workflow-icon="flow-entry"]'))
-      .not.toBeNull();
-    expect(screen.getByTestId('rail-exit-merged').querySelector('[data-workflow-icon="flow-exit"]'))
-      .not.toBeNull();
+    const entryPill = screen.getByTestId('rail-entry-start');
+    expect(entryPill.querySelector('[data-workflow-icon="flow-entry"]')).not.toBeNull();
+    const exitPill = screen.getByTestId('rail-exit-merged');
+    expect(exitPill.querySelector('[data-workflow-icon="flow-exit"]')).not.toBeNull();
 
     const select = screen.getByTestId('rail-select-finalize.review');
     await user.click(select);

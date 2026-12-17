@@ -252,27 +252,31 @@
       role="treeitem"
       aria-level={level}
       aria-expanded={hasChildren ? expanded : undefined}
+      aria-selected={selectedId === row.id}
       aria-current={selectedId === row.id ? 'true' : undefined}
       tabindex={activeId === row.id ? 0 : -1}
       data-outline-id={row.id}
       data-testid={row.testid}
+      onclick={(event) => {
+        const target = event.target as HTMLElement;
+        if (target.closest('[role="treeitem"]') !== event.currentTarget) {
+          return;
+        }
+        if (hasChildren && target.closest('.outline-tree__chevron')) {
+          toggle(row);
+          return;
+        }
+        choose(row);
+      }}
     >
       <div
         class="outline-tree__row list-row"
         class:outline-tree__row--selected={selectedId === row.id}
         class:outline-tree__row--finding={Boolean(row.finding)}
         class:outline-tree__row--link={Boolean(row.link)}
-        onclick={() => choose(row)}
       >
         {#if hasChildren}
-          <span
-            class="outline-tree__chevron"
-            aria-hidden="true"
-            onclick={(event) => {
-              event.stopPropagation();
-              toggle(row);
-            }}>{expanded ? '▾' : '▸'}</span
-          >
+          <span class="outline-tree__chevron" aria-hidden="true">{expanded ? '▾' : '▸'}</span>
         {:else}
           <span class="outline-tree__chevron outline-tree__chevron--leaf" aria-hidden="true"
           ></span>
