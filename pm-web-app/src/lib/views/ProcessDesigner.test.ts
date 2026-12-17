@@ -781,6 +781,75 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     expect(window.location.href).toBe(before);
   });
 
+  it('draws the composed process with the shared rail, every node planned, the left-out group and the scope in words', async () => {
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      composed: {
+        ...validResult.composed!,
+        project: { project_id: 'pm-mcp-clients', display_name: 'PM MCP Clients' },
+        nodes: [
+          {
+            node_id: 'phase-1-init',
+            title: 'phase-1-init',
+            kind: 'phase',
+            state: 'planned',
+            run_count: 0,
+            current_run: 0,
+            duration_seconds: 0,
+            sub_nodes: [],
+            leaf_tasks: [],
+          },
+          {
+            node_id: 'phase-2-refine',
+            title: 'phase-2-refine',
+            kind: 'phase',
+            state: 'not_in_plan',
+            run_count: 0,
+            current_run: 0,
+            duration_seconds: 0,
+            prune_reason: 'lane_choice',
+            sub_nodes: [],
+            leaf_tasks: [],
+          },
+          {
+            node_id: 'phase-3-outline',
+            title: 'phase-3-outline',
+            kind: 'phase',
+            state: 'planned',
+            run_count: 0,
+            current_run: 0,
+            duration_seconds: 0,
+            sub_nodes: [],
+            leaf_tasks: [],
+          },
+        ],
+      },
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await fireEvent.click(await screen.findByTestId('preview-button'));
+
+    const preview = screen.getByTestId('composed-preview');
+    expect(preview).toHaveTextContent('If a plan started now in PM MCP Clients');
+
+    const rail = within(preview).getByTestId('flow-rail');
+    expect(rail).toBeInTheDocument();
+    const init = within(preview).getByTestId('preview-node-phase-1-init');
+    expect(init).toHaveTextContent('phase-1-init');
+    expect(init).toHaveTextContent('planned');
+    expect(init).toHaveClass('list-row');
+    expect(within(preview).getByTestId('preview-node-phase-3-outline')).toHaveTextContent(
+      'planned',
+    );
+    expect(within(preview).queryByTestId('preview-node-phase-2-refine')).toBeNull();
+
+    const leftOut = within(preview).getByTestId('composed-left-out');
+    expect(leftOut).toHaveTextContent('phase-2-refine');
+    expect(leftOut).toHaveTextContent('the land lane');
+    expect(leftOut).not.toHaveTextContent('lane_choice');
+  });
+
   it('jumps to a validation finding when it is clicked', async () => {
     vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
       valid: false,
