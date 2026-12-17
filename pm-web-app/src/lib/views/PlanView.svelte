@@ -949,8 +949,8 @@
   /** The node whose Open started the current drill step, to return the focus to on the way back. */
   let drillOpenerId: string | null = null;
   /** The rail and the outline, for moving the focus and revealing a row on the jump. */
-  let railComponent: { focusNode: (id: string) => void } | null = null;
-  let outlineComponent: { reveal: (id: string) => void } | null = null;
+  let railComponent = $state<{ focusNode: (id: string) => void } | null>(null);
+  let outlineComponent = $state<{ reveal: (id: string) => void } | null>(null);
   /** The phone-width query that sets the default view when nothing is stored, and its listener. */
   let viewMediaQuery: MediaQueryList | null = null;
 
