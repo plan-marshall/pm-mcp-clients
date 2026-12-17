@@ -645,21 +645,33 @@ class ChoicePromptTest {
     }
 
     @Test
-    @DisplayName("a working-state wait turns ISIG off so Ctrl+C arrives as a key, and restores it")
+    @DisplayName("a working-state wait enters noncanonical no-echo/no-ISIG mode, sees Ctrl+C without Enter and restores it")
     void workingWaitInterruptAttributes() throws Exception {
         try (var terminal = new DumbTerminal(
-                                 new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream())) {
+                                 new ByteArrayInputStream(new byte[] {3}), new ByteArrayOutputStream())) {
             var attributes = terminal.getAttributes();
+            attributes.setLocalFlag(Attributes.LocalFlag.ICANON, true);
             attributes.setLocalFlag(Attributes.LocalFlag.ISIG, true);
+            attributes.setLocalFlag(Attributes.LocalFlag.ECHO, true);
             terminal.setAttributes(attributes);
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var prompt = new ChoicePrompt(reader, new PrintWriter(new StringWriter(), true), "en", STATE);
 
             var previous = prompt.interruptAsKey();
 
-            assertFalse(terminal.getAttributes().getLocalFlag(Attributes.LocalFlag.ISIG));
+            var waiting = terminal.getAttributes();
+            assertAll(
+                                () -> assertFalse(waiting.getLocalFlag(Attributes.LocalFlag.ICANON)),
+                                () -> assertFalse(waiting.getLocalFlag(Attributes.LocalFlag.ISIG)),
+                                () -> assertFalse(waiting.getLocalFlag(Attributes.LocalFlag.ECHO)),
+                                () -> assertTrue(prompt.cancelRequested(),
+                                                    "Ctrl+C is visible without Enter"));
             prompt.restoreTerminal(previous);
-            assertTrue(terminal.getAttributes().getLocalFlag(Attributes.LocalFlag.ISIG));
+            var restored = terminal.getAttributes();
+            assertAll(
+                                () -> assertTrue(restored.getLocalFlag(Attributes.LocalFlag.ICANON)),
+                                () -> assertTrue(restored.getLocalFlag(Attributes.LocalFlag.ISIG)),
+                                () -> assertTrue(restored.getLocalFlag(Attributes.LocalFlag.ECHO)));
         }
     }
 

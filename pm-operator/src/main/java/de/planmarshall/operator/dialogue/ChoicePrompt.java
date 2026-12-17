@@ -25,6 +25,7 @@ import org.jline.reader.LineReader;
 import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Attributes;
 import org.jline.terminal.Terminal;
+import org.jline.utils.NonBlockingReader;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.message.MessageCatalogue;
@@ -72,6 +73,7 @@ public final class ChoicePrompt {
     private static final String KEYED_GAP = "   ";
     private static final int MAX_ROW = 80;
     private static final int MIN_CONSEQUENCE_COLUMN = 20;
+    private static final long CANCEL_POLL_TIMEOUT_MILLIS = 1L;
 
     /**
      * One option in a choice prompt.
@@ -951,9 +953,11 @@ public final class ChoicePrompt {
             var terminal = terminal();
             if (terminal != null) {
                 var terminalReader = terminal.reader();
-                if (terminalReader.ready() && terminalReader.peek(0L) == 3) {
-                    return terminalReader.read() == 3;
+                var key = terminalReader.peek(CANCEL_POLL_TIMEOUT_MILLIS);
+                if (key == NonBlockingReader.READ_EXPIRED || key == NonBlockingReader.EOF) {
+                    return false;
                 }
+                return key == 3 && terminalReader.read() == 3;
             }
         } catch (IOException | IllegalStateException _) {
             return false;
@@ -975,7 +979,9 @@ public final class ChoicePrompt {
         }
         var previous = terminal.getAttributes();
         var raw = new Attributes(previous);
+        raw.setLocalFlag(Attributes.LocalFlag.ICANON, false);
         raw.setLocalFlag(Attributes.LocalFlag.ISIG, false);
+        raw.setLocalFlag(Attributes.LocalFlag.ECHO, false);
         terminal.setAttributes(raw);
         return previous;
     }
