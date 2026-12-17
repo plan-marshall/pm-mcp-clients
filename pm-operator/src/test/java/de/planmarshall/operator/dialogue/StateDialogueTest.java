@@ -600,7 +600,7 @@ class StateDialogueTest {
         var source = new RecordingSource(consent, completed());
         var writer = new StringWriter();
 
-        dialogue(source, "\nr\n", writer).run();
+        dialogue(source, "\nx\nr\n", writer).run();
 
         var output = writer.toString();
         assertAll(
@@ -644,7 +644,7 @@ class StateDialogueTest {
         };
         var writer = new StringWriter();
         var source = new RecordingSource(paid, networked, local, completed());
-        dialogue(source, "y\ny\ny\n", writer).run();
+        dialogue(source, "?\n\ny\ny\ny\n", writer).run();
         var sequential = writer.toString();
         assertAll(
                             () -> assertEquals(List.of("yes", "yes", "yes"), source.sent),
@@ -652,8 +652,13 @@ class StateDialogueTest {
                                                 sequential),
                             () -> assertTrue(sequential.contains("Networked consent"), sequential),
                             () -> assertTrue(sequential.contains("Local consent"), sequential),
-                            () -> assertEquals(3, DialogueOutput.count(sequential, "n) Not now"),
-                                                "one prompt per consent: " + sequential));
+                            () -> assertTrue(sequential.contains("Look for CLI tools and stored tokens?    Keys: n, y"),
+                                                sequential),
+                            () -> assertTrue(sequential.contains("Type y or n."), sequential),
+                            () -> assertTrue(DialogueOutput.count(sequential, "n) Not now") >= 3,
+                                                "each consent is prompted: " + sequential),
+                            () -> assertEquals(1, DialogueOutput.count(sequential, "Networked consent")),
+                            () -> assertEquals(1, DialogueOutput.count(sequential, "Local consent")));
 
         var noWriter = new StringWriter();
         assertThrows(StartPrompt.StartLeftException.class,
@@ -666,6 +671,47 @@ class StateDialogueTest {
     }
 
     @Test
+    @DisplayName("typed parameters: int, schema, enum, toggle and a free list are read and validated")
+    void typedParametersCoverAllKinds() throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"form.typed","operator":{"state":{"state_id":"form.typed","kind":"operator_wait"},
+                              "facts":{"summary":"Typed form"},
+                              "links":[{"id":"submit","rel":"submit","method":"POST","preselected":true,
+                                "params":{"count":"int[1..10]","payload":"schema[payload]",
+                                  "choice":"enum[alpha|beta]","toggles":"list<enum[alpha|beta]>",
+                                  "free":"list<text>"}}]}}
+                            """, 7, false);
+        var source = new RecordingSource(frame, completed());
+        var writer = new StringWriter();
+
+        dialogue(source, "\nx\n5\n{\"a\":1}\nz\n2\n1 1\na,b\n", writer).run();
+
+        var body = source.bodies.getFirst();
+        assertAll(
+                            () -> assertEquals(5, body.get("count")),
+                            () -> assertTrue(body.get("payload") instanceof Map, body.toString()),
+                            () -> assertEquals("beta", body.get("choice")),
+                            () -> assertEquals(List.of(), body.get("toggles")),
+                            () -> assertEquals(List.of("a", "b"), body.get("free")));
+    }
+
+    @Test
+    @DisplayName("q leaves a typed parameter prompt without sending anything")
+    void quitLeavesAParameterPrompt() throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"form.one","operator":{"state":{"state_id":"form.one","kind":"operator_wait"},
+                              "facts":{"summary":"One field"},
+                              "links":[{"id":"submit","rel":"submit","method":"POST","preselected":true,
+                                "params":{"name":"text"}}]}}
+                            """, 7, false);
+        var source = new RecordingSource(frame, completed());
+
+        assertThrows(StartPrompt.StartLeftException.class,
+                            () -> dialogue(source, "\nq\n", new StringWriter()).run());
+        assertTrue(source.sent.isEmpty(), source.sent.toString());
+    }
+
+    @Test
     @DisplayName("the automatic run names each change link by its step")
     void automaticResultNamesEachChangeByItsStep() throws Exception {
         var frame = StateDialogue.fromJson("""
@@ -675,6 +721,7 @@ class StateDialogueTest {
                                 {"id":"change:harness","rel":"alt","method":"POST"},
                                 {"id":"change:roles","rel":"alt","method":"POST"},
                                 {"id":"change:defaults","rel":"alt","method":"POST"},
+                                {"id":"change:mystery","rel":"alt","method":"POST"},
                                 {"id":"done","rel":"next","method":"POST","preselected":true}]}}
                             """, 7, false);
         var dialogue = dialogue(new FakeSource(frame), "", new StringWriter());
@@ -683,7 +730,8 @@ class StateDialogueTest {
                             () -> assertEquals("Change Language", dialogue.label(frame, "change:language")),
                             () -> assertEquals("Change Harnesses", dialogue.label(frame, "change:harness")),
                             () -> assertEquals("Change Roles", dialogue.label(frame, "change:roles")),
-                            () -> assertEquals("Change Plans", dialogue.label(frame, "change:defaults")));
+                            () -> assertEquals("Change Plans", dialogue.label(frame, "change:defaults")),
+                            () -> assertEquals("Change mystery", dialogue.label(frame, "change:mystery")));
     }
 
     @Test
@@ -733,11 +781,13 @@ class StateDialogueTest {
         assertEquals("de", dialogue.locale());
 
         var done = new StateDialogue.Frame("onboard.completed", "completed", 7, 7, null,
-                            Map.of("step_summaries", Map.of("1", "Deutsch, models English")),
+                            Map.of("step_summaries", Map.of("1", "Deutsch, models English", "7", "Pull Request", "x", "Odd")),
                             List.of());
         var content = String.join("\n", dialogue(new FakeSource(done), "", new StringWriter()).content(done));
         assertAll(
                             () -> assertTrue(content.contains("Deutsch, models English"), content),
+                            () -> assertTrue(content.contains("Plans"), content),
+                            () -> assertTrue(content.contains("Odd"), content),
                             () -> assertTrue(content.contains("pm-operator project add"), content));
     }
 

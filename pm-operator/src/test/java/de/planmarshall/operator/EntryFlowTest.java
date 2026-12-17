@@ -559,7 +559,7 @@ class EntryFlowTest {
             var writer = new StringWriter();
             var terminalOut = new ByteArrayOutputStream();
             var terminal = new DumbTerminal(
-                                new ByteArrayInputStream("h\n\ny\n".getBytes(StandardCharsets.UTF_8)), terminalOut);
+                                new ByteArrayInputStream("h\n\n\nbad\ny\n".getBytes(StandardCharsets.UTF_8)), terminalOut);
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
 
             new EntryFlow(context).run(new PrintWriter(writer), reader);
