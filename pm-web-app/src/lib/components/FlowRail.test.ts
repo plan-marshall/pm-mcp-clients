@@ -208,4 +208,33 @@ describe('FlowRail', () => {
     expect(onOpenNode).toHaveBeenCalledTimes(1);
     expect(onOpenNode.mock.calls[0][0].id).toBe('execute');
   });
+
+  it('opens a node one step down with O and leaves a modified O to the switch', async () => {
+    const user = userEvent.setup();
+    const onOpenNode = vi.fn();
+    render(FlowRail, {
+      props: {
+        nodes: [
+          {
+            id: 'execute',
+            label: 'execute',
+            opens: true,
+            testid: 'node-execute',
+            selectTestid: 'select-node-execute',
+          },
+        ],
+        label: 'The flow of fix-relay',
+        onOpenNode,
+      },
+    });
+
+    const select = screen.getByTestId('select-node-execute');
+    select.focus();
+    await user.keyboard('{Alt>}o{/Alt}');
+    expect(onOpenNode).not.toHaveBeenCalled();
+
+    await user.keyboard('o');
+    expect(onOpenNode).toHaveBeenCalledTimes(1);
+    expect(onOpenNode.mock.calls[0][0].id).toBe('execute');
+  });
 });

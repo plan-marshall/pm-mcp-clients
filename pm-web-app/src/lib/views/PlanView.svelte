@@ -87,7 +87,7 @@
   import CompletionReportView from './CompletionReportView.svelte';
   import DecisionView from './DecisionView.svelte';
   import { narrowLayout } from '../utils/narrowLayout';
-  import { initialFlowView, writeFlowView, type FlowView } from '../utils/storage';
+  import { initialFlowView, defaultFlowView, readFlowView, writeFlowView, type FlowView } from '../utils/storage';
   import Icon from '../components/Icon.svelte';
   import ErrorState from '../components/ErrorState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
@@ -920,9 +920,9 @@
   );
 
   /**
-   * The part the tree inspects. `phaseNode` is the path the address names; a plain load names none,
-   * and the fallback stands in so the narrative never opens at "select something" while the tree
-   * shows an item (`plan-view-interaction.adoc#defaults`).
+   * The part the rail and the outline inspect. `phaseNode` is the path the address names; a plain
+   * load names none, and the fallback stands in so the narrative never opens at "select something"
+   * while the rail or the outline shows an item (`plan-view-interaction.adoc#defaults`).
    */
   let fallbackNodeId = $state<string | null>(null);
   const selectedNodeId = $derived(
@@ -945,6 +945,19 @@
   /** The rail and the outline, for moving the focus and revealing a row on the jump. */
   let railComponent: { focusNode: (id: string) => void } | null = null;
   let outlineComponent: { reveal: (id: string) => void } | null = null;
+  /** The phone-width query that sets the default view when nothing is stored, and its listener. */
+  let viewMediaQuery: MediaQueryList | null = null;
+
+  /**
+   * Follows the width's default while no view is stored; a remembered choice wins over it.
+   *
+   * @param event the media query change
+   */
+  function onViewMediaChange(event: MediaQueryListEvent): void {
+    if (readFlowView() === null) {
+      processView = defaultFlowView(event.matches);
+    }
+  }
 
   /** Every node the process omitted from the tree, at any depth. */
   let prunedNodes = $derived(collectNotInPlan(plan?.nodes ?? []));
@@ -974,9 +987,11 @@
   let activityLoadGeneration = 0;
 
   onMount(async () => {
-    processView = initialFlowView(
-      globalThis.matchMedia?.('(max-width: 767px)').matches === true,
-    );
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      viewMediaQuery = window.matchMedia('(max-width: 767px)');
+      viewMediaQuery.addEventListener('change', onViewMediaChange);
+    }
+    processView = initialFlowView(viewMediaQuery?.matches === true);
     unsubscribeEvents = apiClient.subscribeEvents((event, data) => {
       // The runtime stream's events that change a plan's process (`EventName`).
       // A decision of this plan opening, changing or leaving re-reads the head's link. A decision
@@ -1015,6 +1030,8 @@
   });
 
   onDestroy(() => {
+    viewMediaQuery?.removeEventListener('change', onViewMediaChange);
+    viewMediaQuery = null;
     // A read still in flight must not open a subscription for a view that is gone: the generation
     // makes its answer stale, so it neither writes nor subscribes.
     activityLoadGeneration += 1;
@@ -2011,7 +2028,7 @@
   }
 
   /**
-   * Inspects a part of the tree and writes it into the address as `node=`; from the task level the
+   * Inspects a part of the process and writes it into the address as `node=`; from the task level the
    * selection also closes the task, so the plan is the object column again with that part selected
    * (`plan-view-interaction.adoc#addresses`).
    *
@@ -2025,7 +2042,7 @@
     selectPlanNode(nodeId);
   }
 
-  /** The task the tree shows for the open level, or `null` while the read has not delivered it. */
+  /** The task the outline shows for the open level, or `null` while the read has not delivered it. */
   const taskAtLevel = $derived(
     taskLevelTaskId && plan ? findTask(plan.nodes, taskLevelTaskId) : null,
   );
@@ -2133,7 +2150,7 @@
 
 {#snippet planListColumn(current: ProcessTree)}
   <!-- The plan as a list column while a task of it is open: the compact head, whose selection
-       closes the task, and the phase tree as its list (`navigation.adoc#column-types`). -->
+       closes the task, and the process (the rail or the outline) as its list (`navigation.adoc#column-types`). -->
   <div class="plan-list-column" data-testid="plan-list-column">
     <ObjectPage compact>
       <span slot="kind" data-testid="plan-kind"><KindMark kind="plan" /></span>
@@ -2774,10 +2791,10 @@
                 role="tabpanel"
                 aria-label={$t('plan.tab.process')}
               >
-                <!-- Left: Process Tree -->
+                <!-- Left: the flow rail or its outline -->
                 {@render planProcess(plan)}
 
-                <!-- Right: the narrative of the part the tree points at. A task is a level of its own, so
+                <!-- Right: the narrative of the part the rail and the outline point at. A task is a level of its own, so
            its activity stands in the task's column, never here (`plan-view-interaction.adoc#layout`). -->
                 <section
                   class="plan-detail-panel"
@@ -3301,12 +3318,6 @@
     display: flex;
     justify-content: center;
     padding: var(--space-6);
-  }
-
-  .plan-tree-toolbar {
-    display: flex;
-    justify-content: flex-end;
-    padding-block-end: var(--space-2);
   }
 
   /* Process: side by side while the object column is at least 720 px wide, stacked below it

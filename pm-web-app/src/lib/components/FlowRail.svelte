@@ -210,8 +210,15 @@
       focusNode(items[Math.max(index - 1, 0)]?.id ?? items[0].id);
       return;
     }
-    if (event.key === 'o' || event.key === 'O') {
-      const current = items[index];
+    if (
+      (event.key === 'o' || event.key === 'O') &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey
+    ) {
+      // `O` opens the node whose select control holds the focus; a modified key is never it.
+      const focused = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-node-select]');
+      const current = items.find((node) => node.id === focused?.dataset.nodeSelect);
       if (current?.opens && onOpenNode) {
         event.preventDefault();
         onOpenNode(current);

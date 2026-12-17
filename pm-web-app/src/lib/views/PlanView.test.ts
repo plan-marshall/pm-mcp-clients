@@ -1773,6 +1773,54 @@ describe('PlanView component', () => {
       }
     });
 
+    it('follows a width change to the phone default while no choice is stored', async () => {
+      const listeners: Array<(event: { matches: boolean }) => void> = [];
+      const original = window.matchMedia;
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
+          listeners.push(listener),
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      try {
+        render(PlanView);
+        await screen.findByTestId('plan-title');
+        expect(screen.getByTestId('flow-rail')).toBeInTheDocument();
+
+        for (const listener of listeners) {
+          listener({ matches: true });
+        }
+
+        await waitFor(() =>
+          expect(screen.getByRole('tree', { name: 'Process Tree' })).toBeInTheDocument(),
+        );
+        expect(screen.queryByTestId('flow-rail')).toBeNull();
+      } finally {
+        window.matchMedia = original;
+      }
+    });
+
+    it('switches the view on Alt+O over a rail node that opens one step down, without drilling into it', async () => {
+      const user = userEvent.setup();
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(nestedPlan());
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      const railSelect = screen.getByTestId('select-node-execute');
+      railSelect.focus();
+      await user.keyboard('{Alt>}o{/Alt}');
+
+      expect(screen.getByRole('tree', { name: 'Process Tree' })).toBeInTheDocument();
+      expect(screen.queryByTestId('node-execute.envelope')).toBeNull();
+
+      const outlineRow = screen.getByTestId('select-node-execute');
+      outlineRow.focus();
+      await user.keyboard('{Alt>}o{/Alt}');
+      expect(screen.getByTestId('node-execute')).toBeInTheDocument();
+      expect(screen.queryByTestId('node-execute.envelope')).toBeNull();
+    });
+
     it('hovers an outline row with the subtle ground, never the raised one', () => {
       expect(ruleOf(outlineStyles, '.outline-tree__row:hover')).toMatch(
         /background-color:\s*var\(--color-bg-subtle\);/,
