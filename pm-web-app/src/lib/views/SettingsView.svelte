@@ -1151,7 +1151,7 @@
             {#each setupAspects as aspect}
               <li class="aspect-row list-row" data-aspect={aspect.aspect}>
                 <span class="aspect-row__name">
-                  {aspect.step}. {stepName(aspect.aspect)}
+                  {stepName(aspect.aspect)}
                 </span>
                 <span class="aspect-row__value">{aspect.summary}</span>
                 <Button
@@ -1384,7 +1384,7 @@
             {#each credentialAspects as aspect}
               <li class="aspect-row list-row" data-aspect={aspect.aspect}>
                 <span class="aspect-row__name">
-                  {aspect.step}. {stepName(aspect.aspect)}
+                  {stepName(aspect.aspect)}
                 </span>
                 <span class="aspect-row__value">{aspect.summary}</span>
               </li>
@@ -1775,8 +1775,7 @@
    */
   .settings-section :global(.field),
   .settings-section :global(.radio-group),
-  .settings-section .field-row,
-  .settings-section .form-footer {
+  .settings-section .field-row {
     max-width: 480px;
   }
 
@@ -1984,16 +1983,11 @@
   }
 
   .form-footer {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
-    justify-content: flex-end;
     gap: var(--space-2);
     margin-top: var(--space-3);
-  }
-
-  .form-footer > :first-child {
-    margin-inline-end: auto;
   }
 
   .hint-text {
@@ -2081,6 +2075,10 @@
     .conflict__actions {
       flex-direction: column-reverse;
       align-items: stretch;
+    }
+
+    .form-footer {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

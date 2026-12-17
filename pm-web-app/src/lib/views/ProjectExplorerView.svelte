@@ -1224,9 +1224,7 @@
               <h2 class="section-title">
                 <Icon name="act.favourite-on" size={16} />
                 {$t('project.explorer.favourites')}
-                <span class="section-hint text-xs text-muted"
-                  >{$t('project.explorer.reorder_hint')}</span
-                >
+                <span class="section-hint">{$t('project.explorer.reorder_hint')}</span>
               </h2>
               <ul class="project-rows" data-testid="favourite-rows">
                 {#each explorer.favourites as project, index (project.project_id)}
@@ -1252,7 +1250,9 @@
           {#if explorer.all_projects.length > 0}
             <section class="explorer-section" data-testid="section-all-projects">
               <h2 class="section-title">
-                {$t('project.explorer.all')}{#if sortBy === 'name'} ({$t('project.explorer.by_name')}){/if}
+                {$t('project.explorer.all')}{sortBy === 'name'
+                  ? ` (${$t('project.explorer.by_name')})`
+                  : ''}
               </h2>
               <ul class="project-rows">
                 {#each sortedAllProjects as project (project.project_id)}
@@ -1893,7 +1893,9 @@
   }
 
   .section-hint {
+    font-size: var(--text-xs);
     font-weight: var(--weight-regular);
+    color: var(--color-text-muted);
   }
 
   .project-rows {
