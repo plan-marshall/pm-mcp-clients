@@ -436,7 +436,7 @@ class StateDialogueTest {
         var writer = new StringWriter();
         var out = new PrintWriter(writer, true);
         var dialogue = new StateDialogue(source, out, "en",
-                            stateId -> new ChoicePrompt(new BufferedReader(new StringReader("")), out, "en",
+                            stateId -> new ChoicePrompt(new BufferedReader(new StringReader("x\n")), out, "en",
                                                 stateId),
                             pacer);
 

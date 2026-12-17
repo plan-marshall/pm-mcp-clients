@@ -102,6 +102,11 @@ class SecretReaderTest {
             }
 
             @Override
+            public int readBuffered(char[] b, int off, int len, long timeout) throws java.io.IOException {
+                return -1;
+            }
+
+            @Override
             public void close() {
                 // nothing to close
             }

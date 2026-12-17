@@ -636,7 +636,7 @@ class EntryFlowTest {
         void bareOnboardingFollowsAStep() throws Exception {
             var server = seedHarnessOnboarding();
 
-            var outcome = runBare("h\n1\nq\nexit\n");
+            var outcome = runBare("h\ny\nq\nexit\n");
 
             assertAll(
                                 () -> assertEquals(0, outcome.code()),

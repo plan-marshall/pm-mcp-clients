@@ -62,8 +62,11 @@ public final class SecretReader {
             var raw = terminal.getAttributes();
             raw.setLocalFlag(Attributes.LocalFlag.ISIG, false);
             terminal.setAttributes(raw);
-            fill(terminal.reader(), buffer);
+            readInto(terminal.reader(), buffer);
         } catch (UserInterruptException e) {
+            buffer.clear();
+            throw e;
+        } catch (IOException e) {
             buffer.clear();
             throw e;
         } finally {
@@ -74,12 +77,33 @@ public final class SecretReader {
         return buffer.take();
     }
 
+    /**
+     * Fills the buffer from the reader and clears the buffer when the read fails.
+     *
+     * @param reader the reader
+     * @param buffer the buffer to fill
+     * @throws IOException on transport failure
+     */
+    static void readInto(NonBlockingReader reader, Buffer buffer) throws IOException {
+        try {
+            fill(reader, buffer);
+        } catch (IOException e) {
+            buffer.clear();
+            throw e;
+        }
+    }
+
     private static void fill(NonBlockingReader reader, Buffer buffer)
                         throws IOException {
         boolean done = false;
         while (!done) {
             int c = reader.read();
-            if (c < 0 || c == '\r' || c == '\n') {
+            if (c < 0) {
+                // The end of input before a newline is a cancel: a half-typed secret is not submitted.
+                buffer.clear();
+                return;
+            }
+            if (c == '\r' || c == '\n') {
                 done = true;
             } else if (c == CTRL_C) {
                 throw new UserInterruptException("secret entry cancelled");
@@ -92,7 +116,7 @@ public final class SecretReader {
     }
 
     /** A growable secret buffer that is cleared after the request. */
-    private static final class Buffer {
+    static final class Buffer {
 
         private char[] data = new char[64];
         private int length;

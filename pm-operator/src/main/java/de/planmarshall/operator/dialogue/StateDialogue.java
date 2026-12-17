@@ -62,6 +62,37 @@ public final class StateDialogue {
     static final Map<String, String> PROJECT_STEP_BY_STATE = projectSteps();
 
     private static final long POLL_PAUSE_NANOS = 100_000_000L;
+    private static final long INITIAL_POLL_NANOS = 10_000_000L;
+    private static final long MAX_POLL_NANOS = 500_000_000L;
+
+    /**
+     * The clock and pause of a working wait; tests inject a fake clock so a wait holds past a bound
+     * without sleeping.
+     */
+    public interface Pacer {
+
+        /**
+         * @return the monotonic time in nanoseconds
+         */
+        long nanoTime();
+
+        /**
+         * @param nanos the time to pause
+         */
+        void pauseNanos(long nanos);
+    }
+
+    private static final Pacer DEFAULT_PACER = new Pacer() {
+        @Override
+        public long nanoTime() {
+            return System.nanoTime();
+        }
+
+        @Override
+        public void pauseNanos(long nanos) {
+            LockSupport.parkNanos(nanos);
+        }
+    };
     private static final String PROJECT_PREFIX = "project.";
     private static final String ONBOARD_PREFIX = "onboard.";
     private static final String COMPLETED_KIND = "completed";
@@ -226,6 +257,7 @@ public final class StateDialogue {
     private final @Nullable Function<String, ChoicePrompt> prompts;
     private final @Nullable PromptFactory localizedPrompts;
     private final List<OnboardingAspect> aspects;
+    private final Pacer pacer;
     private String locale;
     private boolean suppressEntryIntro;
     private Style style = new Style(false, false);
@@ -277,9 +309,51 @@ public final class StateDialogue {
         this(source, out, locale, prompts, null, aspects);
     }
 
+    /**
+     * Creates a dialogue with the pacer that drives its working wait, as tests use it.
+     *
+     * @param source  the runtime to read and act on
+     * @param out     the output of the dialogue
+     * @param locale  the interface locale
+     * @param prompts creates the strict choice prompt of one state, by locale and state id
+     * @param pacer   the clock and pause of the working wait
+     */
+    StateDialogue(Source source, PrintWriter out, String locale, PromptFactory prompts, Pacer pacer) {
+        this(source, out, locale, null, prompts,
+                            source instanceof OnboardingSource onboardingSource
+                                                ? onboardingSource.aspects()
+                                                : List.of(OnboardingAspect.values()),
+                            pacer);
+    }
+
+    /**
+     * Creates a dialogue with the pacer that drives its working wait, as tests use it.
+     *
+     * @param source  the runtime to read and act on
+     * @param out     the output of the dialogue
+     * @param locale  the interface locale
+     * @param prompts creates the strict choice prompt of one state, by its state id
+     * @param pacer   the clock and pause of the working wait
+     */
+    StateDialogue(Source source, PrintWriter out, String locale, Function<String, ChoicePrompt> prompts,
+                        Pacer pacer) {
+        this(source, out, locale, prompts, null,
+                            source instanceof OnboardingSource onboardingSource
+                                                ? onboardingSource.aspects()
+                                                : List.of(OnboardingAspect.values()),
+                            pacer);
+    }
+
     private StateDialogue(Source source, PrintWriter out, String locale,
                         @Nullable Function<String, ChoicePrompt> prompts,
                         @Nullable PromptFactory localizedPrompts, List<OnboardingAspect> aspects) {
+        this(source, out, locale, prompts, localizedPrompts, aspects, DEFAULT_PACER);
+    }
+
+    private StateDialogue(Source source, PrintWriter out, String locale,
+                        @Nullable Function<String, ChoicePrompt> prompts,
+                        @Nullable PromptFactory localizedPrompts, List<OnboardingAspect> aspects,
+                        Pacer pacer) {
         this.source = Objects.requireNonNull(source, "source");
         this.out = Objects.requireNonNull(out, "out");
         this.locale = Objects.requireNonNull(locale, "locale");
@@ -289,6 +363,7 @@ public final class StateDialogue {
             throw new NullPointerException("prompts");
         }
         this.aspects = List.copyOf(Objects.requireNonNull(aspects, "aspects"));
+        this.pacer = Objects.requireNonNull(pacer, "pacer");
     }
 
     /**
@@ -337,6 +412,7 @@ public final class StateDialogue {
         var display = new DisplayState();
         @Nullable ChoicePrompt workingPrompt = null;
         ChoicePrompt.@Nullable InterruptWatch workingAttributes = null;
+        var pollDelayNanos = INITIAL_POLL_NANOS;
         try {
             while (true) {
                 updateDisplay(frame, display, workingPrompt);
@@ -344,15 +420,22 @@ public final class StateDialogue {
                     return frame;
                 }
                 if (frame.links().isEmpty()) {
+                    if (!"working".equals(frame.kind())) {
+                        // A non-final state without links that is not working cannot advance on its
+                        // own: the wait ends with the missing-input exit instead of polling forever.
+                        throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
+                    }
                     if (workingPrompt == null) {
                         workingPrompt = promptFor(frame.stateId());
                         workingAttributes = workingPrompt.interruptAsKey();
                     }
-                    var awaited = awaitWorking(workingPrompt, frame, display.progressShown);
+                    var awaited = awaitWorking(workingPrompt, frame, display.progressShown, pollDelayNanos);
+                    pollDelayNanos = Math.min(pollDelayNanos * 2, MAX_POLL_NANOS);
                     frame = awaited.frame();
                     display.progressShown = awaited.progressShown();
                     continue;
                 }
+                pollDelayNanos = INITIAL_POLL_NANOS;
                 if (workingPrompt != null) {
                     workingPrompt.restoreTerminal(workingAttributes);
                     workingPrompt = null;
@@ -404,17 +487,38 @@ public final class StateDialogue {
     private record WorkingStep(Frame frame, @Nullable String progressShown) {
     }
 
-    private WorkingStep awaitWorking(ChoicePrompt prompt, Frame frame, @Nullable String progressShown)
-                        throws IOException {
+    private WorkingStep awaitWorking(ChoicePrompt prompt, Frame frame, @Nullable String progressShown,
+                        long pauseNanos) throws IOException {
         var progress = showProgress(frame, progressShown);
-        if (prompt.cancelRequested()) {
+        if (prompt.noInput()) {
             finishProgress(progress);
+            throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
+        }
+        var before = prompt.cancelState();
+        if (before == ChoicePrompt.CancelState.INTERRUPT) {
+            finishProgress(progress);
+            printStopLine(frame);
             throw new StartPrompt.InterruptException();
         }
-        LockSupport.parkNanos(POLL_PAUSE_NANOS);
-        var next = fetchInterruptibly(prompt);
-        if (next == null || prompt.cancelRequested()) {
+        if (before == ChoicePrompt.CancelState.INPUT_CLOSED) {
             finishProgress(progress);
+            throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
+        }
+        pacer.pauseNanos(pauseNanos);
+        var next = fetchInterruptibly(prompt);
+        var after = prompt.cancelState();
+        if (after == ChoicePrompt.CancelState.INTERRUPT) {
+            finishProgress(progress);
+            printStopLine(frame);
+            throw new StartPrompt.InterruptException();
+        }
+        if (after == ChoicePrompt.CancelState.INPUT_CLOSED) {
+            finishProgress(progress);
+            throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
+        }
+        if (next == null) {
+            finishProgress(progress);
+            printStopLine(frame);
             throw new StartPrompt.InterruptException();
         }
         if (!next.links().isEmpty() || next.isFinal()) {
@@ -422,6 +526,12 @@ public final class StateDialogue {
             return new WorkingStep(next, null);
         }
         return new WorkingStep(next, progress);
+    }
+
+    private void printStopLine(Frame frame) {
+        out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.left_onboarding",
+                            Map.of("state", leaveLabel(frame))));
+        out.flush();
     }
 
     /**

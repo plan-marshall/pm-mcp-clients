@@ -408,6 +408,11 @@ public final class StartPrompt {
      *
      * @return the reader over the terminal this dialogue draws on
      */
+    /** @return whether the verb may ask nothing ({@code --no-input}) */
+    public boolean noInput() {
+        return noInput;
+    }
+
     public LineReader reader() {
         synchronized (this) {
             if (reader == null) {

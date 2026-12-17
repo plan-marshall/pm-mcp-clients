@@ -88,7 +88,8 @@ class DialogueSafetyTest {
     }
 
     @ParameterizedTest(name = "a {0} of type {1} is read without echo")
-    @CsvSource({"credential|text", "api_key|text", "pat|text", "passphrase|text", "tokens|list<text>"})
+    @CsvSource(delimiter = '|', value = {"credential|text", "api_key|text", "pat|text", "passphrase|text",
+                            "tokens|list<text>"})
     @DisplayName("a secret field is never read through the echoing line reader")
     void secretFieldNamesAreReadWithoutEcho(String name, String type) throws Exception {
         var frame = StateDialogue.fromJson("""
@@ -217,7 +218,7 @@ class DialogueSafetyTest {
         var writer = new StringWriter();
         var out = new PrintWriter(writer, true);
         var dialogue = new StateDialogue(source, out, "en",
-                            stateId -> new ChoicePrompt(new BufferedReader(new StringReader("")), out, "en", stateId),
+                            stateId -> new ChoicePrompt(new BufferedReader(new StringReader("x\n")), out, "en", stateId),
                             pacer);
 
         dialogue.run();
