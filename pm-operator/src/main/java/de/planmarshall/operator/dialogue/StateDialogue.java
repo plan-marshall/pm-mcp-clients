@@ -334,24 +334,12 @@ public final class StateDialogue {
      */
     public Frame run() throws IOException {
         var frame = source.fetch();
-        @Nullable Frame last = null;
-        @Nullable String progressShown = null;
+        var display = new DisplayState();
         @Nullable ChoicePrompt workingPrompt = null;
         ChoicePrompt.@Nullable InterruptWatch workingAttributes = null;
         try {
             while (true) {
-                if (!frame.equals(last)) {
-                    if (isWorkingUpdate(frame, last, workingPrompt != null)) {
-                        last = frame;
-                    } else {
-                        if (workingPrompt != null) {
-                            finishProgress(progressShown);
-                            progressShown = null;
-                        }
-                        render(frame);
-                        last = frame;
-                    }
-                }
+                updateDisplay(frame, display, workingPrompt);
                 if (frame.isFinal()) {
                     return frame;
                 }
@@ -360,9 +348,9 @@ public final class StateDialogue {
                         workingPrompt = promptFor(frame.stateId());
                         workingAttributes = workingPrompt.interruptAsKey();
                     }
-                    var awaited = awaitWorking(workingPrompt, frame, progressShown);
+                    var awaited = awaitWorking(workingPrompt, frame, display.progressShown);
                     frame = awaited.frame();
-                    progressShown = awaited.progressShown();
+                    display.progressShown = awaited.progressShown();
                     continue;
                 }
                 if (workingPrompt != null) {
@@ -372,7 +360,7 @@ public final class StateDialogue {
                 }
                 var next = answerAndSend(frame);
                 if (next.redraw()) {
-                    last = null;
+                    display.last = null;
                 }
                 frame = next.frame();
             }
@@ -383,9 +371,31 @@ public final class StateDialogue {
         }
     }
 
+    private void updateDisplay(Frame frame, DisplayState display, @Nullable ChoicePrompt workingPrompt) {
+        if (frame.equals(display.last)) {
+            return;
+        }
+        if (isWorkingUpdate(frame, display.last, workingPrompt != null)) {
+            display.last = frame;
+            return;
+        }
+        if (workingPrompt != null) {
+            finishProgress(display.progressShown);
+            display.progressShown = null;
+        }
+        render(frame);
+        display.last = frame;
+    }
+
     private static boolean isWorkingUpdate(Frame frame, @Nullable Frame last, boolean working) {
         return working && last != null && frame.links().isEmpty()
                             && frame.stateId().equals(last.stateId());
+    }
+
+    /** The last frame drawn and the progress line currently open on the terminal. */
+    private static final class DisplayState {
+        private @Nullable Frame last;
+        private @Nullable String progressShown;
     }
 
     private record Next(Frame frame, boolean redraw) {
