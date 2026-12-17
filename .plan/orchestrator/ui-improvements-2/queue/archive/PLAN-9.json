@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-9",
+  "slug": "web-plan-report-list-widths",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "9-web-plan-report-list-widths",
+  "pr": "879",
+  "landing": "landings/PLAN-9.md",
+  "seq": 9
+}
