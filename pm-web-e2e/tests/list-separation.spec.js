@@ -77,7 +77,9 @@ test.describe('List separation at 1024 px', () => {
     // Chat and palette: a command palette result.
     await page.goto('/projects');
     await page.getByTestId('search-trigger').click();
-    await expect(page.locator('.command-palette__row').first()).toBeVisible();
+    await expect(page.getByTestId('command-palette')).toBeVisible();
+    await page.getByTestId('command-palette-field').fill('relay');
+    await expect(page.getByTestId('command-palette-match').first()).toBeVisible();
     await expectSeparator(page, '.command-palette__row');
   });
 
