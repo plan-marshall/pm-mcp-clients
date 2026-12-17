@@ -172,6 +172,29 @@ describe('the command palette listbox', () => {
     }
   });
 
+  it('lists one entry per object, each with its KindMark', () => {
+    const duplicateEpic = { ...EPIC_MATCH, title: 'Relay Hardening (again)' };
+    openPalette({
+      text: 'rel',
+      matches: [PROJECT_MATCH, EPIC_MATCH, duplicateEpic, PLAN_MATCH],
+      status: 'done',
+    });
+
+    render(CommandPalette);
+
+    const options = Array.from(
+      screen.getByRole('listbox').querySelectorAll('[data-testid="command-palette-match"]'),
+    ) as HTMLElement[];
+    expect(options).toHaveLength(3);
+    const epicOptions = options.filter((option) => option.getAttribute('data-kind') === 'epic');
+    expect(epicOptions).toHaveLength(1);
+    for (const option of options) {
+      const mark = option.querySelector('.kind-mark');
+      expect(mark).not.toBeNull();
+      expect(mark?.getAttribute('data-kind')).toBe(option.getAttribute('data-kind'));
+    }
+  });
+
   it('keeps the empty text outside the listbox when nothing matches', () => {
     openPalette({ text: 'relayy', matches: [], status: 'done' });
 

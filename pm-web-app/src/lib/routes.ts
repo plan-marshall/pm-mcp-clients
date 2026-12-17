@@ -194,6 +194,8 @@ export interface TitleState {
   currentProcessTree?: { plan_id: string; title?: string | null } | null;
   /** The epic on screen once its read has landed, keyed by the epic's id. */
   currentEpicTitle?: { epicId: string; title?: string | null } | null;
+  /** The project name of an onboarding run, so its tab title names the project, never the run's id. */
+  onboardingProjectName?: string | null;
 }
 
 /** The catalogue key of a route's tab title, and the names its text carries. */
@@ -306,7 +308,7 @@ export const ROUTE_TITLES: Record<AppRoute, (state: TitleState) => RouteTitle> =
       'project.onboarding.title',
       'project.onboarding.title_new',
       'project',
-      state.selectedOnboardingId,
+      state.onboardingProjectName,
     ),
   settings: () => plainTitle('web.settings.page.title'),
   projects: () => plainTitle('project.explorer.title'),

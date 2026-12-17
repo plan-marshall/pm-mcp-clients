@@ -158,6 +158,34 @@ describe('EpicDecompositionView', () => {
     expect(get).not.toHaveBeenCalled();
   });
 
+  it('shows an empty state with a link to the project’s epics when no epic is addressed', async () => {
+    runtimeStore.update((s) => ({
+      ...s,
+      selectedEpicId: null,
+      selectedProjectId: 'pm-mcp-clients',
+    }));
+    const get = (await import('svelte/store')).get;
+
+    render(EpicDecompositionView);
+
+    const empty = await screen.findByTestId('decomposition-empty');
+    expect(empty).toHaveTextContent('No epic selected');
+    expect(empty).toHaveTextContent('Open an epic and its decomposition from the project’s epics.');
+    await fireEvent.click(within(empty).getByRole('button', { name: 'Open the epics' }));
+    await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('overview'));
+    expect(get(runtimeStore).lensGroup).toBe('epic');
+    expect(get(runtimeStore).lensProject).toBe('pm-mcp-clients');
+  });
+
+  it('pins the German texts of the empty decomposition state', () => {
+    const de = loadMessages('de');
+    expect(de['decomposition.empty.title']).toBe('Kein Epic ausgewählt');
+    expect(de['decomposition.empty.message']).toBe(
+      'Öffne ein Epic und seine Zerlegung über die Epics des Projekts.',
+    );
+    expect(de['decomposition.empty.action']).toBe('Die Epics öffnen');
+  });
+
   it('keeps the project of the epic it started for when the route switches mid-read', async () => {
     // A's resource read stays pending while the route switches to B.
     let releaseA: ((value: EpicResource) => void) | undefined;

@@ -1397,10 +1397,20 @@
               </Button>
             {/each}
 
-            <Button variant="primary" on:click={() => openStartWork(selectedProjectId!, 'plan')}>
+            <Button
+              variant="primary"
+              disabled={selectedProject?.setup_needs_operator === true}
+              disabledReason={selectedProject?.setup_needs_operator ? $t('overview.project.setup') : undefined}
+              on:click={() => openStartWork(selectedProjectId!, 'plan')}
+            >
               {$t('start.ready.start_plan')}
             </Button>
-            <Button variant="secondary" on:click={() => openStartWork(selectedProjectId!, 'epic')}>
+            <Button
+              variant="secondary"
+              disabled={selectedProject?.setup_needs_operator === true}
+              disabledReason={selectedProject?.setup_needs_operator ? $t('overview.project.setup') : undefined}
+              on:click={() => openStartWork(selectedProjectId!, 'epic')}
+            >
               {$t('start.ready.start_epic')}
             </Button>
             <Button variant="secondary" on:click={() => openGitSource(selectedProjectId!)}>
@@ -1555,9 +1565,15 @@
               {#if viewMode === 'plan'}
                 <!-- Plans List -->
                 {#if filteredPlans.length === 0}
-                  <p class="empty-text" data-testid="running-filter-empty">
-                    {$t('common.filter.empty')}
-                  </p>
+                  {#if runningQuery.trim() === '' && (detail.alongside_landings?.length ?? 0) === 0}
+                    <p class="empty-text" data-testid="running-none-active">
+                      {$t('overview.projects.none_active')}
+                    </p>
+                  {:else}
+                    <p class="empty-text" data-testid="running-filter-empty">
+                      {$t('common.filter.empty')}
+                    </p>
+                  {/if}
                 {:else}
                   <div class="plan-cards">
                     {#each filteredPlans as plan (planKeyOf(plan))}
@@ -1568,9 +1584,15 @@
               {:else}
                 <!-- By Epic List -->
                 {#if filteredEpics.length === 0 && filteredPlans.length === 0}
-                  <p class="empty-text" data-testid="running-filter-empty">
-                    {$t('common.filter.empty')}
-                  </p>
+                  {#if runningQuery.trim() === '' && (detail.alongside_landings?.length ?? 0) === 0}
+                    <p class="empty-text" data-testid="running-none-active">
+                      {$t('overview.projects.none_active')}
+                    </p>
+                  {:else}
+                    <p class="empty-text" data-testid="running-filter-empty">
+                      {$t('common.filter.empty')}
+                    </p>
+                  {/if}
                 {:else}
                   <div class="epic-cards">
                     {#each filteredEpics as epic (epicKeyOf(epic))}

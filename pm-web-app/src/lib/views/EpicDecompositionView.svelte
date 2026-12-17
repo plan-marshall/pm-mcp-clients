@@ -7,6 +7,7 @@
   import StatusLabel from '../components/StatusLabel.svelte';
   import Icon from '../components/Icon.svelte';
   import ErrorState from '../components/ErrorState.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import { errorCodeOf } from '../api/errors';
   import {
@@ -14,9 +15,10 @@
     type DecompositionCommitResult,
     type DecompositionInstructRequest,
     type EpicDecomposition,
+    type EpicResource,
     type StagedPlanRecord,
   } from '../api/client';
-  import { runtimeStore, navigateTo } from '../stores/runtime';
+  import { runtimeStore, navigateTo, openAddress } from '../stores/runtime';
   import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
   import { uniqueId } from '../utils/uniqueId';
 
@@ -102,6 +104,7 @@
     instruction = '';
     projectId = '';
     projectResolvedFor = '';
+    runtimeStore.update((s) => ({ ...s, currentEpicResource: null }));
   }
 
   onDestroy(() => {
@@ -110,12 +113,21 @@
     loadGeneration += 1;
     // The tab named this epic while it stood: leaving the page drops that name, as the epic's own
     // page does, so the next route keeps its own loading text rather than a stale title.
-    runtimeStore.update((s) => ({ ...s, currentEpicTitle: null }));
+    runtimeStore.update((s) => ({ ...s, currentEpicTitle: null, currentEpicResource: null }));
     if (unsubscribeEvents) {
       unsubscribeEvents();
       unsubscribeEvents = null;
     }
   });
+
+  /**
+   * Opens the epics of the project on screen, so an empty decomposition leads to the list that has
+   * the epics to decompose.
+   */
+  function openEpics(): void {
+    const project = $runtimeStore.lensProject ?? $runtimeStore.selectedProjectId ?? undefined;
+    openAddress({ route: 'overview', project, group: 'epic' });
+  }
 
   async function load(initial = false) {
     if (!epicId) return;
@@ -134,6 +146,11 @@
         if (generation !== loadGeneration) return;
         projectId = resource.project_id;
         projectResolvedFor = targetId;
+        const epicResource: EpicResource = resource;
+        runtimeStore.update((s) => ({
+          ...s,
+          currentEpicResource: epicResource.epic_id === targetId ? epicResource : null,
+        }));
       }
       // The tab names the epic as the epic's own page does, once per epic. A superseded or failed
       // read leaves this unset, so the next load retries it without repeating the project read.
@@ -572,6 +589,17 @@
         {$t('decomposition.agree')}
       </Button>
     </footer>
+  {:else}
+    <div class="decomposition__empty" data-testid="decomposition-empty">
+      <EmptyState
+        title={$t('decomposition.empty.title')}
+        message={$t('decomposition.empty.message')}
+        actionLabel={$t('decomposition.empty.action')}
+        onAct={openEpics}
+        titleLevel={2}
+        testid="decomposition-empty-state"
+      />
+    </div>
   {/if}
 </div>
 

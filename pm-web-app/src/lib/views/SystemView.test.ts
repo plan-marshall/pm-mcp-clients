@@ -496,6 +496,18 @@ describe('SystemView component', () => {
     expect(within(stopped).getByRole('heading')).toHaveTextContent(/^The runtime is stopped\.$/);
   });
 
+  it('shows one brand act and offers no upgrade while the runtime is stopped', async () => {
+    runtimeStore.update((s) => ({ ...s, isStopped: true }));
+    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+
+    const { container } = render(SystemView);
+
+    await screen.findByRole('region', { name: 'Stopped runtime' });
+    expect(screen.queryByRole('button', { name: /Upgrade/i })).toBeNull();
+    expect(screen.queryByText(/0\.10\.0 is available/)).toBeNull();
+    expect(container.querySelectorAll('.btn--primary')).toHaveLength(1);
+  });
+
   it('names who stopped the runtime and when, where the runtime recorded both', async () => {
     runtimeStore.update((s) => ({
       ...s,

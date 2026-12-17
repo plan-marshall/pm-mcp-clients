@@ -35,8 +35,9 @@ test.describe('Web chrome, navigation and action advisories', () => {
 
     const badge = page.getByTestId('header-machine');
     await expect(badge).toBeVisible();
-    await expect(badge).toHaveAttribute('data-connection-mode', /loopback|lan/);
-    await expect(badge).toHaveAttribute('title', /paired device/);
+    const description = page.getByTestId('header-machine-connection');
+    await expect(description).toHaveAttribute('data-connection-mode', /loopback|lan/);
+    await expect(description).toContainText(/paired device/);
   });
 
   test('gives an action a hover advisory only where it adds something', async ({ page }) => {

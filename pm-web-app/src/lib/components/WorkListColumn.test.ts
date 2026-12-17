@@ -361,9 +361,9 @@ describe('WorkListColumn component', () => {
     expect(window.matchMedia).not.toBe(baselineMatchMedia);
   });
 
-  it('starts from the restored baseline matchMedia and skips scrolling while narrow', async () => {
+  it('starts from the restored baseline matchMedia and keeps the geometry still while narrow although it scrolls when wide', async () => {
     expect(window.matchMedia).toBe(baselineMatchMedia);
-    installMatchMedia(true);
+    const media = installMatchMedia(true);
     vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
 
     render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'relay-hardening' });
@@ -378,7 +378,14 @@ describe('WorkListColumn component', () => {
     column.scrollTop = 0;
     await tick();
 
+    // The same geometry would scroll the open row into the window in a wide layout; while narrow
+    // the scroll effect leaves it untouched.
     expect(column.scrollTop).toBe(0);
+    media.set(false);
+    await tick();
+    await tick();
+    expect(column.scrollTop).toBe(60);
+
     expect(window.matchMedia).not.toBe(baselineMatchMedia);
   });
 
@@ -687,6 +694,28 @@ describe('WorkListColumn component', () => {
     } finally {
       style.remove();
     }
+  });
+
+  it('bounds the list column between 220 px and 320 px and lets its ground reach the page end', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
+    await waitFor(() => expect(screen.getByTestId('work-list-items')).toBeInTheDocument());
+
+    const scroll = screen.getByTestId('work-list-column');
+    expect(scroll).toHaveClass('work-list-column__scroll');
+    const ground = scroll.closest('.work-list-column');
+    expect(ground).not.toBeNull();
+
+    const stylesheet = stylesheetOf(path.resolve(__dirname, './WorkListColumn.svelte'));
+    const column = ruleOf(stylesheet, '.work-list-column');
+    expect(column).toContain('min-inline-size: 220px');
+    expect(column).toContain('max-inline-size: 320px');
+    expect(column).not.toContain('max-block-size');
+    expect(column).toContain('background-color: var(--color-bg-surface)');
+
+    const scroller = ruleOf(stylesheet, '.work-list-column__scroll');
+    expect(scroller).toContain('max-block-size: var(--view-band-block-size)');
+    expect(scroller).toContain('overflow-y: auto');
   });
 
   it('separates every item with a 1px rule in --color-border', async () => {
