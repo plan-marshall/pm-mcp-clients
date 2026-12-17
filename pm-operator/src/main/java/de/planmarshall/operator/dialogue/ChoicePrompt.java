@@ -967,7 +967,8 @@ public final class ChoicePrompt {
      *
      * @return the attributes to restore, or {@code null} when no terminal is attached
      */
-    @Nullable Attributes interruptAsKey() {
+    @Nullable
+    Attributes interruptAsKey() {
         var terminal = terminal();
         if (terminal == null) {
             return null;

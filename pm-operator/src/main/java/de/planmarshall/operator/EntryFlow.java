@@ -460,7 +460,7 @@ public final class EntryFlow {
         var badges = cBadges.stream().map(ConsoleBadge::text).toList();
         var result = context.gate().permits()
                             ? openWebAccess(runtime, status, out, loc, new WebTarget(isSsh, webPort),
-                                                badges, cBadges)
+                            badges, cBadges)
                             : new EntryResult(status, badges, null, null, cBadges);
         printReportsArrivalNotice(runtime, out);
         out.flush();
