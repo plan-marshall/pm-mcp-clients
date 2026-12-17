@@ -35,6 +35,7 @@
   import {
     apiClient,
     type BuildingBlock,
+    type ProcessNode,
     type WorkflowCatalogue,
     type WorkflowStructure,
     type WorkflowUnit,
@@ -43,6 +44,13 @@
   import { runtimeStore, replaceDesignerProject } from '../stores/runtime';
   import { actFailureReason, errorCodeOf, isClientError } from '../api/errors';
   import { diffLines, type DiffRow, type LineDiff } from '../utils/lineDiff';
+  import {
+    getNodeDisplayName,
+    getNodeKindIcon,
+    getNodeStateIcon,
+  } from '../utils/processNode';
+  import { stripControlSequences } from '../utils/outputSafety';
+  import { displayPruneReason } from '../display';
   import {
     editFrontmatter,
     parseUnit,
@@ -320,6 +328,44 @@
       accessibleName: $t('designer.flow.exit', { exit }),
       testid: `rail-exit-${exit}`,
     }));
+  });
+
+  /** The composed process as the shared rail: every node planned. */
+  let composedNodes = $derived.by<FlowRailNode[]>(() => {
+    const composed = result?.composed;
+    if (!composed) return [];
+    return composed.nodes
+      .filter((node) => node.state !== 'not_in_plan')
+      .map((node) => ({
+        id: node.node_id,
+        label: getNodeDisplayName(node, $t),
+        iconId: getNodeKindIcon(node),
+        status: {
+          glyph: getNodeStateIcon('planned'),
+          tone: 'neutral' as const,
+          label: $t('plan.node.state.planned'),
+          bar: 'neutral' as const,
+        },
+        testid: `preview-node-${node.node_id}`,
+      }));
+  });
+
+  /** The nodes the composition left out, at any depth, with their prune reasons. */
+  let composedLeftOut = $derived.by<ProcessNode[]>(() => {
+    const composed = result?.composed;
+    if (!composed) return [];
+    const found: ProcessNode[] = [];
+    const walk = (nodes: ProcessNode[]): void => {
+      for (const node of nodes) {
+        if (node.state === 'not_in_plan') {
+          found.push(node);
+          continue;
+        }
+        walk(node.sub_nodes ?? []);
+      }
+    };
+    walk(composed.nodes);
+    return found;
   });
 
   /** The unit's structure as the outline tree rows, the text equivalent of the flow. */
@@ -1729,28 +1775,36 @@
   />
 
   {#if previewOpen && result?.composed}
+    {@const composed = result.composed}
     <div class="designer__preview" data-testid="composed-preview">
       <div class="designer__preview-head">
         <h2 class="designer__preview-title">
           {$t('designer.preview.title', {
             // The project the process was composed for; at machine scope the runtime composes
             // against an enrolled project, never against "this machine's copy".
-            project: displayNameFor(result.composed.project.project_id),
+            project: composed.project.display_name || displayNameFor(composed.project.project_id),
           })}
         </h2>
         <Button variant="ghost" onclick={() => (previewOpen = false)} data-testid="preview-close">
           {$t('common.action.close')}
         </Button>
       </div>
-      <ol class="designer__preview-nodes">
-        {#each result.composed.nodes as node (node.node_id)}
-          <li class="designer__preview-node" data-testid={`preview-node-${node.node_id}`}>
-            <span class="designer__preview-node-title">{node.title}</span>
-            <span class="designer__preview-node-kind">{$t('plan.node.kind.phase')}</span>
-            <span class="designer__preview-node-state">{$t('plan.node.state.planned')}</span>
-          </li>
-        {/each}
-      </ol>
+      <FlowRail
+        nodes={composedNodes}
+        label={$t('designer.flow.name', { unit: composed.title })}
+      />
+      {#if composedLeftOut.length > 0}
+        <div class="designer__preview-left-out" data-testid="composed-left-out">
+          <h3 class="designer__preview-subtitle">{$t('plan.not_in_plan.group')}</h3>
+          <ul class="designer__preview-left-out-list">
+            {#each composedLeftOut as node (node.node_id)}
+              <li class="designer__preview-left-out-item">
+                {stripControlSequences(node.title)} ({displayPruneReason(node.prune_reason, $t)})
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
     </div>
   {/if}
 </div>
@@ -2305,29 +2359,28 @@
     font-weight: 700;
   }
 
-  .designer__preview-nodes {
+  .designer__preview-left-out {
+    margin-top: var(--space-3);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .designer__preview-subtitle {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    margin: 0 0 var(--space-1) 0;
+  }
+
+  .designer__preview-left-out-list {
     list-style: none;
     margin: 0;
     padding: 0;
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .designer__preview-node {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-1) var(--space-3);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background-color: var(--color-bg-surface);
+    flex-direction: column;
+    gap: var(--space-1);
     font-size: var(--text-xs);
-  }
-
-  .designer__preview-node-kind,
-  .designer__preview-node-state {
-    color: var(--color-text-muted);
+    color: var(--color-text-secondary);
   }
 
   .designer__diff {
