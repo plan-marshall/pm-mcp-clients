@@ -324,7 +324,7 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     const executeRow = page
       .getByTestId('plan-list-column')
       .getByTestId('select-node-execute');
-    const executeToggle = executeRow.locator('.outline-tree__chevron');
+    const executeToggle = executeRow.locator(':scope > .outline-tree__row > .outline-tree__chevron');
     await expect(executeRow).toHaveAttribute('aria-expanded', 'true');
     await executeToggle.click();
     await expect(executeRow).toHaveAttribute('aria-expanded', 'false');
