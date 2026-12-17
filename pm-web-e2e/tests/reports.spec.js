@@ -379,10 +379,10 @@ test.describe('Reports: token tables fit the card at 1024 px (VA-17)', () => {
     await expect(page.locator('.tokens-section')).toBeVisible();
   });
 
-  test('keeps the By phase and By model tables inside the card with no cut cell', async ({
+  test('keeps the By phase, By role and By model tables inside the card with no cut cell', async ({
     page,
   }) => {
-    for (const name of ['By phase', 'By model']) {
+    for (const name of ['By phase', 'By role', 'By model']) {
       const table = page.getByRole('table', { name, exact: true });
       await expect(table).toBeVisible();
       const card = page.locator('[data-card]').filter({ has: table }).first();
@@ -407,7 +407,7 @@ test.describe('Reports: token tables fit the card at 1024 px (VA-17)', () => {
 
   test('keeps the token-table headers inside their columns at 390 px', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const name of ['By phase', 'By model']) {
+    for (const name of ['By role', 'By model']) {
       const table = page.getByRole('table', { name, exact: true });
       await expect(table).toBeVisible();
       const headers = table.locator('th');
