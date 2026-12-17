@@ -40,6 +40,8 @@
   import FormStatus from '../../../lib/components/FormStatus.svelte';
   import ActMenu from '../../../lib/components/ActMenu.svelte';
   import SegmentedControl from '../../../lib/components/SegmentedControl.svelte';
+  import FlowRail from '../../../lib/components/FlowRail.svelte';
+  import OutlineTree from '../../../lib/components/OutlineTree.svelte';
   import Toggle from '../../../lib/components/Toggle.svelte';
   import PlanIntentPanel from '../../../lib/components/PlanIntentPanel.svelte';
   import OutlinePanel from '../../../lib/components/OutlinePanel.svelte';
@@ -130,6 +132,51 @@
 
   /** The tab the fixture shows as selected, one per theme, so each list answers its own keyboard. */
   let activeTabs: Record<string, string> = {};
+
+  /** The fixture nodes of the flow rail, as a view builds them. */
+  $: flowNodes = [
+    {
+      id: 'init',
+      label: $t('plan.node.kind.phase'),
+      iconId: 'phase.init',
+      status: {
+        glyph: 'state.check',
+        tone: 'success' as const,
+        label: $t('plan.node.state.done'),
+        bar: 'success' as const,
+      },
+    },
+    {
+      id: 'execute',
+      label: $t('plan.node.state.running'),
+      iconId: 'phase.execute',
+      status: {
+        glyph: 'act.start',
+        tone: 'running' as const,
+        label: $t('plan.node.state.running'),
+        bar: 'running' as const,
+      },
+      opens: true,
+    },
+  ];
+
+  /** The fixture rows of the outline tree. */
+  $: outlineRows = [
+    {
+      id: 'init',
+      label: $t('plan.node.kind.phase'),
+      iconId: 'phase.init',
+      glyph: 'state.check',
+      secondary: $t('plan.node.state.done'),
+      children: [
+        {
+          id: 'task',
+          label: 'TASK-001',
+          status: { tone: 'success' as const, label: $t('plan.node.state.done') },
+        },
+      ],
+    },
+  ];
 
   const LAYERS = LAYER_TOKENS;
 
@@ -441,6 +488,19 @@
             <p class="dev__note">{$t('dev.card.body')}</p>
           </Card>
         </Card>
+      </div>
+
+      <h3 class="dev__section-title">{$t('dev.section.flow')}</h3>
+      <div class="dev__grid">
+        <FlowRail
+          nodes={flowNodes}
+          label={$t('designer.flow.name', { unit: $t('designer.pane.structure') })}
+        />
+        <OutlineTree
+          rows={outlineRows}
+          label={$t('designer.view.outline')}
+          selectedId="init"
+        />
       </div>
 
       <h3 class="dev__section-title">{$t('dev.section.key_values')}</h3>

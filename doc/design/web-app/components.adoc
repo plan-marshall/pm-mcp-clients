@@ -50,7 +50,7 @@ The proposal (`doc/claude_review/visual-design/proposals.adoc#VD-P-05`) states w
 |link:components-fields.adoc[Fields and Forms]
 
 |Containers
-|`Card`, `KeyValueList`, `Toast`, `AttentionStrip`
+|`Card`, `KeyValueList`, `Toast`, `AttentionStrip`, `FlowRail`, `OutlineTree`
 |<<containers>>
 
 |Data
@@ -356,7 +356,7 @@ Every component draws these itself, so every use has them:
 * *Focus*: the `--focus-ring` on everything that takes the focus, menu entries, a `RowLink`'s row and the options of a `SegmentedControl` included.
 * *Disabled*: always with its reason (`disabledReason`), never only greyed out.
 * *Busy*: `Button` `loading`, never a changed label.
-* *Pressed, chosen, current, selected*: `aria-pressed` for a `Toggle`, `aria-checked` for an option of a `SegmentedControl`, `aria-current="true"` for the selected row of a list, `aria-selected` for a tab.
+* *Pressed, chosen, current, selected*: `aria-pressed` for a `Toggle`, `aria-checked` for an option of a `SegmentedControl`, `aria-current="true"` for the selected row of a list, `aria-selected` for a tab. *Selection (OP-7a)*: the selected row carries the brand-subtle ground and a 3 px `--color-brand` bar at its inline start; the selected node of the `FlowRail` carries the focus ring (`--focus-ring`), never the ground alone.
 * *Targets*: at least `24 × 24 px`, and `44 × 44 px` below `768 px`, for every control — icon buttons, a favourite star and the row menu included. Every look of a `Link` and of an `ExternalLink` is such a control; the one exception is the text look in running text (directly inside a paragraph, a list item, a definition, a table cell, a figure caption or a block quote), which takes the size of its line and is exempt from the target size (the inline-link exception of WCAG 2.5.8).
 
 [#clickable]
@@ -429,6 +429,20 @@ image::../../resources/diagrams/web-component-attention-strip.svg[A strip with a
 A block in `--color-attention-subtle` with a dot, one sentence and one act. It is not a live region: the strip is part of the page a person opened, and the sentence says what waits.
 
 Source and surface: `pm-web-app/src/lib/components/AttentionStrip.svelte`, tests in `AttentionStrip.test.ts`; the props are `message`, `actionLabel` and `onAct`.
+
+[#flow-rail]
+=== FlowRail
+
+The read-only drawing of a flow: one node per state of the designer's structure or per phase of a plan, in text order, joined by a quiet order line with no arrow heads (SVG drawn by Svelte markup, no library, no `{@html}`, every text through `{expression}`). A node shows its title (with the workflow icon and, for a finding inside its lines, a `danger` border, `✗` and the rule, never colour alone), for a call the called unit's icon and name with _Open_, for a side job its icon and name, its outcome words in a third row, and in the plan view its state glyph and word, its duration, the count of its leaf tasks and _Open ›_ when it opens one step down. A plan node carries a 3 px bar at its inline start in its state's token (`--color-success` done, `--color-running` running, `--color-attention` waiting, `--color-danger` failed, dashed `--color-neutral` not taken; never `--color-brand`). Entries and exits stand as pills above and below the rail with the `flow-entry` and `flow-exit` icons. The rail's nodes carry the flat-list rule (`.list-row`), the selected node (`aria-current="true"`) the focus ring, and one step down shows the path and _Back to …_ with Escape going back one step (`Alt`+`←` is bound to nothing). The keyboard moves between the nodes with the arrow keys; `O` opens a node one step down.
+
+Source and surface: `pm-web-app/src/lib/components/FlowRail.svelte`, tests in `FlowRail.test.ts`; the props are `nodes`, `label`, `entries`, `exits`, `note`, `selectedId`, `path`, `back`, `onSelect`, `onOpenCall` and `onOpenNode`.
+
+[#outline-tree]
+=== OutlineTree
+
+The text equivalent of a flow: a tree (`role="tree"`) whose `treeitem` rows carry `aria-level`, `aria-expanded` where a row opens, `aria-selected` and `aria-current="true"` on the selected row, with one Tab stop for the whole tree and roving focus inside. The tree keys move and open or close (`ArrowDown`, `ArrowUp`, `ArrowRight`, `ArrowLeft`, `Home`, `End`); `Enter` chooses a row or follows a link row (a call). The rows carry the flat-list rule (`.list-row`); a row shows a workflow icon, its label, an optional state glyph and word, a duration, a status word through `StatusLabel` (a plan node's leaf tasks stand as `treeitem` rows with it), and a `✗` and rule where a finding marks the row. The component renders text through `{expression}` only.
+
+Source and surface: `pm-web-app/src/lib/components/OutlineTree.svelte`, tests in `OutlineTree.test.ts`; the props are `rows`, `label`, `selectedId`, `onSelect` and `onActivate`.
 
 [#data]
 == Data
