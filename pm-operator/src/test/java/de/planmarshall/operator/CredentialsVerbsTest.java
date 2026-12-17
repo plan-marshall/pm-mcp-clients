@@ -1,0 +1,340 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import org.jline.terminal.impl.DumbTerminal;
+
+import de.planmarshall.api.testsupport.RuntimeFixture;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+@EnableGeneratorController
+@DisplayName("credentials verbs: confirmation, header, remove, kind, verify, migrate")
+class CredentialsVerbsTest {
+
+    @TempDir
+    Path tempDir;
+
+    private RuntimeFixture fixture;
+    private StringWriter out;
+    private StringWriter err;
+    private final List<String> requests = new ArrayList<>();
+    private final List<String> steps = new ArrayList<>();
+
+    @BeforeEach
+    void setUp() throws IOException {
+        fixture = RuntimeFixture.create();
+        PmOperatorTest.writeLiveRecord(fixture);
+        out = new StringWriter();
+        err = new StringWriter();
+        requests.clear();
+        steps.clear();
+    }
+
+    @AfterEach
+    void tearDown() throws Exception {
+        if (fixture != null) {
+            fixture.close();
+        }
+    }
+
+    private OperatorContext context(String typed) {
+        return new OperatorContext(fixture.environment(), tempDir, true,
+                            ClientEnvironment.capture(fixture.environment()),
+                            () -> new DumbTerminal(new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8)),
+                                                new ByteArrayOutputStream()),
+                            null);
+    }
+
+    private int run(String typed, String... args) {
+        return PmOperator.execute(context(typed), new PrintWriter(out, true), new PrintWriter(err, true), args);
+    }
+
+    private void present() throws IOException {
+        var current = new java.util.concurrent.atomic.AtomicReference<>("settings.choose");
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            if ("/api/v1/credentials/github".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, "{\"status\":\"present\",\"provider\":\"GitHub (gh)\",\"kind\":\"fine-grained\","
+                                    + "\"expires_in_days\":9,\"token_path\":\"os\"}");
+            } else if ("/api/v1/credentials/github".equals(request.target()) && "PUT".equals(request.method())) {
+                requests.add("BODY " + request.bodyText());
+                response.json(200, "{\"derived_tokens_dropped\":0}");
+            } else if ("/api/v1/credentials/github".equals(request.target()) && "DELETE".equals(request.method())) {
+                response.send(204, null, "");
+            } else if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, "{\"revision\":1,\"consents\":[{\"kind\":\"verify_providers\","
+                                    + "\"status\":\"remembered\",\"remember\":true}]}");
+            } else if ("/api/v1/onboarding/state".equals(request.target())) {
+                response.json(200, state(current.get()));
+            } else if ("/api/v1/onboarding/step".equals(request.target())) {
+                steps.add(request.bodyText());
+                current.set(nextOf(current.get()));
+                response.json(200, state(current.get()));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+    }
+
+    @ParameterizedTest(name = "answer ''{0}'' stores nothing")
+    @ValueSource(strings = {"n", "q", "?", ""})
+    @DisplayName("the confirmation stores only on y: n, q, ? and an empty answer store nothing")
+    void confirmationStoresOnlyOnYes(String answer) throws Exception {
+        present();
+
+        int code = run("s3cret\n" + answer + "\n", "credentials", "rotate", "github");
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err),
+                            () -> assertFalse(requests.stream().anyMatch(request -> request.startsWith("PUT ")),
+                                                requests.toString()));
+    }
+
+    @Test
+    @DisplayName("the confirmation stores on y")
+    void confirmationStoresOnYes() throws Exception {
+        present();
+
+        int code = run("s3cret\ny\n", "credentials", "rotate", "github");
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err),
+                            () -> assertTrue(requests.contains("PUT /api/v1/credentials/github"), requests.toString()));
+    }
+
+    @Test
+    @DisplayName("the end of input at the confirmation stores nothing and leaves with the missing-input exit")
+    void confirmationAtEndOfInputStoresNothing() throws Exception {
+        present();
+
+        int code = run("s3cret\n", "credentials", "rotate", "github");
+
+        assertAll(
+                            () -> assertEquals(ConfigAspectRun.EXIT_MISSING_INPUT, code, out.toString() + err),
+                            () -> assertFalse(requests.stream().anyMatch(request -> request.startsWith("PUT ")),
+                                                requests.toString()));
+    }
+
+    @Test
+    @DisplayName("remove says the token was removed, never stored")
+    void removeSaysRemoved() throws Exception {
+        present();
+
+        int code = run("", "credentials", "remove", "github");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("removed"), text),
+                            () -> assertFalse(text.contains("stored"), text));
+    }
+
+    @Test
+    @DisplayName("the credentials header is framed and puts each label and its value on one line")
+    void credentialsHeaderIsFramed() throws Exception {
+        present();
+
+        int code = run("s3cret\ny\n", "credentials", "rotate", "github");
+
+        var lines = out.toString().lines().toList();
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err),
+                            () -> assertTrue(lines.stream().anyMatch(
+                                                line -> line.startsWith("Credentials \u00b7 A new token for github")), lines.toString()),
+                            () -> assertTrue(lines.stream().anyMatch(
+                                                line -> line.contains("entry") && line.contains("github, used by GitHub (gh)")), lines.toString()),
+                            () -> assertTrue(lines.stream().anyMatch(
+                                                line -> line.contains("now") && line.contains("fine-grained")), lines.toString()),
+                            () -> assertFalse(lines.stream().anyMatch(line -> "now".equals(line.strip())), lines.toString()));
+    }
+
+    @Test
+    @DisplayName("regression guard (passes at the plan's starting head): the credentials path shows no length echo")
+    void noLengthEchoOnTheCredentialsPath() throws Exception {
+        present();
+
+        int code = run("s3cret\ny\n", "credentials", "rotate", "github");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertFalse(text.contains("s3cret"), text),
+                            () -> assertFalse(text.contains("******"), text));
+    }
+
+    @Test
+    @DisplayName("credentials set asks the token's kind when --kind is not given")
+    void setAsksTheKind() throws Exception {
+        present();
+
+        int code = run("1\ns3cret\n", "credentials", "set", "github", "--yes");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.toLowerCase().contains("kind"), text),
+                            () -> assertTrue(text.contains("fine-grained"), text),
+                            () -> assertTrue(requests.stream().anyMatch(request -> request.startsWith("BODY ")
+                                                && request.contains("\"kind\":\"fine-grained\"")), requests.toString()));
+    }
+
+    @Test
+    @DisplayName("credentials verify runs the provider check for the entry's key")
+    void verifyRunsTheProviderCheck() throws Exception {
+        verificationFixture();
+
+        int code = run("", "credentials", "verify", "github");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("github verified"), text));
+    }
+
+    @Test
+    @DisplayName("credentials migrate file runs the credential store aspect with the target store")
+    void migrateRunsTheStoreAsp() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/onboarding/state".equals(request.target())) {
+                response.json(200, settingsChoose());
+            } else if ("/api/v1/onboarding/step".equals(request.target())) {
+                steps.add(request.bodyText());
+                if (request.bodyText().contains("reconfigure:credentials")) {
+                    response.json(200, "{\"state\":{\"state_id\":\"store.reconfigure\",\"kind\":\"operator_wait\"},"
+                                        + "\"facts\":{\"current\":\"os\"},"
+                                        + "\"links\":[{\"id\":\"set\",\"preselected\":true}]}");
+                } else {
+                    response.json(200, settingsChoose());
+                }
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = run("", "credentials", "migrate", "file");
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err),
+                            () -> assertTrue(steps.stream().anyMatch(step -> step.contains("\"current\":\"file\"")),
+                                                steps.toString()));
+    }
+
+    private void verificationFixture() throws IOException {
+        var current = new java.util.concurrent.atomic.AtomicReference<>("settings.choose");
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            if ("/api/v1/credentials/github".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, "{\"status\":\"present\",\"provider\":\"GitHub (gh)\",\"kind\":\"fine-grained\","
+                                    + "\"token_path\":\"os\"}");
+            } else if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, "{\"revision\":1,\"consents\":[{\"kind\":\"verify_providers\","
+                                    + "\"status\":\"remembered\",\"remember\":true}]}");
+            } else if ("/api/v1/onboarding/state".equals(request.target())) {
+                response.json(200, state(current.get()));
+            } else if ("/api/v1/onboarding/step".equals(request.target())) {
+                steps.add(request.bodyText());
+                current.set(nextOf(current.get()));
+                response.json(200, state(current.get()));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+    }
+
+    private static String nextOf(String state) {
+        return switch (state) {
+            case "settings.choose" -> "store.reconfigure";
+            case "store.reconfigure" -> "settings.store-credential";
+            case "settings.store-credential" -> "settings.verify-providers";
+            case "settings.verify-providers" -> "providers.verified";
+            default -> "settings.choose";
+        };
+    }
+
+    private static String state(String stateId) {
+        return switch (stateId) {
+            case "store.reconfigure" -> "{\"state\":{\"state_id\":\"store.reconfigure\",\"kind\":\"operator_wait\"},"
+                                + "\"facts\":{\"current\":\"os\"},"
+                                + "\"links\":[{\"id\":\"set\",\"preselected\":true}]}";
+            case "settings.store-credential" -> "{\"state\":{\"state_id\":\"settings.store-credential\","
+                                + "\"kind\":\"operator_wait\"},"
+                                + "\"facts\":{\"current\":\"os\"},"
+                                + "\"links\":[{\"id\":\"stored\",\"preselected\":true}]}";
+            case "settings.verify-providers" -> "{\"state\":{\"state_id\":\"settings.verify-providers\","
+                                + "\"kind\":\"operator_wait\"},"
+                                + "\"facts\":{\"kind\":\"verify_providers\",\"current\":\"os\"},"
+                                + "\"links\":[{\"id\":\"yes\",\"preselected\":true}]}";
+            case "providers.verified" -> "{\"state\":{\"state_id\":\"providers.verified\","
+                                + "\"kind\":\"operator_wait\"},"
+                                + "\"facts\":{\"current\":\"os\",\"plans\":\"fix-relay\"},"
+                                + "\"links\":[{\"id\":\"done\",\"preselected\":true}]}";
+            default -> settingsChoose();
+        };
+    }
+
+    private static String settingsChoose() {
+        return "{\"state\":{\"state_id\":\"settings.choose\",\"kind\":\"operator_wait\"},"
+                            + "\"facts\":{\"summary\":\"Machine settings\"},"
+                            + "\"links\":[{\"id\":\"reconfigure:credentials\",\"rel\":\"alt\","
+                            + "\"preselected\":true}]}";
+    }
+
+    @Test
+    @DisplayName("an expired token is marked with the warning glyph")
+    void expiredTokenIsMarkedWithWarning() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, "{\"revision\":4,\"aspects\":[],\"language_interface\":\"en\","
+                                    + "\"language_model\":\"en\",\"documents_mode\":\"ask\","
+                                    + "\"cleanup_durations\":{\"plans_after_days\":30,\"epics_after_days\":30,"
+                                    + "\"logs_after_days\":30,\"reports_after_days\":30,\"unenrolled_after_days\":30,"
+                                    + "\"remind_after_days\":3},"
+                                    + "\"plan_defaults\":{\"landing\":\"landing.pull-request\","
+                                    + "\"method\":\"method.test-first\",\"asking\":\"ask.key-points\"},"
+                                    + "\"consents\":[],"
+                                    + "\"credentials\":[{\"key\":\"github\",\"provider\":\"GitHub\","
+                                    + "\"kind\":\"fine-grained\",\"expired\":true}]}");
+            } else if ("/api/v1/config".equals(request.target())) {
+                response.json(200, "[]");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = run("q\n", "config");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("\u26a0 expired: holds 0 plans"), text));
+    }
+}
