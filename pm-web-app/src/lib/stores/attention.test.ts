@@ -136,6 +136,7 @@ describe('the attention store', () => {
       landing_failed: 'check',
       integrity_hold: 'unblock',
       held: 'unblock',
+      other: 'open',
     };
     const expected = new Map<AttentionKind, string>(
       ATTENTION_KINDS.map((kind) => [kind, `overview.needs.act.${shared[kind] ?? kind}`]),
