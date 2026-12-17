@@ -118,9 +118,11 @@ describe('the app shell', () => {
 
     await screen.findByTestId('header-machine');
     const badge = screen.getByTestId('header-machine');
-    expect(badge).toHaveAttribute('data-connection-mode', 'loopback');
+    expect(badge.querySelector('.chip')).not.toBeNull();
+    const description = screen.getByTestId('header-machine-connection');
+    expect(description).toHaveAttribute('data-connection-mode', 'loopback');
     await waitFor(() =>
-      expect(badge).toHaveAttribute('title', expect.stringContaining('2 paired devices')),
+      expect(description).toHaveTextContent('2 paired devices'),
     );
     expect(screen.queryByTestId('connection-status-banner')).not.toBeInTheDocument();
   });
@@ -255,9 +257,10 @@ describe('the app shell', () => {
     render(Layout);
 
     const badge = await screen.findByTestId('header-machine');
-    await waitFor(() => expect(badge).toHaveAttribute('data-connection-mode', 'lan'));
-    expect(badge).toHaveAttribute(
-      'title',
+    expect(badge.querySelector('.chip')).not.toBeNull();
+    const description = screen.getByTestId('header-machine-connection');
+    await waitFor(() => expect(description).toHaveAttribute('data-connection-mode', 'lan'));
+    expect(description).toHaveTextContent(
       'This browser reaches the machine over HTTPS on the network.',
     );
   });

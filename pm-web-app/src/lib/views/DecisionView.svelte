@@ -222,8 +222,30 @@
   /** The decision the object column shows, or `null` while the list stands alone. */
   const activeDecision = $derived(decisions.find((dec) => dec.id === activeId) ?? null);
 
+  // The trail names the open decision by its title.
+  $effect(() => {
+    const title = activeDecision ? displayTitle(activeDecision) : null;
+    if ($runtimeStore.currentDecisionTitle !== title) {
+      runtimeStore.update((s) => ({ ...s, currentDecisionTitle: title }));
+    }
+  });
+
   /** The decisions the list has served, so one that never arrived is not mistaken for one that left. */
   const seenIds = new Set<string>();
+
+  /**
+   * An id the address names that the list never held: the object column shows the not-found block
+   * instead of silently falling back to the list.
+   */
+  const decisionNotFound = $derived(
+    !inPlace &&
+      activeId !== null &&
+      !isLoading &&
+      loadError === null &&
+      hasShownDecisions &&
+      activeDecision === null &&
+      !seenIds.has(activeId),
+  );
 
   /** The chain the column engine draws: the list, and the decision beside it once one is open. */
   const levels = $derived.by<Level[]>(() => {
@@ -235,7 +257,15 @@
       state: '',
     };
     if (activeDecision === null) {
-      return [list];
+      if (!decisionNotFound || activeId === null) return [list];
+      const missingLevel: Level = {
+        key: `decision:${activeId}`,
+        kind: 'decision',
+        title: activeId,
+        href: `/decisions/${encodeURIComponent(activeId)}`,
+        state: '',
+      };
+      return [list, missingLevel];
     }
     const decisionLevel: Level = {
       key: `decision:${activeDecision.id}`,
@@ -2315,6 +2345,17 @@
   </footer>
 {/snippet}
 
+{#snippet decisionNotFoundColumn()}
+  <div class="decisions-in-place" data-testid="decision-not-found">
+    <ErrorState
+      code="decision_not_found"
+      actionLabel={$t('common.action.back')}
+      onAct={closeDetail}
+      titleLevel={2}
+    />
+  </div>
+{/snippet}
+
 {#snippet chatSide()}
   <div class="decision-chat" data-testid="decision-chat">
     {#if chatStore && chatSubject}
@@ -2352,7 +2393,11 @@
       {levels}
       label={$t('decisions.list.title')}
       column={listColumn}
-      object={activeDecision === null ? undefined : objectColumn}
+      object={activeDecision === null
+        ? decisionNotFound
+          ? decisionNotFoundColumn
+          : undefined
+        : objectColumn}
       {pinned}
       side={chatDocked ? chatSide : undefined}
       sideOpen={chatDocked}

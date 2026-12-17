@@ -19,6 +19,7 @@ const SELECTED: TitleState = {
   selectedEpicId: 'relay-hardening',
   startProjectId: 'pm-mcp-clients',
   selectedOnboardingId: 'pm-mcp-clients',
+  onboardingProjectName: 'pm-mcp-clients',
 };
 
 /** The same store while an epic's start is open. */

@@ -35,6 +35,7 @@
   import DecompositionReviewView from './DecompositionReviewView.svelte';
   import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
   import ErrorState from '../components/ErrorState.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
   import Spinner from '../components/Spinner.svelte';
   import Button from '../components/Button.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
@@ -1090,8 +1091,15 @@
     </div>
 
     {#if step === 'no-project'}
-      <div class="start-view__error" data-testid="start-no-project">
-        <ErrorState code="no_project_to_start" titleLevel={2} announce={false} />
+      <div class="start-view__empty" data-testid="start-no-project">
+        <EmptyState
+          title={$t('common.error.no_project_to_start.title')}
+          message={$t('common.error.no_project_to_start.fix')}
+          actionLabel={$t('start.gate.choose_project')}
+          onAct={() => navigateTo('projects')}
+          titleLevel={2}
+          testid="start-no-project-empty"
+        />
       </div>
     {:else if step === 'checking'}
       <div class="start-view__loading" data-testid="start-loading">
@@ -1571,15 +1579,7 @@
     </div>
 
     <div slot="primary">
-      {#if step === 'no-project'}
-        <Button
-          variant="primary"
-          data-testid="start-choose-project"
-          on:click={() => navigateTo('projects')}
-        >
-          {$t('start.gate.choose_project')}
-        </Button>
-      {:else if step === 'error'}
+      {#if step === 'error'}
         <Button
           variant="primary"
           data-testid="start-gate-retry"

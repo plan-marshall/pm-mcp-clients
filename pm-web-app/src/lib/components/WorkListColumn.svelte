@@ -289,78 +289,82 @@
   }
 </script>
 
-<aside
-  class="work-list-column"
-  data-testid="work-list-column"
-  aria-label={$t('overview.running.title')}
-  bind:this={columnElement}
->
-  <header class="work-list-column__head">
-    {#if !$narrowLayout && upParent && upParent.kind && upParent.address}
-      <div class="work-list-column__up">
-        <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
+<aside class="work-list-column" aria-label={$t('overview.running.title')}>
+  <div class="work-list-column__scroll" data-testid="work-list-column" bind:this={columnElement}>
+    <header class="work-list-column__head">
+      {#if !$narrowLayout && upParent && upParent.kind && upParent.address}
+        <div class="work-list-column__up">
+          <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
+        </div>
+      {/if}
+      <h2 class="work-list-column__title">{$t('overview.running.title')}</h2>
+    </header>
+    {#if isLoading}
+      <div class="work-list-column__loading" data-testid="work-list-loading">
+        <Skeleton shape="card" rows={3} label={$t('overview.running.title')} />
       </div>
+    {:else if error && !detail}
+      <div class="work-list-column__error" data-testid="work-list-error">
+        <ErrorState
+          code={error}
+          titleLevel={3}
+          actionLabel={$t('common.action.retry')}
+          onAct={() => void loadDetail()}
+        />
+      </div>
+    {:else}
+      <ul class="work-list-column__list" data-testid="work-list-items">
+        {#each items as item (item.id)}
+          <li class="work-list-column__item" data-testid="work-item-{item.id}">
+            <div
+              class="work-list-column__row"
+              role="presentation"
+              onclick={(e) => onRowClick(e, item)}
+            >
+              <RowLink href={item.href} title={item.title} current={item.isCurrent}>
+                {#snippet kind()}<KindMark kind={item.kind} wordHidden />{/snippet}
+                {#snippet tags()}
+                  <StatusLabel tone={item.statusTone} label={item.statusLabel} />
+                  {#if item.kind === 'plan' && item.tasksTotal && item.tasksTotal > 0}
+                    <span class="badge badge--meta work-list-progress" data-testid="plan-progress">
+                      {item.tasksDone ?? 0}/{item.tasksTotal}
+                    </span>
+                  {/if}
+                {/snippet}
+              </RowLink>
+            </div>
+          </li>
+        {/each}
+      </ul>
     {/if}
-    <h2 class="work-list-column__title">{$t('overview.running.title')}</h2>
-  </header>
-  {#if isLoading}
-    <div class="work-list-column__loading" data-testid="work-list-loading">
-      <Skeleton shape="card" rows={3} label={$t('overview.running.title')} />
-    </div>
-  {:else if error && !detail}
-    <div class="work-list-column__error" data-testid="work-list-error">
-      <ErrorState
-        code={error}
-        titleLevel={3}
-        actionLabel={$t('common.action.retry')}
-        onAct={() => void loadDetail()}
-      />
-    </div>
-  {:else}
-    <ul class="work-list-column__list" data-testid="work-list-items">
-      {#each items as item (item.id)}
-        <li class="work-list-column__item" data-testid="work-item-{item.id}">
-          <div
-            class="work-list-column__row"
-            role="presentation"
-            onclick={(e) => onRowClick(e, item)}
-          >
-            <RowLink href={item.href} title={item.title} current={item.isCurrent}>
-              {#snippet kind()}<KindMark kind={item.kind} wordHidden />{/snippet}
-              {#snippet tags()}
-                <StatusLabel tone={item.statusTone} label={item.statusLabel} />
-                {#if item.kind === 'plan' && item.tasksTotal && item.tasksTotal > 0}
-                  <span class="badge badge--meta work-list-progress" data-testid="plan-progress">
-                    {item.tasksDone ?? 0}/{item.tasksTotal}
-                  </span>
-                {/if}
-              {/snippet}
-            </RowLink>
-          </div>
-        </li>
-      {/each}
-    </ul>
-  {/if}
+  </div>
 </aside>
 
 <style>
   .work-list-column {
     display: flex;
     flex-direction: column;
-    flex: 0 0 280px;
+    flex: 0 0 auto;
     inline-size: 280px;
-    min-inline-size: 0;
-    /* The object pages are one band below the top bar; the column shares that bound, so a list
-       longer than it scrolls inside the column instead of growing the page. The number lives in
-       one token, so a change of the bar moves four rules at once. `relative` makes the rows'
-       offsets relative to this scroll box. */
-    position: relative;
+    min-inline-size: 220px;
+    max-inline-size: 320px;
+    align-self: stretch;
+    /* The column's ground reaches the page's end: the aside stretches with the row, while its
+       inner scroll box stays bounded to the band the object page fills below the top bar. */
+    background-color: var(--color-bg-surface);
+    border-inline-end: 1px solid var(--color-border);
+  }
+
+  .work-list-column__scroll {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
     max-block-size: var(--view-band-block-size);
     overflow-y: auto;
     overflow-x: hidden;
+    /* `relative` makes the rows' offsets relative to this scroll box. */
+    position: relative;
     padding: var(--space-4) var(--space-3);
-    border-inline-end: 1px solid var(--color-border);
-    background-color: var(--color-bg-surface);
   }
 
   .work-list-column__head {

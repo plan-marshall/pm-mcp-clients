@@ -1,6 +1,10 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
-import Breadcrumb from './Breadcrumb.svelte';
+import Breadcrumb, { type Crumb } from './Breadcrumb.svelte';
+import { buildChain, type ChainFacts } from '../navigation/chain';
+import { currentLocale, messagesStore } from '../i18n';
+import { loadMessages } from '../../test/catalogue-fixture';
+import type { EpicResource } from '../api/client';
 
 /**
  * `Breadcrumb` (VD-P-05, VD-S-03): the trail in `--color-text-secondary`, the last segment in
@@ -188,5 +192,207 @@ describe('Breadcrumb', () => {
     await fireEvent.click(link);
 
     expect(onclickSpy).toHaveBeenCalled();
+  });
+});
+
+/** @param locale the language the catalogue is loaded in */
+function useCatalogue(locale: 'de' | 'en'): void {
+  currentLocale.set(locale);
+  messagesStore.set(loadMessages(locale));
+}
+
+/**
+ * @param node the segment element
+ * @returns its visible label with the kind mark's word removed
+ */
+function labelOf(node: Element): string {
+  const copy = node.cloneNode(true) as HTMLElement;
+  for (const mark of Array.from(copy.querySelectorAll('.kind-mark'))) {
+    mark.remove();
+  }
+  return copy.textContent?.trim() ?? '';
+}
+
+/**
+ * @param crumbs the trail
+ * @returns the rendered labels from the first to the last segment
+ */
+function renderTrail(crumbs: Crumb[]): string[] {
+  render(Breadcrumb, { props: { crumbs, label: 'Where you are' } });
+  return Array.from(document.querySelectorAll('.breadcrumb__item')).map(labelOf);
+}
+
+/**
+ * @param facts the chain facts
+ * @param route the route
+ * @returns the trail labels and kinds
+ */
+function trailFor(
+  route: Parameters<typeof buildChain>[0],
+  facts: ChainFacts,
+): { labels: string[]; kinds: Array<string | undefined> } {
+  const chain = buildChain(route, facts);
+  const crumbs: Crumb[] = chain.map((segment, index) => ({
+    label: segment.title,
+    kind: segment.kind,
+    id: segment.id,
+    href: index < chain.length - 1 ? `/crumb-${index}` : undefined,
+  }));
+  return { labels: renderTrail(crumbs), kinds: chain.map((segment) => segment.kind) };
+}
+
+const epic: EpicResource = {
+  epic_id: 'relay-hardening',
+  project_id: 'pm-mcp-clients',
+  display_name: 'pm-mcp-clients',
+  state: 'running',
+  auto_start: false,
+  overlap_max_files: 5,
+  scope: 3,
+  workstreams: [],
+  sources: [],
+  landings: 1,
+  findings: { new: 0, open: 0, kept: 0 },
+  watches: { new: 0, open: 0, kept: 0 },
+  tokens: {
+    total: {
+      total: 200,
+      input: 150,
+      output: 50,
+      measured: true,
+      floor: false,
+      measured_tasks: 2,
+      not_measured_tasks: 0,
+    },
+    own: {
+      total: 50,
+      input: 40,
+      output: 10,
+      measured: true,
+      floor: false,
+      measured_tasks: 1,
+      not_measured_tasks: 0,
+    },
+    plans: [],
+    not_measured: false,
+    not_measured_count: 0,
+  },
+  events: [],
+};
+
+describe('Breadcrumb names every object route', () => {
+  beforeEach(() => {
+    useCatalogue('en');
+    stubMediaQuery(false);
+    document.body.innerHTML = '';
+  });
+
+  it('names the project on the project route: lens › project', () => {
+    const { labels, kinds } = trailFor('project', {
+      projectId: 'pm-mcp-clients',
+      projectDisplayName: 'Relay Transport',
+    });
+
+    expect(labels).toEqual(['Projects', 'Relay Transport']);
+    expect(kinds).toEqual(['project', 'project']);
+  });
+
+  it('names the decision on the decision route: lens › decision', () => {
+    const { labels, kinds } = trailFor('decision', {
+      decisionId: 'Q-42',
+      decisionTitle: 'Pick the relay transport',
+    } as ChainFacts);
+
+    expect(labels).toEqual(['Decisions', 'Pick the relay transport']);
+    expect(kinds).toEqual(['decision', 'decision']);
+  });
+
+  it('names the report on the report route: lens › report', () => {
+    const { labels, kinds } = trailFor('report', {
+      reportId: 'rep-0142',
+      reportTitle: 'Fix Relay Transport report',
+    } as ChainFacts);
+
+    expect(labels).toEqual(['Reports', 'Fix Relay Transport report']);
+    expect(kinds).toEqual(['report', 'report']);
+  });
+
+  it('names the epic on the epic route and gives its decomposition the same trail', () => {
+    const facts: ChainFacts = {
+      epic,
+      epicId: 'relay-hardening',
+      epicTitle: 'Relay Hardening',
+      projectId: 'pm-mcp-clients',
+      projectDisplayName: 'Relay Transport',
+    };
+
+    const epicTrail = trailFor('epic', facts);
+    expect(epicTrail.labels).toEqual(['Running work', 'Relay Transport', 'Relay Hardening']);
+    expect(epicTrail.kinds).toEqual(['plan', 'project', 'epic']);
+
+    document.body.innerHTML = '';
+    const decompositionTrail = trailFor('decomposition', facts);
+    expect(decompositionTrail.labels).toEqual(epicTrail.labels);
+    expect(decompositionTrail.kinds).toEqual(epicTrail.kinds);
+  });
+
+  it('names the project on an onboarding run, never "Set up" with an id', () => {
+    const { labels, kinds } = trailFor('project-onboarding', {
+      projectDisplayName: 'Ent-Cui Setup',
+    });
+
+    expect(labels).toEqual(['Projects', 'Ent-Cui Setup']);
+    expect(kinds).toEqual(['project', 'project']);
+    expect(labels.join(' ')).not.toContain('Set up');
+  });
+
+  it('names the plan on the plan route: lens › project › epic › plan', () => {
+    const { labels, kinds } = trailFor('plan', {
+      planId: 'fix-relay',
+      epicId: 'relay-hardening',
+      epicTitle: 'Relay Hardening',
+      projectId: 'pm-mcp-clients',
+      projectDisplayName: 'Relay Transport',
+      plan: {
+        plan_id: 'fix-relay',
+        title: 'Fix Relay Transport',
+        project: { project_id: 'pm-mcp-clients', display_name: 'Relay Transport' },
+        epic: { epic_id: 'relay-hardening', title: 'Relay Hardening' },
+      } as unknown as NonNullable<ChainFacts['plan']>,
+    });
+
+    expect(labels).toEqual([
+      'Running work',
+      'Relay Transport',
+      'Relay Hardening',
+      'Fix Relay Transport',
+    ]);
+    expect(kinds).toEqual(['plan', 'project', 'epic', 'plan']);
+  });
+
+  it('names the task on the task route: lens › project › epic › plan › task', () => {
+    const { labels, kinds } = trailFor('task', {
+      planId: 'fix-relay',
+      taskId: 'TASK-3',
+      taskTitle: 'Verify the socket connection',
+      epicId: 'relay-hardening',
+      projectId: 'pm-mcp-clients',
+      plan: {
+        plan_id: 'fix-relay',
+        title: 'Fix Relay Transport',
+        project: { project_id: 'pm-mcp-clients', display_name: 'Relay Transport' },
+        epic: { epic_id: 'relay-hardening', title: 'Relay Hardening' },
+      } as unknown as NonNullable<ChainFacts['plan']>,
+    });
+
+    expect(labels).toEqual([
+      'Running work',
+      'Relay Transport',
+      'Relay Hardening',
+      'Fix Relay Transport',
+      'Verify the socket connection',
+    ]);
+    expect(kinds).toEqual(['plan', 'project', 'epic', 'plan', 'task']);
+    expect(screen.getByRole('navigation')).toHaveTextContent('Verify the socket connection');
   });
 });

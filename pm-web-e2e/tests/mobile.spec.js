@@ -25,7 +25,7 @@ async function pair(page, path = '/pair#code=KXQB-MRTN') {
   await page.goto('/');
   await page.evaluate(() => localStorage.clear());
   await page.goto(path);
-  await expect(page.locator('.app-header__machine')).toContainText('Machine:');
+  await expect(page.locator('.app-header__machine .chip')).toBeVisible();
 }
 
 async function expectNoHorizontalOverflow(page) {

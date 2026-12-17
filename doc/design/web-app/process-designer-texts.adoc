@@ -186,6 +186,10 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |Nothing matches "{query}".
 |Nichts passt zu „{query}“.
 
+|`designer.blocks.none`
+|No building blocks are installed.
+|Es sind keine Bausteine installiert.
+
 |`designer.blocks.compiled_only`
 |compiled only: called, never replaced
 |nur eingebaut: aufgerufen, nie ersetzt

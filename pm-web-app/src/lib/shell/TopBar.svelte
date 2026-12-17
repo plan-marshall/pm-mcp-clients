@@ -8,6 +8,7 @@
   import { isLoopbackSession } from '../utils/loopback';
   import Breadcrumb, { type Crumb } from '../components/Breadcrumb.svelte';
   import Button from '../components/Button.svelte';
+  import Chip from '../components/Chip.svelte';
 
   /**
    * The top bar of the shell (UX-P-02): where the person stands, the way into the search, and the
@@ -50,13 +51,26 @@
       $runtimeStore.currentRoute,
       {
         plan: $runtimeStore.currentProcessTree,
-        epic: $runtimeStore.currentEpicResource,
+        epic:
+          $runtimeStore.currentEpicResource?.epic_id === $runtimeStore.selectedEpicId
+            ? $runtimeStore.currentEpicResource
+            : null,
         epicTitle,
         planId: $runtimeStore.selectedPlanId,
         epicId: $runtimeStore.selectedEpicId,
         taskId: $runtimeStore.selectedTaskId,
         projectId: $runtimeStore.selectedProjectId || $runtimeStore.lensProject,
-        titleState: $runtimeStore,
+        projectDisplayName:
+          $runtimeStore.currentRoute === 'project' ? $runtimeStore.currentProjectTitle : undefined,
+        decisionId: $runtimeStore.selectedDecisionId,
+        decisionTitle: $runtimeStore.currentDecisionTitle,
+        reportId: $runtimeStore.selectedReportId,
+        reportTitle: $runtimeStore.currentReportTitle,
+        onboardingProjectName: $runtimeStore.currentOnboardingProjectName,
+        titleState: {
+          ...$runtimeStore,
+          onboardingProjectName: $runtimeStore.currentOnboardingProjectName,
+        },
       },
       $t,
     ),
@@ -132,13 +146,20 @@
   <header class="app-header" data-testid="top-bar">
     {#if frameOnly}
       <div class="app-header__actions">
+        <span class="app-header__machine" data-testid="header-machine">
+          <Chip
+            value={$runtimeStore.machineName}
+            prefix={$t('web.frame.machine.label')}
+            describedBy="machine-connection"
+          />
+        </span>
         <span
-          class="app-header__machine mono"
-          title={connectionTitle}
+          id="machine-connection"
+          class="sr-only"
           data-connection-mode={connectionMode}
-          data-testid="header-machine"
+          data-testid="header-machine-connection"
         >
-          {$t('web.frame.machine', { name: $runtimeStore.machineName })}
+          {connectionTitle}
         </span>
       </div>
     {:else}
@@ -159,13 +180,20 @@
         </Button>
 
         {#if $runtimeStore.isPaired}
+          <span class="app-header__machine" data-testid="header-machine">
+            <Chip
+              value={$runtimeStore.machineName}
+              prefix={$t('web.frame.machine.label')}
+              describedBy="machine-connection"
+            />
+          </span>
           <span
-            class="app-header__machine mono"
-            title={connectionTitle}
+            id="machine-connection"
+            class="sr-only"
             data-connection-mode={connectionMode}
-            data-testid="header-machine"
+            data-testid="header-machine-connection"
           >
-            {$t('web.frame.machine', { name: $runtimeStore.machineName })}
+            {connectionTitle}
           </span>
         {/if}
       </div>
@@ -176,7 +204,7 @@
 <style>
   .app-header {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: var(--space-3);
     justify-content: space-between;
     align-items: center;
@@ -187,28 +215,81 @@
 
   .app-header__path {
     min-inline-size: 0;
-    flex: 1 1 auto;
+    flex: 1 1 0;
   }
 
   .app-header__actions {
     display: flex;
+    flex: 0 1 auto;
+    max-inline-size: 60%;
     flex-wrap: wrap;
+    min-inline-size: 0;
     align-items: center;
+    justify-content: flex-end;
+    margin-inline-start: auto;
     gap: var(--space-2);
   }
 
   .app-header__machine {
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-    padding: 2px 8px;
-    background-color: var(--color-bg-subtle);
-    border-radius: var(--radius-sm);
-    border-inline-start: 3px solid var(--color-border);
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    min-inline-size: 0;
+    overflow: hidden;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   @media (max-width: 767px) {
     .app-header {
+      flex-wrap: nowrap;
       padding-inline: var(--space-3);
+    }
+
+    .app-header__path {
+      min-inline-size: 0;
+      overflow: hidden;
+    }
+
+    .app-header__path :global(.breadcrumb__list) {
+      flex-wrap: nowrap;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .app-header__path :global(.breadcrumb__item) {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      overflow-wrap: normal;
+      text-overflow: ellipsis;
+    }
+
+    .app-header__path :global(.breadcrumb__link) {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .app-header__path :global(.breadcrumb__current) {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .app-header__actions {
+      flex-wrap: nowrap;
     }
   }
 </style>

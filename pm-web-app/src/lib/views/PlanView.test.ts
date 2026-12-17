@@ -993,7 +993,7 @@ describe('PlanView component', () => {
     expect(screen.queryByTestId('plan-error')).not.toBeInTheDocument();
   });
 
-  it('shows the error pattern of the scope code instead of a raw code', async () => {
+  it('shows the error pattern of the scope code and leads back to the plans list instead of offering a retry', async () => {
     const process = vi
       .spyOn(apiClient, 'getPlanProcess')
       .mockRejectedValue(new Error('scope_not_found'));
@@ -1006,8 +1006,16 @@ describe('PlanView component', () => {
     expect(error.querySelector('details')?.querySelector('code')).toHaveTextContent(
       'scope_not_found',
     );
-    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(process).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Back to the plans list' }));
+    await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('overview'));
+    expect(process).toHaveBeenCalledTimes(1);
+  });
+
+  it('pins the German action of the missing plan', async () => {
+    const { loadMessages } = await import('../../test/catalogue-fixture');
+    const de = loadMessages('de');
+    expect(de['plan.view.back_to_list']).toBe('Zurück zur Planliste');
   });
 
   it('keeps a nested not_in_plan node out of the tree and the narrative', async () => {
