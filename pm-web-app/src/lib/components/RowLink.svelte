@@ -92,6 +92,11 @@
     cursor: pointer;
   }
 
+  /* A table cell already carries the table's own rule; a RowLink inside one draws no second rule. */
+  :global(.data-table) .row-link {
+    border-block-end: 0;
+  }
+
   /* A hover never replaces the selected row's ground: the selection stays visible under the pointer. */
   .row-link--opens:not(.row-link--current):hover {
     background-color: var(--color-bg-subtle);

@@ -178,9 +178,9 @@
     </div>
   {:else}
     {#if directories.length > 0}
-      <ul class="file-picker__dirs">
+      <ul class="file-picker__dirs list-rows">
         {#each directories as entry (entry.path)}
-          <li>
+          <li class="file-picker__dir list-row">
             <Button
               variant="secondary"
               size="sm"
@@ -246,8 +246,13 @@
     margin: 0;
     padding: 0;
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .file-picker__dir {
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .file-picker__hint,

@@ -226,4 +226,8 @@ describe('RowLink', () => {
       'border-block-end: 1px solid var(--color-border)',
     );
   });
+
+  it('draws no second rule inside a DataTable cell (D7)', () => {
+    expect(ruleOf(STYLE, ':global(.data-table) .row-link')).toContain('border-block-end: 0');
+  });
 });

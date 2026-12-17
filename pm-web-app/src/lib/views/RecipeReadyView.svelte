@@ -86,9 +86,9 @@
     </div>
   {:else}
     {#if sources.length > 0}
-      <ul class="recipe-ready__sources" data-testid="ready-sources">
+      <ul class="recipe-ready__sources list-rows" data-testid="ready-sources">
         {#each sources as source (source.source_id)}
-          <li>
+          <li class="recipe-ready__source list-row">
             <span class="recipe-ready__source-kind">{$t(`start.source.${source.kind}`)}</span>
             <span>{source.title ?? source.reference}</span>
           </li>
@@ -179,7 +179,16 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1, 0.25rem);
+    gap: 0;
+  }
+
+  .recipe-ready__source {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2, 0.5rem);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
+    overflow-wrap: anywhere;
   }
 
   .recipe-ready__sources li {

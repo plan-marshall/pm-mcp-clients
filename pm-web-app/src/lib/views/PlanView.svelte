@@ -3038,6 +3038,7 @@
     align-items: center;
     gap: var(--space-2);
     padding-block: var(--space-2);
+    padding-inline: var(--space-2);
     border: 0;
     border-block-end: 1px solid var(--color-border);
     border-radius: 0;

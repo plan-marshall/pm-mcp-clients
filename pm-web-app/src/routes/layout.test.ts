@@ -1145,6 +1145,30 @@ describe('the stream offline notice', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
   });
+
+  it('draws no offline notice while the runtime is unpaired (D8)', async () => {
+    render(Layout);
+    await screen.findByTestId('top-bar');
+    runtimeStore.set(makeRuntimeState({ isPaired: false, streamState: 'offline' }));
+    await tick();
+
+    expect(
+      screen.queryByRole('heading', { name: 'The event stream is offline' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
+  });
+
+  it('draws no offline notice while the runtime is revoked (D8)', async () => {
+    render(Layout);
+    await screen.findByTestId('top-bar');
+    runtimeStore.set(makeRuntimeState({ isPaired: true, isRevoked: true, streamState: 'offline' }));
+    await tick();
+
+    expect(
+      screen.queryByRole('heading', { name: 'The event stream is offline' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
+  });
 });
 
 /**

@@ -1503,6 +1503,8 @@
     font-size: var(--text-base);
     font-weight: 600;
     margin: 0;
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -1528,6 +1530,8 @@
     gap: var(--space-2);
     flex-wrap: wrap;
     min-inline-size: 0;
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .workstream__marker {

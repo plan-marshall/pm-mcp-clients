@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import path from 'node:path';
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import PlanIntentPanel from './PlanIntentPanel.svelte';
+import { stylesheetOf } from '../test/stylesheet';
+import { styleRulesOf } from '../../test/templateStyle';
 import { apiClient, type PlanIntentRecord } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
@@ -399,5 +402,36 @@ describe('PlanIntentPanel', () => {
       'The compatibility test still fails',
     );
     expect(document.getElementById('theme-criterion-AC-002')).not.toBeNull();
+  });
+
+  it('takes the shared list row separation for every list (D7)', () => {
+    const { container } = renderPanel(intent());
+
+    for (const selector of [
+      '.intent-criteria',
+      '.intent-non-goals',
+      '.intent-choices',
+      '.intent-open-questions',
+      '.intent-deferred',
+    ]) {
+      const list = container.querySelector(selector);
+      expect(list, selector).toHaveClass('list-rows');
+      expect(list?.querySelector('li'), selector).toHaveClass('list-row');
+    }
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'PlanIntentPanel.svelte'));
+    for (const selector of [
+      '.intent-criterion',
+      '.intent-non-goal',
+      '.intent-choice',
+      '.intent-open-question',
+      '.intent-deferred__item',
+    ]) {
+      const body = styleRulesOf(sheet)
+        .filter((rule) => rule.selector.split(',').map((part) => part.trim()).includes(selector))
+        .map((rule) => rule.body)
+        .join('\n');
+      expect(body, selector).toContain('border-block-end: 1px solid var(--color-border)');
+    }
   });
 });

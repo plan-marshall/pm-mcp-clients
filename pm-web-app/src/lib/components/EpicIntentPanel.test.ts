@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import path from 'node:path';
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import EpicIntentPanel from './EpicIntentPanel.svelte';
+import { stylesheetOf } from '../test/stylesheet';
+import { styleRulesOf } from '../../test/templateStyle';
 import { apiClient, type EpicIntentRecord } from '../api/client';
 import { ClientError } from '../api/errors';
 import { currentLocale, messagesStore } from '../i18n';
@@ -377,5 +380,29 @@ describe('EpicIntentPanel', () => {
 
     const changed = await screen.findByTestId('epic-changed');
     expect(changed).toHaveAttribute('role', 'status');
+  });
+
+  it('takes the shared list row separation for every list (D7)', async () => {
+    const container = await renderPanel(epicIntent());
+
+    for (const selector of ['.epic-checks', '.epic-list', '.epic-plans', '.epic-plan__criteria']) {
+      const list = container.querySelector(selector);
+      expect(list, selector).toHaveClass('list-rows');
+      expect(list?.querySelector('li'), selector).toHaveClass('list-row');
+    }
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'EpicIntentPanel.svelte'));
+    for (const selector of [
+      '.epic-check',
+      '.epic-list__item',
+      '.epic-plan',
+      '.epic-plan__criterion',
+    ]) {
+      const body = styleRulesOf(sheet)
+        .filter((rule) => rule.selector.split(',').map((part) => part.trim()).includes(selector))
+        .map((rule) => rule.body)
+        .join('\n');
+      expect(body, selector).toContain('border-block-end: 1px solid var(--color-border)');
+    }
   });
 });
