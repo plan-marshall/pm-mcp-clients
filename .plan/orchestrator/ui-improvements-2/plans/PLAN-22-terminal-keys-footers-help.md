@@ -49,6 +49,11 @@ workstream: WS-04
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
    - Done when: the filter field drawn in the view with `Esc` cancelling; `fg` redraws after `Ctrl+Z` (TE-105, TE-107); `Ctrl+C` behaves one way in the full-screen view, at a dialogue opened from it and while the actions menu is open (TE-113); `Alt+letter` is read as one key and does not pop a level first (TE-117); `PgUp` and `PgDn` move a screen page, not a fixed 10 rows (TE-118) (evidence order: `test-first`).
+7. Two links of one state never share a key, in any language
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+
+Done when: (Provenance: folded in 2026-12-17 from the landing analysis of PLAN-19, PR #876 merged as 279de317, findings L2-7, L3-7 and L1-4 of landings/PLAN-19.md; read by the orchestrator's leaf and re-read by the orchestrator at that merge: the catalogue's duplicates are German a (auto, choose_another, choose_again, decline), German b (edit, keep), German w (leave_out, answer, waive), English d (set_default, reset_default) and English k (continue_without, keep, no_advice), and stateChoiceFor and consentChoiceFor at :1044-1056 return the first match; re-read again at this plan's head before anything is built, a point that no longer holds is recorded, not built.) For every state of the onboarding catalogue in every language the key of each link is unique within the state, as 03-dialogues.adoc:41 requires, and a test over every state in every language fails when two links of one state get one letter (evidence order: mutation-after, one of the five duplicates above restored). The prompt shows each key once, the second link is reachable by its own key and not only by number, the consent line and the Keys help show the leave key, and the German consent letters are the ones the design names, a typed y being accepted where the design says so. The German letter set is written into the design page the keys come from (doc/design/terminal-client/03-dialogues.adoc) and the test reads it from there. The landing report names the duplicate that was restored and the test that went red.
 
 ## Standing Constraints
 
@@ -93,6 +98,10 @@ workstream: WS-04
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/actions/ActionsCatalogueTest.java`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/tui/TuiKeyRegistryTest.java`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/tui/TuiScreenDriverTest.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/StateDialogue.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/dialogue/OnboardingCatalogueTest.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/dialogue/StateDialogueTest.java`
+- OBSERVED: `doc/design/terminal-client/03-dialogues.adoc`
 
 ## Dependencies and Sequencing
 
