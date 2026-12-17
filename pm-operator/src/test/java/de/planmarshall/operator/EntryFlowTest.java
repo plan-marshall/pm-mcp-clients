@@ -33,6 +33,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
@@ -526,7 +527,7 @@ class EntryFlowTest {
         @Test
         @DisplayName("after the last onboarding step the entry asks one y/n consent, connects only on y and prints its line after the step")
         void entryConnectsWebAppOnlyOnYesAfterOnboarding() throws Exception {
-            var completed = new java.util.concurrent.atomic.AtomicBoolean(false);
+            var completed = new AtomicBoolean(false);
             var pairings = new AtomicInteger();
             fixture.start((request, response) -> {
                 var path = request.target();
@@ -569,13 +570,13 @@ class EntryFlowTest {
             var lineAt = text.indexOf("\u2713 Web access on");
             assertAll(
                                 () -> assertTrue(terminalOut.toString(StandardCharsets.UTF_8)
-                                                    .contains("Connect the web app?"),
+                                                                        .contains("Connect the web app?"),
                                                     "the entry asks one y/n consent: "
                                                                         + terminalOut.toString(StandardCharsets.UTF_8)),
                                 () -> assertTrue(lineAt > completedAt, "the web line follows the last step: " + text),
                                 () -> assertEquals(1, pairings.get(), "connected only on y"));
 
-            var noCompleted = new java.util.concurrent.atomic.AtomicBoolean(false);
+            var noCompleted = new AtomicBoolean(false);
             var noPairings = new AtomicInteger();
             fixture.close();
             fixture = RuntimeFixture.create();

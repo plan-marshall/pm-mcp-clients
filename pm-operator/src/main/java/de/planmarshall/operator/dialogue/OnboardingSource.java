@@ -10,6 +10,7 @@
 package de.planmarshall.operator.dialogue;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -97,7 +98,7 @@ public final class OnboardingSource implements StateDialogue.Source {
     @Override
     public StateDialogue.Frame choose(String linkId, Map<String, Object> values) throws IOException {
         gate.verifyAct();
-        var body = new java.util.LinkedHashMap<String, Object>();
+        var body = new LinkedHashMap<String, Object>();
         body.put("link", linkId);
         body.putAll(values);
         var response = runtime.send(HttpRequest.json("POST", STEP_PATH,

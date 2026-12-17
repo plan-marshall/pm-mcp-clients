@@ -954,7 +954,7 @@ public final class ChoicePrompt {
                     return terminalReader.read() == 3;
                 }
             }
-        } catch (IOException | RuntimeException _) {
+        } catch (IOException | IllegalStateException _) {
             return false;
         }
         return false;
@@ -1000,7 +1000,7 @@ public final class ChoicePrompt {
         }
         for (var choice : stateChoices) {
             if (line.equalsIgnoreCase(choice.id())
-                                || choice.key() != null && line.equalsIgnoreCase(choice.key())) {
+                                || line.equalsIgnoreCase(choice.key())) {
                 return choice;
             }
         }
@@ -1055,7 +1055,7 @@ public final class ChoicePrompt {
                         Map<String, String> keys) {
         for (var choice : stateChoices) {
             var key = keys.get(choice.id());
-            if (key != null && line.equalsIgnoreCase(key)) {
+            if (line.equalsIgnoreCase(key)) {
                 return choice;
             }
             if (line.equalsIgnoreCase(choice.id())) {

@@ -12,6 +12,7 @@ package de.planmarshall.operator.dialogue;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -27,6 +28,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import de.planmarshall.api.message.MessageCatalogue;
@@ -430,7 +432,7 @@ class StateDialogueTest {
         assertAll(
                             () -> assertEquals(COMPLETED, last.stateId()),
                             () -> assertFalse(writer.toString().contains(
-                                                MessageCatalogue.format("en", "onboard.state.waits", Map.of())),
+                                                                    MessageCatalogue.format("en", "onboard.state.waits", Map.of())),
                                                 writer.toString()),
                             () -> assertTrue(writer.toString().contains("\r  "),
                                                 "the progress line is rewritten in place: " + writer.toString()),
@@ -623,14 +625,14 @@ class StateDialogueTest {
     void consentsAreAskedOneByOneAndNoRedraws() throws Exception {
         var paid = new StateDialogue.Frame("providers.consent", "operator_wait", 6, 7, null,
                             Map.of("kind", "verify_providers"), List.of(
-                                new StateDialogue.Link("no", "alt", false),
-                                new StateDialogue.Link("yes", "next", true)));
+                                                new StateDialogue.Link("no", "alt", false),
+                                                new StateDialogue.Link("yes", "next", true)));
         var networked = new StateDialogue.Frame("harness.probe-consent", "operator_wait", 2, 7, "Networked consent", Map.of("kind", "probe_harness_login"), List.of(
-                                new StateDialogue.Link("no", "alt", false),
-                                new StateDialogue.Link("yes", "next", true)));
+                            new StateDialogue.Link("no", "alt", false),
+                            new StateDialogue.Link("yes", "next", true)));
         var local = new StateDialogue.Frame("store.consent", "operator_wait", 5, 7, "Local consent", Map.of("kind", "check_credential_store"), List.of(
-                                new StateDialogue.Link("no", "alt", false),
-                                new StateDialogue.Link("yes", "next", true)));
+                            new StateDialogue.Link("no", "alt", false),
+                            new StateDialogue.Link("yes", "next", true)));
         var staysOnNo = new StateDialogue.Source() {
             @Override
             public StateDialogue.Frame fetch() {
@@ -689,7 +691,7 @@ class StateDialogueTest {
         var body = source.bodies.getFirst();
         assertAll(
                             () -> assertEquals(5, body.get("count")),
-                            () -> assertTrue(body.get("payload") instanceof Map, body.toString()),
+                            () -> assertInstanceOf(Map.class, body.get("payload"), body.toString()),
                             () -> assertEquals("beta", body.get("choice")),
                             () -> assertEquals(List.of(), body.get("toggles")),
                             () -> assertEquals(List.of("a", "b"), body.get("free")));
@@ -837,7 +839,7 @@ class StateDialogueTest {
                             () -> assertTrue(content.contains("42"), content),
                             () -> assertThrows(NullPointerException.class,
                                                 () -> new StateDialogue(new FakeSource(done), out, "en",
-                                                                    (java.util.function.Function<String, ChoicePrompt>) null,
+                                                                    (Function<String, ChoicePrompt>) null,
                                                                     List.of())));
     }
 
@@ -912,12 +914,12 @@ class StateDialogueTest {
         }
 
         @Override
-        public StateDialogue.Frame fetch() throws java.io.IOException {
+        public StateDialogue.Frame fetch() throws IOException {
             return replay.fetch();
         }
 
         @Override
-        public StateDialogue.Frame choose(String linkId) throws java.io.IOException {
+        public StateDialogue.Frame choose(String linkId) throws IOException {
             return replay.fetch();
         }
     }

@@ -27,11 +27,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import org.jline.reader.LineReaderBuilder;
+import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.StartPrompt;
-import org.jline.reader.LineReaderBuilder;
-import org.jline.terminal.impl.DumbTerminal;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -649,15 +649,15 @@ class ChoicePromptTest {
     void terminalSecretBranches() throws Exception {
         var rendered = new ByteArrayOutputStream();
         try (var terminal = new DumbTerminal(
-                            new ByteArrayInputStream("s3cret\n".getBytes(StandardCharsets.UTF_8)), rendered)) {
+                                 new ByteArrayInputStream("s3cret\n".getBytes(StandardCharsets.UTF_8)), rendered)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var prompt = new ChoicePrompt(reader, new PrintWriter(new StringWriter(), true), "en", STATE);
             assertEquals("s3cret", prompt.readSecretLine("Token"));
             assertFalse(rendered.toString(StandardCharsets.UTF_8).contains("s3cret"));
         }
         try (var terminal = new DumbTerminal(
-                            new ByteArrayInputStream("abc\u0003".getBytes(StandardCharsets.UTF_8)),
-                            new ByteArrayOutputStream())) {
+                                 new ByteArrayInputStream("abc\u0003".getBytes(StandardCharsets.UTF_8)),
+                                 new ByteArrayOutputStream())) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var prompt = new ChoicePrompt(reader, new PrintWriter(new StringWriter(), true), "en", STATE);
             assertThrows(StartPrompt.InterruptException.class, () -> prompt.readSecretLine("Token"));

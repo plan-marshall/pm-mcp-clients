@@ -71,16 +71,16 @@ class OnboardingScenarioTest {
     void shouldCarryTheNewOnboardingStatesAndParams() {
         var scenario = ScenarioLoader.load(StandardScenarios.ONBOARDING);
         assertAll(
-                            () -> assertNotNull(scenario.states().get("roles.propose")),
-                            () -> assertNotNull(scenario.states().get("roles.speech-consent")));
+                () -> assertNotNull(scenario.states().get("roles.propose")),
+                () -> assertNotNull(scenario.states().get("roles.speech-consent")));
         assertTrue(paramTypes(scenario, "language.choose", "set").containsKey("language_interface"),
-                            "the language state carries the value field");
+                "the language state carries the value field");
         assertTrue(paramTypes(scenario, "catalogue.select", "set").containsKey("models"),
-                            "the catalogue state carries the toggle");
+                "the catalogue state carries the toggle");
         assertTrue(paramTypes(scenario, "providers.credentials", "set").containsKey("token"),
-                            "the credential state carries the secret field");
+                "the credential state carries the secret field");
         assertTrue(paramTypes(scenario, "roles.propose", "accept").containsKey("reject"),
-                            "the steward proposal sends the rejected departures");
+                "the steward proposal sends the rejected departures");
     }
 
     private static Map<String, Object> paramTypes(Scenario scenario, String state, String link) {
@@ -949,9 +949,9 @@ class OnboardingScenarioTest {
                 var auth = Map.of("Authorization", "Bearer " + runtime.token());
                 runtime.goToState("language.choose");
                 assertEquals(200, stepStatus(client, auth.get("Authorization"),
-                                    "{\"link\":\"set\",\"language_interface\":\"en\",\"language_model\":\"en\"}"));
+                        "{\"link\":\"set\",\"language_interface\":\"en\",\"language_model\":\"en\"}"));
                 var set = client.send(HttpRequest.get("/api/v1/onboarding/state")
-                                    .withHeader("Authorization", auth.get("Authorization")));
+                        .withHeader("Authorization", auth.get("Authorization")));
                 assertEquals(200, set.status());
             }
         }
