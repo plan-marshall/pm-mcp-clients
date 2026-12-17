@@ -438,11 +438,11 @@ describe('NodeNarrative component', () => {
     expect(facts?.querySelector('.child-task__tokens')).toHaveTextContent('22 k');
     expect(facts?.querySelector('.child-task__activity')).toHaveTextContent('Activity recorded');
 
-    for (const fact of Array.from(facts?.querySelectorAll('.child-task__fact') ?? [])) {
+    for (const kind of ['model', 'attempt', 'status', 'duration', 'tokens', 'activity']) {
+      const fact = facts?.querySelector(`.child-task__${kind}`);
+      expect(fact).not.toBeNull();
       expect(fact).toHaveClass('child-task__fact');
     }
-    expect(facts?.querySelector('.child-task__duration')).toHaveClass('child-task__fact');
-    expect(facts?.querySelector('.child-task__tokens')).toHaveClass('child-task__fact');
 
     const css = stylesheetOf(path.resolve(__dirname, './NodeNarrative.svelte'));
     expect(ruleOf(css, '.child-task__facts')).toMatch(/flex-wrap:\s*wrap;/);
