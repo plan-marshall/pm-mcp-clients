@@ -1755,55 +1755,58 @@
     flex-direction: column;
     gap: var(--space-6);
     min-inline-size: 220px;
-    max-inline-size: 320px;
+    container-type: inline-size;
+    container-name: projects-list;
   }
 
-  /* The explorer's list rows keep the one-line anatomy of the narrow column. */
-  .projects-list :global(.row-link) {
-    flex-wrap: nowrap;
-    gap: var(--space-1);
-    padding-inline: var(--space-1);
-    min-inline-size: 0;
-  }
+  /* At the narrow list-column bound (320 px) the explorer's rows keep the one-line anatomy. */
+  @container projects-list (max-width: 320px) {
+    .projects-list :global(.row-link) {
+      flex-wrap: nowrap;
+      gap: var(--space-1);
+      padding-inline: var(--space-1);
+      min-inline-size: 0;
+    }
 
-  .projects-list :global(.row-link__title) {
-    flex: 1 1 4rem;
-    min-inline-size: 4rem;
-  }
+    .projects-list :global(.row-link__title) {
+      flex: 1 1 4rem;
+      min-inline-size: 4rem;
+    }
 
-  .projects-list :global(.row-link__tags) {
-    flex: 0 1 auto;
-    max-inline-size: 5rem;
-    flex-wrap: nowrap;
-    gap: var(--space-1);
-    min-inline-size: 0;
-    overflow: hidden;
-  }
+    .projects-list :global(.row-link__tags) {
+      flex: 0 1 auto;
+      max-inline-size: 5rem;
+      flex-wrap: nowrap;
+      gap: var(--space-1);
+      min-inline-size: 0;
+      overflow: hidden;
+    }
 
-  .projects-list :global(.row-link__tags .status-label--fixed) {
-    display: inline-flex;
-    inline-size: auto;
-    max-inline-size: none;
-    white-space: nowrap;
-  }
+    .projects-list :global(.row-link__tags .status-label--fixed) {
+      display: inline-flex;
+      inline-size: auto;
+      max-inline-size: none;
+      white-space: nowrap;
+    }
 
-  .projects-list :global(.row-link__tags .status-label__word) {
-    white-space: nowrap;
-    overflow-wrap: normal;
-  }
+    .projects-list :global(.row-link__tags .status-label__word) {
+      white-space: nowrap;
+      overflow-wrap: normal;
+    }
 
-  .projects-list :global(.row-link__acts) {
-    flex: 0 0 auto;
-  }
+    .projects-list :global(.row-link__acts) {
+      flex: 0 0 auto;
+    }
 
-  .projects-list :global(.reason-badge),
-  .projects-list .project-counts,
-  .projects-list .project-last-active {
-    display: none;
-  }
+    .projects-list :global(.reason-badge),
+    .projects-list .project-counts,
+    .projects-list .project-last-active {
+      display: none;
+    }
 
-  .projects-list :global(.row-link__detail) {
-    display: none;
+    .projects-list :global(.row-link__detail) {
+      display: none;
+    }
   }
 
   .explorer-header {
