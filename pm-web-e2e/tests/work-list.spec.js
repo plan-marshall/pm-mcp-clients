@@ -3,6 +3,49 @@ import { pair, switchScenario } from './helpers/pairing.js';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
 
 /**
+ * The right edge of every row menu trigger among the matched rows.
+ *
+ * @param {import('@playwright/test').Page} page the page
+ * @param {string} rowSelector the selector of the rows
+ * @returns {Promise<number[]>} the right edges in CSS px
+ */
+async function menuRightEdges(page, rowSelector) {
+  return page.locator(`${rowSelector} [aria-haspopup="menu"]`).evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const box = button.getBoundingClientRect();
+      return Math.round((box.left + box.width) * 10) / 10;
+    }),
+  );
+}
+
+/**
+ * The left edge of every fixed state dot among the matched rows.
+ *
+ * @param {import('@playwright/test').Page} page the page
+ * @param {string} rowSelector the selector of the rows
+ * @returns {Promise<number[]>} the left edges in CSS px
+ */
+async function dotLefts(page, rowSelector) {
+  return page
+    .locator(`${rowSelector} .status-label--fixed .status-label__dot`)
+    .evaluateAll((dots) =>
+      dots.map((dot) => Math.round(dot.getBoundingClientRect().left * 10) / 10),
+    );
+}
+
+/**
+ * Asserts that every measured face of the rows shares one coordinate.
+ *
+ * @param {number[]} values the measured edges
+ * @param {string} what the measurement named in a failure
+ */
+function expectSharedEdge(values, what) {
+  expect(values.length, `${what}: no row was measured`).toBeGreaterThan(1);
+  const distinct = [...new Set(values)];
+  expect(distinct, `${what}: the edges differ (${values.join(', ')})`).toHaveLength(1);
+}
+
+/**
  * Work list column, Up navigation and top bar breadcrumb (PLAN-144 D5).
  *
  * Verifies on scenario `running-work`:
@@ -170,6 +213,45 @@ test.describe('Work list column and navigation (PLAN-144 D5)', () => {
     expect(listBox).not.toBeNull();
     expect(rowBox.y).toBeGreaterThanOrEqual(listBox.y - 1);
     expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(listBox.y + listBox.height + 1);
+  });
+
+  test('keeps the row menu in the last slot and the state dots in one column at 1024 and 1440 px in en and de (VA-24, VA-25)', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    for (const width of [1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const locale of ['en', 'de']) {
+        const where = `${width} px ${locale}`;
+        await page.evaluate((active) => localStorage.setItem('pm_locale', active), locale);
+
+        await page.goto('/overview?project=pm-mcp-clients');
+        await expect(page.locator('[data-testid="plan-card"]').first()).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('lang', locale);
+        expectSharedEdge(
+          await menuRightEdges(page, '[data-testid="plan-card"]'),
+          `${where}: running work row menu right edge`,
+        );
+        expectSharedEdge(
+          await dotLefts(page, '[data-testid="plan-card"]'),
+          `${where}: running work state dots`,
+        );
+
+        await page.goto('/projects');
+        await expect(page.locator('.project-row').first()).toBeVisible();
+        expectSharedEdge(
+          await dotLefts(page, '.project-row'),
+          `${where}: projects state dots`,
+        );
+
+        await page.goto('/epics/relay-hardening');
+        await expect(page.locator('.workstream__row').first()).toBeVisible();
+        expectSharedEdge(
+          await dotLefts(page, '.workstream__row'),
+          `${where}: epic workstream state dots`,
+        );
+      }
+    }
   });
 
   test('keeps the top bar one trail line at 390 px, right-aligns the actions at 1024 px and lets the list column ground reach the page end', async ({

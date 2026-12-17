@@ -66,6 +66,22 @@ describe('RowLink', () => {
     expect(current.container.querySelector('.row-link')).toHaveClass('row-link--current');
   });
 
+  it('keeps the row menu the last element of the row markup', () => {
+    const detail = createRawSnippet(() => ({
+      render: () => '<span data-testid="row-detail">pm-mcp-clients › Relay Hardening</span>',
+    }));
+    const menu = createRawSnippet(() => ({
+      render: () => '<button type="button" data-testid="row-menu">⋯</button>',
+    }));
+    const { container } = render(RowLink, {
+      props: { href: '/plans/a', title: 'A', tags: TAGS, detail, acts: menu },
+    });
+
+    const row = container.querySelector('.row-link') as HTMLElement;
+    const elements = Array.from(row.querySelectorAll('*'));
+    expect(elements[elements.length - 1]).toBe(screen.getByTestId('row-menu'));
+  });
+
   it('opens the object on a click on the title', async () => {
     const onAnchor = vi.fn();
     const { container } = render(RowLink, { props: { href: '/plans/a', title: 'A' } });
