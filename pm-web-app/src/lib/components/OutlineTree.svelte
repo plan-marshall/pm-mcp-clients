@@ -384,6 +384,7 @@
 
   .outline-tree__row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     min-inline-size: 0;
@@ -424,7 +425,7 @@
 
   .outline-tree__label {
     min-inline-size: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   .outline-tree__label--link {

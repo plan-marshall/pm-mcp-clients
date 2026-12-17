@@ -850,6 +850,24 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     expect(leftOut).not.toHaveTextContent('lane_choice');
   });
 
+  it('names the scope of the composed process in words at machine scope', async () => {
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      composed: {
+        ...validResult.composed!,
+        project: { project_id: 'machine', display_name: 'machine' },
+      },
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await fireEvent.click(await screen.findByTestId('preview-button'));
+
+    expect(screen.getByTestId('composed-preview')).toHaveTextContent(
+      "If a plan started now in this machine's projects",
+    );
+  });
+
   it('jumps to a validation finding when it is clicked', async () => {
     vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
       valid: false,

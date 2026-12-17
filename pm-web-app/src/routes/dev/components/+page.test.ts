@@ -493,8 +493,8 @@ describe('/dev/components page fixture', () => {
 
     it('draws the three conformed tags once each', () => {
       const [light] = renderThemes('en');
-      // The five tones of the status section, the row fixture's state, the selected row's, the example row's, plus three fixed status labels.
-      const STATUS_LABELS = 5 + 1 + 1 + 1 + 3;
+      // The five tones of the status section, the row fixture's state, the selected row's, the example row's, plus three fixed status labels and the outline fixture's task row.
+      const STATUS_LABELS = 5 + 1 + 1 + 1 + 3 + 1;
 
       expect(light.querySelectorAll('.status-label')).toHaveLength(STATUS_LABELS);
       expect(light.querySelectorAll('[data-testid="count-badge"]').length).toBeGreaterThanOrEqual(

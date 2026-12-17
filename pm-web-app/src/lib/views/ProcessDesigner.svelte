@@ -1780,9 +1780,12 @@
       <div class="designer__preview-head">
         <h2 class="designer__preview-title">
           {$t('designer.preview.title', {
-            // The project the process was composed for; at machine scope the runtime composes
-            // against an enrolled project, never against "this machine's copy".
-            project: composed.project.display_name || displayNameFor(composed.project.project_id),
+            // The project the process was composed for; at machine scope the composition uses the
+            // projects of this machine, never the raw scope id "machine".
+            project:
+              composed.project.project_id === 'machine'
+                ? $t('designer.preview.machine')
+                : composed.project.display_name || displayNameFor(composed.project.project_id),
           })}
         </h2>
         <Button variant="ghost" onclick={() => (previewOpen = false)} data-testid="preview-close">

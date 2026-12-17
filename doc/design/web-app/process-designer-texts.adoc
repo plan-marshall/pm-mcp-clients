@@ -290,6 +290,10 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |If a plan started now in {project}
 |Wenn jetzt ein Plan in {project} startete
 
+|`designer.preview.machine`
+|this machine's projects
+|den Projekten dieser Maschine
+
 |`designer.place.action`
 |Place…
 |Platziere…

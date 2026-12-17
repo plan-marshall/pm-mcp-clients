@@ -700,5 +700,7 @@ describe('the catalogue carries the corrected strings of CC-F-05', () => {
     expect(de['plan.process.view.flow']).toBe('Ablauf');
     expect(en['plan.process.view.outline']).toBe('Outline');
     expect(de['plan.process.view.outline']).toBe('Gliederung');
+    expect(en['designer.preview.machine']).toBe("this machine's projects");
+    expect(de['designer.preview.machine']).toBe('den Projekten dieser Maschine');
   });
 });
