@@ -1173,6 +1173,9 @@ describe('the one project page', () => {
     const narrow = blockOf(sheet, '@container projects-list (max-width: 320px)');
     expect(ruleOf(narrow, '.projects-list :global(.row-link)')).toMatch(/flex-wrap:\s*nowrap;/);
     expect(ruleOf(narrow, '.projects-list :global(.row-link__detail)')).toMatch(/display:\s*none;/);
+    expect(ruleOf(narrow, '.projects-list .being-added-step')).toMatch(
+      /white-space:\s*nowrap;/,
+    );
   });
 
   it('bounds the list column at the maximum while a project page is open', async () => {

@@ -1816,6 +1816,12 @@
     .projects-list :global(.row-link__detail) {
       display: none;
     }
+
+    .projects-list .being-added-step {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 
   .explorer-header {
