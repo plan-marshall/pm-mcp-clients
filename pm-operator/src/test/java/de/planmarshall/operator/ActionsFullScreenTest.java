@@ -458,7 +458,7 @@ class ActionsFullScreenTest {
         return thread;
     }
 
-    private static void select(VirtualScreenTerminal virtual, String title) {
+    private static void select(VirtualScreenTerminal virtual, String title) throws Exception {
         ControlFixture.await(() -> virtual.screen().lines().stream()
                             .anyMatch(line -> line.startsWith("\u25b6")));
         for (int step = 0; step < 12; step++) {
