@@ -29,6 +29,7 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.onboarding.ConsentKind;
 import de.planmarshall.api.onboarding.ConsentRecord;
 import de.planmarshall.api.onboarding.DocumentsMode;
 import de.planmarshall.api.onboarding.MachineCredentialStatus;
@@ -1430,11 +1431,12 @@ public final class ConfigCommand implements Callable<Integer> {
                             throws IOException {
             var title = MessageCatalogue.format(locale, consent.titleKey(), Map.of());
             out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_confirm", Map.of(TITLE, title)));
+            out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_machine_wide", Map.of()));
             out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_explain",
-                                Map.of("step", MessageCatalogue.format(locale,
-                                                    consent.kind().titleKey().startsWith("common") ? "onboard.harness"
-                                                                        : consent.kind().titleKey(), Map.of()))));
-            if (!yes && context.isInteractiveTerminal() && !confirm(out, locale)) {
+                                Map.of("step", consentStep(locale, consent.kind()))));
+            out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_consequence", Map.of()));
+            out.flush();
+            if (!yes && context.isInteractiveTerminal() && !confirmWithdraw(out, locale)) {
                 return 0;
             }
             var request = MachineSettingsUpdateRequest.withdrawConsent(consent.kind(), settings.revision());
@@ -1446,7 +1448,18 @@ public final class ConfigCommand implements Callable<Integer> {
                 return 0;
             }
             if (response.status() == 409) {
-                out.println(MessageCatalogue.format(locale, "operator.settings.kept", Map.of(VALUE, "")));
+                var current = "";
+                try {
+                    var result = MachineSettingsUpdateResult.fromJson(response.bodyText());
+                    current = result.currentValue() != null ? result.currentValue() : "";
+                } catch (IOException _) {
+                    // An unreadable conflict body names no value; the catalogue's fallback names it.
+                }
+                if (current.isBlank()) {
+                    current = MessageCatalogue.format(locale, "common.none", Map.of());
+                }
+                out.println(MessageCatalogue.format(locale, "operator.settings.kept",
+                                    Map.of(VALUE, TerminalSanitizer.sanitizeLine(current))));
                 out.flush();
                 return 0;
             }
@@ -1454,8 +1467,55 @@ public final class ConfigCommand implements Callable<Integer> {
             throw new OperatorRefusedException(CONFIG_VERB, response);
         }
 
-        private boolean confirm(PrintWriter out, String locale) throws IOException {
-            return applyAgain(context, out, locale);
+        /**
+         * @param locale the interface locale
+         * @param kind   the consent kind
+         * @return the step the consent belongs to, numbered as the onboarding numbers its steps
+         */
+        private static String consentStep(String locale, ConsentKind kind) {
+            var aspect = switch (kind) {
+                case SCAN_HARNESSES, FETCH_ICONS, PROBE_HARNESS_LOGIN, VERIFY_HARNESS_PROFILE -> OnboardingAspect.HARNESSES;
+                case PROBE_HARNESS_MODELS, MODEL_ADVICE -> OnboardingAspect.MODELS;
+                case CHECK_CREDENTIAL_STORE -> OnboardingAspect.CREDENTIALS;
+                case SCAN_PROVIDERS, VERIFY_PROVIDERS -> OnboardingAspect.PROVIDERS;
+                default -> null;
+            };
+            if (aspect != null) {
+                return MessageCatalogue.format(locale, "operator.consents.step_numbered", Map.of(
+                                    "step", aspect.step(),
+                                    "total", OnboardingAspect.values().length,
+                                    "name", MessageCatalogue.format(locale, aspect.stepNameKey(), Map.of())));
+            }
+            return switch (kind) {
+                case INSPECT_CHECKOUT, RUN_CHECKOUT_SCRIPTS, MODEL_COST -> MessageCatalogue.format(locale,
+                                    "operator.consents.step.project", Map.of());
+                case AUTO_RUN -> MessageCatalogue.format(locale, "operator.consents.step.auto_run", Map.of());
+                default -> MessageCatalogue.format(locale, "operator.consents.step.check_updates", Map.of());
+            };
+        }
+
+        private boolean confirmWithdraw(PrintWriter out, String locale) throws IOException {
+            var keep = MessageCatalogue.format(locale, "operator.consents.keep_prompt", Map.of());
+            try (var lease = context.openTerminal()) {
+                var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
+                String line;
+                try {
+                    line = reader.readLine(AsciiOutput.text(context,
+                                        MessageCatalogue.format(locale, "operator.consents.withdraw_confirm_prompt",
+                                                            Map.of())));
+                } catch (EndOfFileException _) {
+                    line = null;
+                }
+                if (line == null) {
+                    return false;
+                }
+                var answer = line.trim();
+                if (answer.isEmpty()) {
+                    return true;
+                }
+                return !(keep.equalsIgnoreCase(answer) || "k".equalsIgnoreCase(answer)
+                                    || "b".equalsIgnoreCase(answer) || ChoicePrompt.isLeave(locale, answer));
+            }
         }
 
         private void interact(PrintWriter out, String locale, MachineSettingsRecord settings) throws IOException {
