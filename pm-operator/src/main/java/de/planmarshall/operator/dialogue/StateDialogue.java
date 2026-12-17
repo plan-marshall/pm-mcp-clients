@@ -700,7 +700,7 @@ public final class StateDialogue {
         return switch (name) {
             case "harnesses" -> List.of("id", HARNESS_ID, NAME, VALUE, MODEL_ID, ROLE);
             case "models" -> List.of("id", MODEL_ID, NAME, VALUE, ROLE, HARNESS_ID);
-            case "roles" -> List.of("id", ROLE, NAME, VALUE, MODEL_ID, HARNESS_ID);
+            case STEP_ROLES -> List.of("id", ROLE, NAME, VALUE, MODEL_ID, HARNESS_ID);
             default -> List.of("id", NAME, VALUE, MODEL_ID, ROLE, HARNESS_ID);
         };
     }
