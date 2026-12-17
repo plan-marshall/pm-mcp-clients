@@ -1,0 +1,70 @@
+# Screen captures for PLAN-20: Settings, consents, credentials and devices
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys
+#
+# The settings overview (`config`), the withdrawal question, the documents confirmation, the
+# credential frame, the paired devices list and its revoke question, and the two onboarding states
+# the mock serves for the catalogue (`roles.speech`, `providers.credentials`).
+# Sizes: 80x24, 120x40, 200x50 in en and de; degradation at 80x24 with NO_COLOR, LANG=C (ASCII)
+# and TERM=dumb.
+
+PLAN-20-config-overview-80x24-en | onboarding | - | config | q\n | 80x24 | en_US.UTF-8 | -
+PLAN-20-config-overview-120x40-en | onboarding | - | config | q\n | 120x40 | en_US.UTF-8 | -
+PLAN-20-config-overview-200x50-en | onboarding | - | config | q\n | 200x50 | en_US.UTF-8 | -
+PLAN-20-config-overview-80x24-de | onboarding | - | config | v\n | 80x24 | de_DE.UTF-8 | -
+PLAN-20-config-overview-120x40-de | onboarding | - | config | v\n | 120x40 | de_DE.UTF-8 | -
+PLAN-20-config-overview-200x50-de | onboarding | - | config | v\n | 200x50 | de_DE.UTF-8 | -
+
+PLAN-20-config-overview-80x24-nocolor-en | onboarding | - | config | q\n | 80x24 | en_US.UTF-8 | NO_COLOR=1
+PLAN-20-config-overview-80x24-dumb-en | onboarding | - | config | q\n | 80x24 | en_US.UTF-8 | TERM=dumb
+PLAN-20-config-overview-80x24-ascii-en | onboarding | - | config | q\n | 80x24 | C | -
+PLAN-20-config-overview-80x24-nocolor-de | onboarding | - | config | v\n | 80x24 | de_DE.UTF-8 | NO_COLOR=1
+PLAN-20-config-overview-80x24-dumb-de | onboarding | - | config | v\n | 80x24 | de_DE.UTF-8 | TERM=dumb
+
+PLAN-20-consent-withdraw-80x24-en | onboarding | - | config consents --withdraw scan_harnesses | k\n | 80x24 | en_US.UTF-8 | -
+PLAN-20-consent-withdraw-120x40-en | onboarding | - | config consents --withdraw scan_harnesses | k\n | 120x40 | en_US.UTF-8 | -
+PLAN-20-consent-withdraw-200x50-en | onboarding | - | config consents --withdraw scan_harnesses | k\n | 200x50 | en_US.UTF-8 | -
+PLAN-20-consent-withdraw-80x24-de | onboarding | - | config consents --withdraw scan_harnesses | b\n | 80x24 | de_DE.UTF-8 | -
+PLAN-20-consent-withdraw-120x40-de | onboarding | - | config consents --withdraw scan_harnesses | b\n | 120x40 | de_DE.UTF-8 | -
+PLAN-20-consent-withdraw-200x50-de | onboarding | - | config consents --withdraw scan_harnesses | b\n | 200x50 | de_DE.UTF-8 | -
+
+PLAN-20-documents-confirm-80x24-en | onboarding | - | config documents --mode copy | b\n | 80x24 | en_US.UTF-8 | -
+PLAN-20-documents-confirm-120x40-en | onboarding | - | config documents --mode copy | b\n | 120x40 | en_US.UTF-8 | -
+PLAN-20-documents-confirm-200x50-en | onboarding | - | config documents --mode copy | b\n | 200x50 | en_US.UTF-8 | -
+PLAN-20-documents-confirm-80x24-de | onboarding | - | config documents --mode copy | b\n | 80x24 | de_DE.UTF-8 | -
+PLAN-20-documents-confirm-120x40-de | onboarding | - | config documents --mode copy | b\n | 120x40 | de_DE.UTF-8 | -
+PLAN-20-documents-confirm-200x50-de | onboarding | - | config documents --mode copy | b\n | 200x50 | de_DE.UTF-8 | -
+
+PLAN-20-credentials-rotate-80x24-en | onboarding | - | credentials rotate github | s3cret\nb\n | 80x24 | en_US.UTF-8 | -
+PLAN-20-credentials-rotate-120x40-en | onboarding | - | credentials rotate github | s3cret\nb\n | 120x40 | en_US.UTF-8 | -
+PLAN-20-credentials-rotate-200x50-en | onboarding | - | credentials rotate github | s3cret\nb\n | 200x50 | en_US.UTF-8 | -
+PLAN-20-credentials-rotate-80x24-de | onboarding | - | credentials rotate github | s3cret\nb\n | 80x24 | de_DE.UTF-8 | -
+PLAN-20-credentials-rotate-120x40-de | onboarding | - | credentials rotate github | s3cret\nb\n | 120x40 | de_DE.UTF-8 | -
+PLAN-20-credentials-rotate-200x50-de | onboarding | - | credentials rotate github | s3cret\nb\n | 200x50 | de_DE.UTF-8 | -
+
+PLAN-20-web-devices-list-80x24-en | onboarding | - | web devices | - | 80x24 | en_US.UTF-8 | -
+PLAN-20-web-devices-list-120x40-en | onboarding | - | web devices | - | 120x40 | en_US.UTF-8 | -
+PLAN-20-web-devices-list-200x50-en | onboarding | - | web devices | - | 200x50 | en_US.UTF-8 | -
+PLAN-20-web-devices-list-80x24-de | onboarding | - | web devices | - | 80x24 | de_DE.UTF-8 | -
+PLAN-20-web-devices-list-120x40-de | onboarding | - | web devices | - | 120x40 | de_DE.UTF-8 | -
+PLAN-20-web-devices-list-200x50-de | onboarding | - | web devices | - | 200x50 | de_DE.UTF-8 | -
+
+PLAN-20-web-devices-revoke-80x24-en | onboarding | - | web devices revoke 2 | b\n | 80x24 | en_US.UTF-8 | -
+PLAN-20-web-devices-revoke-120x40-en | onboarding | - | web devices revoke 2 | b\n | 120x40 | en_US.UTF-8 | -
+PLAN-20-web-devices-revoke-200x50-en | onboarding | - | web devices revoke 2 | b\n | 200x50 | en_US.UTF-8 | -
+PLAN-20-web-devices-revoke-80x24-de | onboarding | - | web devices revoke 2 | b\n | 80x24 | de_DE.UTF-8 | -
+PLAN-20-web-devices-revoke-120x40-de | onboarding | - | web devices revoke 2 | b\n | 120x40 | de_DE.UTF-8 | -
+PLAN-20-web-devices-revoke-200x50-de | onboarding | - | web devices revoke 2 | b\n | 200x50 | de_DE.UTF-8 | -
+
+PLAN-20-roles-speech-80x24-en | onboarding | roles.speech |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
+PLAN-20-roles-speech-120x40-en | onboarding | roles.speech |  | q\nexit\n | 120x40 | en_US.UTF-8 | - | h\n
+PLAN-20-roles-speech-200x50-en | onboarding | roles.speech |  | q\nexit\n | 200x50 | en_US.UTF-8 | - | h\n
+PLAN-20-roles-speech-80x24-de | onboarding | roles.speech |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n
+PLAN-20-roles-speech-120x40-de | onboarding | roles.speech |  | v\nexit\n | 120x40 | de_DE.UTF-8 | - | h\n
+PLAN-20-roles-speech-200x50-de | onboarding | roles.speech |  | v\nexit\n | 200x50 | de_DE.UTF-8 | - | h\n
+
+PLAN-20-providers-credentials-80x24-en | onboarding | providers.credentials |  | \cexit\n | 80x24 | en_US.UTF-8 | - | h\n\n
+PLAN-20-providers-credentials-120x40-en | onboarding | providers.credentials |  | \cexit\n | 120x40 | en_US.UTF-8 | - | h\n\n
+PLAN-20-providers-credentials-200x50-en | onboarding | providers.credentials |  | \cexit\n | 200x50 | en_US.UTF-8 | - | h\n\n
+PLAN-20-providers-credentials-80x24-de | onboarding | providers.credentials |  | \cexit\n | 80x24 | de_DE.UTF-8 | - | h\n\n
+PLAN-20-providers-credentials-120x40-de | onboarding | providers.credentials |  | \cexit\n | 120x40 | de_DE.UTF-8 | - | h\n\n
+PLAN-20-providers-credentials-200x50-de | onboarding | providers.credentials |  | \cexit\n | 200x50 | de_DE.UTF-8 | - | h\n\n
