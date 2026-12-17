@@ -798,18 +798,6 @@
                 onchange={(checked) => setIdentityField('pilot', checked)}
               />
             {/if}
-            <div class="identity__actions">
-              <Button
-                variant="primary"
-                loading={isSubmitting}
-                disabled={!identity.id.trim() || !identity.name.trim() || !canSave}
-                disabledReason={!canSave ? $t('project.identity.enrol_in_terminal') : undefined}
-                on:click={saveIdentity}
-                data-testid="project-identity-save"
-              >
-                {$t('project.identity.save')}
-              </Button>
-            </div>
           </section>
         {/if}
 
@@ -832,14 +820,6 @@
               >{run.build_environment?.command ?? 'pm-operator project add'}</code
             >
             <p class="needs-terminal__line">{$t('project.needs_terminal.after')}</p>
-            <Button
-              variant="secondary"
-              loading={isRefreshing}
-              on:click={checkAgain}
-              data-testid="project-needs-terminal-check"
-            >
-              {$t('project.needs_terminal.check_again')}
-            </Button>
           </section>
         {:else if currentStep <= 3}
           <section class="build-env" data-testid="project-build-environment">
@@ -917,51 +897,74 @@
           <p class="error-text" role="alert">{error}</p>
         {/if}
 
-        <div class="step-chat">
-          <Button
-            variant="ghost"
-            disabled={!chatOffered}
-            on:click={openChat}
-            data-testid="project-chat-open"
-          >
-            {$t('project.onboarding.open_chat')}
-          </Button>
-          {#if !chatOffered}
-            <span class="step-chat__reason" data-testid="project-chat-disabled">{chatReason}</span>
-          {/if}
-        </div>
-
         <div class="state-card__actions">
-          {#if activeProjectId}
-            {#each linkIds() as id}
+          <div class="state-card__chat">
+            <Button
+              variant="ghost"
+              disabled={!chatOffered}
+              on:click={openChat}
+              data-testid="project-chat-open"
+            >
+              {$t('project.onboarding.open_chat')}
+            </Button>
+            {#if !chatOffered}
+              <span class="step-chat__reason" data-testid="project-chat-disabled">{chatReason}</span>
+            {/if}
+          </div>
+          <div class="state-card__acts">
+            {#if needsTerminal}
+              <Button
+                variant="secondary"
+                loading={isRefreshing}
+                on:click={checkAgain}
+                data-testid="project-needs-terminal-check"
+              >
+                {$t('project.needs_terminal.check_again')}
+              </Button>
+            {/if}
+            {#if currentStep === 2}
+              <Button
+                variant="primary"
+                loading={isSubmitting}
+                disabled={!identity.id.trim() || !identity.name.trim() || !canSave}
+                disabledReason={!canSave ? $t('project.identity.enrol_in_terminal') : undefined}
+                on:click={saveIdentity}
+                data-testid="project-identity-save"
+              >
+                {$t('project.identity.save')}
+              </Button>
+            {/if}
+            {#if activeProjectId}
+              {#each linkIds() as id}
+                <Button
+                  variant="secondary"
+                  loading={isSubmitting}
+                  on:click={() => applyStep(id)}
+                  data-testid="project-step-link-{id}"
+                >
+                  {linkLabel(id)}
+                </Button>
+              {/each}
+            {:else}
               <Button
                 variant="secondary"
                 loading={isSubmitting}
-                on:click={() => applyStep(id)}
-                data-testid="project-step-link-{id}"
+                on:click={continueRun}
+                data-testid="project-continue"
               >
-                {linkLabel(id)}
+                {$t('project.adding.continue')}
               </Button>
-            {/each}
-          {:else}
-            <Button
-              variant="secondary"
-              loading={isSubmitting}
-              on:click={continueRun}
-              data-testid="project-continue"
-            >
-              {$t('project.adding.continue')}
-            </Button>
-            {#if beingAdded}
-              <Button
-                variant="secondary"
-                on:click={() => (confirmAbandon = true)}
-                data-testid="project-abandon"
-              >
-                {$t('project.adding.abandon')}
-              </Button>
+              {#if beingAdded}
+                <Button
+                  variant="secondary"
+                  on:click={() => (confirmAbandon = true)}
+                  data-testid="project-abandon"
+                >
+                  {$t('project.adding.abandon')}
+                </Button>
+              {/if}
             {/if}
-          {/if}
+          </div>
         </div>
       </div>
     {/if}
@@ -1039,10 +1042,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding: var(--space-3);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background-color: var(--color-bg-subtle);
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
   }
 
   .identity__title {
@@ -1050,11 +1051,6 @@
     font-weight: var(--weight-semibold);
     color: var(--color-text-primary);
     margin: 0;
-  }
-
-  .identity__actions {
-    display: flex;
-    justify-content: flex-end;
   }
 
   .needs-terminal {
@@ -1244,18 +1240,33 @@
   .state-card__actions {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: space-between;
     gap: var(--space-3);
     margin-top: var(--space-5);
     border-top: 1px solid var(--color-border);
     padding-top: var(--space-4);
   }
 
+  .state-card__chat {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .state-card__acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+  }
+
   .build-env {
     margin-bottom: var(--space-4);
-    padding: var(--space-3) var(--space-4);
-    background-color: var(--color-bg-subtle);
-    border-radius: var(--radius-md);
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
   }
 
   .build-env__title {
@@ -1323,14 +1334,6 @@
     justify-content: flex-end;
     gap: var(--space-3);
     margin-top: var(--space-3);
-  }
-
-  .step-chat {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    margin-top: var(--space-4);
   }
 
   .step-chat__reason {
@@ -1448,6 +1451,7 @@
     }
 
     .state-card__actions,
+    .state-card__acts,
     .conflict__actions {
       flex-direction: column-reverse;
       align-items: stretch;

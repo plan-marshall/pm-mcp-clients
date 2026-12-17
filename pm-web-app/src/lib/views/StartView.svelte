@@ -1828,10 +1828,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    padding: var(--space-3);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background-color: var(--color-bg-surface);
+    padding-block: var(--space-3);
+    border-block-start: 1px solid var(--color-border);
   }
 
   .start-view__actions {
