@@ -10,6 +10,8 @@
 package de.planmarshall.api.report;
 
 import java.io.IOException;
+import java.io.BufferedReader;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -20,12 +22,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.display.Display;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.message.MessageCatalogue;
 
 /**
  * Immutable report item notifying the operator of an event (UC-PLN-6).
@@ -134,6 +139,121 @@ public record ReportItem(
      */
     public String created() {
         return rawCreated != null ? rawCreated : formatTime(createdAt);
+    }
+
+    /**
+     * Display-formatted creation time in the interface language, through the catalogue's time
+     * words and the given clock ({@code today 11:20}, {@code yesterday 18:40}, {@code 3 d ago}).
+     *
+     * @param locale the interface locale
+     * @param clock  the clock "now" means
+     * @return formatted creation time
+     */
+    public String localizedCreated(String locale, Clock clock) {
+        Objects.requireNonNull(locale, "locale");
+        Objects.requireNonNull(clock, "clock");
+        return rawCreated != null ? rawCreated : localizedFormatTime(locale, createdAt, clock);
+    }
+
+    /**
+     * Display-formatted sent time in the interface language, through the catalogue's time words
+     * and the given clock; falls back to the creation time when no sent time was recorded.
+     *
+     * @param locale the interface locale
+     * @param clock  the clock "now" means
+     * @return formatted sent time
+     */
+    public String localizedSent(String locale, Clock clock) {
+        Objects.requireNonNull(locale, "locale");
+        Objects.requireNonNull(clock, "clock");
+        if (rawSent != null) {
+            return rawSent;
+        }
+        return sentAt != null ? Display.eventTime(sentAt.toString(), clock) : localizedCreated(locale, clock);
+    }
+
+    /**
+     * The report's subject in the interface language, rendered from its kind's catalogue template
+     * ({@code report.subject.<kind>}) and its parameters; the runtime's own wire subject is only
+     * the fallback when the parameters cannot fill the template.
+     *
+     * @param locale the interface locale
+     * @return the localized subject
+     */
+    public String localizedSubject(String locale) {
+        Objects.requireNonNull(locale, "locale");
+        var key = "report.subject." + kind.value().replace('.', '_');
+        if (!MessageCatalogue.hasKey(locale, key)) {
+            return subject;
+        }
+        var params = new LinkedHashMap<String, Object>(subjectParams);
+        localizeOutcome(locale, params);
+        localizeChannel(locale, params);
+        var rendered = MessageCatalogue.format(locale, key, params);
+        return rendered.indexOf('{') >= 0 || rendered.equals(key) ? subject : rendered;
+    }
+
+    private void localizeOutcome(String locale, Map<String, Object> params) {
+        if (kind == ReportKind.PLAN_ENDED) {
+            localizeBranched(locale, params, "outcome", "overview.ended.outcome", OUTCOME_SPOKEN);
+        } else if (kind == ReportKind.EPIC_ENDED) {
+            localizeBranched(locale, params, "end", "overview.ended.epic_end", END_SPOKEN);
+        }
+    }
+
+    private static void localizeBranched(String locale, Map<String, Object> params, String param,
+                        String key, Map<String, String> spokenTokens) {
+        if (!(params.get(param) instanceof String raw)) {
+            return;
+        }
+        for (var entry : spokenTokens.entrySet()) {
+            var phrase = entry.getKey();
+            if (raw.equals(phrase) || raw.startsWith(phrase + " ")) {
+                var word = MessageCatalogue.format(locale, key, Map.of(param, entry.getValue()));
+                params.put(param, word + raw.substring(phrase.length()));
+                return;
+            }
+        }
+    }
+
+    private static void localizeChannel(String locale, Map<String, Object> params) {
+        if (!(params.get("channel") instanceof String channel) || channel.isBlank()) {
+            return;
+        }
+        var key = "decision.channel." + channel;
+        if (MessageCatalogue.hasKey(locale, key)) {
+            params.put("channel", MessageCatalogue.format(locale, key, Map.of()));
+        }
+    }
+
+    private static String localizedFormatTime(String locale, Instant instant, Clock clock) {
+        var zone = clock.getZone();
+        var day = LocalDate.ofInstant(instant, zone);
+        var today = LocalDate.now(clock);
+        if (ChronoUnit.DAYS.between(day, today) <= 1) {
+            return Display.time(locale, instant, Display.TimeStyle.SHORT, clock);
+        }
+        return Display.time(locale, instant, clock);
+    }
+
+    /** The spoken outcome phrases of the wire and the catalogue branch each selects. */
+    private static final Map<String, String> OUTCOME_SPOKEN = spokenTokens(
+                        Map.of("completed", "completed", "merged", "merged", "no change", "no_change",
+                                            "handed back", "handed_back", "returned", "returned",
+                                            "cancelled", "cancelled", "abandoned", "abandoned",
+                                            "released", "released", "aborted", "aborted"));
+
+    /** The spoken end phrases of the wire and the catalogue branch each selects. */
+    private static final Map<String, String> END_SPOKEN = spokenTokens(
+                        Map.of("completed", "completed", "cancelled", "cancelled", "released", "released",
+                                            "aborted", "other"));
+
+    private static Map<String, String> spokenTokens(Map<String, String> tokenByPhrase) {
+        // longest phrases first, so "no change" wins over a shorter prefix of another phrase
+        var sorted = new LinkedHashMap<String, String>();
+        tokenByPhrase.keySet().stream().sorted((left, right) -> Integer.compare(right.length(), left.length()))
+                            .forEach(phrase -> sorted.put(phrase, tokenByPhrase.get(phrase)));
+        return Collections.unmodifiableMap(sorted);
     }
 
     /**
