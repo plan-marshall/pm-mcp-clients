@@ -91,7 +91,7 @@ class ProjectSetupDialogueIT {
             assertTrue(screen.contains("cui-parent"), screen);
             assertTrue(screen.contains("Name"), screen);
             assertTrue(screen.contains(
-                                "Pilot: this version of PM-MCP runs plans only in pilot projects: no"), screen);
+                                "Run plans in this project (this version runs plans only in pilot projects)"), screen);
 
             DialogueHarness.type(session, "\n");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());

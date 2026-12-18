@@ -172,7 +172,7 @@ class HandlerInterruptExitCodeTest {
 
         var code = interruptedAtAfter("Store the new token?", "s3cret\n",
                             () -> PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
-                                                "credentials", "set", "sonar"));
+                                                "credentials", "set", "sonar", "--kind", "classic"));
 
         assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString());
         assertNoAct(server);
@@ -248,7 +248,7 @@ class HandlerInterruptExitCodeTest {
 
         var code = interruptedAt("Token (not shown",
                             () -> PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
-                                                "credentials", "set", "sonar"));
+                                                "credentials", "set", "sonar", "--kind", "classic"));
 
         assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString());
         assertNoAct(server);
@@ -261,7 +261,7 @@ class HandlerInterruptExitCodeTest {
 
         var code = interruptedAt("Revoke?",
                             () -> PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
-                                                "web", "devices", "revoke", "dev-1", "--interactive"));
+                                                "web", "devices", "revoke", "dev-1"));
 
         assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString());
         assertNoAct(server);

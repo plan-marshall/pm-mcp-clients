@@ -13,10 +13,22 @@
   /** Takes the accept link; "remember" answers the same step with the remembered flag. */
   function accept(remember: boolean): void {
     const target = remember
-      ? (view.linkBy('remember', 'yes') ?? view.links[view.links.length - 1])
-      : (view.linkBy('yes', 'remember') ?? view.links[view.links.length - 1]);
-    if (target) view.onLink(target.id, { remember });
+      ? (view.linkBy('remember', 'yes_remember', 'yes') ?? view.links[view.links.length - 1])
+      : (view.linkBy('yes', 'remember', 'yes_remember') ?? view.links[view.links.length - 1]);
+    if (!target) return;
+    const remembered = remember || target.id === 'remember' || target.id === 'yes_remember';
+    view.onLink(target.id, { remember: remembered });
   }
+
+  /** The consent kind the runtime reports; it decides remembers and the primary label. */
+  const consentKind = $derived(view.field('kind') ?? '');
+
+  /** A state whose only affirmative link is the remembered one offers no one-run choice. */
+  const rememberedOnly = $derived(
+    consentKind === 'transcribe_browser' ||
+      consentKind === 'transcribe_provider' ||
+      (view.linkBy('yes', 'remember') === undefined && view.linkBy('yes_remember') !== undefined),
+  );
 
   /**
    * Takes the decline link.
@@ -59,8 +71,8 @@
   runs={view.field('runs')}
   never={view.field('never')}
   tokens={view.field('tokens')}
-  canRemember={view.state?.kind !== 'auto_run' &&
-    view.state?.kind !== 'verify_harness_profile'}
+  canRemember={consentKind !== 'auto_run' && consentKind !== 'verify_harness_profile'}
+  rememberedOnly={rememberedOnly}
   busy={view.busy}
   primaryLabel={view.consentAction()}
   declineWithoutAdviceLabel={noAdvice ? view.linkLabel(noAdvice.id) : undefined}

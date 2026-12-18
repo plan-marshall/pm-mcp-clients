@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -24,7 +25,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 import org.jline.reader.EndOfFileException;
-import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.reader.UserInterruptException;
 import org.jspecify.annotations.Nullable;
@@ -334,16 +334,13 @@ public final class WebCommand implements Callable<Integer> {
         @Option(names = {"-y", "--yes"}, description = "Confirm without prompting")
         boolean yes;
 
-        @Option(names = {"-i", "--interactive"}, description = "Interactive mode")
-        boolean interactive;
-
         DevicesCommand(OperatorContext context) {
             this.context = context;
         }
 
         @Override
         public Integer call() throws IOException {
-            if (changesADevice() || interactive) {
+            if (changesADevice()) {
                 context.gate().verify();
             }
             var runtime = context.runtime(true);
@@ -405,31 +402,94 @@ public final class WebCommand implements Callable<Integer> {
 
         private int handleRevoke(RuntimeClient runtime, PrintWriter out, PrintWriter failures) throws IOException {
             var locale = context.clientEnvironment().locale();
-            if (!others && !all && deviceId == null) {
-                throw new CommandLine.ParameterException(spec.commandLine(),
-                                    MessageCatalogue.format(locale, "operator.devices.revoke_usage", Map.of()));
+            boolean byId = !others && !all;
+            if (byId && deviceId == null) {
+                throw usageFailure(locale);
             }
-
+            RevokeTarget target = null;
+            if (byId) {
+                var outcome = resolveTarget(runtime, failures, locale);
+                if (outcome.target() == null) {
+                    return outcome.exitCode();
+                }
+                target = outcome.target();
+            }
             // Every revocation asks, since it cannot be undone; --yes answers it in a script
             // (08-transcripts-later.adoc#t-devices). The operator checks admit an interactive
             // terminal only, so the question can be asked.
-            if (!yes && !confirm()) {
+            var targetLabel = target != null ? target.label() : deviceId;
+            if (!yes && !confirm(targetLabel, out)) {
                 return 0;
             }
-
             var scope = others ? "others" : "all";
-            var path = deviceId != null
-                                ? "/api/v1/web/devices/" + OperatorUrlUtil.encodePathSegment(deviceId)
+            var path = target != null
+                                ? "/api/v1/web/devices/" + OperatorUrlUtil.encodePathSegment(target.id())
                                 : "/api/v1/web/devices?scope=" + scope;
             var response = runtime.send(new HttpRequest("DELETE", path, Map.of(), new byte[0]));
             if (response.status() == 200 || response.status() == 204) {
-                printRevocation(out, locale, response.body());
+                printRevocation(out, locale, response.body(), target != null ? target.id() : null);
                 return 0;
             }
             return refused(failures, locale, response);
         }
 
-        private void printRevocation(PrintWriter out, String locale, byte[] body) {
+        private TargetOutcome resolveTarget(RuntimeClient runtime, PrintWriter failures, String locale)
+                            throws IOException {
+            var listResponse = runtime.send(HttpRequest.get("/api/v1/web/devices"));
+            if (listResponse.status() != 200) {
+                return new TargetOutcome(null, refused(failures, locale, listResponse));
+            }
+            var listed = parseDevices(listResponse.body());
+            var requested = Objects.requireNonNull(deviceId);
+            if (requested.chars().allMatch(Character::isDigit)) {
+                var chosen = listed.get(revokePosition(requested, listed.size(), locale) - 1);
+                return new TargetOutcome(new RevokeTarget(chosen.id(), chosen.label()), 0);
+            }
+            var match = listed.stream().filter(item -> item.id().equals(requested)).findFirst().orElse(null);
+            return new TargetOutcome(new RevokeTarget(requested, match != null ? match.label() : requested), 0);
+        }
+
+        private int revokePosition(String requested, int size, String locale) {
+            try {
+                var position = Integer.parseInt(requested);
+                if (position >= 1 && position <= size) {
+                    return position;
+                }
+            } catch (NumberFormatException _) {
+                // Overflowing digits are no listed position and fall into the usage refusal below.
+            }
+            // A bare number names only a position of the printed list; anything else is refused
+            // with the usage text of the verb, never sent as an id.
+            throw usageFailure(locale);
+        }
+
+        private CommandLine.ParameterException usageFailure(String locale) {
+            return new CommandLine.ParameterException(spec.commandLine(),
+                                MessageCatalogue.format(locale, "operator.devices.revoke_usage", Map.of()));
+        }
+
+        /** A device to revoke: its wire id and the label the confirmation names. */
+        private record RevokeTarget(String id, String label) {
+        }
+
+        /** The resolved target, or the exit code of the refused device listing. */
+        private record TargetOutcome(@Nullable RevokeTarget target, int exitCode) {
+        }
+
+        private static List<DeviceInfo> parseDevices(byte[] body) throws IOException {
+            var parsed = JsonTree.parse(body);
+            if (!(parsed instanceof List<?> list)) {
+                return List.of();
+            }
+            var result = new ArrayList<DeviceInfo>();
+            int index = 1;
+            for (var item : list) {
+                result.add(extractDeviceInfo(item, index++));
+            }
+            return List.copyOf(result);
+        }
+
+        private void printRevocation(PrintWriter out, String locale, byte[] body, @Nullable String revokedId) {
             String label = null;
             int revokedCount = 1;
             try {
@@ -444,9 +504,9 @@ public final class WebCommand implements Callable<Integer> {
             } catch (IOException _) {
                 // a body-less 204 revokes the one entry named on the command line
             }
-            if (deviceId != null && !all) {
-                out.println(MessageCatalogue.format(locale, "operator.devices.revoked_this",
-                                    Map.of(LABEL, TerminalSanitizer.sanitizeLine(label != null ? label : deviceId))));
+            if (revokedId != null && !all) {
+                out.println(MessageCatalogue.format(locale, "operator.devices.revoked",
+                                    Map.of(LABEL, TerminalSanitizer.sanitizeLine(label != null ? label : revokedId))));
             } else {
                 out.println(MessageCatalogue.format(locale, "operator.devices.revoked_all",
                                     Map.of("count", revokedCount)));
@@ -486,106 +546,6 @@ public final class WebCommand implements Callable<Integer> {
             }
 
             renderDevices(response.body(), out, locale, networkListenerState(runtime), context.clock());
-            if (interactive && context.isInteractiveTerminal()) {
-                var parsed = JsonTree.parse(response.body());
-                if (parsed instanceof List<?> list && !list.isEmpty()) {
-                    return handleInteractive(runtime, out, failures, list);
-                }
-            }
-            return 0;
-        }
-
-        private int handleInteractive(RuntimeClient runtime, PrintWriter out, PrintWriter failures, List<?> list) {
-            var locale = context.clientEnvironment().locale();
-            try (var lease = context.openTerminal()) {
-                var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
-                var prompt = MessageCatalogue.format(locale, "operator.devices.act_prompt",
-                                    Map.of("range", "1-" + list.size()))
-                                    + MessageCatalogue.format(locale, "operator.devices.act_options",
-                                    Map.of("others", MessageCatalogue.format(locale,
-                                                                            "operator.devices.others", Map.of()),
-                                                        LISTENER_OFF_ALT, MessageCatalogue.format(locale,
-                                                                            "operator.devices.listener_off", Map.of()),
-                                                        "leave", MessageCatalogue.format(locale,
-                                                                            "operator.devices.leave", Map.of())));
-                var line = reader.readLine(AsciiOutput.text(context, prompt));
-                if (line != null) {
-                    return processInteractiveChoice(runtime, out, failures, reader, list, line.trim());
-                }
-                return 0;
-            }
-            catch (EndOfFileException _) {
-                // Ctrl+D at a device prompt leaves with 0, as `q`/`leave` and the revoke
-                // confirmation already do: an end of input is not a failed act.
-                return 0;
-            }
-            catch (UserInterruptException interrupt) {
-                // Ctrl+C at the device prompt is the exit-code table's 130, never a swallowed read.
-                throw interrupt;
-            }
-            catch (IOException _) {
-                // The act did not run: say so on stderr and leave with the failure, never a silent 0.
-                out.flush();
-                failures.println(MessageCatalogue.format(locale, "operator.devices.act_failed", Map.of()));
-                failures.flush();
-                return PmOperator.EXIT_FAILURE;
-            }
-        }
-
-        private int processInteractiveChoice(RuntimeClient runtime, PrintWriter out, PrintWriter failures,
-                            LineReader reader, List<?> list, String choice) throws IOException {
-            if ("q".equalsIgnoreCase(choice) || "leave".equalsIgnoreCase(choice) || choice.isEmpty()) {
-                return 0;
-            }
-            if ("o".equalsIgnoreCase(choice)) {
-                this.others = true;
-                return handleRevoke(runtime, out, failures);
-            }
-            if ("n".equalsIgnoreCase(choice)) {
-                return handleListenerOff(runtime, out, failures);
-            }
-            return processDeviceIndexChoice(runtime, out, failures, reader, list, choice);
-        }
-
-        private int processDeviceIndexChoice(RuntimeClient runtime, PrintWriter out, PrintWriter failures,
-                            LineReader reader, List<?> list, String choice) throws IOException {
-            var locale = context.clientEnvironment().locale();
-            int num;
-            try {
-                num = Integer.parseInt(choice);
-            } catch (NumberFormatException _) {
-                return 0;
-            }
-            if (num < 1 || num > list.size()) {
-                return 0;
-            }
-            var item = list.get(num - 1);
-            var devInfo = extractDeviceInfo(item, num);
-            out.println(MessageCatalogue.format(locale, "operator.devices.selected",
-                                Map.of(INDEX, num, LABEL, devInfo.label())));
-            out.flush();
-            var actLine = reader.readLine(AsciiOutput.text(context,
-                                MessageCatalogue.format(locale,
-                                                    "operator.devices.rename_or_revoke_prompt", Map.of())));
-            if (actLine == null) {
-                return 0;
-            }
-            var act = actLine.trim();
-            if ("r".equalsIgnoreCase(act) || RENAME.equalsIgnoreCase(act)) {
-                var newLbl = reader.readLine(AsciiOutput.text(context,
-                                    MessageCatalogue.format(locale, "operator.devices.label_input",
-                                                        Map.of(LABEL, devInfo.label()))));
-                if (newLbl != null && !newLbl.trim().isEmpty()) {
-                    this.deviceId = devInfo.id();
-                    this.newLabel = newLbl.trim();
-                    return handleRename(runtime, out, failures);
-                }
-                return 0;
-            }
-            if ("x".equalsIgnoreCase(act) || REVOKE.equalsIgnoreCase(act)) {
-                this.deviceId = devInfo.id();
-                return handleRevoke(runtime, out, failures);
-            }
             return 0;
         }
 
@@ -619,12 +579,12 @@ public final class WebCommand implements Callable<Integer> {
                 for (var item : list) {
                     printDevice(out, idx++, item, locale, clock);
                 }
-                out.println();
                 out.println(MessageCatalogue.format(locale, "operator.devices.console_not_listed",
                                     Map.of("state", listenerState)));
             } else {
                 out.println(MessageCatalogue.format(locale, "operator.devices.none", Map.of()));
             }
+            out.println(MessageCatalogue.format(locale, "operator.devices.act_on_one", Map.of()));
         }
 
         private static void printDevice(PrintWriter out, int idx, Object item, String locale, Clock clock) {
@@ -633,22 +593,25 @@ public final class WebCommand implements Callable<Integer> {
                 var labelVal = rawLabel != null
                                     ? TerminalSanitizer.sanitizeLine(rawLabel.toString())
                                     : MessageCatalogue.format(locale, "operator.devices.unnamed", Map.of());
+                var idObj = dev.get("device_id");
+                var idVal = TerminalSanitizer.sanitizeLine(idObj != null ? idObj.toString() : String.valueOf(idx));
                 var pairedFrom = dev.get("paired_from");
                 var fromStr = MessageCatalogue.format(locale, "operator.devices.from_network", Map.of());
                 if (LOOPBACK.equals(pairedFrom)) {
-                    fromStr = LOOPBACK;
-                } else if (pairedFrom != null) {
+                    fromStr = MessageCatalogue.format(locale, "operator.devices.from_loopback", Map.of());
+                } else if (pairedFrom != null && !"network".equals(pairedFrom) && !"lan".equals(pairedFrom)) {
                     fromStr = TerminalSanitizer.sanitizeLine(pairedFrom.toString());
                 }
                 var pairedDate = formatPairedDate(dev.get("created_at"), locale, clock);
                 var lastUsed = formatLastUsed(locale, dev.get("last_used_at"), clock);
 
                 out.println(MessageCatalogue.format(locale, "operator.devices.row",
-                                    Map.of(INDEX, idx, LABEL, labelVal, "date", pairedDate,
+                                    Map.of(INDEX, idx, LABEL, labelVal, "id", idVal, "date", pairedDate,
                                                         "from", fromStr, "last_used", lastUsed)));
             } else {
                 out.println(MessageCatalogue.format(locale, "operator.devices.row_plain",
-                                    Map.of(INDEX, idx, LABEL, TerminalSanitizer.sanitizeLine(String.valueOf(item)))));
+                                    Map.of(INDEX, idx, LABEL, TerminalSanitizer.sanitizeLine(String.valueOf(item)),
+                                                        "id", String.valueOf(idx))));
             }
         }
 
@@ -679,11 +642,16 @@ public final class WebCommand implements Callable<Integer> {
             }
         }
 
-        private boolean confirm() {
+        private boolean confirm(@Nullable String targetLabel, PrintWriter out) {
             try (var lease = context.openTerminal()) {
                 var termOut = lease.terminal().writer();
                 var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
                 var locale = context.clientEnvironment().locale();
+                if (targetLabel != null && !others && !all) {
+                    out.println(MessageCatalogue.format(locale, "operator.devices.revoke_confirm",
+                                        Map.of(LABEL, TerminalSanitizer.sanitizeLine(targetLabel))));
+                    out.flush();
+                }
                 var prompt = AsciiOutput.text(context,
                                     MessageCatalogue.format(locale, "operator.devices.revoke_prompt", Map.of()));
                 while (true) {

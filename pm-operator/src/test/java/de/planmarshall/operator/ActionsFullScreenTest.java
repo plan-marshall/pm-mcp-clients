@@ -189,7 +189,7 @@ class ActionsFullScreenTest {
             assertFalse(screen.stream().anyMatch(line -> line.contains("Pause\u2026")), screen.toString());
             ControlFixture.delay(200L);
             virtual.type("\u001b");
-            ControlFixture.delay(150L);
+            ControlFixture.await(() -> !ControlFixture.shows(virtual, "has ended: its view, and a chat about it"));
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -212,7 +212,7 @@ class ActionsFullScreenTest {
                                 screen.toString());
             ControlFixture.delay(200L);
             virtual.type("\u001b");
-            ControlFixture.delay(150L);
+            ControlFixture.await(() -> !ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics"));
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -236,7 +236,7 @@ class ActionsFullScreenTest {
                                 request -> request.endsWith("/api/v1/plans/relay-metrics/actions/pause")));
             ControlFixture.delay(150L);
             virtual.type("\u001b");
-            ControlFixture.delay(150L);
+            ControlFixture.await(() -> !ControlFixture.shows(virtual, "Start"));
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -458,14 +458,23 @@ class ActionsFullScreenTest {
         return thread;
     }
 
-    private static void select(VirtualScreenTerminal virtual, String title) {
-        for (int step = 0; step < 8; step++) {
-            if (virtual.screen().lines().stream()
-                                .anyMatch(line -> line.startsWith("\u25b6") && line.contains(title))) {
+    private static void select(VirtualScreenTerminal virtual, String title) throws Exception {
+        ControlFixture.await(() -> virtual.screen().lines().stream()
+                            .anyMatch(line -> line.startsWith("\u25b6")));
+        for (int step = 0; step < 12; step++) {
+            var current = virtual.screen().lines().stream()
+                                .filter(line -> line.startsWith("\u25b6"))
+                                .findFirst()
+                                .orElse("");
+            if (current.contains(title)) {
                 return;
             }
             virtual.type("j");
-            ControlFixture.delay(60L);
+            ControlFixture.await(() -> virtual.screen().lines().stream()
+                                .filter(line -> line.startsWith("\u25b6"))
+                                .findFirst()
+                                .map(line -> !line.equals(current))
+                                .orElse(false));
         }
         fail("the row " + title + " was not reached: " + virtual.screen().lines());
     }

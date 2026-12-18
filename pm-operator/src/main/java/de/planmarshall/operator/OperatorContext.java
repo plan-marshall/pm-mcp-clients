@@ -69,6 +69,7 @@ public final class OperatorContext {
     private final TerminalProvider terminalProvider;
     private final BrowserOpener browserOpener;
     private final Clock clock;
+    private final Path workingDirectory;
     private final ConsoleNoticeBuffer noticeBuffer = new ConsoleNoticeBuffer();
     private final AtomicBoolean consoleActive = new AtomicBoolean(false);
     private final Deque<Terminal> scopedTerminals = new ArrayDeque<>();
@@ -104,7 +105,7 @@ public final class OperatorContext {
      */
     public OperatorContext(Map<String, String> environment, Path userHome, boolean interactiveTerminal,
                         ClientEnvironment clientEnvironment) {
-        this(environment, userHome, interactiveTerminal, clientEnvironment, null, null);
+        this(environment, userHome, interactiveTerminal, clientEnvironment, null, null, null);
     }
 
     /**
@@ -146,20 +147,18 @@ public final class OperatorContext {
      * @param terminalProvider provider for JLine terminal, {@code null} for default
      * @param browserOpener    browser opener, {@code null} for default
      * @param clock            the clock to use, {@code null} for {@link Clock#systemDefaultZone()}
+     * @param workingDirectory the directory the verb treats as the working directory, {@code null}
+     *                         for the process working directory
      */
     record Seams(@Nullable TerminalProvider terminalProvider, @Nullable BrowserOpener browserOpener,
-    @Nullable Clock clock) {
+    @Nullable Clock clock, @Nullable Path workingDirectory) {
+
+        Seams(@Nullable TerminalProvider terminalProvider, @Nullable BrowserOpener browserOpener,
+                            @Nullable Clock clock) {
+            this(terminalProvider, browserOpener, clock, null);
+        }
     }
 
-    /**
-     * Creates an operator context with the seams a test injects.
-     *
-     * @param environment         the process environment
-     * @param userHome            the user's home directory
-     * @param interactiveTerminal {@code true} if attached to an interactive terminal
-     * @param clientEnvironment   the captured client environment
-     * @param seams               what is injected: terminal, browser and clock
-     */
     OperatorContext(Map<String, String> environment, Path userHome, boolean interactiveTerminal,
                         ClientEnvironment clientEnvironment, Seams seams) {
         var injectedTerminal = seams.terminalProvider();
@@ -176,6 +175,8 @@ public final class OperatorContext {
                             : () -> defaultTerminal(interactiveTerminal);
         this.browserOpener = injectedBrowser != null ? injectedBrowser : OperatorContext::defaultBrowserOpen;
         this.clock = injectedClock != null ? injectedClock : Clock.systemDefaultZone();
+        this.workingDirectory = seams.workingDirectory() != null ? seams.workingDirectory().toAbsolutePath().normalize()
+                            : Path.of("").toAbsolutePath();
     }
 
     /** @return the context of the running process */
@@ -247,6 +248,11 @@ public final class OperatorContext {
     /** @return the clock of this context */
     public Clock clock() {
         return clock;
+    }
+
+    /** @return the directory the verb treats as its working directory */
+    public Path workingDirectory() {
+        return workingDirectory;
     }
 
     /**

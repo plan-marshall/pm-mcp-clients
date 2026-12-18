@@ -335,12 +335,14 @@ class SystemFullScreenTest {
             await(() -> virtual.screen().lines().stream()
                                 .anyMatch(candidate -> candidate.contains("planner")
                                                     && candidate.contains("claude")
-                                                    && candidate.contains("busy")));
+                                                    && candidate.contains("busy")
+                                                    && candidate.contains("fix-relay")));
 
             var line = virtual.screen().lines().stream()
                                 .filter(candidate -> candidate.contains("planner")
                                                     && candidate.contains("claude")
-                                                    && candidate.contains("busy"))
+                                                    && candidate.contains("busy")
+                                                    && candidate.contains("fix-relay"))
                                 .findFirst().orElseThrow();
             var tokens = line.trim().split("\\s+");
             var start = indexOf(tokens, "planner");

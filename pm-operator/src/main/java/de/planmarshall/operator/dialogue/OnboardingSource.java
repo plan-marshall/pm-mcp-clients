@@ -99,8 +99,9 @@ public final class OnboardingSource implements StateDialogue.Source {
     public StateDialogue.Frame choose(String linkId, Map<String, Object> values) throws IOException {
         gate.verifyAct();
         var body = new LinkedHashMap<String, Object>();
-        body.put("link", linkId);
         body.putAll(values);
+        // A typed value named link never overwrites the link id the state is answering.
+        body.put("link", linkId);
         var response = runtime.send(HttpRequest.json("POST", STEP_PATH,
                             JsonTree.write(body)));
         if (response.status() != 200) {
