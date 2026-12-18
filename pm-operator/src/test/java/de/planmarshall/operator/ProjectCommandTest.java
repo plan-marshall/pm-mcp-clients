@@ -96,6 +96,31 @@ class ProjectCommandTest {
     }
 
     @Test
+    @DisplayName("a project setup stopped at a linkless state exits with the missing-input code")
+    void projectSetupLinklessStateExitsWithMissingInput() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/projects/cui-parent/setup".equals(request.target())) {
+                response.json(200, """
+                                    {"project_id":"cui-parent","state":"project.identity","step":2,
+                                     "total_steps":10,"id":"cui-parent","name":"cui-parent","pilot":false,
+                                     "links":{}}
+                                    """);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = executeWithInput("", "project", "setup", "cui-parent");
+
+        assertAll(
+                            () -> assertEquals(3, code, out.toString() + err.toString()),
+                            () -> assertTrue(out.toString().contains("The project setup needs"),
+                                                out.toString()),
+                            () -> assertTrue(out.toString().contains("run the verb interactively"),
+                                                out.toString()));
+    }
+
+    @Test
     @DisplayName("project setup runs the state dialogue on the project's onboarding resource")
     void projectSetupRunsTheDialogue() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);

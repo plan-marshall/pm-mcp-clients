@@ -975,7 +975,7 @@ class OnboardingScenarioTest {
                             linkIds(scenario, "providers.verify-consent")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
                             linkIds(scenario, "roles.consent")),
-                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                    () -> assertEquals(List.of("yes_remember", "no"),
                             linkIds(scenario, "roles.speech-consent")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
                             linkIds(scenario, "harness.consent")),

@@ -428,12 +428,7 @@ class StateDialogueTest {
                             "Checking 2 harnesses", Map.of(), List.of());
         var source = new SlowWorkingSource(2000, working, completed());
         var clock = new long[]{0};
-        var pacer = new StateDialogue.Pacer() {
-            @Override
-            public void pauseNanos(long nanos) {
-                clock[0] += nanos;
-            }
-        };
+        StateDialogue.Pacer pacer = nanos -> clock[0] += nanos;
         var writer = new StringWriter();
         var out = new PrintWriter(writer, true);
         var dialogue = new StateDialogue(source, out, "en",
@@ -778,7 +773,7 @@ class StateDialogueTest {
         var source = new RecordingSource(frame, completed());
         var writer = new StringWriter();
 
-        dialogue(source, "\nxx\n7\n9\nalpha\nnope\n1 2 1\n{\n\n1 3 7\n1\n", writer).run();
+        dialogue(source, "\nxx\n7\n9\nalpha\nnope\n1 2 1\n{\n\n2 4 5 6\n\n", writer).run();
 
         var body = source.bodies.getFirst();
         assertAll(

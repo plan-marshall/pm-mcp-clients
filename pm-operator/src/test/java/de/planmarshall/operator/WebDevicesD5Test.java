@@ -187,26 +187,29 @@ class WebDevicesD5Test {
     @DisplayName("a bare number matching no listed position is refused with the usage text")
     void revokeByUnknownPositionRefusedWithUsage() throws Exception {
         seed();
-        var writer = new StringWriter();
-        var failures = new StringWriter();
-        var cmd = new CommandLine(new WebCommand.DevicesCommand(context("\n", "en", null)));
-        cmd.setOut(new PrintWriter(writer));
-        cmd.setErr(new PrintWriter(failures));
+        for (var position : List.of("9", "4294967297", "999999999999999999999")) {
+            var writer = new StringWriter();
+            var failures = new StringWriter();
+            var cmd = new CommandLine(new WebCommand.DevicesCommand(context("\n", "en", null)));
+            cmd.setOut(new PrintWriter(writer));
+            cmd.setErr(new PrintWriter(failures));
 
-        int code;
-        try {
-            code = cmd.execute("revoke", "9");
-        } catch (CommandLine.ParameterException failure) {
-            code = failure.getCommandLine().getCommandSpec().exitCodeOnInvalidInput();
-            failures.write(failure.getMessage());
+            int code;
+            try {
+                code = cmd.execute("revoke", position);
+            } catch (CommandLine.ParameterException failure) {
+                code = failure.getCommandLine().getCommandSpec().exitCodeOnInvalidInput();
+                failures.write(failure.getMessage());
+            }
+
+            var errText = failures.toString();
+            final int exitCode = code;
+            assertAll(
+                                () -> assertEquals(2, exitCode, errText),
+                                () -> assertTrue(errText.contains("revoke requires <deviceId>, --others, or --all"),
+                                                    errText),
+                                () -> assertTrue(deletes.isEmpty(), deletes.toString()));
         }
-
-        var errText = failures.toString();
-        final int exitCode = code;
-        assertAll(
-                            () -> assertEquals(2, exitCode, errText),
-                            () -> assertTrue(errText.contains("revoke requires <deviceId>, --others, or --all"), errText),
-                            () -> assertTrue(deletes.isEmpty(), deletes.toString()));
     }
 
     @Test

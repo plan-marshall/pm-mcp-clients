@@ -75,6 +75,8 @@ public final class CredentialsCommand implements Callable<Integer> {
     private static final String NOT_PRESENT = "operator.credentials.not_present";
     private static final String REASON = "reason";
     private static final String COUNT = "count";
+    private static final String KIND_LABEL = "operator.credentials.kind";
+    private static final String NO_EXPIRY = "operator.settings.tokens.no_expiry";
 
     /** The verb label a refusal of {@code credentials remove} names. */
     private static final String VERB_REMOVE = "credentials remove";
@@ -184,20 +186,44 @@ public final class CredentialsCommand implements Callable<Integer> {
         return kind != null && !kind.isBlank() ? kind : MessageCatalogue.format(locale, "common.none", Map.of());
     }
 
-    private static String expiryOf(@Nullable Map<String, Object> status, String locale) {
+    private String expiryOf(@Nullable Map<String, Object> status, String locale) {
         if (status == null) {
-            return MessageCatalogue.format(locale, "operator.settings.tokens.no_expiry", Map.of());
+            return MessageCatalogue.format(locale, NO_EXPIRY, Map.of());
         }
         if (Boolean.TRUE.equals(JsonTree.bool(status, "expired"))) {
-            return MessageCatalogue.format(locale, "operator.settings.tokens.warned",
-                                Map.of("text", MessageCatalogue.format(locale, "operator.settings.tokens.expired",
-                                                    Map.of(COUNT, 0))));
+            return expiredText(status, locale);
+        }
+        var expiry = JsonTree.string(status, "expiry");
+        if (expiry != null && !expiry.isBlank()) {
+            return expiryValueText(status, expiry, locale);
         }
         var days = JsonTree.integer(status, "expires_in_days");
         if (days != null) {
             return MessageCatalogue.format(locale, "operator.settings.tokens.expires", Map.of("days", days));
         }
-        return MessageCatalogue.format(locale, "operator.settings.tokens.no_expiry", Map.of());
+        return MessageCatalogue.format(locale, NO_EXPIRY, Map.of());
+    }
+
+    private String expiryValueText(Map<String, Object> status, String expiry, String locale) {
+        try {
+            var remaining = java.time.Duration.between(context.clock().instant(), java.time.Instant.parse(expiry));
+            if (remaining.isNegative() || remaining.isZero()) {
+                return expiredText(status, locale);
+            }
+            var days = Math.max(1, (remaining.toSeconds() + 86_399) / 86_400);
+            return MessageCatalogue.format(locale, "operator.settings.tokens.expires", Map.of("days", days));
+        } catch (java.time.format.DateTimeParseException _) {
+            return MessageCatalogue.format(locale, NO_EXPIRY, Map.of());
+        }
+    }
+
+    private static String expiredText(Map<String, Object> status, String locale) {
+        var held = JsonTree.integer(status, "held_plans");
+        var text = held != null
+                            ? MessageCatalogue.format(locale, "operator.settings.tokens.expired",
+                                                Map.of(COUNT, held))
+                            : MessageCatalogue.format(locale, "operator.settings.tokens.expired_unknown", Map.of());
+        return MessageCatalogue.format(locale, "operator.settings.tokens.warned", Map.of("text", text));
     }
 
     private static String providerHint(@Nullable Map<String, Object> status, String locale) {
@@ -238,56 +264,76 @@ public final class CredentialsCommand implements Callable<Integer> {
             if (!ROTATE.equals(mode) && (entryKind == null || entryKind.isBlank())) {
                 entryKind = askKind(terminal, out);
                 if (entryKind == null) {
-                    out.println(MessageCatalogue.format(locale, "operator.credentials.store_not_stored", Map.of()));
-                    out.flush();
-                    return 0;
+                    return notStored(out, locale);
                 }
             }
-            char[] secret;
-            try {
-                secret = SecretReader.read(terminal, out, locale);
-            } catch (UserInterruptException _) {
-                // The interrupt at the secret prompt is the exit-code table's 130 as well.
-                throw new StartPrompt.InterruptException();
-            } catch (IOException e) {
-                return ConfigCommand.refuse(err, MessageCatalogue.format(locale, READ_FAILED,
-                                    Map.of(REASON, TerminalSanitizer.sanitize(e.getMessage()))));
-            }
-            try {
-                if (secret == null || secret.length == 0) {
-                    return ConfigCommand.refuse(err, MessageCatalogue.format(locale, READ_FAILED,
-                                        Map.of(REASON, MessageCatalogue.format(locale, SECRET_EMPTY, Map.of()))));
-                }
-                if (!yes) {
-                    var confirmation = confirm(terminal);
-                    if (confirmation == Confirmation.NO_INPUT) {
-                        // No more input at the confirmation: nothing was stored, and input is missing.
-                        out.println(MessageCatalogue.format(locale, "operator.credentials.store_stopped", Map.of()));
-                        out.flush();
-                        return ConfigAspectRun.EXIT_MISSING_INPUT;
-                    }
-                    if (confirmation == Confirmation.BACK) {
-                        out.println(MessageCatalogue.format(locale, "operator.credentials.store_not_stored", Map.of()));
-                        out.flush();
-                        return 0;
-                    }
-                }
-                var body = new LinkedHashMap<String, Object>();
-                body.put(MODE, mode);
-                body.put(SECRET, new String(secret));
-                if (entryKind != null && !entryKind.isBlank()) {
-                    body.put(KIND, entryKind);
-                }
-                if (projectScope != null && !projectScope.isBlank()) {
-                    body.put(PROJECT, projectScope);
-                }
-                var response = context.runtime(true).send(
-                                    HttpRequest.json("PUT", path(key), JsonTree.write(body)));
-                return reportStored(out, err, key, response, storeWire(status), projectScope, terminal);
-            } finally {
-                SecretReader.dispose(secret);
-            }
+            return readAndStore(out, err, key, mode, yes, status, terminal, locale);
         }
+    }
+
+    private static int notStored(PrintWriter out, String locale) {
+        out.println(MessageCatalogue.format(locale, "operator.credentials.store_not_stored", Map.of()));
+        out.flush();
+        return ConfigAspectRun.EXIT_MISSING_INPUT;
+    }
+
+    private int readAndStore(PrintWriter out, PrintWriter err, String key, String mode, boolean yes,
+                        @Nullable Map<String, Object> status, Terminal terminal, String locale) throws IOException {
+        char[] secret;
+        try {
+            secret = SecretReader.read(terminal, out, locale);
+        } catch (UserInterruptException _) {
+            // The interrupt at the secret prompt is the exit-code table's 130 as well.
+            throw new StartPrompt.InterruptException();
+        } catch (IOException e) {
+            return ConfigCommand.refuse(err, MessageCatalogue.format(locale, READ_FAILED,
+                                Map.of(REASON, TerminalSanitizer.sanitize(e.getMessage()))));
+        }
+        try {
+            if (secret == null || secret.length == 0) {
+                return ConfigCommand.refuse(err, MessageCatalogue.format(locale, READ_FAILED,
+                                    Map.of(REASON, MessageCatalogue.format(locale, SECRET_EMPTY, Map.of()))));
+            }
+            var stopped = yes ? null : confirmStore(out, terminal, locale);
+            if (stopped != null) {
+                return stopped;
+            }
+            return putSecret(out, err, key, mode, status, terminal, locale, secret);
+        } finally {
+            SecretReader.dispose(secret);
+        }
+    }
+
+    private @Nullable Integer confirmStore(PrintWriter out, Terminal terminal, String locale) {
+        var confirmation = confirm(terminal);
+        if (confirmation == Confirmation.NO_INPUT) {
+            out.println(MessageCatalogue.format(locale, "operator.credentials.store_stopped", Map.of()));
+            out.flush();
+            return ConfigAspectRun.EXIT_MISSING_INPUT;
+        }
+        if (confirmation == Confirmation.BACK) {
+            out.println(MessageCatalogue.format(locale, "operator.credentials.store_not_stored", Map.of()));
+            out.flush();
+            return 0;
+        }
+        return null;
+    }
+
+    private int putSecret(PrintWriter out, PrintWriter err, String key, String mode,
+                        @Nullable Map<String, Object> status, Terminal terminal, String locale, char[] secret)
+                        throws IOException {
+        var body = new LinkedHashMap<String, Object>();
+        body.put(MODE, mode);
+        body.put(SECRET, new String(secret));
+        if (entryKind != null && !entryKind.isBlank()) {
+            body.put(KIND, entryKind);
+        }
+        if (projectScope != null && !projectScope.isBlank()) {
+            body.put(PROJECT, projectScope);
+        }
+        var response = context.runtime(true).send(
+                            HttpRequest.json("PUT", path(key), JsonTree.write(body)));
+        return reportStored(out, err, key, response, storeWire(status), projectScope, terminal);
     }
 
     /**
@@ -316,14 +362,14 @@ public final class CredentialsCommand implements Callable<Integer> {
             }
             var answer = line.trim();
             if ("1".equals(answer) || "fine-grained".equalsIgnoreCase(answer)) {
-                out.println(MessageCatalogue.format(locale, "operator.credentials.kind", Map.of()) + "  "
+                out.println(MessageCatalogue.format(locale, KIND_LABEL, Map.of()) + "  "
                                     + MessageCatalogue.format(locale, "operator.credentials.kind_fine_grained",
                                     Map.of()));
                 out.flush();
                 return "fine-grained";
             }
             if ("2".equals(answer) || "classic".equalsIgnoreCase(answer)) {
-                out.println(MessageCatalogue.format(locale, "operator.credentials.kind", Map.of()) + "  "
+                out.println(MessageCatalogue.format(locale, KIND_LABEL, Map.of()) + "  "
                                     + MessageCatalogue.format(locale, "operator.credentials.kind_classic",
                                     Map.of()));
                 out.flush();
@@ -376,24 +422,16 @@ public final class CredentialsCommand implements Callable<Integer> {
     private int verifyProviders(PrintWriter out, PrintWriter err, String key, String store,
                         @Nullable String project, Terminal terminal) throws IOException {
         var locale = locale();
-        MachineSettingsRecord settings = null;
-        try {
-            settings = new ConfigCommand(context).readSettingsQuiet();
-        } catch (OperatorRefusedException e) {
-            RefusalRenderer.render(err, locale, e, OperatorStyle.of(context));
+        var hasConsent = hasVerifyConsent(err, locale);
+        if (hasConsent == null) {
             return PmOperator.EXIT_FAILURE;
         }
-
-        var hasConsent = settings != null
-                            && settings.consents().stream().anyMatch(c -> c.kind() == ConsentKind.VERIFY_PROVIDERS);
         if (hasConsent) {
-            out.println(Glyphs.CHECK + " " + MessageCatalogue.format(locale, "common.consent.remembered",
-                                Map.of("action", MessageCatalogue.format(locale,
-                                                    "common.consent.kind.verify_providers", Map.of()))));
-            out.flush();
+            printRememberedConsent(out, locale);
         }
         var facts = new LinkedHashMap<String, String>();
         facts.put("current", store);
+        facts.put("key", key);
         var outcome = ConfigAspectRun.runFor(context, out, err, CREDENTIALS, project,
                             new ConfigAspectRun.Answers(facts, hasConsent ? List.of("verify_providers") : List.of(),
                                                 false, false, false, noInput),
@@ -408,18 +446,59 @@ public final class CredentialsCommand implements Callable<Integer> {
             return ConfigAspectRun.EXIT_MISSING_INPUT;
         }
         var reported = outcome.facts();
+        var failure = verificationFailure(outcome, reported, key, locale);
+        if (failure != null) {
+            return refusedVerify(err, locale, failure);
+        }
+        printVerified(out, locale, key, reported);
+        return 0;
+    }
+
+    private @Nullable Boolean hasVerifyConsent(PrintWriter err, String locale) throws IOException {
+        MachineSettingsRecord settings;
+        try {
+            settings = new ConfigCommand(context).readSettingsQuiet();
+        } catch (OperatorRefusedException e) {
+            RefusalRenderer.render(err, locale, e, OperatorStyle.of(context));
+            return null;
+        }
+        return settings != null
+                            && settings.consents().stream().anyMatch(c -> c.kind() == ConsentKind.VERIFY_PROVIDERS);
+    }
+
+    private static void printRememberedConsent(PrintWriter out, String locale) {
+        out.println(Glyphs.CHECK + " " + MessageCatalogue.format(locale, "common.consent.remembered",
+                            Map.of("action", MessageCatalogue.format(locale,
+                                                "common.consent.kind.verify_providers", Map.of()))));
+        out.flush();
+    }
+
+    private static @Nullable String verificationFailure(ConfigAspectRun.Outcome outcome,
+                        Map<String, Object> reported, String key, String locale) {
         if ("providers.failed".equals(outcome.lastStateId())
                             || Boolean.TRUE.equals(reported.get("failed"))
                             || reported.containsKey("cause")) {
             // A failed check is the verb's refusal: it goes to stderr with its cause, stdout carries none.
             // A check that names no cause still gets one: the catalogue's, never an empty reason.
             var cause = TerminalSanitizer.sanitize(Objects.toString(reported.get("cause"), "")).strip();
-            if (cause.isEmpty()) {
-                cause = MessageCatalogue.format(locale, "operator.credentials.verify_no_cause", Map.of());
-            }
-            return ConfigCommand.refuse(err, Glyphs.CROSS + " " + MessageCatalogue.format(locale,
-                                "operator.credentials.verify_failed", Map.of(REASON, cause)));
+            return cause.isEmpty()
+                                ? MessageCatalogue.format(locale, "operator.credentials.verify_no_cause", Map.of())
+                                : cause;
         }
+        if (reported.get("key") instanceof String subject && !subject.isBlank()
+                            && !subject.equalsIgnoreCase(key)) {
+            return MessageCatalogue.format(locale, "operator.credentials.verify_wrong_key",
+                                Map.of("reported", subject, KEY, key));
+        }
+        if (!"providers.verified".equals(outcome.lastStateId())
+                            && !Boolean.TRUE.equals(reported.get("verified"))
+                            && !Boolean.TRUE.equals(reported.get("ready"))) {
+            return MessageCatalogue.format(locale, "operator.credentials.verify_no_result", Map.of());
+        }
+        return null;
+    }
+
+    private static void printVerified(PrintWriter out, String locale, String key, Map<String, Object> reported) {
         var plans = reported.get("plans") instanceof String text ? TerminalSanitizer.sanitizeLine(text) : "";
         var line = new StringBuilder(Glyphs.CHECK + " ").append(MessageCatalogue.format(locale,
                             "onboard.settings.credential.verified", Map.of(KEY, key)));
@@ -430,7 +509,11 @@ public final class CredentialsCommand implements Callable<Integer> {
         }
         out.println(line);
         out.flush();
-        return 0;
+    }
+
+    private static int refusedVerify(PrintWriter err, String locale, String reason) {
+        return ConfigCommand.refuse(err, Glyphs.CROSS + " " + MessageCatalogue.format(locale,
+                            "operator.credentials.verify_failed", Map.of(REASON, reason)));
     }
 
     /** What the operator answered at the store confirmation. */
@@ -541,7 +624,7 @@ public final class CredentialsCommand implements Callable<Integer> {
             }
             command.printHeader(out, key, "set", status);
             if (kind != null && !kind.isBlank()) {
-                out.println(MessageCatalogue.format(command.locale(), "operator.credentials.kind", Map.of())
+                out.println(MessageCatalogue.format(command.locale(), KIND_LABEL, Map.of())
                                     + "  " + TerminalSanitizer.sanitize(kind));
             }
             out.flush();
@@ -687,8 +770,9 @@ public final class CredentialsCommand implements Callable<Integer> {
             var facts = new LinkedHashMap<String, String>();
             facts.put("current", store);
             var answers = new ConfigAspectRun.Answers(facts, List.of(), false, false, false, noInput);
-            return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(),
-                                CREDENTIALS, answers);
+            var outcome = ConfigAspectRun.runFor(context, spec.commandLine().getOut(),
+                                spec.commandLine().getErr(), CREDENTIALS, answers);
+            return outcome.left() ? ConfigAspectRun.EXIT_MISSING_INPUT : outcome.exitCode();
         }
     }
 }

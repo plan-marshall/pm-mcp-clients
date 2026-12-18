@@ -52,13 +52,14 @@ class AspectRunSourceTest {
         }
     }
 
-    private OperatorContext context() throws IOException {
+    private OperatorContext context() {
         return new OperatorContext(fixture.environment(), tempDir, true,
                             ClientEnvironment.capture(fixture.environment()), null, null);
     }
 
     private AspectRunSource source(OperatorContext context, Map<String, String> facts) throws IOException {
-        return new AspectRunSource(context.runtime(true), context.gate(), "reconfigure:language", "en", null,
+        return new AspectRunSource(context.runtime(true), context.gate(),
+                            new AspectRunSource.Scope("reconfigure:language", "en", null),
                             facts, List.of(), new AspectRunSource.Flags(false, false, false, false));
     }
 
@@ -93,10 +94,8 @@ class AspectRunSourceTest {
     @Test
     @DisplayName("send(link, answered, values) puts the verb's facts into the step body")
     void factsReachTheBodyOfTheAnsweredState() throws Exception {
-        var stateCalls = new ArrayList<Integer>();
         fixture.start((request, response) -> {
             if ("/api/v1/onboarding/state".equals(request.target())) {
-                stateCalls.add(1);
                 response.json(200, settingsChoose());
             } else if ("/api/v1/onboarding/step".equals(request.target())) {
                 bodies.add(request.bodyText());

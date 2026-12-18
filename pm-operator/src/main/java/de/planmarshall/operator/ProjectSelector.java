@@ -53,6 +53,7 @@ public final class ProjectSelector {
     private static final String OPTION = "--project";
     private static final String OPTION_PREFIX = "--project=";
     private static final String PLAN_OPTION = "--plan";
+    private static final String PROJECT_LABEL = "project";
     private static final String PLAN_OPTION_PREFIX = "--plan=";
     private static final String DOT = ".";
     private static final String GIT_MARKER = ".git";
@@ -174,7 +175,7 @@ public final class ProjectSelector {
         if (resolved == null) {
             if (machineReadable) {
                 RefusalRenderer.renderJson(err, locale,
-                                    new OperatorRefusedException("project", ApiErrorCode.PROJECT_NOT_ENROLLED));
+                                    new OperatorRefusedException(PROJECT_LABEL, ApiErrorCode.PROJECT_NOT_ENROLLED));
             } else {
                 RefusalRenderer.render(err, locale, ApiErrorCode.PROJECT_NOT_ENROLLED);
             }
@@ -215,7 +216,10 @@ public final class ProjectSelector {
         if (remoteUrl == null || remoteUrl.isBlank()) {
             return Optional.empty();
         }
-        var trimmed = remoteUrl.strip().replaceAll("/+$", "");
+        var trimmed = remoteUrl.strip();
+        while (trimmed.endsWith("/")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
         var slash = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf(':'));
         var base = slash >= 0 ? trimmed.substring(slash + 1) : trimmed;
         if (base.endsWith(".git")) {
@@ -301,7 +305,8 @@ public final class ProjectSelector {
         if (!decision.proceed()) {
             return Outcome.stopping(decision.exitCode());
         }
-        return Outcome.proceeding(replace(args, PLAN_OPTION, PLAN_OPTION_PREFIX, decision.planId()));
+        return Outcome.proceeding(replace(args, PLAN_OPTION, PLAN_OPTION_PREFIX,
+                            Objects.requireNonNull(decision.planId(), "planId")));
     }
 
     /**
@@ -356,7 +361,8 @@ public final class ProjectSelector {
                 if (id == null || id.isBlank()) {
                     continue;
                 }
-                result.add(new PlanChoice(id, Objects.requireNonNullElse(JsonTree.string(map, "project"), ""),
+                var planId = Objects.requireNonNull(id, "id");
+                result.add(new PlanChoice(planId, Objects.requireNonNullElse(JsonTree.string(map, PROJECT_LABEL), ""),
                                     Objects.requireNonNullElse(JsonTree.string(map, "phase"), ""),
                                     Objects.requireNonNullElse(JsonTree.string(map, "state"), "")));
             }
@@ -395,31 +401,7 @@ public final class ProjectSelector {
             var prompt = AsciiOutput.text(context,
                                 MessageCatalogue.format(locale, "operator.plan.select.prompt",
                                                     Map.of("count", plans.size())) + PROMPT_SUFFIX);
-            for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-                String answer;
-                try {
-                    answer = active.readLine(prompt);
-                } catch (UserInterruptException _) {
-                    return new PlanDecision(null, false, StartPrompt.EXIT_INTERRUPTED);
-                } catch (EndOfFileException _) {
-                    return new PlanDecision(null, false, LEAVE_CODE);
-                }
-                if (answer == null) {
-                    return new PlanDecision(null, false, LEAVE_CODE);
-                }
-                var trimmed = answer.trim();
-                if (trimmed.isEmpty() || LEAVE.equalsIgnoreCase(trimmed)) {
-                    return new PlanDecision(null, false, LEAVE_CODE);
-                }
-                var chosen = parsePlanChoice(trimmed, plans);
-                if (chosen != null) {
-                    return new PlanDecision(chosen.id(), true, LEAVE_CODE);
-                }
-                err.println(MessageCatalogue.format(locale, "operator.plan.select.invalid",
-                                    Map.of("input", OutputSafety.stripControlSequences(answer))));
-                err.flush();
-            }
-            return new PlanDecision(null, false, FAILURE_CODE);
+            return readPlanDecision(active, prompt, err, locale, plans);
         } finally {
             if (terminal != null && context.ownsTerminal(terminal)) {
                 try {
@@ -429,6 +411,40 @@ public final class ProjectSelector {
                 }
             }
         }
+    }
+
+    private static PlanDecision readPlanDecision(LineReader active, String prompt, PrintWriter err, String locale,
+                        List<PlanChoice> plans) {
+        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+            String answer;
+            try {
+                answer = active.readLine(prompt);
+            } catch (UserInterruptException _) {
+                return new PlanDecision(null, false, StartPrompt.EXIT_INTERRUPTED);
+            } catch (EndOfFileException _) {
+                return new PlanDecision(null, false, LEAVE_CODE);
+            }
+            if (leavesPlan(answer)) {
+                return new PlanDecision(null, false, LEAVE_CODE);
+            }
+            var trimmed = Objects.requireNonNull(answer).trim();
+            var chosen = parsePlanChoice(trimmed, plans);
+            if (chosen != null) {
+                return new PlanDecision(chosen.id(), true, LEAVE_CODE);
+            }
+            err.println(MessageCatalogue.format(locale, "operator.plan.select.invalid",
+                                Map.of("input", OutputSafety.stripControlSequences(answer))));
+            err.flush();
+        }
+        return new PlanDecision(null, false, FAILURE_CODE);
+    }
+
+    private static boolean leavesPlan(@Nullable String answer) {
+        if (answer == null) {
+            return true;
+        }
+        var trimmed = answer.trim();
+        return trimmed.isEmpty() || LEAVE.equalsIgnoreCase(trimmed);
     }
 
     /**
@@ -629,7 +645,7 @@ public final class ProjectSelector {
     private record Decision(@Nullable EnrolledProject project, boolean proceed, int exitCode) {
 
         private static Decision chosen(EnrolledProject project) {
-            return new Decision(Objects.requireNonNull(project, "project"), true, LEAVE_CODE);
+            return new Decision(Objects.requireNonNull(project, PROJECT_LABEL), true, LEAVE_CODE);
         }
 
         private static Decision left() {

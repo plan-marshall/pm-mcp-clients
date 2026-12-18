@@ -86,10 +86,6 @@ class WebDevicesCommandTest {
      * @return the context, its writer discarded
      * @throws IOException if the terminal cannot be built
      */
-    private OperatorContext createFailingReadContext() throws IOException {
-        return createFailingReadContext(new ByteArrayOutputStream());
-    }
-
     private OperatorContext createFailingReadContext(ByteArrayOutputStream terminalOut) throws IOException {
         var failing = new InputStream() {
             @Override
@@ -128,7 +124,7 @@ class WebDevicesCommandTest {
                                       {
                                         "device_id": "dev-2",
                                         "label": "Safari on iPad",
-                                        "paired_from": "network",
+                                        "paired_from": "lan",
                                         "created_at": "2026-05-20T10:00:00Z",
                                         "last_used_at": "%s"
                                       },

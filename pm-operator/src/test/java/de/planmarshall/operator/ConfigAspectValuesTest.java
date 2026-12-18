@@ -23,8 +23,10 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
 import org.junit.jupiter.api.AfterEach;
@@ -33,7 +35,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 @EnableGeneratorController
 @DisplayName("config aspect effective values and non-interactive runs")
@@ -69,16 +72,28 @@ class ConfigAspectValuesTest {
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
 
+    static Stream<Arguments> aspectCases() {
+        return Stream.of(OnboardingAspect.values()).map(aspect -> {
+            var expected = switch (aspect) {
+                case LANGUAGE -> new String[]{"language", "language.reconfigure", "language.interface", "fr", "machine"};
+                case HARNESSES -> new String[]{"harnesses", "harness.reconfigure", "harness.enrolled",
+                                    "claude", "machine"};
+                case MODELS -> new String[]{"models", "catalogue.reconfigure", "models.allowed",
+                                    "anthropic:claude", "project"};
+                case ROLES -> new String[]{"roles", "roles.reconfigure", "roles", "default", "machine"};
+                case CREDENTIALS -> new String[]{"credentials", "store.reconfigure",
+                                    "credentials.store", "os", "machine"};
+                case PROVIDERS -> new String[]{"providers", "providers.reconfigure",
+                                    "providers.verified", "github", "team"};
+                case PLANS -> new String[]{"plan-defaults", "defaults.reconfigure",
+                                    "plan_defaults.landing", "pull-request", "machine"};
+            };
+            return Arguments.of(expected[0], expected[1], expected[2], expected[3], expected[4]);
+        });
+    }
+
     @ParameterizedTest(name = "{0} prints its effective values and their source")
-    @CsvSource(delimiter = '|', value = {
-                        "language|language.reconfigure|language.interface|fr|machine",
-                        "harnesses|harness.reconfigure|harness.enrolled|claude|machine",
-                        "models|catalogue.reconfigure|models.allowed|anthropic:claude|project",
-                        "roles|roles.reconfigure|roles|default|machine",
-                        "credentials|store.reconfigure|credentials.store|os|machine",
-                        "providers|providers.reconfigure|providers.verified|github|team",
-                        "plan-defaults|defaults.reconfigure|plan_defaults.landing|pull-request|machine"
-    })
+    @MethodSource("aspectCases")
     @DisplayName("each aspect prints its effective values and their source after the run")
     void eachAspectPrintsEffectiveValuesAndSource(String verb, String stateId, String key, String value,
                         String origin) throws Exception {

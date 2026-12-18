@@ -66,6 +66,8 @@ public final class ProjectCommand implements Callable<Integer> {
     private static final String PROJECTS_API = "/api/v1/projects/";
     private static final String KEY_PROJECT_NOT_FOUND = "operator.project.not_found";
     private static final String PARAM_PROJECT = "project";
+    private static final String TITLE = "title";
+    private static final String NEED = "need";
     private static final String PARAM_VALUE = "value";
     private static final String PARAM_REASON = "reason";
     private static final String ERR_ENROLMENT_ROOT_CONFLICT = "enrolment_root_conflict";
@@ -327,7 +329,7 @@ public final class ProjectCommand implements Callable<Integer> {
         private int stopAtMissingInput(PrintWriter out, String locale, StartPrompt.MissingInputException missing,
                             @Nullable Started started) {
             out.println(MessageCatalogue.format(locale, "project.add.no_input",
-                                Map.of("title", stateTitle(locale, missing.state()), "need", missing.need())));
+                                Map.of(TITLE, stateTitle(locale, missing.state()), NEED, missing.need())));
             if (started != null && !closeEntry(started.entryId())) {
                 out.println(MessageCatalogue.format(locale, KEY_CLOSE_FAILED,
                                     Map.of("entry", String.valueOf(started.entryId()))));
@@ -473,7 +475,7 @@ public final class ProjectCommand implements Callable<Integer> {
                     var frame = source.choose(step);
                     out.println(MessageCatalogue.format(locale, "project.setup.step_line",
                                         Map.of("step", OutputSafety.stripControlSequences(step),
-                                                            "title", dialogue.title(frame))));
+                                                            TITLE, dialogue.title(frame))));
                     out.flush();
                     return 0;
                 }
@@ -482,7 +484,7 @@ public final class ProjectCommand implements Callable<Integer> {
                 return dialogue.run().isFinal() ? 0 : EXIT_NEEDS_INPUT;
             } catch (StartPrompt.MissingInputException missing) {
                 out.println(MessageCatalogue.format(locale, "project.add.no_input",
-                                    Map.of("title", stateTitle(locale, missing.state()), "need", missing.need())));
+                                    Map.of(TITLE, stateTitle(locale, missing.state()), NEED, missing.need())));
                 out.flush();
                 return EXIT_NEEDS_INPUT;
             } catch (StartPrompt.InterruptException _) {

@@ -28,6 +28,7 @@ import java.util.Map;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
 import org.junit.jupiter.api.AfterEach;
@@ -271,6 +272,52 @@ class ConfigScreensTest {
                                                 out.toString()),
                             () -> assertTrue(lines.stream().anyMatch(line -> line.startsWith("  Tokens")),
                                                 out.toString()));
+    }
+
+    @Test
+    @DisplayName("German aspect summaries localize models, roles, readiness and languages")
+    void germanSummariesLocalizeAllShapes() {
+        assertAll(
+                            () -> assertEquals("Englisch, Modelle Englisch", ConfigCommand.localizedSummary(
+                                                "de", OnboardingAspect.LANGUAGE, "English, models English")),
+                            () -> assertEquals("4 Modelle auf 2 Harnesses", ConfigCommand.localizedSummary(
+                                                "de", OnboardingAspect.MODELS, "4 models on 2 harnesses")),
+                            () -> assertEquals("Claude Code 2.4.1 (Vorgabe)", ConfigCommand.localizedSummary(
+                                                "de", OnboardingAspect.HARNESSES, "Claude Code 2.4.1 (default)")),
+                            () -> assertEquals("GitHub (gh) nicht bereit", ConfigCommand.localizedSummary(
+                                                "de", OnboardingAspect.PROVIDERS, "GitHub (gh) not ready")),
+                            () -> assertEquals("31 Rollen", ConfigCommand.localizedSummary(
+                                                "de", OnboardingAspect.ROLES, "31 roles")),
+                            () -> assertEquals("English, models English", ConfigCommand.localizedSummary(
+                                                "en", OnboardingAspect.LANGUAGE, "English, models English")),
+                            () -> assertEquals("Custom, Modelle Foo", ConfigCommand.localizedSummary(
+                                                "de", OnboardingAspect.MODELS, "Custom, models Foo")));
+    }
+
+    @Test
+    @DisplayName("the documents confirmation re-asks on ? and typos and accepts the German back word")
+    void documentsConfirmReAsksAndGermanBackKeeps() throws Exception {
+        var writes = new ArrayList<String>();
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, SETTINGS);
+            } else if ("PUT".equals(request.method())) {
+                writes.add(request.bodyText());
+                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":2}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var terminalOut = new ByteArrayOutputStream();
+
+        int code = run("?\nzz\nzur\u00fcck\n", "de", terminalOut, "config", "documents", "--mode", "copy");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err.toString()),
+                            () -> assertTrue(text.contains("b oder zur\u00fcck"), text),
+                            () -> assertTrue(text.contains("wird hier nicht angeboten"), text),
+                            () -> assertTrue(writes.isEmpty(), writes.toString()));
     }
 
     @Test

@@ -1904,17 +1904,11 @@
         },
         "links": [
           {
-            "id": "yes",
+            "id": "yes_remember",
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/speech-remember",
             "preselected": true
-          },
-          {
-            "id": "yes_remember",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/roles/speech-remember"
           },
           {
             "id": "no",
@@ -1925,11 +1919,6 @@
         ]
       },
       "links": {
-        "yes": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/roles/speech-remember",
-          "next": "roles.review"
-        },
         "yes_remember": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/speech-remember",

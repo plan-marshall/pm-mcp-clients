@@ -399,6 +399,11 @@ public final class StartPrompt {
         return prompt;
     }
 
+    /** @return whether the verb may ask nothing ({@code --no-input}) */
+    public boolean noInput() {
+        return noInput;
+    }
+
     /**
      * The line reader the dialogue draws on. A console or a view lends its terminal, so the reader
      * is built on it; a direct verb has no scope, and the terminal it opens is the process's own for
@@ -408,11 +413,6 @@ public final class StartPrompt {
      *
      * @return the reader over the terminal this dialogue draws on
      */
-    /** @return whether the verb may ask nothing ({@code --no-input}) */
-    public boolean noInput() {
-        return noInput;
-    }
-
     public LineReader reader() {
         synchronized (this) {
             if (reader == null) {

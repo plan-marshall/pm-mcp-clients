@@ -204,8 +204,8 @@ final class ConfigAspectRun {
 
     private Outcome execute(String aspect, @Nullable Terminal terminal) throws IOException {
         var source = new AspectRunSource(context.runtime(true), context.gate(),
-                            AspectRunSource.reconfigureLink(aspect), locale, project, answers.facts(),
-                            answers.consents(),
+                            new AspectRunSource.Scope(AspectRunSource.reconfigureLink(aspect), locale, project),
+                            answers.facts(), answers.consents(),
                             new AspectRunSource.Flags(answers.noIcons(), answers.noAdvice(), answers.yes(),
                                                 answers.noInput()));
         if (terminal != null) {
@@ -271,7 +271,8 @@ final class ConfigAspectRun {
             }
         }
         try {
-            var response = context.runtime(true).send(HttpRequest.get(ConfigCommand.CONFIG_PATH));
+            var configPath = OperatorUrlUtil.appendScope(ConfigCommand.CONFIG_PATH, project, null);
+            var response = context.runtime(true).send(HttpRequest.get(configPath));
             if (response.status() == 200) {
                 for (var value : ConfigCommand.parseValues(response.bodyText())) {
                     if (!AspectOwnedKeys.owningAspect(value.key()).map(aspect::equals).orElse(false)) {

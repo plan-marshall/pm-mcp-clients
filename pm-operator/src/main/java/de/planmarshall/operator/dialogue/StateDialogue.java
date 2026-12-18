@@ -63,6 +63,10 @@ public final class StateDialogue {
 
     private static final long INITIAL_POLL_NANOS = 10_000_000L;
     private static final long MAX_POLL_NANOS = 500_000_000L;
+    private static final String SPLIT = "[\\s,]+";
+    private static final String NOT_OFFERED = "operator.dialogue.not_offered";
+    private static final String INPUT = "input";
+    private static final String OFFERED = "offered";
 
     /**
      * The clock and pause of a working wait; tests inject a fake clock so a wait holds past a bound
@@ -76,12 +80,7 @@ public final class StateDialogue {
         void pauseNanos(long nanos);
     }
 
-    private static final Pacer DEFAULT_PACER = new Pacer() {
-        @Override
-        public void pauseNanos(long nanos) {
-            LockSupport.parkNanos(nanos);
-        }
-    };
+    private static final Pacer DEFAULT_PACER = LockSupport::parkNanos;
     private static final String PROJECT_PREFIX = "project.";
     private static final String ONBOARD_PREFIX = "onboard.";
     private static final String COMPLETED_KIND = "completed";
@@ -399,46 +398,58 @@ public final class StateDialogue {
     public Frame run() throws IOException {
         var frame = source.fetch();
         var display = new DisplayState();
-        @Nullable ChoicePrompt workingPrompt = null;
-        ChoicePrompt.@Nullable InterruptWatch workingAttributes = null;
+        var working = new WorkingState();
         var pollDelayNanos = INITIAL_POLL_NANOS;
         try {
             while (true) {
-                updateDisplay(frame, display, workingPrompt);
+                updateDisplay(frame, display, working.prompt);
                 if (frame.isFinal()) {
                     return frame;
                 }
-                if (frame.links().isEmpty()) {
-                    if ("operator_wait".equals(frame.kind())) {
-                        // A non-final operator wait without links cannot advance on its own: the
-                        // wait ends with the missing-input exit instead of polling forever.
-                        throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
+                if (!frame.links().isEmpty()) {
+                    working.stop();
+                    pollDelayNanos = INITIAL_POLL_NANOS;
+                    var next = answerAndSend(frame);
+                    if (next.redraw()) {
+                        display.last = null;
                     }
-                    if (workingPrompt == null) {
-                        workingPrompt = promptFor(frame.stateId());
-                        workingAttributes = workingPrompt.interruptAsKey();
-                    }
-                    var awaited = awaitWorking(workingPrompt, frame, display.progressShown, pollDelayNanos);
-                    pollDelayNanos = Math.min(pollDelayNanos * 2, MAX_POLL_NANOS);
-                    frame = awaited.frame();
-                    display.progressShown = awaited.progressShown();
+                    frame = next.frame();
                     continue;
                 }
-                pollDelayNanos = INITIAL_POLL_NANOS;
-                if (workingPrompt != null) {
-                    workingPrompt.restoreTerminal(workingAttributes);
-                    workingPrompt = null;
-                    workingAttributes = null;
+                if ("operator_wait".equals(frame.kind())) {
+                    // A non-final operator wait without links cannot advance on its own: the
+                    // wait ends with the missing-input exit instead of polling forever.
+                    throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
                 }
-                var next = answerAndSend(frame);
-                if (next.redraw()) {
-                    display.last = null;
-                }
-                frame = next.frame();
+                var awaited = awaitWorkingFor(working, frame, display, pollDelayNanos);
+                pollDelayNanos = Math.min(pollDelayNanos * 2, MAX_POLL_NANOS);
+                frame = awaited.frame();
+                display.progressShown = awaited.progressShown();
             }
         } finally {
-            if (workingPrompt != null) {
-                workingPrompt.restoreTerminal(workingAttributes);
+            working.stop();
+        }
+    }
+
+    private WorkingStep awaitWorkingFor(WorkingState working, Frame frame, DisplayState display, long pollDelayNanos)
+                        throws IOException {
+        if (working.prompt == null) {
+            working.prompt = promptFor(frame.stateId());
+            working.attributes = working.prompt.interruptAsKey();
+        }
+        return awaitWorking(working.prompt, frame, display.progressShown, pollDelayNanos);
+    }
+
+    /** The open working-wait prompt and its interrupt watch, restored when the wait ends. */
+    private final class WorkingState {
+        private @Nullable ChoicePrompt prompt;
+        private ChoicePrompt.@Nullable InterruptWatch attributes;
+
+        void stop() {
+            if (prompt != null) {
+                prompt.restoreTerminal(attributes);
+                prompt = null;
+                attributes = null;
             }
         }
     }
@@ -519,7 +530,7 @@ public final class StateDialogue {
 
     private void printStopLine(Frame frame) {
         out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.left_onboarding",
-                            Map.of("state", leaveLabel(frame))));
+                            Map.of(STATE, leaveLabel(frame))));
         out.flush();
     }
 
@@ -640,11 +651,13 @@ public final class StateDialogue {
     }
 
     private static boolean isConsent(Frame frame) {
-        // A state whose links answer with yes and no is a consent even when its facts carry no
-        // kind: answering it with an Enter default would grant a consent nobody named.
+        // A consent is a state with a kind and a yes or no link, or one whose links answer with
+        // yes and no even when its facts carry no kind: answering it with an Enter default would
+        // grant a consent nobody named.
         var hasYes = frame.links().stream().anyMatch(link -> "yes".equals(link.id()) || "yes_remember".equals(link.id()));
         var hasNo = frame.links().stream().anyMatch(link -> "no".equals(link.id()));
-        return hasYes && hasNo;
+        var hasKind = frame.facts().get("kind") instanceof String;
+        return (hasKind && (hasYes || hasNo)) || (hasYes && hasNo);
     }
 
     private List<ChoicePrompt.StateChoice> stateChoices(Frame frame) {
@@ -701,19 +714,7 @@ public final class StateDialogue {
         var type = ParamType.parse(rawType);
         var label = fieldLabel(name);
         if (isSecret(name)) {
-            // A secret is never read through the line reader: its echo would show it and its
-            // history would keep it. A list of tokens is read the same way, one secret per line.
-            while (true) {
-                var secret = prompt.readSecretLine(label);
-                if (secret != null && !secret.isBlank()) {
-                    return type.list() ? List.of(secret.split("[\\s,]+")) : secret;
-                }
-                if (type.optional()) {
-                    return SKIP;
-                }
-                out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.empty_secret", Map.of()));
-                out.flush();
-            }
+            return askSecret(prompt, label, type);
         }
         if (type.list()) {
             return askToggle(prompt, frame, name, label, type);
@@ -722,26 +723,42 @@ public final class StateDialogue {
         if (enumValues != null) {
             return askEnum(prompt, frame, name, label, enumValues, type.optional());
         }
-        if ("int".equals(type.scalar())) {
-            return askInt(prompt, label, type.optional());
-        }
-        if ("schema".equals(type.scalar())) {
-            var line = prompt.readPromptedLine(label);
-            if (line.isBlank() && type.optional()) {
+        return askScalar(prompt, label, type);
+    }
+
+    private Object askSecret(ChoicePrompt prompt, String label, ParamType type) {
+        // A secret is never read through the line reader: its echo would show it and its
+        // history would keep it. A list of tokens is read the same way, one secret per line.
+        while (true) {
+            var secret = prompt.readSecretLine(label);
+            if (!secret.isBlank()) {
+                return type.list() ? List.of(secret.split(SPLIT)) : secret;
+            }
+            if (type.optional()) {
                 return SKIP;
             }
-            try {
-                var parsed = JsonTree.parse(line);
-                return parsed != null ? parsed : line;
-            } catch (IOException _) {
-                return line;
-            }
+            out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.empty_secret", Map.of()));
+            out.flush();
+        }
+    }
+
+    private Object askScalar(ChoicePrompt prompt, String label, ParamType type) {
+        if ("int".equals(type.scalar())) {
+            return askInt(prompt, label, type.optional());
         }
         var line = prompt.readPromptedLine(label);
         if (line.isBlank() && type.optional()) {
             return SKIP;
         }
-        return line;
+        if (!"schema".equals(type.scalar())) {
+            return line;
+        }
+        try {
+            var parsed = JsonTree.parse(line);
+            return parsed != null ? parsed : line;
+        } catch (IOException _) {
+            return line;
+        }
     }
 
     private static boolean isSecret(String name) {
@@ -798,8 +815,8 @@ public final class StateDialogue {
                 if (optional) {
                     return SKIP;
                 }
-                out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.not_offered",
-                                    Map.of("input", line, "offered", offered(options))));
+                out.println("  " + MessageCatalogue.format(locale, NOT_OFFERED,
+                                    Map.of(INPUT, line, OFFERED, offered(options))));
                 out.flush();
                 continue;
             }
@@ -807,8 +824,8 @@ public final class StateDialogue {
             if (chosen != null) {
                 return chosen;
             }
-            out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.not_offered",
-                                Map.of("input", line, "offered", offered(options))));
+            out.println("  " + MessageCatalogue.format(locale, NOT_OFFERED,
+                                Map.of(INPUT, line, OFFERED, offered(options))));
             out.flush();
         }
     }
@@ -857,13 +874,22 @@ public final class StateDialogue {
             options = factList(frame, name);
         }
         if (options.isEmpty()) {
-            var line = prompt.readPromptedLine(label).trim();
-            if (line.isEmpty()) {
-                return type.optional() ? SKIP : List.of();
-            }
-            return List.of(line.split("[\\s,]+"));
+            return askPlainList(prompt, label, type);
         }
         var defaults = defaultSelection(frame, name, options);
+        return readToggle(prompt, label, options, defaults, type);
+    }
+
+    private Object askPlainList(ChoicePrompt prompt, String label, ParamType type) {
+        var line = prompt.readPromptedLine(label).trim();
+        if (line.isEmpty()) {
+            return type.optional() ? SKIP : List.of();
+        }
+        return List.of(line.split(SPLIT));
+    }
+
+    private Object readToggle(ChoicePrompt prompt, String label, List<String> options, List<String> defaults,
+                        ParamType type) {
         var rendered = togglePrompt(label, options, defaults);
         while (true) {
             var line = prompt.readPromptedLine(rendered).trim();
@@ -873,12 +899,12 @@ public final class StateDialogue {
                 }
                 return type.optional() ? SKIP : List.of();
             }
-            var selected = toggleChoice(line, options);
+            var selected = toggleChoice(line, options, defaults);
             if (selected != null) {
                 return selected;
             }
-            out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.not_offered",
-                                Map.of("input", line, "offered", offered(options))));
+            out.println("  " + MessageCatalogue.format(locale, NOT_OFFERED,
+                                Map.of(INPUT, line, OFFERED, offered(options))));
             out.flush();
         }
     }
@@ -892,23 +918,7 @@ public final class StateDialogue {
     private static List<String> defaultSelection(Frame frame, String name, List<String> options) {
         var candidates = new ArrayList<String>();
         for (var key : defaultFactKeys(name)) {
-            var raw = frame.facts().get(key);
-            if (raw instanceof List<?> items) {
-                for (var item : items) {
-                    if (item instanceof Map<?, ?> map) {
-                        for (var field : factKeys(name)) {
-                            if (map.get(field) instanceof String text) {
-                                candidates.add(text);
-                                break;
-                            }
-                        }
-                    } else if (item != null) {
-                        candidates.add(String.valueOf(item));
-                    }
-                }
-            } else if (raw instanceof String text) {
-                candidates.add(text);
-            }
+            addFactCandidates(candidates, name, frame.facts().get(key));
         }
         var selected = new ArrayList<String>();
         for (var option : options) {
@@ -917,6 +927,27 @@ public final class StateDialogue {
             }
         }
         return selected;
+    }
+
+    private static void addFactCandidates(List<String> candidates, String name, @Nullable Object raw) {
+        if (raw instanceof List<?> items) {
+            items.forEach(item -> addItemCandidates(candidates, name, item));
+        } else if (raw instanceof String text) {
+            candidates.add(text);
+        }
+    }
+
+    private static void addItemCandidates(List<String> candidates, String name, @Nullable Object item) {
+        if (item instanceof Map<?, ?> map) {
+            for (var field : factKeys(name)) {
+                if (map.get(field) instanceof String text) {
+                    candidates.add(text);
+                    return;
+                }
+            }
+        } else if (item != null) {
+            candidates.add(String.valueOf(item));
+        }
     }
 
     private static String togglePrompt(String label, List<String> options, List<String> selected) {
@@ -928,9 +959,9 @@ public final class StateDialogue {
         return rendered.toString();
     }
 
-    private static @Nullable List<String> toggleChoice(String line, List<String> options) {
-        var selected = new LinkedHashSet<String>();
-        for (var token : line.split("[\\s,]+")) {
+    private static @Nullable List<String> toggleChoice(String line, List<String> options, List<String> defaults) {
+        var selected = new LinkedHashSet<>(defaults);
+        for (var token : line.split(SPLIT)) {
             var chosen = optionChoice(token, options);
             if (chosen == null) {
                 return null;

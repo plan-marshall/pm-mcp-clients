@@ -24,10 +24,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.testsupport.RuntimeFixture;
+
+import org.jspecify.annotations.Nullable;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +52,7 @@ class CredentialsVerbsTest {
     private StringWriter err;
     private final List<String> requests = new ArrayList<>();
     private final List<String> steps = new ArrayList<>();
+    private @Nullable String reportedKey;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -58,6 +62,7 @@ class CredentialsVerbsTest {
         err = new StringWriter();
         requests.clear();
         steps.clear();
+        reportedKey = null;
     }
 
     @AfterEach
@@ -220,7 +225,53 @@ class CredentialsVerbsTest {
                             () -> assertEquals(0, code, text + err),
                             () -> assertTrue(text.contains("github verified"), text),
                             () -> assertTrue(steps.stream().anyMatch(step -> step.contains("\"current\":\"os\"")),
+                                                steps.toString()),
+                            () -> assertTrue(steps.stream().anyMatch(step -> step.contains("\"key\":\"github\"")),
                                                 steps.toString()));
+    }
+
+    @Test
+    @DisplayName("credentials verify refuses when the runtime reported a different key")
+    void verifyRefusesWrongReportedKey() throws Exception {
+        reportedKey = "sonar";
+        verificationFixture();
+
+        int code = run("", "credentials", "verify", "github");
+
+        assertAll(
+                            () -> assertEquals(1, code, out.toString() + err),
+                            () -> assertTrue(err.toString().contains(
+                                                "The check failed: the check reported sonar, not github. The hold stays."),
+                                                err.toString()),
+                            () -> assertFalse(out.toString().contains("github verified"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("credentials verify refuses when the run returns to settings without a verification result")
+    void verifyRequiresAPositiveResult() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/credentials/github".equals(request.target())) {
+                response.json(200, "{\"status\":\"present\",\"provider\":\"GitHub (gh)\",\"kind\":\"fine-grained\","
+                                    + "\"token_path\":\"os\"}");
+            } else if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, "{\"revision\":1,\"consents\":[]}");
+            } else if (request.target().startsWith("/api/v1/onboarding/state")) {
+                response.json(200, settingsChoose());
+            } else if (request.target().startsWith("/api/v1/onboarding/step")) {
+                response.json(200, settingsChoose());
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = run("", "credentials", "verify", "github");
+
+        assertAll(
+                            () -> assertEquals(1, code, out.toString() + err),
+                            () -> assertTrue(err.toString().contains(
+                                                "The check failed: the check reported no verification result. The hold stays."),
+                                                err.toString()),
+                            () -> assertFalse(out.toString().contains("github verified"), out.toString()));
     }
 
     @Test
@@ -309,7 +360,7 @@ class CredentialsVerbsTest {
         };
     }
 
-    private static String state(String stateId) {
+    private String state(String stateId) {
         return switch (stateId) {
             case "store.reconfigure" -> "{\"state\":{\"state_id\":\"store.reconfigure\",\"kind\":\"operator_wait\"},"
                                 + "\"facts\":{\"current\":\"os\"},"
@@ -320,11 +371,14 @@ class CredentialsVerbsTest {
                                 + "\"links\":[{\"id\":\"stored\",\"preselected\":true}]}";
             case "settings.verify-providers" -> "{\"state\":{\"state_id\":\"settings.verify-providers\","
                                 + "\"kind\":\"operator_wait\"},"
-                                + "\"facts\":{\"kind\":\"verify_providers\",\"current\":\"os\"},"
+                                + "\"facts\":{\"kind\":\"verify_providers\",\"current\":\"os\","
+                                + "\"key\":\"github\"},"
                                 + "\"links\":[{\"id\":\"yes\",\"preselected\":true}]}";
             case "providers.verified" -> "{\"state\":{\"state_id\":\"providers.verified\","
                                 + "\"kind\":\"operator_wait\"},"
-                                + "\"facts\":{\"current\":\"os\",\"plans\":\"fix-relay\"},"
+                                + "\"facts\":{\"summary\":\"The provider check is done\",\"current\":\"os\""
+                                + (reportedKey != null ? ",\"key\":\"" + reportedKey + "\"" : "")
+                                + ",\"plans\":\"fix-relay\"},"
                                 + "\"links\":[{\"id\":\"done\",\"preselected\":true}]}";
             default -> settingsChoose();
         };
@@ -335,6 +389,62 @@ class CredentialsVerbsTest {
                             + "\"facts\":{\"summary\":\"Machine settings\"},"
                             + "\"links\":[{\"id\":\"reconfigure:credentials\",\"rel\":\"alt\","
                             + "\"preselected\":true}]}";
+    }
+
+    @Test
+    @DisplayName("credential status renders expiry, expired states and a reported hold count")
+    void credentialHeaderExpiryBranches() throws Exception {
+        var status = new java.util.concurrent.atomic.AtomicReference<String>();
+        fixture.start((request, response) -> {
+            if ("/api/v1/credentials/github".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, status.get());
+            } else if ("/api/v1/credentials/github".equals(request.target())
+                                && "PUT".equals(request.method())) {
+                response.json(200, "{\"derived_tokens_dropped\":0}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var cases = Map.of(
+                            "{\"status\":\"present\",\"provider\":\"GitHub\",\"kind\":\"fine-grained\","
+                                                + "\"token_path\":\"os\",\"expiry\":\"2099-01-01T00:00:00Z\"}",
+                            "expires in",
+                            "{\"status\":\"present\",\"provider\":\"GitHub\",\"kind\":\"fine-grained\","
+                                                + "\"token_path\":\"os\",\"expired\":true}",
+                            "\u26a0 expired",
+                            "{\"status\":\"present\",\"provider\":\"GitHub\",\"kind\":\"fine-grained\","
+                                                + "\"token_path\":\"os\",\"expired\":true,\"held_plans\":2}",
+                            "expired: holds 2 plans",
+                            "{\"status\":\"present\",\"provider\":\"GitHub\",\"kind\":\"fine-grained\","
+                                                + "\"token_path\":\"os\",\"expiry\":\"not-a-date\"}",
+                            "no expiry known");
+        for (var entry : cases.entrySet()) {
+            status.set(entry.getKey());
+            out.getBuffer().setLength(0);
+            err.getBuffer().setLength(0);
+
+            int code = run("s3cret\nb\n", "credentials", "rotate", "github");
+
+            var text = out.toString();
+            assertAll(
+                                () -> assertEquals(0, code, text + err),
+                                () -> assertTrue(text.contains(entry.getValue()), text),
+                                () -> assertFalse(text.contains("holds 0 plans"), text));
+        }
+    }
+
+    @Test
+    @DisplayName("credentials set exits with the missing-input code when the kind prompt ends")
+    void setKindEndOfInputExitsMissingInput() throws Exception {
+        present();
+
+        int code = run("", "credentials", "set", "github");
+
+        assertAll(
+                            () -> assertEquals(3, code, out.toString() + err),
+                            () -> assertTrue(out.toString().contains("Nothing was stored"), out.toString()),
+                            () -> assertTrue(requests.stream().noneMatch(request -> request.startsWith("PUT ")),
+                                                requests.toString()));
     }
 
     @Test
@@ -364,6 +474,6 @@ class CredentialsVerbsTest {
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text + err),
-                            () -> assertTrue(text.contains("\u26a0 expired: holds 0 plans"), text));
+                            () -> assertTrue(text.contains("\u26a0 expired"), text));
     }
 }

@@ -87,22 +87,32 @@ public final class AspectRunSource implements StateDialogue.Source {
     }
 
     /**
+     * The verb's identity and level scope.
+     *
+     * @param linkId  the id of the machine settings' link that calls the aspect again
+     * @param locale  the interface locale a refusal is written in
+     * @param project the project scope, or {@code null} for the machine level
+     */
+    public record Scope(String linkId, String locale, @Nullable String project) {
+    }
+
+    /**
      * @param runtime  the runtime client
      * @param gate     the operator gate every answer is sent through
-     * @param linkId   the id of the machine settings' link that calls the aspect again
-     * @param locale   the interface locale a refusal is written in
+     * @param scope    the verb's identity and level scope
      * @param facts    the facts the verb answers a state with, by field name
      * @param consents the consent kinds the verb carries
      * @param flags    the boolean answers the verb carries
      */
-    public AspectRunSource(RuntimeClient runtime, OperatorGate gate, String linkId, String locale,
-                        @Nullable String project, Map<String, String> facts, List<String> consents, Flags flags) {
+    public AspectRunSource(RuntimeClient runtime, OperatorGate gate, Scope scope, Map<String, String> facts,
+                        List<String> consents, Flags flags) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.gate = Objects.requireNonNull(gate, "gate");
-        this.linkId = Objects.requireNonNull(linkId, "linkId");
-        this.locale = Objects.requireNonNull(locale, "locale");
-        this.scopePath = OperatorUrlUtil.appendScope(STATE_PATH, project, null);
-        this.stepScopePath = OperatorUrlUtil.appendScope(OnboardingSource.STEP_PATH, project, null);
+        Objects.requireNonNull(scope, "scope");
+        this.linkId = Objects.requireNonNull(scope.linkId(), "linkId");
+        this.locale = Objects.requireNonNull(scope.locale(), "locale");
+        this.scopePath = OperatorUrlUtil.appendScope(STATE_PATH, scope.project(), null);
+        this.stepScopePath = OperatorUrlUtil.appendScope(OnboardingSource.STEP_PATH, scope.project(), null);
         this.facts = Map.copyOf(Objects.requireNonNull(facts, "facts"));
         this.consents = Set.copyOf(Objects.requireNonNull(consents, "consents"));
         this.flags = Objects.requireNonNull(flags, "flags");

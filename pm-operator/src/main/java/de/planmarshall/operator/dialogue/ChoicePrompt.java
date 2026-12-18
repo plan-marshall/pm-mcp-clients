@@ -977,35 +977,38 @@ public final class ChoicePrompt {
         }
         try {
             if (buffered != null) {
-                if (buffered.ready()) {
-                    buffered.mark(1);
-                    int c = buffered.read();
-                    buffered.reset();
-                    if (c == 3) {
-                        return CancelState.INTERRUPT;
-                    }
-                    if (c < 0) {
-                        return CancelState.INPUT_CLOSED;
-                    }
-                }
-                return CancelState.NONE;
+                return bufferedCancelState();
             }
             var terminal = terminal();
-            if (terminal != null) {
-                var terminalReader = terminal.reader();
-                var key = terminalReader.peek(CANCEL_POLL_TIMEOUT_MILLIS);
-                if (key == NonBlockingReader.READ_EXPIRED) {
-                    return CancelState.NONE;
-                }
-                if (key == NonBlockingReader.EOF) {
-                    return CancelState.INPUT_CLOSED;
-                }
-                return key == 3 && terminalReader.read() == 3 ? CancelState.INTERRUPT : CancelState.NONE;
-            }
+            return terminal != null ? terminalCancelState(terminal) : CancelState.NONE;
         } catch (IOException | IllegalStateException _) {
             return CancelState.NONE;
         }
-        return CancelState.NONE;
+    }
+
+    private CancelState bufferedCancelState() throws IOException {
+        if (!buffered.ready()) {
+            return CancelState.NONE;
+        }
+        buffered.mark(1);
+        var c = buffered.read();
+        buffered.reset();
+        if (c == 3) {
+            return CancelState.INTERRUPT;
+        }
+        return c < 0 ? CancelState.INPUT_CLOSED : CancelState.NONE;
+    }
+
+    private static CancelState terminalCancelState(Terminal terminal) throws IOException {
+        var terminalReader = terminal.reader();
+        var key = terminalReader.peek(CANCEL_POLL_TIMEOUT_MILLIS);
+        if (key == NonBlockingReader.READ_EXPIRED) {
+            return CancelState.NONE;
+        }
+        if (key == NonBlockingReader.EOF) {
+            return CancelState.INPUT_CLOSED;
+        }
+        return key == 3 && terminalReader.read() == 3 ? CancelState.INTERRUPT : CancelState.NONE;
     }
 
     /**

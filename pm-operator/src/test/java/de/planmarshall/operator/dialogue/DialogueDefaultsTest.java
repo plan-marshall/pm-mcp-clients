@@ -173,6 +173,19 @@ class DialogueDefaultsTest {
     }
 
     @Test
+    @DisplayName("a numbered toggle unchecks a displayed default")
+    void numberedToggleUnchecksDisplayedDefault() throws Exception {
+        var source = new RecordingSource(
+                            form("{\"summary\":\"Pick toggles\",\"toggles\":[\"alpha\",\"beta\"]}",
+                                                "{\"toggles\":\"list<enum[alpha|beta]>\"}"),
+                            completed());
+
+        dialogue(source, "\n1\n\n", new StringWriter()).run();
+
+        assertEquals(List.of("beta"), source.bodies.getFirst().get("toggles"));
+    }
+
+    @Test
     @DisplayName("an optional parameter left empty is skipped and not sent")
     void optionalParametersLeftEmptyAreNotSent() throws Exception {
         var source = new RecordingSource(

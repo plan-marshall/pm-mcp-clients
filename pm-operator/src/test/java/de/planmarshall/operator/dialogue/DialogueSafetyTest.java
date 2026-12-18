@@ -142,8 +142,28 @@ class DialogueSafetyTest {
     }
 
     @Test
+    @DisplayName("a state with a kind and only a yes link is asked as a consent, never taken on Enter")
+    void kindBearingYesOnlyConsentNeverGrantsOnEnter() throws IOException {
+        var consent = new StateDialogue.Frame("settings.verify-providers", "operator_wait", 6, 7,
+                            "Check the providers", Map.of("kind", "verify_providers"),
+                            List.of(new StateDialogue.Link("yes", "next", true)));
+        var source = new RecordingSource(consent, completed());
+        var writer = new StringWriter();
+        var out = new PrintWriter(writer, true);
+        var reader = new BufferedReader(new StringReader("\ny\n"));
+        var dialogue = new StateDialogue(source, out, "en",
+                            stateId -> new ChoicePrompt(reader, out, "en", stateId));
+
+        dialogue.run();
+
+        assertAll(
+                            () -> assertEquals(List.of("yes"), source.sent),
+                            () -> assertTrue(writer.toString().contains("Type y or n."), writer.toString()));
+    }
+
+    @Test
     @DisplayName("the working wait exits under --no-input without opening a JLine terminal")
-    void noInputWorkingWaitExitsWithoutTerminal() throws Exception {
+    void noInputWorkingWaitExitsWithoutTerminal() {
         var working = new StateDialogue.Frame("harness.probe", "working", 2, 7,
                             "Checking 2 harnesses", Map.of(), List.of());
         var source = new SlowWorkingSource(3, working, completed());
@@ -164,7 +184,7 @@ class DialogueSafetyTest {
 
     @Test
     @DisplayName("the working wait exits when standard input is closed")
-    void closedStdinEndsTheWorkingWait() throws Exception {
+    void closedStdinEndsTheWorkingWait() {
         var working = new StateDialogue.Frame("harness.probe", "working", 2, 7,
                             "Checking 2 harnesses", Map.of(), List.of());
         var source = new SlowWorkingSource(3, working, completed());
@@ -180,7 +200,7 @@ class DialogueSafetyTest {
 
     @Test
     @DisplayName("a non-final state with no links that is not working exits instead of polling forever")
-    void linklessNonWorkingStateExits() throws Exception {
+    void linklessNonWorkingStateExits() {
         var stuck = new StateDialogue.Frame("harness.probe", "operator_wait", 2, 7,
                             "Stuck", Map.of(), List.of());
         var source = new SlowWorkingSource(3, stuck, completed());
@@ -202,12 +222,9 @@ class DialogueSafetyTest {
         var source = new SlowWorkingSource(6, working, completed());
         var delays = new ArrayList<Long>();
         var clock = new long[]{0};
-        var pacer = new StateDialogue.Pacer() {
-            @Override
-            public void pauseNanos(long nanos) {
-                delays.add(nanos);
-                clock[0] += nanos;
-            }
+        StateDialogue.Pacer pacer = nanos -> {
+            delays.add(nanos);
+            clock[0] += nanos;
         };
         var writer = new StringWriter();
         var out = new PrintWriter(writer, true);

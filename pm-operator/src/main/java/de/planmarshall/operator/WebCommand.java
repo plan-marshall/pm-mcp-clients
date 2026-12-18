@@ -402,55 +402,78 @@ public final class WebCommand implements Callable<Integer> {
 
         private int handleRevoke(RuntimeClient runtime, PrintWriter out, PrintWriter failures) throws IOException {
             var locale = context.clientEnvironment().locale();
-            if (!others && !all && deviceId == null) {
-                throw new CommandLine.ParameterException(spec.commandLine(),
-                                    MessageCatalogue.format(locale, "operator.devices.revoke_usage", Map.of()));
+            boolean byId = !others && !all;
+            if (byId && deviceId == null) {
+                throw usageFailure(locale);
             }
-
-            String resolvedId = deviceId;
-            String targetLabel = deviceId;
-            if (!others && !all && deviceId != null) {
-                var listResponse = runtime.send(HttpRequest.get("/api/v1/web/devices"));
-                if (listResponse.status() != 200) {
-                    return refused(failures, locale, listResponse);
+            RevokeTarget target = null;
+            if (byId) {
+                var outcome = resolveTarget(runtime, failures, locale);
+                if (outcome.target() == null) {
+                    return outcome.exitCode();
                 }
-                var listed = parseDevices(listResponse.body());
-                if (deviceId.chars().allMatch(Character::isDigit)) {
-                    var position = deviceId.chars().reduce(0, (acc, c) -> acc * 10 + (c - '0'));
-                    if (position < 1 || position > listed.size()) {
-                        // A bare number names only a position of the printed list; anything else is refused
-                        // with the usage text of the verb, never sent as an id.
-                        throw new CommandLine.ParameterException(spec.commandLine(),
-                                            MessageCatalogue.format(locale, "operator.devices.revoke_usage", Map.of()));
-                    }
-                    var chosen = listed.get(position - 1);
-                    resolvedId = chosen.id();
-                    targetLabel = chosen.label();
-                } else {
-                    var match = listed.stream().filter(item -> item.id().equals(deviceId)).findFirst().orElse(null);
-                    if (match != null) {
-                        targetLabel = match.label();
-                    }
-                }
+                target = outcome.target();
             }
-
             // Every revocation asks, since it cannot be undone; --yes answers it in a script
             // (08-transcripts-later.adoc#t-devices). The operator checks admit an interactive
             // terminal only, so the question can be asked.
+            var targetLabel = target != null ? target.label() : deviceId;
             if (!yes && !confirm(targetLabel, out)) {
                 return 0;
             }
-
             var scope = others ? "others" : "all";
-            var path = resolvedId != null
-                                ? "/api/v1/web/devices/" + OperatorUrlUtil.encodePathSegment(resolvedId)
+            var path = target != null
+                                ? "/api/v1/web/devices/" + OperatorUrlUtil.encodePathSegment(target.id())
                                 : "/api/v1/web/devices?scope=" + scope;
             var response = runtime.send(new HttpRequest("DELETE", path, Map.of(), new byte[0]));
             if (response.status() == 200 || response.status() == 204) {
-                printRevocation(out, locale, response.body(), resolvedId);
+                printRevocation(out, locale, response.body(), target != null ? target.id() : null);
                 return 0;
             }
             return refused(failures, locale, response);
+        }
+
+        private TargetOutcome resolveTarget(RuntimeClient runtime, PrintWriter failures, String locale)
+                            throws IOException {
+            var listResponse = runtime.send(HttpRequest.get("/api/v1/web/devices"));
+            if (listResponse.status() != 200) {
+                return new TargetOutcome(null, refused(failures, locale, listResponse));
+            }
+            var listed = parseDevices(listResponse.body());
+            var requested = Objects.requireNonNull(deviceId);
+            if (requested.chars().allMatch(Character::isDigit)) {
+                var chosen = listed.get(revokePosition(requested, listed.size(), locale) - 1);
+                return new TargetOutcome(new RevokeTarget(chosen.id(), chosen.label()), 0);
+            }
+            var match = listed.stream().filter(item -> item.id().equals(requested)).findFirst().orElse(null);
+            return new TargetOutcome(new RevokeTarget(requested, match != null ? match.label() : requested), 0);
+        }
+
+        private int revokePosition(String requested, int size, String locale) {
+            try {
+                var position = Integer.parseInt(requested);
+                if (position >= 1 && position <= size) {
+                    return position;
+                }
+            } catch (NumberFormatException _) {
+                // Overflowing digits are no listed position and fall into the usage refusal below.
+            }
+            // A bare number names only a position of the printed list; anything else is refused
+            // with the usage text of the verb, never sent as an id.
+            throw usageFailure(locale);
+        }
+
+        private CommandLine.ParameterException usageFailure(String locale) {
+            return new CommandLine.ParameterException(spec.commandLine(),
+                                MessageCatalogue.format(locale, "operator.devices.revoke_usage", Map.of()));
+        }
+
+        /** A device to revoke: its wire id and the label the confirmation names. */
+        private record RevokeTarget(String id, String label) {
+        }
+
+        /** The resolved target, or the exit code of the refused device listing. */
+        private record TargetOutcome(@Nullable RevokeTarget target, int exitCode) {
         }
 
         private static List<DeviceInfo> parseDevices(byte[] body) throws IOException {
@@ -576,7 +599,7 @@ public final class WebCommand implements Callable<Integer> {
                 var fromStr = MessageCatalogue.format(locale, "operator.devices.from_network", Map.of());
                 if (LOOPBACK.equals(pairedFrom)) {
                     fromStr = MessageCatalogue.format(locale, "operator.devices.from_loopback", Map.of());
-                } else if (pairedFrom != null && !"network".equals(pairedFrom)) {
+                } else if (pairedFrom != null && !"network".equals(pairedFrom) && !"lan".equals(pairedFrom)) {
                     fromStr = TerminalSanitizer.sanitizeLine(pairedFrom.toString());
                 }
                 var pairedDate = formatPairedDate(dev.get("created_at"), locale, clock);

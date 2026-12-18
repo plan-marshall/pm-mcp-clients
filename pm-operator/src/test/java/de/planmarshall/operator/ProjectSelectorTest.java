@@ -225,7 +225,8 @@ class ProjectSelectorTest {
                 }
             });
             var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), false,
-                                ClientEnvironment.capture(fixture.environment()), null, null, null, nested);
+                                ClientEnvironment.capture(fixture.environment()),
+                                new OperatorContext.Seams(null, null, null, nested));
             var err = new StringWriter();
 
             var outcome = ProjectSelector.rewrite(context, new PrintWriter(new StringWriter()),
@@ -255,7 +256,8 @@ class ProjectSelectorTest {
                 }
             });
             var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), false,
-                                ClientEnvironment.capture(fixture.environment()), null, null, null, top);
+                                ClientEnvironment.capture(fixture.environment()),
+                                new OperatorContext.Seams(null, null, null, top));
             var err = new StringWriter();
 
             var outcome = ProjectSelector.rewrite(context, new PrintWriter(new StringWriter()),
@@ -331,7 +333,8 @@ class ProjectSelectorTest {
                 }
             });
             var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), false,
-                                ClientEnvironment.capture(fixture.environment()), null, null, null, nested);
+                                ClientEnvironment.capture(fixture.environment()),
+                                new OperatorContext.Seams(null, null, null, nested));
             var err = new StringWriter();
 
             var outcome = ProjectSelector.rewrite(context, new PrintWriter(new StringWriter()),
@@ -362,7 +365,8 @@ class ProjectSelectorTest {
                 }
             });
             var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), false,
-                                ClientEnvironment.capture(fixture.environment()), null, null, null, top);
+                                ClientEnvironment.capture(fixture.environment()),
+                                new OperatorContext.Seams(null, null, null, top));
             var err = new StringWriter();
 
             var outcome = ProjectSelector.rewrite(context, new PrintWriter(new StringWriter()),
@@ -437,9 +441,10 @@ class ProjectSelectorTest {
                 }
             });
             var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), true,
-                                ClientEnvironment.capture(fixture.environment()), () -> {
+                                ClientEnvironment.capture(fixture.environment()),
+                                new OperatorContext.Seams(() -> {
                                     throw new IllegalStateException("a scoped terminal must be used");
-                                }, null, null, top);
+                                }, null, null, top));
             context.useTerminal(borrowed.terminal());
             borrowed.type("1\n");
             var out = new StringWriter();
@@ -459,7 +464,7 @@ class ProjectSelectorTest {
 
     @Test
     @DisplayName("--plan ? stops with exit 3 when the run is not interactive")
-    void planQuestionStopsWithoutATerminal() throws Exception {
+    void planQuestionStopsWithoutATerminal() {
         var context = new OperatorContext(Map.of(), Path.of("."), false);
         var err = new StringWriter();
         var outcome = ProjectSelector.rewrite(context, new PrintWriter(new StringWriter()),

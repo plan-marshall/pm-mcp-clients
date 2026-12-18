@@ -12,7 +12,6 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -79,27 +78,39 @@ class ConfigAspectProjectTest {
 
     @ParameterizedTest(name = "{0} accepts --project")
     @ValueSource(strings = {"language", "models", "roles", "providers", "plan-defaults"})
-    @DisplayName("a project-level aspect accepts --project and scopes its state and step requests to the project")
+    @DisplayName("a project-level aspect accepts --project and scopes its state, step and result reads to the project")
     void projectLevelAspectAcceptsProject(String verb) throws Exception {
         var targets = new ArrayList<String>();
+        var steps = new ArrayList<String>();
         fixture.start((request, response) -> {
+            var path = path(request);
             targets.add(request.method() + " " + request.target());
-            if ("/api/v1/onboarding/state".equals(path(request))) {
+            if ("/api/v1/onboarding/state".equals(path)) {
                 response.json(200, ONBOARD_COMPLETED);
-            } else if ("/api/v1/onboarding/step".equals(path(request))) {
-                response.json(200, request.bodyText().contains("reconfigure:" + verb) ? SETTINGS_CHOOSE : SETTINGS_CHOOSE);
+            } else if ("/api/v1/onboarding/step".equals(path)) {
+                steps.add(request.bodyText());
+                response.json(200, request.bodyText().contains("reconfigure:" + verb)
+                                    ? aspectFrame(verb) : settingsChoose(verb));
+            } else if ("/api/v1/config".equals(path)) {
+                response.json(200, "[]");
             } else {
                 response.send(404, null, "");
             }
         });
 
-        int code = execute("config", verb, "--project", PROJECT_ID);
+        int code = executeWithTyped("1\n", "config", verb, "--project", PROJECT_ID);
 
         assertAll(
-                            () -> assertNotEquals(2, code, err.toString()),
-                            () -> assertTrue(targets.stream().anyMatch(target -> target.contains("project=" + PROJECT_ID)),
+                            () -> assertEquals(0, code, out.toString() + err.toString()),
+                            () -> assertTrue(targets.contains("GET /api/v1/onboarding/state?project=" + PROJECT_ID),
                                                 targets.toString()),
-                            () -> assertFalse(err.toString().contains("Unknown option"), err.toString()));
+                            () -> assertTrue(targets.stream().anyMatch(target -> target.startsWith(
+                                                "POST /api/v1/onboarding/step?project=" + PROJECT_ID)),
+                                                targets.toString()),
+                            () -> assertTrue(steps.stream().anyMatch(body -> body.contains(
+                                                "reconfigure:" + verb)), steps.toString()),
+                            () -> assertTrue(targets.contains("GET /api/v1/config?project=" + PROJECT_ID),
+                                                targets.toString()));
     }
 
     @ParameterizedTest(name = "{0} accepts --project")
@@ -121,26 +132,35 @@ class ConfigAspectProjectTest {
     void projectQuestionOffersTheEnrolledProjects() throws Exception {
         var targets = new ArrayList<String>();
         fixture.start((request, response) -> {
+            var path = path(request);
             targets.add(request.method() + " " + request.target());
-            if ("/api/v1/projects".equals(request.target())) {
+            if ("/api/v1/projects".equals(path)) {
                 response.json(200, "{\"favourites\":[],\"recent\":[],\"all_projects\":["
                                     + "{\"project_id\":\"pm-mcp-clients\",\"display_name\":\"pm-mcp-clients\"}],"
                                     + "\"being_added\":[]}");
-            } else if ("/api/v1/onboarding/state".equals(path(request))) {
+            } else if ("/api/v1/onboarding/state".equals(path)) {
                 response.json(200, ONBOARD_COMPLETED);
-            } else if ("/api/v1/onboarding/step".equals(path(request))) {
-                response.json(200, SETTINGS_CHOOSE);
+            } else if ("/api/v1/onboarding/step".equals(path)) {
+                response.json(200, request.bodyText().contains("reconfigure:language")
+                                    ? aspectFrame("language") : settingsChoose("language"));
+            } else if ("/api/v1/config".equals(path)) {
+                response.json(200, "[]");
             } else {
                 response.send(404, null, "");
             }
         });
 
-        int code = executeWithTyped("1\nq\n", "config", "language", "--project", "?");
+        int code = executeWithTyped("1\n1\n", "config", "language", "--project", "?");
 
         assertAll(
-                            () -> assertNotEquals(2, code, err.toString()),
+                            () -> assertEquals(0, code, out.toString() + err.toString()),
                             () -> assertTrue(targets.contains("GET /api/v1/projects"), targets.toString()),
-                            () -> assertTrue(targets.stream().anyMatch(target -> target.contains("project=" + PROJECT_ID)),
+                            () -> assertTrue(targets.contains("GET /api/v1/onboarding/state?project=" + PROJECT_ID),
+                                                targets.toString()),
+                            () -> assertTrue(targets.stream().anyMatch(target -> target.startsWith(
+                                                "POST /api/v1/onboarding/step?project=" + PROJECT_ID)),
+                                                targets.toString()),
+                            () -> assertTrue(targets.contains("GET /api/v1/config?project=" + PROJECT_ID),
                                                 targets.toString()));
     }
 
@@ -156,9 +176,31 @@ class ConfigAspectProjectTest {
                          "links":[{"id":"settings","rel":"next","method":"POST","href":"/api/v1/onboarding/step"}]}
                         """;
 
-    private static final String SETTINGS_CHOOSE = """
-                        {"state":{"state_id":"settings.choose","kind":"operator_wait"},
-                         "facts":{},
-                         "links":[{"id":"done","rel":"next","method":"POST","href":"/api/v1/onboarding/step"}]}
-                        """;
+    private static String settingsChoose(String verb) {
+        return """
+                            {"state":{"state_id":"settings.choose","kind":"operator_wait"},
+                             "facts":{"summary":"Machine settings"},
+                             "links":[{"id":"reconfigure:%s","rel":"alt","method":"POST",
+                                       "href":"/api/v1/onboarding/step"},
+                                      {"id":"done","rel":"next","method":"POST",
+                                       "href":"/api/v1/onboarding/step","preselected":true}]}
+                            """.formatted(verb);
+    }
+
+    private static String aspectFrame(String verb) {
+        var stateId = switch (verb) {
+            case "language" -> "language.reconfigure";
+            case "models" -> "catalogue.reconfigure";
+            case "roles" -> "roles.reconfigure";
+            case "providers" -> "providers.reconfigure";
+            case "plan-defaults" -> "defaults.reconfigure";
+            default -> throw new IllegalArgumentException("no aspect frame for " + verb);
+        };
+        return """
+                            {"state":{"state_id":"%s","kind":"operator_wait"},
+                             "facts":{"summary":"Aspect rerun"},
+                             "links":[{"id":"set","rel":"submit","method":"POST",
+                                       "href":"/api/v1/onboarding/step","preselected":true}]}
+                            """.formatted(stateId);
+    }
 }

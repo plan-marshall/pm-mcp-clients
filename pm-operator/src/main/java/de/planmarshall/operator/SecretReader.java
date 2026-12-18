@@ -65,10 +65,7 @@ public final class SecretReader {
             raw.setLocalFlag(Attributes.LocalFlag.ISIG, false);
             terminal.setAttributes(raw);
             completed = readInto(terminal.reader(), buffer);
-        } catch (UserInterruptException e) {
-            buffer.clear();
-            throw e;
-        } catch (IOException e) {
+        } catch (UserInterruptException | IOException e) {
             buffer.clear();
             throw e;
         } finally {

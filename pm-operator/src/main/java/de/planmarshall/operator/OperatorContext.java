@@ -159,26 +159,6 @@ public final class OperatorContext {
         }
     }
 
-    /**
-     * Creates an operator context with an explicit working directory, as tests use it.
-     *
-     * @param environment         the process environment
-     * @param userHome            the user's home directory
-     * @param interactiveTerminal {@code true} if attached to an interactive terminal
-     * @param clientEnvironment   the captured client environment
-     * @param terminalProvider    provider for JLine terminal, {@code null} for default
-     * @param browserOpener       browser opener, {@code null} for default
-     * @param clock               the clock to use, {@code null} for {@link Clock#systemDefaultZone()}
-     * @param workingDirectory    the directory the verb treats as the working directory
-     */
-    public OperatorContext(Map<String, String> environment, Path userHome, boolean interactiveTerminal,
-                        ClientEnvironment clientEnvironment, @Nullable TerminalProvider terminalProvider,
-                        @Nullable BrowserOpener browserOpener, @Nullable Clock clock, Path workingDirectory) {
-        this(environment, userHome, interactiveTerminal, clientEnvironment,
-                            new Seams(terminalProvider, browserOpener, clock,
-                                                Objects.requireNonNull(workingDirectory, "workingDirectory")));
-    }
-
     OperatorContext(Map<String, String> environment, Path userHome, boolean interactiveTerminal,
                         ClientEnvironment clientEnvironment, Seams seams) {
         var injectedTerminal = seams.terminalProvider();
