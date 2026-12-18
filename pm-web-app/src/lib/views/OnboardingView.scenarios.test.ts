@@ -389,6 +389,22 @@ describe('OnboardingView against the mock runtime states', () => {
     expect(screen.queryByTestId('consent-remember')).not.toBeInTheDocument();
   });
 
+  it('asks a remembered-only speech consent with the remembered label and sends remember true', async () => {
+    arrange(scenarioState('roles.speech-consent'));
+    const stepSpy = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue(onboardingState({ state: 'roles.review' }));
+
+    render(OnboardingView);
+
+    expect(screen.queryByTestId('consent-remember')).toBeInTheDocument();
+    const primary = screen.getByRole('button', { name: "Yes, and don't ask again" });
+    await fireEvent.click(primary);
+    await waitFor(() =>
+      expect(stepSpy).toHaveBeenCalledWith('yes_remember', { remember: true }),
+    );
+  });
+
   it('shows the model at work with the role, harness, model and the tokens expected', () => {
     arrange(
       onboardingState({

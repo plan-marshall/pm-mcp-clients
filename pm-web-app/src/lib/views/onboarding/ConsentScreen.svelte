@@ -20,9 +20,14 @@
     view.onLink(target.id, { remember: remembered });
   }
 
+  /** The consent kind the runtime reports; it decides remembers and the primary label. */
+  const consentKind = $derived(view.field('kind') ?? '');
+
   /** A state whose only affirmative link is the remembered one offers no one-run choice. */
   const rememberedOnly = $derived(
-    view.linkBy('yes', 'remember') === undefined && view.linkBy('yes_remember') !== undefined,
+    consentKind === 'transcribe_browser' ||
+      consentKind === 'transcribe_provider' ||
+      (view.linkBy('yes', 'remember') === undefined && view.linkBy('yes_remember') !== undefined),
   );
 
   /**
@@ -66,8 +71,7 @@
   runs={view.field('runs')}
   never={view.field('never')}
   tokens={view.field('tokens')}
-  canRemember={view.state?.kind !== 'auto_run' &&
-    view.state?.kind !== 'verify_harness_profile'}
+  canRemember={consentKind !== 'auto_run' && consentKind !== 'verify_harness_profile'}
   rememberedOnly={rememberedOnly}
   busy={view.busy}
   primaryLabel={view.consentAction()}

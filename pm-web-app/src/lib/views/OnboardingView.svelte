@@ -311,14 +311,16 @@
    * without a catalogue entry falls back to the link's own label.
    */
   function consentAction(): string {
-    const kind = typeof currentState?.kind === 'string' ? currentState.kind : '';
+    const kind = stringField('kind') ?? '';
     if (kind) {
       const key = `onboard.consent.action.${kind}`;
       const action = $t(key);
       if (action !== key) return action;
     }
     const primary =
-      offeredLinks.find((l) => l.id === 'yes') ?? offeredLinks[offeredLinks.length - 1];
+      offeredLinks.find((l) => l.id === 'yes') ??
+      offeredLinks.find((l) => l.id === 'remember' || l.id === 'yes_remember') ??
+      offeredLinks[offeredLinks.length - 1];
     return primary ? linkLabel(primary.id) : $t('common.consent.yes');
   }
 
