@@ -184,6 +184,8 @@
   let projectAdoptionToken = 0;
   /** The key of the route request that owns the leave prompt, or null for a local action's prompt. */
   let pendingRouteKey: string | null = null;
+  /** Set when the view is destroyed, so no late answer reloads or writes the route. */
+  let destroyed = false;
   /** The wire level of the text the editor currently holds. */
   let openedLevel = $state<string | null>(null);
   /** Whether the editor holds a new draft started from a compiled default copy. */
@@ -610,11 +612,19 @@
     }
     const projectChanged = nextProject !== appliedRouteProjectId;
     const unitChanged = nextUnit !== appliedRouteUnitId || nextLevel !== appliedRouteLevel;
-    if (!projectChanged && !unitChanged) {
+    // Returning to the displayed project retires a pending adoption of another scope before the
+    // returned unit or level is resolved, so it can only resolve against the displayed units.
+    const returnedToAppliedProject =
+      !projectChanged && untrack(() => (projectId ?? null) !== appliedRouteProjectId);
+    if (returnedToAppliedProject) {
       untrack(() => {
-        // Returning to the applied project retires a read for another scope still in flight.
-        if ((projectId ?? null) !== appliedRouteProjectId) loadGeneration += 1;
+        projectAdoptionToken += 1;
+        loadGeneration += 1;
+        projectId = appliedRouteProjectId;
+        projectSelectValue = appliedRouteProjectId ?? '';
       });
+    }
+    if (!projectChanged && !unitChanged) {
       // History returning to the applied selection retires a route-owned prompt; a local action's
       // prompt stays.
       if (pendingRouteKey !== null) {
@@ -666,7 +676,9 @@
   onDestroy(() => {
     mediaQuery?.removeEventListener('change', onMediaChange);
     window.removeEventListener('beforeunload', onBeforeUnload);
-    // A read that returns after the view closed owns no address and opens no unit.
+    // A read or placement that returns after the view closed owns no address, editor or draft.
+    destroyed = true;
+    editorSession += 1;
     loadGeneration += 1;
     projectAdoptionToken += 1;
     validationToken += 1;
@@ -757,7 +769,7 @@
         text,
         unitName,
         unitKind,
-        projectId,
+        projectId: loadedProjectId,
         savedAt: new Date().toISOString(),
         openedLevel,
         copied: copiedDraft,
@@ -818,6 +830,7 @@
    *   the notice and the caller restores the scope whose units are still displayed
    */
   async function loadAll(): Promise<boolean> {
+    if (destroyed) return false;
     notice = '';
     const draft = readDraft();
     // A restored draft names the project it was written for; fetch that project's units so the
@@ -825,10 +838,25 @@
     if (draft?.projectId) projectId = draft.projectId;
     const generation = ++loadGeneration;
     const requestedProject = projectId;
+    const editorSessionAtStart = editorSession;
+    const textAtStart = text;
+    const previousUnits = units;
+    const previousCatalogue = catalogue;
+    const previousProjects = projects;
+    const previousSelectedBlock = selectedBlock;
     projectSelectValue = projectId ?? '';
     try {
       const current = await fetchAllData(requestedProject, generation);
       if (!current) return false;
+      if (editorSession !== editorSessionAtStart || text !== textAtStart) {
+        // An edit arrived while the scope was loading: keep the edited draft and the scope it
+        // belongs to, and let the caller roll the requested scope back.
+        units = previousUnits;
+        catalogue = previousCatalogue;
+        projects = previousProjects;
+        selectedBlock = previousSelectedBlock;
+        return false;
+      }
       loadedProjectId = requestedProject;
       appliedRouteProjectId = requestedProject;
 
@@ -1995,6 +2023,7 @@
     isRemoving = true;
     try {
       await apiClient.removeWorkflowUnit(asked.projectId, asked.unit.name);
+      if (destroyed) return;
       const activeBeforeClose =
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const operatorAct =
@@ -2002,6 +2031,7 @@
         activeBeforeClose.isConnected &&
         !activeBeforeClose.closest('[role="dialog"]');
       await loadAll();
+      if (destroyed) return;
       pendingRemoval = null;
       await tick();
       // The act that opened the confirmation went with the removed row; the heading outlives the
