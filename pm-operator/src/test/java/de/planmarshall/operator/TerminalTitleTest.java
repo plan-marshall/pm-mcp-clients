@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -44,5 +45,17 @@ class TerminalTitleTest {
         assertFalse(text.contains("c2VjcmV0"), text);
         assertFalse(text.contains("\u0007y"), text);
         assertTrue(text.endsWith("y z\u0007"), text);
+    }
+
+    @Test
+    @DisplayName("writes no OSC title on TERM=dumb or TERM=dumb-color")
+    void writesNoOscOnDumbTerminals() throws Exception {
+        for (var type : java.util.List.of("dumb", "dumb-color")) {
+            var rendered = new ByteArrayOutputStream();
+            try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
+                TerminalTitle.set(terminal, java.util.Map.of("TERM", type), "pm-operator");
+            }
+            assertEquals("", rendered.toString(StandardCharsets.UTF_8), type);
+        }
     }
 }

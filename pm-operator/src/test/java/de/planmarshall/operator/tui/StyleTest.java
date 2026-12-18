@@ -15,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
 
+import de.planmarshall.operator.AsciiOutput;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -76,14 +78,15 @@ class StyleTest {
     }
 
     @Test
-    @DisplayName("no TTY switches the colours off but keeps the attribute weights")
-    void noTtyKeepsAttributes() {
+    @DisplayName("no TTY violates the dumb rule: no colour and no attribute weight is drawn")
+    void noTtySwitchesAllOff() {
         var style = Style.forEnvironment(false, Map.of(), "xterm-256color");
 
         assertFalse(style.colourEnabled(), "no colour without a TTY");
-        assertTrue(style.attributesEnabled(), "bold, dim and reverse stay without a TTY");
+        assertFalse(style.attributesEnabled(), "no SGR attribute without a TTY");
         assertEquals("text", style.paint(Style.Role.DANGER, "text"));
-        assertEquals(ESC + "1mtext" + ESC + "0m", style.paint(Style.Role.PLACE, "text"));
+        assertEquals("! text", style.paint(Style.Role.ATTENTION, "! text"));
+        assertEquals("text", style.paint(Style.Role.PLACE, "text"));
     }
 
     @Test
@@ -117,12 +120,27 @@ class StyleTest {
     }
 
     @Test
-    @DisplayName("TERM=dumb-color keeps the colours and the weights")
-    void dumbColorKeepsColourAndAttributes() {
+    @DisplayName("TERM=dumb-color obeys the dumb rule: no colour and no attribute weight")
+    void dumbColorSwitchesAllOff() {
         var style = Style.forEnvironment(true, Map.of(), "dumb-color");
 
-        assertTrue(style.colourEnabled());
-        assertTrue(style.attributesEnabled());
+        assertFalse(style.colourEnabled());
+        assertFalse(style.attributesEnabled());
+        assertEquals("text", style.paint(Style.Role.PLACE, "text"));
+        assertEquals("! text", style.paint(Style.Role.ATTENTION, "! text"));
+    }
+
+    @Test
+    @DisplayName("in a non-UTF-8 locale the SGR sequences stay unchanged while the glyph becomes ASCII")
+    void sgrUnchangedInNonUtf8Locale() {
+        var style = Style.forEnvironment(true, Map.of(), "xterm-256color");
+        var buffer = new java.io.StringWriter();
+        var out = AsciiOutput.of(new java.io.PrintWriter(buffer), Map.of("LANG", "C"));
+
+        out.print(style.paint(Style.Role.ATTENTION, "\u2713 text"));
+        out.flush();
+
+        assertEquals(ESC + "33m+" + ESC + "0m text", buffer.toString());
     }
 
     @Test
