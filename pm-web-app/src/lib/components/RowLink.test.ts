@@ -181,18 +181,7 @@ describe('RowLink', () => {
   it('stretches the title link over the row without a numeric layer', () => {
     expect(ruleOf(STYLE, 'a.row-link__title::after')).toContain('position: absolute');
     expect(ruleOf(STYLE, 'a.row-link__title::after')).toContain('inset: 0');
-    expect(STYLE).not.toMatch(/z-index\s*:\s*[+-]?\d+/);
-  });
-
-  it('lifts the stacking row while its menu is open so a later row never covers the menu (D4)', () => {
-    const stylesheet = stylesheetOf(path.resolve(__dirname, 'RowLink.svelte'));
-    const lift = stylesheetRuleOf(
-      stylesheet,
-      ".row-link:has([aria-haspopup='menu'][aria-expanded='true'])",
-    );
-
-    expect(ruleOf(STYLE, '.row-link')).toContain('container-type: inline-size');
-    expect(lift).toContain('z-index: var(--layer-menu)');
+    expect(STYLE).not.toMatch(/z-index/);
   });
 
   it('keeps the title on one line of the fixed row', () => {

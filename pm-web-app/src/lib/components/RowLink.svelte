@@ -92,16 +92,6 @@
     cursor: pointer;
   }
 
-  /*
-   * A row whose menu is open is lifted above the rows after it. The row is a stacking context of
-   * its own through `container-type: inline-size`, so without the lift the open menu paints only
-   * inside its row and a later row covers it; the layer token keeps the menu on its own layer,
-   * above the sticky chrome and below toast and dialog, and only while its trigger is expanded.
-   */
-  .row-link:has([aria-haspopup='menu'][aria-expanded='true']) {
-    z-index: var(--layer-menu);
-  }
-
   /* A table cell already carries the table's own rule; a RowLink inside one draws no second rule. */
   :global(.data-table) .row-link {
     border-block-end: 0;
