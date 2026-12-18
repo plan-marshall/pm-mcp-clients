@@ -436,6 +436,18 @@ class AsciiOutputTest {
         assertEquals("*", Glyphs.ascii("\u270e"));
     }
 
+    @Test
+    @DisplayName("the ASCII locale transliterates German umlauts and the UTF-8 locale keeps them")
+    void umlautsFollowTheAsciiMode() {
+        assertAll(
+                            () -> assertEquals("Die Runtime laeuft nicht",
+                                                AsciiOutput.text(Map.of("LANG", "C"), "Die Runtime l\u00e4uft nicht")),
+                            () -> assertEquals("Die Runtime l\u00e4uft nicht",
+                                                AsciiOutput.text(Map.of("LANG", "de_DE.UTF-8"),
+                                                                    "Die Runtime l\u00e4uft nicht"))
+        );
+    }
+
     private static OperatorContext mockLangCContext(MockRuntime runtime, Path tempDir, String input,
                         ByteArrayOutputStream terminalOut) throws Exception {
         var stateDir = runtime.paths().stateDir();
