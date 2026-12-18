@@ -70,13 +70,13 @@ test.describe('The start page: what waits', () => {
 
     // A due cleanup opens the cleanup job.
     const cleanup = page.locator('[data-testid="inbox-row"][data-kind="cleanup_due"]').first();
-    await cleanup.getByRole('button', { name: 'Cleanup' }).click();
+    await cleanup.getByRole('button', { name: 'Clean up' }).click();
     await expect(page).toHaveURL(/\/system\/cleanup$/);
 
     // A credential opens the settings' providers.
     await page.goto('/');
     const credential = page.locator('[data-testid="inbox-row"][data-kind="credential"]').first();
-    await credential.getByRole('button', { name: 'Credentials' }).click();
+    await credential.getByRole('button', { name: 'Renew' }).click();
     await expect(page).toHaveURL(/\/settings\?tab=credentials$/);
 
     // An item that belongs to a plan opens the plan.

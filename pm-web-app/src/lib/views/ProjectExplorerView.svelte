@@ -969,10 +969,6 @@
         <KindMark kind="project" wordHidden />
       {/snippet}
       {#snippet tags()}
-        <StatusLabel tone={readinessTone(project)} label={readinessWord(project)} fixed />
-        {#if project.needs_operator_count > 0}
-          <ReasonBadge reason={projectNeedsReason(project)} count={project.needs_operator_count} />
-        {/if}
         <span class="project-counts text-xs text-secondary">
           {$t('project.explorer.counts', {
             plans: project.active_plans_count,
@@ -984,6 +980,10 @@
             >{formatRelative(project.last_active)}</span
           >
         {/if}
+        {#if project.needs_operator_count > 0}
+          <ReasonBadge reason={projectNeedsReason(project)} count={project.needs_operator_count} />
+        {/if}
+        <StatusLabel tone={readinessTone(project)} label={readinessWord(project)} fixed />
       {/snippet}
       {#snippet acts()}
         <Toggle
@@ -1224,9 +1224,7 @@
               <h2 class="section-title">
                 <Icon name="act.favourite-on" size={16} />
                 {$t('project.explorer.favourites')}
-                <span class="section-hint text-xs text-muted"
-                  >{$t('project.explorer.reorder_hint')}</span
-                >
+                <span class="section-hint">{$t('project.explorer.reorder_hint')}</span>
               </h2>
               <ul class="project-rows" data-testid="favourite-rows">
                 {#each explorer.favourites as project, index (project.project_id)}
@@ -1252,7 +1250,9 @@
           {#if explorer.all_projects.length > 0}
             <section class="explorer-section" data-testid="section-all-projects">
               <h2 class="section-title">
-                {$t('project.explorer.all')}{#if sortBy === 'name'} ({$t('project.explorer.by_name')}){/if}
+                {$t('project.explorer.all')}{sortBy === 'name'
+                  ? ` (${$t('project.explorer.by_name')})`
+                  : ''}
               </h2>
               <ul class="project-rows">
                 {#each sortedAllProjects as project (project.project_id)}
@@ -1401,16 +1401,17 @@
                       <RowLink href={`/plans/${plan.plan_id}`} title={plan.title}>
                         {#snippet kind()}<KindMark kind="plan" wordHidden />{/snippet}
                         {#snippet tags()}
-                          <StatusLabel
-                            tone="running"
-                            label={displayState('plan', plan.phase_state, $t)}
-                          />
                           {#if (plan.needs_operator_count ?? 0) > 0}
                             <ReasonBadge
                               reason={plan.needs_operator_kind || 'decision'}
                               count={plan.needs_operator_count ?? 1}
                             />
                           {/if}
+                          <StatusLabel
+                            tone="running"
+                            label={displayState('plan', plan.phase_state, $t)}
+                            fixed
+                          />
                         {/snippet}
                       </RowLink>
                     </li>
@@ -1467,11 +1468,13 @@
                                 <StatusLabel
                                   tone={outcomeTone(item.outcome)}
                                   label={$t('overview.ended.outcome', { outcome: item.outcome })}
+                                  fixed
                                 />
                               {:else if item.terminal_reason}
                                 <StatusLabel
                                   tone={outcomeTone(item.terminal_reason)}
                                   label={$t('overview.ended.epic_end', { end: item.terminal_reason })}
+                                  fixed
                                 />
                               {/if}
                               <span class="text-xs text-muted">{formatRelative(item.ended_at)}</span>
@@ -1768,45 +1771,9 @@
     max-inline-size: 320px;
   }
 
-  /* At the narrow list-column bound (320 px) the explorer's rows keep the one-line anatomy. */
+  /* At the narrow list-column bound (320 px) the rows stay compact: the space-taking extras hide,
+     and the fixed state slot keeps the dots in one column. */
   @container projects-list (max-width: 320px) {
-    .projects-list :global(.row-link) {
-      flex-wrap: nowrap;
-      gap: var(--space-1);
-      padding-inline: var(--space-1);
-      min-inline-size: 0;
-    }
-
-    .projects-list :global(.row-link__title) {
-      flex: 1 1 4rem;
-      min-inline-size: 4rem;
-    }
-
-    .projects-list :global(.row-link__tags) {
-      flex: 0 1 auto;
-      max-inline-size: 5rem;
-      flex-wrap: nowrap;
-      gap: var(--space-1);
-      min-inline-size: 0;
-      overflow: hidden;
-    }
-
-    .projects-list :global(.row-link__tags .status-label--fixed) {
-      display: inline-flex;
-      inline-size: auto;
-      max-inline-size: none;
-      white-space: nowrap;
-    }
-
-    .projects-list :global(.row-link__tags .status-label__word) {
-      white-space: nowrap;
-      overflow-wrap: normal;
-    }
-
-    .projects-list :global(.row-link__acts) {
-      flex: 0 0 auto;
-    }
-
     .projects-list :global(.reason-badge),
     .projects-list .project-counts,
     .projects-list .project-last-active {
@@ -1890,7 +1857,9 @@
   }
 
   .section-hint {
+    font-size: var(--text-xs);
     font-weight: var(--weight-regular);
+    color: var(--color-text-muted);
   }
 
   .project-rows {
@@ -2011,6 +1980,7 @@
     gap: var(--space-2);
     inline-size: 100%;
     padding-block: var(--space-2);
+    padding-inline: var(--space-2);
     border: 0;
     border-block-end: 1px solid var(--color-border);
     border-radius: 0;

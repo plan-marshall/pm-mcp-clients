@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { render, screen, within } from '@testing-library/svelte';
 import BuilderCheckList from './BuilderCheckList.svelte';
+import { stylesheetOf } from '../test/stylesheet';
+import { styleRulesOf } from '../../test/templateStyle';
 import type { BuilderCheckRecord } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
@@ -173,5 +175,20 @@ describe('BuilderCheckList', () => {
     const source = fs.readFileSync(path.resolve(__dirname, './BuilderCheckList.svelte'), 'utf-8');
 
     expect(source).not.toMatch(/\bapiClient\b/);
+  });
+
+  it('takes the shared list row separation for the builder questions (D7)', () => {
+    const { container } = render(BuilderCheckList, { props: { check: check() } });
+
+    const list = container.querySelector('.builder-check__questions');
+    expect(list).toHaveClass('list-rows');
+    expect(list?.querySelector('li')).toHaveClass('list-row');
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'BuilderCheckList.svelte'));
+    const body = styleRulesOf(sheet)
+      .filter((rule) => rule.selector.split(',').map((part) => part.trim()).includes('.builder-check__question'))
+      .map((rule) => rule.body)
+      .join('\n');
+    expect(body).toContain('border-block-end: 1px solid var(--color-border)');
   });
 });

@@ -138,6 +138,7 @@ function kindOf(wire: string | null | undefined): AttentionKind | null {
   if (value === NEVER_AN_ITEM) return null;
   if (value === 'waiver_request') return 'waiver';
   if (value === 'operator_wait') return 'waits_for_you';
+  if (value === 'integrity_pause') return 'integrity_hold';
   return (ATTENTION_KINDS as readonly string[]).includes(value) ? (value as AttentionKind) : 'other';
 }
 
@@ -285,60 +286,59 @@ export function attentionFallbackKeyOf(item: AttentionItem): string {
   return `overview.needs.${item.kind}`;
 }
 
-/** A catalogue key with the names its text carries, and an id appended where the text has none. */
+/** A catalogue key with the word an item's act carries. */
 export interface AttentionActLabel {
-  /** The catalogue key of the act's words: the words of the place it opens. */
+  /** The catalogue key of the act's word. */
   key: string;
-  /** The names the text carries. */
-  args?: Record<string, string>;
-  /** The id the act shows after its words, where the place has no catalogue text of its own. */
-  append?: string;
 }
 
 /**
- * @param target an app path
- * @returns the id its last segment names, decoded, or the path itself
+ * The catalogue key of the act word a kind asks for: one word per kind (`Decide`, `Review`,
+ * `Answer`, `Check`, `Unblock`, `Triage`, `Set up`, `Renew`, `Clean up`, `Open`), never the
+ * object's own name again.
+ *
+ * @param kind one kind of the list
+ * @returns the key of its act word
  */
-function segmentOf(target: string): string {
-  const end = target.endsWith('/') ? target.length - 1 : target.length;
-  const start = target.lastIndexOf('/', Math.max(0, end - 1));
-  const segment = target.slice(start + 1, end);
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
+export function attentionActKeyOf(kind: string): string {
+  switch (kind) {
+    case 'decision':
+      return 'overview.needs.act.decision';
+    case 'waiver':
+      return 'overview.needs.act.waiver';
+    case 'waits_for_you':
+      return 'overview.needs.act.waits_for_you';
+    case 'stalled':
+    case 'condition':
+    case 'landing_failed':
+    case 'overdue':
+      return 'overview.needs.act.check';
+    case 'integrity_hold':
+    case 'integrity_pause':
+    case 'held':
+      return 'overview.needs.act.unblock';
+    case 'findings':
+      return 'overview.needs.act.findings';
+    case 'setup':
+      return 'overview.needs.act.setup';
+    case 'credential':
+      return 'overview.needs.act.credential';
+    case 'cleanup_due':
+      return 'overview.needs.act.cleanup_due';
+    default:
+      return 'overview.needs.act.open';
   }
 }
 
 /**
- * The words of an item's act: those of the place the act opens, never a word of the list.
- *
- * The label follows the target, not the kind: an item whose link names its decision is named by
- * that decision, and one whose link names its plan by the plan. Where the place is a decision the
- * catalogue has no text of its own, so the act carries the decision's id after the kind's word — a
- * name no other control of the shell shows, so the row's act and the rail's Decisions entry never
- * share an accessible name.
+ * The word of an item's act: what the row asks the operator to do, one word per kind, never the
+ * place it opens named again.
  *
  * @param item one item of the list
- * @returns the key, its arguments and the id it appends
+ * @returns the key of its act word
  */
 export function attentionActLabelOf(item: AttentionItem): AttentionActLabel {
-  const target = attentionTargetOf(item);
-  if (target === '/system/cleanup') return { key: 'system.cleanup.title' };
-  if (target.startsWith('/settings')) return { key: 'web.settings.tab.credentials' };
-  if (target.startsWith('/decisions/')) {
-    return { key: 'overview.needs.decision', append: segmentOf(target) };
-  }
-  if (target.startsWith('/plans/')) {
-    const plan = (item.plan?.title ?? '').trim() || segmentOf(target);
-    return { key: 'plan.view.title', args: { plan } };
-  }
-  if (target.startsWith('/epics/')) {
-    const epic = (item.epic?.title ?? '').trim() || segmentOf(target);
-    return { key: 'epic.view.title', args: { epic } };
-  }
-  if (target.startsWith('/projects/')) return { key: 'project.explorer.title' };
-  return { key: 'overview.needs.title' };
+  return { key: attentionActKeyOf(item.kind) };
 }
 
 /**

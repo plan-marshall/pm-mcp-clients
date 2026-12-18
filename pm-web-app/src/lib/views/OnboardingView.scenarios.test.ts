@@ -3131,7 +3131,7 @@ describe('rows and the result table (D3)', () => {
 
     const phone = blockOf(screensCss, '@media (max-width: 767px)');
     expect(ruleOf(phone, '.result-table')).toMatch(/display:\s*none\s*;/);
-    expect(ruleOf(phone, '.result-list')).toMatch(/display:\s*flex\s*;/);
+    expect(ruleOf(phone, 'ul.result-list')).toMatch(/display:\s*flex\s*;/);
   });
 });
 

@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import path from 'node:path';
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import ConfinedFilePicker from './ConfinedFilePicker.svelte';
+import { stylesheetOf } from '../test/stylesheet';
+import { styleRulesOf } from '../../test/templateStyle';
 import { apiClient, type ConfinedFileList } from '../api/client';
 
 /** Whether the session is a loopback one; a test on the network listener turns it off. */
@@ -150,5 +153,22 @@ describe('ConfinedFilePicker', () => {
     await fireEvent.click(screen.getByTestId('picker-close'));
 
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes the shared list row separation for the directories (D7)', async () => {
+    vi.spyOn(apiClient, 'listProjectFiles').mockResolvedValue(LISTING);
+    render(ConfinedFilePicker, { props: { open: true, projectId: 'p-1' } });
+
+    const dir = await screen.findByTestId('picker-enter-docs');
+    const row = dir.closest('li');
+    expect(row).toHaveClass('list-row');
+    expect(row?.closest('ul')).toHaveClass('list-rows');
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ConfinedFilePicker.svelte'));
+    const body = styleRulesOf(sheet)
+      .filter((rule) => rule.selector.split(',').map((part) => part.trim()).includes('.file-picker__dir'))
+      .map((rule) => rule.body)
+      .join('\n');
+    expect(body).toContain('border-block-end: 1px solid var(--color-border)');
   });
 });

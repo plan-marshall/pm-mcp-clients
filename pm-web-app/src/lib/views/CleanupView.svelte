@@ -11,6 +11,7 @@
   import KindMark, { type Kind } from '../components/KindMark.svelte';
   import Link from '../components/Link.svelte';
   import Tabs from '../components/Tabs.svelte';
+  import KeyValueList, { type KeyValueItem } from '../components/KeyValueList.svelte';
   import { actFailureText, errorCodeOf } from '../api/errors';
   import {
     apiClient,
@@ -171,6 +172,29 @@
   let previewItem = $derived.by<CleanupItemEntry | null>(() => {
     if (!previewItemId) return null;
     return allItems.find((item) => item.id === previewItemId) ?? null;
+  });
+
+  /** The facts of the read-only preview, in the shared key-value layout. */
+  let previewFacts = $derived.by<KeyValueItem[]>(() => {
+    if (!previewItem) return [];
+    const items: KeyValueItem[] = [];
+    if (previewItem.ended_at) {
+      items.push({
+        label: $t('system.cleanup.details.ended', { time: previewItem.ended_at }),
+        value: '',
+      });
+    }
+    if (previewItem.detail) {
+      items.push({
+        label: $t('system.cleanup.preview.detail'),
+        value: previewItem.detail,
+      });
+    }
+    items.push({
+      label: $t('system.cleanup.preview.size'),
+      value: formatBytes(previewItem.freed_bytes),
+    });
+    return items;
   });
 
   /** The item a report's detail asked this visit to highlight, where it named one. */
@@ -409,18 +433,17 @@
 </script>
 
 <DashboardPage>
-  <div class="cleanup-container" data-testid="cleanup-view">
-  <div class="cleanup-header">
-    <div class="cleanup-header__titles">
-      <Link href="/system" label={$t('system.view.title')} />
-      <h1 class="cleanup-title">{$t('system.cleanup.title')}</h1>
-      {#if job?.due_since}
-        <span class="text-muted text-sm">
-          {$t('system.cleanup.due_since', { time: job.due_since })}
-        </span>
-      {/if}
-    </div>
+  <div slot="title" class="cleanup-header__titles">
+    <Link href="/system" label={$t('system.view.title')} />
+    <h1 class="cleanup-title">{$t('system.cleanup.title')}</h1>
+    {#if job?.due_since}
+      <span class="text-muted text-sm">
+        {$t('system.cleanup.due_since', { time: job.due_since })}
+      </span>
+    {/if}
+  </div>
 
+  <div slot="controls">
     <Tabs
       label={$t('system.cleanup.title')}
       active={activeTab}
@@ -430,6 +453,8 @@
       }}
     />
   </div>
+
+  <div class="cleanup-container" data-testid="cleanup-view">
 
   {#if actionSuccess}
     <div class="notice-alert notice-alert--success" role="status">
@@ -520,18 +545,7 @@
             {/if}
           </div>
           <p class="text-muted text-sm">{$t('system.cleanup.preview.readonly')}</p>
-          <dl class="preview-facts">
-            {#if previewItem.ended_at}
-              <dt>{$t('system.cleanup.details.ended', { time: previewItem.ended_at })}</dt>
-              <dd></dd>
-            {/if}
-            {#if previewItem.detail}
-              <dt>{$t('system.cleanup.preview.detail')}</dt>
-              <dd>{previewItem.detail}</dd>
-            {/if}
-            <dt>{$t('system.cleanup.preview.size')}</dt>
-            <dd class="mono">{formatBytes(previewItem.freed_bytes)}</dd>
-          </dl>
+          <KeyValueList items={previewFacts} />
           {#if !previewItem.detail}
             <p class="text-muted text-sm">{$t('system.cleanup.preview.empty')}</p>
           {/if}
@@ -555,7 +569,9 @@
               <div class="project-header">
                 <div class="project-name">
                   <h3>{project.display_name}</h3>
-                  <span class="mono text-muted text-xs">{project.project_id}</span>
+                  {#if project.display_name !== project.project_id}
+                    <span class="mono text-muted text-xs">{project.project_id}</span>
+                  {/if}
                 </div>
               </div>
 
@@ -708,13 +724,10 @@
     min-inline-size: 0;
   }
 
-  .cleanup-header {
+  .cleanup-header__titles {
     display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    flex-wrap: wrap;
-    gap: var(--space-4);
-    margin-bottom: var(--space-6);
+    flex-direction: column;
+    gap: var(--space-1);
   }
 
   .cleanup-title {
@@ -752,22 +765,6 @@
     gap: var(--space-3);
     flex-wrap: wrap;
     margin-bottom: var(--space-2);
-  }
-
-  .preview-facts {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: var(--space-1) var(--space-4);
-    margin: var(--space-3) 0 0 0;
-    font-size: var(--text-sm);
-  }
-
-  .preview-facts dt {
-    color: var(--color-text-muted);
-  }
-
-  .preview-facts dd {
-    margin: 0;
   }
 
   .card-title {
