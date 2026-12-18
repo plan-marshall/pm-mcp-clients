@@ -16,7 +16,13 @@ describe('ConsentScreen', () => {
       state: { state: 'roles.speech-consent', kind: 'operator_wait', summary: 'Allow dictation?' },
       links,
       busy: false,
-      linkBy: (...ids: string[]) => links.find((link) => ids.includes(link.id)),
+      linkBy: (...ids: string[]) => {
+        for (const id of ids) {
+          const found = links.find((link) => link.id === id);
+          if (found) return found;
+        }
+        return undefined;
+      },
       consentAction: () => 'Allow',
       field: (name: string) => (name === 'summary' ? 'Allow dictation?' : undefined),
       linkLabel: (id: string) => id,
