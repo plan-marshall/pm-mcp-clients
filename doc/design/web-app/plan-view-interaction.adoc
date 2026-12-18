@@ -19,24 +19,24 @@ The plan is a level of the chain of levels — the lens, the project, the epic, 
 * *The object column*, while no task of it is open: the head of link:components-tags.adoc#tag-places[Tags and Kinds, One Fixed Place] (`KindMark`, title, id, pull request, the head links, `PhaseLabel`, `StatusLabel`, the state sentence, the `ActionBar`), the attention region, the lines _tokens so far_ and _change so far_, and the tabs *Process*, *Intent* and *Changes* (link:../shared/plan-view.adoc#tabs[Plan View, The Tabs of the Web App]). The head draws no path: the breadcrumb of the top bar is the only one (link:navigation.adoc#up[Navigation, Up, the Breadcrumb, Back]).
 * *The attention region* is `ObjectPage`'s `attention` snippet (link:components.adoc#object-page[Components, ObjectPage]), never the tabs': the attention strip that says what waits, the plan-level off-track banner, the line of a revision queued in the chat, and the ended plan's banner. A plan that has none of them leaves the region empty. The `state` snippet carries phrasing content only, so a state line is a set of inline spans and never a block element.
 * *The head opens objects in place*: a waiting plan's _Open the decision_ and an ended plan's _Completion report_ open beside the plan, as an object column of its own (`/plans/fix-relay?open=decision:Q-007`, `/plans/fix-relay?open=completion-report:fix-relay`; link:navigation.adoc#lenses[Navigation, Lenses and the Rail]). The object is opened by a push and closed by the history's back; closing an address that was loaded with `open=` replaces it with the plan's own address. A window with room for one column shows the object alone, the plan one Back away.
-* *A list column*, while a task of it is open as the next level: the compact head (`KindMark`, title, state word, its main act as a secondary button) and the phase tree as its list. Selecting the plan's head closes the task, and the plan is the object column again with all its tabs. The task stands as the object column beside the plan: its own head and the live activity of its worker (link:../shared/plan-view.adoc#worker[Plan View, A Worker at Work]). Where the window shows one column only, the task is that column and Up leads back to the plan (link:navigation.adoc#window[Navigation, The Column Window]).
+* *A list column*, while a task of it is open as the next level: the compact head (`KindMark`, title, state word, its main act as a secondary button) and the process rail (or its outline) as its list. Selecting the plan's head closes the task, and the plan is the object column again with all its tabs. The task stands as the object column beside the plan: its own head and the live activity of its worker (link:../shared/plan-view.adoc#worker[Plan View, A Worker at Work]). Where the window shows one column only, the task is that column and Up leads back to the plan (link:navigation.adoc#window[Navigation, The Column Window]).
 
 ----
   ▤ Plan  Fix Relay Transport                               [Pause the plan] [⋯]
   fix-relay  PR #214  ▶ execute  ● running · for 2 h 10 min · task 3 of 5
   tokens so far   412 k (380 k in · 32 k out)
   change so far   12 files · +340 −27 · 2 unplanned
-  [Process]  Intent  Changes
-  ┌ tree ────────────────────────────┬ narrative of the selected node ─────────┐
-  │ ✓ init           done · 2 min    │ execute · running · 25 min              │
-  │ ✓ refine         done · 14 min   │ tasks in this part                      │
-  │ ▶ execute        running   ◀     │   TASK-001 · TASK-002 · TASK-003        │
-  │   └ ▶ tasks envelope  running    │ parts in this part                      │
-  │ ○ finalize       planned         │   envelope-ready · envelope-close       │
+  [Process]  Intent  Changes                    [Flow | Outline]
+  ┌ flow rail ───────────────────────┬ narrative of the selected node ─────────┐
+  │ ✓ init       done · 2 min        │ execute · running · 25 min              │
+  │ ✓ refine     done · 14 min       │ tasks in this part                      │
+  │ ▶ execute    running · 25 min    │   TASK-001 · TASK-002 · TASK-003        │
+  │ ○ finalize   planned             │ parts in this part                      │
+  │                                  │   envelope-ready · envelope-close       │
   └──────────────────────────────────┴─────────────────────────────────────────┘
 ----
 
-* *The Process tab* holds the tree and the narrative of the node the tree points at. While the object column is at least `720 px` wide they stand side by side, the tree `280` to `360 px` wide and the narrative taking the rest; in a narrower column the narrative stands below the tree. The deepest chain leaves the object column below `720 px` on most windows (link:navigation.adoc#window[Navigation, The Column Window]), so side by side is the case of a shorter chain or a wide window, and stacking the usual one. Each keeps its own scroll. The width measured is the object column's own, never the viewport's. The tree's rows, the narrative's content and _Jump to now_ are the plan tree's (link:../shared/plan-view.adoc[Plan View]); this page builds the tab's layout.
+* *The Process tab* holds the flow rail and the narrative of the node the rail points at. While the object column is at least `720 px` wide they stand side by side, the rail `280` to `360 px` wide and the narrative taking the rest; in a narrower column the narrative stands below the rail. The deepest chain leaves the object column below `720 px` on most windows (link:navigation.adoc#window[Navigation, The Column Window]), so side by side is the case of a shorter chain or a wide window, and stacking the usual one. Each keeps its own scroll. The width measured is the object column's own, never the viewport's. The rail's nodes, the narrative's content and _Jump to now_ are the plan process's (link:../shared/plan-view.adoc[Plan View]); this page builds the tab's layout.
 * *The Intent tab* shows the plan's intent record, its builder check and its outline in the order of link:../shared/intent-and-outline.adoc#intent[Intent and Outline] (<<intent>>).
 * *The Changes tab* shows the plan's changes (<<changes>>); it is absent before the first capture, as the size line is. Its content (the file list and a file's hunks) is the `plan-changes` work package's; this page places the tab, its presence rule and the size line's link.
 * *An ended plan* has the same tabs, read-only (link:../shared/plan-view.adoc#ended[Plan View, An Ended Plan]).
@@ -44,41 +44,45 @@ The plan is a level of the chain of levels — the lens, the project, the epic, 
 [#selection]
 == Selection, Expansion, and Scrolling
 
-There are three acts in the tree, and none of them stands in for another:
+The tab's toolbar holds _Jump to now_ and the switch _Flow_ / _Outline_ (`designer.view.switch`, `plan.process.view.flow`, `plan.process.view.outline`). _Flow_ is the default on the desktop and _Outline_ at the phone width; a choice is remembered per browser and wins over the width default. `Alt`+`O` toggles the switch from the rail and from the outline, bound on the process panel; `Alt`+`←` is bound to nothing. The rail draws each phase as a node of the shared `FlowRail` (link:components.adoc#flow-rail[Components, FlowRail]); the outline is the `OutlineTree` (link:components.adoc#outline-tree[Components, OutlineTree]).
+
+There are three acts in the process, and none of them stands in for another:
 
 [cols="1,2,3",options="header"]
 |===
 |Act |Control |Effect
 
 |Select a part
-|the row body of a phase, sub-workflow, or task group, a native button
-|The narrative shows that part. A row body never expands or collapses.
+|a rail node's select control, or an outline's `treeitem` row
+|The narrative shows that part. Selecting never opens a level and never moves the focus out of the rail or the outline.
 
 |Select a task
-|the body of a leaf task row
-|The task opens as the next level (`/plans/{id}/tasks/{task}`, a push): its object column shows the task's head, its live activity and its off-track banner, and subscribes to its stream; the plan becomes a list column whose list is this tree.
+|a leaf task's `treeitem` row in the outline
+|The task opens as the next level (`/plans/{id}/tasks/{task}`, a push): its object column shows the task's head, its live activity and its off-track banner, and subscribes to its stream; the plan becomes a list column whose list is the rail or the outline.
+
+|Open one step down
+|_Open ›_ on a rail node that has sub-workflows, or `O`
+|The rail shows the node's sub-workflows one step down, with the path (_the plan › the node_) and _Back to …_ (`designer.path.back`); `Escape` or the button goes back exactly one step, and the focus returns to the node that opened the level. `Alt`+`←` is bound to nothing.
 
 |Expand or collapse
-|the chevron button beside the row of a node that has sub-nodes or tasks
+|the chevron of an outline row that has children, or the tree keys
 |The children show or hide. A toggle never changes the selection or the narrative.
 |===
 
-* *A row*: the toggle (only where there is something to open), the state icon, then the row body with the kind drawn as its icon, the name, the state word and the duration. A leaf row has no toggle; its place stays free and the state icon stands where its siblings' does. The kind is an icon whose accessible name is the kind word (`role="img"`, the `state.node_kind.*` word); the row shows no kind word and no `↳`, and the name drops a leading kind word where what follows is the node's own id, so `phase execute` reads `execute` while `Phase overview of tasks` stays whole. A sub-node keeps its indentation.
-* *A step the process did not take* (`not_taken`) is muted with the text-muted colour of the design system and keeps its state word, so the colour is never the only mark.
-* *Catalogue words only*: the pruned group names each reason through `plan.prune.*` (`displayPruneReason`), and a task's status reads as its `state.task.*` word in the tree and the narrative (`displayState('task', …)`); a raw reason or status never reaches the screen, and one the catalogue has no word for reads as the unknown word. The catalogue is the only list of the prune reasons the client holds; the `PlanViewCatalogueTest` of `pm-api` keeps it complete against `PruneReason`.
-* The row body is a `<button>` with an accessible name made of the node's own title and the catalogue's inspect action; the toggle is a sibling button with its own `aria-label` (`plan.view.toggle_node`, `plan.view.toggle_sub_node`), each naming the node it opens. Buttons are never nested. A task row is a link to its task's address, with `aria-current` on the open one; a plain click opens the task as the next level, and a modified click is left to the browser.
-* `Enter` and `Space` select the focused row body; `Tab` moves between the toggle and the body. The selected row keeps the focus ring of the design system and the selected background.
-* The selected row carries `aria-current` and the `node-row--selected` style; the row of the open task carries `aria-current` and `task-row--selected`.
-* Only the open task's level subscribes to `subscribeTaskActivity`. Selecting a part in the tree of the plan's list column closes the task (a push, the plan the object column again, with the part's `node=` and without `follow=on`, which the selection ends: link:navigation.adoc#url[Navigation, Addresses]) and unsubscribes, so a hidden stream cannot keep appending to a column nobody sees.
-* Ordinary selection does not scroll. Only the jump control expands the path to the current position, opens the running task where there is one and otherwise selects the node the position path names — the deepest node of the path the tree shows that runs or waits for the operator, a waiting child of a running parent included, else the first running node — and scrolls that item into view once the opened path is drawn: the task's own row in the list column, or the node's row, a node below one the operator had collapsed included.
-* *Jump to now* is an `IconButton` of the tree's toolbar with the icon `nav.running`, named by `plan.path.jump` and explained by `plan.path.jump.title`; it scrolls the row it opened — the running task's, the part's, or the node that runs — into view. It stands where the tree stands, so a one-column window that shows the task's column alone carries none.
+* *A rail node*: the state's kind as its icon named by the kind word (`role="img"`, the `state.node_kind.*` word), the name, the state as its glyph and word, the duration and, where it holds leaf tasks, their count. A 3 px bar at the node's inline start carries the state's token (`--color-success` done, `--color-running` running, `--color-attention` waiting, `--color-danger` failed, dashed `--color-neutral` not taken; never `--color-brand`). A node that opens one step down shows _Open ›_. Nodes carry the flat-list rule (`.list-row`), and a node that took no step (`not_taken`) stays muted with its state word, so colour is never the only mark.
+* *An outline row*: the kind as its icon, the name, the state glyph and word, the duration; a node's leaf tasks stand as `treeitem` rows under it with the app's `StatusLabel` (and no `badge`/`badge--*` class anywhere in the process tree or the outline). Rows carry the flat-list rule (`.list-row`). The outline is one Tab stop with roving focus; `ArrowDown`, `ArrowUp`, `ArrowRight`, `ArrowLeft`, `Home` and `End` move and open or close, and `Enter` chooses a row.
+* *Catalogue words only*: the pruned group names each reason through `plan.prune.*` (`displayPruneReason`), and a task's status reads as its `state.task.*` word in the outline and the narrative (`displayState('task', …)`); a raw reason or status never reaches the screen, and one the catalogue has no word for reads as the unknown word. The catalogue is the only list of the prune reasons the client holds; the `PlanViewCatalogueTest` of `pm-api` keeps it complete against `PruneReason`.
+* The rail node's select control is a `<button>` whose accessible name carries the node's title, state word and duration; the outline's rows are `treeitem`s with `aria-level`, `aria-expanded` where a row opens, `aria-selected` and `aria-current="true"` on the current row. A selected rail node carries the focus ring (`--focus-ring`); a selected outline row carries the brand-subtle ground and the 3 px brand bar at its inline start (OP-7a).
+* Only the open task's level subscribes to `subscribeTaskActivity`. Selecting a part in the rail or outline of the plan's list column closes the task (a push, the plan the object column again, with the part's `node=` and without `follow=on`, which the selection ends: link:navigation.adoc#url[Navigation, Addresses]) and unsubscribes, so a hidden stream cannot keep appending to a column nobody sees.
+* Ordinary selection does not scroll. Only the jump control opens the path to the current position, opens the running task where there is one and otherwise selects the node the position path names — the deepest node of the path the process shows that runs or waits for the operator, a waiting child of a running parent included, else the first running node — and scrolls that item into view once the opened path is drawn: on the rail it opens the ancestors one step down so the node stands on the level shown; on the outline it reveals the row (its task's own row in the list column, or the node's row).
+* *Jump to now* is an `IconButton` of the toolbar with the icon `nav.running`, named by `plan.path.jump` and explained by `plan.path.jump.title`; it scrolls the row it opened — the running task's, the part's, or the node that runs — into view. It stands where the rail stands, so a one-column window that shows the task's column alone carries none.
 
 [#defaults]
 == Opening, Defaults, and Refresh
 
-* On a load without `node=` and without a task in the path, the selection is the node that holds the running task; if there is none, the running node; if there is none, the first visible node. The tree never opens with the narrative at “select something” while it shows at least one item. A task opens as a level only when the operator selects it — by its row, by the narrative's task row or by _Jump to now_ — and selecting it ends the follow mode (`follow=on`, link:navigation.adoc#url[Navigation, Addresses and History]).
-* A refresh (`plan.changed`, `activity.changed`, `phase.changed`, `task.off_track`, `project.work_ended`) keeps the inspected subject when the refreshed tree still shows it — matched by task id or node id, never by list position. When the subject disappeared, or became `not_in_plan`, the same fallback order applies deliberately, and the address is replaced.
-* Nodes omitted from the tree (`not_in_plan`) stay in the pruned group at the end and are not selectable. Their reason remains visible there.
+* On a load without `node=` and without a task in the path, the selection is the node that holds the running task; if there is none, the running node; if there is none, the first visible node. The rail or the outline never opens with the narrative at “select something” while it shows at least one item. A task opens as a level only when the operator selects it — by its row, by the narrative's task row or by _Jump to now_ — and selecting it ends the follow mode (`follow=on`, link:navigation.adoc#url[Navigation, Addresses and History]).
+* A refresh (`plan.changed`, `activity.changed`, `phase.changed`, `task.off_track`, `project.work_ended`) keeps the inspected subject when the refreshed process still shows it — matched by task id or node id, never by list position. When the subject disappeared, or became `not_in_plan`, the same fallback order applies deliberately, and the address is replaced.
+* Nodes omitted from the process (`not_in_plan`) stay in the pruned group at the end and are not selectable. Their reason remains visible there.
 
 [#node-narrative]
 == What a Node Narrative Contains
@@ -86,9 +90,9 @@ There are three acts in the tree, and none of them stands in for another:
 A selected phase, sub-workflow, or task group narrates only what the process resource and its
 child tasks already contain:
 
-* *The head*: the part's title, its kind as the tree draws it (the icon named by the kind word), its localized state (with the run count where the plan ran it more than once), and its duration. `waits_for` is shown when the node carries it, and `prune_reason` through its catalogue word.
+* *The head*: the part's title, its kind as the rail and the outline draw it (the icon named by the kind word), its localized state (with the run count where the plan ran it more than once), and its duration. `waits_for` is shown when the node carries it, and `prune_reason` through its catalogue word.
 * *Tasks in this part*: one row per leaf task the node carries, including the tasks of its sub-nodes. Each row names the task id, role, harness and model, attempt, status, duration, tokens, and whether an activity route exists. Selecting a row opens that task as the next level.
-* *Parts in this part*: the direct sub-nodes as a compact outline with their state. Selecting one selects it in the tree, so the operator can walk down the tree from the narrative as well as from the tree.
+* *Parts in this part*: the direct sub-nodes as a compact outline with their state. Selecting one selects it in the process, so the operator can walk down the process from the narrative as well as from the rail and the outline.
 * *Refine and outline*: the narrative of these two phases links to the Intent tab (_Intent_, `intent.tab.title`), where their records stand.
 * *No invented summary*: a node narrative never aggregates free-text activity into a fabricated phase summary, never adds a state the process did not report, and never fetches anything the plan view did not already load.
 
@@ -100,7 +104,7 @@ child tasks already contain:
 |Situation |What the narrative says |Key
 
 |Nothing is selected
-|Select a part or a task in the tree to inspect it.
+|Select a part or a task in the rail or the outline to inspect it.
 |`plan.activity.select_item`
 
 |A selected part carries no leaf tasks
@@ -131,7 +135,7 @@ The size line of the head is a link to this tab (link:../shared/plan-view.adoc#c
 The plan's tab is `tab={id}` (`process`, `intent`, `changes`; link:navigation.adoc#url[Navigation, Addresses and History]); an address without it opens _Process_.
 
 * *A key per tab*: `node={path}` belongs to _Process_ and `file={path}` to _Changes_ (`/plans/fix-relay?tab=changes&file=pm-relay/pom.xml`), and each is written only while its tab is shown.
-* *Selecting a node* in the tree or in the narrative's outline writes `node=` by a replace (`selectPlanNode`); selecting a task writes no `node=` and drops the one a node selected earlier left in the address, together with the node the view remembers for the open plan, so the address never names a node the view no longer shows (the jump to a running task is such a selection). A load with `node=` naming a node the tree shows opens on that node, ahead of the default order (<<defaults>>); one naming no shown node falls back to it. The node of a load stays the plan's selection whatever read delivers it: when a process event supersedes the initial read, the first read that is accepted applies the address, and a load that names another tab with `tab=intent&node=…` records the node without leaving that tab.
+* *Selecting a node* in the rail, the outline or the narrative's outline writes `node=` by a replace (`selectPlanNode`); selecting a task writes no `node=` and drops the one a node selected earlier left in the address, together with the node the view remembers for the open plan, so the address never names a node the view no longer shows (the jump to a running task is such a selection). A load with `node=` naming a node the process shows opens on that node, ahead of the default order (<<defaults>>); one naming no shown node falls back to it. The node of a load stays the plan's selection whatever read delivers it: when a process event supersedes the initial read, the first read that is accepted applies the address, and a load that names another tab with `tab=intent&node=…` records the node without leaving that tab.
 * *Switching the tab* replaces the address and drops the other tab's key; the view keeps the other tab's selection in memory while the plan stays open, so going back to that tab shows it again — the Changes tab writes the remembered `file=` back into the address it shows, and the Process tab the remembered `node=`. The remembered node belongs to the tab return alone: a fresh open of a plan — its own or another — drops it, so the plan opens on the part the process is at then.
 * *An object in place* is `open={kind}:{id}` on the plan's own address: `decision` with the decision's id, and `completion-report` with the plan's id (link:navigation.adoc#url[Navigation, Addresses and History]).
 * *A task* is a level (`/plans/{id}/tasks/{task}`) and carries no tab of the plan.
@@ -227,15 +231,15 @@ Keys of the area `plan`; English and German carry every key. The label of the In
 |Keine Aktivität aufgezeichnet
 
 |`plan.activity.select_item`
-|Select a part or a task in the tree to inspect it.
-|Wähle im Baum einen Teil oder eine Aufgabe, um ihn zu betrachten.
+|Select a part or a task on the left to inspect it.
+|Wähle links einen Teil oder eine Aufgabe, um ihn zu betrachten.
 |===
 
-The tree and the node narrative share `getNodeStateText` and `getNodeStateIcon`, and the kind's
-icon `getNodeKindIcon`, so a state or a kind cannot drift into one form in the tree and another in
+The rail and the outline and the node narrative share `getNodeStateText` and `getNodeStateIcon`, and the kind's
+icon `getNodeKindIcon`, so a state or a kind cannot drift into one form in the rail or the outline and another in
 the narrative.
 
 [#decisions]
 == Decisions of the Operator
 
-Settled by the operator on 2026-11-10 (D6): the plan is the object column with the tabs Process, Intent and Changes, and a list column whose list is the tree while a task is open; the tokens stay the one-step disclosure of the head line, and there is no Activity, Tokens or Settings tab (_Plan settings…_ stays a dialogue, link:../shared/work-actions.adoc#plan-actions[Work Actions, Plan Actions]); the changes are a tab rather than a disclosure; tree and narrative stand side by side from an object column of `720 px`; `node=` and `file=` are written only with their tab.
+Settled by the operator on 2026-11-10 (D6): the plan is the object column with the tabs Process, Intent and Changes, and a list column whose list is the process (the flow rail, the outline one switch away) while a task is open; the tokens stay the one-step disclosure of the head line, and there is no Activity, Tokens or Settings tab (_Plan settings…_ stays a dialogue, link:../shared/work-actions.adoc#plan-actions[Work Actions, Plan Actions]); the changes are a tab rather than a disclosure; the rail and the narrative stand side by side from an object column of `720 px`; `node=` and `file=` are written only with their tab.

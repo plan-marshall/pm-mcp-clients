@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { t, currentLocale, messagesStore } from '../i18n';
   import { formatTime } from '../display/format';
   import { displayUnit, hasUnitName } from '../display';
@@ -7,6 +7,20 @@
   import BlockPalette from '../components/BlockPalette.svelte';
   import WorkflowIcon from '../components/WorkflowIcon.svelte';
   import Icon from '../components/Icon.svelte';
+  import OutlineTree, { type OutlineTreeRow } from '../components/OutlineTree.svelte';
+  import FlowRail, {
+    isAltOKey,
+    type FlowRailNode,
+    type FlowRailPill,
+  } from '../components/FlowRail.svelte';
+  import { unitIconId } from '../icons/workflowIcons';
+  import {
+    defaultFlowView,
+    initialFlowView,
+    readFlowView,
+    writeFlowView,
+    type FlowView,
+  } from '../utils/storage';
   import WorkflowValidationResults from '../components/WorkflowValidationResults.svelte';
   import SegmentedControl, {
     type SegmentedControlOption,
@@ -21,6 +35,7 @@
   import {
     apiClient,
     type BuildingBlock,
+    type ProcessNode,
     type WorkflowCatalogue,
     type WorkflowStructure,
     type WorkflowUnit,
@@ -29,6 +44,13 @@
   import { runtimeStore, replaceDesignerProject } from '../stores/runtime';
   import { actFailureReason, errorCodeOf, isClientError } from '../api/errors';
   import { diffLines, type DiffRow, type LineDiff } from '../utils/lineDiff';
+  import {
+    getNodeDisplayName,
+    getNodeKindIcon,
+    getNodeStateIcon,
+  } from '../utils/processNode';
+  import { stripControlSequences } from '../utils/outputSafety';
+  import { displayPruneReason } from '../display';
   import {
     editFrontmatter,
     parseUnit,
@@ -134,6 +156,10 @@
   let gutterElement = $state<HTMLDivElement | null>(null);
   let cursorLine = $state(1);
   let activeStateId = $state<string | null>(null);
+  /** The view of the structure pane: the flow rail or its text equivalent, the outline. */
+  let processView = $state<FlowView>('flow');
+  /** Whether the operator chose the view during this visit, so a failed write keeps the choice. */
+  let viewChosen = false;
   let isPhone = $state(false);
   let mediaQuery: MediaQueryList | null = null;
 
@@ -223,9 +249,10 @@
     if (!structure) return [];
     const found: Array<{ id: string; start: number }> = [];
     for (const state of structure.states) {
-      const index = lines.findIndex((line) =>
-        new RegExp(`^\\s*state\\s+${escapeRegExp(state.id)}\\b`).test(line),
-      );
+      const index = lines.findIndex((line) => {
+        const declaration = /^\s*state\s+(\S+)/.exec(line);
+        return declaration?.[1] === state.id;
+      });
       if (index >= 0) found.push({ id: state.id, start: index });
     }
     found.sort((left, right) => left.start - right.start);
@@ -238,11 +265,179 @@
 
   /** The lines a validation finding marks in the gutter. */
   let findingLines = $derived.by<Record<number, string>>(() => {
+    if (outdated) return {};
     const marked: Record<number, string> = {};
     for (const finding of result?.findings ?? []) {
       marked[finding.line] = finding.rule;
     }
     return marked;
+  });
+
+  /** The rule of a finding inside each state's lines: the whole range, not the first line only. */
+  let stateFindings = $derived.by<Record<string, string>>(() => {
+    // A state id may be any word, `constructor` included: a null-prototype map keeps an absent
+    // finding absent instead of handing back an inherited value.
+    const found = Object.create(null) as Record<string, string>;
+    if (outdated) return found;
+    const findings = result?.findings ?? [];
+    for (const range of stateRanges) {
+      const finding = findings.find(
+        (entry) => entry.line - 1 >= range.start && entry.line - 1 <= range.end,
+      );
+      if (finding) found[range.id] = finding.rule;
+    }
+    return found;
+  });
+
+  /** The two views of the structure pane, as the Flow / Outline switch offers them. */
+  let viewOptions = $derived<SegmentedControlOption[]>([
+    { id: 'flow', label: $t('designer.view.flow') },
+    { id: 'outline', label: $t('designer.view.outline') },
+  ]);
+
+  /** The unit's structure as the flow rail nodes: one node per state, in the order of the text. */
+  let flowNodes = $derived.by<FlowRailNode[]>(() => {
+    if (!structure) return [];
+    return structure.states.map((state) => {
+      const calls = state.calls.map((call) => ({ name: call, iconId: unitIconId(call) }));
+      return {
+        id: state.id,
+        label: state.id,
+        calls: calls.length > 0 ? calls : undefined,
+        job: state.kind === 'job' ? { name: state.id, iconId: unitIconId(state.id) } : undefined,
+        outcomes: state.outcomes.length > 0 ? state.outcomes : undefined,
+        finding: stateFindings[state.id],
+        testid: `rail-node-${state.id}`,
+        selectTestid: `rail-select-${state.id}`,
+      };
+    });
+  });
+
+  /** The unit's entries as the pills above the rail. */
+  let flowEntries = $derived.by<FlowRailPill[]>(() => {
+    if (!structure) return [];
+    return structure.entries.map((entry) => ({
+      id: `entry:${entry}`,
+      label: entry,
+      iconId: 'flow-entry',
+      accessibleName: $t('designer.flow.entry', { entry }),
+      testid: `rail-entry-${entry}`,
+    }));
+  });
+
+  /** The unit's exits as the pills below the rail. */
+  let flowExits = $derived.by<FlowRailPill[]>(() => {
+    if (!structure) return [];
+    return structure.exits.map((exit) => ({
+      id: `exit:${exit}`,
+      label: exit,
+      iconId: 'flow-exit',
+      accessibleName: $t('designer.flow.exit', { exit }),
+      testid: `rail-exit-${exit}`,
+    }));
+  });
+
+  /** The composed process as the shared rail: every node planned. */
+  let composedNodes = $derived.by<FlowRailNode[]>(() => {
+    const composed = result?.composed;
+    if (!composed) return [];
+    return composed.nodes
+      .filter((node) => node.state !== 'not_in_plan')
+      .map((node) => ({
+        id: node.node_id,
+        label: getNodeDisplayName(node, $t),
+        iconId: getNodeKindIcon(node),
+        status: {
+          glyph: getNodeStateIcon('planned'),
+          tone: 'neutral' as const,
+          label: $t('plan.node.state.planned'),
+          bar: 'neutral' as const,
+        },
+        testid: `preview-node-${node.node_id}`,
+      }));
+  });
+
+  /** The nodes the composition left out, at any depth, with their prune reasons. */
+  let composedLeftOut = $derived.by<ProcessNode[]>(() => {
+    const composed = result?.composed;
+    if (!composed) return [];
+    const found: ProcessNode[] = [];
+    const walk = (nodes: ProcessNode[]): void => {
+      for (const node of nodes) {
+        if (node.state === 'not_in_plan') {
+          found.push(node);
+          continue;
+        }
+        walk(node.sub_nodes ?? []);
+      }
+    };
+    walk(composed.nodes);
+    return found;
+  });
+
+  /** The unit's structure as the outline tree rows, the text equivalent of the flow. */
+  let structureOutline = $derived.by<OutlineTreeRow[]>(() => {
+    if (!structure) return [];
+    const children: OutlineTreeRow[] = [];
+    for (const entry of structure.entries) {
+      children.push({
+        id: `entry:${entry}`,
+        label: entry,
+        iconId: 'flow-entry',
+        testid: `outline-entry-${entry}`,
+      });
+    }
+    for (const state of structure.states) {
+      const stateChildren: OutlineTreeRow[] = [];
+      state.calls.forEach((call, index) => {
+        stateChildren.push({
+          id: `call:${state.id}:${call}:${index}`,
+          label: call,
+          iconId: unitIconId(call),
+          link: true,
+          testid:
+            index === 0
+              ? `outline-call-${state.id}-${call}`
+              : `outline-call-${state.id}-${call}-${index}`,
+        });
+      });
+      state.outcomes.forEach((outcome, index) => {
+        stateChildren.push({
+          id: `outcome:${state.id}:${index}`,
+          label: outcome,
+          testid: `outline-outcome-${state.id}-${index}`,
+        });
+      });
+      const start = stateRangeStart(state.id);
+      children.push({
+        id: `state:${state.id}`,
+        label: state.id,
+        iconId: state.kind === 'job' ? unitIconId(state.id) : undefined,
+        secondary: state.kind === 'job' ? $t('common.kind.side_job') : undefined,
+        line: start,
+        finding: stateFindings[state.id],
+        testid: `outline-state-${state.id}`,
+        children: stateChildren,
+      });
+    }
+    for (const exit of structure.exits) {
+      children.push({
+        id: `exit:${exit}`,
+        label: exit,
+        iconId: 'flow-exit',
+        testid: `outline-exit-${exit}`,
+      });
+    }
+    return [
+      {
+        id: `unit:${unitName}`,
+        label: structure.display_name || unitName,
+        iconId: currentIcon,
+        secondary: unitKind,
+        testid: 'outline-unit',
+        children,
+      },
+    ];
   });
 
   /** The author prompt is offered once per device, when the unit names no author yet. */
@@ -280,6 +475,7 @@
       isPhone = mediaQuery.matches;
       mediaQuery.addEventListener('change', onMediaChange);
     }
+    processView = initialFlowView(isPhone);
     window.addEventListener('beforeunload', onBeforeUnload);
     void loadAll().then((loaded) => {
       // A restored draft names its own project; the route follows what the editor shows, so a
@@ -298,6 +494,11 @@
 
   function onMediaChange(event: MediaQueryListEvent): void {
     isPhone = event.matches;
+    // With nothing stored and no choice made during this visit the width decides; a remembered
+    // or an explicit choice wins over the default.
+    if (!viewChosen && readFlowView() === null) {
+      processView = defaultFlowView(event.matches);
+    }
   }
 
   /**
@@ -309,11 +510,6 @@
     if (!dirty) return;
     event.preventDefault();
     event.returnValue = '';
-  }
-
-  /** @param value the text to escape @returns the text as a regular expression literal */
-  function escapeRegExp(value: string): string {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
   function displayNameFor(id: string): string {
@@ -752,11 +948,11 @@
   }
 
   /**
-   * Moves the text to a line and selects the state it belongs to.
+   * Moves the text cursor to a line without taking the focus out of the flow.
    *
    * @param line the 1-based line
    */
-  function selectLine(line: number): void {
+  function moveCursorToLine(line: number): void {
     const bounded = Math.max(1, Math.min(line, lines.length));
     cursorLine = bounded;
     activeStateId =
@@ -764,7 +960,6 @@
       null;
     if (!textareaElement) return;
     const offset = lines.slice(0, bounded - 1).join('\n').length + (bounded > 1 ? 1 : 0);
-    textareaElement.focus();
     textareaElement.setSelectionRange(offset, offset);
     const lineHeight = 1.6 * 14;
     textareaElement.scrollTop = Math.max(0, (bounded - 3) * lineHeight);
@@ -772,14 +967,101 @@
   }
 
   /**
-   * Selects a structure state and moves the text to its first line.
+   * Moves the text to a line and puts the focus there (a finding's jump).
+   *
+   * @param line the 1-based line
+   */
+  function selectLine(line: number): void {
+    moveCursorToLine(line);
+    textareaElement?.focus();
+  }
+
+  /**
+   * Selects a state from the flow and moves the text cursor to its first line; the focus stays
+   * where the choice was made.
    *
    * @param id the state's id
    */
   function selectState(id: string): void {
     const range = stateRanges.find((entry) => entry.id === id);
-    if (range) selectLine(range.start + 1);
+    if (range) moveCursorToLine(range.start + 1);
     activeStateId = id;
+  }
+
+  /**
+   * Chooses a row of the outline: a state moves the text cursor to its first line and the focus
+   * stays in the outline.
+   *
+   * @param row the row chosen
+   */
+  function selectOutlineRow(row: OutlineTreeRow): void {
+    if (row.id.startsWith('state:')) {
+      selectState(row.id.slice('state:'.length));
+    }
+  }
+
+  /**
+   * Chooses a node of the flow rail: the text cursor moves to the state's first line and the
+   * focus stays in the rail.
+   *
+   * @param node the node chosen
+   */
+  function selectRailNode(node: FlowRailNode): void {
+    selectState(node.id);
+  }
+
+  /**
+   * Switches the structure pane's view and remembers the choice in this browser.
+   *
+   * @param view the chosen view
+   */
+  function setProcessView(view: FlowView): void {
+    viewChosen = true;
+    processView = view;
+    writeFlowView(view);
+  }
+
+  /**
+   * The Flow / Outline switch's key: `Alt`+`O` toggles the view from the rail and from the
+   * outline, never from a text field (the handler sits on the flow pane, not on the document).
+   *
+   * @param event the key press inside the flow pane
+   */
+  function onFlowPaneKeydown(event: KeyboardEvent): void {
+    if (isAltOKey(event)) {
+      event.preventDefault();
+      const panel = event.currentTarget as HTMLElement | null;
+      setProcessView(processView === 'flow' ? 'outline' : 'flow');
+      // The switch replaces the focused rail or outline: when the focus fell out of the panel
+      // with the removed view, put it on the switch so the next Alt+O still reaches the handler.
+      void tick().then(() => {
+        if (panel && !panel.contains(document.activeElement)) {
+          panel.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
+        }
+      });
+    }
+  }
+
+  /**
+   * Binds the Flow / Outline key on the flow pane's element.
+   *
+   * @param node the flow pane's element
+   * @returns the cleanup
+   */
+  function attachFlowKeydown(node: HTMLElement): () => void {
+    const listener = (event: KeyboardEvent) => onFlowPaneKeydown(event);
+    node.addEventListener('keydown', listener);
+    return () => node.removeEventListener('keydown', listener);
+  }
+
+  /**
+   * Opens the unit a call names in the designer, as the installed list opens it.
+   *
+   * @param name the called unit's name
+   */
+  function openCalledUnit(name: string): void {
+    const unit = units.find((entry) => entry.name === name);
+    if (unit) guardDraft(() => openUnit(unit));
   }
 
   /** Keeps the gutter aligned with the text as it scrolls. */
@@ -1453,48 +1735,49 @@
         </div>
       {/if}
 
-      <h2 class="designer__structure-title">{$t('designer.pane.structure')}</h2>
-      {#if structure}
-        <p class="designer__structure-name">{structure.display_name || unitName}</p>
-        {#if structure.entries.length > 0}
-          <p class="designer__structure-io">
-            {structure.entries.map((entry) => `→ ${entry}`).join('  ')}
-          </p>
+      <div
+        class="designer__flow"
+        role="group"
+        data-testid="designer-flow"
+        {@attach attachFlowKeydown}
+      >
+        <div class="designer__flow-head">
+          <h2 class="designer__structure-title">{$t('designer.pane.structure')}</h2>
+          <SegmentedControl
+            options={viewOptions}
+            value={processView}
+            label={$t('designer.view.switch')}
+            onChange={(id) => setProcessView(id as FlowView)}
+            data-testid="designer-view-switch"
+          />
+        </div>
+        {#if structure}
+          {#if processView === 'flow'}
+            <FlowRail
+              nodes={flowNodes}
+              entries={flowEntries}
+              exits={flowExits}
+              label={$t('designer.flow.name', {
+                unit: structure.display_name || unitName,
+              })}
+              selectedId={activeStateId}
+              note={$t('designer.flow.first_step')}
+              onSelect={selectRailNode}
+              onOpenCall={openCalledUnit}
+            />
+          {:else}
+            <OutlineTree
+              rows={structureOutline}
+              label={$t('designer.pane.structure')}
+              selectedId={activeStateId ? `state:${activeStateId}` : null}
+              onSelect={selectOutlineRow}
+              onActivate={(row) => openCalledUnit(row.label)}
+            />
+          {/if}
+        {:else}
+          <p class="designer__structure-empty">—</p>
         {/if}
-        {#if structure.exits.length > 0}
-          <p class="designer__structure-io">
-            {structure.exits.map((exit) => `◂ ${exit}`).join('  ')}
-          </p>
-        {/if}
-        <ul class="designer__structure-states">
-          {#each structure.states as state (state.id)}
-            <li
-              class="designer__structure-state"
-              class:designer__structure-state--active={activeStateId === state.id}
-              class:designer__structure-state--finding={Boolean(
-                findingLines[stateRangeStart(state.id)],
-              )}
-              data-testid={`structure-state-${state.id}`}
-            >
-              <Button
-                look="bare"
-                class="designer__structure-open"
-                onclick={() => selectState(state.id)}
-              >
-                <span class="designer__structure-state-id">{state.id}</span>
-                {#if state.calls.length > 0}
-                  <span class="designer__structure-call">↳ {state.calls.join(', ')}</span>
-                {/if}
-                {#each state.outcomes as outcome}
-                  <span class="designer__structure-outcome">{outcome}</span>
-                {/each}
-              </Button>
-            </li>
-          {/each}
-        </ul>
-      {:else}
-        <p class="designer__structure-empty">—</p>
-      {/if}
+      </div>
     </aside>
   </div>
 
@@ -1507,28 +1790,39 @@
   />
 
   {#if previewOpen && result?.composed}
+    {@const composed = result.composed}
     <div class="designer__preview" data-testid="composed-preview">
       <div class="designer__preview-head">
         <h2 class="designer__preview-title">
           {$t('designer.preview.title', {
-            // The project the process was composed for; at machine scope the runtime composes
-            // against an enrolled project, never against "this machine's copy".
-            project: displayNameFor(result.composed.project.project_id),
+            // The project the process was composed for; at machine scope the composition uses the
+            // projects of this machine, never the raw scope id "machine".
+            project:
+              composed.project.project_id === 'machine'
+                ? $t('designer.preview.machine')
+                : composed.project.display_name || displayNameFor(composed.project.project_id),
           })}
         </h2>
         <Button variant="ghost" onclick={() => (previewOpen = false)} data-testid="preview-close">
           {$t('common.action.close')}
         </Button>
       </div>
-      <ol class="designer__preview-nodes">
-        {#each result.composed.nodes as node (node.node_id)}
-          <li class="designer__preview-node" data-testid={`preview-node-${node.node_id}`}>
-            <span class="designer__preview-node-title">{node.title}</span>
-            <span class="designer__preview-node-kind">{$t('plan.node.kind.phase')}</span>
-            <span class="designer__preview-node-state">{$t('plan.node.state.planned')}</span>
-          </li>
-        {/each}
-      </ol>
+      <FlowRail
+        nodes={composedNodes}
+        label={$t('designer.flow.name', { unit: composed.title })}
+      />
+      {#if composedLeftOut.length > 0}
+        <div class="designer__preview-left-out" data-testid="composed-left-out">
+          <h3 class="designer__preview-subtitle">{$t('plan.not_in_plan.group')}</h3>
+          <ul class="designer__preview-left-out-list">
+            {#each composedLeftOut as node (node.node_id)}
+              <li class="designer__preview-left-out-item">
+                {stripControlSequences(node.title)} ({displayPruneReason(node.prune_reason, $t)})
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
     </div>
   {/if}
 </div>
@@ -1997,68 +2291,18 @@
     margin-bottom: var(--space-2);
   }
 
-  .designer__structure-name {
-    font-weight: 600;
-    color: var(--color-text-primary);
-    margin: 0 0 var(--space-1) 0;
-  }
-
-  .designer__structure-io {
-    font-family: var(--font-mono, monospace);
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-    margin: 0 0 var(--space-1) 0;
-  }
-
-  .designer__structure-states {
-    list-style: none;
-    margin: var(--space-2) 0 0 0;
-    padding: 0;
+  .designer__flow {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
   }
 
-  .designer__structure-state {
+  .designer__flow-head {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding-left: var(--space-2);
-    border-left: 2px solid var(--color-border);
-  }
-
-  .designer__structure-state--active {
-    border-left-color: var(--color-brand);
-    background-color: var(--color-brand-subtle);
-  }
-
-  .designer__structure-state--finding {
-    border-left-color: var(--color-danger);
-  }
-
-  :global(.designer__structure-open) {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    background: none;
-    border: none;
-    padding: 0;
-    text-align: left;
-    cursor: pointer;
-    font: inherit;
-    color: inherit;
-  }
-
-  .designer__structure-state-id {
-    font-family: var(--font-mono, monospace);
-    font-size: var(--text-sm);
-  }
-
-  .designer__structure-call,
-  .designer__structure-outcome {
-    font-family: var(--font-mono, monospace);
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
   }
 
   .designer__structure-empty,
@@ -2133,29 +2377,28 @@
     font-weight: 700;
   }
 
-  .designer__preview-nodes {
+  .designer__preview-left-out {
+    margin-top: var(--space-3);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .designer__preview-subtitle {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    margin: 0 0 var(--space-1) 0;
+  }
+
+  .designer__preview-left-out-list {
     list-style: none;
     margin: 0;
     padding: 0;
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .designer__preview-node {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-1) var(--space-3);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background-color: var(--color-bg-surface);
+    flex-direction: column;
+    gap: var(--space-1);
     font-size: var(--text-xs);
-  }
-
-  .designer__preview-node-kind,
-  .designer__preview-node-state {
-    color: var(--color-text-muted);
+    color: var(--color-text-secondary);
   }
 
   .designer__diff {

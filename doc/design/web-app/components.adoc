@@ -50,7 +50,7 @@ The proposal (`doc/claude_review/visual-design/proposals.adoc#VD-P-05`) states w
 |link:components-fields.adoc[Fields and Forms]
 
 |Containers
-|`Card`, `KeyValueList`, `Toast`, `AttentionStrip`
+|`Card`, `KeyValueList`, `Toast`, `AttentionStrip`, `FlowRail`, `OutlineTree`
 |<<containers>>
 
 |Data
@@ -260,7 +260,7 @@ Source and surface: `pm-web-app/src/lib/components/RowLink.svelte` (new), tests 
 [#bare-look]
 === A Control the View Draws: the Bare Look
 
-A frame or a list sometimes draws a control whose whole look belongs to its place — the rail's brand and language acts, the phone bar's _More_, the gap strip's marks and steps, the plan tree's toggle and node row, the designer's unit, gutter and structure rows, the explorer's ended row, the task row. The component still owns the element, its role, its disabled state and its keyboard, but draws no box of its own: `look="bare"` on `Button`, `IconButton` and `Link` emits no variant, size or look class, so the class the view passes is the whole look. The bare look is the exception a shell or a list layout uses; an act on a page takes the boxed `Button`.
+A frame or a list sometimes draws a control whose whole look belongs to its place — the rail's brand and language acts, the phone bar's _More_, the gap strip's marks and steps, the plan view's rail node and outline row, the designer's unit, gutter and flow rows, the explorer's ended row, the task row. The component still owns the element, its role, its disabled state and its keyboard, but draws no box of its own: `look="bare"` on `Button`, `IconButton` and `Link` emits no variant, size or look class, so the class the view passes is the whole look. The bare look is the exception a shell or a list layout uses; an act on a page takes the boxed `Button`.
 
 A `Link` also takes composite content: its `children` snippet replaces the label with the row's own nodes (an id, a role, a state badge), in the anchor and in the text form a link without a known address becomes. The destination still names itself in `label`, which is the accessible name when no visible destination word is drawn.
 
@@ -336,7 +336,7 @@ Source and surface: `pm-web-app/src/lib/components/ConfirmDialog.svelte`, tests 
 * *A row*: a `RowLink` over the row, and the row's acts in its `RowMenu`, the last element at its right end; the menu opens at the row. No panel of acts above the list, no word _Actions_ in a row. *One exception*, agreed in link:../shared/project-explorer.adoc#project-row[Project Explorer, A Project]: the row of a ready project keeps its visible act _Add a plan_ before its `RowMenu`, and shows it disabled with its reason while the project is not ready.
 * *The head of a list*: the list's create act and the `SegmentedControl` of its mode or grouping. An empty list's `EmptyState` repeats the create act only while the list is empty, and the head then shows none.
 * *Back*: a page has no Back of its own; going up and the breadcrumb are link:navigation.adoc#up[Navigation, Up, the Breadcrumb, Back]. Back exists inside a wizard and a dialog (ghost, left in the footer), and as the one return of an object opened in place inside its caller (_Back to the job_, ghost, in that object's head).
-* *Controls of a view* (jump to now, the follow mode, expand all) sit in the head of the part they act on (the phase tree's head), not among the acts of the object.
+* *Controls of a view* (jump to now, the follow mode, the Flow / Outline switch) sit in the head of the part they act on (the process panel's head), not among the acts of the object.
 
 [#labels]
 == Labels
@@ -356,7 +356,7 @@ Every component draws these itself, so every use has them:
 * *Focus*: the `--focus-ring` on everything that takes the focus, menu entries, a `RowLink`'s row and the options of a `SegmentedControl` included.
 * *Disabled*: always with its reason (`disabledReason`), never only greyed out.
 * *Busy*: `Button` `loading`, never a changed label.
-* *Pressed, chosen, current, selected*: `aria-pressed` for a `Toggle`, `aria-checked` for an option of a `SegmentedControl`, `aria-current="true"` for the selected row of a list, `aria-selected` for a tab.
+* *Pressed, chosen, current, selected*: `aria-pressed` for a `Toggle`, `aria-checked` for an option of a `SegmentedControl`, `aria-current="true"` for the selected row of a list, `aria-selected` for a tab. *Selection (OP-7a)*: the selected row carries the brand-subtle ground and a 3 px `--color-brand` bar at its inline start; the selected node of the `FlowRail` carries the focus ring (`--focus-ring`), never the ground alone.
 * *Targets*: at least `24 × 24 px`, and `44 × 44 px` below `768 px`, for every control — icon buttons, a favourite star and the row menu included. Every look of a `Link` and of an `ExternalLink` is such a control; the one exception is the text look in running text (directly inside a paragraph, a list item, a definition, a table cell, a figure caption or a block quote), which takes the size of its line and is exempt from the target size (the inline-link exception of WCAG 2.5.8).
 
 [#clickable]
@@ -429,6 +429,20 @@ image::../../resources/diagrams/web-component-attention-strip.svg[A strip with a
 A block in `--color-attention-subtle` with a dot, one sentence and one act. It is not a live region: the strip is part of the page a person opened, and the sentence says what waits.
 
 Source and surface: `pm-web-app/src/lib/components/AttentionStrip.svelte`, tests in `AttentionStrip.test.ts`; the props are `message`, `actionLabel` and `onAct`.
+
+[#flow-rail]
+=== FlowRail
+
+The read-only drawing of a flow: one node per state of the designer's structure or per phase of a plan, in text order, joined by a quiet order line with no arrow heads (SVG drawn by Svelte markup, no library, no `{@html}`, every text through `{expression}`). A node shows its title (with the workflow icon and, for a finding inside its lines, a `danger` border, `✗` and the rule, never colour alone), for a call the called unit's icon and name with _Open_, for a side job its icon and name, its outcome words in a third row, and in the plan view its state glyph and word, its duration, the count of its leaf tasks and _Open ›_ when it opens one step down. A plan node carries a 3 px bar at its inline start in its state's token (`--color-success` done, `--color-running` running, `--color-attention` waiting, `--color-danger` failed, dashed `--color-neutral` not taken; never `--color-brand`). Entries and exits stand as pills above and below the rail with the `flow-entry` and `flow-exit` icons. The rail's nodes carry the flat-list rule (`.list-row`), the selected node (`aria-current="true"`) the focus ring, and one step down shows the path and _Back to …_ with Escape going back one step (`Alt`+`←` is bound to nothing). The keyboard moves between the nodes with the arrow keys; `O` opens a node one step down.
+
+Source and surface: `pm-web-app/src/lib/components/FlowRail.svelte`, tests in `FlowRail.test.ts`; the props are `nodes`, `label`, `entries`, `exits`, `note`, `selectedId`, `path`, `back`, `onSelect`, `onOpenCall` and `onOpenNode`.
+
+[#outline-tree]
+=== OutlineTree
+
+The text equivalent of a flow: a tree (`role="tree"`) whose `treeitem` rows carry `aria-level`, `aria-expanded` where a row opens, `aria-selected` and `aria-current="true"` on the selected row, with one Tab stop for the whole tree and roving focus inside. The tree keys move and open or close (`ArrowDown`, `ArrowUp`, `ArrowRight`, `ArrowLeft`, `Home`, `End`); `Enter` chooses a row or follows a link row (a call). The rows carry the flat-list rule (`.list-row`); a row shows a workflow icon, its label, an optional state glyph and word, a duration, a status word through `StatusLabel` (a plan node's leaf tasks stand as `treeitem` rows with it), and a `✗` and rule where a finding marks the row. The component renders text through `{expression}` only.
+
+Source and surface: `pm-web-app/src/lib/components/OutlineTree.svelte`, tests in `OutlineTree.test.ts`; the props are `rows`, `label`, `selectedId`, `onSelect` and `onActivate`.
 
 [#data]
 == Data
@@ -512,7 +526,7 @@ The rule uses only the tokens link:theme-readability.adoc[Theme Readability] alr
 |Each turn and each palette result is a flat-list element with a 1px rule in `--color-border` under it, including the last (`ChatTranscript` / `ChatTurn`, `CommandPalette`); the hover and selected ground sits above the rule and never erases it.
 
 |Tree and outline
-|The process designer's units and palette and the plan view's process tree are out of scope here (PLAN-13 and PLAN-14 apply this rule); the child-task list and outline rows in `NodeNarrative` and the plan's child-task list follow the flat-list rule.
+|The process designer's units and palette and the plan view's process rail and outline are out of scope here (PLAN-13 and PLAN-14 apply this rule); the child-task list and outline rows in `NodeNarrative` and the plan's child-task list follow the flat-list rule.
 |===
 
 A component that draws a list takes its separation from this section through the shared pieces (`DataTable`, `KeyValueList`, `WorkListColumn`, `RowLink`, `SourceList`, `Card`) or, for a plain list row, from `.list-row` in `pm-web-app/src/styles/lists.css`; a view never hand-draws a gap-only list. A test that guards a separator reads the separator's class or element in the markup and its rule from the component's `<style>` through `stylesheetOf` (`pm-web-app/src/lib/test/stylesheet.ts`); a computed style is read only in Playwright, never by a jsdom test and never by a screenshot alone.

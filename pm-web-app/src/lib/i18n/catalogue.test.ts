@@ -665,4 +665,44 @@ describe('the catalogue carries the corrected strings of CC-F-05', () => {
     expect(en['onboard.link.yes_remember']).toBe("Yes, and don't ask again");
     expect(de['onboard.link.yes_remember']).toBe('Ja, und nicht mehr fragen');
   });
+
+  it('pins the German texts of the flow rail, the outline and the Flow / Outline switch', () => {
+    const en = loadMessages('en');
+    const de = loadMessages('de');
+
+    expect(en['designer.view.switch']).toBe('Show as');
+    expect(de['designer.view.switch']).toBe('Zeige als');
+    expect(en['designer.view.flow']).toBe('Flow');
+    expect(de['designer.view.flow']).toBe('Ablauf');
+    expect(en['designer.view.outline']).toBe('Outline');
+    expect(de['designer.view.outline']).toBe('Gliederung');
+    expect(en['designer.flow.name']).toBe('The flow of {unit}');
+    expect(de['designer.flow.name']).toBe('Der Ablauf von {unit}');
+    expect(en['designer.flow.entry']).toBe('Entry {entry}');
+    expect(de['designer.flow.entry']).toBe('Eingang {entry}');
+    expect(en['designer.flow.exit']).toBe('Exit {exit}');
+    expect(de['designer.flow.exit']).toBe('Ausgang {exit}');
+    expect(en['designer.flow.call']).toBe('Calls {unit}');
+    expect(de['designer.flow.call']).toBe('Ruft {unit} auf');
+    expect(en['designer.flow.job']).toBe('Runs the job {job}');
+    expect(de['designer.flow.job']).toBe('Führt den Job {job} aus');
+    expect(en['designer.flow.open']).toBe('Open');
+    expect(de['designer.flow.open']).toBe('Öffne');
+    expect(en['designer.flow.first_step']).toBe(
+      'The transitions are drawn once the runtime sends them; they stand in the text beside.',
+    );
+    expect(de['designer.flow.first_step']).toBe(
+      'Die Übergänge werden gezeichnet, sobald die Runtime sie sendet; sie stehen im Text daneben.',
+    );
+    expect(en['designer.path.back']).toBe('Back to {unit}');
+    expect(de['designer.path.back']).toBe('Zurück zu {unit}');
+    expect(en['plan.process.view.flow']).toBe('Flow');
+    expect(de['plan.process.view.flow']).toBe('Ablauf');
+    expect(en['plan.process.view.outline']).toBe('Outline');
+    expect(de['plan.process.view.outline']).toBe('Gliederung');
+    expect(en['designer.preview.machine']).toBe("this machine's projects");
+    expect(de['designer.preview.machine']).toBe('den Projekten dieser Maschine');
+    expect(en['dev.section.flow']).toBe('Flow rail and outline');
+    expect(de['dev.section.flow']).toBe('Ablauf-Leiste und Gliederung');
+  });
 });
