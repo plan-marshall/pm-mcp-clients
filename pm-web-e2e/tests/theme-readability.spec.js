@@ -1084,7 +1084,7 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
           rows.push({
             hue: mark.getAttribute('data-hue'),
             tone: epic ? mark.getAttribute('data-tone') : null,
-            ratio: ratio(foreground, background),
+            ratio: Math.round(ratio(foreground, background) * 100) / 100,
           });
         }
         return rows;
