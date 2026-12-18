@@ -224,11 +224,11 @@ public class Glyphs {
                         Map.entry((int) '\u2026', "..."),
                         Map.entry((int) '\u2713', "+"),
                         Map.entry((int) '\u2717', "x"),
-                        Map.entry((int) '\u25b8', ">"),
+                        Map.entry((int) '\u25b8', "+"),
                         Map.entry((int) '\u25be', "v"),
                         Map.entry((int) '\u25c7', "<>"),
                         Map.entry((int) '\u270e', "*"),
-                        Map.entry((int) '\u25b6', ">"),
+                        Map.entry((int) '\u25b6', "|"),
                         Map.entry((int) '\u25cb', "o"),
                         Map.entry((int) '\u2605', "*"),
                         Map.entry((int) '\u26a0', "!"),
@@ -261,10 +261,23 @@ public class Glyphs {
                         Map.entry((int) '\u2534', "+"),
                         Map.entry((int) '\u253c', "+"));
 
+    private static final Map<Integer, String> TRANSLITERATION = Map.ofEntries(
+                        Map.entry((int) '\u00e4', "ae"),
+                        Map.entry((int) '\u00f6', "oe"),
+                        Map.entry((int) '\u00fc', "ue"),
+                        Map.entry((int) '\u00c4', "Ae"),
+                        Map.entry((int) '\u00d6', "Oe"),
+                        Map.entry((int) '\u00dc', "Ue"),
+                        Map.entry((int) '\u00df', "ss"));
+
     private static String fallback(int codePoint) {
         var mapped = FALLBACK.get(codePoint);
         if (mapped != null) {
             return mapped;
+        }
+        var transliterated = TRANSLITERATION.get(codePoint);
+        if (transliterated != null) {
+            return transliterated;
         }
         return codePoint <= 0x7F ? new String(Character.toChars(codePoint)) : "?";
     }

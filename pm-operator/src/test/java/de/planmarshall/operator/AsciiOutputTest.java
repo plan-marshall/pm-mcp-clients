@@ -260,7 +260,7 @@ class AsciiOutputTest {
         assertAll(
                             () -> assertEquals("ok", answer),
                             () -> assertFalse(hasHighByte(combined), combined),
-                            () -> assertTrue(combined.contains("> working +"), combined),
+                            () -> assertTrue(combined.contains("| working +"), combined),
                             () -> assertTrue(combined.contains("+ saved - ready"), combined),
                             () -> assertTrue(combined.contains("Choice  > "), combined));
     }
