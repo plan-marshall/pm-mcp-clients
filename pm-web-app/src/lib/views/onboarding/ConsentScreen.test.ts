@@ -30,17 +30,39 @@ describe('ConsentScreen', () => {
       { id: 'yes_remember', isPrimary: true },
       { id: 'no', isPrimary: false },
     ];
-    const { getByText, getByTestId } = render(ConsentScreen, {
+    const { getByText, getByTestId, container } = render(ConsentScreen, {
       props: { view: viewFor(onLink, links) },
     });
 
+    expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(1);
     await fireEvent.click(getByText('Allow'));
-    expect(onLink).toHaveBeenCalledWith('yes_remember', { remember: false });
+    expect(onLink).toHaveBeenCalledWith('yes_remember', { remember: true });
 
     onLink.mockClear();
     await fireEvent.click(getByTestId('consent-remember'));
     await fireEvent.click(getByText('Allow'));
     expect(onLink).toHaveBeenCalledWith('yes_remember', { remember: true });
     expect(onLink).not.toHaveBeenCalledWith('no', expect.anything());
+  });
+
+  it('keeps the one-run and remembered choices for a consent that offers both', async () => {
+    const onLink = vi.fn();
+    const links = [
+      { id: 'yes', isPrimary: false },
+      { id: 'yes_remember', isPrimary: false },
+      { id: 'no', isPrimary: true },
+    ];
+    const { getByText, getByTestId, container } = render(ConsentScreen, {
+      props: { view: viewFor(onLink, links) },
+    });
+
+    expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(2);
+    await fireEvent.click(getByText('Allow'));
+    expect(onLink).toHaveBeenCalledWith('yes', { remember: false });
+
+    onLink.mockClear();
+    await fireEvent.click(getByTestId('consent-remember'));
+    await fireEvent.click(getByText('Allow'));
+    expect(onLink).toHaveBeenCalledWith('yes_remember', { remember: true });
   });
 });
