@@ -56,7 +56,7 @@ class NeedColumnsTest {
                         "stalled|! stalled|! steht",
                         "condition|! fix needed|! Korrektur",
                         "held|! held|! angehalten",
-                        "landing_failed|! landing|! Landung",
+                        "landing_failed|! landing|! Abschluss",
                         "findings|! findings|! Findings",
                         "setup|! setup|! Setup",
                         "credential|! credential|! Zugang",

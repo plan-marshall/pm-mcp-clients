@@ -164,7 +164,8 @@ class ConsoleTextsTest {
         assertEquals("2 Fragen", ConsolePrompt.formatBadge("de", "question", 2));
         assertEquals("3 stehen", ConsolePrompt.formatBadge("de", "stalled", 3));
         assertNotEquals(ConsolePrompt.formatBadge("de", "stalled", 3), ConsolePrompt.formatBadge("en", "stalled", 3));
-        assertEquals("1 Landen fehlgeschlagen", ConsolePrompt.formatBadge("de", "landing_failed", 1));
+        assertEquals("1 Abschluss fehlgeschlagen", ConsolePrompt.formatBadge("de", "landing_failed", 1));
+        assertEquals("2 Abschl\u00fcsse fehlgeschlagen", ConsolePrompt.formatBadge("de", "landing_failed", 2));
         assertEquals("1 Waiver-Anfrage", ConsolePrompt.formatBadge("de", "waiver", 1));
         assertEquals("2 waiver requests", ConsolePrompt.formatBadge("en", "waiver", 2));
     }

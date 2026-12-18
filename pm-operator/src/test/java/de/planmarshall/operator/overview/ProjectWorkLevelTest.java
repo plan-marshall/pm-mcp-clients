@@ -363,7 +363,7 @@ class ProjectWorkLevelTest {
 
         assertTrue(english.get(1).line().contains("landing unknown · running"), english.get(1).line());
         assertTrue(english.get(2).line().contains("landing unknown · running"), english.get(2).line());
-        assertTrue(german.get(1).line().contains("lande unbekannt · läuft"), german.get(1).line());
+        assertTrue(german.get(1).line().contains("Abschluss unbekannt · läuft"), german.get(1).line());
         assertFalse(english.get(2).line().contains("no.such.unit"), english.get(2).line());
     }
 

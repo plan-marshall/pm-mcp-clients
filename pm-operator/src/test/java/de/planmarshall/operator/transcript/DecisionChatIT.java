@@ -51,7 +51,7 @@ class DecisionChatIT {
         }
         try (var harness = DialogueHarness.start(StandardScenarios.FULLY_ONBOARDED);
              var session = harness.openWithLocale("de_DE.UTF-8", "answer", "Q-007")) {
-            assertTrue(session.awaitText("t) chat", DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("t) Chat", DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, "t\n");
             assertTrue(session.awaitText("Chat \u00b7 fix-relay \u00b7 mit replan \u00b7 Entscheidung Q-007",
                                 DialogueHarness.TIMEOUT), session.rawOutput());

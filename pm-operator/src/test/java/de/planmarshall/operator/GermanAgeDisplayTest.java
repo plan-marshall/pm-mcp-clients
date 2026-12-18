@@ -81,12 +81,14 @@ class GermanAgeDisplayTest {
 
         var de = new StringWriter();
         StatusCommand.renderAlongsideLandings(new PrintWriter(de, true), List.of(failedUnit, removal), "de");
-        assertTrue(de.toString().contains("! Landen fehlgeschlagen"), de.toString());
+        assertTrue(de.toString().contains("! Abschluss fehlgeschlagen"), de.toString());
         assertTrue(de.toString().contains("CI-Fehler \u00b7 fehlgeschlagen"), de.toString());
-        assertTrue(de.toString().contains("entferne " + count + " verschobene Dokumente aus git \u00b7 l\u00e4uft"), de.toString());
-        assertTrue(de.toString().contains("     ! Landen fehlgeschlagen lande CI-Fehler \u00b7 fehlgeschlagen"),
+        assertTrue(de.toString().contains(
+                            "Entfernen von " + count + " verschobenen Dokumenten aus git \u00b7 l\u00e4uft"), de.toString());
+        assertTrue(de.toString().contains("     ! Abschluss fehlgeschlagen Abschluss CI-Fehler \u00b7 fehlgeschlagen"),
                             "the marker and its text are separated by one space: " + de);
-        assertTrue(de.toString().contains(" ".repeat(29) + "entferne " + count + " verschobene Dokumente aus git \u00b7 l\u00e4uft"),
+        assertTrue(de.toString().contains(" ".repeat(34) + "Entfernen von " + count
+                            + " verschobenen Dokumenten aus git \u00b7 l\u00e4uft"),
                             "the removal row starts under the marker text: " + de);
         assertFalse(de.toString().contains("remediation."), de.toString());
     }
@@ -104,7 +106,7 @@ class GermanAgeDisplayTest {
 
         var statusDe = new StringWriter();
         StatusCommand.renderAlongsideLandings(new PrintWriter(statusDe, true), List.of(missing, unknown), "de");
-        assertTrue(statusDe.toString().contains("lande unbekannt \u00b7 l\u00e4uft"), statusDe.toString());
+        assertTrue(statusDe.toString().contains("Abschluss unbekannt \u00b7 l\u00e4uft"), statusDe.toString());
         assertFalse(statusDe.toString().contains("no.such.unit"), statusDe.toString());
 
         assertEquals("unknown", EpicCommand.landingTitle("en", null));
