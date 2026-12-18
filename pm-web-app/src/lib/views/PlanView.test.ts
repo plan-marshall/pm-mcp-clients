@@ -981,7 +981,7 @@ describe('PlanView component', () => {
     expect(apiClient.getTaskActivity).not.toHaveBeenCalled();
   });
 
-  it('marks the nested running task node in the rail on default load and after a refresh', async () => {
+  it('marks the ancestor of the nested running task node in the rail on default load and after a refresh', async () => {
     let onEvent: ((event: string, data?: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
       onEvent = callback;
@@ -1024,7 +1024,45 @@ describe('PlanView component', () => {
         mockPlan.nodes[2],
       ],
     };
-    vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(nestedRunning);
+    const refreshedNested: ProcessTree = {
+      ...nestedRunning,
+      nodes: [
+        mockPlan.nodes[0],
+        {
+          ...mockPlan.nodes[1],
+          state: 'planned',
+          leaf_tasks: [],
+          sub_nodes: [
+            {
+              node_id: 'execute.land',
+              title: 'execute.land.refreshed',
+              kind: 'tasks',
+              state: 'running',
+              run_count: 1,
+              current_run: 1,
+              duration_seconds: 120,
+              sub_nodes: [],
+              leaf_tasks: [
+                {
+                  task_id: 'TASK-009',
+                  role: 'implement',
+                  harness: 'claude',
+                  model: 'sonnet',
+                  attempt: 1,
+                  status: 'running',
+                  duration_seconds: 60,
+                  tokens_so_far: 100,
+                },
+              ],
+            },
+          ],
+        },
+        mockPlan.nodes[2],
+      ],
+    };
+    vi.spyOn(apiClient, 'getPlanProcess')
+      .mockResolvedValueOnce(nestedRunning)
+      .mockResolvedValueOnce(refreshedNested);
 
     render(PlanView);
     await screen.findByTestId('plan-title');
@@ -1036,13 +1074,17 @@ describe('PlanView component', () => {
 
     onEvent?.('phase.changed');
     await waitFor(() =>
-      expect(screen.getByTestId('select-node-execute')).toHaveAttribute('aria-current', 'true'),
+      expect(screen.getByTestId('node-narrative-title')).toHaveTextContent(
+        'execute.land.refreshed',
+      ),
     );
-    expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('execute.land');
+    expect(screen.getByTestId('select-node-execute')).toHaveAttribute('aria-current', 'true');
     expect(screen.queryByTestId('flow-rail-path')).toBeNull();
   });
 
   it('keeps the ancestor of a changed fallback in the rail on a refresh', async () => {
+    // The default load keeps the ancestor mark on the node the rail draws; a refresh that moves the
+    // running task into a nested node keeps that same ancestor mark and names the nested node.
     let onEvent: ((event: string, data?: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
       onEvent = callback;

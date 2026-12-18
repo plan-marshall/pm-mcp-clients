@@ -222,6 +222,7 @@ test.describe('Fully onboarded showroom', () => {
       await panelOpen.click();
     }
     await expect(page.getByTestId('unit-row-landing.pull-request')).toBeVisible();
+    await expect(page.getByTestId('unit-menu-landing.pull-request')).toBeVisible();
     await expect(page.getByTestId('structure-pane')).toBeVisible();
   });
 });
