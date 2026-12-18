@@ -203,6 +203,7 @@ class ReportsCommandTest {
         int code = execute("reports", "read", "--all");
 
         var requests = server.requests();
+        var output = TestText.plain(out.toString());
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertEquals(2, requests.size(), "one list read and one ids write"),
@@ -217,9 +218,8 @@ class ReportsCommandTest {
                                                 requests.get(1).bodyText()),
                             () -> assertFalse(requests.get(1).bodyText().contains("\"all\""),
                                                 requests.get(1).bodyText()),
-                            () -> assertTrue(out.toString().contains("✓ " + markedCount + " report"),
-                                                out.toString()),
-                            () -> assertFalse(out.toString().contains("older unread reports remain"),
+                            () -> assertTrue(output.contains("✓ " + markedCount + " report"), output),
+                            () -> assertFalse(output.contains("older unread reports remain"),
                                                 "a list with no second page prints no older-page hint: " + out)
         );
     }
@@ -254,14 +254,14 @@ class ReportsCommandTest {
 
         int code = execute("reports", "read", "--all");
 
+        var output = TestText.plain(out.toString());
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertEquals(2, server.requests().size(), "one list read and one ids write"),
-                            () -> assertTrue(out.toString().contains("✓ " + markedCount + " reports marked read."),
-                                                out.toString()),
-                            () -> assertTrue(out.toString().contains(
+                            () -> assertTrue(output.contains("✓ " + markedCount + " reports marked read."), output),
+                            () -> assertTrue(output.contains(
                                                                     olderCount + " older unread reports remain. Run reports to see the unread list."),
-                                                out.toString())
+                                                output)
         );
     }
 
@@ -335,7 +335,7 @@ class ReportsCommandTest {
     void reportsReadNoIds() {
         int code = execute("reports", "read");
         assertEquals(1, code);
-        assertTrue(err.toString().contains("✗ Give the report ids, or --all."), err.toString());
+        assertTrue(TestText.plain(err.toString()).contains("✗ Give the report ids, or --all."), err.toString());
         assertFalse(out.toString().contains("Give the report ids"), out.toString());
     }
 
@@ -359,7 +359,7 @@ class ReportsCommandTest {
         assertEquals(1, code, "a refused id makes the verb exit 1");
         assertTrue(err.toString().contains(refused), err.toString());
         assertFalse(out.toString().contains(refused), out.toString());
-        assertTrue(out.toString().contains("✓ 1 report marked read."), out.toString());
+        assertTrue(TestText.plain(out.toString()).contains("✓ 1 report marked read."), out.toString());
     }
 
     @Test
@@ -430,15 +430,17 @@ class ReportsCommandTest {
                             ? List.of("POST " + refusedPath, "POST " + markPath)
                             : List.of("POST " + markPath, "POST " + refusedPath);
         var posts = requests.stream().filter(request -> request.startsWith("POST ")).toList();
+        var error = TestText.plain(err.toString());
+        var output = TestText.plain(out.toString());
         assertAll(
                             () -> assertEquals(1, code, err.toString()),
                             () -> assertTrue(requests.contains("POST " + markPath), requests.toString()),
                             () -> assertTrue(requests.contains("POST " + refusedPath), requests.toString()),
                             () -> assertEquals(expectedPosts, posts, requests.toString()),
-                            () -> assertTrue(err.toString().contains("✗ "), err.toString()),
-                            () -> assertTrue(err.toString().contains(cause), err.toString()),
-                            () -> assertFalse(out.toString().contains(cause), out.toString()),
-                            () -> assertTrue(out.toString().contains("✓ 1 report marked read."), out.toString()));
+                            () -> assertTrue(error.contains("✗ "), err.toString()),
+                            () -> assertTrue(error.contains(cause), err.toString()),
+                            () -> assertFalse(output.contains(cause), out.toString()),
+                            () -> assertTrue(output.contains("✓ 1 report marked read."), out.toString()));
     }
 
     @Test

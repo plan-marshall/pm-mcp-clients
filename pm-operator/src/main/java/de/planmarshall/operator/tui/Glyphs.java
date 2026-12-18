@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import lombok.experimental.UtilityClass;
+import org.jline.utils.WCWidth;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.process.NodeState;
@@ -109,6 +110,35 @@ public class Glyphs {
     public static final String TREE_BRANCH = "\u251c\u2500";
     /** The last tree branch ({@code └─}). */
     public static final String TREE_LAST = "\u2514\u2500";
+
+    /**
+     * @param codePoint a code point
+     * @return whether the code point is one of the design's glyphs, which alone carry a colour role
+     */
+    public static boolean isGlyph(int codePoint) {
+        return codePoint == '!' || FALLBACK.containsKey(codePoint);
+    }
+
+    /**
+     * @param text the visible text
+     * @return the end index of the one leading glyph of the design's one- or two-cell table, or
+     *         {@code -1} when the text does not start with such a glyph
+     */
+    public static int leadingGlyphEnd(String text) {
+        Objects.requireNonNull(text, "text");
+        if (text.isEmpty()) {
+            return -1;
+        }
+        int codePoint = text.codePointAt(0);
+        if (!isGlyph(codePoint)) {
+            return -1;
+        }
+        int width = WCWidth.wcwidth(codePoint);
+        if (width != 1 && width != 2) {
+            return -1;
+        }
+        return Character.charCount(codePoint);
+    }
 
     /**
      * @param state the state of a process node

@@ -2214,7 +2214,8 @@ class WorkChatDialogueTest {
                 runner.join(5000);
             }
             assertEquals(0, exitRef.get(), out.toString());
-            assertTrue(out.toString().contains("\u25c6 Q-007"), out.toString());
+            var text = TestText.plain(out.toString());
+            assertTrue(text.contains("\u25c6 Q-007"), out.toString());
         }
 
         private static int occurrences(String text, String needle) {
@@ -2290,7 +2291,7 @@ class WorkChatDialogueTest {
                 term.endOfInput();
                 outcome = WorkChatDialogue.runDetailed(fixed, new PrintWriter(out), "plan", subject, false, false);
             }
-            var text = out.toString();
+            var text = TestText.plain(out.toString());
             assertAll(
                                 () -> assertTrue(text.contains(
                                                     "\u21bb Revision from the chat queued \u00b7 applies after TASK-4"), text),
@@ -2372,7 +2373,7 @@ class WorkChatDialogueTest {
                 term.endOfInput();
                 outcome = WorkChatDialogue.runDetailed(fixed, new PrintWriter(out), "plan", subject, false, false);
             }
-            return new Run(out.toString(), outcome.openTarget());
+            return new Run(TestText.plain(out.toString()), outcome.openTarget());
         }
 
         private OperatorContext fixedContext(VirtualScreenTerminal term) {
