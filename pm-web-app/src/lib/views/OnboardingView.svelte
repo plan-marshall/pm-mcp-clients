@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { humanizeKey, t } from '../i18n';
+  import { hasMessage, humanizeKey, t } from '../i18n';
   import Button from '../components/Button.svelte';
   import BrandMark from '../components/BrandMark.svelte';
   import StepBar from '../components/StepBar.svelte';
@@ -314,8 +314,7 @@
     const kind = stringField('kind') ?? '';
     if (kind) {
       const key = `onboard.consent.action.${kind}`;
-      const action = $t(key);
-      if (action !== key) return action;
+      if (hasMessage(key)) return $t(key);
     }
     const primary =
       offeredLinks.find((l) => l.id === 'yes') ??

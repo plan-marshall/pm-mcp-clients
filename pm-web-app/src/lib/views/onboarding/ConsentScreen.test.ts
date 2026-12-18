@@ -51,17 +51,17 @@ describe('ConsentScreen', () => {
       { id: 'yes_remember', isPrimary: true },
       { id: 'no', isPrimary: false },
     ];
-    const { getByText, getByTestId, container } = render(ConsentScreen, {
+    const { getByRole, getByTestId, container } = render(ConsentScreen, {
       props: { view: viewFor(onLink, links, () => PRIMARY_LABEL, 'transcribe_browser') },
     });
 
     expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(1);
-    await fireEvent.click(getByText(PRIMARY_LABEL));
+    await fireEvent.click(getByRole('button', { name: PRIMARY_LABEL }));
     expect(onLink).toHaveBeenCalledWith('yes_remember', { remember: true });
 
     onLink.mockClear();
     await fireEvent.click(getByTestId('consent-remember'));
-    await fireEvent.click(getByText(PRIMARY_LABEL));
+    await fireEvent.click(getByRole('button', { name: PRIMARY_LABEL }));
     expect(onLink).toHaveBeenCalledWith('yes_remember', { remember: true });
     expect(onLink).not.toHaveBeenCalledWith('no', expect.anything());
   });
@@ -73,17 +73,17 @@ describe('ConsentScreen', () => {
       { id: 'yes_remember', isPrimary: false },
       { id: 'no', isPrimary: true },
     ];
-    const { getByText, getByTestId, container } = render(ConsentScreen, {
+    const { getByRole, getByTestId, container } = render(ConsentScreen, {
       props: { view: viewFor(onLink, links, () => 'Yes', 'scan_harnesses') },
     });
 
     expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(2);
-    await fireEvent.click(getByText('Yes'));
+    await fireEvent.click(getByRole('button', { name: 'Yes' }));
     expect(onLink).toHaveBeenCalledWith('yes', { remember: false });
 
     onLink.mockClear();
     await fireEvent.click(getByTestId('consent-remember'));
-    await fireEvent.click(getByText('Yes'));
+    await fireEvent.click(getByRole('button', { name: 'Yes' }));
     expect(onLink).toHaveBeenCalledWith('yes_remember', { remember: true });
   });
 });
