@@ -568,7 +568,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     expect(screen.getByTestId('outline-exit-merged')).toHaveTextContent('merged');
   });
 
-  it('opens a called unit from a call in the outline with Enter and writes no address', async () => {
+  it('opens a called unit from a call in the outline with Enter and writes its unit and level into the address', async () => {
     useOutlineView();
     const user = userEvent.setup();
     vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
@@ -592,14 +592,15 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     await fireEvent.click(screen.getByTestId('validate-button'));
 
     const call = await screen.findByTestId('outline-call-finalize.review-epic');
-    const before = window.location.href;
     call.focus();
     await user.keyboard('{Enter}');
 
     await waitFor(() =>
       expect(screen.getByTestId('workflow-text')).toHaveValue('workflow epic version 1 format 1'),
     );
-    expect(window.location.href).toBe(before);
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get('unit')).toBe('epic');
+    expect(params.get('level')).toBe('compiled');
   });
 
   it('switches between the flow rail and the outline with the Flow / Outline switch', async () => {
@@ -2326,6 +2327,129 @@ describe('ProcessDesigner workspace: the panes switch on its own width (PLAN-210
 
   it('fills the frame body instead of the viewport height', () => {
     expect(ruleOf(outsideContainers(), '.designer')).not.toMatch(/height:\s*100vh/);
+  });
+});
+
+describe('ProcessDesigner: the route, the ways in and call addresses (PLAN-14 D1)', () => {
+  const compiledText = 'workflow phase-6-finalize version 1 format 1\n';
+  const machineText = 'workflow git.commit_and_push version 1 format 1\n---\nname: Commit\n---\n';
+  const multiLevelUnit: WorkflowUnit = {
+    ...units[0],
+    levels: [
+      { level: 'project', text: finalizeText, revision: 4, digest: 'sha256:pf6-p4' },
+      { level: 'machine', text: 'workflow phase-6-finalize version 3 format 1\n', revision: 2, digest: 'sha256:pf6-m2' },
+      { level: 'default', text: compiledText, revision: 1, digest: 'sha256:pf6-d1' },
+    ],
+  };
+  const machineUnit: WorkflowUnit = {
+    name: 'git.commit_and_push',
+    group: 'recipe',
+    level_in_force: 'machine',
+    frontmatter: {
+      display_name: 'Commit and Push',
+      description: 'Commits and pushes.',
+      type: 'recipe',
+      icon: 'git.commit',
+      entries: ['commit'],
+      exits: ['done'],
+      author: 'Oliver Wolff',
+      release: '0.9.0',
+      signed: false,
+    },
+    levels: [
+      { level: 'machine', text: machineText, revision: 1, digest: 'sha256:gcp-m1' },
+      { level: 'default', text: 'workflow git.commit_and_push version 0 format 1\n', revision: 0, digest: 'sha256:gcp-d0' },
+    ],
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    window.history.replaceState(null, '', '/');
+    vi.restoreAllMocks();
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([multiLevelUnit, machineUnit]);
+    vi.spyOn(apiClient, 'getWorkflowCatalogue').mockResolvedValue(catalogue);
+    vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
+      favourites: [],
+      recent: [],
+      all_projects: [
+        {
+          project_id: 'pm-mcp-clients',
+          display_name: 'pm-mcp-clients',
+          readiness: 'ready',
+          needs_operator_count: 0,
+          active_plans_count: 0,
+          active_epics_count: 0,
+          is_favourite: false,
+          is_released: false,
+        },
+      ],
+      being_added: [],
+    });
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      structure: {
+        display_name: 'Finalize',
+        entries: ['start'],
+        exits: ['merged'],
+        states: [
+          {
+            id: 'finalize.review',
+            kind: 'state',
+            outcomes: [],
+            calls: ['git.commit_and_push'],
+          },
+        ],
+      },
+    });
+  });
+
+  it('opens a unit at the compiled level read-only and offers no save or remove', async () => {
+    render(ProcessDesigner, {
+      props: { projectId: 'pm-mcp-clients', unitId: 'phase-6-finalize', level: 'compiled' } as never,
+    });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('workflow-text')).toHaveValue(compiledText),
+    );
+    const editor = screen.getByTestId('workflow-text');
+    expect(editor).toHaveAttribute('readonly');
+    expect(screen.queryByTestId('place-button')).toBeNull();
+    expect(screen.getByTestId('designer-head-level')).toHaveTextContent('the compiled default');
+
+    await fireEvent.click(screen.getByTestId('unit-menu-phase-6-finalize'));
+    expect(screen.queryByTestId('action-unit-remove-phase-6-finalize')).toBeNull();
+  });
+
+  it('opens a call target at its level_in_force and writes unit and level through the rail and the outline', async () => {
+    const user = userEvent.setup();
+    render(ProcessDesigner, {
+      props: { projectId: 'pm-mcp-clients', unitId: 'phase-6-finalize', level: 'project' } as never,
+    });
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    await fireEvent.click(await screen.findByTestId('rail-open-finalize.review-git.commit_and_push'));
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(machineText));
+    let params = new URLSearchParams(window.location.search);
+    expect(params.get('unit')).toBe('git.commit_and_push');
+    expect(params.get('level')).toBe('machine');
+
+    // Return to the caller through its menu and open the call again from the outline with Enter.
+    await fireEvent.click(screen.getByTestId('unit-menu-phase-6-finalize'));
+    await fireEvent.click(await screen.findByTestId('action-unit-open-phase-6-finalize'));
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await fireEvent.click(
+      within(await screen.findByTestId('designer-view-switch')).getByRole('radio', { name: 'Outline' }),
+    );
+
+    const call = await screen.findByTestId('outline-call-finalize.review-git.commit_and_push');
+    call.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(machineText));
+    params = new URLSearchParams(window.location.search);
+    expect(params.get('unit')).toBe('git.commit_and_push');
+    expect(params.get('level')).toBe('machine');
   });
 });
 

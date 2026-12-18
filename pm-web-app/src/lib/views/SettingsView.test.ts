@@ -531,6 +531,42 @@ describe('the machine settings panels of the one settings view', () => {
       status: 'ready',
       web: { enabled: true, lan: true, port: 7420 },
     });
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([
+      {
+        name: 'landing.pull-request',
+        group: 'axis_variant',
+        level_in_force: 'machine',
+        frontmatter: {
+          display_name: 'Landing Pull Request',
+          description: 'Lands the plan.',
+          type: 'subworkflow',
+          icon: 'axis.landing.pr',
+          entries: ['start'],
+          exits: ['merged'],
+          author: 'Oliver Wolff',
+          release: '0.9.0',
+          signed: false,
+        },
+        levels: [
+          {
+            level: 'machine',
+            text: 'workflow landing.pull-request version 1 format 1',
+            revision: 1,
+            digest: 'sha256:lp-m1',
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('lists the workflow units of this machine with Open in the designer', async () => {
+    render(SettingsView);
+
+    const list = await screen.findByTestId('settings-machine-units');
+    expect(list).toHaveTextContent('Workflow units of this machine');
+    const row = await screen.findByTestId('machine-unit-landing.pull-request');
+    expect(row).toHaveTextContent('Landing Pull Request');
+    expect(within(row).getByRole('button', { name: 'Open in the designer' })).toBeInTheDocument();
   });
 
   it('shows the aspects of the setup and the documents mode on the setup tab', async () => {
