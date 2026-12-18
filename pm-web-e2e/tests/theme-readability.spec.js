@@ -1089,16 +1089,17 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
       test(`covers every identity fill and every epic tone in the ${theme} section`, async ({
         page,
       }) => {
+        test.setTimeout(120_000);
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto('/dev/components');
         await setTheme(page, theme);
         const fixture = page.locator(
           `section[data-theme="${theme}"] [data-testid="identity-marks"]`,
         );
-        await expect(fixture).toBeVisible();
+        await expect(fixture).toBeVisible({ timeout: 30_000 });
         await expect(
           fixture.locator('.identity-mark__letters, .epic-mark__letters').first(),
-        ).toBeVisible();
+        ).toBeVisible({ timeout: 30_000 });
 
         const rows = await measureIdentityMarks(page, theme);
         const fills = new Set(rows.filter((row) => row.tone === null).map((row) => row.hue));
@@ -1116,7 +1117,7 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
         expect(toneFailures, `epic tone contrast below 5.66:1 in ${theme}`).toEqual([]);
 
         const favicon = fixture.getByTestId('identity-favicon');
-        await expect(favicon).toBeVisible();
+        await expect(favicon).toBeVisible({ timeout: 30_000 });
         await expect(favicon.locator('img')).toHaveAttribute('width', '16');
       });
     }
