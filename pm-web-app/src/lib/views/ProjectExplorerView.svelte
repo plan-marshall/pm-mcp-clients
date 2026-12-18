@@ -150,6 +150,7 @@
   /** The project's installed workflow units, listed in its Process section. */
   let processUnits = $state<WorkflowUnit[]>([]);
   let processError = $state<string | null>(null);
+  let processLoading = $state(true);
 
   /** The project the setup tab's reads belong to, so a page that is opened anew reads them again. */
   let setupProjectId = $state<string | null>(null);
@@ -266,6 +267,7 @@
     onboarding = null;
     processUnits = [];
     processError = null;
+    processLoading = true;
     setupProjectId = null;
     setupGeneration += 1;
     if (projectId) {
@@ -316,6 +318,7 @@
     settingsRefreshError = null;
     onboardingError = null;
     isLoadingOnboarding = true;
+    processLoading = true;
     try {
       const loaded = await apiClient.getProjectSettings(projectId);
       if (generation !== setupGeneration) return;
@@ -352,6 +355,8 @@
       if (generation !== setupGeneration) return;
       processUnits = [];
       processError = errorCodeOf(err);
+    } finally {
+      if (generation === setupGeneration) processLoading = false;
     }
   }
 
@@ -1637,7 +1642,9 @@
 
             <section class="settings-section" data-testid="project-process-section">
               <h2 class="section-title">{$t('project.process.title')}</h2>
-              {#if processError !== null}
+              {#if processLoading}
+                <Skeleton shape="card" rows={1} label={$t('project.settings.loading')} />
+              {:else if processError !== null}
                 <p class="text-muted">{$t('project.process.error')}</p>
               {:else if processUnits.length === 0}
                 <p class="text-muted">{$t('project.process.empty')}</p>

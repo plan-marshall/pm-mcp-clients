@@ -775,6 +775,7 @@ describe('the one project page', () => {
     await waitFor(() => expect(workflows).toHaveBeenCalledWith('pm-mcp-clients'));
     onEvent?.('project.changed');
     await screen.findByTestId('project-process-section');
+    expect(screen.queryByText(/No workflow units are installed/)).toBeNull();
     resolveUnits([
       {
         name: 'phase-6-finalize',

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, tick, untrack } from 'svelte';
-  import { t, currentLocale, messagesStore } from '../i18n';
+  import { t, currentLocale, messagesStore, hasMessage } from '../i18n';
   import { formatTime } from '../display/format';
   import { displayUnit, hasUnitName } from '../display';
   import Button from '../components/Button.svelte';
@@ -174,6 +174,16 @@
   /** The route unit and level the designer has settled on, so the same route is not adopted twice. */
   let appliedRouteUnitId: string | null = null;
   let appliedRouteLevel: DesignerLevel | null = null;
+  /** The generation of the current project load; an older response never overwrites it. */
+  let loadGeneration = 0;
+  /** The generation of the current validation; a response from an older one is dropped. */
+  let validationToken = 0;
+  /** The editor instance: incremented whenever another copy or draft opens in the editor. */
+  let editorSession = 0;
+  /** The token of the latest route-owned project adoption, so a superseded load rolls nothing back. */
+  let projectAdoptionToken = 0;
+  /** The key of the route request that owns the leave prompt, or null for a local action's prompt. */
+  let pendingRouteKey: string | null = null;
   /** The wire level of the text the editor currently holds. */
   let openedLevel = $state<string | null>(null);
   /** Whether the editor holds a new draft started from a compiled default copy. */
@@ -223,16 +233,22 @@
     },
   ]);
 
-  /** The order of the unit groups in the units tab. */
+  /** The order of the known unit groups; a group the API adds later follows in first-seen order. */
   const UNIT_GROUP_ORDER = ['project_owned', 'axis_variant', 'recipe', 'compiled_only'] as const;
 
   /** The installed units grouped as the design names them; recipes always show their new act. */
-  let unitGroups = $derived.by(() =>
-    UNIT_GROUP_ORDER.map((group) => ({
-      group,
-      units: units.filter((unit) => unit.group === group),
-    })).filter((entry) => entry.units.length > 0 || entry.group === 'recipe'),
-  );
+  let unitGroups = $derived.by(() => {
+    const groups: string[] = [...UNIT_GROUP_ORDER];
+    for (const unit of units) {
+      if (!groups.includes(unit.group)) groups.push(unit.group);
+    }
+    return groups
+      .map((group) => ({
+        group,
+        units: units.filter((unit) => unit.group === group),
+      }))
+      .filter((entry) => entry.units.length > 0 || entry.group === 'recipe');
+  });
 
   // Placing
   let placeStage = $state<PlaceStage>('idle');
@@ -594,12 +610,21 @@
     }
     const projectChanged = nextProject !== appliedRouteProjectId;
     const unitChanged = nextUnit !== appliedRouteUnitId || nextLevel !== appliedRouteLevel;
-    if (!projectChanged && !unitChanged) return;
+    if (!projectChanged && !unitChanged) {
+      // History returning to the applied selection retires a route-owned prompt; a local action's
+      // prompt stays.
+      if (pendingRouteKey !== null) {
+        pendingRouteKey = null;
+        pendingAction = null;
+      }
+      return;
+    }
+    const key = `${nextProject ?? ''}\u0000${nextUnit ?? ''}\u0000${nextLevel ?? ''}`;
     // The guard reads the dirty state; reading it untracked keeps a discard from re-running the
     // route effect while the adopted project's read is still pending (which would adopt the unit
     // against the previous project's units).
     untrack(() =>
-      guardDraft(() => {
+      guardRouteDraft(key, () => {
         if (projectChanged) {
           void adoptProject(nextProject);
         } else {
@@ -629,12 +654,7 @@
       // reload does not land on the project the draft overrode.
       if (loaded && loadedProjectId !== (routeProjectId ?? null)) {
         appliedRouteProjectId = loadedProjectId;
-        replaceDesignerRoute(
-          loadedProjectId,
-          unitName || null,
-          openedLevel ? designerLevelOfWireLevel(openedLevel) : null,
-          'replace',
-        );
+        replaceDesignerRoute(loadedProjectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
       }
     });
   });
@@ -750,12 +770,15 @@
   }
 
   /** Fetches the units, the catalogue, and the project list for the open scope. */
-  async function fetchAll(): Promise<void> {
+  async function fetchAll(): Promise<boolean> {
+    const generation = ++loadGeneration;
+    const requestedProject = projectId;
     const [unitList, catalogueData, projectData] = await Promise.all([
-      apiClient.getWorkflows(projectId),
-      apiClient.getWorkflowCatalogue(projectId),
+      apiClient.getWorkflows(requestedProject),
+      apiClient.getWorkflowCatalogue(requestedProject),
       apiClient.getProjectExplorer().catch(() => null),
     ]);
+    if (generation !== loadGeneration || requestedProject !== projectId) return false;
     units = Array.isArray(unitList) ? unitList : [];
     catalogue = catalogueData;
     projects = (projectData?.all_projects ?? []).map((project) => ({
@@ -763,6 +786,7 @@
       display_name: project.display_name,
     }));
     selectedBlock = null;
+    return true;
   }
 
   /**
@@ -780,9 +804,13 @@
     loadedProjectId = projectId;
     projectSelectValue = projectId ?? '';
     try {
-      await fetchAll();
+      const current = await fetchAll();
+      if (!current) return false;
+      appliedRouteProjectId = projectId ?? null;
 
       if (draft) {
+        invalidateValidation();
+        editorSession += 1;
         unitName = draft.unitName;
         unitKind = draft.unitKind;
         text = draft.text;
@@ -839,6 +867,8 @@
     // Another unit or scope replaces the text the open dialogue was for: its comparison is retired
     // with the dialogue, so no answer in flight can reopen it against the new unit.
     retireComparison();
+    invalidateValidation();
+    editorSession += 1;
     const level =
       (requestedLevel
         ? unit.levels.find((entry) => entry.level === requestedLevel)
@@ -874,6 +904,8 @@
     const defaultLevel = unit.levels.find((entry) => entry.level === 'default');
     if (!defaultLevel) return;
     retireComparison();
+    invalidateValidation();
+    editorSession += 1;
     openedLevel = 'default';
     copiedDraft = true;
     unitName = unit.name;
@@ -901,6 +933,7 @@
    * @param action the change to run
    */
   function guardDraft(action: () => void): void {
+    pendingRouteKey = null;
     if (!dirty) {
       action();
       return;
@@ -908,9 +941,28 @@
     pendingAction = action;
   }
 
+  /**
+   * Guards a route-owned change; the key lets a history return to the applied route retire its
+   * prompt without cancelling a prompt a local action opened.
+   *
+   * @param key the route selection the prompt belongs to
+   * @param action the change to run once the draft is discarded
+   */
+  function guardRouteDraft(key: string, action: () => void): void {
+    if (!dirty) {
+      pendingRouteKey = null;
+      action();
+      return;
+    }
+    pendingAction = action;
+    pendingRouteKey = key;
+  }
+
   /** Keeps the draft and stays on the project, unit and level whose text is loaded, route put back. */
   function stayInDesigner(): void {
     pendingAction = null;
+    pendingRouteKey = null;
+    projectAdoptionToken += 1;
     projectId = loadedProjectId;
     projectSelectValue = loadedProjectId ?? '';
     appliedRouteProjectId = loadedProjectId;
@@ -923,6 +975,7 @@
     clearDraft();
     const action = pendingAction;
     pendingAction = null;
+    pendingRouteKey = null;
     action?.();
   }
 
@@ -937,14 +990,16 @@
    * @param next the project to open, or `null` for machine scope
    */
   async function adoptProject(next: string | null): Promise<void> {
+    const token = ++projectAdoptionToken;
     const previousProjectId = loadedProjectId;
     projectId = next;
     projectSelectValue = next ?? '';
-    appliedRouteProjectId = next;
     if (await loadAll()) {
+      if (token !== projectAdoptionToken) return;
       replaceDesignerProject(loadedProjectId);
       return;
     }
+    if (token !== projectAdoptionToken) return;
     projectId = previousProjectId;
     projectSelectValue = previousProjectId ?? '';
     loadedProjectId = previousProjectId;
@@ -978,6 +1033,7 @@
 
   /** Marks the result out of date, the draft changed, and keeps the draft. */
   function afterEdit(): void {
+    invalidateValidation();
     outdated = result !== null;
     placeMessage = '';
     placeDiff = null;
@@ -1087,17 +1143,20 @@
    *
    * @param kind entries or exits
    * @param id the entry's or exit's id
+   * @param index the row's position, so duplicate ids edit their own row
    * @param description its description line
    */
   function setInterfaceDescription(
     kind: 'entries' | 'exits',
     id: string,
+    index: number,
     description: string,
   ): void {
     applyFrontmatterEdit((fields) => {
       const list = kind === 'entries' ? fields.entries : fields.exits;
-      const item = list.find((entry) => entry.id === id);
-      if (item) item.description = description;
+      const item = list[index];
+      if (!item || item.id !== id) return;
+      item.description = description;
     });
   }
 
@@ -1142,6 +1201,8 @@
       intakeError = $t('designer.input.no_header');
       return;
     }
+    invalidateValidation();
+    editorSession += 1;
     unitName = name;
     unitKind = parseUnit(content).fields.type || 'subworkflow';
     text = content;
@@ -1547,23 +1608,53 @@
     }
   }
 
+  /** Retires a running validation so its late answer can never become the current result. */
+  function invalidateValidation(): void {
+    validationToken += 1;
+    isValidating = false;
+  }
+
   async function validate(): Promise<void> {
+    const token = ++validationToken;
+    const submittedText = text;
+    const submittedUnitName = unitName;
+    const submittedUnitKind = unitKind;
+    const submittedProjectId = projectId;
+    const submittedDigest = digest;
+    const submittedOpenedLevel = openedLevel;
+    const submittedCopied = copiedDraft;
     isValidating = true;
     notice = '';
     try {
-      result = await apiClient.validateWorkflow({
-        text,
-        unit_name: unitName,
-        unit_kind: unitKind,
-        project: projectId,
-        digest,
+      const validated = await apiClient.validateWorkflow({
+        text: submittedText,
+        unit_name: submittedUnitName,
+        unit_kind: submittedUnitKind,
+        project: submittedProjectId,
+        digest: submittedDigest,
       });
-      structure = result.structure ?? structure;
+      const stillCurrent =
+        token === validationToken &&
+        text === submittedText &&
+        unitName === submittedUnitName &&
+        projectId === submittedProjectId &&
+        openedLevel === submittedOpenedLevel &&
+        copiedDraft === submittedCopied;
+      if (!stillCurrent) return;
+      result = validated;
+      structure = validated.structure ?? structure;
       outdated = false;
     } catch {
-      notice = $t('designer.validate.failed');
+      const stillCurrent =
+        token === validationToken &&
+        text === submittedText &&
+        unitName === submittedUnitName &&
+        projectId === submittedProjectId &&
+        openedLevel === submittedOpenedLevel &&
+        copiedDraft === submittedCopied;
+      if (stillCurrent) notice = $t('designer.validate.failed');
     } finally {
-      isValidating = false;
+      if (token === validationToken) isValidating = false;
     }
   }
 
@@ -1698,6 +1789,7 @@
     const submittedText = text;
     const submittedDigest = placeDigest;
     const submittedAuthor = savedAuthor || $runtimeStore.deviceLabel || null;
+    const session = editorSession;
     isPlacing = true;
     landingError = '';
     placeOutcomeUnknown = false;
@@ -1712,9 +1804,9 @@
         author: submittedAuthor,
         digest: submittedDigest,
       });
-      // A placement belongs to the unit and text that were submitted: a navigation or an edit
-      // while it ran keeps the successor's text, draft and dirty state untouched.
-      if (unitName !== submittedUnitName) return;
+      // A placement belongs to the editor session and text that were submitted: a navigation or an
+      // edit while it ran keeps the successor's text, draft and dirty state untouched.
+      if (session !== editorSession) return;
       landingSteps = placed.steps ?? [];
       // The result names the unit's display name, author, and modification date from what was
       // placed: the placed text's frontmatter, where the runtime's answer names no author.
@@ -1739,10 +1831,10 @@
         // The placement already landed; a failed refresh leaves the placed text on screen.
       }
     } catch (err: unknown) {
-      if (unitName !== submittedUnitName) return;
+      if (session !== editorSession) return;
       // The refusal `conflict` opens the card; every other failure reads its sentence.
       if (errorCodeOf(err) === 'conflict') {
-        await showConflict();
+        await showConflict(session);
       } else {
         placeStage = 'failed';
         placeOutcomeUnknown =
@@ -1754,14 +1846,21 @@
     }
   }
 
-  /** Shows the unit as it now is against the draft, after a placing conflicted. */
-  async function showConflict(): Promise<void> {
+  /**
+   * Shows the unit as it now is against the draft, after a placing conflicted.
+   *
+   * @param session the editor session that submitted the placing
+   */
+  async function showConflict(session: number): Promise<void> {
     try {
       const targetUnits = await placementUnits();
+      if (session !== editorSession) return;
       conflictDiff = diffLines(baselineOf(targetUnits).text, text);
     } catch {
+      if (session !== editorSession) return;
       conflictDiff = diffLines('', text);
     }
+    if (session !== editorSession) return;
     placeStage = 'conflict';
   }
 
@@ -2060,7 +2159,11 @@
             {#each unitGroups as group (group.group)}
               <section class="designer__unit-group" data-testid={`unit-group-${group.group}`}>
                 <h3 class="designer__unit-group-title">
-                  {$t(`designer.units.group.${group.group}`)}
+                  {#if hasMessage(`designer.units.group.${group.group}`)}
+                    {$t(`designer.units.group.${group.group}`)}
+                  {:else}
+                    <code>{group.group}</code>
+                  {/if}
                   <span class="designer__unit-group-count">{group.units.length}</span>
                 </h3>
                 {#if group.group === 'recipe'}
@@ -2254,7 +2357,7 @@
                       value={entry.description ?? ''}
                       readonly={isReadOnly || isReplacing}
                       oninput={(event) =>
-                        setInterfaceDescription('entries', entry.id, event.currentTarget.value)}
+                        setInterfaceDescription('entries', entry.id, index, event.currentTarget.value)}
                       testid={`frontmatter-entry-description-${entry.id}${rowSuffix}`}
                     />
                     {@render fieldFinding(
@@ -2293,7 +2396,7 @@
                       value={entry.description ?? ''}
                       readonly={isReadOnly || isReplacing}
                       oninput={(event) =>
-                        setInterfaceDescription('exits', entry.id, event.currentTarget.value)}
+                        setInterfaceDescription('exits', entry.id, index, event.currentTarget.value)}
                       testid={`frontmatter-exit-description-${entry.id}${rowSuffix}`}
                     />
                     {@render fieldFinding(

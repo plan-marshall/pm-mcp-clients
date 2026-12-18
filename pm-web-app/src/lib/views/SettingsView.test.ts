@@ -600,6 +600,15 @@ describe('the machine settings panels of the one settings view', () => {
     expect(section).not.toContainElement(error);
   });
 
+  it('shows the workflow units even when the machine settings read fails', async () => {
+    vi.spyOn(apiClient, 'getMachineSettings').mockRejectedValue(new ClientError('timeout'));
+    render(SettingsView);
+
+    expect(
+      await screen.findByTestId('machine-unit-landing.pull-request'),
+    ).toBeInTheDocument();
+  });
+
   it('shows the aspects of the setup and the documents mode on the setup tab', async () => {
     render(SettingsView);
 
