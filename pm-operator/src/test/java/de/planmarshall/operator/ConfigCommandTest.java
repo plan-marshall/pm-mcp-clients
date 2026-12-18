@@ -1453,9 +1453,10 @@ class ConfigCommandTest {
         });
 
         int code = execute("config");
+        var error = TestText.plain(err.toString());
         assertAll(
                             () -> assertEquals(PmOperator.EXIT_FAILURE, code),
-                            () -> assertTrue(err.toString().contains(
+                            () -> assertTrue(error.contains(
                                                 "✗ The runtime did not report its configuration values."), err.toString()),
                             () -> assertFalse(out.toString().contains("did not report"), out.toString()));
     }

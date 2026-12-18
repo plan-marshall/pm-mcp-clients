@@ -151,7 +151,7 @@ class AsciiOutputTest {
                             () -> assertTrue(utf8.toString().contains("\u001b[31m" + Glyphs.CROSS),
                                                 utf8.toString()),
                             () -> assertFalse(hasHighByte(ascii.toString()), ascii.toString()),
-                            () -> assertTrue(ascii.toString().contains("x "), ascii.toString())
+                            () -> assertTrue(TestText.plain(ascii.toString()).contains("x "), ascii.toString())
         );
     }
 

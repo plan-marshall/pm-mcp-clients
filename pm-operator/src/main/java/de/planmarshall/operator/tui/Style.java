@@ -15,7 +15,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The client's colour roles and weights (CLI-VD-P-01): five roles on the 16 ANSI colours and two
- * weights, with no background colour except the selection's reverse.
+ * weights, with no background colour except the reverse of the selection. A colour role is drawn
+ * on a leading one- or two-cell glyph only; its text stays in the terminal's default foreground at
+ * full strength, and no text is faint (faint is the layout's rule {@code ─} alone).
  *
  * <p>The switch-off rules: no colour without a TTY, with {@code NO_COLOR} set to a non-empty value,
  * or with {@code TERM=dumb}. Bold, dim and reverse stay unless {@code TERM=dumb}.
@@ -106,12 +108,28 @@ public record Style(boolean colourEnabled, boolean attributesEnabled) {
     /**
      * @param role the role or weight to apply
      * @param text the text to paint
-     * @return the text wrapped in the role's SGR and a reset, or unchanged when the role is switched off
+     * @return for a colour role, the leading glyph alone wrapped in the role's SGR and a reset
+     *         with the rest plain; for the muted role the text unchanged (no faint text); for
+     *         bold or reverse the whole text wrapped when the terminal allows it; unchanged when
+     *         the role is switched off
      */
     public String paint(Role role, String text) {
         Objects.requireNonNull(role, "role");
         Objects.requireNonNull(text, "text");
-        if (role.coloured() ? !colourEnabled : !attributesEnabled) {
+        if (role == Role.MUTED) {
+            return text;
+        }
+        if (role.coloured()) {
+            if (!colourEnabled) {
+                return text;
+            }
+            int end = Glyphs.leadingGlyphEnd(text);
+            if (end < 0) {
+                return text;
+            }
+            return CSI + role.sgr + "m" + text.substring(0, end) + RESET + text.substring(end);
+        }
+        if (!attributesEnabled) {
             return text;
         }
         return CSI + role.sgr + "m" + text + RESET;

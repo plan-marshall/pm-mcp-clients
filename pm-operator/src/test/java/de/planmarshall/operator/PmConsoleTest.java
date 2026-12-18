@@ -447,7 +447,7 @@ class PmConsoleTest {
         new PmConsole(context).applyConsoleEvent("device.paired",
                             Map.of("device_id", "dev-1", "label", "Firefox on mbp-oliver"), reader);
 
-        var output = outStream.toString(StandardCharsets.UTF_8);
+        var output = TestText.plain(outStream.toString(StandardCharsets.UTF_8));
         assertTrue(output.contains("✓ Paired: Firefox on mbp-oliver"), "output: " + output);
         assertTrue(output.contains("FRESH-CODE"), "output: " + output);
     }
@@ -468,7 +468,7 @@ class PmConsoleTest {
 
         new PmConsole(context).applyConsoleEvent("device.paired", Map.of("device_id", "dev-1"), reader);
 
-        var output = outStream.toString(StandardCharsets.UTF_8);
+        var output = TestText.plain(outStream.toString(StandardCharsets.UTF_8));
         var unknown = MessageCatalogue.format("en", "common.unknown", Map.of());
         assertAll(
                             () -> assertTrue(output.contains("✓ Paired: " + unknown), output),

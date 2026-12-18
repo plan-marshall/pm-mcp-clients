@@ -245,17 +245,19 @@ public final class TuiLayout {
         var badge = displayWidth(badgeText) < width ? badgeText : "";
         int gap = Math.max(1, width - displayWidth(left) - displayWidth(badge));
         var builder = new AttributedStringBuilder();
-        builder.style(roleStyle(Style.Role.PLACE, false));
-        builder.append(left);
-        builder.style(roleStyle(null, false));
-        builder.append(" ".repeat(Math.max(0, gap)));
-        builder.style(roleStyle(screen.connected() ? Style.Role.RUNNING : null, false));
-        builder.append(badge);
+        appendStyled(builder, left, Style.Role.PLACE, false);
+        appendStyled(builder, " ".repeat(Math.max(0, gap)), null, false);
+        appendStyled(builder, badge, screen.connected() ? Style.Role.RUNNING : null, false);
         return builder.toAttributedString();
     }
 
     private AttributedString rule(int width) {
-        return new AttributedString(text(RULE.repeat(Math.max(0, width))));
+        var text = text(RULE.repeat(Math.max(0, width)));
+        if (!style.attributesEnabled()) {
+            return new AttributedString(text);
+        }
+        return new AttributedStringBuilder().style(AttributedStyle.DEFAULT.faint()).append(text)
+                            .toAttributedString();
     }
 
     private AttributedString footer(TuiScreen screen, int width) {
@@ -514,8 +516,9 @@ public final class TuiLayout {
             }
             var rendered = text(label);
             if (index == menu.selectedIndex()) {
-                lines.add(new BodyLine(new AttributedString(padLine(rendered, width), AttributedStyle.DEFAULT.inverse()),
-                                    rowIndex));
+                lines.add(new BodyLine(new AttributedString(padLine(rendered, width),
+                                    style.attributesEnabled() ? AttributedStyle.DEFAULT.inverse()
+                                                                : AttributedStyle.DEFAULT), rowIndex));
             } else {
                 lines.add(new BodyLine(new AttributedString(padLine(rendered, width)), rowIndex));
             }
@@ -582,15 +585,65 @@ public final class TuiLayout {
         var builder = new AttributedStringBuilder();
         int used = 0;
         for (var run : fitted) {
-            builder.style(roleStyle(run.role(), selected));
-            builder.append(run.text());
+            appendStyled(builder, run.text(), run.role(), selected);
             used += displayWidth(run.text());
         }
         if (used < width) {
-            builder.style(roleStyle(null, selected));
-            builder.append(" ".repeat(width - used));
+            appendStyled(builder, " ".repeat(width - used), null, selected);
         }
         return builder.toAttributedString();
+    }
+
+    /**
+     * Appends one run in its role: a colour role paints the leading one- or two-cell glyph only and
+     * leaves the text in the default foreground; the muted role draws no faint text; a selection is
+     * plain reverse video and never takes a role colour. Off switches drop the attribute.
+     *
+     * @param builder  the line being built
+     * @param value    the visible text
+     * @param role     the role, or {@code null}
+     * @param selected whether the line is the selected row
+     */
+    private void appendStyled(AttributedStringBuilder builder, String value, Style.@Nullable Role role,
+                        boolean selected) {
+        if (value.isEmpty()) {
+            return;
+        }
+        if (role != null && role.coloured() && !selected && style.colourEnabled()) {
+            int end = Glyphs.leadingGlyphEnd(value);
+            if (end >= 0) {
+                builder.style(AttributedStyle.DEFAULT.foreground(colourOf(role)));
+                builder.append(value.substring(0, end));
+                builder.style(attributeStyle(null, false));
+                builder.append(value.substring(end));
+                return;
+            }
+        }
+        builder.style(attributeStyle(role, selected));
+        builder.append(value);
+    }
+
+    /**
+     * @param role     the role, or {@code null} for the terminal's default
+     * @param selected whether the line is the selected row, which inverts it
+     * @return the terminal attributes the role and the switch-off rules leave (no colour and no
+     *         faint on text; the selection is reverse video only)
+     */
+    private AttributedStyle attributeStyle(Style.@Nullable Role role, boolean selected) {
+        if (!style.attributesEnabled()) {
+            return AttributedStyle.DEFAULT;
+        }
+        if (selected) {
+            return AttributedStyle.DEFAULT.inverse();
+        }
+        if (role == null) {
+            return AttributedStyle.DEFAULT;
+        }
+        return switch (role) {
+            case PLACE -> AttributedStyle.DEFAULT.bold();
+            case SELECTION -> AttributedStyle.DEFAULT.inverse();
+            default -> AttributedStyle.DEFAULT;
+        };
     }
 
     /**
@@ -660,30 +713,6 @@ public final class TuiLayout {
             end = index;
         }
         return text.substring(0, end);
-    }
-
-    /**
-     * @param role     the role, or {@code null} for the terminal's default
-     * @param selected whether the line is the selected row, which inverts it
-     * @return the terminal style the role and the switch-off rules leave
-     */
-    private AttributedStyle roleStyle(Style.@Nullable Role role, boolean selected) {
-        var base = selected ? AttributedStyle.DEFAULT.inverse() : AttributedStyle.DEFAULT;
-        if (role == null) {
-            return base;
-        }
-        if (role.coloured()) {
-            return style.colourEnabled() ? base.foreground(colourOf(role)) : base;
-        }
-        if (!style.attributesEnabled()) {
-            return base;
-        }
-        return switch (role) {
-            case MUTED -> base.faint();
-            case PLACE -> base.bold();
-            case SELECTION -> base.inverse();
-            default -> base;
-        };
     }
 
     /**
