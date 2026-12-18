@@ -397,7 +397,7 @@ describe('OnboardingView against the mock runtime states', () => {
 
     render(OnboardingView);
 
-    expect(screen.queryByTestId('consent-remember')).toBeInTheDocument();
+    expect(screen.getByTestId('consent-remember')).toBeInTheDocument();
     const primary = screen.getByRole('button', { name: "Yes, and don't ask again" });
     await fireEvent.click(primary);
     await waitFor(() =>
