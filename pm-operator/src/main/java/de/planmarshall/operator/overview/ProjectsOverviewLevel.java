@@ -83,7 +83,10 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
      * @return the root overview level
      */
     public static TuiLevel level(String locale) {
-        var projectsLabel = MessageCatalogue.format(locale, "system.work.field.projects", Map.of()).toLowerCase(Locale.ROOT);
+        var projectsLabel = MessageCatalogue.format(locale, "system.work.field.projects", Map.of());
+        if (!locale.toLowerCase(Locale.ROOT).startsWith("de")) {
+            projectsLabel = projectsLabel.toLowerCase(Locale.ROOT);
+        }
         var title = MessageCatalogue.format(locale, "overview.running.title", Map.of())
                             + Glyphs.SEP
                             + projectsLabel;

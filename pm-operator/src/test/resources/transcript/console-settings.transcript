@@ -38,7 +38,7 @@ Paired devices · The browsers that can act on this machine
     1) Firefox on mbp-oliver   dev-1   paired 12 May from loopback   last used <ago>
     2) Safari on iPad   dev-2   paired 20 May from network   last used <ago>
     3) Chrome on build-box   dev-3   paired 2 Jun from loopback   last used <ago>
-  The console needs no pairing and is not listed. Network listener: on.
+The console needs no pairing and is not listed. Network listener: on.
 act on one: web devices revoke <n>
 pm [setup 0/7 · setup cui-parent 2/10] › config consents
 The consents you said not to ask again

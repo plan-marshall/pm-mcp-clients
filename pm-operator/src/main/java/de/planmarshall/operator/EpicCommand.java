@@ -292,8 +292,10 @@ public final class EpicCommand implements Callable<Integer> {
             for (var row : workstream.rows()) {
                 var status = EpicViewFormatting.statusText(locale, row);
                 var statusRole = OperatorStyle.stateRole(EpicViewFormatting.statusKey(row.status()));
+                var statusWidth = AsciiOutput.text(context, status).length();
                 var line = new StringBuilder("    ")
-                                    .append(String.format("%-17s ", status))
+                                    .append(status)
+                                    .append(" ".repeat(Math.max(1, 19 - statusWidth)))
                                     .append(OutputSafety.stripControlSequences(row.planId()));
                 if (row.pullRequestNumber() != null) {
                     line.append("   ").append(style.paint(Style.Role.MUTED, "#" + row.pullRequestNumber()));

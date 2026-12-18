@@ -63,6 +63,7 @@ import de.planmarshall.operator.overview.OverviewFullScreenApp;
 import de.planmarshall.operator.planview.ChangesLevel;
 import de.planmarshall.operator.planview.PlanChangeSizes;
 import de.planmarshall.operator.planview.PlanCompletionLevel;
+import de.planmarshall.operator.planview.PlanViewFormatting;
 import de.planmarshall.operator.planview.PlanViewLevel;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
@@ -631,8 +632,8 @@ public final class PlanCommand implements Callable<Integer> {
     }
 
     private void printOffTrack(PrintWriter out, String locale, OffTrackInfo offTrack) {
-        var sig = OutputSafety.stripControlSequences(offTrack.signal());
-        var action = OutputSafety.stripControlSequences(offTrack.action());
+        var sig = PlanViewFormatting.signal(locale, offTrack.signal());
+        var action = PlanViewFormatting.action(locale, offTrack.action());
         boolean bounded = offTrack.value() != null && offTrack.threshold() != null;
         var key = bounded
                             ? "operator.plan.activity.off_track_banner"
@@ -858,7 +859,7 @@ public final class PlanCommand implements Callable<Integer> {
             }
             if (task.offTrack() != null) {
                 taskInfoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.off_track",
-                                    Map.of(KEY_SIGNAL, OutputSafety.stripControlSequences(task.offTrack().signal()))));
+                                    Map.of(KEY_SIGNAL, PlanViewFormatting.signal(locale, task.offTrack().signal()))));
             }
             printRow(out, taskIndent, taskGlyph,
                                 paintState(OperatorStyle.stateRole(task.status()), taskStateCol),

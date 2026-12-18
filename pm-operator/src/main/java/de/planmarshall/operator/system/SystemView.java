@@ -261,8 +261,8 @@ public final class SystemView {
         var details = new ArrayList<String>(4);
         details.add(memoryLine(locale, runtime));
         details.add(MessageCatalogue.format(locale, "system.runtime.store",
-                            Map.of(PARAM_SIZE, SystemFormatting.bytes(runtime.machineStoreBytes()),
-                                                "free", SystemFormatting.bytes(runtime.diskFreeBytes()),
+                            Map.of(PARAM_SIZE, SystemFormatting.bytes(locale, runtime.machineStoreBytes()),
+                                                "free", SystemFormatting.bytes(locale, runtime.diskFreeBytes()),
                                                 PARAM_TIME, clean(runtime.measuredAt()))));
         details.add(listenersLine(locale, runtime));
         if (runtime.relaysBehindCount() > 0 && runtime.relaysBehindVersion() != null) {
@@ -278,9 +278,9 @@ public final class SystemView {
 
     private static String memoryLine(String locale, RuntimeMetrics runtime) {
         var memory = MessageCatalogue.format(locale, "system.runtime.memory",
-                            Map.of(PARAM_USED, SystemFormatting.bytes(runtime.heapUsedBytes()),
-                                                "max", SystemFormatting.bytes(runtime.heapMaxBytes()),
-                                                "resident", SystemFormatting.bytes(runtime.residentMemoryBytes())));
+                            Map.of(PARAM_USED, SystemFormatting.bytes(locale, runtime.heapUsedBytes()),
+                                                "max", SystemFormatting.bytes(locale, runtime.heapMaxBytes()),
+                                                "resident", SystemFormatting.bytes(locale, runtime.residentMemoryBytes())));
         var cpu = runtime.cpuPercent() != null && runtime.cpuPercent() >= 0.0
                             ? MessageCatalogue.format(locale, "system.runtime.cpu",
                             Map.of("percent", String.format(Locale.ROOT, "%.0f", runtime.cpuPercent())))
@@ -661,7 +661,7 @@ public final class SystemView {
                                                                                         "logs", cleanup.logsCount(),
                                                                                         "reports", cleanup.reportsCount(),
                                                                                         "projects", cleanup.projectsCount())),
-                                                PARAM_SIZE, SystemFormatting.bytes(cleanup.freedBytes())));
+                                                PARAM_SIZE, SystemFormatting.bytes(locale, cleanup.freedBytes())));
     }
 
     /**

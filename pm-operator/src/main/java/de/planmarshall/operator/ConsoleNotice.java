@@ -249,9 +249,15 @@ public final class ConsoleNotice {
      */
     public static String formatHoldNotice(String locale, String kind, String scope, @Nullable String detail,
                         Style style) {
+        return formatHoldNotice(locale, kind, scope, detail, "other", style);
+    }
+
+    private static String formatHoldNotice(String locale, String kind, String scope, @Nullable String detail,
+                        String what, Style style) {
         Objects.requireNonNull(style, KEY_STYLE);
         var safeScope = TerminalSanitizer.sanitizeLine(scope);
         var safeDetail = TerminalSanitizer.sanitizeLine(detail);
+        var count = leadingCount(safeDetail);
         var text = switch (kind) {
             case "operator_wait" -> MessageCatalogue.format(locale, "operator.console.notice.operator_wait",
                                 Map.of("name", safeScope, "what", safeDetail));
@@ -262,11 +268,11 @@ public final class ConsoleNotice {
             case CONDITION -> MessageCatalogue.format(locale, "operator.console.notice.condition",
                                 Map.of("plan", safeScope, CONDITION, safeDetail));
             case "held" -> MessageCatalogue.format(locale, "operator.console.notice.held",
-                                Map.of("epic", safeScope, DETAIL, safeDetail));
+                                Map.of("epic", safeScope, COUNT, count));
             case "landing_failed" -> MessageCatalogue.format(locale, "operator.console.notice.landing_failed",
-                                Map.of("epic", safeScope, REASON, safeDetail));
+                                Map.of("epic", safeScope, "what", what, REASON, safeDetail));
             case "findings" -> MessageCatalogue.format(locale, "operator.console.notice.findings",
-                                Map.of("epic", safeScope, DETAIL, safeDetail));
+                                Map.of("epic", safeScope, COUNT, count));
             case "setup" -> MessageCatalogue.format(locale, "operator.console.notice.setup",
                                 Map.of(KEY_PROJECT, safeScope, "what", safeDetail));
             case "credential" -> MessageCatalogue.format(locale, "operator.console.notice.credential",
@@ -278,6 +284,45 @@ public final class ConsoleNotice {
         };
         var role = "landing_failed".equals(kind) ? Style.Role.DANGER : Style.Role.ATTENTION;
         return style.paint(role, BULLET + text);
+    }
+
+    /**
+     * @param detail the sanitized notice detail, whose leading number is the count of an epic's
+     *               held items or new findings
+     * @return the leading whole number, or {@code 1} when the detail names none
+     */
+    private static int leadingCount(String detail) {
+        var end = 0;
+        while (end < detail.length() && Character.isWhitespace(detail.charAt(end))) {
+            end++;
+        }
+        var start = end;
+        while (end < detail.length() && Character.isDigit(detail.charAt(end))) {
+            end++;
+        }
+        if (start == end) {
+            return 1;
+        }
+        try {
+            return Math.max(1, Integer.parseInt(detail.substring(start, end)));
+        } catch (NumberFormatException _) {
+            return 1;
+        }
+    }
+
+    /**
+     * @param event   the event frame
+     * @param payload the event data
+     * @return {@code removal} for a failed removal from git, else {@code other}
+     */
+    private static String landingWhat(Map<String, Object> event, Map<String, Object> payload) {
+        if ("removal".equals(stringOf(payload, "what")) || "removal".equals(stringOf(event, "what"))
+                            || "landing".equals(stringOf(payload, "subject_kind"))
+                            || "landing".equals(stringOf(event, "subject_kind"))) {
+            return "removal";
+        }
+        var acts = JsonTree.asArray(payload.get("acts"));
+        return acts != null && acts.contains("give_up_removal") ? "removal" : "other";
     }
 
     /**
@@ -511,7 +556,8 @@ public final class ConsoleNotice {
             case OPERATOR_WAIT -> formatOperatorWait(locale, scopeOf(event), detailOf(payload),
                                 isEpicScope(event, payload), style);
             case INTEGRITY_HOLD, STALLED, CONDITION, HELD, LANDING_FAILED, FINDINGS, SETUP, CREDENTIAL, CLEANUP_DUE ->
-                formatHoldNotice(locale, kind.notice(), scopeOf(event), detailOf(payload), style);
+                formatHoldNotice(locale, kind.notice(), scopeOf(event), detailOf(payload),
+                                    kind == EventKind.LANDING_FAILED ? landingWhat(event, payload) : "other", style);
             case REPORT -> formatReportNotice(locale, reportOf(payload), style);
             case HOLD -> null;
         };

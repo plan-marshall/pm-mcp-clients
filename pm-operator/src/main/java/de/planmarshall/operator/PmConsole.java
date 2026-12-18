@@ -938,10 +938,14 @@ public final class PmConsole {
 
     /**
      * @param kind the notice kind
-     * @return the catalogue key of the label a desktop notification names the kind by
+     * @return the catalogue key of the label a desktop notification names the kind by, normalised
+     *         through the shared reason list and the fallback reason for a kind this version does
+     *         not know
      */
     private static String notificationLabelKey(String kind) {
-        return KIND_QUESTION.equals(kind) ? "overview.needs.decision" : "overview.needs." + kind;
+        var normalised = "operator_wait".equals(kind) ? "waits_for_you" : kind;
+        var key = "overview.needs." + normalised;
+        return MessageCatalogue.hasKey(key) ? key : "overview.needs.other";
     }
 
     /**
@@ -1029,17 +1033,194 @@ public final class PmConsole {
                                                 context.environment()).oscEnabled()) {
             return;
         }
-        var named = namedScope(scope, eventMap);
+        var named = TerminalSanitizer.sanitizeLine(namedScope(scope, eventMap));
         if (named.isBlank()) {
             return;
         }
-        var label = MessageCatalogue.format(locale(), notificationLabelKey(kind), Map.of());
-        var payload = MessageCatalogue.format(locale(), "operator.console.notification.line",
-                            Map.of("scope", TerminalSanitizer.sanitize(named),
-                                                "kind", TerminalSanitizer.sanitize(label)));
+        var payload = notificationPayload(kind, eventMap, named);
         terminal.writer().write("\u001B]9;"
                             + AsciiOutput.text(context, TerminalSanitizer.sanitizeNotification(payload)) + "\u0007");
         terminal.writer().flush();
+    }
+
+    /**
+     * Builds the text of one desktop notification from the three designed lines of the console
+     * catalogue: a question and a waiver name their subject, every other kind names its scope and
+     * the shared word of the kind, never the content of the item
+     * ({@code 04-console.adoc#notifications}).
+     *
+     * @param kind     the notice kind
+     * @param eventMap the event frame
+     * @param named    the sanitized scope or subject of the notice
+     * @return the notification text
+     */
+    private String notificationPayload(String kind, Map<String, Object> eventMap, String named) {
+        var payload = ConsoleNotice.payloadOf(eventMap);
+        if (KIND_QUESTION.equals(kind)) {
+            return MessageCatalogue.format(locale(), "operator.console.notification.question",
+                                notificationSubject(eventMap, payload, named));
+        }
+        if ("waiver".equals(kind)) {
+            var subject = notificationSubject(eventMap, payload, named);
+            var plan = subject.get("name").isBlank() ? subject.get("project") : subject.get("name");
+            return MessageCatalogue.format(locale(), "operator.console.notification.waiver",
+                                Map.of("plan", plan));
+        }
+        var label = MessageCatalogue.format(locale(), notificationLabelKey(kind), Map.of());
+        var scope = notificationScope(kind, eventMap, payload, named);
+        return MessageCatalogue.format(locale(), "operator.console.notification.needs",
+                            Map.of("scope", scope.get("scope"), "name", scope.get("name"),
+                                                "kind", TerminalSanitizer.sanitizeLine(label)));
+    }
+
+    /**
+     * Resolves the subject parameters of a question or waiver notification from the subject the
+     * event names, in the same closed spelling the web app reads: an epic, a project's setup, a
+     * start's entry, or else a plan.
+     *
+     * @param eventMap the event frame
+     * @param payload  the event data
+     * @param named    the sanitized subject or scope
+     * @return the {@code scope}, {@code name}, and {@code project} parameters, sanitized
+     */
+    private static Map<String, String> notificationSubject(Map<String, Object> eventMap,
+                        Map<String, Object> payload, String named) {
+        var declared = scopeKind(eventMap, payload);
+        var selector = "other";
+        var name = "";
+        var project = "";
+        if (named.startsWith("epic ")) {
+            selector = "epic";
+            name = named.substring("epic ".length());
+        } else if (named.startsWith("setup of ")) {
+            selector = "setup";
+            project = named.substring("setup of ".length());
+        } else if (named.startsWith("start ")) {
+            selector = "entry";
+            project = named.substring("start ".length());
+            if (project.startsWith("in ")) {
+                project = project.substring("in ".length());
+            }
+        } else if (named.startsWith("entry ")) {
+            selector = "entry";
+            project = named.substring("entry ".length());
+        } else if ("epic".equals(declared)) {
+            selector = "epic";
+            name = scopeValue(eventMap, payload, "id");
+        } else if ("entry".equals(declared)) {
+            selector = "entry";
+            project = firstNonBlank(scopeProject(eventMap, payload), named);
+        } else if ("setup".equals(declared) || "workspace".equals(declared)
+                            || "setup".equals(blocksOf(eventMap, payload))) {
+            selector = "setup";
+            project = firstNonBlank(scopeProject(eventMap, payload), stripPrefix(named, "plan "));
+        } else {
+            name = stripPrefix(named, "plan ");
+        }
+        if (!"epic".equals(selector) && !"setup".equals(selector)) {
+            project = "";
+        }
+        if (name.isBlank() && !"setup".equals(selector) && !"entry".equals(selector)) {
+            name = firstNonBlank(scopeValue(eventMap, payload, "id"), named);
+        }
+        if (project.isBlank() && ("setup".equals(selector) || "entry".equals(selector))) {
+            project = firstNonBlank(scopeProject(eventMap, payload), named);
+        }
+        return Map.of("scope", selector,
+                            "name", TerminalSanitizer.sanitizeLine(name),
+                            "project", TerminalSanitizer.sanitizeLine(project));
+    }
+
+    /**
+     * Resolves the scope parameters of a notifications line for a hold, a wait, or an item that
+     * waits: an epic, a project, or else a plan.
+     *
+     * @param kind     the notice kind
+     * @param eventMap the event frame
+     * @param payload  the event data
+     * @param named    the sanitized scope or name
+     * @return the {@code scope} and {@code name} parameters, sanitized
+     */
+    private static Map<String, String> notificationScope(String kind, Map<String, Object> eventMap,
+                        Map<String, Object> payload, String named) {
+        var declared = scopeKind(eventMap, payload);
+        var epicId = firstNonBlank(field(eventMap, payload, "epic_id"), "");
+        var planId = firstNonBlank(field(eventMap, payload, "plan_id"), "");
+        var projectId = firstNonBlank(field(eventMap, payload, "project_id"), "");
+        var epic = named.startsWith("epic ") || "epic".equals(declared) || !epicId.isBlank()
+                            || "findings".equals(kind) || "held".equals(kind) || "landing_failed".equals(kind);
+        var project = !epic && (named.startsWith("setup of ") || named.startsWith("project ")
+                            || "setup".equals(kind) || "workspace".equals(declared) || "project".equals(declared)
+                            || (!projectId.isBlank() && planId.isBlank()));
+        var selector = epic ? "epic" : project ? "project" : "other";
+        var name = epic
+                            ? firstNonBlank(stripPrefix(named, "epic "), epicId)
+                            : project
+                                ? firstNonBlank(stripPrefix(stripPrefix(named, "setup of "), "project "), projectId)
+                                : firstNonBlank(stripPrefix(named, "plan "), planId);
+        return Map.of("scope", selector, "name", TerminalSanitizer.sanitizeLine(firstNonBlank(name, named)));
+    }
+
+    private static @Nullable String scopeKind(Map<String, Object> eventMap, Map<String, Object> payload) {
+        for (var map : List.of(eventMap, payload)) {
+            var scope = JsonTree.object(map, "scope");
+            if (scope != null) {
+                var kind = JsonTree.string(scope, "kind");
+                if (kind != null && !kind.isBlank()) {
+                    return kind;
+                }
+            }
+        }
+        return JsonTree.string(payload, "subject_kind") != null
+                            ? JsonTree.string(payload, "subject_kind") : JsonTree.string(eventMap, "subject_kind");
+    }
+
+    private static @Nullable String blocksOf(Map<String, Object> eventMap, Map<String, Object> payload) {
+        for (var map : List.of(payload, eventMap)) {
+            var source = JsonTree.object(map, "decision");
+            if (source == null) {
+                source = JsonTree.object(map, "question");
+            }
+            if (source != null) {
+                var blocks = JsonTree.string(source, "blocks");
+                if (blocks != null) {
+                    return blocks;
+                }
+            }
+        }
+        var blocks = JsonTree.string(payload, "blocks");
+        return blocks != null ? blocks : JsonTree.string(eventMap, "blocks");
+    }
+
+    private static String scopeValue(Map<String, Object> eventMap, Map<String, Object> payload, String key) {
+        for (var map : List.of(eventMap, payload)) {
+            var scope = JsonTree.object(map, "scope");
+            if (scope != null) {
+                var value = JsonTree.string(scope, key);
+                if (value != null && !value.isBlank()) {
+                    return value;
+                }
+            }
+        }
+        return "";
+    }
+
+    private static String scopeProject(Map<String, Object> eventMap, Map<String, Object> payload) {
+        return firstNonBlank(scopeValue(eventMap, payload, "project_id"),
+                            firstNonBlank(field(eventMap, payload, "project_id"), field(eventMap, payload, "project")));
+    }
+
+    private static @Nullable String field(Map<String, Object> eventMap, Map<String, Object> payload, String key) {
+        var value = JsonTree.string(payload, key);
+        return value != null && !value.isBlank() ? value : JsonTree.string(eventMap, key);
+    }
+
+    private static String stripPrefix(String text, String prefix) {
+        return text.startsWith(prefix) ? text.substring(prefix.length()) : text;
+    }
+
+    private static String firstNonBlank(String first, String second) {
+        return first != null && !first.isBlank() ? first : second != null ? second : "";
     }
 
     /**
