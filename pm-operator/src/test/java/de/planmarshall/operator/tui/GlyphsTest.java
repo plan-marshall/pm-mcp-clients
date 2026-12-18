@@ -33,10 +33,10 @@ class GlyphsTest {
     @Test
     @DisplayName("each documented glyph has its ASCII fallback")
     void documentedFallbacks() {
-        assertEquals(">", Glyphs.ascii("\u25b8"));
+        assertEquals("+", Glyphs.ascii("\u25b8"));
         assertEquals("v", Glyphs.ascii("\u25be"));
         assertEquals("<>", Glyphs.ascii("\u25c7"));
-        assertEquals(">", Glyphs.ascii("\u25b6"));
+        assertEquals("|", Glyphs.ascii("\u25b6"));
         assertEquals("o", Glyphs.ascii("\u25cb"));
         assertEquals("+", Glyphs.ascii("\u2713"));
         assertEquals("x", Glyphs.ascii("\u2717"));
@@ -48,6 +48,15 @@ class GlyphsTest {
         assertEquals("\\->", Glyphs.ascii("\u21b3"));
         assertEquals("*", Glyphs.ascii("\u25cf"));
         assertEquals(">", Glyphs.ascii("\u203a"));
+        assertEquals("<-", Glyphs.ascii("\u2190"));
+    }
+
+    @Test
+    @DisplayName("German umlauts and the sharp s are transliterated in ASCII mode")
+    void umlautsAreTransliterated() {
+        assertEquals("Die Runtime laeuft nicht. Ueberpruefung fuer Groesse.",
+                            Glyphs.ascii("Die Runtime l\u00e4uft nicht. \u00dcberpr\u00fcfung f\u00fcr Gr\u00f6\u00dfe."));
+        assertEquals("aeoeueAeOeUess", Glyphs.ascii("\u00e4\u00f6\u00fc\u00c4\u00d6\u00dc\u00df"));
     }
 
     @Test
