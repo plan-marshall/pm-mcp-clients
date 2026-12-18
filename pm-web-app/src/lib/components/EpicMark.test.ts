@@ -106,6 +106,18 @@ describe('EpicMark', () => {
     expect(container.querySelector('[data-refused]')).not.toBeNull();
   });
 
+  it('counts combining letter marks as graphemes', () => {
+    render(EpicMark, {
+      props: {
+        mark: { hue: 'indigo', letters: 'A\u0308B', tone: 1 },
+        project: PROJECT,
+        size: 24,
+      },
+    });
+
+    expect(screen.getByRole('img', { name: 'A\u0308B' })).toBeInTheDocument();
+  });
+
   it('refuses a mark given no letters and draws no empty stack', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { container } = render(EpicMark, {

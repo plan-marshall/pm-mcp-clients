@@ -71,6 +71,14 @@ describe('ProjectMark', () => {
     expect(container.querySelector('[data-refused]')).not.toBeNull();
   });
 
+  it('counts combining letter marks as graphemes', () => {
+    render(ProjectMark, {
+      props: { mark: { hue: 'indigo', letters: 'A\u0308B' }, size: 24 },
+    });
+
+    expect(screen.getByRole('img', { name: 'A\u0308B' })).toBeInTheDocument();
+  });
+
   it('refuses a mark given no letters and never draws an empty tile', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { container } = render(ProjectMark, {

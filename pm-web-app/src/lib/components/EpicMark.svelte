@@ -1,5 +1,6 @@
 <script lang="ts">
   import { identityGlyphUrl } from '../icons/identity/identityIcons';
+  import { graphemeLength } from './ProjectMark.svelte';
   import type { EpicMarkData, Mark, MarkSize } from './ProjectMark.svelte';
 
   /**
@@ -20,7 +21,7 @@
   let { mark, project, size = 24 }: Props = $props();
 
   const letters = $derived((mark.letters ?? '').trim());
-  const hasLetters = $derived([...letters].length === 2);
+  const hasLetters = $derived(graphemeLength(letters) === 2);
   const glyphUrl = $derived(identityGlyphUrl(mark.glyph));
   const fillToken = $derived(
     mark.tone ? `--color-id-${project.hue}-tone-${mark.tone}` : `--color-id-${mark.hue}`,

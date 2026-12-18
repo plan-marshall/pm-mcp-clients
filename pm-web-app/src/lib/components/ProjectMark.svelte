@@ -32,6 +32,16 @@
     /** A tone of the project's hue; omitted means the chosen identity fill itself. */
     tone?: IdentityTone;
   }
+
+  /**
+   * The user-perceived length of mark letters, so a base letter with a combining mark counts once.
+   *
+   * @param value the letters text
+   * @returns the number of grapheme clusters
+   */
+  export function graphemeLength(value: string): number {
+    return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value)].length;
+  }
 </script>
 
 <script lang="ts">
@@ -53,7 +63,7 @@
   let { mark, size = 24 }: Props = $props();
 
   const letters = $derived((mark.letters ?? '').trim());
-  const hasLetters = $derived([...letters].length === 2);
+  const hasLetters = $derived(graphemeLength(letters) === 2);
   const glyphUrl = $derived(identityGlyphUrl(mark.glyph));
   const fillToken = $derived(`--color-id-${mark.hue}`);
   const markStyle = $derived(
