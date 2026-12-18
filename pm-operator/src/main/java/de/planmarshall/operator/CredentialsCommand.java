@@ -11,6 +11,9 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -206,13 +209,13 @@ public final class CredentialsCommand implements Callable<Integer> {
 
     private String expiryValueText(Map<String, Object> status, String expiry, String locale) {
         try {
-            var remaining = java.time.Duration.between(context.clock().instant(), java.time.Instant.parse(expiry));
+            var remaining = Duration.between(context.clock().instant(), Instant.parse(expiry));
             if (remaining.isNegative() || remaining.isZero()) {
                 return expiredText(status, locale);
             }
             var days = Math.max(1, (remaining.toSeconds() + 86_399) / 86_400);
             return MessageCatalogue.format(locale, "operator.settings.tokens.expires", Map.of("days", days));
-        } catch (java.time.format.DateTimeParseException _) {
+        } catch (DateTimeParseException _) {
             return MessageCatalogue.format(locale, NO_EXPIRY, Map.of());
         }
     }
@@ -221,7 +224,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         var held = JsonTree.integer(status, "held_plans");
         var text = held != null
                             ? MessageCatalogue.format(locale, "operator.settings.tokens.expired",
-                                                Map.of(COUNT, held))
+                            Map.of(COUNT, held))
                             : MessageCatalogue.format(locale, "operator.settings.tokens.expired_unknown", Map.of());
         return MessageCatalogue.format(locale, "operator.settings.tokens.warned", Map.of("text", text));
     }
@@ -272,7 +275,7 @@ public final class CredentialsCommand implements Callable<Integer> {
     }
 
     private record StoreRequest(String key, String mode, boolean yes,
-                        @Nullable Map<String, Object> status, String locale) {
+    @Nullable Map<String, Object> status, String locale) {
     }
 
     private static int notStored(PrintWriter out, String locale) {

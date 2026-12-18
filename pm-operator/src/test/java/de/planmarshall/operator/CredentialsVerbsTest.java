@@ -27,10 +27,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jline.terminal.impl.DumbTerminal;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.testsupport.RuntimeFixture;
-
-import org.jspecify.annotations.Nullable;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -255,7 +254,7 @@ class CredentialsVerbsTest {
         assertAll(
                             () -> assertEquals(1, code, out.toString() + err),
                             () -> assertTrue(err.toString().contains(
-                                                "The check failed: the check reported sonar, not github. The hold stays."),
+                                                                    "The check failed: the check reported sonar, not github. The hold stays."),
                                                 err.toString()),
                             () -> assertFalse(out.toString().contains("github verified"), out.toString()));
     }
@@ -283,7 +282,7 @@ class CredentialsVerbsTest {
         assertAll(
                             () -> assertEquals(1, code, out.toString() + err),
                             () -> assertTrue(err.toString().contains(
-                                                "The check failed: the check reported no verification result. The hold stays."),
+                                                                    "The check failed: the check reported no verification result. The hold stays."),
                                                 err.toString()),
                             () -> assertFalse(out.toString().contains("github verified"), out.toString()));
     }
@@ -408,7 +407,7 @@ class CredentialsVerbsTest {
     @Test
     @DisplayName("credential status renders expiry, expired states and a reported hold count")
     void credentialHeaderExpiryBranches() throws Exception {
-        var status = new java.util.concurrent.atomic.AtomicReference<String>();
+        var status = new AtomicReference<String>();
         fixture.start((request, response) -> {
             if ("/api/v1/credentials/github".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, status.get());

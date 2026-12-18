@@ -105,7 +105,7 @@ class ConfigAspectProjectTest {
                             () -> assertTrue(targets.contains("GET /api/v1/onboarding/state?project=" + PROJECT_ID),
                                                 targets.toString()),
                             () -> assertTrue(targets.stream().anyMatch(target -> target.startsWith(
-                                                "POST /api/v1/onboarding/step?project=" + PROJECT_ID)),
+                                                                    "POST /api/v1/onboarding/step?project=" + PROJECT_ID)),
                                                 targets.toString()),
                             () -> assertTrue(steps.stream().anyMatch(body -> body.contains(
                                                 "reconfigure:" + verb)), steps.toString()),
@@ -158,7 +158,7 @@ class ConfigAspectProjectTest {
                             () -> assertTrue(targets.contains("GET /api/v1/onboarding/state?project=" + PROJECT_ID),
                                                 targets.toString()),
                             () -> assertTrue(targets.stream().anyMatch(target -> target.startsWith(
-                                                "POST /api/v1/onboarding/step?project=" + PROJECT_ID)),
+                                                                    "POST /api/v1/onboarding/step?project=" + PROJECT_ID)),
                                                 targets.toString()),
                             () -> assertTrue(targets.contains("GET /api/v1/config?project=" + PROJECT_ID),
                                                 targets.toString()));

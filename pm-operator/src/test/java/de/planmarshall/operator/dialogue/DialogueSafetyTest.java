@@ -143,7 +143,7 @@ class DialogueSafetyTest {
 
     @Test
     @DisplayName("a state with a kind and only a yes link is asked as a consent, never taken on Enter")
-    void kindBearingYesOnlyConsentNeverGrantsOnEnter() throws IOException {
+    void kindBearingYesOnlyConsentNeverGrantsOnEnter() throws Exception {
         var consent = new StateDialogue.Frame("settings.verify-providers", "operator_wait", 6, 7,
                             "Check the providers", Map.of("kind", "verify_providers"),
                             List.of(new StateDialogue.Link("yes", "next", true)));

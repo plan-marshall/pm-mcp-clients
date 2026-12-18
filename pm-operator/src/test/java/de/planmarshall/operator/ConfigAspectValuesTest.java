@@ -302,8 +302,8 @@ class ConfigAspectValuesTest {
         var links = new StringBuilder();
         for (var aspect : OnboardingAspect.values()) {
             links.append("{\"id\":\"reconfigure:")
-                            .append(expectedFor(aspect)[0])
-                            .append("\",\"rel\":\"alt\",\"method\":\"POST\",\"href\":\"/api/v1/onboarding/step\"},");
+                                .append(expectedFor(aspect)[0])
+                                .append("\",\"rel\":\"alt\",\"method\":\"POST\",\"href\":\"/api/v1/onboarding/step\"},");
         }
         links.append("{\"id\":\"done\",\"rel\":\"next\",\"method\":\"POST\","
                             + "\"href\":\"/api/v1/onboarding/step\",\"preselected\":true}");

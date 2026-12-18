@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import org.jline.reader.EndOfFileException;
+import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
 import org.jspecify.annotations.Nullable;
 
@@ -206,7 +207,7 @@ public final class ConfigCommand implements Callable<Integer> {
         }
     }
 
-    private @Nullable String readMenuLine(PrintWriter out, String locale, org.jline.reader.LineReader reader,
+    private @Nullable String readMenuLine(PrintWriter out, String locale, LineReader reader,
                         boolean firstMenu) throws IOException {
         try {
             return reader.readLine("");
@@ -720,9 +721,9 @@ public final class ConfigCommand implements Callable<Integer> {
         if (credential.expired()) {
             var expired = credential.heldPlan() != null
                                 ? MessageCatalogue.format(locale, "operator.settings.tokens.expired",
-                                                    Map.of(COUNT, 1))
+                                Map.of(COUNT, 1))
                                 : MessageCatalogue.format(locale, "operator.settings.tokens.expired_unknown",
-                                                    Map.of());
+                                Map.of());
             text = MessageCatalogue.format(locale, "operator.settings.tokens.warned", Map.of("text", expired));
         } else if (credential.expiresInDays() != null) {
             text = MessageCatalogue.format(locale, "operator.settings.tokens.expires",
@@ -1727,7 +1728,7 @@ public final class ConfigCommand implements Callable<Integer> {
         }
 
         private @Nullable String readConsentLine(PrintWriter out, String locale,
-                            org.jline.reader.LineReader reader, int size) {
+                            LineReader reader, int size) {
             try {
                 return reader.readLine(AsciiOutput.text(context,
                                     MessageCatalogue.format(locale, "operator.consents.withdraw_prompt",
@@ -1856,7 +1857,7 @@ public final class ConfigCommand implements Callable<Integer> {
             return "zur\u00fcck".equalsIgnoreCase(answer) || "zurueck".equalsIgnoreCase(answer);
         }
 
-        private @Nullable String readDocumentsLine(org.jline.reader.LineReader reader) {
+        private @Nullable String readDocumentsLine(LineReader reader) {
             try {
                 return reader.readLine("");
             } catch (EndOfFileException _) {
@@ -1914,7 +1915,7 @@ public final class ConfigCommand implements Callable<Integer> {
         }
 
         private @Nullable String readDocumentsAnswer(PrintWriter out, String locale,
-                            org.jline.reader.LineReader reader, String other) {
+                            LineReader reader, String other) {
             while (true) {
                 out.print(AsciiOutput.text(context,
                                     MessageCatalogue.format(locale, "operator.config.documents_prompt",
