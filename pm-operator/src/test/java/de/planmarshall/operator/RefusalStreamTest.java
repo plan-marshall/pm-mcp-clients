@@ -171,7 +171,7 @@ class RefusalStreamTest {
                             Arguments.of("config set", List.of("config", "set", key, id)),
                             Arguments.of("config unset", List.of("config", "unset", key)),
                             Arguments.of("config consents", List.of("config", "consents")),
-                            Arguments.of("config documents", List.of("config", "documents", "--mode", "copy")),
+                            Arguments.of("config documents", List.of("config", "documents", "--mode", "copy", "--yes")),
                             Arguments.of("roles show", List.of("roles", "show", id)),
                             Arguments.of("roles qualify", List.of("roles", "qualify", id, "--yes")),
                             Arguments.of("credentials status", List.of("credentials", "status", id)),
@@ -307,7 +307,7 @@ class RefusalStreamTest {
             }
         });
 
-        int code = execute("config", "documents", "--mode", "copy");
+        int code = execute("config", "documents", "--mode", "copy", "--yes");
 
         assertRefusedWithCause(code, ErrorTexts.title("en", ApiErrorCode.INTERNAL_FAULT));
     }

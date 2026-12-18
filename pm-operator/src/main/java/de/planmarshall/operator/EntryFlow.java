@@ -73,6 +73,7 @@ public final class EntryFlow {
 
     private final OperatorContext context;
     private final List<OnboardingAspect> aspects;
+    private boolean dialogueStopped;
     private final List<String> stepKeys;
 
     /**
@@ -225,6 +226,10 @@ public final class EntryFlow {
                         PrintWriter out, LineReader reader, WebTarget web,
                         String activeLocale, List<ConsoleBadge> cBadges) throws IOException {
         var refreshed = refreshedAfterDialogue(runtime, status, cBadges);
+        if (dialogueStopped) {
+            // The operator stopped the setup; without a word the flow does not go on to the web consent.
+            return refreshed;
+        }
         if (isMachineOnboarded(refreshed.status()) && context.gate().permits()
                             && askConnectWebApp(reader, context, out, activeLocale)) {
             return openWebAccess(runtime, refreshed.status(), out, activeLocale, web,
@@ -438,10 +443,12 @@ public final class EntryFlow {
         var dialogue = new StateDialogue(new OnboardingSource(runtime, context.gate(), this.aspects), out, locale,
                             (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId).style(style)).style(style)
                             .suppressEntryIntro(introAlreadyShown);
+        dialogueStopped = false;
         try {
             dialogue.run();
         } catch (StartPrompt.StartLeftException | StartPrompt.MissingInputException _) {
             // leaving the dialogue sends nothing; the runtime keeps the state it reports
+            dialogueStopped = true;
         } catch (OperatorRefusedException e) {
             RefusalRenderer.render(out, locale, e);
             out.flush();

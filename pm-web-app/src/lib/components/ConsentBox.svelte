@@ -21,6 +21,8 @@
   export let primaryLabel: string | undefined = undefined;
   export let declineLabel: string | undefined = undefined;
   export let busy = false;
+  /** A kind that only accepts the remembered grant offers no one-run choice. */
+  export let rememberedOnly = false;
 
   export let onAccept: (remember: boolean) => void = () => {};
   export let onDecline: () => void = () => {};
@@ -31,7 +33,7 @@
   export let declineWithoutAdviceLabel: string | undefined = undefined;
   export let onDeclineWithoutAdvice: (() => void) | undefined = undefined;
 
-  let remember = false;
+  let remember = rememberedOnly;
 </script>
 
 <section class="consent-box" data-testid="consent-box">
@@ -75,21 +77,23 @@
 
   <fieldset class="consent-box__choice">
     <legend class="sr-only">{$t('common.consent.yes')}</legend>
-    <label class="consent-box__option">
-      <input
-        type="radio"
-        name="consent-remember"
-        checked={!remember}
-        onchange={() => (remember = false)}
-      />
-      <span>{$t('common.consent.yes')}</span>
-    </label>
-    {#if canRemember}
+    {#if !rememberedOnly}
       <label class="consent-box__option">
         <input
           type="radio"
           name="consent-remember"
-          checked={remember}
+          checked={!remember}
+          onchange={() => (remember = false)}
+        />
+        <span>{$t('common.consent.yes')}</span>
+      </label>
+    {/if}
+    {#if rememberedOnly || canRemember}
+      <label class="consent-box__option">
+        <input
+          type="radio"
+          name="consent-remember"
+          checked={rememberedOnly || remember}
           onchange={() => (remember = true)}
           data-testid="consent-remember"
         />

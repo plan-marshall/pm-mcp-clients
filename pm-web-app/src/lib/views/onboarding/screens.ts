@@ -43,7 +43,6 @@ import HarnessNoneScreen from './HarnessNoneScreen.svelte';
 import TokensScreen from './TokensScreen.svelte';
 import ModelsScreen from './ModelsScreen.svelte';
 import RolesScreen from './RolesScreen.svelte';
-import RolesProposeScreen from './RolesProposeScreen.svelte';
 import StoreScreen from './StoreScreen.svelte';
 import ProvidersScreen from './ProvidersScreen.svelte';
 import ProvidersFailedScreen from './ProvidersFailedScreen.svelte';
@@ -207,6 +206,7 @@ const WORKING_STATES = new Set([
   'catalogue.advise',
   'catalogue.record',
   'roles.validate',
+  'roles.propose',
   'store.check',
   'store.record',
   'providers.verify',
@@ -216,8 +216,17 @@ const WORKING_STATES = new Set([
   'defaults.record',
 ]);
 
-/** States whose design is a read-only summary: the runtime reports what happened, in its words. */
-const STATUS_STATES = new Set(['providers.credentials', 'providers.verified', 'sonar.key']);
+/**
+ * States whose design is a read-only summary: the runtime reports what happened, in its words.
+ * The speech role's methods (`roles.speech`) are read-only here until the speech role is built
+ * (the design document keeps `AGREED`): its title and the links the runtime offers are drawn.
+ */
+const STATUS_STATES = new Set([
+  'providers.credentials',
+  'providers.verified',
+  'sonar.key',
+  'roles.speech',
+]);
 
 /**
  * The states whose design is a working state: the ones named above, plus every state whose id
@@ -334,11 +343,6 @@ export const SCREEN_RULES: readonly ScreenRule[] = [
     id: 'catalogue',
     claims: (stateId) => stateId === 'catalogue.select' || stateId === 'catalogue.reconfigure',
     screen: ModelsScreen,
-  },
-  {
-    id: 'roles-propose',
-    claims: (stateId) => stateId === 'roles.propose',
-    screen: RolesProposeScreen,
   },
   {
     id: 'roles',

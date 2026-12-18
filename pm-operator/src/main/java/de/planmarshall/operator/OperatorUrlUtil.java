@@ -54,10 +54,10 @@ public final class OperatorUrlUtil {
      * @param plan     optional plan identifier
      * @return the combined URL path with encoded query parameters
      */
-    static String appendScope(String basePath, @Nullable String project, @Nullable String plan) {
+    public static String appendScope(String basePath, @Nullable String project, @Nullable String plan) {
         var sb = new StringBuilder(basePath);
         var hasQuery = basePath.contains("?");
-        if (project != null && !project.isBlank() && !".".equals(project)) {
+        if (project != null && !project.isBlank()) {
             sb.append(hasQuery ? '&' : '?').append("project=").append(encodeQueryValue(project));
             hasQuery = true;
         }
