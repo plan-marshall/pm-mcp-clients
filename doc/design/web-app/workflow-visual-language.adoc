@@ -51,8 +51,8 @@ The metaphors are grouped so that a new icon extends a family instead of inventi
 |`phase.init`, `phase.refine`, `phase.outline`, `phase.plan`, `phase.execute`, `phase.finalize`, `flow.land`
 
 |Flow and control
-|A U-turn that reroutes a plan, and balanced scales for an adjudicated decision
-|`flow.replan`, `flow.adjudicate`
+|A U-turn that reroutes a plan, balanced scales for an adjudicated decision, and an arrow into and out of a doorway for the unit's entries and exits
+|`flow.replan`, `flow.adjudicate`, `flow-entry`, `flow-exit`
 
 |Git
 |Our own branch-and-commit metaphor: a trunk, commit nodes, a short branch. It is deliberately *not* the Git logo
@@ -222,6 +222,18 @@ it, and the table under <<mapping>> records the phase and unit mappings the regi
 |Balanced scales: a decision is adjudicated
 |Flow
 |`workflows/flow-adjudicate.svg`
+|Delivered
+
+|`flow-entry`
+|An arrow into a doorway: the unit is entered through this entry
+|Flow
+|`workflows/flow-entry.svg`
+|Delivered
+
+|`flow-exit`
+|An arrow out of a doorway: the unit is left through this exit
+|Flow
+|`workflows/flow-exit.svg`
 |Delivered
 
 |`git.commit`

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import path from 'node:path';
+import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import ProcessDesigner from './ProcessDesigner.svelte';
 import { apiClient } from '../api/client';
@@ -136,6 +138,11 @@ const validResult: WorkflowValidationResult = {
     duration_seconds: 0,
   },
 };
+
+/** Opens the designer on the outline view: the stored choice the Flow / Outline switch remembers. */
+function useOutlineView(): void {
+  window.localStorage.setItem('pm_flow_view', 'outline');
+}
 
 describe('ProcessDesigner view', () => {
   beforeEach(() => {
@@ -521,22 +528,522 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     expect(screen.getByText(/The signature was removed/)).toBeInTheDocument();
   });
 
-  it('moves the text to the state selected in the structure', async () => {
+  it('moves the text to the state selected in the outline', async () => {
+    useOutlineView();
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
     await fireEvent.click(screen.getByTestId('validate-button'));
     await waitFor(() =>
-      expect(screen.getByTestId('structure-state-finalize.review')).toBeInTheDocument(),
+      expect(screen.getByTestId('outline-state-finalize.review')).toBeInTheDocument(),
     );
 
-    const stateRow = screen.getByTestId('structure-state-finalize.review');
-    const stateButton = stateRow.querySelector('button');
-    expect(stateButton).not.toBeNull();
-    await fireEvent.click(stateButton as HTMLButtonElement);
+    await fireEvent.click(screen.getByTestId('outline-state-finalize.review'));
 
     const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
     const line = editor.value.slice(0, editor.selectionStart).split('\n').length;
     expect(editor.value.split('\n')[line - 1]).toContain('state finalize.review');
+  });
+
+  it('replaces the structure list with the outline tree of the runtime structure', async () => {
+    useOutlineView();
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    const pane = screen.getByTestId('structure-pane');
+    const tree = await within(pane).findByRole('tree', { name: 'Structure' });
+    expect(tree).toBeInTheDocument();
+    expect(pane.querySelector('.designer__structure-states')).toBeNull();
+    expect(screen.queryByTestId('structure-state-finalize.review')).toBeNull();
+
+    expect(screen.getByTestId('outline-unit')).toHaveTextContent('Finalize');
+    expect(screen.getByTestId('outline-entry-start')).toHaveTextContent('start');
+    const stateRow = screen.getByTestId('outline-state-finalize.review');
+    expect(stateRow).toHaveAttribute('role', 'treeitem');
+    expect(stateRow).toHaveAttribute('aria-level', '2');
+    expect(stateRow).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('outline-outcome-finalize.review-0')).toHaveTextContent(
+      'done -> finalize.archive-plan',
+    );
+    expect(screen.getByTestId('outline-exit-merged')).toHaveTextContent('merged');
+  });
+
+  it('opens a called unit from a call in the outline with Enter and writes no address', async () => {
+    useOutlineView();
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      structure: {
+        display_name: '',
+        entries: [],
+        exits: [],
+        states: [
+          {
+            id: 'finalize.review',
+            kind: 'state',
+            outcomes: [],
+            calls: ['epic'],
+          },
+        ],
+      },
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    const call = await screen.findByTestId('outline-call-finalize.review-epic');
+    const before = window.location.href;
+    call.focus();
+    await user.keyboard('{Enter}');
+
+    await waitFor(() =>
+      expect(screen.getByTestId('workflow-text')).toHaveValue('workflow epic version 1 format 1'),
+    );
+    expect(window.location.href).toBe(before);
+  });
+
+  it('switches between the flow rail and the outline with the Flow / Outline switch', async () => {
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    const switchControl = await screen.findByTestId('designer-view-switch');
+    const flowOption = within(switchControl).getByRole('radio', { name: 'Flow' });
+    const outlineOption = within(switchControl).getByRole('radio', { name: 'Outline' });
+    expect(flowOption).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('flow-rail')).toBeInTheDocument();
+    expect(screen.queryByRole('tree')).toBeNull();
+
+    await fireEvent.click(outlineOption);
+    expect(outlineOption).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('tree')).toBeInTheDocument();
+    expect(screen.queryByTestId('flow-rail')).toBeNull();
+    expect(window.localStorage.getItem('pm_flow_view')).toBe('outline');
+  });
+
+  it('toggles the Flow / Outline switch with Alt+O from the rail and from the outline', async () => {
+    const user = userEvent.setup();
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    const railSelect = await screen.findByTestId('rail-select-finalize.review');
+    railSelect.focus();
+    await user.keyboard('{Alt>}o{/Alt}');
+    expect(screen.getByRole('tree')).toBeInTheDocument();
+    expect(screen.queryByTestId('flow-rail')).toBeNull();
+
+    const outlineRow = screen.getByTestId('outline-state-finalize.review');
+    outlineRow.focus();
+    await user.keyboard('{Alt>}o{/Alt}');
+    expect(screen.getByTestId('flow-rail')).toBeInTheDocument();
+    expect(screen.queryByRole('tree')).toBeNull();
+  });
+
+  it('keeps the focus inside the structure pane across repeated Alt+O presses', async () => {
+    const user = userEvent.setup();
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    const railSelect = await screen.findByTestId('rail-select-finalize.review');
+    railSelect.focus();
+    await user.keyboard('{Alt>}o{/Alt}');
+    expect(screen.getByRole('tree')).toBeInTheDocument();
+    expect(screen.getByTestId('designer-flow')).toContainElement(
+      document.activeElement as HTMLElement,
+    );
+
+    await user.keyboard('{Alt>}o{/Alt}');
+    expect(screen.getByTestId('flow-rail')).toBeInTheDocument();
+  });
+
+  it('does not mark a state named constructor with a finding it does not have', async () => {
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      structure: {
+        display_name: 'Finalize',
+        entries: ['start'],
+        exits: ['merged'],
+        states: [{ id: 'constructor', kind: 'state', outcomes: ['done'], calls: [] }],
+      },
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    const node = await screen.findByTestId('rail-node-constructor');
+    expect(node).not.toHaveClass('flow-rail__node--finding');
+    expect(node).not.toHaveTextContent('✗');
+  });
+
+  it('keeps an explicit choice when the browser refuses storage', async () => {
+    const listeners: Array<(event: { matches: boolean }) => void> = [];
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
+        listeners.push(listener),
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    const setItem = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('storage blocked');
+    });
+    window.localStorage.clear();
+    try {
+      render(ProcessDesigner);
+      await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+      await fireEvent.click(screen.getByTestId('validate-button'));
+      const switchControl = await screen.findByTestId('designer-view-switch');
+      await fireEvent.click(within(switchControl).getByRole('radio', { name: 'Outline' }));
+      expect(screen.getByRole('tree')).toBeInTheDocument();
+
+      for (const listener of listeners) listener({ matches: true });
+      for (const listener of listeners) listener({ matches: false });
+      await tick();
+
+      expect(setItem).toHaveBeenCalled();
+      expect(screen.getByRole('tree')).toBeInTheDocument();
+      expect(screen.queryByTestId('flow-rail')).toBeNull();
+    } finally {
+      setItem.mockRestore();
+      window.matchMedia = original;
+      window.localStorage.clear();
+    }
+  });
+
+  it('suppresses finding markers while the result is out of date', async () => {
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      valid: false,
+      findings: [
+        {
+          stage: 'rules',
+          rule: 'INV-FIN-1',
+          line: 10,
+          column: 1,
+          severity: 'error',
+          message: 'a mandatory finalize step is missing',
+        },
+      ],
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    expect(await screen.findByTestId('rail-node-finalize.review')).toHaveClass(
+      'flow-rail__node--finding',
+    );
+
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+    await fireEvent.input(editor, {
+      target: { value: editor.value.replace('state finalize.review', '\nstate finalize.review') },
+    });
+
+    const node = screen.getByTestId('rail-node-finalize.review');
+    expect(node).not.toHaveClass('flow-rail__node--finding');
+    expect(node).not.toHaveTextContent('✗');
+  });
+
+  it('matches the full state id token when a longer id shares its prefix', async () => {
+    const text = [
+      'workflow test version 1 format 1',
+      'state build.test',
+      '  done -> done',
+      'state build',
+      '  done -> done',
+      '',
+    ].join('\n');
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      valid: false,
+      findings: [
+        {
+          stage: 'rules',
+          rule: 'INV-FIN-1',
+          line: 3,
+          column: 1,
+          severity: 'error',
+          message: 'a finding on the longer state id',
+        },
+      ],
+      structure: {
+        display_name: 'Test',
+        entries: ['start'],
+        exits: ['merged'],
+        states: [
+          { id: 'build.test', kind: 'state', outcomes: ['done'], calls: [] },
+          { id: 'build', kind: 'state', outcomes: ['done'], calls: [] },
+        ],
+      },
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+    await fireEvent.input(editor, { target: { value: text } });
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    expect(await screen.findByTestId('rail-node-build.test')).toHaveClass(
+      'flow-rail__node--finding',
+    );
+    expect(screen.getByTestId('rail-node-build')).not.toHaveClass('flow-rail__node--finding');
+  });
+
+  it('renders repeated calls in both Flow and Outline with distinct rows', async () => {
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      structure: {
+        display_name: 'Finalize',
+        entries: ['start'],
+        exits: ['merged'],
+        states: [
+          {
+            id: 'finalize.review',
+            kind: 'state',
+            outcomes: ['done'],
+            calls: ['epic', 'epic'],
+          },
+        ],
+      },
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    const node = await screen.findByTestId('rail-node-finalize.review');
+    expect(within(node).getAllByRole('button', { name: 'Open' })).toHaveLength(2);
+    await fireEvent.click(within(screen.getByTestId('designer-view-switch')).getByRole('radio', { name: 'Outline' }));
+    expect(screen.getByTestId('outline-call-finalize.review-epic')).toBeInTheDocument();
+    expect(screen.getByTestId('outline-call-finalize.review-epic-1')).toBeInTheDocument();
+  });
+
+  it('does nothing on Alt+O while the focus is in the text editor', async () => {
+    const user = userEvent.setup();
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await screen.findByTestId('flow-rail');
+
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+    editor.focus();
+    await user.keyboard('{Alt>}o{/Alt}');
+
+    expect(screen.getByTestId('flow-rail')).toBeInTheDocument();
+    expect(screen.queryByRole('tree')).toBeNull();
+    expect(window.localStorage.getItem('pm_flow_view')).toBeNull();
+  });
+
+  it('opens the flow on a desktop width and the outline at the phone width with nothing stored', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(max-width: 767px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(ProcessDesigner);
+      await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+      await fireEvent.click(screen.getByTestId('validate-button'));
+
+      const switchControl = await screen.findByTestId('designer-view-switch');
+      expect(within(switchControl).getByRole('radio', { name: 'Outline' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+      expect(screen.getByRole('tree')).toBeInTheDocument();
+      expect(screen.queryByTestId('flow-rail')).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('opens the flow on a desktop width with nothing stored', async () => {
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    const switchControl = await screen.findByTestId('designer-view-switch');
+    expect(within(switchControl).getByRole('radio', { name: 'Flow' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(screen.getByTestId('flow-rail')).toBeInTheDocument();
+  });
+
+  it('lets a stored choice win over the width default and writes a change', async () => {
+    window.localStorage.setItem('pm_flow_view', 'outline');
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    const switchControl = await screen.findByTestId('designer-view-switch');
+    expect(within(switchControl).getByRole('radio', { name: 'Outline' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(screen.getByRole('tree')).toBeInTheDocument();
+
+    await fireEvent.click(within(switchControl).getByRole('radio', { name: 'Flow' }));
+    expect(window.localStorage.getItem('pm_flow_view')).toBe('flow');
+    expect(screen.getByTestId('flow-rail')).toBeInTheDocument();
+  });
+
+  it('marks the rail node of a state whose finding stands on any of its lines, not only the first', async () => {
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      valid: false,
+      findings: [
+        {
+          stage: 'rules',
+          rule: 'INV-FIN-1',
+          line: 10,
+          column: 1,
+          severity: 'error',
+          message: 'a mandatory finalize step is missing',
+        },
+      ],
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    const node = await screen.findByTestId('rail-node-finalize.review');
+    expect(node).toHaveClass('flow-rail__node--finding');
+    expect(node).toHaveTextContent('✗');
+    expect(node).toHaveTextContent('INV-FIN-1');
+  });
+
+  it('opens a called unit from the rail with Open and keeps the focus in the rail when a node is chosen', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      structure: {
+        display_name: 'Finalize',
+        entries: ['start'],
+        exits: ['merged'],
+        states: [
+          {
+            id: 'finalize.review',
+            kind: 'state',
+            outcomes: ['done -> finalize.archive-plan'],
+            calls: ['epic'],
+          },
+        ],
+      },
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    const node = await screen.findByTestId('rail-node-finalize.review');
+    expect(node.querySelector('[data-workflow-icon="unit.epic"]')).not.toBeNull();
+    expect(within(node).getByRole('button', { name: 'Open' })).toBeInTheDocument();
+    const entryPill = screen.getByTestId('rail-entry-start');
+    expect(entryPill.querySelector('[data-workflow-icon="flow-entry"]')).not.toBeNull();
+    const exitPill = screen.getByTestId('rail-exit-merged');
+    expect(exitPill.querySelector('[data-workflow-icon="flow-exit"]')).not.toBeNull();
+
+    const select = screen.getByTestId('rail-select-finalize.review');
+    await user.click(select);
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+    const line = editor.value.slice(0, editor.selectionStart).split('\n').length;
+    expect(editor.value.split('\n')[line - 1]).toContain('state finalize.review');
+    expect(select).toHaveFocus();
+
+    const before = window.location.href;
+    await user.click(screen.getByTestId('rail-open-finalize.review-epic'));
+    await waitFor(() =>
+      expect(screen.getByTestId('workflow-text')).toHaveValue('workflow epic version 1 format 1'),
+    );
+    expect(window.location.href).toBe(before);
+  });
+
+  it('draws the composed process with the shared rail, every node planned, the left-out group and the scope in words', async () => {
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      composed: {
+        ...validResult.composed!,
+        project: { project_id: 'pm-mcp-clients', display_name: 'PM MCP Clients' },
+        nodes: [
+          {
+            node_id: 'phase-1-init',
+            title: 'phase-1-init',
+            kind: 'phase',
+            state: 'planned',
+            run_count: 0,
+            current_run: 0,
+            duration_seconds: 0,
+            sub_nodes: [],
+            leaf_tasks: [],
+          },
+          {
+            node_id: 'phase-2-refine',
+            title: 'phase-2-refine',
+            kind: 'phase',
+            state: 'not_in_plan',
+            run_count: 0,
+            current_run: 0,
+            duration_seconds: 0,
+            prune_reason: 'lane_choice',
+            sub_nodes: [],
+            leaf_tasks: [],
+          },
+          {
+            node_id: 'phase-3-outline',
+            title: 'phase-3-outline',
+            kind: 'phase',
+            state: 'planned',
+            run_count: 0,
+            current_run: 0,
+            duration_seconds: 0,
+            sub_nodes: [],
+            leaf_tasks: [],
+          },
+        ],
+      },
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await fireEvent.click(await screen.findByTestId('preview-button'));
+
+    const preview = screen.getByTestId('composed-preview');
+    expect(preview).toHaveTextContent('If a plan started now in PM MCP Clients');
+
+    const rail = within(preview).getByTestId('flow-rail');
+    expect(rail).toBeInTheDocument();
+    const init = within(preview).getByTestId('preview-node-phase-1-init');
+    expect(init).toHaveTextContent('phase-1-init');
+    expect(init).toHaveTextContent('planned');
+    expect(init).toHaveClass('list-row');
+    expect(within(preview).getByTestId('preview-node-phase-3-outline')).toHaveTextContent(
+      'planned',
+    );
+    expect(within(preview).queryByTestId('preview-node-phase-2-refine')).toBeNull();
+
+    const leftOut = within(preview).getByTestId('composed-left-out');
+    expect(leftOut).toHaveTextContent('phase-2-refine');
+    expect(leftOut).toHaveTextContent('the land lane');
+    expect(leftOut).not.toHaveTextContent('lane_choice');
+  });
+
+  it('names the scope of the composed process in words at machine scope', async () => {
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      composed: {
+        ...validResult.composed!,
+        project: { project_id: 'machine', display_name: 'machine' },
+      },
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await fireEvent.click(await screen.findByTestId('preview-button'));
+
+    expect(screen.getByTestId('composed-preview')).toHaveTextContent(
+      "If a plan started now in this machine's projects",
+    );
   });
 
   it('jumps to a validation finding when it is clicked', async () => {
@@ -956,6 +1463,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
   );
 
   it('shows the structure as the runtime read it: the unit name, the states and their calls', async () => {
+    useOutlineView();
     vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
       ...validResult,
       structure: {
@@ -977,8 +1485,10 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     await fireEvent.click(screen.getByTestId('validate-button'));
 
     const pane = screen.getByTestId('structure-pane');
-    await waitFor(() => expect(pane).toHaveTextContent('↳ git.commit_and_push'));
+    await waitFor(() => expect(pane).toHaveTextContent('git.commit_and_push'));
     expect(pane).toHaveTextContent('phase-6-finalize');
+    expect(pane).toHaveTextContent('finalize.review');
+    expect(pane).not.toHaveTextContent('↳');
     expect(pane).not.toHaveTextContent('→');
     expect(pane).not.toHaveTextContent('◂');
   });

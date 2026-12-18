@@ -55,22 +55,26 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     await expect(page.getByTestId('plan-breadcrumb')).toHaveCount(0);
     await expect(page.getByTestId('breadcrumb')).toContainText('Fix Relay Transport');
 
-    // Verify process tree nodes
+    // Verify the process rail nodes and the outline one switch away.
     const tree = page.locator('[data-testid="process-tree"]');
     await expect(tree).toBeVisible();
     await expect(page.locator('[data-testid="node-init"]')).toBeVisible();
     await expect(page.locator('[data-testid="node-execute"]')).toBeVisible();
 
-    // Verify leaf task in tree
-    const taskRow = page.locator('[data-testid="task-TASK-003"]');
-    await expect(taskRow).toBeVisible();
-    await expect(taskRow).toContainText('TASK-003');
-    await expect(taskRow).toContainText('implement');
-
     // A node's row shows its own name: the kind is the icon beside it, never a word of the title.
     await expect(page.locator('[data-testid="select-node-execute"] .node-title')).toHaveText(
       'execute',
     );
+
+    // The outline carries the leaf task rows.
+    await page
+      .getByTestId('plan-process-switch')
+      .getByRole('radio', { name: 'Outline' })
+      .click();
+    const taskRow = page.locator('[data-testid="task-TASK-003"]');
+    await expect(taskRow).toBeVisible();
+    await expect(taskRow).toContainText('TASK-003');
+    await expect(taskRow).toContainText('implement');
 
     // The plan's own page carries its tabs and the narrative, never the worker's activity: a task
     // is a level of its own (`plan-view-interaction.adoc#layout`).
@@ -79,7 +83,7 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     await expect(page.locator('[data-testid="activity-feed"]')).toHaveCount(0);
 
     // Jump to now is an icon button named by the catalogue; it opens the running task as the next
-    // level and brings its own row in the list column into view. The row is put out of the tree's
+    // level and brings its own row in the list column into view. The row is put out of the list's
     // view first, so the check sees the scroll the jump makes and not one the page already had.
     const jumpBtn = page.getByRole('button', { name: 'Jump to now' });
     await expect(jumpBtn).toHaveAttribute('data-testid', 'jump-btn');
@@ -101,7 +105,12 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
   }) => {
     await openPlan(page, 'Fix Relay Transport');
 
-    // Selecting a task opens its own address; the plan becomes the list column beside it.
+    // Selecting a task opens its own address; the plan becomes the list column beside it. The
+    // leaf tasks stand on the outline, one switch away from the rail.
+    await page
+      .getByTestId('plan-process-switch')
+      .getByRole('radio', { name: 'Outline' })
+      .click();
     await page.getByTestId('task-TASK-003').click();
     await expect(page).toHaveURL(/\/plans\/fix-relay\/tasks\/TASK-003$/);
     await expect(page).not.toHaveURL(/tab=/);
@@ -157,21 +166,26 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
 
     await page.goto('/plans/fix-relay');
     await expect(page.getByTestId('process-tree')).toBeVisible();
+    await page
+      .getByTestId('plan-process-switch')
+      .getByRole('radio', { name: 'Outline' })
+      .click();
 
     // The taken step runs; the step beside it and the sub-step below the planned sub-workflow are
     // muted, their state word kept.
-    await expect(page.getByTestId('node-execute.envelope')).toHaveClass(/node-item--running/);
-    const notTakenStep = page.getByTestId('node-execute.remediation');
-    await expect(notTakenStep).toHaveClass(/node-item--not_taken/);
+    const notTakenStep = page.getByTestId('select-node-execute.remediation');
+    await expect(notTakenStep).toHaveClass(/outline-tree__item--not_taken/);
     await expect(notTakenStep).toContainText('not taken');
-    await expect(page.getByTestId('node-execute.verify')).not.toHaveClass(/node-item--not_taken/);
-    await expect(page.getByTestId('node-execute.verify.integration-tests')).toHaveClass(
-      /node-item--not_taken/,
+    await expect(page.getByTestId('select-node-execute.verify')).not.toHaveClass(
+      /outline-tree__item--not_taken/,
+    );
+    await expect(page.getByTestId('select-node-execute.verify.integration-tests')).toHaveClass(
+      /outline-tree__item--not_taken/,
     );
 
-    // A leaf has no toggle; a node with something to open keeps it.
-    await expect(page.getByTestId('toggle-node-execute.remediation')).toHaveCount(0);
-    await expect(page.getByTestId('toggle-node-execute.envelope')).toHaveAttribute(
+    // A leaf has no expansion; a node with something to open carries its expanded state.
+    await expect(notTakenStep).not.toHaveAttribute('aria-expanded', /.*/);
+    await expect(page.getByTestId('select-node-execute.envelope')).toHaveAttribute(
       'aria-expanded',
       'true',
     );
@@ -278,9 +292,14 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
 
     await expect(page.locator('[data-testid="plan-view"]')).toBeVisible();
 
-    // The positive structure: the tree on the left, the narrative on the right.
+    // The positive structure: the rail (the outline here, with the leaf tasks) on the left, the
+    // narrative on the right.
     await expect(page.locator('[data-testid="process-tree"]')).toBeVisible();
     await expect(page.locator('[data-testid="node-panel"]')).toBeVisible();
+    await page
+      .getByTestId('plan-process-switch')
+      .getByRole('radio', { name: 'Outline' })
+      .click();
 
     // A done phase narrates its own state and duration instead of leaving the panel at "select".
     await page.locator('[data-testid="select-node-init"]').click();
@@ -302,16 +321,19 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     // The live feed may append an entry, so the stable head is what must not change.
     const column = page.locator('[data-testid="task-column"]');
     const headBefore = await column.locator('[data-testid="task-title"]').innerText();
-    const executeToggle = page.locator('[data-testid="toggle-node-execute"]');
-    await expect(executeToggle).toHaveAttribute('aria-expanded', 'true');
+    const executeRow = page
+      .getByTestId('plan-list-column')
+      .getByTestId('select-node-execute');
+    const executeToggle = executeRow.locator(':scope > .outline-tree__row > .outline-tree__chevron');
+    await expect(executeRow).toHaveAttribute('aria-expanded', 'true');
     await executeToggle.click();
-    await expect(executeToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(executeRow).toHaveAttribute('aria-expanded', 'false');
     await expect(column.locator('[data-testid="task-title"]')).toHaveText(headBefore);
     await expect(page.locator('[data-testid="node-narrative"]')).toHaveCount(0);
 
     // Re-open the tasks, then prove the explicit empty route shows an empty feed, not a stale one.
     await executeToggle.click();
-    await expect(executeToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(executeRow).toHaveAttribute('aria-expanded', 'true');
     await page.locator('[data-testid="task-TASK-002"]').click();
     await expect(page).toHaveURL(/tasks\/TASK-002$/);
     const quietFeed = page.locator('[data-testid="activity-feed"]');

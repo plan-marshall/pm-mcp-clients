@@ -18,6 +18,8 @@ import axisLandingPrUrl from './workflows/axis-landing-pr.svg?url';
 import axisMethodTestFirstUrl from './workflows/axis-method-test-first.svg?url';
 import axisMethodTestsAfterUrl from './workflows/axis-method-tests-after.svg?url';
 import flowAdjudicateUrl from './workflows/flow-adjudicate.svg?url';
+import flowEntryUrl from './workflows/flow-entry.svg?url';
+import flowExitUrl from './workflows/flow-exit.svg?url';
 import flowLandUrl from './workflows/flow-land.svg?url';
 import flowReplanUrl from './workflows/flow-replan.svg?url';
 import gitCommitUrl from './workflows/git-commit.svg?url';
@@ -61,6 +63,8 @@ export const WORKFLOW_ICON_IDS = Object.freeze([
   'flow.land',
   'flow.replan',
   'flow.adjudicate',
+  'flow-entry',
+  'flow-exit',
   'git.commit',
   'remediation.ci',
   'remediation.review',
@@ -108,6 +112,8 @@ const ICON_URLS: Readonly<Record<WorkflowIconId, string>> = Object.freeze({
   'flow.land': flowLandUrl,
   'flow.replan': flowReplanUrl,
   'flow.adjudicate': flowAdjudicateUrl,
+  'flow-entry': flowEntryUrl,
+  'flow-exit': flowExitUrl,
   'git.commit': gitCommitUrl,
   'remediation.ci': remediationCiUrl,
   'remediation.review': remediationReviewUrl,

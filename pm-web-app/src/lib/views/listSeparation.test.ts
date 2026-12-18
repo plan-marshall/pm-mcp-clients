@@ -40,8 +40,7 @@ describe('list separation on the views', () => {
     ['OverviewView.svelte', VIEWS, '.plan-cards', 'gap: 0'],
     ['OverviewView.svelte', VIEWS, '.project-row', RULE],
     ['OverviewView.svelte', VIEWS, '.alongside-row', RULE],
-    ['PlanView.svelte', VIEWS, '.tasks-list', 'gap: 0'],
-    ['PlanView.svelte', VIEWS, '.task-row', RULE],
+    ['FlowRail.svelte', COMPONENTS, '.flow-rail__node', RULE],
     ['NodeNarrative.svelte', COMPONENTS, '.node-narrative__tasks', 'gap: 0'],
     ['NodeNarrative.svelte', COMPONENTS, '.child-task', RULE],
     ['PlanSettingsModal.svelte', COMPONENTS, '.settings-modal__group', 'gap: 0'],
@@ -114,7 +113,6 @@ describe('list separation on the views', () => {
   });
 
   it.each([
-    ['PlanView.svelte', VIEWS, '.task-row'],
     ['NodeNarrative.svelte', COMPONENTS, '.child-task'],
     ['ProjectExplorerView.svelte', VIEWS, '.ended-row'],
   ])('the tinted row %s :: %s keeps inline padding beside the tint', (file, dir, selector) => {
@@ -145,6 +143,13 @@ describe('list separation on the views', () => {
     ]) {
       const source = fs.readFileSync(path.resolve(VIEWS, file), 'utf-8');
       expect(source, file).toContain('list-rows');
+      expect(source, file).toContain('list-row');
+    }
+  });
+
+  it('carries the shared list-row class on the rail nodes and the outline rows', () => {
+    for (const file of ['FlowRail.svelte', 'OutlineTree.svelte']) {
+      const source = fs.readFileSync(path.resolve(COMPONENTS, file), 'utf-8');
       expect(source, file).toContain('list-row');
     }
   });
