@@ -2069,13 +2069,13 @@ describe('ProcessDesigner route reconciliation', () => {
       unitId: 'project-b-one',
       level: 'project',
     } as never);
-    await waitFor(() => expect(resolvers.length).toBe(1));
+    await waitFor(() => expect(resolvers).toHaveLength(1));
     await rerender({
       projectId: 'project-b',
       unitId: 'project-b-two',
       level: 'machine',
     } as never);
-    await waitFor(() => expect(resolvers.length).toBe(2));
+    await waitFor(() => expect(resolvers).toHaveLength(2));
 
     resolvers[0](unitsForB);
     await tick();
@@ -2089,6 +2089,80 @@ describe('ProcessDesigner route reconciliation', () => {
     expect(window.location.pathname + window.location.search).toBe(
       '/designer?project=project-b&unit=project-b-two&level=machine',
     );
+  });
+
+  it('retires a pending project load when history returns to the applied project', async () => {
+    let resolveProjectB: ((units: WorkflowUnit[]) => void) | null = null;
+    const workflows = vi.mocked(apiClient.getWorkflows);
+    workflows.mockReset();
+    workflows.mockImplementation((project) =>
+      project === 'project-b'
+        ? new Promise<WorkflowUnit[]>((resolve) => {
+            resolveProjectB = resolve;
+          })
+        : Promise.resolve(units),
+    );
+    const { rerender } = render(ProcessDesigner, {
+      props: { projectId: 'project-a', unitId: 'phase-6-finalize', level: 'project' } as never,
+    });
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+
+    await rerender({ projectId: 'project-b', unitId: 'epic', level: 'compiled' } as never);
+    await waitFor(() => expect(resolveProjectB).not.toBeNull());
+    await rerender({
+      projectId: 'project-a',
+      unitId: 'phase-6-finalize',
+      level: 'project',
+    } as never);
+    resolveProjectB!(units);
+    await waitFor(() =>
+      expect((screen.getByTestId('project-select') as HTMLSelectElement).value).toBe('project-a'),
+    );
+
+    expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText);
+    expect(window.location.pathname + window.location.search).toBe(
+      '/designer?project=project-a&unit=phase-6-finalize&level=project',
+    );
+  });
+
+  it('retires an initial load when the view closes before it returns', async () => {
+    let resolveWorkflows: ((units: WorkflowUnit[]) => void) | null = null;
+    const workflows = vi.mocked(apiClient.getWorkflows);
+    workflows.mockReset();
+    workflows.mockImplementation(
+      () =>
+        new Promise<WorkflowUnit[]>((resolve) => {
+          resolveWorkflows = resolve;
+        }),
+    );
+    window.history.replaceState(null, '', '/designer?project=project-a');
+    const { unmount } = render(ProcessDesigner, { props: { projectId: 'project-a' } });
+    await waitFor(() => expect(resolveWorkflows).not.toBeNull());
+
+    unmount();
+    window.history.replaceState(null, '', '/overview');
+    resolveWorkflows!(units);
+    await tick();
+    await Promise.resolve();
+    await tick();
+
+    expect(window.location.pathname + window.location.search).toBe('/overview');
+  });
+
+  it('clears the previous editor when the new scope has no units', async () => {
+    vi.spyOn(apiClient, 'getWorkflows').mockImplementation(async (project) =>
+      project === 'project-b' ? [] : units,
+    );
+    const { rerender } = render(ProcessDesigner, {
+      props: { projectId: 'project-a', unitId: 'phase-6-finalize', level: 'project' } as never,
+    });
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+
+    await rerender({ projectId: 'project-b', unitId: 'epic', level: 'compiled' } as never);
+
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(''));
+    expect(window.location.pathname + window.location.search).toBe('/designer?project=project-b');
+    expect(screen.getByTestId('unit-new-recipe')).toBeInTheDocument();
   });
 
   it('restores the loaded unit and level when Stay cancels navigation', async () => {

@@ -611,6 +611,10 @@
     const projectChanged = nextProject !== appliedRouteProjectId;
     const unitChanged = nextUnit !== appliedRouteUnitId || nextLevel !== appliedRouteLevel;
     if (!projectChanged && !unitChanged) {
+      untrack(() => {
+        // Returning to the applied project retires a read for another scope still in flight.
+        if ((projectId ?? null) !== appliedRouteProjectId) loadGeneration += 1;
+      });
       // History returning to the applied selection retires a route-owned prompt; a local action's
       // prompt stays.
       if (pendingRouteKey !== null) {
@@ -662,6 +666,10 @@
   onDestroy(() => {
     mediaQuery?.removeEventListener('change', onMediaChange);
     window.removeEventListener('beforeunload', onBeforeUnload);
+    // A read that returns after the view closed owns no address and opens no unit.
+    loadGeneration += 1;
+    projectAdoptionToken += 1;
+    validationToken += 1;
   });
 
   function onMediaChange(event: MediaQueryListEvent): void {
@@ -769,10 +777,18 @@
     }
   }
 
-  /** Fetches the units, the catalogue, and the project list for the open scope. */
-  async function fetchAll(): Promise<boolean> {
-    const generation = ++loadGeneration;
-    const requestedProject = projectId;
+  /**
+   * Reads the units, catalogue and projects of one scope and commits them only while that read
+   * still owns the latest load generation and the requested project.
+   *
+   * @param requestedProject the scope the read is for
+   * @param generation the load generation the read belongs to
+   * @returns whether the data committed
+   */
+  async function fetchAllData(
+    requestedProject: string | null,
+    generation: number,
+  ): Promise<boolean> {
     const [unitList, catalogueData, projectData] = await Promise.all([
       apiClient.getWorkflows(requestedProject),
       apiClient.getWorkflowCatalogue(requestedProject),
@@ -789,11 +805,17 @@
     return true;
   }
 
+  /** Refreshes the open scope's data without touching the editor's draft or selection. */
+  async function fetchAll(): Promise<boolean> {
+    const generation = ++loadGeneration;
+    return fetchAllData(projectId, generation);
+  }
+
   /**
    * Loads the open scope.
    *
-   * @returns whether the units loaded; on failure the screen keeps the notice and the caller
-   * restores the scope whose units are still displayed
+   * @returns whether the latest load produced the displayed units; on failure the screen keeps
+   *   the notice and the caller restores the scope whose units are still displayed
    */
   async function loadAll(): Promise<boolean> {
     notice = '';
@@ -801,12 +823,14 @@
     // A restored draft names the project it was written for; fetch that project's units so the
     // panel and the blocks match the text the operator sees.
     if (draft?.projectId) projectId = draft.projectId;
-    loadedProjectId = projectId;
+    const generation = ++loadGeneration;
+    const requestedProject = projectId;
     projectSelectValue = projectId ?? '';
     try {
-      const current = await fetchAll();
+      const current = await fetchAllData(requestedProject, generation);
       if (!current) return false;
-      appliedRouteProjectId = projectId ?? null;
+      loadedProjectId = requestedProject;
+      appliedRouteProjectId = requestedProject;
 
       if (draft) {
         invalidateValidation();
@@ -828,7 +852,7 @@
         appliedRouteUnitId = unitName || null;
         appliedRouteLevel =
           copiedDraft || !openedLevel ? null : designerLevelOfWireLevel(openedLevel);
-        replaceDesignerRoute(projectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
+        replaceDesignerRoute(requestedProject, appliedRouteUnitId, appliedRouteLevel, 'replace');
         notice = $t('designer.draft.restored', { time: formatDraftTime(draft.savedAt) });
         return true;
       }
@@ -839,12 +863,40 @@
         openUnit(requested, routeLevel ? wireLevelOfDesignerLevel(routeLevel) : null);
       } else if (units.length > 0) {
         openUnit(units[0]);
+      } else {
+        clearForEmptyScope();
       }
       return true;
     } catch {
+      if (generation !== loadGeneration || requestedProject !== projectId) return false;
       notice = $t('designer.draft.restored_loading_failed');
       return false;
     }
+  }
+
+  /** Clears the previous editor when the loaded scope has no workflow units. */
+  function clearForEmptyScope(): void {
+    retireComparison();
+    invalidateValidation();
+    editorSession += 1;
+    unitName = '';
+    unitKind = 'subworkflow';
+    text = '';
+    digest = null;
+    result = null;
+    structure = null;
+    outdated = false;
+    placeMessage = '';
+    placeStage = 'idle';
+    touched = false;
+    dirty = false;
+    signatureDropped = false;
+    copiedDraft = false;
+    openedLevel = null;
+    appliedRouteUnitId = null;
+    appliedRouteLevel = null;
+    clearDraft();
+    replaceDesignerRoute(loadedProjectId, null, null, 'replace');
   }
 
   /** @param iso the saved time @returns the moment to the minute, in the interface language */
@@ -1202,7 +1254,10 @@
       return;
     }
     invalidateValidation();
+    retireComparison();
     editorSession += 1;
+    placeMessage = '';
+    placeStage = 'idle';
     unitName = name;
     unitKind = parseUnit(content).fields.type || 'subworkflow';
     text = content;
@@ -1806,7 +1861,13 @@
       });
       // A placement belongs to the editor session and text that were submitted: a navigation or an
       // edit while it ran keeps the successor's text, draft and dirty state untouched.
-      if (session !== editorSession) return;
+      if (session !== editorSession) {
+        placeStage = 'idle';
+        landingSteps = [];
+        landingError = '';
+        conflictDiff = null;
+        return;
+      }
       landingSteps = placed.steps ?? [];
       // The result names the unit's display name, author, and modification date from what was
       // placed: the placed text's frontmatter, where the runtime's answer names no author.
@@ -1824,14 +1885,23 @@
         clearDraft();
         digest = placed.digest ?? submittedDigest ?? digest;
       }
-      try {
-        // Refresh the installed units without replacing the placed text the editor holds.
-        await fetchAll();
-      } catch {
-        // The placement already landed; a failed refresh leaves the placed text on screen.
+      if (projectId === loadedProjectId) {
+        try {
+          // Refresh the installed units of the scope still on screen, without superseding a
+          // scope adoption that may now be pending.
+          await fetchAll();
+        } catch {
+          // The placement already landed; a failed refresh leaves the placed text on screen.
+        }
       }
     } catch (err: unknown) {
-      if (session !== editorSession) return;
+      if (session !== editorSession) {
+        placeStage = 'idle';
+        landingSteps = [];
+        landingError = '';
+        conflictDiff = null;
+        return;
+      }
       // The refusal `conflict` opens the card; every other failure reads its sentence.
       if (errorCodeOf(err) === 'conflict') {
         await showConflict(session);
@@ -1854,13 +1924,22 @@
   async function showConflict(session: number): Promise<void> {
     try {
       const targetUnits = await placementUnits();
-      if (session !== editorSession) return;
+      if (session !== editorSession) {
+        placeStage = 'idle';
+        return;
+      }
       conflictDiff = diffLines(baselineOf(targetUnits).text, text);
     } catch {
-      if (session !== editorSession) return;
+      if (session !== editorSession) {
+        placeStage = 'idle';
+        return;
+      }
       conflictDiff = diffLines('', text);
     }
-    if (session !== editorSession) return;
+    if (session !== editorSession) {
+      placeStage = 'idle';
+      return;
+    }
     placeStage = 'conflict';
   }
 
