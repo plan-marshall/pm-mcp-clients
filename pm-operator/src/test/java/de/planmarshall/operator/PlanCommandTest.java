@@ -1588,7 +1588,7 @@ class PlanCommandTest {
                                 () -> assertTrue(output.contains("Lauf 2"), output),
                                 () -> assertTrue(output.contains("Aufgaben: 1 von 2 fertig"), output),
                                 () -> assertTrue(output.contains("wartet: drain"), output),
-                                () -> assertTrue(output.contains("abseits: repeating"), output),
+                                () -> assertTrue(output.contains("vom Weg ab: wiederholend"), output),
                                 () -> assertTrue(output.contains("wartet auf einen Slot"), output),
                                 () -> assertTrue(output.contains("Pull Request #214"), output),
                                 () -> assertFalse(output.contains("tasks:"), output),

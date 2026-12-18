@@ -75,8 +75,8 @@ class ConsoleNoticeBufferTest {
         buffer.activate();
         buffer.hold(ConsoleNoticeBuffer.Category.DECISION);
         buffer.hold(ConsoleNoticeBuffer.Category.REPORT);
-        assertEquals("W\u00e4hrend die \u00dcbersicht offen war: 1 Entscheidung kam, 1 neuer Bericht.",
-                            buffer.drain("de").summary());
+        assertEquals("Solange die \u00dcbersicht offen war, ist 1 Entscheidung angekommen,"
+                            + " ist 1 neuer Bericht angekommen.", buffer.drain("de").summary());
     }
 
     @Test
@@ -167,7 +167,7 @@ class ConsoleNoticeBufferTest {
                                                                     ConsoleNoticeBuffer.overviewPlace("en"))),
                             () -> assertEquals("While " + place + " was open: nothing arrived.",
                                                 ConsoleNoticeBuffer.leavingLine("en", place)),
-                            () -> assertEquals("W\u00e4hrend die \u00dcbersicht offen war: nichts kam.",
+                            () -> assertEquals("Solange die \u00dcbersicht offen war, ist nichts angekommen.",
                                                 ConsoleNoticeBuffer.leavingLine("de",
                                                                     ConsoleNoticeBuffer.overviewPlace("de")))
         );
