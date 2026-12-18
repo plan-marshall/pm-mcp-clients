@@ -263,7 +263,7 @@ _Epic settings…_ (`Epic-Einstellungen…`, a noun with `…` because it opens 
 * *`epic-settings.open`* opens the dialogue with the epic's current values, each with its origin where served (none today); _Close_ leaves the dialogue.
 * *`epic-settings.value`* offers _Automatic_ as a switch and _Common files allowed_ as a number field. A field is editable only when the epic's act table for the current state lists its act (`auto` and `common_files` in `running` and `waiting for you`; `auto` only in `held`; neither in `landing`). Where the state does not offer the act, the field is shown read-only with its value and the reason, and the dialogue never sends an act the table does not list. The scope has no request of its own today and is shown read-only, naming the two ways it changes: raised by one through _Next plan_ (`raise_scope`), or in the project's settings (<<epic-actions>>).
 * *`epic-settings.apply`* sends each changed editable value through the same one-act request the action bar sends today: _Automatic_ through `auto` with the value it sets (`{enabled}`, never a flip; <<epic-auto>>), and _Common files allowed_ through `common_files`. The action bar keeps its own controls. Refusals and "changed meanwhile" follow the acts the values use (<<conflict>>).
-* *In the terminal*, the same values are set through the epic's existing commands (`epic auto`, `epic common-files`).
+* *In the terminal*, the same values are set through the epic's existing commands (`epic auto`, `epic auto --common-files`).
 
 [#archive-check]
 === Archiving: Is It Through?

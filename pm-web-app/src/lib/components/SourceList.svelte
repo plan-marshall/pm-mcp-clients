@@ -255,7 +255,7 @@
 
   <div class="source-list__footer">
     <Button
-      variant="ghost"
+      variant="secondary"
       data-testid="source-chat"
       disabled={!chatAvailable || busy}
       disabledReason={chatAvailable ? undefined : $t(chatDisabledReason || 'start.chat.waits')}

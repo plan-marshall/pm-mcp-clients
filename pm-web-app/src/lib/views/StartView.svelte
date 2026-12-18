@@ -295,17 +295,69 @@
     return 1;
   }
 
-  /**
-   * @returns the catalogue key of the step's name, for the step bar's own line
-   */
-  function stepKeyOf(current: StartStep): string {
-    if (current === 'ready' || current === 'parameters' || current === 'recipe') {
-      return 'start.step.ready';
-    }
-    if (current === 'started') return 'start.step.started';
-    if (current === 'decomposition') return 'start.step.decomposition';
-    return 'start.step.sources';
+  /** One step of the start's trail, named and marked. */
+  interface TrailStep {
+    /** The catalogue key of the step's name. */
+    key: string;
+    /** The step's number, `1` to `4`. */
+    number: number;
+    /** The mark: the step's number until it is done, then a check. */
+    mark: string;
+    /** Whether the step is behind the current one. */
+    done: boolean;
+    /** Whether the step is the one the wizard stands on. */
+    active: boolean;
+    /** Whether it is the current step, carrying the `start-step` test hook. */
+    current: boolean;
   }
+
+  /**
+   * @param current the step the wizard stands on
+   * @param withDecomposition whether the epic's decomposition is a step of the run
+   * @returns every step of the trail, named in order
+   */
+  function trailStepsOf(current: StartStep, withDecomposition: boolean): TrailStep[] {
+    const number = stepNumber(current);
+    const trail: TrailStep[] = [
+      {
+        key: 'start.step.sources',
+        number: 1,
+        mark: number > 1 ? '✓' : '①',
+        done: number > 1,
+        active: number === 1,
+        current: number === 1,
+      },
+      {
+        key: 'start.step.ready',
+        number: 2,
+        mark: number > 2 ? '✓' : '②',
+        done: number > 2,
+        active: number === 2,
+        current: number === 2,
+      },
+      {
+        key: 'start.step.started',
+        number: 3,
+        mark: '✓',
+        done: number > 3,
+        active: number === 3,
+        current: number === 3,
+      },
+    ];
+    if (withDecomposition) {
+      trail.push({
+        key: 'start.step.decomposition',
+        number: 4,
+        mark: '③',
+        done: number > 4,
+        active: number === 4,
+        current: number === 4,
+      });
+    }
+    return trail;
+  }
+
+  $: trailSteps = trailStepsOf(step, epic);
 
   /** Whether the step offers the contract's own Back; `recipe-create` offers only `create`. */
   $: backShown =
@@ -1063,29 +1115,28 @@
         )}
       </h1>
       {#if step !== 'no-project' && step !== 'checking' && step !== 'error' && step !== 'refused'}
-        <span class="start-view__step" data-testid="start-step">{$t(stepKeyOf(step))}</span>
-        <span class="start-view__marks" aria-hidden="true">
-          <span class="start-view__mark" class:start-view__mark--done={stepNumber(step) > 1}>
-            {#if stepNumber(step) > 1}✓{:else}①{/if}
-          </span>
-          <span>─</span>
-          <span class="start-view__mark" class:start-view__mark--active={stepNumber(step) === 2}>
-            {#if stepNumber(step) > 2}✓{:else}②{/if}
-          </span>
-          <span>─</span>
-          <span
-            class="start-view__mark"
-            class:start-view__mark--active={stepNumber(step) === 3}
-            class:start-view__mark--done={stepNumber(step) === 4}
-          >
-            ✓
-          </span>
-          {#if epic}
-            <span>─</span>
-            <span class="start-view__mark" class:start-view__mark--active={stepNumber(step) === 4}>
-              ③
+        <span class="start-view__marks">
+          {#each trailSteps as trailStep (trailStep.number)}
+            {#if trailStep.number > 1}<span aria-hidden="true">─</span>{/if}
+            <span
+              class="start-view__trail-step"
+              class:start-view__trail-step--active={trailStep.active}
+              class:start-view__trail-step--done={trailStep.done}
+              aria-current={trailStep.current ? 'step' : undefined}
+            >
+              <span
+                class="start-view__mark"
+                class:start-view__mark--active={trailStep.active}
+                class:start-view__mark--done={trailStep.done}
+                aria-hidden="true">{trailStep.mark}</span
+              >
+              <span
+                class="start-view__step"
+                data-testid={trailStep.current ? 'start-step' : undefined}
+                >{$t(trailStep.key)}</span
+              >
             </span>
-          {/if}
+          {/each}
         </span>
       {/if}
     </div>
@@ -1733,9 +1784,25 @@
 
   .start-view__marks {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     color: var(--color-text-muted);
+  }
+
+  .start-view__trail-step {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .start-view__trail-step--active {
+    color: var(--color-brand);
+    font-weight: 600;
+  }
+
+  .start-view__trail-step--done {
+    color: var(--color-success);
   }
 
   .start-view__mark--active {
@@ -1762,10 +1829,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    padding: var(--space-3);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background-color: var(--color-bg-surface);
+    padding-block: var(--space-3);
+    border-block-start: 1px solid var(--color-border);
   }
 
   .start-view__actions {

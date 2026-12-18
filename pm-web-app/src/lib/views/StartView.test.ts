@@ -320,6 +320,72 @@ describe('StartView', () => {
     });
   });
 
+  describe('the names and the acts of the start (VA-32)', () => {
+    it('names every step of a plan trail', async () => {
+      arrangeOpen();
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+
+      const trail = screen.getByTestId('start-step-trail');
+      const names = Array.from(trail.querySelectorAll('.start-view__step')).map((element) =>
+        element.textContent?.trim(),
+      );
+      expect(names).toEqual(['Sources', 'Ready', 'Started']);
+      const current = trail.querySelectorAll('[aria-current="step"]');
+      expect(current).toHaveLength(1);
+      expect(current[0]).toHaveTextContent('Sources');
+    });
+
+    it('names the decomposition step of an epic trail', async () => {
+      arrangeOpen(representation({ entry: entry({ kind: 'epic', state: 'start-epic.sources' }) }));
+      render(StartView, { projectId: PROJECT, kind: 'epic' });
+      await screen.findByTestId('source-list');
+
+      const trail = screen.getByTestId('start-step-trail');
+      const names = Array.from(trail.querySelectorAll('.start-view__step')).map((element) =>
+        element.textContent?.trim(),
+      );
+      expect(names).toEqual(['Sources', 'Ready', 'Started', 'Decomposition']);
+    });
+
+    it('keeps the entry overflow inside the card’s act row with the step’s primary act', async () => {
+      arrangeOpen();
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+
+      const card = screen.getByTestId('wizard-page-card');
+      const acts = card.querySelector('.wizard-page__acts');
+      expect(acts).not.toBeNull();
+      const overflow = within(card).getByRole('button', { name: 'More' });
+      const primary = within(card).getByTestId('source-continue');
+      expect(acts?.contains(overflow)).toBe(true);
+      expect(acts?.contains(primary)).toBe(true);
+    });
+
+    it('draws Chat as a boxed button', async () => {
+      arrangeOpen();
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+
+      const chat = screen.getByTestId('source-chat');
+      expect(chat).toHaveClass('btn');
+      expect(chat).toHaveClass('btn--secondary');
+      expect(chat).not.toHaveClass('btn--ghost');
+    });
+  });
+
+  describe('the card’s divider (D4)', () => {
+    it('draws the nested panel as a divider instead of a card inside the card', () => {
+      const sheet = stylesheetOf(path.resolve(__dirname, 'StartView.svelte'));
+      const panel = ruleOf(sheet, '.start-view__panel');
+
+      expect(panel).toContain('border-block-start: 1px solid var(--color-border)');
+      expect(panel).not.toContain('background-color');
+      expect(panel).not.toContain('border-radius');
+      expect(panel).not.toContain('border: 1px');
+    });
+  });
+
   describe("the project's own repository (D3)", () => {
     it('adds an issue of the own repository without a grant while the read is pending', async () => {
       arrangeOpen();

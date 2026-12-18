@@ -3,11 +3,46 @@ import { render, screen, within } from '@testing-library/svelte';
 import InboxView from './InboxView.svelte';
 import {
   attentionStore,
+  ATTENTION_KINDS,
   resetAttention,
   type AttentionItem,
   type AttentionState,
 } from '../stores/attention';
 import { apiClient, type ProjectSummary } from '../api/client';
+import { currentLocale, messagesStore } from '../i18n';
+import { loadMessages } from '../../test/catalogue-fixture';
+
+/**
+ * The act word of each kind of the list, as the table of the plan's Deliverable 2 names it in
+ * English and in German: the right slot names what the row asks for, never the object again.
+ * The supported kinds come from `ATTENTION_KINDS`, so a new kind cannot miss its words here.
+ */
+type SupportedKind = (typeof ATTENTION_KINDS)[number];
+const ACT_WORD: Record<SupportedKind, readonly [string, string]> = {
+  decision: ['Decide', 'Entscheiden'],
+  waiver: ['Review', 'Prüfen'],
+  waits_for_you: ['Answer', 'Antworten'],
+  stalled: ['Check', 'Nachsehen'],
+  condition: ['Check', 'Nachsehen'],
+  integrity_hold: ['Unblock', 'Freigeben'],
+  held: ['Unblock', 'Freigeben'],
+  landing_failed: ['Check', 'Nachsehen'],
+  findings: ['Triage', 'Sichten'],
+  setup: ['Set up', 'Einrichten'],
+  credential: ['Renew', 'Erneuern'],
+  cleanup_due: ['Clean up', 'Aufräumen'],
+  other: ['Open', 'Öffnen'],
+};
+const UNKNOWN_ACT_WORDS: ReadonlyArray<readonly [string, string, string]> = [
+  ['overdue', 'Check', 'Nachsehen'],
+  ['something_new', 'Open', 'Öffnen'],
+];
+const ACT_WORDS: ReadonlyArray<readonly [string, string, string]> = [
+  ...ATTENTION_KINDS.map(
+    (kind) => [kind, ACT_WORD[kind][0], ACT_WORD[kind][1]] as const,
+  ),
+  ...UNKNOWN_ACT_WORDS,
+];
 
 /**
  * The start page's list (needs-and-find.adoc, The List in the Frame): the rows in the served order,
@@ -170,7 +205,43 @@ describe('InboxView component', () => {
 
     const row = screen.getByTestId('inbox-row');
     expect(row.querySelector('a')).toHaveAttribute('href', '/system/cleanup');
-    expect(within(row).getByRole('button', { name: 'Cleanup' })).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Clean up' })).toBeInTheDocument();
+  });
+
+  it('names the act each kind asks for in the right slot and keeps a decision row’s title', () => {
+    for (const locale of ['en', 'de'] as const) {
+      currentLocale.set(locale);
+      messagesStore.set(loadMessages(locale));
+      seedList(
+        ACT_WORDS.map(([kind]) =>
+          itemOf({
+            kind: kind as AttentionItem['kind'],
+            link:
+              kind === 'decision' ? '/api/v1/decisions/Q-009' : `/api/v1/plans/plan-${kind}`,
+            project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients' },
+            plan: { id: `plan-${kind}`, title: 'Drop the legacy endpoints' },
+            blocks: 'plan',
+          }),
+        ),
+      );
+
+      const { unmount } = render(InboxView);
+      const rows = screen.getAllByTestId('inbox-row');
+      ACT_WORDS.forEach(([kind, en, de], index) => {
+        const row = rows[index];
+        const act = within(row).getByRole('button');
+        expect(act.textContent?.trim(), `${locale}: ${kind}`).toBe(locale === 'en' ? en : de);
+        // The right slot names the act, never the row's own title again.
+        expect(act.textContent?.trim(), `${locale}: ${kind}`).not.toBe('Drop the legacy endpoints');
+        // A decision row carries its title beside the act word.
+        expect(row.querySelector('.row-link__title')?.textContent?.trim()).toBe(
+          'Drop the legacy endpoints',
+        );
+      });
+      unmount();
+    }
+    currentLocale.set('en');
+    messagesStore.set(loadMessages('en'));
   });
 
   it('names the empty list and the running work per project', async () => {

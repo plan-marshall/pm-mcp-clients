@@ -2469,8 +2469,16 @@
     border-radius: var(--radius-sm);
   }
 
+  /* The triage facts wrap below the title instead of being cut by the row's detail slot. */
+  .decisions-row :global(.row-link__detail) {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
   .decisions-row__detail {
     overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   .decision-head {

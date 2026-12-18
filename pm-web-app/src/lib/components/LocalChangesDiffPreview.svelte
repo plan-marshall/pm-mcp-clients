@@ -76,9 +76,9 @@
       })}
     </p>
 
-    <ul class="local-changes__files" data-testid="local-files">
+    <ul class="local-changes__files list-rows" data-testid="local-files">
       {#each preview.changed_files as file (file.path)}
-        <li class="local-changes__file" data-testid="local-file">
+        <li class="local-changes__file list-row" data-testid="local-file">
           <span class="local-changes__path">{file.path}</span>
           <span class="local-changes__add" data-testid="local-additions">
             {$t('git_sources.local.line_additions', { additions: file.additions })}
@@ -141,13 +141,15 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
   }
 
   .local-changes__file {
     display: flex;
     justify-content: space-between;
     gap: var(--space-2);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     font-family: monospace;
     font-size: var(--text-sm);
   }

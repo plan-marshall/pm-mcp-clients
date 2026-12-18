@@ -120,7 +120,7 @@ The job is the state `cleanup.job`: a summary, the details, and three commands.
   ─────────────────────────────────────────────────────────────────────────────
   Kept for good  4 · Durations  30 days, reminder 3 days · Removed by itself  today 03:00
   Unchecked items are kept for good.
-           [Delete 11 plans, 2 epics, 29 logs…]  [Ask me again in 3 days]  [Ignore]
+           [Delete 11 plans, 2 epics, 29 logs]  [Ask me again in 3 days]  [Ignore]
 ----
 
 [#summary]

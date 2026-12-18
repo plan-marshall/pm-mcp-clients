@@ -176,10 +176,10 @@
     </p>
 
     <h3 class="intent-panel__title">{$t('intent.criteria.title')}</h3>
-    <ul class="intent-criteria">
+    <ul class="intent-criteria list-rows">
       {#each record.criteria as criterion (criterion.id)}
         <li
-          class="intent-criterion"
+          class="intent-criterion list-row"
           id={`${idPrefix}criterion-${criterion.id}`}
           data-testid={`criterion-${criterion.id}`}
         >
@@ -256,10 +256,10 @@
         {$t('intent.non_goals.none')}
       </p>
     {:else}
-      <ul class="intent-non-goals">
+      <ul class="intent-non-goals list-rows">
         {#each record.non_goals as nonGoal (nonGoal.id)}
           <li
-            class="intent-non-goal"
+            class="intent-non-goal list-row"
             data-testid={`non-goal-${nonGoal.id}`}
             data-non-goal-id={nonGoal.id}
           >
@@ -279,9 +279,9 @@
         data-decider={decider}
       >
         <h4 class="intent-choice-group__title">{$t(`intent.decider.${decider}`)}</h4>
-        <ul class="intent-choices">
+        <ul class="intent-choices list-rows">
           {#each choicesOf(decider) as choice (choice.id)}
-            <li class="intent-choice" data-testid={`choice-${choice.id}`}>
+            <li class="intent-choice list-row" data-testid={`choice-${choice.id}`}>
               <span class="intent-choice__text">{safe(choice.text)}</span>
 
               {#if choice.options_weighed.length > 0}
@@ -322,16 +322,16 @@
     {/each}
 
     <h3 class="intent-panel__title">{$t('intent.open_questions.title')}</h3>
-    <ul class="intent-open-questions">
+    <ul class="intent-open-questions list-rows">
       {#each record.open_questions as question, index (index)}
-        <li class="intent-open-question">{safe(question)}</li>
+        <li class="intent-open-question list-row">{safe(question)}</li>
       {/each}
     </ul>
 
     <h3 class="intent-panel__title">{$t('intent.deferred.title')}</h3>
-    <ul class="intent-deferred">
+    <ul class="intent-deferred list-rows">
       {#each record.deferred as item (item.id)}
-        <li class="intent-deferred__item" data-testid={`deferred-${item.id}`}>
+        <li class="intent-deferred__item list-row" data-testid={`deferred-${item.id}`}>
           <span class="intent-deferred__id">{item.id}</span>
           <span class="intent-deferred__text">{safe(item.text)}</span>
           <span class="intent-deferred__reason">
@@ -399,10 +399,19 @@
   .intent-deferred {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: 0;
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .intent-criterion,
+  .intent-non-goal,
+  .intent-choice,
+  .intent-open-question,
+  .intent-deferred__item {
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .intent-criterion {
@@ -410,8 +419,6 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--space-2);
-    padding-block-end: var(--space-2);
-    border-block-end: 1px solid var(--color-border);
   }
 
   .intent-criterion__id,

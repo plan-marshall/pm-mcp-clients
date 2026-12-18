@@ -279,15 +279,17 @@
               {/if}
 
               {#if entry.origin === 'plan' && chosen[entry.aspect] !== ''}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy}
-                  onclick={() => inherit(entry.aspect)}
-                  data-testid={`settings-inherit-${entry.aspect}`}
-                >
-                  {$t('control.settings.drop_own')}
-                </Button>
+                <span class="settings-modal__inherit">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onclick={() => inherit(entry.aspect)}
+                    data-testid={`settings-inherit-${entry.aspect}`}
+                  >
+                    {$t('control.settings.drop_own')}
+                  </Button>
+                </span>
               {/if}
             </div>
           {/each}
@@ -349,11 +351,29 @@
 
   .settings-modal__row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) max-content max-content max-content;
+    grid-template-columns: minmax(0, 1fr) 9rem 6rem 11rem;
     gap: var(--space-2);
     align-items: end;
     padding-block: var(--space-2);
     border-block-end: 1px solid var(--color-border);
+  }
+
+  .settings-modal__field {
+    grid-column: 1;
+    min-inline-size: 0;
+  }
+
+  .settings-modal__origin {
+    grid-column: 2;
+  }
+
+  .settings-modal__changed {
+    grid-column: 3;
+  }
+
+  .settings-modal__inherit {
+    grid-column: 4;
+    justify-self: end;
   }
 
   .settings-modal__footer {
@@ -415,9 +435,22 @@
     gap: var(--space-2);
   }
 
-  @media (max-width: 480px) {
+  @media (max-width: 767px) {
     .settings-modal__row {
       grid-template-columns: 1fr;
+    }
+
+    .settings-modal__field,
+    .settings-modal__origin,
+    .settings-modal__changed,
+    .settings-modal__inherit {
+      grid-column: 1;
+    }
+
+    .settings-modal__origin,
+    .settings-modal__changed,
+    .settings-modal__inherit {
+      justify-self: start;
     }
   }
 </style>

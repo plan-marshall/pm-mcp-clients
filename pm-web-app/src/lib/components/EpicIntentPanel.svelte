@@ -181,9 +181,9 @@
       {:else}
         <h3 class="epic-intent__title">{$t('intent.epic.done_when')}</h3>
       {/if}
-      <ul class="epic-checks">
+      <ul class="epic-checks list-rows">
         {#each record.done_when as check, index (index)}
-          <li class="epic-check" data-testid={`epic-check-${index}`}>
+          <li class="epic-check list-row" data-testid={`epic-check-${index}`}>
             <span class="epic-check__text" data-testid={`epic-check-text-${index}`}>
               {safe(check.text)}
             </span>
@@ -207,9 +207,9 @@
       <h3 class="epic-intent__title" data-testid="epic-non-goals">
         {$t('intent.non_goals.title')}
       </h3>
-      <ul class="epic-list">
+      <ul class="epic-list list-rows">
         {#each record.non_goals as nonGoal, index (index)}
-          <li class="epic-list__item" data-testid={`epic-non-goal-${index}`}>
+          <li class="epic-list__item list-row" data-testid={`epic-non-goal-${index}`}>
             {safe(nonGoal)}
           </li>
         {/each}
@@ -220,9 +220,9 @@
       <h3 class="epic-intent__title" data-testid="epic-not-specified">
         {$t('intent.epic.not_specified')}
       </h3>
-      <ul class="epic-list">
+      <ul class="epic-list list-rows">
         {#each record.not_yet_specified as question, index (index)}
-          <li class="epic-list__item" data-testid={`epic-question-${index}`}>
+          <li class="epic-list__item list-row" data-testid={`epic-question-${index}`}>
             {safe(question)}
           </li>
         {/each}
@@ -231,16 +231,16 @@
 
     {#if record.plans.length > 0}
       <h3 class="epic-intent__title">{$t('intent.epic.plans')}</h3>
-      <ul class="epic-plans">
+      <ul class="epic-plans list-rows">
         {#each record.plans as plan (plan.plan_id)}
-          <li class="epic-plan" data-testid={`epic-plan-${plan.plan_id}`}>
+          <li class="epic-plan list-row" data-testid={`epic-plan-${plan.plan_id}`}>
             <span class="epic-plan__title" data-testid={`epic-plan-title-${plan.plan_id}`}>
               {safe(plan.title)}
             </span>
-            <ul class="epic-plan__criteria">
+            <ul class="epic-plan__criteria list-rows">
               {#each plan.done_when as criterion, index (index)}
                 <li
-                  class="epic-plan__criterion"
+                  class="epic-plan__criterion list-row"
                   data-testid={`epic-plan-${plan.plan_id}-done-when-${index}`}
                 >
                   {safe(criterion)}
@@ -295,10 +295,18 @@
   .epic-plan__criteria {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: 0;
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .epic-check,
+  .epic-list__item,
+  .epic-plan,
+  .epic-plan__criterion {
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .epic-check {
@@ -306,8 +314,6 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--space-2);
-    padding-block-end: var(--space-2);
-    border-block-end: 1px solid var(--color-border);
   }
 
   .epic-check__text {
