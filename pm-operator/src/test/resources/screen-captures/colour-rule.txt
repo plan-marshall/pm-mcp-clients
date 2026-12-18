@@ -1,0 +1,21 @@
+# Screen captures for PLAN-26: the colour rule across the app's screens (colour on a glyph only,
+# no faint text, the selection plain reverse video). The AttributeColourCheckIT generates these
+# captures inside its own test run and checks every attribute line.
+#
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys
+
+onboarding-state-80x24-en | onboarding | harness.consent |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
+onboarding-state-120x40-en | onboarding | harness.consent |  | q\nexit\n | 120x40 | en_US.UTF-8 | - | h\n
+onboarding-value-80x24-en | onboarding | language.choose |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n\n
+settings-overview-80x24-en | onboarding | - | config | q\n | 80x24 | en_US.UTF-8 | -
+settings-overview-120x40-en | onboarding | - | config | q\n | 120x40 | en_US.UTF-8 | -
+
+overview-80x24-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | -
+overview-120x30-en | running-work | - | plans | q | 120x30 | en_US.UTF-8 | -
+plan-view-80x24-en | running-work | - | plan fix-relay | q | 80x24 | en_US.UTF-8 | -
+plan-view-120x30-en | running-work | - | plan fix-relay | q | 120x30 | en_US.UTF-8 | -
+help-overlay-80x24-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | - | ?
+console-80x24-en | fully-onboarded | - |  | exit\n | 80x24 | en_US.UTF-8 | -
+decision-80x24-en | running-work | decisions.open | answer Q-007 | l\n | 80x24 | en_US.UTF-8 | -
+system-80x24-en | reports-and-system | system.running | system | - | 80x24 | en_US.UTF-8 | -
+cleanup-80x24-en | reports-and-system | cleanup.preview |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | cleanup\n
