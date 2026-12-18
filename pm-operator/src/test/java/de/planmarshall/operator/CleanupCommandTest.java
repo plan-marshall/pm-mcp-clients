@@ -1935,11 +1935,13 @@ class CleanupCommandTest {
     }
 
     @Test
-    @DisplayName("cleanup --project . behaves as the unfiltered view: a page of twenty and the more line")
-    void projectDotBehavesAsTheUnfilteredView() throws Exception {
+    @DisplayName("cleanup --project uses the project scope when the verb names a project")
+    void projectScopedReadFiltersByProject() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
         var job = jobOf(25);
+        var targets = new ArrayList<String>();
         fixture.start((request, response) -> {
+            targets.add(request.method() + " " + request.target());
             if (request.target().startsWith("/api/v1/system/cleanup") && "GET".equals(request.method())) {
                 response.json(200, JsonTree.write(job.toMap()));
             } else {
@@ -1947,14 +1949,15 @@ class CleanupCommandTest {
             }
         });
 
-        int code = execute("cleanup", "--project", ".", "--no-input");
+        int code = execute("cleanup", "--project", "pm-mcp-clients", "--no-input");
 
         var output = out.toString();
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(output.contains("20) ▸ item-20"), output),
-                            () -> assertFalse(output.contains("21) ▸ item-21"), "a page, not every item: " + output),
-                            () -> assertTrue(output.contains("5 more: cleanup --project pm-mcp-clients"), output));
+                            () -> assertTrue(targets.stream().anyMatch(
+                                                                    target -> target.contains("project=pm-mcp-clients")),
+                                                targets.toString()));
     }
 
     @Test

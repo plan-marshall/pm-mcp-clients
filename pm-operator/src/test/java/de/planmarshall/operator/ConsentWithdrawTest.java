@@ -1,0 +1,169 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import org.jline.terminal.impl.DumbTerminal;
+
+import de.planmarshall.api.testsupport.RuntimeFixture;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+@EnableGeneratorController
+@DisplayName("config consents withdrawal")
+class ConsentWithdrawTest {
+
+    @TempDir
+    Path tempDir;
+
+    private RuntimeFixture fixture;
+    private StringWriter out;
+    private StringWriter err;
+    private final List<String> bodies = new ArrayList<>();
+
+    @BeforeEach
+    void setUp() throws IOException {
+        fixture = RuntimeFixture.create();
+        PmOperatorTest.writeLiveRecord(fixture);
+        out = new StringWriter();
+        err = new StringWriter();
+        bodies.clear();
+    }
+
+    @AfterEach
+    void tearDown() throws Exception {
+        if (fixture != null) {
+            fixture.close();
+        }
+    }
+
+    private int run(String typed, String... args) {
+        var input = new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8));
+        var context = new OperatorContext(fixture.environment(), tempDir, true,
+                            ClientEnvironment.capture(fixture.environment()),
+                            () -> new DumbTerminal(input, new ByteArrayOutputStream()), null);
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
+    private void fixture(int putStatus, String putBody) throws IOException {
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, SETTINGS);
+            } else if ("/api/v1/machine/settings".equals(request.target()) && "PUT".equals(request.method())) {
+                bodies.add(request.bodyText());
+                response.json(putStatus, putBody);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("the withdrawal asks what it does, says it is machine-wide and names the consequence and its step")
+    void withdrawalSaysMachineWideAndNamesConsequence() throws Exception {
+        fixture(200, "{\"applied\":true,\"conflict\":false,\"revision\":2}");
+
+        int code = run("", "config", "consents", "--withdraw", "scan_harnesses", "--yes");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("Withdraw \"look for harnesses\""), text),
+                            () -> assertTrue(text.toLowerCase().contains("machine-wide"), text),
+                            () -> assertTrue(text.contains("every project"), text),
+                            () -> assertTrue(text.contains("in the step it belongs to"), text),
+                            () -> assertTrue(text.contains("[2/7] Harnesses"), text),
+                            () -> assertFalse(text.contains("onboard.harness"), text),
+                            () -> assertTrue(bodies.stream().anyMatch(body -> body.contains("\"key\":\"consent:scan_harnesses\"")),
+                                                bodies.toString()),
+                            () -> assertTrue(bodies.stream().noneMatch(body -> body.contains("\"project\"")),
+                                                bodies.toString()));
+    }
+
+    @Test
+    @DisplayName("the interactive confirmation asks to withdraw with Enter and keeps with k, not 'apply yours again'")
+    void interactiveConfirmationAsksToWithdraw() throws Exception {
+        fixture(200, "{\"applied\":true,\"conflict\":false,\"revision\":2}");
+
+        int code = run("\n", "config", "consents", "--withdraw", "scan_harnesses");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("every project"), text),
+                            () -> assertTrue(text.contains("in the step it belongs to"), text),
+                            () -> assertFalse(text.contains("Apply yours again"), text),
+                            () -> assertEquals(1, bodies.size(), bodies.toString()));
+    }
+
+    @Test
+    @DisplayName("the consents list re-asks on ? and out-of-range input and returns to the list after an item")
+    void consentsListReAsksAndReturns() throws Exception {
+        fixture(200, "{\"applied\":true,\"conflict\":false,\"revision\":2}");
+
+        int code = run("?\n99\n1\n?\nzz\nk\nq\n", "config", "consents");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("Nothing more is explained here"), text),
+                            () -> assertTrue(text.contains("is not offered here"), text),
+                            () -> assertTrue(text.contains("Enter withdraws the consent"), text),
+                            () -> assertTrue(text.contains("Enter, k"), text),
+                            () -> assertTrue(text.split("The consents you said not to ask again", -1).length >= 3, text),
+                            () -> assertTrue(text.contains("Withdraw \"look for harnesses\"?"), text),
+                            () -> assertTrue(bodies.isEmpty(), bodies.toString()));
+    }
+
+    @Test
+    @DisplayName("a consent conflict names the current value, never an empty one")
+    void consentConflictNamesCurrentValue() throws Exception {
+        fixture(409, "{\"applied\":false,\"conflict\":true,\"revision\":2,\"current_value\":\"kept\"}");
+
+        int code = run("", "config", "consents", "--withdraw", "scan_harnesses", "--yes");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("Changed meanwhile: it is now kept."), text),
+                            () -> assertFalse(text.contains("it is now ."), text));
+    }
+
+    private static final String SETTINGS = """
+                        {"revision":1,
+                         "aspects":[{"aspect":"language","step":1,"summary":"English, models English"}],
+                         "language_interface":"en","language_model":"en","documents_mode":"ask",
+                         "cleanup_durations":{"plans_after_days":30,"epics_after_days":30,"logs_after_days":30,
+                                              "reports_after_days":30,"unenrolled_after_days":30,"remind_after_days":3},
+                         "plan_defaults":{"landing":"landing.pull-request","method":"method.test-first",
+                                          "asking":"ask.key-points"},
+                         "consents":[{"kind":"scan_harnesses","status":"remembered","remember":true,
+                                      "channel":"terminal"}],
+                         "credentials":[]}
+                        """;
+}

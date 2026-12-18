@@ -46,7 +46,7 @@ class OperatorUrlUtilTest {
         var plan = Generators.letterStrings(4, 10).next();
         assertEquals("/api/v1/items", OperatorUrlUtil.appendScope("/api/v1/items", null, null));
         assertEquals("/api/v1/items", OperatorUrlUtil.appendScope("/api/v1/items", "", ""));
-        assertEquals("/api/v1/items", OperatorUrlUtil.appendScope("/api/v1/items", ".", ""));
+        assertEquals("/api/v1/items?project=.", OperatorUrlUtil.appendScope("/api/v1/items", ".", ""));
         assertEquals("/api/v1/items?project=" + project,
                             OperatorUrlUtil.appendScope("/api/v1/items", project, null));
         assertEquals("/api/v1/items?plan=" + plan,

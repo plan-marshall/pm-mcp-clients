@@ -32,7 +32,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Stream;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -43,9 +42,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import picocli.CommandLine;
@@ -89,10 +86,6 @@ class WebDevicesCommandTest {
      * @return the context, its writer discarded
      * @throws IOException if the terminal cannot be built
      */
-    private OperatorContext createFailingReadContext() throws IOException {
-        return createFailingReadContext(new ByteArrayOutputStream());
-    }
-
     private OperatorContext createFailingReadContext(ByteArrayOutputStream terminalOut) throws IOException {
         var failing = new InputStream() {
             @Override
@@ -131,7 +124,7 @@ class WebDevicesCommandTest {
                                       {
                                         "device_id": "dev-2",
                                         "label": "Safari on iPad",
-                                        "paired_from": "network",
+                                        "paired_from": "lan",
                                         "created_at": "2026-05-20T10:00:00Z",
                                         "last_used_at": "%s"
                                       },
@@ -387,104 +380,17 @@ class WebDevicesCommandTest {
     }
 
     @Test
-    @DisplayName("handles interactive rename flow faithfully matching transcript 08-transcripts-later.adoc#t-devices")
-    void interactiveRenameFlow() throws Exception {
+    @DisplayName("the plain list ends with the act-on-one line and offers no -i option")
+    void plainListEndsWithActOnOneAndHasNoInteractiveOption() throws Exception {
         seedRuntimeRoutes(true);
+        var out = new StringWriter();
+        var err = new StringWriter();
+        var code = PmOperator.execute(createContext(""), new PrintWriter(out), new PrintWriter(err), "web", "devices");
 
-        // Input sequence: "2" -> "r" -> "iPad Oliver"
-        var context = createContext("2\nr\niPad Oliver\n");
-
-        var writer = new StringWriter();
-        var cmd = new CommandLine(new WebCommand.DevicesCommand(context));
-        cmd.setOut(new PrintWriter(writer));
-
-        int code = cmd.execute("-i");
-
-        var output = writer.toString();
         assertAll(
-                            () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("Paired devices · The browsers that can act on this machine")),
-                            () -> assertTrue(output.contains("2) Safari on iPad")),
-                            () -> assertTrue(output.contains("✓ Renamed: iPad Oliver"))
-        );
-    }
-
-    @Test
-    @DisplayName("handles interactive revoke flow faithfully matching transcript")
-    void interactiveRevokeFlow() throws Exception {
-        seedRuntimeRoutes(true);
-
-        // Input sequence: "3" -> "x" -> Enter confirms the prompt
-        var context = createContext("3\nx\n\n");
-
-        var writer = new StringWriter();
-        var cmd = new CommandLine(new WebCommand.DevicesCommand(context));
-        cmd.setOut(new PrintWriter(writer));
-
-        int code = cmd.execute("-i");
-
-        var output = writer.toString();
-        assertAll(
-                            () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("3) Chrome on build-box")),
-                            () -> assertTrue(output.contains("✓ Revoked: Chrome on build-box"))
-        );
-    }
-
-    @Test
-    @DisplayName("handles interactive revoke all others flow")
-    void interactiveRevokeOthersFlow() throws Exception {
-        seedRuntimeRoutes(true);
-
-        var context = createContext("o\n\n");
-
-        var writer = new StringWriter();
-        var cmd = new CommandLine(new WebCommand.DevicesCommand(context));
-        cmd.setOut(new PrintWriter(writer));
-
-        int code = cmd.execute("-i");
-
-        var output = writer.toString();
-        assertAll(
-                            () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("✓ Revoked 3 devices. No browser is paired; web pair issues a new code."))
-        );
-    }
-
-    @Test
-    @DisplayName("handles interactive listener-off flow")
-    void interactiveListenerOffFlow() throws Exception {
-        seedRuntimeRoutes(true);
-
-        var context = createContext("n\n");
-
-        var writer = new StringWriter();
-        var cmd = new CommandLine(new WebCommand.DevicesCommand(context));
-        cmd.setOut(new PrintWriter(writer));
-
-        int code = cmd.execute("-i");
-
-        var output = writer.toString();
-        assertAll(
-                            () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("✓ The network listener is off; the devices on the network stay paired and work again once it is on."))
-        );
-    }
-
-    @Test
-    @DisplayName("handles interactive leave flow")
-    void interactiveLeaveFlow() throws Exception {
-        seedRuntimeRoutes(true);
-
-        var context = createContext("q\n");
-
-        var writer = new StringWriter();
-        var cmd = new CommandLine(new WebCommand.DevicesCommand(context));
-        cmd.setOut(new PrintWriter(writer));
-
-        int code = cmd.execute("-i");
-
-        assertEquals(0, code);
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains("Paired devices"), out.toString()),
+                            () -> assertTrue(out.toString().contains("act on one: web devices revoke <n>"), out.toString()));
     }
 
     @Test
@@ -498,7 +404,7 @@ class WebDevicesCommandTest {
         var cmd = new CommandLine(new WebCommand.DevicesCommand(context));
         cmd.setOut(new PrintWriter(writer));
 
-        int code = cmd.execute("revoke", "dev-3", "-i");
+        int code = cmd.execute("revoke", "dev-3");
 
         var output = writer.toString();
         assertAll(
@@ -559,6 +465,8 @@ class WebDevicesCommandTest {
                 response.json(200, """
                                     {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":true,"lan":true,"port":7420}}
                                     """);
+            } else if ("/api/v1/web/devices".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, "[]");
             } else if ("DELETE".equals(request.method())) {
                 deletes.incrementAndGet();
                 response.json(200, "{\"status\":\"revoked\"}");
@@ -574,7 +482,7 @@ class WebDevicesCommandTest {
         var cmd = new CommandLine(new WebCommand.DevicesCommand(context));
         cmd.setOut(new PrintWriter(writer));
 
-        int code = cmd.execute("revoke", deviceId, "-i");
+        int code = cmd.execute("revoke", deviceId);
 
         assertAll(
                             () -> assertEquals(0, code, "leaving the prompt is the dialogue rule's 0"),
@@ -595,6 +503,8 @@ class WebDevicesCommandTest {
                 response.json(200, """
                                     {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":true,"lan":true,"port":7420}}
                                     """);
+            } else if ("/api/v1/web/devices".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, "[]");
             } else if ("DELETE".equals(request.method())) {
                 deletes.incrementAndGet();
                 response.json(200, "{\"status\":\"revoked\"}");
@@ -609,7 +519,7 @@ class WebDevicesCommandTest {
         var cmd = new CommandLine(new WebCommand.DevicesCommand(context));
         cmd.setOut(new PrintWriter(writer));
 
-        int code = cmd.execute("revoke", deviceId, "-i");
+        int code = cmd.execute("revoke", deviceId);
 
         assertAll(
                             () -> assertEquals(0, code, "a read that failed leaves as b does: " + writer),
@@ -619,140 +529,8 @@ class WebDevicesCommandTest {
         );
     }
 
-    @Test
-    @DisplayName("a terminal that cannot be read leaves with 0 and sends nothing")
-    void aFailedReadInTheInteractiveListLeavesCleanly() throws Exception {
-        var deletes = new AtomicInteger();
-        PmOperatorTest.writeLiveRecord(fixture);
-        var deviceId = Generators.letterStrings(4, 8).next();
-        var label = Generators.letterStrings(4, 8).next();
-        fixture.start((request, response) -> {
-            if ("/api/v1/status".equals(request.target())) {
-                response.json(200, """
-                                    {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":true,"lan":true,"port":7420}}
-                                    """);
-            } else if ("/api/v1/web/devices".equals(request.target()) && "GET".equals(request.method())) {
-                response.json(200, """
-                                    [{"device_id":"%s","label":"%s"}]
-                                    """.formatted(deviceId, label));
-            } else if ("DELETE".equals(request.method())) {
-                deletes.incrementAndGet();
-                response.json(200, "{\"status\":\"revoked\"}");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-
-        var context = createFailingReadContext();
-        var writer = new StringWriter();
-        var cmd = new CommandLine(new WebCommand.DevicesCommand(context));
-        cmd.setOut(new PrintWriter(writer));
-
-        int code = cmd.execute("-i");
-
-        // JLine reports a terminal that cannot be read as the end of its input, and an end of input
-        // at a device prompt is the leave `q` is (04-console.adoc#console-keys), not a failed act.
-        var output = writer.toString();
-        assertAll(
-                            () -> assertEquals(0, code, output),
-                            () -> assertEquals(0, deletes.get(), "nothing was sent")
-        );
-    }
-
-    @ParameterizedTest(name = "a refused {0} in the interactive list leaves with 1 and the refusal on stderr")
-    @MethodSource("refusedInteractiveActs")
-    @DisplayName("a refused act in the interactive list leaves with 1 and its refusal on stderr, none of it on stdout")
-    void aRefusedInteractiveActLeavesWithOne(String act, String refusedMethod, String typed, String refusal)
-                        throws Exception {
-        PmOperatorTest.writeLiveRecord(fixture);
-        var deviceId = Generators.letterStrings(4, 8).next();
-        var label = Generators.letterStrings(4, 8).next();
-        fixture.start((request, response) -> {
-            if ("/api/v1/status".equals(request.target())) {
-                response.json(200, """
-                                    {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":true,"lan":true,"port":7420}}
-                                    """);
-            } else if ("/api/v1/web/devices".equals(request.target()) && "GET".equals(request.method())) {
-                response.json(200, """
-                                    [{"device_id":"%s","label":"%s"}]
-                                    """.formatted(deviceId, label));
-            } else if (refusedMethod.equals(request.method())) {
-                response.json(400, "{\"error\":\"refused\"}");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-
-        var context = createContext(typed);
-        var writer = new StringWriter();
-        var failures = new StringWriter();
-        var cmd = new CommandLine(new WebCommand.DevicesCommand(context));
-        cmd.setOut(new PrintWriter(writer));
-        cmd.setErr(new PrintWriter(failures));
-
-        int code = cmd.execute("-i");
-
-        // web devices --interactive runs as one shell command: its refusals go to stderr
-        // and stdout carries none of them (03-dialogues.adoc).
-        var output = writer.toString();
-        assertAll(
-                            () -> assertEquals(PmOperator.EXIT_FAILURE, code),
-                            () -> assertTrue(failures.toString().contains(refusal), failures.toString()),
-                            () -> assertFalse(output.contains(refusal), output),
-                            () -> assertFalse(output.contains("runtime refused"), output)
-        );
-    }
-
     /** The title line of the rendered refusal the fixture's {@code {"error":"refused"}} body reads as. */
     private static final String REFUSED_LINE = "✗ The runtime refused: refused";
-
-    /** The act, the method the runtime refuses, what the operator types, and the line the refusal names. */
-    private static Stream<Arguments> refusedInteractiveActs() {
-        return Stream.of(
-                            // choose the one device, revoke it, and confirm the prompt
-                            Arguments.of("revoke", "DELETE", "1\nx\n\n", REFUSED_LINE),
-                            // choose device 1, rename with 'r', enter the new label
-                            Arguments.of("rename", "PUT", "1\nr\nrenamed-device\n", REFUSED_LINE),
-                            // choose listener-off 'n'
-                            Arguments.of("listener-off", "DELETE", "n\n", REFUSED_LINE));
-    }
-
-    @Test
-    @DisplayName("an interactive action failure catches IOException, reports act_failed and leaves with 1")
-    void anInteractiveActionFailureReportsActFailed() throws Exception {
-        PmOperatorTest.writeLiveRecord(fixture);
-        var deviceId = Generators.letterStrings(4, 8).next();
-        var label = Generators.letterStrings(4, 8).next();
-        fixture.start((request, response) -> {
-            if ("/api/v1/status".equals(request.target())) {
-                response.json(200, """
-                                    {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":true,"lan":true,"port":7420}}
-                                    """);
-            } else if ("/api/v1/web/devices".equals(request.target()) && "GET".equals(request.method())) {
-                response.json(200, """
-                                    [{"device_id":"%s","label":"%s"}]
-                                    """.formatted(deviceId, label));
-            } else {
-                response.raw("NOT_HTTP\r\n\r\n");
-            }
-        });
-
-        var context = createContext("n\n");
-        var writer = new StringWriter();
-        var failures = new StringWriter();
-        var cmd = new CommandLine(new WebCommand.DevicesCommand(context));
-        cmd.setOut(new PrintWriter(writer));
-        cmd.setErr(new PrintWriter(failures));
-
-        int code = cmd.execute("-i");
-
-        var failed = "Failed to act on the device: the action did not complete.";
-        assertAll(
-                            () -> assertEquals(PmOperator.EXIT_FAILURE, code),
-                            () -> assertTrue(failures.toString().contains(failed), failures.toString()),
-                            () -> assertFalse(writer.toString().contains(failed), writer.toString())
-        );
-    }
 
     @Test
     @DisplayName("typing ? at revoke prompt shows help and re-prompts before leaving on b")
@@ -764,6 +542,8 @@ class WebDevicesCommandTest {
                 response.json(200, """
                                     {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":true,"lan":true,"port":7420}}
                                     """);
+            } else if ("/api/v1/web/devices".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, "[]");
             } else {
                 response.send(404, null, "");
             }
@@ -775,7 +555,7 @@ class WebDevicesCommandTest {
         var cmd = new CommandLine(new WebCommand.DevicesCommand(context));
         cmd.setOut(new PrintWriter(writer));
 
-        int code = cmd.execute("revoke", deviceId, "-i");
+        int code = cmd.execute("revoke", deviceId);
 
         var termText = terminalOut.toString(StandardCharsets.UTF_8);
         int p1 = termText.indexOf("Revoke?");
@@ -797,6 +577,8 @@ class WebDevicesCommandTest {
                 response.json(200, """
                                     {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":true,"lan":true,"port":7420}}
                                     """);
+            } else if ("/api/v1/web/devices".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, "[]");
             } else {
                 response.send(404, null, "");
             }
@@ -808,7 +590,7 @@ class WebDevicesCommandTest {
         var cmd = new CommandLine(new WebCommand.DevicesCommand(context));
         cmd.setOut(new PrintWriter(writer));
 
-        int code = cmd.execute("revoke", deviceId, "-i");
+        int code = cmd.execute("revoke", deviceId);
 
         var termText = terminalOut.toString(StandardCharsets.UTF_8);
         int p3 = termText.indexOf("Revoke?");
@@ -872,8 +654,8 @@ class WebDevicesCommandTest {
     }
 
     @Test
-    @DisplayName("a refused list of web devices --interactive in a terminal renders the refusal on stderr")
-    void aRefusedInteractiveListGoesToStderr() throws Exception {
+    @DisplayName("a refused list of web devices in a terminal renders the refusal on stderr")
+    void aRefusedListGoesToStderr() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
         // only the device list is refused; any other request gets an answer that renders no refusal line
         var server = fixture.start((request, response) -> {
@@ -894,7 +676,7 @@ class WebDevicesCommandTest {
         cmd.setOut(new PrintWriter(writer));
         cmd.setErr(new PrintWriter(failures));
 
-        int code = cmd.execute("-i");
+        int code = cmd.execute();
 
         var output = writer.toString();
         assertAll(

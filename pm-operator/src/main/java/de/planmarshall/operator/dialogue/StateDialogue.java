@@ -61,7 +61,26 @@ public final class StateDialogue {
      */
     static final Map<String, String> PROJECT_STEP_BY_STATE = projectSteps();
 
-    private static final long POLL_PAUSE_NANOS = 100_000_000L;
+    private static final long INITIAL_POLL_NANOS = 10_000_000L;
+    private static final long MAX_POLL_NANOS = 500_000_000L;
+    private static final String SPLIT = "[\\s,]+";
+    private static final String NOT_OFFERED = "operator.dialogue.not_offered";
+    private static final String INPUT = "input";
+    private static final String OFFERED = "offered";
+
+    /**
+     * The clock and pause of a working wait; tests inject a fake clock so a wait holds past a bound
+     * without sleeping.
+     */
+    public interface Pacer {
+
+        /**
+         * @param nanos the time to pause
+         */
+        void pauseNanos(long nanos);
+    }
+
+    private static final Pacer DEFAULT_PACER = LockSupport::parkNanos;
     private static final String PROJECT_PREFIX = "project.";
     private static final String ONBOARD_PREFIX = "onboard.";
     private static final String COMPLETED_KIND = "completed";
@@ -226,6 +245,7 @@ public final class StateDialogue {
     private final @Nullable Function<String, ChoicePrompt> prompts;
     private final @Nullable PromptFactory localizedPrompts;
     private final List<OnboardingAspect> aspects;
+    private final Pacer pacer;
     private String locale;
     private boolean suppressEntryIntro;
     private Style style = new Style(false, false);
@@ -277,9 +297,51 @@ public final class StateDialogue {
         this(source, out, locale, prompts, null, aspects);
     }
 
+    /**
+     * Creates a dialogue with the pacer that drives its working wait, as tests use it.
+     *
+     * @param source  the runtime to read and act on
+     * @param out     the output of the dialogue
+     * @param locale  the interface locale
+     * @param prompts creates the strict choice prompt of one state, by locale and state id
+     * @param pacer   the clock and pause of the working wait
+     */
+    StateDialogue(Source source, PrintWriter out, String locale, PromptFactory prompts, Pacer pacer) {
+        this(source, out, locale, null, prompts,
+                            source instanceof OnboardingSource onboardingSource
+                                                ? onboardingSource.aspects()
+                                                : List.of(OnboardingAspect.values()),
+                            pacer);
+    }
+
+    /**
+     * Creates a dialogue with the pacer that drives its working wait, as tests use it.
+     *
+     * @param source  the runtime to read and act on
+     * @param out     the output of the dialogue
+     * @param locale  the interface locale
+     * @param prompts creates the strict choice prompt of one state, by its state id
+     * @param pacer   the clock and pause of the working wait
+     */
+    StateDialogue(Source source, PrintWriter out, String locale, Function<String, ChoicePrompt> prompts,
+                        Pacer pacer) {
+        this(source, out, locale, prompts, null,
+                            source instanceof OnboardingSource onboardingSource
+                                                ? onboardingSource.aspects()
+                                                : List.of(OnboardingAspect.values()),
+                            pacer);
+    }
+
     private StateDialogue(Source source, PrintWriter out, String locale,
                         @Nullable Function<String, ChoicePrompt> prompts,
                         @Nullable PromptFactory localizedPrompts, List<OnboardingAspect> aspects) {
+        this(source, out, locale, prompts, localizedPrompts, aspects, DEFAULT_PACER);
+    }
+
+    private StateDialogue(Source source, PrintWriter out, String locale,
+                        @Nullable Function<String, ChoicePrompt> prompts,
+                        @Nullable PromptFactory localizedPrompts, List<OnboardingAspect> aspects,
+                        Pacer pacer) {
         this.source = Objects.requireNonNull(source, "source");
         this.out = Objects.requireNonNull(out, "out");
         this.locale = Objects.requireNonNull(locale, "locale");
@@ -289,6 +351,7 @@ public final class StateDialogue {
             throw new NullPointerException("prompts");
         }
         this.aspects = List.copyOf(Objects.requireNonNull(aspects, "aspects"));
+        this.pacer = Objects.requireNonNull(pacer, "pacer");
     }
 
     /**
@@ -335,38 +398,58 @@ public final class StateDialogue {
     public Frame run() throws IOException {
         var frame = source.fetch();
         var display = new DisplayState();
-        @Nullable ChoicePrompt workingPrompt = null;
-        ChoicePrompt.@Nullable InterruptWatch workingAttributes = null;
+        var working = new WorkingState();
+        var pollDelayNanos = INITIAL_POLL_NANOS;
         try {
             while (true) {
-                updateDisplay(frame, display, workingPrompt);
+                updateDisplay(frame, display, working.prompt);
                 if (frame.isFinal()) {
                     return frame;
                 }
-                if (frame.links().isEmpty()) {
-                    if (workingPrompt == null) {
-                        workingPrompt = promptFor(frame.stateId());
-                        workingAttributes = workingPrompt.interruptAsKey();
+                if (!frame.links().isEmpty()) {
+                    working.stop();
+                    pollDelayNanos = INITIAL_POLL_NANOS;
+                    var next = answerAndSend(frame);
+                    if (next.redraw()) {
+                        display.last = null;
                     }
-                    var awaited = awaitWorking(workingPrompt, frame, display.progressShown);
-                    frame = awaited.frame();
-                    display.progressShown = awaited.progressShown();
+                    frame = next.frame();
                     continue;
                 }
-                if (workingPrompt != null) {
-                    workingPrompt.restoreTerminal(workingAttributes);
-                    workingPrompt = null;
-                    workingAttributes = null;
+                if ("operator_wait".equals(frame.kind())) {
+                    // A non-final operator wait without links cannot advance on its own: the
+                    // wait ends with the missing-input exit instead of polling forever.
+                    throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
                 }
-                var next = answerAndSend(frame);
-                if (next.redraw()) {
-                    display.last = null;
-                }
-                frame = next.frame();
+                var awaited = awaitWorkingFor(working, frame, display, pollDelayNanos);
+                pollDelayNanos = Math.min(pollDelayNanos * 2, MAX_POLL_NANOS);
+                frame = awaited.frame();
+                display.progressShown = awaited.progressShown();
             }
         } finally {
-            if (workingPrompt != null) {
-                workingPrompt.restoreTerminal(workingAttributes);
+            working.stop();
+        }
+    }
+
+    private WorkingStep awaitWorkingFor(WorkingState working, Frame frame, DisplayState display, long pollDelayNanos)
+                        throws IOException {
+        if (working.prompt == null) {
+            working.prompt = promptFor(frame.stateId());
+            working.attributes = working.prompt.interruptAsKey();
+        }
+        return awaitWorking(working.prompt, frame, display.progressShown, pollDelayNanos);
+    }
+
+    /** The open working-wait prompt and its interrupt watch, restored when the wait ends. */
+    private final class WorkingState {
+        private @Nullable ChoicePrompt prompt;
+        private ChoicePrompt.@Nullable InterruptWatch attributes;
+
+        void stop() {
+            if (prompt != null) {
+                prompt.restoreTerminal(attributes);
+                prompt = null;
+                attributes = null;
             }
         }
     }
@@ -404,17 +487,38 @@ public final class StateDialogue {
     private record WorkingStep(Frame frame, @Nullable String progressShown) {
     }
 
-    private WorkingStep awaitWorking(ChoicePrompt prompt, Frame frame, @Nullable String progressShown)
-                        throws IOException {
+    private WorkingStep awaitWorking(ChoicePrompt prompt, Frame frame, @Nullable String progressShown,
+                        long pauseNanos) throws IOException {
         var progress = showProgress(frame, progressShown);
-        if (prompt.cancelRequested()) {
+        if (prompt.noInput()) {
             finishProgress(progress);
+            throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
+        }
+        var before = prompt.cancelState();
+        if (before == ChoicePrompt.CancelState.INTERRUPT) {
+            finishProgress(progress);
+            printStopLine(frame);
             throw new StartPrompt.InterruptException();
         }
-        LockSupport.parkNanos(POLL_PAUSE_NANOS);
-        var next = fetchInterruptibly(prompt);
-        if (next == null || prompt.cancelRequested()) {
+        if (before == ChoicePrompt.CancelState.INPUT_CLOSED) {
             finishProgress(progress);
+            throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
+        }
+        pacer.pauseNanos(pauseNanos);
+        var next = fetchInterruptibly(prompt);
+        var after = prompt.cancelState();
+        if (after == ChoicePrompt.CancelState.INTERRUPT) {
+            finishProgress(progress);
+            printStopLine(frame);
+            throw new StartPrompt.InterruptException();
+        }
+        if (after == ChoicePrompt.CancelState.INPUT_CLOSED) {
+            finishProgress(progress);
+            throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
+        }
+        if (next == null) {
+            finishProgress(progress);
+            printStopLine(frame);
             throw new StartPrompt.InterruptException();
         }
         if (!next.links().isEmpty() || next.isFinal()) {
@@ -422,6 +526,12 @@ public final class StateDialogue {
             return new WorkingStep(next, null);
         }
         return new WorkingStep(next, progress);
+    }
+
+    private void printStopLine(Frame frame) {
+        out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.left_onboarding",
+                            Map.of(STATE, leaveLabel(frame))));
+        out.flush();
     }
 
     /**
@@ -436,7 +546,7 @@ public final class StateDialogue {
         var task = new FutureTask<Frame>(source::fetch);
         Thread.ofVirtual().name("state-dialogue-fetch").start(task);
         while (true) {
-            if (prompt.cancelRequested()) {
+            if (prompt.cancelState() != ChoicePrompt.CancelState.NONE) {
                 task.cancel(true);
                 return null;
             }
@@ -464,7 +574,11 @@ public final class StateDialogue {
     private Next answerAndSend(Frame frame) throws IOException {
         var chosen = ask(frame);
         var next = source.choose(chosen.link().id(), chosen.values());
-        updateLocale(chosen.values());
+        if (!next.stateId().equals(frame.stateId())) {
+            // A value the runtime refused with 200 leaves the dialogue on the same state: it never
+            // switches the interface language.
+            updateLocale(chosen.values());
+        }
         if (isConsent(frame) && "no".equals(chosen.link().id())
                             && next.stateId().equals(frame.stateId())) {
             out.println("  " + MessageCatalogue.format(locale, "common.consent.nothing_done", Map.of()));
@@ -537,12 +651,13 @@ public final class StateDialogue {
     }
 
     private static boolean isConsent(Frame frame) {
-        if (!(frame.facts().get("kind") instanceof String)) {
-            return false;
-        }
-        var hasYes = frame.links().stream().anyMatch(link -> "yes".equals(link.id()));
+        // A consent is a state with a kind and a yes or no link, or one whose links answer with
+        // yes and no even when its facts carry no kind: answering it with an Enter default would
+        // grant a consent nobody named.
+        var hasYes = frame.links().stream().anyMatch(link -> "yes".equals(link.id()) || "yes_remember".equals(link.id()));
         var hasNo = frame.links().stream().anyMatch(link -> "no".equals(link.id()));
-        return hasYes || hasNo;
+        var hasKind = frame.facts().get("kind") instanceof String;
+        return (hasKind && (hasYes || hasNo)) || (hasYes && hasNo);
     }
 
     private List<ChoicePrompt.StateChoice> stateChoices(Frame frame) {
@@ -582,10 +697,15 @@ public final class StateDialogue {
         return choices;
     }
 
+    private static final Object SKIP = new Object();
+
     private Map<String, Object> readParams(ChoicePrompt prompt, Link link, Frame frame) {
         var values = new LinkedHashMap<String, Object>();
         for (var entry : link.params().entrySet()) {
-            values.put(entry.getKey(), askParam(prompt, frame, entry.getKey(), entry.getValue()));
+            var result = askParam(prompt, frame, entry.getKey(), entry.getValue());
+            if (result != SKIP) {
+                values.put(entry.getKey(), result);
+            }
         }
         return values;
     }
@@ -593,34 +713,62 @@ public final class StateDialogue {
     private Object askParam(ChoicePrompt prompt, Frame frame, String name, String rawType) {
         var type = ParamType.parse(rawType);
         var label = fieldLabel(name);
+        if (isSecret(name)) {
+            return askSecret(prompt, label, type);
+        }
         if (type.list()) {
             return askToggle(prompt, frame, name, label, type);
         }
         var enumValues = type.enumValues();
         if (enumValues != null) {
-            return askEnum(prompt, label, enumValues);
+            return askEnum(prompt, frame, name, label, enumValues, type.optional());
         }
-        if (isSecret(name)) {
-            return prompt.readSecretLine(label);
-        }
-        if ("int".equals(type.scalar())) {
-            return askInt(prompt, label);
-        }
-        if ("schema".equals(type.scalar())) {
-            var line = prompt.readPromptedLine(label);
-            try {
-                var parsed = JsonTree.parse(line);
-                return parsed != null ? parsed : line;
-            } catch (IOException _) {
-                return line;
+        return askScalar(prompt, label, type);
+    }
+
+    private Object askSecret(ChoicePrompt prompt, String label, ParamType type) {
+        // A secret is never read through the line reader: its echo would show it and its
+        // history would keep it. A list of tokens is read the same way, one secret per line.
+        while (true) {
+            var secret = prompt.readSecretLine(label);
+            if (!secret.isBlank()) {
+                return type.list() ? List.of(secret.split(SPLIT)) : secret;
             }
+            if (type.optional()) {
+                return SKIP;
+            }
+            out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.empty_secret", Map.of()));
+            out.flush();
         }
-        return prompt.readPromptedLine(label);
+    }
+
+    private Object askScalar(ChoicePrompt prompt, String label, ParamType type) {
+        if ("int".equals(type.scalar())) {
+            return askInt(prompt, label, type.optional());
+        }
+        var line = prompt.readPromptedLine(label);
+        if (line.isBlank() && type.optional()) {
+            return SKIP;
+        }
+        if (!"schema".equals(type.scalar())) {
+            return line;
+        }
+        try {
+            var parsed = JsonTree.parse(line);
+            return parsed != null ? parsed : line;
+        } catch (IOException _) {
+            return line;
+        }
     }
 
     private static boolean isSecret(String name) {
         var lower = name.toLowerCase(Locale.ROOT);
-        return lower.contains("token") || lower.contains("secret") || lower.contains("password");
+        if (lower.contains("token") || lower.contains("secret") || lower.contains("password")
+                            || lower.contains("passphrase") || lower.contains("credential")
+                            || lower.contains("api_key") || lower.contains("apikey")) {
+            return true;
+        }
+        return "pat".equals(lower) || lower.endsWith("_pat") || lower.startsWith("pat_");
     }
 
     private String fieldLabel(String name) {
@@ -633,11 +781,14 @@ public final class StateDialogue {
         return name;
     }
 
-    private Object askInt(ChoicePrompt prompt, String label) {
+    private Object askInt(ChoicePrompt prompt, String label, boolean optional) {
         while (true) {
-            var line = prompt.readPromptedLine(label);
+            var line = prompt.readPromptedLine(label).trim();
+            if (line.isEmpty() && optional) {
+                return SKIP;
+            }
             try {
-                return Integer.parseInt(line.trim());
+                return Integer.parseInt(line);
             } catch (NumberFormatException _) {
                 out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.enter_number", Map.of()));
                 out.flush();
@@ -645,60 +796,172 @@ public final class StateDialogue {
         }
     }
 
-    private Object askEnum(ChoicePrompt prompt, String label, List<String> options) {
+    private Object askEnum(ChoicePrompt prompt, Frame frame, String name, String label, List<String> options,
+                        boolean optional) {
+        var defaultOption = defaultOption(frame, name, options);
         var rendered = new StringBuilder(label).append(":");
         for (int i = 0; i < options.size(); i++) {
             rendered.append("  ").append(i + 1).append(") ").append(options.get(i));
+            if (options.get(i).equals(defaultOption)) {
+                rendered.append(" ").append(Glyphs.ARROW_LEFT);
+            }
         }
         while (true) {
             var line = prompt.readPromptedLine(rendered.toString()).trim();
+            if (line.isEmpty()) {
+                if (defaultOption != null) {
+                    return defaultOption;
+                }
+                if (optional) {
+                    return SKIP;
+                }
+                out.println("  " + MessageCatalogue.format(locale, NOT_OFFERED,
+                                    Map.of(INPUT, line, OFFERED, offered(options))));
+                out.flush();
+                continue;
+            }
             var chosen = optionChoice(line, options);
             if (chosen != null) {
                 return chosen;
             }
-            out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.not_offered",
-                                Map.of("input", line, "offered", offered(options))));
+            out.println("  " + MessageCatalogue.format(locale, NOT_OFFERED,
+                                Map.of(INPUT, line, OFFERED, offered(options))));
             out.flush();
         }
     }
 
-    private List<String> askToggle(ChoicePrompt prompt, Frame frame, String name, String label,
-                        ParamType type) {
+    /**
+     * @param frame   the state whose facts carry the runtime's recommendation or current value
+     * @param name    the parameter's name
+     * @param options the offered options
+     * @return the option the field's own fact, the recommendation or the current value names, or
+     *         {@code null} when the state names none
+     */
+    private static @Nullable String defaultOption(Frame frame, String name, List<String> options) {
+        for (var key : defaultFactKeys(name)) {
+            var raw = frame.facts().get(key);
+            if (raw instanceof String value) {
+                for (var option : options) {
+                    if (option.equalsIgnoreCase(value)) {
+                        return option;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param name the parameter's name
+     * @return the facts keys that can carry its current value or recommendation
+     */
+    private static List<String> defaultFactKeys(String name) {
+        var keys = new ArrayList<String>();
+        keys.add(name);
+        if ("language_interface".equals(name)) {
+            keys.add("interface");
+        } else if ("language_model".equals(name)) {
+            keys.add("model");
+        }
+        keys.add("recommendation");
+        keys.add("current");
+        return keys;
+    }
+
+    private Object askToggle(ChoicePrompt prompt, Frame frame, String name, String label, ParamType type) {
         var options = type.enumValues();
         if (options == null) {
             options = factList(frame, name);
         }
         if (options.isEmpty()) {
-            var line = prompt.readPromptedLine(label).trim();
-            return line.isEmpty() ? List.of() : List.of(line.split("[\\s,]+"));
+            return askPlainList(prompt, label, type);
         }
-        var rendered = togglePrompt(label, options);
+        var defaults = defaultSelection(frame, name, options);
+        return readToggle(prompt, label, options, defaults, type);
+    }
+
+    private Object askPlainList(ChoicePrompt prompt, String label, ParamType type) {
+        var line = prompt.readPromptedLine(label).trim();
+        if (line.isEmpty()) {
+            return type.optional() ? SKIP : List.of();
+        }
+        return List.of(line.split(SPLIT));
+    }
+
+    private Object readToggle(ChoicePrompt prompt, String label, List<String> options, List<String> defaults,
+                        ParamType type) {
+        var rendered = togglePrompt(label, options, defaults);
         while (true) {
             var line = prompt.readPromptedLine(rendered).trim();
             if (line.isEmpty()) {
-                return List.of();
+                if (!defaults.isEmpty()) {
+                    return defaults;
+                }
+                return type.optional() ? SKIP : List.of();
             }
-            var selected = toggleChoice(line, options);
+            var selected = toggleChoice(line, options, defaults);
             if (selected != null) {
                 return selected;
             }
-            out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.not_offered",
-                                Map.of("input", line, "offered", offered(options))));
+            out.println("  " + MessageCatalogue.format(locale, NOT_OFFERED,
+                                Map.of(INPUT, line, OFFERED, offered(options))));
             out.flush();
         }
     }
 
-    private static String togglePrompt(String label, List<String> options) {
+    /**
+     * @param frame   the state whose facts carry the runtime's current list or recommendation
+     * @param name    the parameter's name
+     * @param options the offered options
+     * @return the options selected by default, in the order the prompt shows them
+     */
+    private static List<String> defaultSelection(Frame frame, String name, List<String> options) {
+        var candidates = new ArrayList<String>();
+        for (var key : defaultFactKeys(name)) {
+            addFactCandidates(candidates, name, frame.facts().get(key));
+        }
+        var selected = new ArrayList<String>();
+        for (var option : options) {
+            if (candidates.stream().anyMatch(candidate -> candidate.equalsIgnoreCase(option))) {
+                selected.add(option);
+            }
+        }
+        return selected;
+    }
+
+    private static void addFactCandidates(List<String> candidates, String name, @Nullable Object raw) {
+        if (raw instanceof List<?> items) {
+            items.forEach(item -> addItemCandidates(candidates, name, item));
+        } else if (raw instanceof String text) {
+            candidates.add(text);
+        }
+    }
+
+    private static void addItemCandidates(List<String> candidates, String name, @Nullable Object item) {
+        if (item instanceof Map<?, ?> map) {
+            for (var field : factKeys(name)) {
+                if (map.get(field) instanceof String text) {
+                    candidates.add(text);
+                    return;
+                }
+            }
+        } else if (item != null) {
+            candidates.add(String.valueOf(item));
+        }
+    }
+
+    private static String togglePrompt(String label, List<String> options, List<String> selected) {
         var rendered = new StringBuilder(label).append(":");
         for (int i = 0; i < options.size(); i++) {
-            rendered.append("  ").append(i + 1).append(") [ ] ").append(options.get(i));
+            var mark = selected.contains(options.get(i)) ? "[x]" : "[ ]";
+            rendered.append("  ").append(i + 1).append(") ").append(mark).append(" ").append(options.get(i));
         }
         return rendered.toString();
     }
 
-    private static @Nullable List<String> toggleChoice(String line, List<String> options) {
-        var selected = new LinkedHashSet<String>();
-        for (var token : line.split("[\\s,]+")) {
+    private static @Nullable List<String> toggleChoice(String line, List<String> options, List<String> defaults) {
+        var selected = new LinkedHashSet<>(defaults);
+        for (var token : line.split(SPLIT)) {
             var chosen = optionChoice(token, options);
             if (chosen == null) {
                 return null;
@@ -773,11 +1036,13 @@ public final class StateDialogue {
     }
 
     /** A parsed free-parameter type of the link grammar. */
-    private record ParamType(String scalar, boolean list, @Nullable List<String> enumValues) {
+    private record ParamType(String scalar, boolean list, @Nullable List<String> enumValues, boolean optional) {
 
         static ParamType parse(String raw) {
             var text = raw.strip();
+            var optional = false;
             if (text.endsWith("?")) {
+                optional = true;
                 text = text.substring(0, text.length() - 1);
             }
             var list = false;
@@ -794,7 +1059,7 @@ public final class StateDialogue {
             } else if (bracket > 0) {
                 scalar = text.substring(0, bracket);
             }
-            return new ParamType(scalar, list, enumValues);
+            return new ParamType(scalar, list, enumValues, optional);
         }
     }
 

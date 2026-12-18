@@ -95,30 +95,30 @@
         },
         "links": [
           {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/auto-decline"
-          },
-          {
             "id": "yes",
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/auto/run",
             "preselected": true
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/auto-decline"
           }
         ]
       },
       "links": {
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/auto-decline",
-          "next": "onboard.mode"
-        },
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/auto/run",
           "next": "auto.scan"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/auto-decline",
+          "next": "onboard.mode"
         }
       }
     },
@@ -345,43 +345,43 @@
         },
         "links": [
           {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/harness/decline"
-          },
-          {
-            "id": "remember",
-            "rel": "next",
-            "method": "POST",
-            "href": "/api/v1/onboarding/harness/consent"
-          },
-          {
             "id": "yes",
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/harness/scan",
             "preselected": true
+          },
+          {
+            "id": "yes_remember",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/consent"
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/decline"
           }
         ]
       },
       "links": {
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/harness/decline",
-          "next": "harness.consent"
-        },
-        "remember": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/harness/consent",
-          "next": "harness.choose",
-          "delay_ms": 200
-        },
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/harness/scan",
           "next": "harness.choose",
           "delay_ms": 200
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/consent",
+          "next": "harness.choose",
+          "delay_ms": 200
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/decline",
+          "next": "harness.consent"
         }
       }
     },
@@ -782,30 +782,41 @@
         },
         "links": [
           {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/harness/probe-decline"
-          },
-          {
             "id": "yes",
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/harness/probe",
             "preselected": true
+          },
+          {
+            "id": "yes_remember",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/probe"
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/probe-decline"
           }
         ]
       },
       "links": {
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/harness/probe-decline",
-          "next": "harness.probe-consent"
-        },
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/harness/probe",
           "next": "harness.probe"
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/probe",
+          "next": "harness.probe"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/probe-decline",
+          "next": "harness.probe-consent"
         }
       }
     },
@@ -1274,30 +1285,30 @@
         },
         "links": [
           {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/harness/add/decline"
-          },
-          {
             "id": "yes",
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/harness/add/verify",
             "preselected": true
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/add/decline"
           }
         ]
       },
       "links": {
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/harness/add/decline",
-          "next": "harness.add"
-        },
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/harness/add/verify",
           "next": "harness.verify-profile"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/add/decline",
+          "next": "harness.add"
         }
       }
     },
@@ -1696,10 +1707,10 @@
             "href": "/api/v1/onboarding/roles/consent"
           },
           {
-            "id": "dictation",
+            "id": "speech",
             "rel": "alt",
             "method": "POST",
-            "href": "/api/v1/onboarding/roles/speech-consent"
+            "href": "/api/v1/onboarding/roles/speech"
           },
           {
             "id": "accept",
@@ -1716,10 +1727,10 @@
           "href": "/api/v1/onboarding/roles/consent",
           "next": "roles.consent"
         },
-        "dictation": {
+        "speech": {
           "method": "POST",
-          "href": "/api/v1/onboarding/roles/speech-consent",
-          "next": "roles.speech-consent"
+          "href": "/api/v1/onboarding/roles/speech",
+          "next": "roles.speech"
         },
         "accept": {
           "method": "POST",
@@ -1749,30 +1760,83 @@
         },
         "links": [
           {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/roles/consent-decline"
-          },
-          {
             "id": "yes",
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/consent",
             "preselected": true
+          },
+          {
+            "id": "yes_remember",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/consent"
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/consent-decline"
           }
         ]
       },
       "links": {
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/roles/consent-decline",
-          "next": "roles.review"
-        },
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/consent",
           "next": "roles.propose"
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/consent",
+          "next": "roles.propose"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/consent-decline",
+          "next": "roles.review"
+        }
+      }
+    },
+    "roles.speech": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "roles.speech",
+          "kind": "operator_wait",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "Which methods of transcription may be used?"
+        },
+        "links": [
+          {
+            "id": "allow",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/speech-consent",
+            "preselected": true
+          },
+          {
+            "id": "back",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/review"
+          }
+        ]
+      },
+      "links": {
+        "allow": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/speech-consent",
+          "next": "roles.speech-consent"
+        },
+        "back": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/review",
+          "next": "roles.review"
         }
       }
     },
@@ -1783,7 +1847,7 @@
         },
         "state": {
           "state_id": "roles.propose",
-          "kind": "operator_wait",
+          "kind": "job",
           "level": "machine"
         },
         "facts": {
@@ -1807,33 +1871,19 @@
         },
         "links": [
           {
-            "id": "back",
-            "rel": "abort",
-            "method": "POST",
-            "href": "/api/v1/onboarding/roles/propose-back"
-          },
-          {
-            "id": "accept",
-            "rel": "submit",
+            "id": "submitted",
+            "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/propose",
-            "preselected": true,
-            "params": {
-              "reject": "list<enum[qgate|refine]>"
-            }
+            "preselected": true
           }
         ]
       },
       "links": {
-        "back": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/roles/propose-back",
-          "next": "roles.review"
-        },
-        "accept": {
+        "submitted": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/propose",
-          "next": "roles.validate"
+          "next": "roles.review"
         }
       }
     },
@@ -1854,28 +1904,29 @@
         },
         "links": [
           {
+            "id": "yes_remember",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/speech-remember",
+            "preselected": true
+          },
+          {
             "id": "no",
             "rel": "alt",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/speech-decline"
-          },
-          {
-            "id": "yes_remember",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/roles/speech-remember"
           }
         ]
       },
       "links": {
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/roles/speech-decline",
-          "next": "roles.review"
-        },
         "yes_remember": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/speech-remember",
+          "next": "roles.review"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/speech-decline",
           "next": "roles.review"
         }
       }
@@ -1975,30 +2026,41 @@
         },
         "links": [
           {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/store/consent-decline"
-          },
-          {
             "id": "yes",
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/store/consent",
             "preselected": true
+          },
+          {
+            "id": "yes_remember",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/store/consent"
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/store/consent-decline"
           }
         ]
       },
       "links": {
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/store/consent-decline",
-          "next": "store.consent"
-        },
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/store/consent",
           "next": "store.check"
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/store/consent",
+          "next": "store.check"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/store/consent-decline",
+          "next": "store.consent"
         }
       }
     },
@@ -2061,30 +2123,41 @@
         },
         "links": [
           {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/decline"
-          },
-          {
             "id": "yes",
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/providers/scan",
             "preselected": true
+          },
+          {
+            "id": "yes_remember",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/scan"
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/decline"
           }
         ]
       },
       "links": {
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/decline",
-          "next": "providers.consent"
-        },
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/scan",
           "next": "providers.select"
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/scan",
+          "next": "providers.select"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/decline",
+          "next": "providers.consent"
         }
       }
     },
@@ -2180,30 +2253,41 @@
         },
         "links": [
           {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/github/decline"
-          },
-          {
             "id": "yes",
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/providers/github/check",
             "preselected": true
+          },
+          {
+            "id": "yes_remember",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/github/check"
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/github/decline"
           }
         ]
       },
       "links": {
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/github/decline",
-          "next": "providers.select"
-        },
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/github/check",
           "next": "github.check"
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/github/check",
+          "next": "github.check"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/github/decline",
+          "next": "providers.select"
         }
       }
     },
@@ -2262,30 +2346,41 @@
         },
         "links": [
           {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/sonar/decline"
-          },
-          {
             "id": "yes",
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/providers/sonar/token",
             "preselected": true
+          },
+          {
+            "id": "yes_remember",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/sonar/token"
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/sonar/decline"
           }
         ]
       },
       "links": {
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/sonar/decline",
-          "next": "providers.select"
-        },
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/sonar/token",
           "next": "sonar.key"
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/sonar/token",
+          "next": "sonar.key"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/sonar/decline",
+          "next": "providers.select"
         }
       }
     },
@@ -2339,7 +2434,7 @@
         },
         "links": [
           {
-            "id": "set",
+            "id": "set:sonar",
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/providers/credentials",
@@ -2347,13 +2442,24 @@
             "params": {
               "token": "text[1..2000]"
             }
+          },
+          {
+            "id": "continue",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/continue"
           }
         ]
       },
       "links": {
-        "set": {
+        "set:sonar": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/credentials",
+          "next": "providers.credentials"
+        },
+        "continue": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/continue",
           "next": "providers.verify-consent"
         }
       }
@@ -2377,30 +2483,41 @@
         },
         "links": [
           {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/verify-decline"
-          },
-          {
             "id": "yes",
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/providers/verify",
             "preselected": true
+          },
+          {
+            "id": "yes_remember",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/verify"
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/verify-decline"
           }
         ]
       },
       "links": {
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/verify-decline",
-          "next": "providers.verify-consent"
-        },
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/verify",
           "next": "providers.verify"
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/verify",
+          "next": "providers.verify"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/verify-decline",
+          "next": "providers.verify-consent"
         }
       }
     },
@@ -2921,29 +3038,40 @@
         },
         "links": [
           {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/harness/decline"
-          },
-          {
             "id": "yes",
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/harness/scan",
             "preselected": true
+          },
+          {
+            "id": "yes_remember",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/scan"
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/decline"
           }
         ]
       },
       "links": {
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/harness/decline",
-          "next": "harness.reconfigure"
-        },
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/harness/scan",
+          "next": "harness.reconfigure"
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/scan",
+          "next": "harness.reconfigure"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/decline",
           "next": "harness.reconfigure"
         }
       }

@@ -77,19 +77,30 @@ class OnboardingScenarioTest {
                 "the language state carries the value field");
         assertTrue(paramTypes(scenario, "catalogue.select", "set").containsKey("models"),
                 "the catalogue state carries the toggle");
-        assertTrue(paramTypes(scenario, "providers.credentials", "set").containsKey("token"),
-                "the credential state carries the secret field");
-        assertTrue(paramTypes(scenario, "roles.propose", "accept").containsKey("reject"),
-                "the steward proposal sends the rejected departures");
-        var propose = JsonTree.asObject(scenario.states().get("roles.propose").representation());
-        var departures = JsonTree.asArray(JsonTree.asObject(propose.get("facts")).get("departures"));
-        var roles = departures.stream()
+        assertTrue(linkIds(scenario, "providers.credentials").stream().anyMatch(id -> id.startsWith("set:")),
+                "the credential state carries the set:<key> link");
+        assertEquals("job", stateKind(scenario, "roles.propose"),
+                "roles.propose is the job the catalogue names");
+    }
+
+    private static List<String> linkIds(Scenario scenario, String state) {
+        var representation = JsonTree.asObject(scenario.states().get(state).representation());
+        var links = JsonTree.asArray(representation.get("links"));
+        return links.stream()
                 .map(JsonTree::asObject)
-                .map(departure -> JsonTree.string(departure, "role"))
-                .collect(Collectors.joining("|"));
-        assertEquals("list<enum[" + roles + "]>",
-                paramTypes(scenario, "roles.propose", "accept").get("reject"),
-                "the reject enum enumerates the departure roles");
+                .map(link -> JsonTree.string(link, "id"))
+                .toList();
+    }
+
+    private static String stateKind(Scenario scenario, String state) {
+        var representation = JsonTree.asObject(scenario.states().get(state).representation());
+        var stateMap = JsonTree.asObject(representation.get("state"));
+        return JsonTree.string(stateMap, "kind");
+    }
+
+    private static String linkNext(Scenario scenario, String state, String linkId) {
+        var links = scenario.states().get(state).links();
+        return links.containsKey(linkId) ? links.get(linkId).next() : null;
     }
 
     private static Map<String, Object> paramTypes(Scenario scenario, String state, String link) {
@@ -924,7 +935,7 @@ class OnboardingScenarioTest {
                 assertEquals("roles.review", step(client, auth, "no").get("state"));
                 runtime.goToState("roles.consent");
                 assertEquals("roles.propose", step(client, auth, "yes").get("state"));
-                assertEquals("roles.validate", step(client, auth, "accept").get("state"));
+                assertEquals("roles.review", step(client, auth, "submitted").get("state"));
 
                 runtime.goToState("providers.verify-consent");
                 assertEquals("providers.verify-consent", step(client, auth, "no").get("state"));
@@ -936,7 +947,7 @@ class OnboardingScenarioTest {
         }
 
         @Test
-        @DisplayName("carries the path from roles.review to roles.propose and roles.speech-consent")
+        @DisplayName("carries the path from roles.review to roles.propose and roles.speech")
         void shouldReachTheSpeechAndStewardStates() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
                 var client = new UnixSocketHttpClient(runtime.socketPath());
@@ -944,10 +955,44 @@ class OnboardingScenarioTest {
                 runtime.goToState("roles.review");
                 assertEquals("roles.consent", step(client, auth, "ask_steward").get("state"));
                 assertEquals("roles.propose", step(client, auth, "yes").get("state"));
+                assertEquals("roles.review", step(client, auth, "submitted").get("state"));
                 runtime.goToState("roles.review");
-                assertEquals("roles.speech-consent", step(client, auth, "dictation").get("state"));
-                assertEquals("roles.review", step(client, auth, "yes_remember").get("state"));
+                assertEquals("roles.speech", step(client, auth, "speech").get("state"));
+                assertEquals("roles.review", step(client, auth, "back").get("state"));
             }
+        }
+
+        @Test
+        @DisplayName("serves only the catalogue states for the speech link, credentials and consents")
+        void shouldServeTheCatalogueStatesForTheFlows() {
+            var scenario = ScenarioLoader.load(StandardScenarios.ONBOARDING);
+            assertAll(
+                    () -> assertEquals("roles.speech", linkNext(scenario, "roles.review", "speech")),
+                    () -> assertTrue(linkIds(scenario, "providers.credentials").contains("continue")),
+                    () -> assertEquals("providers.verify-consent",
+                            linkNext(scenario, "providers.credentials", "continue")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "providers.verify-consent")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "roles.consent")),
+                    () -> assertEquals(List.of("yes_remember", "no"),
+                            linkIds(scenario, "roles.speech-consent")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "harness.consent")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "harness.probe-consent")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "store.consent")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "providers.consent")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "github.consent")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "sonar.consent")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "harness.reconfigure-consent")),
+                    () -> assertEquals(List.of("yes", "no"), linkIds(scenario, "auto.consent")),
+                    () -> assertEquals(List.of("yes", "no"), linkIds(scenario, "harness.add-consent")));
         }
 
         @Test
@@ -955,13 +1000,19 @@ class OnboardingScenarioTest {
         void shouldRecordTheFirstRunLanguageParams() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
                 var client = new UnixSocketHttpClient(runtime.socketPath());
-                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+                var auth = "Bearer " + runtime.token();
+                var headers = Map.of("Authorization", auth);
                 runtime.goToState("language.choose");
-                assertEquals(200, stepStatus(client, auth.get("Authorization"),
-                        "{\"link\":\"set\",\"language_interface\":\"en\",\"language_model\":\"en\"}"));
-                var set = client.send(HttpRequest.get("/api/v1/onboarding/state")
-                        .withHeader("Authorization", auth.get("Authorization")));
+                assertEquals(200, stepStatus(client, headers.get("Authorization"),
+                        "{\"link\":\"set\",\"language_interface\":\"de\",\"language_model\":\"en\"}"));
+                var set = client.send(HttpRequest.get("/api/v1/onboarding/state").withHeader("Authorization", auth));
                 assertEquals(200, set.status());
+                var recorded = MachineSettingsRecord.fromJson(new String(
+                        client.send(HttpRequest.get("/api/v1/machine/settings").withHeader("Authorization", auth))
+                                .body(), StandardCharsets.UTF_8));
+                assertAll(
+                        () -> assertEquals("de", recorded.languageInterface()),
+                        () -> assertEquals("en", recorded.languageModel()));
             }
         }
 

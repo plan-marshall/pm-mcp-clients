@@ -271,7 +271,7 @@ class CredentialsCommandTest {
     void setOnAProjectStoresWithoutTheMachineCheck() throws Exception {
         present();
 
-        var code = run(context("s3cret\n"), "credentials", "set", "github", "--project", "fix-relay", "--yes");
+        var code = run(context("1\ns3cret\n"), "credentials", "set", "github", "--project", "fix-relay", "--yes");
 
         assertAll(
                             () -> assertEquals(0, code, out.toString()),

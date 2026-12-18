@@ -13,17 +13,20 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Attributes;
 import org.jline.terminal.impl.DumbTerminal;
+import org.jline.utils.NonBlockingReader;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -65,13 +68,55 @@ class SecretReaderTest {
     }
 
     @Test
-    @DisplayName("ends at the end of the input")
+    @DisplayName("ends a half-typed secret on end of input as a cancel, never as a submit")
     void endOfInput() throws Exception {
         try (var terminal = terminal("only")) {
             var secret = SecretReader.read(terminal, new PrintWriter(rendered, true), "en");
-            assertArrayEquals("only".toCharArray(), secret);
+            assertNull(secret, "end of input is a cancel, not a submit");
             SecretReader.dispose(secret);
         }
+    }
+
+    @Test
+    @DisplayName("end of input before any character is a cancel too")
+    void emptyEndOfInput() throws Exception {
+        try (var terminal = terminal("")) {
+            var secret = SecretReader.read(terminal, new PrintWriter(rendered, true), "en");
+            assertNull(secret);
+            SecretReader.dispose(secret);
+        }
+    }
+
+    @Test
+    @DisplayName("clears its buffer on the I/O error path")
+    void ioErrorClearsBuffer() {
+        var buffer = new SecretReader.Buffer();
+        buffer.add('a');
+        buffer.add('b');
+        var failing = new NonBlockingReader() {
+            private int calls;
+
+            @Override
+            public int read(long timeout, boolean isPeek) throws IOException {
+                if (calls++ > 0) {
+                    throw new IOException("terminal gone");
+                }
+                return 'x';
+            }
+
+            @Override
+            public int readBuffered(char[] b, int off, int len, long timeout) throws IOException {
+                return -1;
+            }
+
+            @Override
+            public void close() {
+                // nothing to close
+            }
+        };
+
+        assertThrows(IOException.class, () -> SecretReader.readInto(failing, buffer));
+        assertEquals(0, buffer.length(), "the half-read secret is cleared on the error path");
     }
 
     @Test

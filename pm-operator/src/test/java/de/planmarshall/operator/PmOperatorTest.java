@@ -707,7 +707,9 @@ class PmOperatorTest {
         @DisplayName("web devices revoke removes devices by id, others, or all")
         void devicesRevoke() throws Exception {
             var server = runtime((request, response) -> {
-                if (request.target().startsWith("/api/v1/web/devices") && "DELETE".equals(request.method())) {
+                if ("GET".equals(request.method()) && request.target().startsWith("/api/v1/web/devices")) {
+                    response.json(200, "[]");
+                } else if (request.target().startsWith("/api/v1/web/devices") && "DELETE".equals(request.method())) {
                     response.send(204, null, "");
                 } else {
                     response.send(404, null, "");
@@ -716,6 +718,7 @@ class PmOperatorTest {
 
             assertEquals(0, run("web", "devices", "revoke", "dev-1", "--yes"));
             assertTrue(out.toString().contains("✓ Revoked: dev-1"));
+            assertEquals("/api/v1/web/devices", server.awaitRequest(Duration.ofSeconds(1)).target());
             assertEquals("/api/v1/web/devices/dev-1", server.awaitRequest(Duration.ofSeconds(1)).target());
 
             out.getBuffer().setLength(0);

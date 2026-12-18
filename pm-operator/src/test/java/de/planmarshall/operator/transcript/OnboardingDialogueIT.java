@@ -56,8 +56,9 @@ class OnboardingDialogueIT {
                         new GuidedStep("Look for CLI tools and stored tokens?", "y\n"),
                         new GuidedStep("Choose what this machine works with", "y\n"),
                         new GuidedStep("SonarCloud needs a token", "\n"),
-                        new GuidedStep("Check the providers with their tokens?", "\ntoken\n"),
-                        new GuidedStep("How should plans run on this machine?", "y\n"),
+                        new GuidedStep("Store the SonarCloud token", "continue\n"),
+                        new GuidedStep("Check the providers with their tokens?", "y\n"),
+                        new GuidedStep("How should plans run on this machine?", "\n"),
                         new GuidedStep("Review the setup of this machine", "\n"),
                         new GuidedStep("This machine is ready", "\n"));
 
