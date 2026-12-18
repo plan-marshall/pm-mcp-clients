@@ -364,7 +364,7 @@ class AnswerDirectFormTest {
                                "options": [{"key": "1", "label": "Rebase"}, {"key": "2", "label": "Keep"}]}]}
                             """);
 
-        var code = run("de", "", "answer", "Q-31", "1");
+        var code = run("de", "1\n", "answer", "Q-31", "-i");
 
         assertEquals(0, code, err.toString());
         assertTrue(out.toString().contains(
@@ -383,7 +383,7 @@ class AnswerDirectFormTest {
                                "options": [{"key": "1", "label": "Rebase"}, {"key": "2", "label": "Keep"}]}]}
                             """);
 
-        var code = run("de", "", "answer", "Q-31", "1");
+        var code = run("de", "1\n", "answer", "Q-31", "-i");
 
         assertEquals(0, code, err.toString());
         assertTrue(out.toString().contains("Frage Q-31 \u00b7 Plan fix-relay \u00b7 unbekannt"),

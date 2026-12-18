@@ -387,7 +387,7 @@ The console's own texts, area `operator`; the conventions of the texts are those
 
 |`operator.console.badge.landing_failed`
 |{count, plural, one {# landing failed} other {# landings failed}}
-|{count, plural, one {# Landen fehlgeschlagen} other {# Landungen fehlgeschlagen}}
+|{count, plural, one {# Abschluss fehlgeschlagen} other {# Abschlüsse fehlgeschlagen}}
 
 |`operator.console.badge.findings`
 |{count, plural, one {# new finding} other {# new findings}}
@@ -483,7 +483,7 @@ The console's own texts, area `operator`; the conventions of the texts are those
 
 |`operator.console.notice.landing_failed`
 |Epic {epic}: {what, select, removal {the removal from git failed} other {the landing failed}}: {reason}
-|Epic {epic}: {what, select, removal {das Entfernen aus git ist fehlgeschlagen} other {das Landen ist fehlgeschlagen}}: {reason}
+|Epic {epic}: {what, select, removal {das Entfernen aus git ist fehlgeschlagen} other {der Abschluss ist fehlgeschlagen}}: {reason}
 
 |`operator.console.notice.findings`
 |Epic {epic}: {count, plural, one {# new finding} other {# new findings}}

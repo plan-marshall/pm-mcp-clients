@@ -1905,7 +1905,7 @@ public final class OverviewFullScreenApp {
                             ? new ReportsLevel(page.items(), page.unreadCount())
                             : new ReportsLevel(List.of(), unreadReports.get());
         currentReports.set(level);
-        var rows = level.rows(locale);
+        var rows = level.rows(locale, clock);
         stack.push(TuiLevel.of(TuiLevel.Kind.REPORTS, "reports", level.breadcrumb(locale)), rows,
                             firstReportRowId(rows));
         if (page == null) {
@@ -1988,7 +1988,7 @@ public final class OverviewFullScreenApp {
             var lvl = stack.level();
             if (lvl != null && lvl.kind() == TuiLevel.Kind.REPORTS) {
                 var selected = stack.selected();
-                stack.refresh(level.rows(locale));
+                stack.refresh(level.rows(locale, clock));
                 if (selected != null && level.reportOf(selected.id()) != null) {
                     stack.select(selected.id());
                 }
@@ -3345,7 +3345,7 @@ public final class OverviewFullScreenApp {
         private void applyReports(ReportsLevel level, @Nullable String selectedRowId) {
             currentReports.set(level);
             unreadReports.set(level.unreadCount());
-            stack.refresh(level.rows(locale));
+            stack.refresh(level.rows(locale, clock));
             if (selectedRowId != null) {
                 stack.select(selectedRowId);
             }
@@ -3578,7 +3578,7 @@ public final class OverviewFullScreenApp {
         private void refreshReturnedReports() {
             var level = currentReports.get();
             if (level != null) {
-                stack.refresh(level.rows(locale));
+                stack.refresh(level.rows(locale, clock));
                 skipReportHeadings(1);
             }
         }
