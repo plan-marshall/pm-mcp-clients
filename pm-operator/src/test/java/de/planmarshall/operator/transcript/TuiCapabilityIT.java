@@ -604,6 +604,36 @@ class TuiCapabilityIT {
     }
 
     @Test
+    @DisplayName("--help on TERM=dumb writes no SGR sequence at all")
+    void helpOnDumbTerminalHasNoSgr() throws Exception {
+        try (var session = start(List.of("--help"), Map.of(TERM, "dumb"), 120, 30)) {
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
+            var raw = session.rawOutput();
+            assertAll(
+                                () -> assertTrue(raw.contains("Usage:") || raw.contains("Verwendung:"), raw),
+                                () -> assertFalse(raw.contains("\u001b["), raw)
+            );
+        }
+    }
+
+    @Test
+    @DisplayName("Ctrl+C at the entry's where prompt on TERM=dumb returns to the console prompt, never exit 130")
+    void ctrlCAtEntryWherePromptOnDumbLeavesToPrompt() throws Exception {
+        startScenario(StandardScenarios.ONBOARDING);
+        try (var session = start(List.of(), Map.of(TERM, "dumb"), 120, 30)) {
+            assertTrue(session.awaitText("Where do you want to set it up?", TIMEOUT), session.rawOutput());
+            session.send("\u0003");
+            assertTrue(session.awaitConsolePrompt(TIMEOUT),
+                                "exit=" + session.exitCode() + " raw=" + session.rawOutput());
+            assertFalse(session.awaitExit(Duration.ofMillis(200)), session.rawOutput());
+            session.send("exit\n");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
+        }
+    }
+
+    @Test
     @DisplayName("NO_COLOR writes no colour attribute, TERM=dumb no attribute at all")
     void colourSwitchesOff() throws Exception {
         startScenario(StandardScenarios.RUNNING_WORK);

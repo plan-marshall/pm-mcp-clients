@@ -67,7 +67,8 @@ class DegradationTest {
             var fallback = MessageCatalogue.format("en", "operator.tui.unavailable.dumb_terminal", Map.of());
             assertAll(
                                 () -> assertEquals(1, code, err.toString()),
-                                () -> assertTrue(err.toString().contains("nope"), err.toString()),
+                                () -> assertTrue(err.toString().contains("This runtime does not know the request"),
+                                                    err.toString()),
                                 () -> assertFalse(err.toString().contains(fallback), err.toString())
             );
         }
@@ -97,8 +98,7 @@ class DegradationTest {
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(output.contains("fix-relay") || output.contains("Running work"),
-                                                    output),
+                                () -> assertTrue(output.contains("pm-mcp-clients"), output),
                                 () -> assertFalse(output.contains("\u001b"), output)
             );
         }

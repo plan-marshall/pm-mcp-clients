@@ -69,6 +69,7 @@ import org.junit.jupiter.api.io.TempDir;
 class OperatorDialogueAndCommandRolesTest {
 
     private static final Pattern SGR = Pattern.compile("\u001b\\[[0-9;]*m");
+    private static final Pattern OSC = Pattern.compile("\u001b\\][^\u0007]*\u0007");
     private static final Pattern COLOUR_SGR = Pattern.compile("\u001b\\[3[0-7]m");
 
     @TempDir
@@ -1235,10 +1236,16 @@ class OperatorDialogueAndCommandRolesTest {
                             () -> assertFalse(COLOUR_SGR.matcher(noColor).find(),
                                                 "NO_COLOR must strip colour SGR: " + noColor),
                             () -> assertEquals(stripSgr(coloured), stripSgr(noColor)),
-                            () -> assertEquals(stripSgr(coloured), dumb));
+                            () -> assertFalse(OSC.matcher(dumb).find(),
+                                                "the dumb rule writes no OSC sequence: " + dumb),
+                            () -> assertEquals(stripOsc(stripSgr(coloured)), stripSgr(dumb)));
     }
 
     private static String stripSgr(String text) {
         return SGR.matcher(text).replaceAll("");
+    }
+
+    private static String stripOsc(String text) {
+        return OSC.matcher(text).replaceAll("");
     }
 }

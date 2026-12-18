@@ -67,6 +67,7 @@ import de.planmarshall.operator.planview.PlanViewLevel;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
+import de.planmarshall.operator.tui.FullScreenAvailability;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiScreenDriver;
 
@@ -131,6 +132,7 @@ public final class PlanCommand implements Callable<Integer> {
     private static final String SETTINGS_SUFFIX = "/settings";
 
     private final OperatorContext context;
+    private @Nullable FullScreenAvailability pendingUnavailable;
 
     @Spec
     CommandSpec spec = CommandSpec.create();
@@ -312,6 +314,11 @@ public final class PlanCommand implements Callable<Integer> {
         }
         var response = runtime.send(HttpRequest.get(path));
         if (response.status() == 200) {
+            if (pendingUnavailable != null) {
+                var unavailable = pendingUnavailable;
+                pendingUnavailable = null;
+                TuiScreenDriver.printUnavailable(context, err, unavailable);
+            }
             printProcess(out, response.bodyText());
             return 0;
         }
@@ -402,7 +409,8 @@ public final class PlanCommand implements Callable<Integer> {
         try {
             var availability = TuiScreenDriver.availability(context, terminal, TuiLayout.MIN_COLUMNS);
             if (!availability.available()) {
-                TuiScreenDriver.printUnavailable(context, spec.commandLine().getErr(), availability);
+                // A plan that does not exist must be refused before the fallback notice is shown.
+                pendingUnavailable = availability;
                 return null;
             }
             var app = new OverviewFullScreenApp(
