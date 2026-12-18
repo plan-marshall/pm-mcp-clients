@@ -1,0 +1,387 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" font-family="Inter, -apple-system, 'Segoe UI', sans-serif" role="img" aria-labelledby="t d">
+  <!-- theme-handling: A (theme-neutral; the component picture paints its own light and dark surfaces so the identity colours read exactly as specified) -->
+  <title id="t">Identity marks</title>
+  <desc id="d">The project mark and the epic stacked mark at 20, 24, 32 and 48 px in the light and dark themes, and the ten identity colours with the six epic tones of each hue, each tone shown with its letter colour.</desc>
+  <rect width="450" height="620" fill="#F7F7F5"/>
+  <rect x="450" width="450" height="620" fill="#161B22"/>
+  <text x="24" y="24" font-size="11" fill="#5F6672">light</text>
+  <text x="24" y="46" font-size="10" fill="#5F6672">identity marks</text>
+  <rect x="24.0" y="60" width="20" height="20" rx="4.4" fill="#3F53A3"/>
+  <text x="34.0" y="72.7" font-size="7.6" font-weight="700" text-anchor="middle" fill="#FFFFFF">CL</text>
+  <text x="34.0" y="120" font-size="9" text-anchor="middle" fill="#5F6672">20</text>
+  <rect x="62.0" y="60" width="24" height="24" rx="5.3" fill="#3F53A3"/>
+  <text x="74.0" y="75.2" font-size="9.1" font-weight="700" text-anchor="middle" fill="#FFFFFF">CL</text>
+  <text x="74.0" y="120" font-size="9" text-anchor="middle" fill="#5F6672">24</text>
+  <rect x="104.0" y="60" width="32" height="32" rx="7.0" fill="#3F53A3"/>
+  <text x="120.0" y="80.3" font-size="12.2" font-weight="700" text-anchor="middle" fill="#FFFFFF">CL</text>
+  <text x="120.0" y="120" font-size="9" text-anchor="middle" fill="#5F6672">32</text>
+  <rect x="154.0" y="60" width="48" height="48" rx="10.6" fill="#3F53A3"/>
+  <text x="178.0" y="90.4" font-size="18.2" font-weight="700" text-anchor="middle" fill="#FFFFFF">CL</text>
+  <text x="178.0" y="120" font-size="9" text-anchor="middle" fill="#5F6672">48</text>
+  <rect x="233.6" y="132.0" width="20" height="20" rx="4.4" fill="#3F53A3"/>
+  <rect x="230.0" y="135.6" width="20" height="20" rx="4.4" fill="#293986"/>
+  <text x="240.0" y="148.1" font-size="7.2" font-weight="700" text-anchor="middle" fill="#FFFFFF">RH</text>
+  <text x="240.0" y="200" font-size="9" text-anchor="middle" fill="#5F6672">20</text>
+  <rect x="269.9" y="132.0" width="24" height="24" rx="5.3" fill="#3F53A3"/>
+  <rect x="265.6" y="136.3" width="24" height="24" rx="5.3" fill="#293986"/>
+  <text x="277.6" y="151.3" font-size="8.6" font-weight="700" text-anchor="middle" fill="#FFFFFF">RH</text>
+  <text x="277.6" y="200" font-size="9" text-anchor="middle" fill="#5F6672">24</text>
+  <rect x="311.7" y="132.0" width="32" height="32" rx="7.0" fill="#3F53A3"/>
+  <rect x="305.9" y="137.8" width="32" height="32" rx="7.0" fill="#293986"/>
+  <text x="321.9" y="157.8" font-size="11.5" font-weight="700" text-anchor="middle" fill="#FFFFFF">RH</text>
+  <text x="321.9" y="200" font-size="9" text-anchor="middle" fill="#5F6672">32</text>
+  <rect x="364.3" y="132.0" width="48" height="48" rx="10.6" fill="#3F53A3"/>
+  <rect x="355.7" y="140.6" width="48" height="48" rx="10.6" fill="#293986"/>
+  <text x="379.7" y="170.7" font-size="17.3" font-weight="700" text-anchor="middle" fill="#FFFFFF">RH</text>
+  <text x="379.7" y="200" font-size="9" text-anchor="middle" fill="#5F6672">48</text>
+  <text x="24" y="224" font-size="10" fill="#5F6672">identity colours and epic tones 1–6</text>
+  <text x="94.0" y="242" font-size="9" text-anchor="middle" fill="#5F6672">id</text>
+  <text x="144.0" y="242" font-size="9" text-anchor="middle" fill="#5F6672">1</text>
+  <text x="194.0" y="242" font-size="9" text-anchor="middle" fill="#5F6672">2</text>
+  <text x="244.0" y="242" font-size="9" text-anchor="middle" fill="#5F6672">3</text>
+  <text x="294.0" y="242" font-size="9" text-anchor="middle" fill="#5F6672">4</text>
+  <text x="344.0" y="242" font-size="9" text-anchor="middle" fill="#5F6672">5</text>
+  <text x="394.0" y="242" font-size="9" text-anchor="middle" fill="#5F6672">6</text>
+  <text x="24" y="266" font-size="11" fill="#16181D">indigo</text>
+  <rect x="72" y="250" width="44" height="24" rx="4" fill="#3F53A3"/>
+  <text x="94" y="266" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="122" y="250" width="44" height="24" rx="4" fill="#293986"/>
+  <text x="144" y="266" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="172" y="250" width="44" height="24" rx="4" fill="#8BA6FD"/>
+  <text x="194" y="266" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="222" y="250" width="44" height="24" rx="4" fill="#17226D"/>
+  <text x="244" y="266" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="272" y="250" width="44" height="24" rx="4" fill="#7993E8"/>
+  <text x="294" y="266" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="322" y="250" width="44" height="24" rx="4" fill="#374B99"/>
+  <text x="344" y="266" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="372" y="250" width="44" height="24" rx="4" fill="#ADC2FF"/>
+  <text x="394" y="266" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="24" y="298" font-size="11" fill="#16181D">ocean</text>
+  <rect x="72" y="282" width="44" height="24" rx="4" fill="#006C98"/>
+  <text x="94" y="298" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="122" y="282" width="44" height="24" rx="4" fill="#004867"/>
+  <text x="144" y="298" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="172" y="282" width="44" height="24" rx="4" fill="#5EB6E6"/>
+  <text x="194" y="298" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="222" y="282" width="44" height="24" rx="4" fill="#003249"/>
+  <text x="244" y="298" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="272" y="282" width="44" height="24" rx="4" fill="#4AA3D2"/>
+  <text x="294" y="298" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="322" y="282" width="44" height="24" rx="4" fill="#005A7E"/>
+  <text x="344" y="298" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="372" y="282" width="44" height="24" rx="4" fill="#7BCFFF"/>
+  <text x="394" y="298" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="24" y="330" font-size="11" fill="#16181D">lagoon</text>
+  <rect x="72" y="314" width="44" height="24" rx="4" fill="#007979"/>
+  <text x="94" y="330" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="122" y="314" width="44" height="24" rx="4" fill="#004D4D"/>
+  <text x="144" y="330" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="172" y="314" width="44" height="24" rx="4" fill="#5EBDBC"/>
+  <text x="194" y="330" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="222" y="314" width="44" height="24" rx="4" fill="#003636"/>
+  <text x="244" y="330" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="272" y="314" width="44" height="24" rx="4" fill="#49AAA9"/>
+  <text x="294" y="330" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="322" y="314" width="44" height="24" rx="4" fill="#005F5F"/>
+  <text x="344" y="330" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="372" y="314" width="44" height="24" rx="4" fill="#78D7D6"/>
+  <text x="394" y="330" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="24" y="362" font-size="11" fill="#16181D">pine</text>
+  <rect x="72" y="346" width="44" height="24" rx="4" fill="#117555"/>
+  <text x="94" y="362" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="122" y="346" width="44" height="24" rx="4" fill="#004F38"/>
+  <text x="144" y="362" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="172" y="346" width="44" height="24" rx="4" fill="#68BF9B"/>
+  <text x="194" y="362" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="222" y="346" width="44" height="24" rx="4" fill="#003726"/>
+  <text x="244" y="362" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="272" y="346" width="44" height="24" rx="4" fill="#55AC89"/>
+  <text x="294" y="362" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="322" y="346" width="44" height="24" rx="4" fill="#006246"/>
+  <text x="344" y="362" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="372" y="346" width="44" height="24" rx="4" fill="#82D9B4"/>
+  <text x="394" y="362" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="24" y="394" font-size="11" fill="#16181D">moss</text>
+  <rect x="72" y="378" width="44" height="24" rx="4" fill="#4F7A34"/>
+  <text x="94" y="394" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="122" y="378" width="44" height="24" rx="4" fill="#264E01"/>
+  <text x="144" y="394" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="172" y="378" width="44" height="24" rx="4" fill="#8CBB73"/>
+  <text x="194" y="394" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="222" y="378" width="44" height="24" rx="4" fill="#183700"/>
+  <text x="244" y="394" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="272" y="378" width="44" height="24" rx="4" fill="#7AA761"/>
+  <text x="294" y="394" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="322" y="378" width="44" height="24" rx="4" fill="#365F19"/>
+  <text x="344" y="394" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="372" y="378" width="44" height="24" rx="4" fill="#A5D48B"/>
+  <text x="394" y="394" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="24" y="426" font-size="11" fill="#16181D">ochre</text>
+  <rect x="72" y="410" width="44" height="24" rx="4" fill="#926E10"/>
+  <text x="94" y="426" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="122" y="410" width="44" height="24" rx="4" fill="#553E00"/>
+  <text x="144" y="426" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="172" y="410" width="44" height="24" rx="4" fill="#CBA553"/>
+  <text x="194" y="426" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="222" y="410" width="44" height="24" rx="4" fill="#3C2B00"/>
+  <text x="244" y="426" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="272" y="410" width="44" height="24" rx="4" fill="#B7933F"/>
+  <text x="294" y="426" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="322" y="410" width="44" height="24" rx="4" fill="#694E00"/>
+  <text x="344" y="426" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="372" y="410" width="44" height="24" rx="4" fill="#E5BF6D"/>
+  <text x="394" y="426" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="24" y="458" font-size="11" fill="#16181D">rust</text>
+  <rect x="72" y="442" width="44" height="24" rx="4" fill="#A84811"/>
+  <text x="94" y="458" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="122" y="442" width="44" height="24" rx="4" fill="#6F2A00"/>
+  <text x="144" y="458" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="172" y="442" width="44" height="24" rx="4" fill="#F28C5C"/>
+  <text x="194" y="458" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="222" y="442" width="44" height="24" rx="4" fill="#4F1C00"/>
+  <text x="244" y="458" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="272" y="442" width="44" height="24" rx="4" fill="#DE7949"/>
+  <text x="294" y="458" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="322" y="442" width="44" height="24" rx="4" fill="#883500"/>
+  <text x="344" y="458" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="372" y="442" width="44" height="24" rx="4" fill="#FFAE89"/>
+  <text x="394" y="458" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="24" y="490" font-size="11" fill="#16181D">brick</text>
+  <rect x="72" y="474" width="44" height="24" rx="4" fill="#A12E39"/>
+  <text x="94" y="490" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="122" y="474" width="44" height="24" rx="4" fill="#7F041E"/>
+  <text x="144" y="490" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="172" y="474" width="44" height="24" rx="4" fill="#FB8083"/>
+  <text x="194" y="490" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="222" y="474" width="44" height="24" rx="4" fill="#5C0012"/>
+  <text x="244" y="490" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="272" y="474" width="44" height="24" rx="4" fill="#E66D71"/>
+  <text x="294" y="490" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="322" y="474" width="44" height="24" rx="4" fill="#93202E"/>
+  <text x="344" y="490" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="372" y="474" width="44" height="24" rx="4" fill="#FFAAA9"/>
+  <text x="394" y="490" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="24" y="522" font-size="11" fill="#16181D">plum</text>
+  <rect x="72" y="506" width="44" height="24" rx="4" fill="#7B3A7F"/>
+  <text x="94" y="522" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="122" y="506" width="44" height="24" rx="4" fill="#632267"/>
+  <text x="144" y="522" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="172" y="506" width="44" height="24" rx="4" fill="#D48DD8"/>
+  <text x="194" y="522" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="222" y="506" width="44" height="24" rx="4" fill="#4B0750"/>
+  <text x="244" y="522" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="272" y="506" width="44" height="24" rx="4" fill="#C07BC4"/>
+  <text x="294" y="522" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="322" y="506" width="44" height="24" rx="4" fill="#753479"/>
+  <text x="344" y="522" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="372" y="506" width="44" height="24" rx="4" fill="#EFA6F2"/>
+  <text x="394" y="522" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="24" y="554" font-size="11" fill="#16181D">slate</text>
+  <rect x="72" y="538" width="44" height="24" rx="4" fill="#515F6E"/>
+  <text x="94" y="554" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="122" y="538" width="44" height="24" rx="4" fill="#364452"/>
+  <text x="144" y="554" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="172" y="538" width="44" height="24" rx="4" fill="#9DADBE"/>
+  <text x="194" y="554" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="222" y="538" width="44" height="24" rx="4" fill="#222F3C"/>
+  <text x="244" y="554" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="272" y="538" width="44" height="24" rx="4" fill="#8B9AAB"/>
+  <text x="294" y="554" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="322" y="538" width="44" height="24" rx="4" fill="#465463"/>
+  <text x="344" y="554" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="372" y="538" width="44" height="24" rx="4" fill="#B6C6D7"/>
+  <text x="394" y="554" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="24" y="590" font-size="10" fill="#5F6672">identity fill (id) and the six epic tones, letters shown on each fill</text>
+  <text x="24" y="604" font-size="10" fill="#5F6672">white letters below 0.6 lightness, ink letters above</text>
+  <text x="474" y="24" font-size="11" fill="#8B95A7">dark</text>
+  <text x="474" y="46" font-size="10" fill="#8B95A7">identity marks</text>
+  <rect x="474.0" y="60" width="20" height="20" rx="4.4" fill="#87A0F0"/>
+  <text x="484.0" y="72.7" font-size="7.6" font-weight="700" text-anchor="middle" fill="#0E1116">CL</text>
+  <text x="484.0" y="120" font-size="9" text-anchor="middle" fill="#8B95A7">20</text>
+  <rect x="512.0" y="60" width="24" height="24" rx="5.3" fill="#87A0F0"/>
+  <text x="524.0" y="75.2" font-size="9.1" font-weight="700" text-anchor="middle" fill="#0E1116">CL</text>
+  <text x="524.0" y="120" font-size="9" text-anchor="middle" fill="#8B95A7">24</text>
+  <rect x="554.0" y="60" width="32" height="32" rx="7.0" fill="#87A0F0"/>
+  <text x="570.0" y="80.3" font-size="12.2" font-weight="700" text-anchor="middle" fill="#0E1116">CL</text>
+  <text x="570.0" y="120" font-size="9" text-anchor="middle" fill="#8B95A7">32</text>
+  <rect x="604.0" y="60" width="48" height="48" rx="10.6" fill="#87A0F0"/>
+  <text x="628.0" y="90.4" font-size="18.2" font-weight="700" text-anchor="middle" fill="#0E1116">CL</text>
+  <text x="628.0" y="120" font-size="9" text-anchor="middle" fill="#8B95A7">48</text>
+  <rect x="683.6" y="132.0" width="20" height="20" rx="4.4" fill="#87A0F0"/>
+  <rect x="680.0" y="135.6" width="20" height="20" rx="4.4" fill="#BFD0FF"/>
+  <text x="690.0" y="148.1" font-size="7.2" font-weight="700" text-anchor="middle" fill="#0E1116">RH</text>
+  <text x="690.0" y="200" font-size="9" text-anchor="middle" fill="#8B95A7">20</text>
+  <rect x="719.9" y="132.0" width="24" height="24" rx="5.3" fill="#87A0F0"/>
+  <rect x="715.6" y="136.3" width="24" height="24" rx="5.3" fill="#BFD0FF"/>
+  <text x="727.6" y="151.3" font-size="8.6" font-weight="700" text-anchor="middle" fill="#0E1116">RH</text>
+  <text x="727.6" y="200" font-size="9" text-anchor="middle" fill="#8B95A7">24</text>
+  <rect x="761.7" y="132.0" width="32" height="32" rx="7.0" fill="#87A0F0"/>
+  <rect x="755.9" y="137.8" width="32" height="32" rx="7.0" fill="#BFD0FF"/>
+  <text x="771.9" y="157.8" font-size="11.5" font-weight="700" text-anchor="middle" fill="#0E1116">RH</text>
+  <text x="771.9" y="200" font-size="9" text-anchor="middle" fill="#8B95A7">32</text>
+  <rect x="814.3" y="132.0" width="48" height="48" rx="10.6" fill="#87A0F0"/>
+  <rect x="805.7" y="140.6" width="48" height="48" rx="10.6" fill="#BFD0FF"/>
+  <text x="829.7" y="170.7" font-size="17.3" font-weight="700" text-anchor="middle" fill="#0E1116">RH</text>
+  <text x="829.7" y="200" font-size="9" text-anchor="middle" fill="#8B95A7">48</text>
+  <text x="474" y="224" font-size="10" fill="#8B95A7">identity colours and epic tones 1–6</text>
+  <text x="544.0" y="242" font-size="9" text-anchor="middle" fill="#8B95A7">id</text>
+  <text x="594.0" y="242" font-size="9" text-anchor="middle" fill="#8B95A7">1</text>
+  <text x="644.0" y="242" font-size="9" text-anchor="middle" fill="#8B95A7">2</text>
+  <text x="694.0" y="242" font-size="9" text-anchor="middle" fill="#8B95A7">3</text>
+  <text x="744.0" y="242" font-size="9" text-anchor="middle" fill="#8B95A7">4</text>
+  <text x="794.0" y="242" font-size="9" text-anchor="middle" fill="#8B95A7">5</text>
+  <text x="844.0" y="242" font-size="9" text-anchor="middle" fill="#8B95A7">6</text>
+  <text x="474" y="266" font-size="11" fill="#E6EAF2">indigo</text>
+  <rect x="522" y="250" width="44" height="24" rx="4" fill="#87A0F0"/>
+  <text x="544" y="266" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="572" y="250" width="44" height="24" rx="4" fill="#BFD0FF"/>
+  <text x="594" y="266" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="622" y="250" width="44" height="24" rx="4" fill="#4458A1"/>
+  <text x="644" y="266" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="672" y="250" width="44" height="24" rx="4" fill="#DFE7FF"/>
+  <text x="694" y="266" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="722" y="250" width="44" height="24" rx="4" fill="#34468E"/>
+  <text x="744" y="266" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="772" y="250" width="44" height="24" rx="4" fill="#A4BBFF"/>
+  <text x="794" y="266" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="822" y="250" width="44" height="24" rx="4" fill="#768EDC"/>
+  <text x="844" y="266" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="474" y="298" font-size="11" fill="#E6EAF2">ocean</text>
+  <rect x="522" y="282" width="44" height="24" rx="4" fill="#57AFE0"/>
+  <text x="544" y="298" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="572" y="282" width="44" height="24" rx="4" fill="#9CDAFF"/>
+  <text x="594" y="298" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="622" y="282" width="44" height="24" rx="4" fill="#00658E"/>
+  <text x="644" y="298" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="672" y="282" width="44" height="24" rx="4" fill="#CFEDFF"/>
+  <text x="694" y="298" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="722" y="282" width="44" height="24" rx="4" fill="#005476"/>
+  <text x="744" y="298" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="772" y="282" width="44" height="24" rx="4" fill="#71C9FA"/>
+  <text x="794" y="298" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="822" y="282" width="44" height="24" rx="4" fill="#439CCC"/>
+  <text x="844" y="298" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="474" y="330" font-size="11" fill="#E6EAF2">lagoon</text>
+  <rect x="522" y="314" width="44" height="24" rx="4" fill="#50BFBE"/>
+  <text x="544" y="330" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="572" y="314" width="44" height="24" rx="4" fill="#7AE6E5"/>
+  <text x="594" y="330" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="622" y="314" width="44" height="24" rx="4" fill="#006C6C"/>
+  <text x="644" y="330" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="672" y="314" width="44" height="24" rx="4" fill="#91FDFD"/>
+  <text x="694" y="330" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="722" y="314" width="44" height="24" rx="4" fill="#005959"/>
+  <text x="744" y="330" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="772" y="314" width="44" height="24" rx="4" fill="#65D2D2"/>
+  <text x="794" y="330" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="822" y="314" width="44" height="24" rx="4" fill="#31A5A5"/>
+  <text x="844" y="330" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="474" y="362" font-size="11" fill="#E6EAF2">pine</text>
+  <rect x="522" y="346" width="44" height="24" rx="4" fill="#58BA93"/>
+  <text x="544" y="362" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="572" y="346" width="44" height="24" rx="4" fill="#87E8BF"/>
+  <text x="594" y="362" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="622" y="346" width="44" height="24" rx="4" fill="#006F4F"/>
+  <text x="644" y="362" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="672" y="346" width="44" height="24" rx="4" fill="#A1FFD6"/>
+  <text x="694" y="362" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="722" y="346" width="44" height="24" rx="4" fill="#005C41"/>
+  <text x="744" y="362" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="772" y="346" width="44" height="24" rx="4" fill="#73D4AC"/>
+  <text x="794" y="362" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="822" y="346" width="44" height="24" rx="4" fill="#44A781"/>
+  <text x="844" y="362" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="474" y="394" font-size="11" fill="#E6EAF2">moss</text>
+  <rect x="522" y="378" width="44" height="24" rx="4" fill="#8CBF70"/>
+  <text x="544" y="394" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="572" y="378" width="44" height="24" rx="4" fill="#AFE392"/>
+  <text x="594" y="394" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="622" y="378" width="44" height="24" rx="4" fill="#3E6C1D"/>
+  <text x="644" y="394" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="672" y="378" width="44" height="24" rx="4" fill="#C5FAA8"/>
+  <text x="694" y="394" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="722" y="378" width="44" height="24" rx="4" fill="#2D5A04"/>
+  <text x="744" y="394" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="772" y="378" width="44" height="24" rx="4" fill="#9CCF7F"/>
+  <text x="794" y="394" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="822" y="378" width="44" height="24" rx="4" fill="#71A255"/>
+  <text x="844" y="394" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="474" y="426" font-size="11" fill="#E6EAF2">ochre</text>
+  <rect x="522" y="410" width="44" height="24" rx="4" fill="#DBB155"/>
+  <text x="544" y="426" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="572" y="410" width="44" height="24" rx="4" fill="#F5CB70"/>
+  <text x="594" y="426" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="622" y="410" width="44" height="24" rx="4" fill="#775800"/>
+  <text x="644" y="426" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="672" y="410" width="44" height="24" rx="4" fill="#FFE5AF"/>
+  <text x="694" y="426" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="722" y="410" width="44" height="24" rx="4" fill="#624800"/>
+  <text x="744" y="426" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="772" y="410" width="44" height="24" rx="4" fill="#E1B75C"/>
+  <text x="794" y="426" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="822" y="410" width="44" height="24" rx="4" fill="#B48C2B"/>
+  <text x="844" y="426" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="474" y="458" font-size="11" fill="#E6EAF2">rust</text>
+  <rect x="522" y="442" width="44" height="24" rx="4" fill="#E7885D"/>
+  <text x="544" y="458" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="572" y="442" width="44" height="24" rx="4" fill="#FFC1A5"/>
+  <text x="594" y="458" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="622" y="442" width="44" height="24" rx="4" fill="#97400D"/>
+  <text x="644" y="458" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="672" y="442" width="44" height="24" rx="4" fill="#FFE1D3"/>
+  <text x="694" y="458" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="722" y="442" width="44" height="24" rx="4" fill="#803200"/>
+  <text x="744" y="458" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="772" y="442" width="44" height="24" rx="4" fill="#FFA47A"/>
+  <text x="794" y="458" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="822" y="442" width="44" height="24" rx="4" fill="#D2764A"/>
+  <text x="844" y="458" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="474" y="490" font-size="11" fill="#E6EAF2">brick</text>
+  <rect x="522" y="474" width="44" height="24" rx="4" fill="#E8777A"/>
+  <text x="544" y="490" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="572" y="474" width="44" height="24" rx="4" fill="#FFBEBD"/>
+  <text x="594" y="490" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="622" y="474" width="44" height="24" rx="4" fill="#9D343B"/>
+  <text x="644" y="490" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="672" y="474" width="44" height="24" rx="4" fill="#FFDFDE"/>
+  <text x="694" y="490" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="722" y="474" width="44" height="24" rx="4" fill="#89202B"/>
+  <text x="744" y="490" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="772" y="474" width="44" height="24" rx="4" fill="#FF9F9F"/>
+  <text x="794" y="490" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="822" y="474" width="44" height="24" rx="4" fill="#DA6B6E"/>
+  <text x="844" y="490" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="474" y="522" font-size="11" fill="#E6EAF2">plum</text>
+  <rect x="522" y="506" width="44" height="24" rx="4" fill="#C781CB"/>
+  <text x="544" y="522" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="572" y="506" width="44" height="24" rx="4" fill="#FBB4FF"/>
+  <text x="594" y="522" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="622" y="506" width="44" height="24" rx="4" fill="#814085"/>
+  <text x="644" y="522" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="672" y="506" width="44" height="24" rx="4" fill="#FEDAFF"/>
+  <text x="694" y="522" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="722" y="506" width="44" height="24" rx="4" fill="#6F2E73"/>
+  <text x="744" y="522" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="772" y="506" width="44" height="24" rx="4" fill="#E8A0EC"/>
+  <text x="794" y="522" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="822" y="506" width="44" height="24" rx="4" fill="#BA75BE"/>
+  <text x="844" y="522" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="474" y="554" font-size="11" fill="#E6EAF2">slate</text>
+  <rect x="522" y="538" width="44" height="24" rx="4" fill="#97A7B7"/>
+  <text x="544" y="554" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="572" y="538" width="44" height="24" rx="4" fill="#C3D3E4"/>
+  <text x="594" y="554" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="622" y="538" width="44" height="24" rx="4" fill="#515F6E"/>
+  <text x="644" y="554" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="672" y="538" width="44" height="24" rx="4" fill="#D9EAFC"/>
+  <text x="694" y="554" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="722" y="538" width="44" height="24" rx="4" fill="#414F5D"/>
+  <text x="744" y="554" font-size="10" font-weight="600" text-anchor="middle" fill="#FFFFFF">A</text>
+  <rect x="772" y="538" width="44" height="24" rx="4" fill="#B0C0D1"/>
+  <text x="794" y="554" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <rect x="822" y="538" width="44" height="24" rx="4" fill="#8594A4"/>
+  <text x="844" y="554" font-size="10" font-weight="600" text-anchor="middle" fill="#0E1116">A</text>
+  <text x="474" y="590" font-size="10" fill="#8B95A7">identity fill (id) and the six epic tones, letters shown on each fill</text>
+  <text x="474" y="604" font-size="10" fill="#8B95A7">white letters below 0.6 lightness, ink letters above</text>
+</svg>
