@@ -365,7 +365,7 @@ The palette is semantic: a view names the role, not the hue. The tokens are defi
 
 |Brand
 |`--color-brand`, `--color-brand-hover`, `--color-brand-subtle`
-|The one primary act of a screen, the focus ring, the selected item (its row, its tab, the chosen option of a segmented control). Never an id, a count, a marker, a tag, a kind, or a link, and never the brand icon, which draws in the mascot palette (`--color-mascot-*`, link:brand-mark.adoc#palette[Brand Mark and Mascot, The Mascot Palette]), a palette no state, act, row, tag or text of the interface takes.
+|The one primary act of a screen, the focus ring, the selected item (its row, its tab, the chosen option of a segmented control). Never an id, a count, a marker, a tag, a kind, or a link, and never the brand icon, which draws in the mascot palette (`--color-mascot-*`, link:brand-mark.adoc#palette[Brand Mark and Mascot, The Mascot Palette]), a palette no state, act, row, tag or text of the interface takes; the one exception is the printed identity mark's ink and outline in `--color-mascot-outline`, which stays dark on white paper in both themes (link:components-identity.adoc#sizes[Identity Marks, Sizes and Forced Colours]).
 
 |Attention
 |`--color-attention`, `--color-attention-subtle`, `--color-attention-text`

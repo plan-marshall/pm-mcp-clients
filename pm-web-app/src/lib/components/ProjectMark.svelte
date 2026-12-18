@@ -156,7 +156,7 @@
   @media print {
     .identity-mark {
       background-color: transparent;
-      /* The mascot outline is the one token dark in both themes, so printed letters stay on paper. */
+      /* The mascot outline is dark in both themes, so printed letters stay on paper. */
       color: var(--color-mascot-outline);
       outline: 1px solid var(--color-mascot-outline);
     }

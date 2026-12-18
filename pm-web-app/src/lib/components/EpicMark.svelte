@@ -159,7 +159,7 @@
     }
 
     .epic-mark__front {
-      /* The mascot outline is the one token dark in both themes, so printed letters stay on paper. */
+      /* The mascot outline is dark in both themes, so printed letters stay on paper. */
       color: var(--color-mascot-outline);
     }
 

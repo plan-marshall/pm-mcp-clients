@@ -156,7 +156,7 @@ Every value above is the proposal of VD-P-02 except the tuned brand and strong-b
 
 === Mascot Palette Tokens
 
-The five colours of the brand icon, `--color-mascot-*`, are the same in both themes, so no theme block overrides them. What each draws and why is link:brand-mark.adoc#palette[Brand Mark and Mascot, The Mascot Palette]; the contrast is measured against `--color-bg-rail`, `--color-bg-surface`, `--color-bg-app`, `--color-bg-subtle` and a light and a dark browser tab strip (link:brand-mark.adoc#theme[Brand Mark and Mascot, Theme and Contrast]). No state, act, row, tag or text takes them.
+The five colours of the brand icon, `--color-mascot-*`, are the same in both themes, so no theme block overrides them. What each draws and why is link:brand-mark.adoc#palette[Brand Mark and Mascot, The Mascot Palette]; the contrast is measured against `--color-bg-rail`, `--color-bg-surface`, `--color-bg-app`, `--color-bg-subtle` and a light and a dark browser tab strip (link:brand-mark.adoc#theme[Brand Mark and Mascot, Theme and Contrast]). No state, act, row, tag or text of the interface takes them; the one exception is the printed identity mark's ink and outline, which take `--color-mascot-outline` so they stay dark on white paper in both themes (link:components-identity.adoc#sizes[Identity Marks, Sizes and Forced Colours]).
 
 [cols="2,1,2,2",options="header"]
 |===
@@ -255,11 +255,12 @@ Contrast ratio between two luminances \(L_1\) (lighter) and \(L_2\) (darker) is 
 [#audit-allowlist]
 == The Audit Allowlist
 
-Three reasoned, functional exceptions carry colour literals; the first sits inside the scanned surface, the second outside it, the third in `tokens.css` itself:
+Four reasoned, functional exceptions carry colour literals; the first sits inside the scanned surface, the second and fourth outside it, the third in `tokens.css` itself:
 
 * **`PairingQr.svelte`:** SVG QR code modules use `#ffffff` (quiet zone and light modules) and `#000000` (dark modules). QR code optical scanners require strict binary black-on-white module contrast regardless of operating system or browser theme.
 * **The two browser-tab copies** (`pm-web-app/static/brand-mark.svg`, `pm-web-app/static/brand-mark-attention.svg`): a standalone SVG has no page context for `currentColor`, so they bake their colours and the attention dot. Today they carry the light-theme brand colour of the earlier mark; the D3 brand assets package redraws them on the chosen brand icon in the mascot palette, and link:brand-mark.adoc#favicon[Brand Mark and Mascot, The Browser Tab] names those values.
 * **The mascot palette** (`--color-mascot-*`, <<token-contract>>): the brand icon's literal colours, the same in both themes (link:brand-mark.adoc#palette[Brand Mark and Mascot, The Mascot Palette]). They join `tokens.css` with the D3 brand assets package; `tokens.test.ts` allows their literals there only, and the kind-tint check reads the fur and the gold from them (link:brand-mark.adoc#implementation[Brand Mark and Mascot, Implementation]).
+* **The identity favicon drawing** (`pm-web-app/static/identity-mark-favicon.svg`): a standalone SVG has no page context for tokens, so it bakes the light-theme indigo fill `#3F53A3` and white letters `#FFFFFF` of the identity table for its single 16 px drawing; the wiring into the per-route tab icon belongs to PLAN-28 (link:components-identity.adoc#sizes[Identity Marks, Sizes and Forced Colours]).
 
 All other components and views must reference defined tokens in `tokens.css`. Static scans in `tokens.test.ts` enforce zero unexpected color literals across `pm-web-app/src/lib/`; the `static/` copies are outside that scan and are documented in link:brand-mark.adoc[Brand Mark].
 
