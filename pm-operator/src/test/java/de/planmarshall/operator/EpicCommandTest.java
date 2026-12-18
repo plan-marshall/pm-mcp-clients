@@ -602,9 +602,10 @@ class EpicCommandTest {
         });
 
         int code = execute("epic", "auto", "ep-001", "on");
+        var output = TestText.plain(out.toString());
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("✓ Automatic for ep-001: on"))
+                            () -> assertTrue(output.contains("✓ Automatic for ep-001: on"), output)
         );
     }
 
@@ -621,7 +622,8 @@ class EpicCommandTest {
 
         int code = execute("epic", "auto", "ep-001", "--common-files", "5");
         assertEquals(0, code);
-        assertTrue(out.toString().contains("✓ Common files allowed for ep-001: 5"));
+        assertTrue(TestText.plain(out.toString()).contains("✓ Common files allowed for ep-001: 5"),
+                            out.toString());
     }
 
     @Test
@@ -668,7 +670,7 @@ class EpicCommandTest {
 
         int code = execute("epic", "archive", "ep-001");
         assertEquals(0, code);
-        assertTrue(out.toString().contains("✓ ep-001 archived"));
+        assertTrue(TestText.plain(out.toString()).contains("✓ ep-001 archived"), out.toString());
     }
 
     @Test
@@ -731,9 +733,10 @@ class EpicCommandTest {
         });
 
         int code = execute("epic", "cancel", "ep-001", "--reason", "Scope cancelled");
+        var output = TestText.plain(out.toString());
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("✓ ep-001 cancelled"))
+                            () -> assertTrue(output.contains("✓ ep-001 cancelled"), output)
         );
     }
 

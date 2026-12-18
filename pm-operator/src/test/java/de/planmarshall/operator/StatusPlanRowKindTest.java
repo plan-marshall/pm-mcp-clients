@@ -133,7 +133,7 @@ class StatusPlanRowKindTest {
         serve(wireKind);
 
         var code = run("status");
-        var output = out.toString();
+        var output = TestText.plain(out.toString());
 
         assertAll(
                             () -> assertEquals(0, code, output),
@@ -155,7 +155,7 @@ class StatusPlanRowKindTest {
         serve(wireKind);
 
         var code = run("status", "--by-epic");
-        var output = out.toString();
+        var output = TestText.plain(out.toString());
 
         assertAll(
                             () -> assertEquals(0, code, output),
@@ -173,10 +173,10 @@ class StatusPlanRowKindTest {
         serve(unknown);
 
         var byPlan = run("status");
-        var planOutput = out.toString();
+        var planOutput = TestText.plain(out.toString());
         out.getBuffer().setLength(0);
         var byEpic = run("status", "--by-epic");
-        var epicOutput = out.toString();
+        var epicOutput = TestText.plain(out.toString());
 
         assertAll(
                             () -> assertEquals(0, byPlan, planOutput),

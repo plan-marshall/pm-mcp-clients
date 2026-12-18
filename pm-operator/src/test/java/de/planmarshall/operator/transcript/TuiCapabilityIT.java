@@ -561,7 +561,7 @@ class TuiCapabilityIT {
     }
 
     @Test
-    @DisplayName("the design's roles reach the running-work views: attention yellow, done green, danger red, running cyan, a bold header and dim details")
+    @DisplayName("the design's roles reach the running-work views: colour on a glyph only, a bold header, no faint text and the selection in plain reverse")
     void rolesReachTheViews() throws Exception {
         startScenario(StandardScenarios.RUNNING_WORK);
         try (var session = start(List.of("plans"), Map.of(), 120, 30)) {
@@ -577,7 +577,7 @@ class TuiCapabilityIT {
             assertTrue(session.awaitText("tokens so far", TIMEOUT), session.rawOutput());
             var plan = session.screen();
             assertColour(plan, "\u2713", 2);
-            assertColour(plan, "\u25b6", 6);
+            assertNoColourOfCell(plan, "tokens so far");
 
             session.send("q");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
@@ -585,7 +585,7 @@ class TuiCapabilityIT {
         try (var session = start(List.of("status"), Map.of(), 120, 30)) {
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
-            assertColour(session.screen(), "failed", 1);
+            assertColour(session.screen(), "\u2717", 1);
         }
         startScenario(StandardScenarios.REPORTS_AND_SYSTEM);
         try (var session = start(List.of(), Map.of(), 120, 30)) {
@@ -593,7 +593,7 @@ class TuiCapabilityIT {
             session.send("system\n");
             assertTrue(session.awaitText("System", TIMEOUT), session.rawOutput());
             assertTrue(session.alternateScreenActive(), session.screenText());
-            assertDimDetails(session.screen());
+            assertRuleFaint(session.screen());
 
             session.send("q");
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
@@ -653,12 +653,32 @@ class TuiCapabilityIT {
 
     /**
      * @param screen the captured screen
+     * @param text   text whose cells must carry no role colour
      */
-    static void assertDimDetails(AnsiScreen screen) {
-        assertTrue(screen.cellStyles().stream().skip(2)
-                                                .flatMap(List::stream)
-                                                .anyMatch(AnsiScreen.CellStyle::dim),
-                            "no details line is dim:\n" + String.join("\n", screen.lines()));
+    static void assertNoColourOfCell(AnsiScreen screen, String text) {
+        for (int row = 0; row < screen.lines().size(); row++) {
+            var line = screen.lines().get(row);
+            int column = line.indexOf(text);
+            if (column < 0) {
+                continue;
+            }
+            var cell = screen.cellStyles().get(row).get(column);
+            assertTrue(cell.colour() < 0, text + " carries a role colour at row " + (row + 1) + ": " + line);
+            return;
+        }
+        throw new AssertionError("no row holds " + text + ":\n" + String.join("\n", screen.lines()));
+    }
+
+    /**
+     * @param screen the captured screen
+     */
+    static void assertRuleFaint(AnsiScreen screen) {
+        var ruleRow = screen.lines().get(1);
+        assertTrue(ruleRow.chars().allMatch(ch -> ch == 0x2500), "second row is no rule: " + ruleRow);
+        assertTrue(screen.cellStyles().get(1).stream().allMatch(AnsiScreen.CellStyle::dim),
+                            "the rule is not faint:\n" + String.join("\n", screen.lines()));
+        assertTrue(screen.cellStyles().stream().skip(2).flatMap(List::stream).noneMatch(AnsiScreen.CellStyle::dim),
+                            "text is faint:\n" + String.join("\n", screen.lines()));
     }
 
     /**

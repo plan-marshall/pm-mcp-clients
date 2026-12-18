@@ -95,10 +95,11 @@ class PmConsoleEventsTest {
             console.applyConsoleEvent("device.paired", Map.of("type", "paired", "label", label), reader);
         }
         var text = rendered.toString(StandardCharsets.UTF_8);
+        var plain = TestText.plain(text);
         assertAll(
-                            () -> assertEquals(2, occurrences(text, "Paired: " + label), text),
-                            () -> assertEquals(2, occurrences(text, "✓ Paired: " + label), text),
-                            () -> assertTrue(text.contains("FRESH-CODE"), text)
+                            () -> assertEquals(2, occurrences(plain, "Paired: " + label), text),
+                            () -> assertEquals(2, occurrences(plain, "✓ Paired: " + label), text),
+                            () -> assertTrue(plain.contains("FRESH-CODE"), text)
         );
     }
 

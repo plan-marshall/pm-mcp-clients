@@ -438,16 +438,19 @@ class RowLayoutRolesTest {
     class PrintedTree {
 
         @Test
-        @DisplayName("done, failed and an operator wait carry the done, danger and attention colour")
+        @DisplayName("done, failed and an operator wait colour their leading glyph and leave the text plain")
         void stateRoles() {
             var style = Style.enabled();
             assertAll(
-                                () -> assertTrue(style.paint(OperatorStyle.stateRole("done"), "done")
-                                                    .contains("\u001b[32m")),
-                                () -> assertTrue(style.paint(OperatorStyle.stateRole("failed"), "failed")
-                                                    .contains("\u001b[31m")),
-                                () -> assertTrue(style.paint(OperatorStyle.stateRole("waiting_for_operator"),
-                                                    "waiting").contains("\u001b[33m")),
+                                () -> assertEquals("\u001b[32m\u2713\u001b[0m done",
+                                                    style.paint(OperatorStyle.stateRole("done"), "\u2713 done")),
+                                () -> assertEquals("\u001b[31m\u2717\u001b[0m failed",
+                                                    style.paint(OperatorStyle.stateRole("failed"), "\u2717 failed")),
+                                () -> assertEquals("\u001b[33m!\u001b[0m waiting",
+                                                    style.paint(OperatorStyle.stateRole("waiting_for_operator"),
+                                                                        "! waiting")),
+                                () -> assertEquals("done",
+                                                    style.paint(OperatorStyle.stateRole("done"), "done")),
                                 () -> assertEquals(Style.Role.DONE, OperatorStyle.stateRole("done")),
                                 () -> assertEquals(Style.Role.DANGER, OperatorStyle.stateRole("failed")),
                                 () -> assertEquals(Style.Role.ATTENTION,
@@ -455,10 +458,10 @@ class RowLayoutRolesTest {
         }
 
         @Test
-        @DisplayName("NO_COLOR leaves the printed state word plain")
+        @DisplayName("NO_COLOR leaves the printed state glyph and word plain")
         void plainUnderNoColor() {
             var off = Style.forEnvironment(true, Map.of("NO_COLOR", "1"));
-            assertEquals("done", off.paint(OperatorStyle.stateRole("done"), "done"));
+            assertEquals("\u2713 done", off.paint(OperatorStyle.stateRole("done"), "\u2713 done"));
         }
     }
 }

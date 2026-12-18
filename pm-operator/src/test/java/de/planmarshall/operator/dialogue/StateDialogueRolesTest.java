@@ -32,7 +32,7 @@ import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.ClientEnvironment;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.PmOperator;
-import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.TestText;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,25 +48,24 @@ class StateDialogueRolesTest {
     private static final Pattern COLOUR_SGR = Pattern.compile("\u001b\\[3[0-7]m");
 
     @Test
-    @DisplayName("StateDialogue paints done, failed, attention, running, place and muted roles and strips colour under NO_COLOR")
+    @DisplayName("StateDialogue keeps the place weight, draws no colour on text without a leading glyph and strips colour under NO_COLOR")
     void stateDialogueCarriesRoles(@TempDir Path tempDir) throws Exception {
         var coloured = runFrames(tempDir, false, false);
         var noColor = runFrames(tempDir, true, false);
         var dumb = runFrames(tempDir, true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[32m"), "expected DONE (32m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[36m"), "expected RUNNING (36m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[2m"), "expected MUTED (2m): " + coloured),
+                            () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                                                "colour roles on text without a leading glyph stay default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[1m[3/10] Identity · \u001b[0m"
+                                                + "How should the project be named?"),
+                                                "step header keeps PLACE weight and the title stays default: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("Probe failed"),
+                                                "visible text stays: " + coloured),
                             () -> assertFalse(COLOUR_SGR.matcher(noColor).find(),
                                                 "NO_COLOR must strip colour escapes: " + noColor),
                             () -> assertEquals(stripSgr(coloured), stripSgr(noColor)),
-                            () -> assertTrue(coloured.contains("\u001b[1m[3/10]")
-                                                && coloured.contains(Glyphs.SEP + "\u001b[0m\u001b[33m"),
-                                                "step name before separator must keep PLACE role: " + coloured),
                             () -> assertEquals(stripSgr(coloured), dumb));
     }
 

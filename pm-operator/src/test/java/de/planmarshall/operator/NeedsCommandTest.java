@@ -73,8 +73,8 @@ class NeedsCommandTest {
             var err = new StringWriter();
             int exitCode = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "needs");
 
-            var output = out.toString();
-            var error = err.toString();
+            var output = TestText.plain(out.toString());
+            var error = TestText.plain(err.toString());
 
             assertAll(
                                 () -> assertEquals(0, exitCode, "needs should exit 0, err: " + error),
