@@ -31,6 +31,7 @@ import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.operator.AsciiOutput;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.StartPrompt;
 
@@ -456,6 +457,24 @@ class ChoicePromptTest {
         assertTrue(output.contains("2 tasks withdrawn, 1 job stopped;"), output);
         assertTrue(output.contains("on start"), output);
         assertTrue(output.contains("implement \u00b7 4 min, build \u00b7 2 min finish"), output);
+    }
+
+    @Test
+    @DisplayName("rule 12: an ASCII marked option's two-cell arrow keeps the consequence column aligned")
+    void asciiMarkedOptionPadsTheArrowCell() {
+        var out = new StringWriter();
+        var writer = AsciiOutput.of(new PrintWriter(out, true), Map.of("LANG", "C"));
+        var prompt = new ChoicePrompt(new BufferedReader(new StringReader("1\n")), writer, "en", STATE);
+        prompt.addChoice("now", "now", "first consequence", null, false);
+        prompt.addChoice("task", "after the current task", "second consequence", null, true);
+
+        prompt.ask();
+        var lines = out.toString().lines().filter(line -> line.contains("consequence")).toList();
+        var marked = lines.stream().filter(line -> line.contains("<-")).findFirst().orElseThrow();
+        var unmarked = lines.stream().filter(line -> !line.contains("<-")).findFirst().orElseThrow();
+        assertEquals(2, lines.size(), out.toString());
+        assertEquals(marked.indexOf("second consequence"), unmarked.indexOf("first consequence"),
+                            out.toString());
     }
 
     @Test
