@@ -1215,9 +1215,9 @@
           {$t('control.archive.review_first')}
         </p>
       {:else}
-        <ul class="control-body__checks">
+        <ul class="control-body__checks list-rows">
           {#each archiveCheck.lines as line (line.label)}
-            <li class="control-body__check" data-testid={`archive-line-${line.label}`}>
+            <li class="control-body__check list-row" data-testid={`archive-line-${line.label}`}>
               <span class="control-body__check-glyph"
                 ><Icon
                   name={line.passed ? 'state.check' : 'state.error'}
@@ -1507,7 +1507,7 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
   }
 
   .control-body__check {
@@ -1515,6 +1515,8 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
   }
 

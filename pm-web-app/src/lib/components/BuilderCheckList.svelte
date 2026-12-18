@@ -71,9 +71,9 @@
   {#each sorts() as sort (sort)}
     <div class="builder-check__group" data-testid={`builder-sort-${sort}`} data-sort={sort}>
       <h4 class="builder-check__sort">{$t(`intent.builder.sort.${sort}`)}</h4>
-      <ul class="builder-check__questions">
+      <ul class="builder-check__questions list-rows">
         {#each questionsOf(sort) as question (question.id)}
-          <li class="builder-check__question" data-testid={`builder-question-${question.id}`}>
+          <li class="builder-check__question list-row" data-testid={`builder-question-${question.id}`}>
             <span class="builder-check__text">{safe(question.text)}</span>
             {#if question.recommended}
               <Marker kind="recommended" />
@@ -119,7 +119,7 @@
   .builder-check__questions {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -130,6 +130,8 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--space-2);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .builder-check__text {

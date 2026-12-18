@@ -56,6 +56,18 @@ describe('workflow icon registry', () => {
     }
   });
 
+  it('delivers the flow entry and exit icons by their literal ids', () => {
+    expect(WORKFLOW_ICON_IDS).toContain('flow-entry');
+    expect(WORKFLOW_ICON_IDS).toContain('flow-exit');
+    expect(isWorkflowIconId('flow-entry')).toBe(true);
+    expect(isWorkflowIconId('flow-exit')).toBe(true);
+    expect(existsSync(join(iconDirectory, 'flow-entry.svg'))).toBe(true);
+    expect(existsSync(join(iconDirectory, 'flow-exit.svg'))).toBe(true);
+    expect(workflowIconUrl('flow-entry')).not.toBe(workflowIconUrl('workflow.default'));
+    expect(workflowIconUrl('flow-exit')).not.toBe(workflowIconUrl('workflow.default'));
+    expect(workflowIconUrl('flow-entry')).not.toBe(workflowIconUrl('flow-exit'));
+  });
+
   it('resolves a phase-unit id and a bare token to the same phase icon', () => {
     expect(phaseIconId('phase-5-execute')).toBe('phase.execute');
     expect(phaseIconId('execute')).toBe('phase.execute');

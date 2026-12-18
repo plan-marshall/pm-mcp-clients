@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import path from 'node:path';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import SettingsView from './SettingsView.svelte';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { runtimeStore, navigateTo } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type MachineSettingsRecord } from '../api/client';
@@ -563,6 +565,38 @@ describe('the machine settings panels of the one settings view', () => {
     }
     expect(screen.getByText('macOS Keychain')).toBeInTheDocument();
     expect(screen.getByText(/token expires in 9 days/)).toBeInTheDocument();
+  });
+
+  it('names each aspect without its number on both tabs (D5)', async () => {
+    render(SettingsView);
+    await waitFor(() => expect(screen.getByTestId('aspect-list')).toBeInTheDocument());
+
+    const setupNames = Array.from(
+      screen.getByTestId('aspect-list').querySelectorAll('.aspect-row__name'),
+    );
+    expect(setupNames.length).toBeGreaterThan(0);
+    for (const name of setupNames) {
+      expect(name.textContent?.trim() ?? '').not.toMatch(/^\d+\.\s/);
+    }
+
+    await openTab('Credentials');
+    await waitFor(() =>
+      expect(screen.getByTestId('aspect-list-credentials')).toBeInTheDocument(),
+    );
+    const credentialNames = Array.from(
+      screen.getByTestId('aspect-list-credentials').querySelectorAll('.aspect-row__name'),
+    );
+    expect(credentialNames.length).toBeGreaterThan(0);
+    for (const name of credentialNames) {
+      expect(name.textContent?.trim() ?? '').not.toMatch(/^\d+\.\s/);
+    }
+  });
+
+  it('aligns the form act row on one grid track (D5)', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'SettingsView.svelte'));
+    const footer = ruleOf(sheet, '.form-footer');
+    expect(footer).toContain('display: grid');
+    expect(footer).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) auto auto;/);
   });
 
   it('withdraws a remembered consent on the consents tab', async () => {

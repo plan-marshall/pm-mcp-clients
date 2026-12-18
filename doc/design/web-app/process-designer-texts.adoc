@@ -290,6 +290,10 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |If a plan started now in {project}
 |Wenn jetzt ein Plan in {project} startete
 
+|`designer.preview.machine`
+|this machine's projects
+|den Projekten dieser Maschine
+
 |`designer.place.action`
 |Place…
 |Platziere…
@@ -544,5 +548,57 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |`designer.diff.change`
 |changed line
 |geänderte Zeile
+
+|`designer.view.switch`
+|Show as
+|Zeige als
+
+|`designer.view.flow`
+|Flow
+|Ablauf
+
+|`designer.view.outline`
+|Outline
+|Gliederung
+
+|`designer.flow.name`
+|The flow of {unit}
+|Der Ablauf von {unit}
+
+|`designer.flow.entry`
+|Entry {entry}
+|Eingang {entry}
+
+|`designer.flow.exit`
+|Exit {exit}
+|Ausgang {exit}
+
+|`designer.flow.call`
+|Calls {unit}
+|Ruft {unit} auf
+
+|`designer.flow.job`
+|Runs the job {job}
+|Führt den Job {job} aus
+
+|`designer.flow.open`
+|Open
+|Öffne
+
+|`designer.flow.first_step`
+|The transitions are drawn once the runtime sends them; they stand in the text beside.
+|Die Übergänge werden gezeichnet, sobald die Runtime sie sendet; sie stehen im Text daneben.
+
+|`designer.path.back`
+|Back to {unit}
+|Zurück zu {unit}
+
+|`plan.process.view.flow`
+|Flow
+|Ablauf
+
+|`plan.process.view.outline`
+|Outline
+|Gliederung
 
 |===

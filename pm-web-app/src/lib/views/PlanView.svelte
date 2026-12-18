@@ -15,10 +15,17 @@
   import PlanIntentPanel from '../components/PlanIntentPanel.svelte';
   import BuilderCheckList from '../components/BuilderCheckList.svelte';
   import OutlinePanel from '../components/OutlinePanel.svelte';
+  import FlowRail, {
+    isAltOKey,
+    type FlowRailNode,
+  } from '../components/FlowRail.svelte';
+  import OutlineTree, { type OutlineTreeRow } from '../components/OutlineTree.svelte';
+  import SegmentedControl, {
+    type SegmentedControlOption,
+  } from '../components/SegmentedControl.svelte';
   import WorkControlPanel from '../components/WorkControlPanel.svelte';
   import WorkListColumn from '../components/WorkListColumn.svelte';
   import UpLink from '../components/UpLink.svelte';
-  import WorkflowIcon from '../components/WorkflowIcon.svelte';
   import ObjectPage from '../templates/ObjectPage.svelte';
   import KindMark from '../components/KindMark.svelte';
   import Chip from '../components/Chip.svelte';
@@ -75,11 +82,18 @@
   } from '../utils/processNode';
   import { displayPruneReason, displayState, displayError, formatChangeSize } from '../display';
   import { buildChain, upOf } from '../navigation/chain';
-  import { formatAddress, pathForRoute, PLAN_TABS, type Address, type PlanTab } from '../routes';
+  import { formatAddress, PLAN_TABS, type Address, type PlanTab } from '../routes';
   import { writeAddress } from '../navigation/history';
   import CompletionReportView from './CompletionReportView.svelte';
   import DecisionView from './DecisionView.svelte';
   import { narrowLayout } from '../utils/narrowLayout';
+  import {
+    initialFlowView,
+    defaultFlowView,
+    readFlowView,
+    writeFlowView,
+    type FlowView,
+  } from '../utils/storage';
   import Icon from '../components/Icon.svelte';
   import ErrorState from '../components/ErrorState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
@@ -114,6 +128,9 @@
       outlineRecord = null;
       intentAnnounced = null;
       outlineAnnounced = null;
+      // The drill path belongs to the plan left behind: a new plan opens at its top level.
+      drillIds = [];
+      drillOpenerId = null;
       void loadPlanProcess(true);
     } else if (current && lastLoadedPlanId === null) {
       lastLoadedPlanId = current;
@@ -912,9 +929,9 @@
   );
 
   /**
-   * The part the tree inspects. `phaseNode` is the path the address names; a plain load names none,
-   * and the fallback stands in so the narrative never opens at "select something" while the tree
-   * shows an item (`plan-view-interaction.adoc#defaults`).
+   * The part the rail and the outline inspect. `phaseNode` is the path the address names; a plain
+   * load names none, and the fallback stands in so the narrative never opens at "select something"
+   * while the rail or the outline shows an item (`plan-view-interaction.adoc#defaults`).
    */
   let fallbackNodeId = $state<string | null>(null);
   const selectedNodeId = $derived(
@@ -928,7 +945,30 @@
   /** Bumped when a failed activity read is to be retried; the effect below depends on it. */
   let activityRetryToken = $state(0);
 
-  let expandedNodes = $state<Record<string, boolean>>({});
+  /** The view of the Process tab: the flow rail or its text equivalent, the outline. */
+  let processView = $state<FlowView>('flow');
+  /** Whether the operator chose the view during this visit, so a failed write keeps the choice. */
+  let viewChosen = false;
+  /** The ids of the nodes opened one step down in the rail (the path). */
+  let drillIds = $state<string[]>([]);
+  /** The node whose Open started the current drill step, to return the focus to on the way back. */
+  let drillOpenerId: string | null = null;
+  /** The rail and the outline, for moving the focus and revealing a row on the jump. */
+  let railComponent = $state<{ focusNode: (id: string) => void } | null>(null);
+  let outlineComponent = $state<{ reveal: (id: string) => void } | null>(null);
+  /** The phone-width query that sets the default view when nothing is stored, and its listener. */
+  let viewMediaQuery: MediaQueryList | null = null;
+
+  /**
+   * Follows the width's default while no view is stored; a remembered choice wins over it.
+   *
+   * @param event the media query change
+   */
+  function onViewMediaChange(event: MediaQueryListEvent): void {
+    if (!viewChosen && readFlowView() === null) {
+      processView = defaultFlowView(event.matches);
+    }
+  }
 
   /** Every node the process omitted from the tree, at any depth. */
   let prunedNodes = $derived(collectNotInPlan(plan?.nodes ?? []));
@@ -958,6 +998,11 @@
   let activityLoadGeneration = 0;
 
   onMount(async () => {
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      viewMediaQuery = window.matchMedia('(max-width: 767px)');
+      viewMediaQuery.addEventListener('change', onViewMediaChange);
+    }
+    processView = initialFlowView(viewMediaQuery?.matches === true);
     unsubscribeEvents = apiClient.subscribeEvents((event, data) => {
       // The runtime stream's events that change a plan's process (`EventName`).
       // A decision of this plan opening, changing or leaving re-reads the head's link. A decision
@@ -996,6 +1041,8 @@
   });
 
   onDestroy(() => {
+    viewMediaQuery?.removeEventListener('change', onViewMediaChange);
+    viewMediaQuery = null;
     // A read still in flight must not open a subscription for a view that is gone: the generation
     // makes its answer stale, so it neither writes nor subscribes.
     activityLoadGeneration += 1;
@@ -1119,21 +1166,8 @@
         changeFromEvent = null;
         changesReloadToken += 1;
         fallbackNodeId = null;
-      }
-
-      // Expand all nodes by default or ensure active path is expanded
-      if (first && res.nodes) {
-        const initExpanded: Record<string, boolean> = {};
-        function expand(nodes: ProcessNode[]) {
-          for (const n of nodes) {
-            initExpanded[n.node_id] = true;
-            if (n.sub_nodes && n.sub_nodes.length > 0) {
-              expand(n.sub_nodes);
-            }
-          }
-        }
-        expand(res.nodes);
-        expandedNodes = initExpanded;
+        drillIds = [];
+        drillOpenerId = null;
       }
 
       // A load whose address names a node the tree shows opens on that node, ahead of the default
@@ -1141,6 +1175,10 @@
       const addressed = first && res.nodes ? namedNodeIn(res.nodes) : null;
       if (addressed !== null) {
         fallbackNodeId = null;
+        // The Flow rail shows one level: the addressed nested node opens its ancestors' path, so
+        // its row exists with the current marker (`plan-view-interaction.adoc#addresses`).
+        drillIds = ancestorIdsOf(res.nodes ?? [], addressed) ?? [];
+        drillOpenerId = null;
         // An address that names another tab keeps it; the node waits for the return to Process.
         selectPlanNode(addressed, { keepTab: activeTab !== 'process' });
       } else if (
@@ -1500,57 +1538,333 @@
     }
   }
 
-  function toggleNode(nodeId: string) {
-    expandedNodes = {
-      ...expandedNodes,
-      [nodeId]: !expandedNodes[nodeId],
+  /**
+   * Switches the Process tab's view and remembers the choice in this browser.
+   *
+   * @param view the chosen view
+   */
+  function setProcessView(view: FlowView): void {
+    viewChosen = true;
+    processView = view;
+    writeFlowView(view);
+  }
+
+  /**
+   * The Flow / Outline switch key (`Alt`+`O`) from the rail and from the outline. `Alt`+`←` is
+   * bound to nothing; Escape one step back is the rail's own key, handled where the rail stands.
+   *
+   * @param event the key press inside the process panel
+   */
+  function onProcessKeydown(event: KeyboardEvent): void {
+    if (isAltOKey(event)) {
+      event.preventDefault();
+      const panel = event.currentTarget as HTMLElement | null;
+      setProcessView(processView === 'flow' ? 'outline' : 'flow');
+      // The switch replaces the focused rail or outline: when the focus fell out of the panel
+      // with the removed view, put it on the switch so the next Alt+O still reaches the handler.
+      void tick().then(() => {
+        if (panel && !panel.contains(document.activeElement)) {
+          panel.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
+        }
+      });
+    }
+  }
+
+  /**
+   * Binds the keyboard handler on the process panel's element: `Alt`+`O` switches the view and
+   * Escape goes one step back out of an opened sub-workflow.
+   *
+   * @param node the process panel's element
+   * @returns the cleanup
+   */
+  function attachProcessKeydown(node: HTMLElement): () => void {
+    const listener = (event: KeyboardEvent) => onProcessKeydown(event);
+    node.addEventListener('keydown', listener);
+    return () => node.removeEventListener('keydown', listener);
+  }
+
+  /** The nodes opened one step down, outermost first, read from the current tree. */
+  const drillNodes = $derived.by<ProcessNode[]>(() => {
+    if (!plan) return [];
+    const found: ProcessNode[] = [];
+    let level = plan.nodes;
+    for (const id of drillIds) {
+      const node = level.find((entry) => entry.node_id === id);
+      if (!node) break;
+      // A step opens a level: a node whose current children are all gone no longer holds a step.
+      const children = visibleSubNodes(node);
+      if (children.length === 0) break;
+      found.push(node);
+      level = children;
+    }
+    return found;
+  });
+
+  /** The nodes of the rail's current level. */
+  const railLevelNodes = $derived.by<ProcessNode[]>(() => {
+    if (!plan) return [];
+    const opened = drillNodes.at(-1);
+    const list = opened ? (opened.sub_nodes ?? []) : plan.nodes;
+    return list.filter((node) => node.state !== 'not_in_plan');
+  });
+
+  // A refresh can drop an intermediate drilled node: the path stops at the last node still in the
+  // tree, and the stored path follows it, so Back removes the last visible step and its opener is
+  // always a node of the level it returns to.
+  $effect(() => {
+    if (!plan) return;
+    const resolved = drillNodes.map((entry) => entry.node_id);
+    if (
+      resolved.length !== drillIds.length ||
+      resolved.some((id, index) => drillIds[index] !== id)
+    ) {
+      drillIds = resolved;
+      drillOpenerId = resolved.length > 0 ? resolved[resolved.length - 1] : null;
+    }
+  });
+
+  /** The path of the opened level: the plan and the nodes opened one step down. */
+  const railPath = $derived.by<string[]>(() => {
+    if (drillNodes.length === 0 || !plan) return [];
+    return [plan.title, ...drillNodes.map((node) => getNodeDisplayName(node, $t))];
+  });
+
+  /** The way back one step, named for the level it returns to. */
+  const railBack = $derived.by<{ label: string; onclick: () => void } | undefined>(() => {
+    if (drillNodes.length === 0 || !plan) return undefined;
+    const parent =
+      drillNodes.length >= 2
+        ? getNodeDisplayName(drillNodes[drillNodes.length - 2], $t)
+        : plan.title;
+    return { label: $t('designer.path.back', { unit: parent }), onclick: goBackOneStep };
+  });
+
+  /**
+   * @param state the node's state
+   * @returns the bar the rail draws at the node's inline start
+   */
+  function nodeBar(
+    state: string,
+  ): 'success' | 'running' | 'danger' | 'attention' | 'neutral' | 'not_taken' {
+    const lower = state?.toLowerCase() ?? '';
+    if (lower === 'done') return 'success';
+    if (lower === 'running') return 'running';
+    if (lower === 'failed') return 'danger';
+    if (lower === 'waiting' || lower === 'waiting_for_you' || lower === 'waiting_for_operator') {
+      return 'attention';
+    }
+    if (lower === 'not_taken') return 'not_taken';
+    return 'neutral';
+  }
+
+  /** The rail's nodes of the current level: one node per phase or sub-workflow. */
+  const railNodes = $derived.by<FlowRailNode[]>(() =>
+    railLevelNodes.map((node) => ({
+      id: node.node_id,
+      label: getNodeDisplayName(node, $t),
+      iconId: getNodeKindIcon(node),
+      iconLabel: displayState('node_kind', node.kind, $t),
+      status: {
+        glyph: getNodeStateIcon(node.state),
+        tone: stateTone(node.state),
+        label: getNodeStateText(node, $t),
+        bar: nodeBar(node.state),
+      },
+      duration:
+        node.duration_seconds > 0
+          ? formatDuration(node.duration_seconds * 1000, $currentLocale)
+          : undefined,
+      tasks: node.leaf_tasks?.length ?? 0,
+      opens: visibleSubNodes(node).length > 0,
+      testid: `node-${node.node_id}`,
+      selectTestid: `select-node-${node.node_id}`,
+    })),
+  );
+
+  /**
+   * Opens a node one step down: the rail then shows the node's sub-workflows.
+   *
+   * @param nodeId the node whose Open was activated
+   */
+  function openNodeOneStepDown(nodeId: string): void {
+    const node = findNode(plan?.nodes ?? [], nodeId);
+    if (!node || visibleSubNodes(node).length === 0) return;
+    drillOpenerId = nodeId;
+    drillIds = [...drillNodes.map((entry) => entry.node_id), nodeId];
+    const first = visibleSubNodes(node)[0];
+    void tick().then(() => {
+      if (first) railComponent?.focusNode(first.node_id);
+    });
+  }
+
+  /** Goes back one step out of an opened sub-workflow and returns the focus to its opener. */
+  function goBackOneStep(): void {
+    const resolved = drillNodes.map((entry) => entry.node_id);
+    if (resolved.length === 0) {
+      if (drillIds.length === 0) return;
+      drillIds = [];
+      drillOpenerId = null;
+      return;
+    }
+    const opener = resolved[resolved.length - 1];
+    drillIds = resolved.slice(0, -1);
+    drillOpenerId = null;
+    void tick().then(() => railComponent?.focusNode(opener));
+  }
+
+  /** The two views of the Process tab, as the Flow / Outline switch offers them. */
+  const processViewOptions = $derived<SegmentedControlOption[]>([
+    { id: 'flow', label: $t('plan.process.view.flow') },
+    { id: 'outline', label: $t('plan.process.view.outline') },
+  ]);
+
+  /**
+   * @param task a leaf task of a node
+   * @returns the outline row of the task, with the app's StatusLabel
+   */
+  function taskOutlineRow(task: LeafTask): OutlineTreeRow {
+    return {
+      id: `task:${task.task_id}`,
+      label: task.task_id,
+      testid: `task-${task.task_id}`,
+      status: { tone: stateTone(task.status), label: displayState('task', task.status, $t) },
+      secondary: $t('plan.leaf.task', {
+        role: task.role,
+        harness: task.harness,
+        model: task.model,
+        attempt: task.attempt,
+      }),
+      note: task.off_track
+        ? $t('plan.view.off_track', {
+            signal: displayState('signal', task.off_track.signal, $t),
+          })
+        : undefined,
     };
+  }
+
+  /**
+   * @param node a node of the process tree
+   * @returns the outline row of the node, its sub-nodes and its leaf tasks under it
+   */
+  function nodeOutlineRow(node: ProcessNode): OutlineTreeRow {
+    const children: OutlineTreeRow[] = [
+      ...visibleSubNodes(node).map(nodeOutlineRow),
+      ...(node.leaf_tasks ?? []).map(taskOutlineRow),
+    ];
+    return {
+      id: `node:${node.node_id}`,
+      label: getNodeDisplayName(node, $t),
+      iconId: getNodeKindIcon(node),
+      glyph: getNodeStateIcon(node.state),
+      glyphTestid: `node-state-icon-${node.node_id}`,
+      secondary: getNodeStateText(node, $t),
+      notTaken: node.state === 'not_taken',
+      duration:
+        node.duration_seconds > 0
+          ? formatDuration(node.duration_seconds * 1000, $currentLocale)
+          : undefined,
+      testid: `select-node-${node.node_id}`,
+      children,
+    };
+  }
+
+  /** The outline's rows: the whole process tree, the omitted nodes left to their group. */
+  const processOutlineRows = $derived.by<OutlineTreeRow[]>(() => {
+    if (!plan) return [];
+    return plan.nodes.filter((node) => node.state !== 'not_in_plan').map(nodeOutlineRow);
+  });
+
+  /** The row the outline marks as current: the open task, else the selected node. */
+  const outlineSelectedId = $derived(
+    taskLevelTaskId !== null
+      ? `task:${taskLevelTaskId}`
+      : selectedNodeId !== null
+        ? `node:${selectedNodeId}`
+        : null,
+  );
+
+  /**
+   * Chooses a row of the outline: a task opens the task's level, a node selects the node.
+   *
+   * @param row the row chosen
+   */
+  function selectOutlineNode(row: OutlineTreeRow): void {
+    if (row.id.startsWith('task:')) {
+      selectTask(row.id.slice('task:'.length));
+      return;
+    }
+    if (row.id.startsWith('node:')) {
+      selectNode(row.id.slice('node:'.length));
+    }
+  }
+
+  /**
+   * @param nodes the process tree
+   * @param nodeId the node to locate
+   * @returns the ids of the nodes that enclose the node, outermost first, or `null` when the tree
+   *   does not carry it
+   */
+  function ancestorIdsOf(nodes: ProcessNode[], nodeId: string): string[] | null {
+    for (const node of nodes) {
+      if (node.state === 'not_in_plan') continue;
+      if (node.node_id === nodeId) return [];
+      const below = ancestorIdsOf(node.sub_nodes ?? [], nodeId);
+      if (below !== null) return [node.node_id, ...below];
+    }
+    return null;
   }
 
   /** Opens the path to the current position and selects what runs there; offered with a plan. */
   async function jumpToCurrentPosition(current: ProcessTree) {
-    const path = current.current_position_path;
-    const nextExp = { ...expandedNodes };
-    for (const p of path) {
-      nextExp[p] = true;
-    }
-    expandedNodes = nextExp;
-
-    let target: ProcessNode | null = null;
-    let targetTestId: string | null = null;
+    let targetNode: ProcessNode | null = null;
+    let taskId: string | null = null;
     const running = findRunningTask(current.nodes);
     if (running) {
       // Through the same path as a click on the task row, so no earlier node stays in the address.
       selectTask(running.task_id);
-      targetTestId = `task-${running.task_id}`;
+      taskId = running.task_id;
+      targetNode = findRunningTaskNode(current.nodes);
     } else {
       // The position names the node the process is at, a waiting child of a running parent
       // included; the first running node of the tree is the parent and would miss it.
-      target = findCurrentPositionNode(current) ?? findRunningNode(current.nodes);
-      if (target) {
+      targetNode = findCurrentPositionNode(current) ?? findRunningNode(current.nodes);
+      if (targetNode) {
         // Through the same path as a click, so the address and the store name the node too.
-        selectNode(target.node_id);
-        targetTestId = `node-${target.node_id}`;
+        selectNode(targetNode.node_id);
       }
     }
-    // The rows of the path just opened exist only once Svelte has drawn the expansion: a target
-    // below a node the operator had collapsed is looked up after that, never before.
+    const ancestorIds = targetNode
+      ? (ancestorIdsOf(current.nodes, targetNode.node_id) ?? [])
+      : [];
+    let targetTestId: string | null = null;
+    if (processView === 'flow') {
+      // The rail shows one level: open the ancestors so the target node is drawn.
+      drillIds = ancestorIds;
+      drillOpenerId = null;
+      targetTestId = targetNode ? `node-${targetNode.node_id}` : null;
+    } else if (taskId !== null) {
+      await tick();
+      outlineComponent?.reveal(`task:${taskId}`);
+      targetTestId = `task-${taskId}`;
+    } else if (targetNode) {
+      await tick();
+      outlineComponent?.reveal(`node:${targetNode.node_id}`);
+      targetTestId = `select-node-${targetNode.node_id}`;
+    }
+    // The rows of the path just opened exist only once Svelte has drawn them: a target below a
+    // node the operator had collapsed is looked up after that, never before.
     await tick();
     // The app renders in the browser only (`ssr = false` in the root layout). The item the jump
     // opened — the running task's row or the selected part's — is the row scrolled to; without one
     // a row not drawn, the first running or waiting row the page draws is.
-    const targetRow =
-      targetTestId === null
-        ? null
-        : (Array.from(document.querySelectorAll('.node-item, .task-row')).find(
-            (item) => item.getAttribute('data-testid') === targetTestId,
-          ) ?? null);
     const el =
-      targetRow ??
+      (targetTestId === null
+        ? null
+        : document.querySelector(`[data-testid="${targetTestId}"]`)) ??
       document.querySelector(
-        '.node-item--running, .node-item--waiting_for_operator, .node-item--waiting_for_you, .node-item--waiting',
+        '.flow-rail__node--running, .flow-rail__node--attention, .outline-tree__row--selected',
       ) ??
-      // A one-column window draws no tree, so the opened task has no row to scroll: its column's
+      // A one-column window draws no rail, so the opened task has no row to scroll: its column's
       // head is the place the jump brings into view.
       (taskLevelTaskId !== null ? document.querySelector('[data-testid="task-column"]') : null);
     if (el) {
@@ -1765,15 +2079,7 @@
   }
 
   /**
-   * @param taskId the task a row stands for
-   * @returns the task's own address, or `null` when the plan names none
-   */
-  function taskAddress(taskId: string): string | null {
-    return pathForRoute('task', { planId, taskId });
-  }
-
-  /**
-   * Inspects a part of the tree and writes it into the address as `node=`; from the task level the
+   * Inspects a part of the process and writes it into the address as `node=`; from the task level the
    * selection also closes the task, so the plan is the object column again with that part selected
    * (`plan-view-interaction.adoc#addresses`).
    *
@@ -1787,11 +2093,7 @@
     selectPlanNode(nodeId);
   }
 
-  function isNodeSelected(nodeId: string): boolean {
-    return selectedNodeId === nodeId;
-  }
-
-  /** The task the tree shows for the open level, or `null` while the read has not delivered it. */
+  /** The task the outline shows for the open level, or `null` while the read has not delivered it. */
   const taskAtLevel = $derived(
     taskLevelTaskId && plan ? findTask(plan.nodes, taskLevelTaskId) : null,
   );
@@ -1828,19 +2130,16 @@
   function visibleSubNodes(node: ProcessNode): ProcessNode[] {
     return (node.sub_nodes ?? []).filter((child) => child.state !== 'not_in_plan');
   }
-
-  function hasChildren(node: ProcessNode): boolean {
-    return visibleSubNodes(node).length > 0 || (node.leaf_tasks?.length ?? 0) > 0;
-  }
 </script>
 
-{#snippet planTree(current: ProcessTree)}
-  <!-- The plan's list of children: the phase tree, and the jump to where the process is
-       (`navigation.adoc#levels`). -->
+{#snippet planProcess(current: ProcessTree)}
+  <!-- The plan's process as the flow rail or its text equivalent, the outline, with the jump to
+       where the process is (`navigation.adoc#levels`). -->
   <section
     class="plan-tree-panel"
     aria-label={$t('plan.view.tree_label')}
     data-testid="process-tree"
+    {@attach attachProcessKeydown}
   >
     <div class="plan-tree-toolbar">
       <IconButton
@@ -1851,122 +2150,36 @@
         onclick={() => void jumpToCurrentPosition(current)}
         data-testid="jump-btn"
       />
+      <SegmentedControl
+        options={processViewOptions}
+        value={processView}
+        label={$t('designer.view.switch')}
+        onChange={(id) => setProcessView(id as FlowView)}
+        data-testid="plan-process-switch"
+      />
     </div>
-    {#snippet processNode(node: ProcessNode, level: 'root' | 'sub')}
-      <div
-        class="node-item {level === 'root'
-          ? 'node-item--level-1'
-          : 'node-item--sub'} node-item--{node.state}"
-        data-testid="node-{node.node_id}"
-      >
-        <div class="node-row {isNodeSelected(node.node_id) ? 'node-row--selected' : ''}">
-          <!-- Only a node with something to open has a toggle; a leaf keeps the place free. -->
-          {#if hasChildren(node)}
-            <Button
-              look="bare"
-              class="toggle-btn"
-              onclick={() => toggleNode(node.node_id)}
-              aria-label={level === 'root'
-                ? $t('plan.view.toggle_node', { name: getNodeDisplayName(node, $t) })
-                : $t('plan.view.toggle_sub_node', { name: getNodeDisplayName(node, $t) })}
-              data-advisory={level === 'root'
-                ? $t('plan.view.toggle_node.title')
-                : $t('plan.view.toggle_sub_node.title')}
-              aria-expanded={Boolean(expandedNodes[node.node_id])}
-              data-testid="toggle-node-{node.node_id}"
-            >
-              <span class="toggle-icon" aria-hidden="true"
-                >{expandedNodes[node.node_id] ? '▾' : '▸'}</span
-              >
-            </Button>
-          {:else}
-            <span class="toggle-spacer" aria-hidden="true"></span>
-          {/if}
-          <span class="node-glyph" aria-hidden="true" data-testid="node-state-icon-{node.node_id}"
-            ><Icon name={getNodeStateIcon(node.state)} size={16} /></span
-          >
-
-          <Button
-            look="bare"
-            class="node-info node-select"
-            onclick={() => selectNode(node.node_id)}
-            aria-pressed={isNodeSelected(node.node_id)}
-            aria-current={isNodeSelected(node.node_id) ? 'true' : undefined}
-            data-advisory={$t('plan.node.select.title')}
-            data-testid="select-node-{node.node_id}"
-          >
-            <span class="node-kind-icon" data-testid="node-kind-{node.node_id}"
-              ><WorkflowIcon
-                id={getNodeKindIcon(node)}
-                size={16}
-                label={displayState('node_kind', node.kind, $t)}
-              /></span
-            >
-            <span class="node-title font-semibold">{getNodeDisplayName(node, $t)}</span>
-            <span class="node-state-text">{getNodeStateText(node, $t)}</span>
-            {#if node.duration_seconds > 0}
-              <span class="node-duration"
-                >{formatDuration(node.duration_seconds * 1000, $currentLocale)}</span
-              >
-            {/if}
-            <span class="sr-only">{$t('plan.node.select')}</span>
-          </Button>
-        </div>
-
-        <!-- Children (sub-nodes at every depth, then this node's leaf tasks) -->
-        {#if expandedNodes[node.node_id] && hasChildren(node)}
-          <div class="node-children">
-            {#if node.sub_nodes && node.sub_nodes.length > 0}
-              {#each visibleSubNodes(node) as child (child.node_id)}
-                {@render processNode(child, 'sub')}
-              {/each}
-            {/if}
-            {#if node.leaf_tasks && node.leaf_tasks.length > 0}
-              <div class="tasks-list">
-                {#each node.leaf_tasks as task (task.task_id)}
-                  {@const taskHref = taskAddress(task.task_id)}
-                  <Link
-                    look="bare"
-                    class="task-row list-row {taskLevelTaskId === task.task_id ? 'task-row--selected' : ''}"
-                    href={taskHref ?? ''}
-                    label={task.task_id}
-                    onactivate={() => selectTask(task.task_id)}
-                    aria-current={taskLevelTaskId === task.task_id ? 'page' : undefined}
-                    testid="task-{task.task_id}"
-                    data-advisory={$t('plan.view.select_task.title')}
-                  >
-                    <span class="task-glyph"
-                      ><Icon name={getNodeStateIcon(task.status)} size={16} /></span
-                    >
-                    <span class="task-id font-semibold">{task.task_id}</span>
-                    <span class="task-role">{task.role}</span>
-                    <span class="task-model">{task.harness} {task.model}</span>
-                    <span class="task-attempt"
-                      >{$t('plan.node.attempt', { attempt: task.attempt })}</span
-                    >
-                    <span class="task-status badge badge--state badge--state-{task.status}"
-                      >{displayState('task', task.status, $t)}</span
-                    >
-                    {#if task.off_track}
-                      <span class="badge badge--warning" data-testid="task-off-track-badge">
-                        {$t('plan.view.off_track', {
-                          signal: displayState('signal', task.off_track.signal, $t),
-                        })}
-                      </span>
-                    {/if}
-                  </Link>
-                {/each}
-              </div>
-            {/if}
-          </div>
-        {/if}
-      </div>
-    {/snippet}
 
     <div class="tree-container">
-      {#each current.nodes.filter((n) => n.state !== 'not_in_plan') as node (node.node_id)}
-        {@render processNode(node, 'root')}
-      {/each}
+      {#if processView === 'flow'}
+        <FlowRail
+          bind:this={railComponent}
+          nodes={railNodes}
+          label={$t('designer.flow.name', { unit: current.title })}
+          selectedId={selectedNodeId}
+          path={railPath}
+          back={railBack}
+          onSelect={(node) => selectNode(node.id)}
+          onOpenNode={(node) => openNodeOneStepDown(node.id)}
+        />
+      {:else}
+        <OutlineTree
+          bind:this={outlineComponent}
+          rows={processOutlineRows}
+          label={$t('plan.view.tree_label')}
+          selectedId={outlineSelectedId}
+          onSelect={selectOutlineNode}
+        />
+      {/if}
 
       <!-- Pruned / Not in plan section -->
       {#if prunedNodes.length > 0}
@@ -1988,7 +2201,7 @@
 
 {#snippet planListColumn(current: ProcessTree)}
   <!-- The plan as a list column while a task of it is open: the compact head, whose selection
-       closes the task, and the phase tree as its list (`navigation.adoc#column-types`). -->
+       closes the task, and the process (the rail or the outline) as its list (`navigation.adoc#column-types`). -->
   <div class="plan-list-column" data-testid="plan-list-column">
     <ObjectPage compact>
       <span slot="kind" data-testid="plan-kind"><KindMark kind="plan" /></span>
@@ -2020,7 +2233,7 @@
       </div>
     </ObjectPage>
     <div class="plan-list-column__body">
-      {@render planTree(current)}
+      {@render planProcess(current)}
     </div>
   </div>
 {/snippet}
@@ -2629,10 +2842,10 @@
                 role="tabpanel"
                 aria-label={$t('plan.tab.process')}
               >
-                <!-- Left: Process Tree -->
-                {@render planTree(plan)}
+                <!-- Left: the flow rail or its outline -->
+                {@render planProcess(plan)}
 
-                <!-- Right: the narrative of the part the tree points at. A task is a level of its own, so
+                <!-- Right: the narrative of the part the rail and the outline point at. A task is a level of its own, so
            its activity stands in the task's column, never here (`plan-view-interaction.adoc#layout`). -->
                 <section
                   class="plan-detail-panel"
@@ -2896,190 +3109,13 @@
     gap: var(--space-2);
   }
 
-  .node-item {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background-color: var(--color-bg-surface);
-  }
-
-  .node-item--running {
-    border-left: 3px solid var(--color-brand);
-  }
-
-  .node-item--waiting {
-    border-left: 3px solid var(--color-attention);
-  }
-
-  .node-row {
-    /* The toggle's width, which the leaf spacer takes so the state icons line up. */
-    --toggle-size: 24px;
-    display: flex;
-    align-items: center;
-    min-block-size: var(--control-height);
-    padding: var(--space-2) var(--space-3);
-    gap: var(--space-2);
-    border-radius: var(--radius-sm);
-  }
-
-  .node-row--selected {
-    background-color: var(--color-brand-subtle);
-  }
-
-  :global(.node-select) {
-    padding: var(--space-1);
-    margin: calc(var(--space-1) * -1) 0;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: none;
-    color: inherit;
-    font-family: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  :global(.node-select):hover {
-    background-color: var(--color-bg-subtle);
-  }
-
-  :global(.toggle-btn) {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    min-inline-size: var(--toggle-size);
-    min-block-size: var(--control-height);
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: 0;
-    color: inherit;
-    font-size: inherit;
-  }
-
-  .node-glyph {
-    display: inline-flex;
-    justify-content: center;
-    width: 1.2rem;
-  }
-
-  .toggle-icon {
-    font-size: 0.8rem;
-    color: var(--color-text-muted);
-  }
-
-  /* A leaf has no toggle; the spacer takes its width, so the state icons line up. */
-  .toggle-spacer {
-    display: inline-block;
-    inline-size: var(--toggle-size);
-  }
-
-  /* A step the process did not take stays readable, muted, with its state word kept. */
-  .node-item--not_taken > .node-row {
-    color: var(--color-text-muted);
-  }
-
-  .node-item--not_taken > .node-row .node-state-text {
-    color: var(--color-text-muted);
-  }
-
-  :global(.node-info) {
+  .plan-tree-toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
     gap: var(--space-2);
-    flex: 1;
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-    font-size: var(--text-sm);
-  }
-
-  .node-kind-icon {
-    display: inline-flex;
-    align-items: center;
-    color: var(--color-text-muted);
-  }
-
-  .node-state-text {
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-  }
-
-  .node-duration {
-    font-size: var(--text-xs);
-    color: var(--color-text-muted);
-    margin-left: auto;
-  }
-
-  .node-children {
-    padding-left: var(--space-6);
-    padding-bottom: var(--space-2);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    border-top: 1px solid var(--color-border);
-  }
-
-  .node-item--sub {
-    border: none;
-    background: transparent;
-  }
-
-  .tasks-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-    padding: 0 0 0 var(--space-4);
-  }
-
-  /* Every child task closes with the shared 1px rule, including the last. */
-  :global(.task-row) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    padding-block: var(--space-2);
-    border: 0;
-    border-block-end: 1px solid var(--color-border);
-    border-radius: 0;
-    background-color: transparent;
-    color: inherit;
-    text-decoration: none;
-    cursor: pointer;
-    text-align: left;
-    font-size: var(--text-xs);
-    transition: background-color var(--duration-fast) var(--ease-standard);
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-  }
-
-  :global(.task-row):hover {
-    background-color: var(--color-bg-subtle);
-  }
-
-  :global(.task-row--selected) {
-    background-color: var(--color-brand-subtle);
-  }
-
-  .task-glyph {
-    font-family: monospace;
-    font-weight: bold;
-  }
-
-  .task-id {
-    font-family: monospace;
-    white-space: nowrap;
-  }
-
-  .task-role {
-    color: var(--color-text-secondary);
-  }
-
-  .task-model {
-    color: var(--color-text-muted);
-  }
-
-  .task-attempt {
-    color: var(--color-text-muted);
+    margin-bottom: var(--space-3);
   }
 
   .not-in-plan-box {
@@ -3333,12 +3369,6 @@
     display: flex;
     justify-content: center;
     padding: var(--space-6);
-  }
-
-  .plan-tree-toolbar {
-    display: flex;
-    justify-content: flex-end;
-    padding-block-end: var(--space-2);
   }
 
   /* Process: side by side while the object column is at least 720 px wide, stacked below it

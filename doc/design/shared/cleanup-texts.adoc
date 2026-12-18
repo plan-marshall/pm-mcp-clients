@@ -118,8 +118,8 @@ Keys of the area `system` (link:texts-and-languages.adoc#keys[Keys and Packs]). 
 |Key |English |German
 
 |`system.cleanup.action.delete`
-|Delete {what}…
-|Lösche {what}…
+|Delete {what}
+|Lösche {what}
 
 |`system.cleanup.action.remind`
 |Ask me again in {days, plural, one {# day} other {# days}}

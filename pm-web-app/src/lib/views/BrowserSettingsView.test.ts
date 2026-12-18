@@ -87,4 +87,14 @@ describe('BrowserSettingsView component', () => {
       'Kept in this browser. It is not sent to the machine.',
     );
   });
+
+  it('names each choice group once, with no heading repeating its legend (D5)', () => {
+    render(BrowserSettingsView);
+
+    expect(screen.queryAllByRole('heading')).toHaveLength(0);
+    expect(screen.getAllByText('Theme')).toHaveLength(1);
+    expect(screen.getAllByText('Language')).toHaveLength(1);
+    expect(screen.getByRole('group', { name: 'Theme' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Language' })).toBeInTheDocument();
+  });
 });

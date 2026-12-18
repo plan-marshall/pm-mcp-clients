@@ -50,6 +50,14 @@ route that names the unit and its level. Test-first throughout.
    - Persona: plan-marshall:persona-documenter
    - Skills: pm-documents:ref-asciidoc, pm-documents:ref-documentation
    - Done when: the two documents carry the rules and strings named above, and the landing report names each place checked in the browser and what was seen (evidence order: `none`).
+7. A plan opened on a nested running node marks that node's place in the rail, on a default load and on a refresh
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Persona: plan-marshall:persona-implementer
+8. The designer's rail and outline are tested through the designer, in order, with the cursor, and in a browser
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Persona: plan-marshall:persona-implementer
+
+Done when: (Provenance: folded in 2026-12-18 from the landing analysis of PLAN-13, PR #883 merged as da4c7a1c, finding L3-2 (major, by reading) of landings/PLAN-13.md; read by the orchestrator's leaf and re-read by the orchestrator at that merge: defaultNodeSelection at PlanView.svelte:1379 returns the node holding the running task, and findRunningTaskNode recurses into sub_nodes, so the node can be nested; the refresh path at :1194 sets only fallbackNodeId and syncStaleNode selects the node without writing drillIds; drillIds is written only from the address (:1180), a drill step (:1693, :1705, :1710) and the jump drill (:1842); FlowRail marks aria-current only on the node whose id equals selectedId at the level it draws; the mock's running task sits on a top-level node, so no fixture shows it; re-read again at this plan's head before anything is built, a point that no longer holds is recorded, not built.) A plan whose running task sits in a nested node, loaded without an address and refreshed while another node was held, draws the rail at the level of that node with the node marked aria-current, or marks the ancestor that leads to it at the level it draws (one of the two is chosen and stated in the landing report), and the narrative names the same node. A PlanView test with a nested running task asserts the marked node on a default load and after a refresh, and fails when the drill path is left unset on the fallback (evidence order: mutation-after, one removal run). The landing report names the test that went red and the removal that did it; (Provenance: folded in 2026-12-18 from the landing analysis of PLAN-13, PR #883 merged as da4c7a1c, findings L2-1, L2-2, L2-3 and L2-5 of landings/PLAN-13.md; read by the orchestrator's leaf at that merge: the wiring selectedId equals activeStateId of ProcessDesigner.svelte:1763 and the outline's state:activeStateId have no ProcessDesigner test, so changing it leaves the suite green; no designer test feeds a structure out of text order; the FlowRail case that keeps the focus in the rail passes for any component because user.click focuses a button, and the writes no address assertions of FlowRail and OutlineTree hold for any component that never touches location; pm-web-e2e/tests/designer.spec.js is in the plan's surface and was not changed, so no browser case covers the rail, the outline, Alt+O or the focus ring; re-read again at this plan's head before anything is built, a point that no longer holds is recorded, not built.) A ProcessDesigner test moves the text cursor to another state and asserts aria-current on that state's node of the rail and of the outline, and fails when the wiring is changed to a constant; a ProcessDesigner test with a structure served out of text order asserts the order of the nodes the spec names; the two FlowRail cases that cannot fail are either made to fail for the component (the focus assertion after a call that moves it, the location assertion through a router spy) or removed with the designer-level twin named as the evidence. A Playwright case in designer.spec.js at 1440 and 390 px in en opens the designer, asserts the rail and the outline by role, switches with Alt+O, opens a called unit with Enter, and asserts that the keyboard focus ring of the focused node is not clipped (its box inside the box of every ancestor that scrolls); it has no waitForTimeout and no time-only setTimeout. The landing report names the removal that turned each case red.
 
 ## Standing Constraints
 
@@ -95,6 +103,9 @@ route that names the unit and its level. Test-first throughout.
 - OBSERVED: `doc/design/web-app/process-designer.adoc`
 - OBSERVED: `doc/design/web-app/process-designer-texts.adoc`
 - OBSERVED: `pm-web-e2e/tests/designer.spec.js`
+- OBSERVED: `pm-web-app/src/lib/views/PlanView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/PlanView.test.ts`
+- OBSERVED: `pm-web-app/src/lib/components/FlowRail.test.ts`
 
 ## Dependencies and Sequencing
 

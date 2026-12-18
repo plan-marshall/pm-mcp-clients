@@ -1296,11 +1296,13 @@
                           <StatusLabel
                             tone={outcomeTone(item.outcome)}
                             label={$t('overview.ended.outcome', { outcome: item.outcome })}
+                            fixed
                           />
                         {:else if item.terminal_reason}
                           <StatusLabel
                             tone={outcomeTone(item.terminal_reason)}
                             label={$t('overview.ended.epic_end', { end: item.terminal_reason })}
+                            fixed
                           />
                         {/if}
                         {#if item.reason}
@@ -1491,13 +1493,6 @@
                     {/if}
                   </span>
                   <span data-testid="col-phase"><PhaseLabel phase={getPlanPhase(plan)} /></span>
-                  <span data-testid="col-state">
-                    <StatusLabel
-                      label={displayState('plan', getPlanState(plan), $t)}
-                      tone={planStateTone(getPlanState(plan))}
-                      fixed={true}
-                    />
-                  </span>
                   {#if getPlanTasksTotal(plan) > 0}
                     <span class="plan-row__meta" data-testid="col-progress"
                       >{$t('overview.progress.tasks', {
@@ -1511,15 +1506,22 @@
                       >{phaseDuration(getPlanPhaseEnteredAt(plan))}</span
                     >
                   {/if}
+                  {#if plan.pull_request_number}
+                    <PrChip
+                      number={plan.pull_request_number}
+                      href={plan.pull_request_url ?? undefined}
+                    />
+                  {/if}
+                  <span data-testid="col-state">
+                    <StatusLabel
+                      label={displayState('plan', getPlanState(plan), $t)}
+                      tone={planStateTone(getPlanState(plan))}
+                      fixed={true}
+                    />
+                  </span>
                 {/snippet}
                 {#snippet acts()}
                   <span data-testid="col-actions" class="plan-row__acts">
-                    {#if plan.pull_request_number}
-                      <PrChip
-                        number={plan.pull_request_number}
-                        href={plan.pull_request_url ?? undefined}
-                      />
-                    {/if}
                     <RowMenu
                       items={planRowMenuItems(plan, rowAvailability)}
                       label={planRowMenuLabel(plan)}
@@ -1700,6 +1702,7 @@
                             ? 'running'
                             : 'neutral'}
                         label={displayState('landing', landing.state, $t)}
+                        fixed
                       />
                     </div>
                   {/each}

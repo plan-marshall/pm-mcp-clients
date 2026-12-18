@@ -1519,6 +1519,22 @@ describe('OverviewView component', () => {
     expect(since.textContent).not.toContain('in ');
   });
 
+  it('keeps the plan row menu as the last slot of the row markup', async () => {
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+
+    for (const row of screen.getAllByTestId('plan-card')) {
+      const grid = row.querySelector('.row-link__grid');
+      const slot = row.querySelector('.row-link__acts');
+      const menu = row.querySelector('[aria-haspopup="menu"]');
+      expect(grid).not.toBeNull();
+      expect(slot).not.toBeNull();
+      expect(menu).not.toBeNull();
+      expect(grid?.lastElementChild).toBe(slot);
+      expect(slot?.contains(menu)).toBe(true);
+    }
+  });
+
   it('writes the ended page into the history entry and restores it on a fresh mount of that entry', async () => {
     const ended = vi
       .spyOn(apiClient, 'getEndedWork')

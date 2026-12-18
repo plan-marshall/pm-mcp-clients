@@ -978,7 +978,7 @@
             </div>
 
             {#if snapshot.runtime.upgrade_available_version}
-              <div class="metric-row metric-row--highlight">
+              <div class="metric-row list-row metric-row--highlight">
                 <span class="metric-label">{$t('system.runtime.field.update')}</span>
                 <span class="metric-value">
                   <strong
@@ -1227,7 +1227,7 @@
         </section>
 
         <!-- 5. Models Usage Card -->
-        <section class="card card--full" aria-labelledby="heading-models">
+        <section class="card card--full models-card" aria-labelledby="heading-models">
           <div class="card-header card-header--flex">
             <div class="models-title-row">
               <h2 id="heading-models" class="card-title">{$t('system.models.title')}</h2>
@@ -1396,6 +1396,12 @@
     color: var(--color-text-primary);
   }
 
+  .system-header__titles {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
   .system-subtitle {
     font-size: var(--text-sm);
     color: var(--color-text-muted);
@@ -1501,14 +1507,13 @@
   }
 
   .metric-row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--space-4);
     padding-block: var(--space-2);
     border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
-    gap: var(--space-4);
   }
 
   .metric-label {
@@ -1519,12 +1524,13 @@
 
   .metric-value {
     color: var(--color-text-primary);
-    text-align: right;
+    text-align: start;
+    min-inline-size: 0;
   }
 
   .metric-row--highlight {
     background-color: var(--color-brand-subtle);
-    padding-inline: 0;
+    padding-inline: var(--space-2);
     border-radius: var(--radius-sm);
   }
 
@@ -1532,8 +1538,13 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
-    justify-content: flex-end;
+    justify-content: flex-start;
     align-items: center;
+  }
+
+  /* The table fills its full-width card instead of stopping at the sum of its columns. */
+  .models-card :global(.data-table) {
+    max-inline-size: none;
   }
 
   .upgrade-panel {
@@ -1668,16 +1679,6 @@
   @media (max-width: 767px) {
     .system-grid {
       grid-template-columns: 1fr;
-    }
-  }
-
-  @media (max-width: 480px) {
-    .metric-row {
-      flex-direction: column;
-      align-items: flex-start;
-    }
-    .metric-value {
-      text-align: left;
     }
   }
 </style>

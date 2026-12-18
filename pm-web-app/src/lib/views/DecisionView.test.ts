@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
+import path from 'node:path';
 import { get } from 'svelte/store';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/svelte';
 import DecisionView from './DecisionView.svelte';
@@ -7,6 +8,7 @@ import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type DecisionEnvelope } from '../api/client';
 import { ClientError } from '../api/errors';
+import { ruleOf, stylesheetOf, withoutComments } from '../test/stylesheet';
 
 /**
  * `DecisionView` as the decisions lens (`decisions.adoc`): the open decisions in the list column and
@@ -474,6 +476,15 @@ describe('DecisionView component', () => {
       // The description belongs to the detail alone: the row never repeats it.
       expect(row).not.toHaveTextContent('Rebase preserves clean linear git history');
       expect(screen.getByTestId('decisions-group')).toHaveTextContent('pm-mcp-clients');
+    });
+
+    it('wraps the triage facts below the title, with no ellipsis of the row slot', () => {
+      const sheet = stylesheetOf(path.resolve(__dirname, 'DecisionView.svelte'));
+      const slot = ruleOf(sheet, '.decisions-row :global(.row-link__detail)');
+      expect(slot).toContain('white-space: normal');
+      expect(slot).toContain('text-overflow: clip');
+      expect(withoutComments(sheet)).not.toContain('text-overflow: ellipsis');
+      expect(ruleOf(sheet, '.decisions-row__detail')).toContain('overflow-wrap: anywhere');
     });
 
     it('words every block value with the decision words, nothing through blocks nothing', async () => {

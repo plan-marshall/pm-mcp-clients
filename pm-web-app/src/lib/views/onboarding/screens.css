@@ -196,8 +196,9 @@
   background-color: var(--color-bg-subtle);
 }
 
-/* The phone's labelled list exists for the phone layout only; the table carries the result above it. */
-.result-list {
+/* The phone's labelled list exists for the phone layout only; the table carries the result above it.
+   The element selector outranks `.list-rows`, so the rule wins regardless of the stylesheet order. */
+ul.result-list {
   display: none;
 }
 
@@ -240,7 +241,7 @@
     display: none;
   }
 
-  .result-list {
+  ul.result-list {
     display: flex;
     flex-direction: column;
     gap: 0;

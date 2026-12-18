@@ -1159,7 +1159,27 @@ describe('the one project page', () => {
     expect(heading.textContent).not.toContain('most used');
   });
 
-  it('bounds the explorer’s list column by the shared list-column bound and keeps its rows on one line', async () => {
+  it('spaces the by-name suffix and sets the reorder hint in hint style (D5)', async () => {
+    render(ProjectExplorerView);
+
+    const section = await screen.findByTestId('section-all-projects');
+    const heading = within(section).getByRole('heading', { level: 2 });
+    expect(heading.textContent?.trim()).toBe('All projects (by name)');
+
+    const favourites = await screen.findByTestId('section-favourites');
+    const hint = favourites.querySelector('.section-hint');
+    expect(hint).not.toBeNull();
+    expect(hint).toHaveTextContent('Drag a favourite to move it');
+    expect(hint).toHaveClass('section-hint');
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectExplorerView.svelte'));
+    const rule = ruleOf(sheet, '.section-hint');
+    expect(rule).toMatch(/font-size:\s*var\(--text-xs\);/);
+    expect(rule).toMatch(/font-weight:\s*var\(--weight-regular\);/);
+    expect(rule).toMatch(/color:\s*var\(--color-text-muted\);/);
+  });
+
+  it('bounds the explorer’s list column by the shared list-column bound and keeps its fixed state slot', async () => {
     render(ProjectExplorerView);
     await screen.findByTestId('section-all-projects');
 
@@ -1171,11 +1191,9 @@ describe('the one project page', () => {
     expect(list).toMatch(/min-inline-size:\s*220px;/);
     expect(ruleOf(sheet, '.projects-list--bounded')).toMatch(/max-inline-size:\s*320px;/);
     const narrow = blockOf(sheet, '@container projects-list (max-width: 320px)');
-    expect(ruleOf(narrow, '.projects-list :global(.row-link)')).toMatch(/flex-wrap:\s*nowrap;/);
     expect(ruleOf(narrow, '.projects-list :global(.row-link__detail)')).toMatch(/display:\s*none;/);
-    expect(ruleOf(narrow, '.projects-list .being-added-step')).toMatch(
-      /white-space:\s*nowrap;/,
-    );
+    expect(narrow).not.toContain('.status-label--fixed');
+    expect(narrow).not.toContain('row-link__tags');
   });
 
   it('bounds the list column at the maximum while a project page is open', async () => {

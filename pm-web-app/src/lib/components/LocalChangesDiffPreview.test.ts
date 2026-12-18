@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/svelte';
+import path from 'node:path';
+import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import LocalChangesDiffPreview from './LocalChangesDiffPreview.svelte';
+import { stylesheetOf } from '../test/stylesheet';
+import { styleRulesOf } from '../../test/templateStyle';
 import { apiClient, type LocalChangesPreview } from '../api/client';
 
 /**
@@ -73,5 +76,20 @@ describe('LocalChangesDiffPreview', () => {
     expect(
       document.getElementById(capture.getAttribute('aria-describedby') as string),
     ).toHaveTextContent('These changes cannot land as they are.');
+  });
+
+  it('takes the shared list row separation for the changed files (D7)', async () => {
+    render(LocalChangesDiffPreview, { props: { projectId: 'pm-mcp-clients' } });
+
+    const list = await screen.findByTestId('local-files');
+    expect(list).toHaveClass('list-rows');
+    expect(within(list).getByTestId('local-file')).toHaveClass('list-row');
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'LocalChangesDiffPreview.svelte'));
+    const body = styleRulesOf(sheet)
+      .filter((rule) => rule.selector.split(',').map((part) => part.trim()).includes('.local-changes__file'))
+      .map((rule) => rule.body)
+      .join('\n');
+    expect(body).toContain('border-block-end: 1px solid var(--color-border)');
   });
 });
