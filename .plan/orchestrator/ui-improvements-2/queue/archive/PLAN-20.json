@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-20",
+  "slug": "terminal-settings-consents-credentials",
+  "workstream": "WS-04",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-20-terminal-settings-consents-credentials",
+  "pr": "885",
+  "landing": "landings/PLAN-20.md",
+  "seq": 20
+}
