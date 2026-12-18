@@ -1104,7 +1104,6 @@
     }
     if (plan !== null && selectedNodeId === null) {
       fallbackNodeId = defaultNodeSelection(plan.nodes);
-      revealNestedFallback(plan.nodes, fallbackNodeId);
     }
   });
 
@@ -1193,7 +1192,6 @@
         // part this refresh held only in the view (`plan-view-interaction.adoc#defaults`).
         const next = defaultNodeSelection(res.nodes);
         fallbackNodeId = next;
-        revealNestedFallback(res.nodes, next);
         syncStaleNode(res.nodes, next);
       }
     } catch (err: unknown) {
@@ -1610,6 +1608,21 @@
     return list.filter((node) => node.state !== 'not_in_plan');
   });
 
+  /**
+   * The node of the rail's drawn level that carries the selection: the node itself when this level
+   * draws it, otherwise the closest ancestor that leads to it, so a nested default selection is
+   * never unmarked.
+   */
+  const railSelectedId = $derived.by<string | null>(() => {
+    if (!selectedNodeId) return null;
+    if (railLevelNodes.some((node) => node.node_id === selectedNodeId)) return selectedNodeId;
+    const ancestors = plan ? (ancestorIdsOf(plan.nodes, selectedNodeId) ?? []) : [];
+    for (const id of [...ancestors].reverse()) {
+      if (railLevelNodes.some((node) => node.node_id === id)) return id;
+    }
+    return null;
+  });
+
   // A refresh can drop an intermediate drilled node: the path stops at the last node still in the
   // tree, and the stored path follows it, so Back removes the last visible step and its opener is
   // always a node of the level it returns to.
@@ -1798,24 +1811,6 @@
     if (row.id.startsWith('node:')) {
       selectNode(row.id.slice('node:'.length));
     }
-  }
-
-  /**
-   * Opens the rail's level to a nested fallback node, so the node the fallback chose is drawn and
-   * can carry `aria-current`.
-   *
-   * A top-level node needs no drill step and leaves the current path alone, so a refresh keeps the
-   * operator's own drill path.
-   *
-   * @param nodes the process tree
-   * @param nodeId the node the fallback chose, or `null`
-   */
-  function revealNestedFallback(nodes: ProcessNode[], nodeId: string | null): void {
-    if (!nodeId) return;
-    const ancestors = ancestorIdsOf(nodes, nodeId) ?? [];
-    if (ancestors.length === 0) return;
-    drillIds = ancestors;
-    drillOpenerId = null;
   }
 
   /**
@@ -2185,7 +2180,7 @@
           bind:this={railComponent}
           nodes={railNodes}
           label={$t('designer.flow.name', { unit: current.title })}
-          selectedId={selectedNodeId}
+          selectedId={railSelectedId}
           path={railPath}
           back={railBack}
           onSelect={(node) => selectNode(node.id)}

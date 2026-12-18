@@ -1030,18 +1030,19 @@ describe('PlanView component', () => {
     await screen.findByTestId('plan-title');
 
     expect(await screen.findByTestId('node-narrative-title')).toHaveTextContent('execute.land');
-    expect(screen.getByTestId('flow-rail-path')).toHaveTextContent('fix-relay › execute');
-    expect(screen.getByTestId('select-node-execute.land')).toHaveAttribute('aria-current', 'true');
+    expect(screen.queryByTestId('flow-rail-path')).toBeNull();
+    expect(screen.getByTestId('select-node-execute')).toHaveAttribute('aria-current', 'true');
+    expect(screen.queryByTestId('select-node-execute.land')).toBeNull();
 
     onEvent?.('phase.changed');
     await waitFor(() =>
-      expect(screen.getByTestId('flow-rail-path')).toHaveTextContent('fix-relay › execute'),
+      expect(screen.getByTestId('select-node-execute')).toHaveAttribute('aria-current', 'true'),
     );
-    expect(screen.getByTestId('select-node-execute.land')).toHaveAttribute('aria-current', 'true');
     expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('execute.land');
+    expect(screen.queryByTestId('flow-rail-path')).toBeNull();
   });
 
-  it('drills to the nested running task node on a refresh that changes the default selection', async () => {
+  it('keeps the ancestor of a changed fallback in the rail on a refresh', async () => {
     let onEvent: ((event: string, data?: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
       onEvent = callback;
@@ -1094,13 +1095,10 @@ describe('PlanView component', () => {
 
     onEvent?.('phase.changed');
     await waitFor(() =>
-      expect(screen.getByTestId('select-node-execute.land')).toHaveAttribute(
-        'aria-current',
-        'true',
-      ),
+      expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('execute.land'),
     );
-    expect(screen.getByTestId('flow-rail-path')).toHaveTextContent('fix-relay › execute');
-    expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('execute.land');
+    expect(screen.getByTestId('select-node-execute')).toHaveAttribute('aria-current', 'true');
+    expect(screen.queryByTestId('flow-rail-path')).toBeNull();
   });
 
   it('narrates a done phase without fetching task activity', async () => {

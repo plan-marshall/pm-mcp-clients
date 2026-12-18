@@ -300,6 +300,11 @@ const GUARD_JOURNEYS = [
       await expect(page.getByTestId('process-designer')).toBeVisible();
       await expect(page.getByTestId('designer-title')).toBeVisible();
       await expect(page.getByTestId('workflow-text')).not.toHaveValue('', { timeout: 15000 });
+      const paletteOpen = page.getByTestId('panel-open');
+      if (await paletteOpen.isVisible()) {
+        await paletteOpen.click();
+      }
+      await page.getByRole('tab', { name: /Building blocks|Bausteine/ }).click();
       await expect(page.getByTestId('block-palette')).toBeVisible();
       await record('ProcessDesigner');
     },
