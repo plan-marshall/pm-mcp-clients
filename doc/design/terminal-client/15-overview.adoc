@@ -31,7 +31,7 @@ What the overview of running work shows and in which order is link:../shared/pla
  ─────────────────────────────────────────────────────────────────────────────
  ! 2  [CL] pm-mcp-clients      3 plans · 1 epic                    2 min ago
 ▶     [CR] pm-mcp-core         2 plans                                     9 min ago
-      [PM] plan-marshall-mcp   1 epic                              1 h ago
+      [MC] plan-marshall-mcp   1 epic                              1 h ago
  ! 1  [PM] plan-marshall       setup needs you
  ─────────────────────────────────────────────────────────────────────────────
  ↑↓ move   Enter open   ? help   q leave   E ended work   R 5 reports   / filter

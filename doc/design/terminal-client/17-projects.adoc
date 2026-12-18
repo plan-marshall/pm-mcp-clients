@@ -54,7 +54,7 @@ plan-marshall  Projects                                                         
   Recent
   [CR] pm-mcp-core                         ready · 2 plans · 0 epics
   All projects · by name
-  plan-marshall-observability-and-operator-channel-residue-service needs you: 2 · ready · 3 plans · 1 epic
+  [OB] plan-marshall-observability-and-operator-channel-residue-service needs you: 2 · ready · 3 plans · 1 epic
   [CL] ★ pm-mcp-clients                    needs you: 2 · ready · 3 plans · 1 epic
   [CR] pm-mcp-core                         ready · 2 plans · 0 epics
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -369,8 +369,8 @@ Favourites
 Recent
     [PM] plan-marshall    setup needs: credential sonar   needs you: 1   1 d ago
 All projects (by name)
-    API-Sheriff      ready   last month
-    legacy-portal    released   2 months ago
+    [AS] API-Sheriff  ready   last month
+    [LP] legacy-portal released   2 months ago
     …
 pm ›
 ----
