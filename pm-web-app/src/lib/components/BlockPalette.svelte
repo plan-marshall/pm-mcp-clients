@@ -207,7 +207,7 @@
                 type="button"
                 class="palette__group-toggle"
                 aria-expanded={group.open}
-                tabindex="-1"
+                tabindex={group.open ? -1 : 0}
                 data-group-toggle={group.kind}
                 data-testid={`block-group-toggle-${group.kind}`}
                 on:click={() => toggleGroup(group.kind, group.open)}

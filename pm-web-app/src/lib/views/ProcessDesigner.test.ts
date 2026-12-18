@@ -392,7 +392,7 @@ describe('ProcessDesigner view', () => {
     expect(validateSpy).toHaveBeenCalledWith(
       expect.objectContaining({ unit_name: 'phase-6-finalize', unit_kind: 'subworkflow' }),
     );
-    expect(screen.getByTestId('place-button')).not.toBeDisabled();
+    expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('inserts a building block at the cursor, not at the end of the text', async () => {
@@ -441,7 +441,7 @@ describe('ProcessDesigner view', () => {
     expect(screen.getByTestId('validation-findings')).toHaveTextContent(
       'INV-FIN-1 · line 42, column 3: a mandatory finalize step is missing',
     );
-    expect(screen.getByTestId('place-button')).toBeDisabled();
+    expect(screen.getByTestId('place-button')).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId('place-button')).toHaveAttribute('title', 'Validate first.');
   });
 });
@@ -1115,7 +1115,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
     await fireEvent.click(screen.getByTestId('validate-button'));
-    await waitFor(() => expect(screen.getByTestId('place-button')).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'));
     await fireEvent.click(screen.getByTestId('place-button'));
 
     await fireEvent.input(screen.getByTestId('workflow-text'), {
@@ -1140,7 +1140,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
       target: { value: `${finalizeText}state placed\n` },
     });
     await fireEvent.click(screen.getByTestId('validate-button'));
-    await waitFor(() => expect(screen.getByTestId('place-button')).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'));
 
     await fireEvent.click(screen.getByTestId('place-button'));
     expect(screen.getByTestId('place-dialog')).toBeInTheDocument();
@@ -1168,7 +1168,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
       target: { value: `${finalizeText}state placed\n` },
     });
     await fireEvent.click(screen.getByTestId('validate-button'));
-    await waitFor(() => expect(screen.getByTestId('place-button')).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'));
     await fireEvent.click(screen.getByTestId('place-button'));
     await fireEvent.click(screen.getByTestId('place-compare'));
     await fireEvent.click(screen.getByTestId('place-confirm'));
@@ -1188,7 +1188,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
       target: { value: `${finalizeText}state placed\n` },
     });
     await fireEvent.click(screen.getByTestId('validate-button'));
-    await waitFor(() => expect(screen.getByTestId('place-button')).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'));
     await fireEvent.click(screen.getByTestId('place-button'));
     await fireEvent.click(screen.getByTestId('place-compare'));
     await fireEvent.click(screen.getByTestId('place-confirm'));
@@ -1211,7 +1211,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
       target: { value: `${finalizeText}state placed\n` },
     });
     await fireEvent.click(screen.getByTestId('validate-button'));
-    await waitFor(() => expect(screen.getByTestId('place-button')).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'));
     await fireEvent.click(screen.getByTestId('place-button'));
     await fireEvent.click(screen.getByTestId('place-compare'));
     await fireEvent.click(screen.getByTestId('place-confirm'));
@@ -1228,7 +1228,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
   /** Validates the open text and opens the placement's target choice. */
   async function openPlacement(): Promise<void> {
     await fireEvent.click(screen.getByTestId('validate-button'));
-    await waitFor(() => expect(screen.getByTestId('place-button')).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'));
     await fireEvent.click(screen.getByTestId('place-button'));
   }
 
@@ -2026,7 +2026,7 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
   /** Validates the open text and opens the placement's target choice. */
   async function openPlacement(): Promise<void> {
     await fireEvent.click(screen.getByTestId('validate-button'));
-    await waitFor(() => expect(screen.getByTestId('place-button')).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'));
     await fireEvent.click(screen.getByTestId('place-button'));
   }
 
@@ -2377,7 +2377,8 @@ describe('ProcessDesigner workspace: the panes switch on its own width (PLAN-210
 });
 
 describe('ProcessDesigner: the route, the ways in and call addresses (PLAN-14 D1)', () => {
-  const compiledText = 'workflow phase-6-finalize version 1 format 1\n';
+  const compiledText =
+    'workflow phase-6-finalize version 1 format 1\n---\nname: Finalize\nauthor: plan-marshall\n---\n';
   const machineText = 'workflow git.commit_and_push version 1 format 1\n---\nname: Commit\n---\n';
   const multiLevelUnit: WorkflowUnit = {
     ...units[0],
@@ -2766,6 +2767,27 @@ describe('ProcessDesigner: the units tab and the head (PLAN-14 D3)', () => {
     await fireEvent.keyDown(second, { key: 'ArrowUp' });
     await waitFor(() => expect(first).toHaveFocus());
     expect(first).toHaveAttribute('tabindex', '0');
+  });
+
+  it('orders the units list Tab stop by the groups it draws, not by the served order', async () => {
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([
+      rowUnits[3],
+      rowUnits[1],
+      rowUnits[0],
+      rowUnits[2],
+    ]);
+    render(ProcessDesigner);
+    await waitFor(() =>
+      expect(screen.getByTestId('unit-menu-phase-6-finalize')).toBeInTheDocument(),
+    );
+
+    const first = screen.getByTestId('unit-menu-phase-6-finalize');
+    const second = screen.getByTestId('unit-menu-landing.pull-request');
+    expect(first).toHaveAttribute('tabindex', '0');
+    expect(screen.getByTestId('unit-menu-epic')).toHaveAttribute('tabindex', '-1');
+    first.focus();
+    await fireEvent.keyDown(first, { key: 'ArrowDown' });
+    await waitFor(() => expect(second).toHaveFocus());
   });
 });
 

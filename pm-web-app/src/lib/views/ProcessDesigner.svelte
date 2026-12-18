@@ -356,11 +356,13 @@
   let isCompiledLevel = $derived(
     (openedLevel === 'default' && !copiedDraft) || isCompiledOnly,
   );
+  /** The units in the order the units tab draws them (group order, then each group's list). */
+  let orderedUnits = $derived(unitGroups.flatMap((group) => group.units));
   /** The unit whose row menu trigger holds the units list's single Tab stop. */
   let activeUnitTab = $derived(
-    unitTabStop && units.some((unit) => unit.name === unitTabStop)
+    unitTabStop && orderedUnits.some((unit) => unit.name === unitTabStop)
       ? unitTabStop
-      : (units[0]?.name ?? null),
+      : (orderedUnits[0]?.name ?? null),
   );
   /** Whether the editor, the frontmatter and the blocks may be edited. */
   let isReadOnly = $derived(isPhone || isCompiledLevel);
@@ -1469,16 +1471,16 @@
     const target = event.target as HTMLElement | null;
     if (target?.closest('[role="menu"]')) return;
     const trigger = target?.closest<HTMLElement>('[data-unit-menu]');
-    if (!trigger || units.length === 0) return;
+    if (!trigger || orderedUnits.length === 0) return;
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const current = units.findIndex((unit) => unit.name === trigger.dataset.unitMenu);
+    const current = orderedUnits.findIndex((unit) => unit.name === trigger.dataset.unitMenu);
     let next = Math.max(0, current);
-    if (event.key === 'ArrowDown') next = Math.min(next + 1, units.length - 1);
+    if (event.key === 'ArrowDown') next = Math.min(next + 1, orderedUnits.length - 1);
     else if (event.key === 'ArrowUp') next = Math.max(next - 1, 0);
     else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = units.length - 1;
-    const nextUnit = units[next];
+    else if (event.key === 'End') next = orderedUnits.length - 1;
+    const nextUnit = orderedUnits[next];
     if (!nextUnit) return;
     unitTabStop = nextUnit.name;
     void tick().then(() => unitTrigger(nextUnit.name)?.focus());

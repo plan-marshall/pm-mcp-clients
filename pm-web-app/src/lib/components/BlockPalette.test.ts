@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import BlockPalette from './BlockPalette.svelte';
 import type { WorkflowCatalogue } from '../api/client';
@@ -161,6 +161,11 @@ describe('BlockPalette component', () => {
     expect(screen.getByTestId('block-group-sub_workflow')).toHaveAttribute('data-expanded', 'true');
     expect(screen.getByTestId('block-select-git.commit_and_push')).toBeInTheDocument();
     expect(screen.queryByTestId('block-select-state')).not.toBeInTheDocument();
+
+    const closedToggle = screen.getByTestId('block-group-toggle-keyword');
+    expect(closedToggle).toHaveAttribute('tabindex', '0');
+    await fireEvent.keyDown(closedToggle, { key: 'ArrowRight' });
+    await waitFor(() => expect(screen.getByTestId('block-select-state')).toHaveFocus());
   });
 
   it('draws the block rows with the flat-list rule markup', () => {
