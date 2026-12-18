@@ -9,12 +9,14 @@
  */
 package de.planmarshall.operator.reports;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -136,6 +138,23 @@ class ReportsLevelTest {
         assertEquals(1, rows.size());
         assertEquals(ReportsLevel.EMPTY_ROW_ID, rows.getFirst().id());
         assertTrue(rows.getFirst().line().contains("Nothing new"), rows.getFirst().line());
+    }
+
+    @Test
+    @DisplayName("the level renders German subjects and ages from the catalogue")
+    void germanSubjectsAndAgesComeFromTheCatalogue() {
+        var created = Instant.now().minus(Duration.ofHours(50));
+        var report = new ReportItem("rep-0142", new ReportFrom("pm-mcp-clients", null, "fix-relay"),
+                            ReportKind.PLAN_ENDED, "ended: merged (#214)",
+                            Map.of("plan", "fix-relay", "outcome", "merged (#214)"), null, created, created,
+                            null, null, null, null);
+        var rows = new ReportsLevel(List.of(report), 1).rows("de");
+        var row = rows.stream().filter(candidate -> "report:rep-0142".equals(candidate.id())).findFirst().orElseThrow();
+
+        assertAll(
+                            () -> assertTrue(row.line().contains("ist beendet: zusammengef\u00fchrt (#214)"), row.line()),
+                            () -> assertTrue(row.line().contains("vor 2 T"), row.line()),
+                            () -> assertFalse(row.line().contains("d ago"), row.line()));
     }
 
     @Test

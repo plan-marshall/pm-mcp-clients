@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -148,6 +149,8 @@ class PicocliLanguageTest {
 
         assertTrue(help.contains("Befehle:"), "Expected German heading 'Befehle:' in: " + help);
         assertTrue(help.contains("Zeigt den Runtime-Status; startet die Runtime nie."), help);
+        assertTrue(help.contains("Liest das wirksame Rollenset und qualifiziert eine Rolle."), help);
+        assertFalse(help.contains("qualifiziert eine Role"), help);
         assertContainsNone(help, FORBIDDEN_ENGLISH_HELP_PHRASES);
     }
 
@@ -166,5 +169,12 @@ class PicocliLanguageTest {
 
         assertTrue(help.contains("Commands:"), help);
         assertTrue(help.contains("Shows the runtime status; never starts the runtime."), help);
+        assertAll(
+                            () -> assertTrue(help.contains("Runs a recipe of the project."), help),
+                            () -> assertTrue(help.contains("Lists, reads, or opens unread reports."), help),
+                            () -> assertTrue(help.contains("Opens the full-screen overview directly."), help),
+                            () -> assertFalse(help.contains("Recipe operations."), help),
+                            () -> assertFalse(help.contains("Reports operations."), help),
+                            () -> assertFalse(help.contains("Launch the full-screen overview TUI directly"), help));
     }
 }
