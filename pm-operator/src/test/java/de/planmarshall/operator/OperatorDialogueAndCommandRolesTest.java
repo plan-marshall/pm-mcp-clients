@@ -333,7 +333,7 @@ class OperatorDialogueAndCommandRolesTest {
                             () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
                                                 "report words without a leading glyph stay default: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
-                            () -> assertTrue(TestText.plain(coloured).contains("Ended: merged (#1)"),
+                            () -> assertTrue(TestText.plain(coloured).contains("ended: merged"),
                                                 "visible report stays: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
@@ -578,8 +578,8 @@ class OperatorDialogueAndCommandRolesTest {
                                                     "PROJECT_ONBOARDED subject stays visible: " + coloured),
                                 () -> assertFalse(coloured.contains("\u001b[31mfailed-build"),
                                                     "PROJECT_ONBOARDED must not turn DANGER: " + coloured),
-                                () -> assertTrue(plain.contains("completed today 11:20"),
-                                                    "timestamp style must not split matching subject: " + coloured),
+                                () -> assertTrue(plain.contains("ended: completed"),
+                                                    "the subject is rendered from the report's kind: " + coloured),
                                 () -> assertTrue(plain.contains("today 10:00") && plain.contains("today 11:20"),
                                                     "trailing timestamps stay visible: " + coloured),
                                 () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),

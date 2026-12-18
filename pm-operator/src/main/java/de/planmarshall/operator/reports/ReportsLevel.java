@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.reports;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -125,6 +126,16 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
      * @return the rows of the level, with a heading per project and per epic
      */
     public List<TuiRow> rows(String locale) {
+        return rows(locale, Clock.systemDefaultZone());
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param clock  the clock the ages count from
+     * @return the rows of the level, with a heading per project and per epic
+     */
+    public List<TuiRow> rows(String locale, Clock clock) {
+        Objects.requireNonNull(clock, "clock");
         var rows = new ArrayList<TuiRow>();
         if (reports.isEmpty()) {
             rows.add(TuiRow.leaf(EMPTY_ROW_ID,
@@ -139,12 +150,13 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
         for (var projectEntry : byProject.entrySet()) {
             rows.add(TuiRow.leaf(PROJECT_GROUP_PREFIX + projectEntry.getKey(),
                                 sanitize(projectTitle(locale, projectEntry.getValue()))));
-            appendProject(rows, locale, projectEntry.getKey(), projectEntry.getValue());
+            appendProject(rows, locale, projectEntry.getKey(), projectEntry.getValue(), clock);
         }
         return rows;
     }
 
-    private void appendProject(List<TuiRow> rows, String locale, String projectKey, List<ReportItem> projectReports) {
+    private void appendProject(List<TuiRow> rows, String locale, String projectKey, List<ReportItem> projectReports,
+                        Clock clock) {
         var byEpic = new LinkedHashMap<String, List<ReportItem>>();
         var planOnly = new ArrayList<ReportItem>();
         var projectLevel = new ArrayList<ReportItem>();
@@ -164,18 +176,18 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
             rows.add(TuiRow.leaf(EPIC_GROUP_PREFIX + projectKey + "/" + epicEntry.getKey(),
                                 PROJECT_INDENT + EPIC_GLYPH + sanitize(epicEntry.getKey())));
             for (var report : epicEntry.getValue()) {
-                rows.add(reportRow(locale, report, REPORT_INDENT));
+                rows.add(reportRow(locale, report, REPORT_INDENT, clock));
             }
         }
         for (var report : planOnly) {
-            rows.add(reportRow(locale, report, PROJECT_INDENT));
+            rows.add(reportRow(locale, report, PROJECT_INDENT, clock));
         }
         for (var report : projectLevel) {
-            rows.add(reportRow(locale, report, PROJECT_INDENT));
+            rows.add(reportRow(locale, report, PROJECT_INDENT, clock));
         }
     }
 
-    private static TuiRow reportRow(String locale, ReportItem report, String indent) {
+    private static TuiRow reportRow(String locale, ReportItem report, String indent, Clock clock) {
         var plan = trimToNull(report.from().planId());
         var epic = trimToNull(report.from().epicId());
         String name;
@@ -187,15 +199,16 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
             name = MessageCatalogue.format(locale, "report.list.project_level", Map.of());
         }
         var glyph = plan == null && epic == null ? PROJECT_GLYPH : PLAN_GLYPH;
-        var time = sanitize(report.created());
+        var time = sanitize(report.localizedCreated(locale, clock));
         if (report.isSentLater()) {
             time += DOT + MessageCatalogue.format(locale, "report.list.sent_at",
-                                Map.of("time", sanitize(report.sent())));
+                                Map.of("time", sanitize(report.localizedSent(locale, clock))));
         }
         return TuiRow.laidOut(REPORT_PREFIX + report.id(),
                             RowLayout.builder()
                                                 .id(indent + glyph + sanitize(name))
-                                                .title(sanitize(report.subject()), ReportRoles.subjectRole(report))
+                                                .title(sanitize(report.localizedSubject(locale)),
+                                                                    ReportRoles.subjectRole(report))
                                                 .facts(time)
                                                 .build(),
                             details(report), false, true);
