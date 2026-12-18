@@ -25,6 +25,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.operator.OperatorGate;
 import de.planmarshall.operator.OperatorRefusedException;
+import de.planmarshall.operator.OperatorUrlUtil;
 import de.planmarshall.operator.StartPrompt;
 
 /**
@@ -63,6 +64,8 @@ public final class AspectRunSource implements StateDialogue.Source {
     private final OperatorGate gate;
     private final String linkId;
     private final String locale;
+    private final String scopePath;
+    private final String stepScopePath;
     private final Map<String, String> facts;
     private final Set<String> consents;
     private final Flags flags;
@@ -84,20 +87,32 @@ public final class AspectRunSource implements StateDialogue.Source {
     }
 
     /**
+     * The verb's identity and level scope.
+     *
+     * @param linkId  the id of the machine settings' link that calls the aspect again
+     * @param locale  the interface locale a refusal is written in
+     * @param project the project scope, or {@code null} for the machine level
+     */
+    public record Scope(String linkId, String locale, @Nullable String project) {
+    }
+
+    /**
      * @param runtime  the runtime client
      * @param gate     the operator gate every answer is sent through
-     * @param linkId   the id of the machine settings' link that calls the aspect again
-     * @param locale   the interface locale a refusal is written in
+     * @param scope    the verb's identity and level scope
      * @param facts    the facts the verb answers a state with, by field name
      * @param consents the consent kinds the verb carries
      * @param flags    the boolean answers the verb carries
      */
-    public AspectRunSource(RuntimeClient runtime, OperatorGate gate, String linkId, String locale,
-                        Map<String, String> facts, List<String> consents, Flags flags) {
+    public AspectRunSource(RuntimeClient runtime, OperatorGate gate, Scope scope, Map<String, String> facts,
+                        List<String> consents, Flags flags) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.gate = Objects.requireNonNull(gate, "gate");
-        this.linkId = Objects.requireNonNull(linkId, "linkId");
-        this.locale = Objects.requireNonNull(locale, "locale");
+        Objects.requireNonNull(scope, "scope");
+        this.linkId = Objects.requireNonNull(scope.linkId(), "linkId");
+        this.locale = Objects.requireNonNull(scope.locale(), "locale");
+        this.scopePath = OperatorUrlUtil.appendScope(STATE_PATH, scope.project(), null);
+        this.stepScopePath = OperatorUrlUtil.appendScope(OnboardingSource.STEP_PATH, scope.project(), null);
         this.facts = Map.copyOf(Objects.requireNonNull(facts, "facts"));
         this.consents = Set.copyOf(Objects.requireNonNull(consents, "consents"));
         this.flags = Objects.requireNonNull(flags, "flags");
@@ -136,6 +151,14 @@ public final class AspectRunSource implements StateDialogue.Source {
             unused.add("no-advice");
         }
         return List.copyOf(unused);
+    }
+
+    /**
+     * @param field the fact's name
+     * @return whether a state of the run asked for that fact
+     */
+    public boolean usedField(String field) {
+        return usedAnswers.contains(field);
     }
 
     /**
@@ -197,13 +220,34 @@ public final class AspectRunSource implements StateDialogue.Source {
             var answer = answerFor(current);
             if (answer == null) {
                 if (flags.noInput()) {
-                    throw new StartPrompt.MissingInputException(current.stateId(), "a choice", null);
+                    throw new StartPrompt.MissingInputException(current.stateId(), noInputNeed(current), null);
                 }
                 return current;
             }
             current = send(answer, current);
         }
         return current;
+    }
+
+    /**
+     * @param current the state the run stopped at
+     * @return the option that answers the state's choice: the consent of a consent state, the
+     *         confirmation of a confirm state, or the primary link's own option
+     */
+    private String noInputNeed(StateDialogue.Frame current) {
+        var kind = current.facts().get(KIND);
+        if (kind instanceof String consentKind) {
+            return "--consent " + consentKind;
+        }
+        var primary = current.primary();
+        if (primary != null) {
+            if (flags.confirm() || YES.equals(primary.id()) || current.stateId().contains(CONFIRM_MARKER)
+                                || current.stateId().endsWith(RECONFIGURE_SUFFIX)) {
+                return "--yes";
+            }
+            return "--" + primary.id();
+        }
+        return "a choice";
     }
 
     private boolean returnedToSettings(StateDialogue.Frame frame) {
@@ -260,6 +304,11 @@ public final class AspectRunSource implements StateDialogue.Source {
             markAnsweredFacts(frame);
             return primary.id();
         }
+        if (frame.stateId().contains(CONFIRM_MARKER)) {
+            // A confirmation state is answered by --yes alone: a fact the verb carries (a --default
+            // harness, say) is never a confirmation of the change it describes.
+            return null;
+        }
         return markAnsweredFacts(frame) ? primary.id() : null;
     }
 
@@ -295,7 +344,7 @@ public final class AspectRunSource implements StateDialogue.Source {
     }
 
     private StateDialogue.Frame read() throws IOException {
-        var response = runtime.send(HttpRequest.get(STATE_PATH));
+        var response = runtime.send(HttpRequest.get(scopePath));
         if (response.status() != 200) {
             throw new OperatorRefusedException("the onboarding state", response);
         }
@@ -327,7 +376,6 @@ public final class AspectRunSource implements StateDialogue.Source {
                         Map<String, Object> values) throws IOException {
         gate.verifyAct();
         var body = new LinkedHashMap<String, Object>();
-        body.put("link", chosenLinkId);
         if (answered != null) {
             for (var entry : facts.entrySet()) {
                 if (answered.facts().containsKey(entry.getKey())) {
@@ -336,7 +384,9 @@ public final class AspectRunSource implements StateDialogue.Source {
             }
         }
         body.putAll(values);
-        var response = runtime.send(HttpRequest.json("POST", OnboardingSource.STEP_PATH, JsonTree.write(body)));
+        // A typed value named link never overwrites the link id the state is answering.
+        body.put("link", chosenLinkId);
+        var response = runtime.send(HttpRequest.json("POST", stepScopePath, JsonTree.write(body)));
         if (response.status() != 200) {
             throw new OperatorRefusedException("the onboarding step", response);
         }

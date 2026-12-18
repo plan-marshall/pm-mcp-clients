@@ -18,7 +18,9 @@ import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
@@ -146,6 +148,54 @@ class DialogueSourceTest {
                             () -> assertEquals("cui-parent", frame.facts().get("id")),
                             () -> assertEquals("project.completed", next.stateId()),
                             () -> assertTrue(next.isFinal()));
+    }
+
+    @Test
+    @DisplayName("a project's setup link with parameters sends the typed values and keeps its own link id")
+    void projectSetupLinkSendsTypedValuesAndKeepsLinkId() throws Exception {
+        var bodies = new ArrayList<String>();
+        fixture.start((request, response) -> {
+            if ("/api/v1/projects/cui-parent/setup".equals(request.target()) && "POST".equals(request.method())) {
+                bodies.add(request.bodyText());
+                response.json(200, "{\"project_id\":\"cui-parent\",\"state\":\"project.completed\","
+                                    + "\"step\":10,\"total_steps\":10,\"links\":{}}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var context = context();
+        var source = new ProjectOnboardingSource(context.runtime(true), context.gate(), "cui-parent");
+        source.choose("set", Map.of("name", "Ada", "link", "hijack"));
+
+        assertAll(
+                            () -> assertEquals(1, bodies.size(), bodies.toString()),
+                            () -> assertEquals("set", linkOf(bodies.getFirst())),
+                            () -> assertTrue(bodies.getFirst().contains("\"name\":\"Ada\""), bodies.getFirst()),
+                            () -> assertTrue(bodies.getFirst().contains("\"link\":\"set\""), bodies.getFirst()));
+    }
+
+    @Test
+    @DisplayName("the machine onboarding source keeps its link id when a typed value is named link")
+    void onboardingLinkIdCannotBeOverwrittenByAValue() throws Exception {
+        var bodies = new ArrayList<String>();
+        fixture.start((request, response) -> {
+            if (OnboardingSource.STEP_PATH.equals(request.target()) && "POST".equals(request.method())) {
+                bodies.add(request.bodyText());
+                response.json(200, "{\"state\":\"language.choose\",\"completed_steps\":0,\"links\":{}}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var context = context();
+        var source = new OnboardingSource(context.runtime(true), context.gate());
+        source.choose("begin", Map.of("link", "hijack", "x", "1"));
+
+        assertAll(
+                            () -> assertEquals(1, bodies.size(), bodies.toString()),
+                            () -> assertEquals("begin", linkOf(bodies.getFirst())),
+                            () -> assertTrue(bodies.getFirst().contains("\"x\":\"1\""), bodies.getFirst()));
     }
 
     @Test

@@ -10,6 +10,7 @@
 package de.planmarshall.operator.dialogue;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -86,12 +87,22 @@ public final class ProjectOnboardingSource implements StateDialogue.Source {
 
     @Override
     public StateDialogue.Frame choose(String linkId) throws IOException {
+        return choose(linkId, Map.of());
+    }
+
+    @Override
+    public StateDialogue.Frame choose(String linkId, Map<String, Object> values) throws IOException {
         gate.verifyAct();
+        var body = new LinkedHashMap<String, Object>();
+        body.putAll(values);
+        if (!entryScoped) {
+            // A typed value named link never overwrites the link id the state is answering.
+            body.put("link", linkId);
+        }
         var response = entryScoped
                             ? runtime.send(HttpRequest.json("POST",
-                            path + LINKS + OperatorUrlUtil.encodePathSegment(linkId), "{}"))
-                            : runtime.send(HttpRequest.json("POST", path,
-                            JsonTree.write(Map.of("link", linkId))));
+                            path + LINKS + OperatorUrlUtil.encodePathSegment(linkId), JsonTree.write(body)))
+                            : runtime.send(HttpRequest.json("POST", path, JsonTree.write(body)));
         if (response.status() != 200) {
             throw new IOException("the project setup answered HTTP " + response.status());
         }

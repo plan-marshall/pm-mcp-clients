@@ -229,7 +229,7 @@ class ConfigSettingsTest {
         var text = out.toString();
         assertEquals(0, code);
         assertTrue(text.contains("How should documents be taken into a plan?"), text);
-        assertTrue(text.contains("Documents mode updated: copy"), text);
+        assertTrue(text.contains("Documents are copied into a plan; the start no longer asks."), text);
     }
 
     @Test
@@ -249,7 +249,7 @@ class ConfigSettingsTest {
         var text = out.toString();
         assertEquals(0, code);
         assertTrue(text.contains("Changed meanwhile: it is now copy"), text);
-        assertTrue(text.contains("Documents mode updated: copy"), text);
+        assertTrue(text.contains("Documents are copied into a plan; the start no longer asks."), text);
     }
 
     @Test
@@ -262,7 +262,7 @@ class ConfigSettingsTest {
                 response.json(409, "{\"applied\":false,\"conflict\":true,\"revision\":5,\"current_value\":\"copy\"}");
             }
         });
-        var code = run(context("k\n"), "config", "documents", "--mode", "move");
+        var code = run(context("\nk\n"), "config", "documents", "--mode", "move");
         var text = out.toString();
         assertEquals(0, code);
         assertTrue(text.contains("Changed meanwhile: it is now copy"), text);
@@ -281,7 +281,7 @@ class ConfigSettingsTest {
                 response.json(409, "{\"applied\":false,\"conflict\":true,\"revision\":5,\"current_value\":\"copy\"}");
             }
         });
-        var code = run(context(""), "config", "documents", "--mode", "move");
+        var code = run(context("\n"), "config", "documents", "--mode", "move");
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text),

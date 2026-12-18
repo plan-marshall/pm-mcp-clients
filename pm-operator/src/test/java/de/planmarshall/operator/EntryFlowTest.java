@@ -636,7 +636,7 @@ class EntryFlowTest {
         void bareOnboardingFollowsAStep() throws Exception {
             var server = seedHarnessOnboarding();
 
-            var outcome = runBare("h\n1\nq\nexit\n");
+            var outcome = runBare("h\ny\nq\nexit\n");
 
             assertAll(
                                 () -> assertEquals(0, outcome.code()),
@@ -806,6 +806,52 @@ class EntryFlowTest {
                                 () -> assertTrue(text.contains("stopped at [3/7] Models.")),
                                 () -> assertEquals(List.of("setup 2/7"), result.initialBadges())
             );
+        }
+
+        @Test
+        @DisplayName("a stopped dialogue does not go on to the web consent without a word")
+        void dialogueStopDoesNotGoOnToWebConsent() throws Exception {
+            var pairings = new AtomicInteger();
+            var statusReads = new AtomicInteger();
+            fixture.start((request, response) -> {
+                if ("/api/v1/status".equals(request.target())) {
+                    if (statusReads.getAndIncrement() == 0) {
+                        response.json(200, """
+                                            {"status":"onboarding","onboarded":false,"version":"0.9.0",
+                                             "onboard":{"step":1},"web":{"enabled":true,"port":7420}}
+                                            """);
+                    } else {
+                        response.json(200, """
+                                            {"status":"ready","onboarded":true,"version":"0.9.0",
+                                             "web":{"enabled":true,"port":7420}}
+                                            """);
+                    }
+                } else if ("/api/v1/onboarding/state".equals(request.target())) {
+                    response.json(200, """
+                                        {"state":"onboard.mode","summary":"Set up this machine for plan-marshall",
+                                         "completed_steps":1,
+                                         "links":{"begin":{"href":"/api/v1/onboarding/language","method":"POST",
+                                                           "next":"language.choose","preselected":true}}}
+                                        """);
+                } else if ("/api/v1/web/pairings".equals(request.target()) && "POST".equals(request.method())) {
+                    pairings.incrementAndGet();
+                    response.json(201, "{\"code\":\"WEB-CODE1\",\"url\":\"http://127.0.0.1:7420/pair#code=WEB-CODE1\"}");
+                } else if ("/api/v1/web/devices".equals(request.target())) {
+                    response.json(200, "[]");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var context = new OperatorContext(fixture.environment(), tempDir, true);
+            var writer = new StringWriter();
+
+            new EntryFlow(context).run(new PrintWriter(writer), createReader("h\nq\ny\n"));
+
+            var text = writer.toString();
+            assertAll(
+                                () -> assertEquals(0, pairings.get(),
+                                                    "no web consent or pairing after a stopped dialogue: " + text),
+                                () -> assertTrue(text.contains("Nothing was sent") || text.contains("Left"), text));
         }
 
         @Test

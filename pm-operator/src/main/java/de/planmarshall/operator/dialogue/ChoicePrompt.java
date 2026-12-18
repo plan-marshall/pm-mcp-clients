@@ -924,6 +924,9 @@ public final class ChoicePrompt {
             try {
                 var secret = SecretReader.read(terminal, out, locale);
                 try {
+                    if (secret == null) {
+                        throw left();
+                    }
                     return new String(secret);
                 } finally {
                     SecretReader.dispose(secret);
@@ -947,36 +950,72 @@ public final class ChoicePrompt {
     record InterruptWatch(Terminal terminal, Terminal.SignalHandler previous) {
     }
 
+    /** What a non-blocking poll of the input found during a working wait. */
+    public enum CancelState {
+        /** Nothing to report; the wait keeps polling. */
+        NONE,
+        /** The operator pressed Ctrl+C. */
+        INTERRUPT,
+        /** Standard input is closed (end of input). */
+        INPUT_CLOSED
+    }
+
     /**
      * @return whether the operator pressed Ctrl+C since the last check, without blocking
      */
     public boolean cancelRequested() {
+        return cancelState() == CancelState.INTERRUPT;
+    }
+
+    /**
+     * @return what a non-blocking poll of the input found: an interrupt, a closed standard input, or
+     *         nothing
+     */
+    public CancelState cancelState() {
         if (interruptRequested.get()) {
-            return true;
+            return CancelState.INTERRUPT;
         }
         try {
             if (buffered != null) {
-                if (buffered.ready()) {
-                    buffered.mark(1);
-                    int c = buffered.read();
-                    buffered.reset();
-                    return c == 3;
-                }
-                return false;
+                return bufferedCancelState();
             }
             var terminal = terminal();
-            if (terminal != null) {
-                var terminalReader = terminal.reader();
-                var key = terminalReader.peek(CANCEL_POLL_TIMEOUT_MILLIS);
-                if (key == NonBlockingReader.READ_EXPIRED || key == NonBlockingReader.EOF) {
-                    return false;
-                }
-                return key == 3 && terminalReader.read() == 3;
-            }
+            return terminal != null ? terminalCancelState(terminal) : CancelState.NONE;
         } catch (IOException | IllegalStateException _) {
-            return false;
+            return CancelState.NONE;
         }
-        return false;
+    }
+
+    private CancelState bufferedCancelState() throws IOException {
+        if (!buffered.ready()) {
+            return CancelState.NONE;
+        }
+        buffered.mark(1);
+        var c = buffered.read();
+        buffered.reset();
+        if (c == 3) {
+            return CancelState.INTERRUPT;
+        }
+        return c < 0 ? CancelState.INPUT_CLOSED : CancelState.NONE;
+    }
+
+    private static CancelState terminalCancelState(Terminal terminal) throws IOException {
+        var terminalReader = terminal.reader();
+        var key = terminalReader.peek(CANCEL_POLL_TIMEOUT_MILLIS);
+        if (key == NonBlockingReader.READ_EXPIRED) {
+            return CancelState.NONE;
+        }
+        if (key == NonBlockingReader.EOF) {
+            return CancelState.INPUT_CLOSED;
+        }
+        return key == 3 && terminalReader.read() == 3 ? CancelState.INTERRUPT : CancelState.NONE;
+    }
+
+    /**
+     * @return whether the prompt runs under {@code --no-input}
+     */
+    public boolean noInput() {
+        return startPrompt != null && startPrompt.noInput();
     }
 
     /**
@@ -1012,7 +1051,7 @@ public final class ChoicePrompt {
         if (reader != null) {
             return reader.getTerminal();
         }
-        if (startPrompt != null) {
+        if (startPrompt != null && !startPrompt.noInput()) {
             return startPrompt.reader().getTerminal();
         }
         return null;

@@ -233,9 +233,9 @@ link:../pm-exec/src/test/java/de/planmarshall/exec/PmExecIT.java[PmExecIT]
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-CRED-1[PM-CRED-1]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the `credentials` verbs)
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the `credentials` verbs), link:../pm-operator/src/main/java/de/planmarshall/operator/CredentialsCommand.java[`CredentialsCommand`] (`rotate`, `set`, `status`, `remove`, `verify`, `migrate`)
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-operator/src/test/java/de/planmarshall/operator/CredentialsCommandTest.java[`CredentialsCommandTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/CredentialsVerbsTest.java[`CredentialsVerbsTest`]
 
 [#PM-CRED-2]
 === PM-CRED-2: Operator-Chosen Credential Store & Native Access
@@ -260,9 +260,9 @@ Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tes
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-CRED-4[PM-CRED-4]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (entry with echo disabled), link:../pm-web-app/[`pm-web-app`] (the credential form)
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (entry with echo disabled), link:../pm-operator/src/main/java/de/planmarshall/operator/dialogue/StateDialogue.java[`StateDialogue`] (secret field names and lists read without echo), link:../pm-web-app/[`pm-web-app`] (the credential form)
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-web-e2e/[`pm-web-e2e`]
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-operator/src/test/java/de/planmarshall/operator/SecretReaderTest.java[`SecretReaderTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/dialogue/DialogueSafetyTest.java[`DialogueSafetyTest`], link:../pm-web-e2e/[`pm-web-e2e`]
 
 [#PM-CRED-5]
 === PM-CRED-5: Outbound Domain Scoping & Output Secret Redaction
@@ -298,9 +298,9 @@ Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tes
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-SEC-3[PM-SEC-3]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the operator checks)
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the operator checks), link:../pm-operator/src/main/java/de/planmarshall/operator/WebCommand.java[`WebCommand`] (the paired devices list and its direct acts)
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-operator/src/test/java/de/planmarshall/operator/WebDevicesCommandTest.java[`WebDevicesCommandTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/WebDevicesD5Test.java[`WebDevicesD5Test`]
 
 [#PM-SEC-4]
 === PM-SEC-4: Local Transport Isolation, Operator-Gated Network Exposure & Stream Hygiene
@@ -343,9 +343,9 @@ Verified by: link:../pm-web-app/src/lib/[`pm-web-app`'s tests], link:../pm-web-e
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-SEC-8[PM-SEC-8]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the confirmation of every act that cannot be undone)
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the confirmation of every act that cannot be undone), link:../pm-operator/src/main/java/de/planmarshall/operator/ConfigCommand.java[`ConfigCommand`] (the consent withdrawal and its machine-wide consequence), link:../pm-operator/src/main/java/de/planmarshall/operator/dialogue/StateDialogue.java[`StateDialogue`] (a consent without a kind is never granted on Enter)
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-operator/src/test/java/de/planmarshall/operator/ConsentWithdrawTest.java[`ConsentWithdrawTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/dialogue/DialogueSafetyTest.java[`DialogueSafetyTest`]
 
 == link:../../plan-marshall-documentation/doc/requirements/09-technology.adoc[Technology]
 

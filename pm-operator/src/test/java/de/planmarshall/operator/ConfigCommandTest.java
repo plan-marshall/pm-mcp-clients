@@ -807,9 +807,10 @@ class ConfigCommandTest {
             }
         });
 
-        int code = execute("config", "documents", "--mode", "copy");
+        int code = execute("config", "documents", "--mode", "copy", "--yes");
         assertEquals(0, code, out.toString());
-        assertTrue(out.toString().contains("✓ Documents mode updated: copy"), out.toString());
+        assertTrue(out.toString().contains("Documents are copied into a plan; the start no longer asks."),
+                            out.toString());
     }
 
     @Test
@@ -896,7 +897,7 @@ class ConfigCommandTest {
         fixture.start((request, response) -> {
             if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, SETTINGS);
-            } else if ("/api/v1/config".equals(request.target()) && "GET".equals(request.method())) {
+            } else if (request.target().startsWith("/api/v1/config") && "GET".equals(request.method())) {
                 response.json(200, "[]");
             } else if (request.target().contains("/cleanup.plans_after_days")) {
                 target.set(request.target());
@@ -907,7 +908,7 @@ class ConfigCommandTest {
             }
         });
 
-        int code = execute("config", "cleanup", "--project", ".", "--plans", "60", "--yes");
+        int code = execute("config", "cleanup", "--project", "pm-mcp-clients", "--plans", "60", "--yes");
 
         assertAll(
                             () -> assertEquals(0, code, out.toString()),
@@ -922,7 +923,7 @@ class ConfigCommandTest {
         fixture.start((request, response) -> {
             if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, SETTINGS);
-            } else if ("/api/v1/config".equals(request.target()) && "GET".equals(request.method())) {
+            } else if (request.target().startsWith("/api/v1/config") && "GET".equals(request.method())) {
                 response.json(200, "[]");
             } else if (request.target().contains("/cleanup.plans_after_days")) {
                 response.json(409, conflictOf("cleanup.plans_after_days", "30", 5));
@@ -931,7 +932,7 @@ class ConfigCommandTest {
             }
         });
 
-        int code = executeWithTyped("k\n", "config", "cleanup", "--project", ".", "--plans", "60", "--yes");
+        int code = executeWithTyped("k\n", "config", "cleanup", "--project", "pm-mcp-clients", "--plans", "60", "--yes");
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text),
@@ -1099,7 +1100,7 @@ class ConfigCommandTest {
     void cleanupProjectRefusesAMachineOnlyOption() throws Exception {
         fixture.start((request, response) -> response.json(200, SETTINGS));
 
-        int code = execute("config", "cleanup", "--project", ".", "--remind", "4");
+        int code = execute("config", "cleanup", "--project", "pm-mcp-clients", "--remind", "4");
 
         assertAll(
                             () -> assertEquals(2, code, out.toString()),

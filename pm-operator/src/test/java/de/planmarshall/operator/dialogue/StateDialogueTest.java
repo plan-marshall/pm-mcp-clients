@@ -20,16 +20,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import org.jline.reader.LineReaderBuilder;
+import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
@@ -39,6 +44,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
@@ -416,43 +422,55 @@ class StateDialogueTest {
     }
 
     @Test
-    @DisplayName("a working state waits without a time limit and rewrites one progress line in place")
+    @DisplayName("a working state waits past the former 60 s bound on a fake clock and rewrites one progress line")
     void workingStateWaitsWithoutATimeLimit() throws Exception {
         var working = new StateDialogue.Frame("harness.probe", "working", 2, 7,
                             "Checking 2 harnesses", Map.of(), List.of());
-        var source = new SlowWorkingSource(6, working, completed());
+        var source = new SlowWorkingSource(2000, working, completed());
+        var clock = new long[]{0};
+        StateDialogue.Pacer pacer = nanos -> clock[0] += nanos;
         var writer = new StringWriter();
         var out = new PrintWriter(writer, true);
         var dialogue = new StateDialogue(source, out, "en",
-                            stateId -> new ChoicePrompt(new BufferedReader(new StringReader("")), out, "en",
-                                                stateId));
+                            stateId -> new ChoicePrompt(new BufferedReader(new StringReader("x\n")), out, "en",
+                                                stateId),
+                            pacer);
 
         var last = dialogue.run();
 
+        var text = writer.toString();
         assertAll(
                             () -> assertEquals(COMPLETED, last.stateId()),
-                            () -> assertFalse(writer.toString().contains(
+                            () -> assertTrue(clock[0] > 60_000_000_000L, "held past 60 s: " + clock[0]),
+                            () -> assertFalse(text.contains(
                                                                     MessageCatalogue.format("en", "onboard.state.waits", Map.of())),
-                                                writer.toString()),
-                            () -> assertTrue(writer.toString().contains("\r  "),
-                                                "the progress line is rewritten in place: " + writer.toString()),
-                            () -> assertTrue(writer.toString().contains("Checking 2 harnesses"),
-                                                writer.toString()));
+                                                text),
+                            () -> assertTrue(text.contains("\u2839"), "the spinner glyph is drawn: " + text),
+                            () -> assertEquals(1, DialogueOutput.count(text, "\r"),
+                                                "one progress line rewritten in place: " + text));
     }
 
     @Test
-    @DisplayName("Ctrl+C during a working state leaves the dialogue and a re-entry resumes the state")
+    @DisplayName("Ctrl+C during a working state polls before the interrupt, prints where it stopped and resumes")
     void ctrlCLeavesWorkingStateAndReentryResumes() throws Exception {
         var working = new StateDialogue.Frame("harness.probe", "working", 2, 7,
                             "Checking 2 harnesses", Map.of(), List.of());
-        var source = new SlowWorkingSource(1_000_000, working, completed());
+        var source = new CountingSlowWorkingSource(1_000_000, working, completed());
         var writer = new StringWriter();
         var out = new PrintWriter(writer, true);
-        var input = new CtrlCInput();
+        var input = new DeferredCtrlCInput(source);
         var dialogue = new StateDialogue(source, out, "en",
                             stateId -> new ChoicePrompt(input, out, "en", stateId));
 
         assertThrows(StartPrompt.InterruptException.class, dialogue::run);
+
+        var text = writer.toString();
+        assertAll(
+                            () -> assertTrue(source.fetched >= 2,
+                                                "the source was polled before Ctrl+C: " + source.fetched),
+                            () -> assertTrue(text.contains("Nothing was sent"), text),
+                            () -> assertTrue(text.contains("Enter continues the setup"), text),
+                            () -> assertTrue(text.contains("Harnesses"), text));
 
         var resumed = new WorkingSource(List.of(working, completed()));
         var second = new StateDialogue(resumed, out, "en",
@@ -489,17 +507,39 @@ class StateDialogueTest {
         }
     }
 
-    /** A scripted reader whose first ready poll carries Ctrl+C, then answers a line. */
-    private static final class CtrlCInput extends BufferedReader {
+    private static final class CountingSlowWorkingSource implements StateDialogue.Source {
+        private final SlowWorkingSource delegate;
+        volatile int fetched;
+
+        CountingSlowWorkingSource(int holds, StateDialogue.Frame working, StateDialogue.Frame done) {
+            this.delegate = new SlowWorkingSource(holds, working, done);
+        }
+
+        @Override
+        public StateDialogue.Frame fetch() {
+            fetched++;
+            return delegate.fetch();
+        }
+
+        @Override
+        public StateDialogue.Frame choose(String linkId) {
+            return delegate.choose(linkId);
+        }
+    }
+
+    /** A scripted reader whose ready poll carries Ctrl+C only after the source was polled. */
+    private static final class DeferredCtrlCInput extends BufferedReader {
+        private final CountingSlowWorkingSource source;
         private boolean armed = true;
 
-        CtrlCInput() {
+        DeferredCtrlCInput(CountingSlowWorkingSource source) {
             super(new StringReader(""));
+            this.source = source;
         }
 
         @Override
         public boolean ready() {
-            return armed;
+            return armed && source.fetched >= 2;
         }
 
         @Override
@@ -525,7 +565,7 @@ class StateDialogueTest {
     }
 
     @Test
-    @DisplayName("a value field, a toggle and a secret are entered and sent through the link contract")
+    @DisplayName("a value field, a toggle and a secret are entered and sent and echo-off is proven on a terminal reader")
     void valueToggleAndSecretAreSentThroughTheLinkContract() throws Exception {
         var frame = StateDialogue.fromJson("""
                             {"state":"form.choose","completed_steps":0,
@@ -537,45 +577,45 @@ class StateDialogueTest {
                             """, 7, false);
         var source = new RecordingSource(frame, completed());
         var writer = new StringWriter();
+        var out = new PrintWriter(writer, true);
+        var rendered = new ByteArrayOutputStream();
+        try (var terminal = new DumbTerminal(
+                                 new ByteArrayInputStream(
+                                                     "\nAda\n1\ns3cret\n".getBytes(StandardCharsets.UTF_8)),
+                                 rendered)) {
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            new StateDialogue(source, out, "en",
+                                (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId)).run();
 
-        dialogue(source, "\nAda\n1\ns3cret\n", writer).run();
+            assertEquals(List.of("submit"), source.sent);
+            assertEquals("Ada", source.bodies.getFirst().get("name"));
+            assertEquals(List.of("alpha"), source.bodies.getFirst().get("toggles"));
+            assertEquals("s3cret", source.bodies.getFirst().get("token"));
+            var output = writer + rendered.toString(StandardCharsets.UTF_8);
+            assertAll(
+                                () -> assertFalse(output.contains("s3cret"), "the secret was echoed: " + output),
+                                () -> assertFalse(output.contains("******"), "the secret length was shown: " + output),
+                                () -> assertFalse(output.contains("***"), "the secret length was shown: " + output));
+        }
+    }
 
-        assertEquals(List.of("submit"), source.sent);
-        assertEquals("Ada", source.bodies.getFirst().get("name"));
-        assertEquals(List.of("alpha"), source.bodies.getFirst().get("toggles"));
-        assertEquals("s3cret", source.bodies.getFirst().get("token"));
-        var output = writer.toString();
-        assertAll(
-                            () -> assertFalse(output.contains("s3cret"), "the secret was echoed: " + output),
-                            () -> assertFalse(output.contains("******"), "the secret length was shown: " + output),
-                            () -> assertFalse(output.contains("***"), "the secret length was shown: " + output));
+    @ParameterizedTest(name = "letter key {0} selects {1}")
+    @CsvSource({"y,yes", "r,yes_remember", "n,no", "b,back", "l,recheck", "x,leave_out", "o,choose_another",
+                        "d,set_default", "e,edit", "s,ask_steward", "v,dictation", "a,add", "k,continue_without"})
+    @DisplayName("the letter keys of the design work in an onboarding state")
+    void letterKeysWorkInAnOnboardingState(String key, String link) throws Exception {
+        var frame = new StateDialogue.Frame("harness.blocked", "operator_wait", 2, 7, null, Map.of(),
+                            List.of(new StateDialogue.Link(link, null, false)));
+        var source = new RecordingSource(frame, completed());
+
+        dialogue(source, key + "\n", new StringWriter()).run();
+
+        assertEquals(List.of(link), source.sent, "key " + key);
     }
 
     @Test
-    @DisplayName("the letter keys of the design work in an onboarding state and an unknown key lists the keys offered")
-    void letterKeysWorkAndUnknownKeyListsOfferedKeys() throws Exception {
-        var keys = new LinkedHashMap<String, String>();
-        keys.put("y", "yes");
-        keys.put("r", "yes_remember");
-        keys.put("n", "no");
-        keys.put("b", "back");
-        keys.put("l", "recheck");
-        keys.put("x", "leave_out");
-        keys.put("o", "choose_another");
-        keys.put("d", "set_default");
-        keys.put("e", "edit");
-        keys.put("s", "ask_steward");
-        keys.put("v", "dictation");
-        keys.put("a", "add");
-        keys.put("k", "continue_without");
-        for (var entry : keys.entrySet()) {
-            var frame = new StateDialogue.Frame("harness.blocked", "operator_wait", 2, 7, null, Map.of(),
-                                List.of(new StateDialogue.Link(entry.getValue(), null, false)));
-            var source = new RecordingSource(frame, completed());
-            dialogue(source, entry.getKey() + "\n", new StringWriter()).run();
-            assertEquals(List.of(entry.getValue()), source.sent, "key " + entry.getKey());
-        }
-
+    @DisplayName("an unknown key lists the keys offered and asks again")
+    void unknownKeyListsOfferedKeys() throws Exception {
         var blocked = new StateDialogue.Frame("harness.blocked", "operator_wait", 2, 7, null, Map.of(),
                             List.of(new StateDialogue.Link("again", "recheck", false),
                                                 new StateDialogue.Link("leave", "back", false)));
@@ -733,7 +773,7 @@ class StateDialogueTest {
         var source = new RecordingSource(frame, completed());
         var writer = new StringWriter();
 
-        dialogue(source, "\nxx\n7\n9\nalpha\nnope\n1 2 1\n{\n\n1 3 7\n1\n", writer).run();
+        dialogue(source, "\nxx\n7\n9\nalpha\nnope\n1 2 1\n{\n\n2 4 5 6\n\n", writer).run();
 
         var body = source.bodies.getFirst();
         assertAll(
@@ -843,6 +883,26 @@ class StateDialogueTest {
                             () -> assertTrue(content.contains("99  Other"), content),
                             () -> assertFalse(content.contains("unknown.value"), content),
                             () -> assertTrue(content.contains("pm-operator project add"), content));
+    }
+
+    @Test
+    @DisplayName("a language value the runtime refused with 200 does not switch the locale")
+    void refusedLanguageChoiceDoesNotSwitchLocale() throws Exception {
+        var language = StateDialogue.fromJson("""
+                            {"state":"language.choose","operator":{"state":{"state_id":"language.choose","kind":"operator_wait"},
+                              "facts":{"summary":"Choose your languages"},
+                              "links":[{"id":"set","rel":"submit","method":"POST","preselected":true,
+                                "params":{"language_interface":"enum[de|en]","language_model":"enum[same|en|de]"}}]}}
+                            """, 7, false);
+        var source = new RecordingSource(language, language);
+        var writer = new StringWriter();
+        var out = new PrintWriter(writer, true);
+        var reader = new BufferedReader(new StringReader("\n1\n1\nq\n"));
+        var dialogue = new StateDialogue(source, out, "en",
+                            (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId));
+
+        assertThrows(StartPrompt.StartLeftException.class, dialogue::run);
+        assertEquals("en", dialogue.locale());
     }
 
     @Test
