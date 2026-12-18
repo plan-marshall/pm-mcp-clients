@@ -13,8 +13,8 @@
   /** Takes the accept link; "remember" answers the same step with the remembered flag. */
   function accept(remember: boolean): void {
     const target = remember
-      ? (view.linkBy('remember', 'yes') ?? view.links[view.links.length - 1])
-      : (view.linkBy('yes', 'remember') ?? view.links[view.links.length - 1]);
+      ? (view.linkBy('remember', 'yes_remember', 'yes') ?? view.links[view.links.length - 1])
+      : (view.linkBy('yes', 'remember', 'yes_remember') ?? view.links[view.links.length - 1]);
     if (target) view.onLink(target.id, { remember });
   }
 

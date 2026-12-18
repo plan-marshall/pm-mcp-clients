@@ -267,8 +267,12 @@ public final class CredentialsCommand implements Callable<Integer> {
                     return notStored(out, locale);
                 }
             }
-            return readAndStore(out, err, key, mode, yes, status, terminal, locale);
+            return readAndStore(out, err, new StoreRequest(key, mode, yes, status, locale), terminal);
         }
+    }
+
+    private record StoreRequest(String key, String mode, boolean yes,
+                        @Nullable Map<String, Object> status, String locale) {
     }
 
     private static int notStored(PrintWriter out, String locale) {
@@ -277,8 +281,9 @@ public final class CredentialsCommand implements Callable<Integer> {
         return ConfigAspectRun.EXIT_MISSING_INPUT;
     }
 
-    private int readAndStore(PrintWriter out, PrintWriter err, String key, String mode, boolean yes,
-                        @Nullable Map<String, Object> status, Terminal terminal, String locale) throws IOException {
+    private int readAndStore(PrintWriter out, PrintWriter err, StoreRequest request, Terminal terminal)
+                        throws IOException {
+        var locale = request.locale();
         char[] secret;
         try {
             secret = SecretReader.read(terminal, out, locale);
@@ -290,15 +295,18 @@ public final class CredentialsCommand implements Callable<Integer> {
                                 Map.of(REASON, TerminalSanitizer.sanitize(e.getMessage()))));
         }
         try {
-            if (secret == null || secret.length == 0) {
+            if (secret == null) {
+                return notStored(out, locale);
+            }
+            if (secret.length == 0) {
                 return ConfigCommand.refuse(err, MessageCatalogue.format(locale, READ_FAILED,
                                     Map.of(REASON, MessageCatalogue.format(locale, SECRET_EMPTY, Map.of()))));
             }
-            var stopped = yes ? null : confirmStore(out, terminal, locale);
+            var stopped = request.yes() ? null : confirmStore(out, terminal, locale);
             if (stopped != null) {
                 return stopped;
             }
-            return putSecret(out, err, key, mode, status, terminal, locale, secret);
+            return putSecret(out, err, request, terminal, secret);
         } finally {
             SecretReader.dispose(secret);
         }
@@ -319,11 +327,10 @@ public final class CredentialsCommand implements Callable<Integer> {
         return null;
     }
 
-    private int putSecret(PrintWriter out, PrintWriter err, String key, String mode,
-                        @Nullable Map<String, Object> status, Terminal terminal, String locale, char[] secret)
-                        throws IOException {
+    private int putSecret(PrintWriter out, PrintWriter err, StoreRequest request, Terminal terminal,
+                        char[] secret) throws IOException {
         var body = new LinkedHashMap<String, Object>();
-        body.put(MODE, mode);
+        body.put(MODE, request.mode());
         body.put(SECRET, new String(secret));
         if (entryKind != null && !entryKind.isBlank()) {
             body.put(KIND, entryKind);
@@ -332,8 +339,8 @@ public final class CredentialsCommand implements Callable<Integer> {
             body.put(PROJECT, projectScope);
         }
         var response = context.runtime(true).send(
-                            HttpRequest.json("PUT", path(key), JsonTree.write(body)));
-        return reportStored(out, err, key, response, storeWire(status), projectScope, terminal);
+                            HttpRequest.json("PUT", path(request.key()), JsonTree.write(body)));
+        return reportStored(out, err, request.key(), response, storeWire(request.status()), projectScope, terminal);
     }
 
     /**

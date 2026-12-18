@@ -154,6 +154,14 @@ public final class AspectRunSource implements StateDialogue.Source {
     }
 
     /**
+     * @param field the fact's name
+     * @return whether a state of the run asked for that fact
+     */
+    public boolean usedField(String field) {
+        return usedAnswers.contains(field);
+    }
+
+    /**
      * @return whether the aspect returned to the machine settings, which ends the run
      */
     public boolean returnedToSettings() {

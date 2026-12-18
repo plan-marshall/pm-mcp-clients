@@ -283,7 +283,7 @@ final class ConfigAspectRun {
                                         "value", ConfigCommand.renderedValue(locale, value),
                                         "origin", ConfigCommand.levelText(locale, value.origin())));
                     var field = fieldOf(value.key());
-                    if (field != null && answers.facts().containsKey(field)) {
+                    if (field != null && answers.facts().containsKey(field) && source.usedField(field)) {
                         line += "   " + MessageCatalogue.format(locale, "operator.config.aspect_value_changed",
                                             Map.of("argument", VALUE_FLAG + field + " " + answers.facts().get(field)));
                     }

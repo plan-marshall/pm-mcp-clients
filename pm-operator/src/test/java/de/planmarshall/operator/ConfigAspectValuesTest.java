@@ -74,22 +74,26 @@ class ConfigAspectValuesTest {
 
     static Stream<Arguments> aspectCases() {
         return Stream.of(OnboardingAspect.values()).map(aspect -> {
-            var expected = switch (aspect) {
-                case LANGUAGE -> new String[]{"language", "language.reconfigure", "language.interface", "fr", "machine"};
-                case HARNESSES -> new String[]{"harnesses", "harness.reconfigure", "harness.enrolled",
-                                    "claude", "machine"};
-                case MODELS -> new String[]{"models", "catalogue.reconfigure", "models.allowed",
-                                    "anthropic:claude", "project"};
-                case ROLES -> new String[]{"roles", "roles.reconfigure", "roles", "default", "machine"};
-                case CREDENTIALS -> new String[]{"credentials", "store.reconfigure",
-                                    "credentials.store", "os", "machine"};
-                case PROVIDERS -> new String[]{"providers", "providers.reconfigure",
-                                    "providers.verified", "github", "team"};
-                case PLANS -> new String[]{"plan-defaults", "defaults.reconfigure",
-                                    "plan_defaults.landing", "pull-request", "machine"};
-            };
+            var expected = expectedFor(aspect);
             return Arguments.of(expected[0], expected[1], expected[2], expected[3], expected[4]);
         });
+    }
+
+    private static String[] expectedFor(OnboardingAspect aspect) {
+        return switch (aspect) {
+            case LANGUAGE -> new String[]{"language", "language.reconfigure", "language.interface", "fr", "machine"};
+            case HARNESSES -> new String[]{"harnesses", "harness.reconfigure", "harness.enrolled",
+                                "claude", "machine"};
+            case MODELS -> new String[]{"models", "catalogue.reconfigure", "models.allowed",
+                                "anthropic:claude", "project"};
+            case ROLES -> new String[]{"roles", "roles.reconfigure", "roles", "default", "machine"};
+            case CREDENTIALS -> new String[]{"credentials", "store.reconfigure",
+                                "credentials.store", "os", "machine"};
+            case PROVIDERS -> new String[]{"providers", "providers.reconfigure",
+                                "providers.verified", "github", "team"};
+            case PLANS -> new String[]{"plan-defaults", "defaults.reconfigure",
+                                "plan_defaults.landing", "pull-request", "machine"};
+        };
     }
 
     @ParameterizedTest(name = "{0} prints its effective values and their source")
@@ -160,6 +164,36 @@ class ConfigAspectValuesTest {
                             () -> assertTrue(text.contains("test-first"), text),
                             () -> assertTrue(text.contains("key-points"), text),
                             () -> assertTrue(text.contains("standard"), text));
+    }
+
+    @Test
+    @DisplayName("an argument the dialogue never used stays unused and is never credited as the change")
+    void unusedArgumentIsNotCreditedAsTheChange() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/onboarding/state".equals(request.target())) {
+                response.json(200, ONBOARD_COMPLETED);
+            } else if ("/api/v1/onboarding/step".equals(request.target())) {
+                var body = request.bodyText();
+                if (body.contains("reconfigure:plan-defaults")) {
+                    response.json(200, frame("defaults.reconfigure", "{\"method\":\"test-first\"}"));
+                } else {
+                    response.json(200, SETTINGS_CHOOSE);
+                }
+            } else if ("/api/v1/config".equals(request.target())) {
+                response.json(200, "[{\"key\":\"plan_defaults.landing\",\"value\":\"main\","
+                                    + "\"origin\":\"machine\",\"revision\":1}]");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("1\n", true, "config", "plan-defaults", "--landing", "main");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("--landing was not used"), text),
+                            () -> assertFalse(text.contains("(--landing main)"), text));
     }
 
     @Test
@@ -262,18 +296,20 @@ class ConfigAspectValuesTest {
                          "links":[{"id":"settings","rel":"next","method":"POST","href":"/api/v1/onboarding/step"}]}
                         """;
 
-    private static final String SETTINGS_CHOOSE = """
-                        {"state":{"state_id":"settings.choose","kind":"operator_wait","level":"machine"},
-                         "links":[{"id":"reconfigure:language","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
-                                  {"id":"reconfigure:harnesses","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
-                                  {"id":"reconfigure:models","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
-                                  {"id":"reconfigure:roles","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
-                                  {"id":"reconfigure:credentials","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
-                                  {"id":"reconfigure:providers","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
-                                  {"id":"reconfigure:plan-defaults","rel":"alt","method":"POST","href":"/api/v1/onboarding/step"},
-                                  {"id":"done","rel":"next","method":"POST","href":"/api/v1/onboarding/step",
-                                   "preselected":true}]}
-                        """;
+    private static final String SETTINGS_CHOOSE = settingsChoose();
+
+    private static String settingsChoose() {
+        var links = new StringBuilder();
+        for (var aspect : OnboardingAspect.values()) {
+            links.append("{\"id\":\"reconfigure:")
+                            .append(expectedFor(aspect)[0])
+                            .append("\",\"rel\":\"alt\",\"method\":\"POST\",\"href\":\"/api/v1/onboarding/step\"},");
+        }
+        links.append("{\"id\":\"done\",\"rel\":\"next\",\"method\":\"POST\","
+                            + "\"href\":\"/api/v1/onboarding/step\",\"preselected\":true}");
+        return "{\"state\":{\"state_id\":\"settings.choose\",\"kind\":\"operator_wait\",\"level\":\"machine\"},"
+                            + "\"links\":[" + links + "]}";
+    }
 
     private static final String HARNESS_CONSENT = """
                         {"state":{"state_id":"harness.consent","kind":"operator_wait","level":"machine"},

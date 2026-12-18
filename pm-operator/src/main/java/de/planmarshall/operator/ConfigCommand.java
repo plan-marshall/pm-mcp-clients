@@ -166,7 +166,11 @@ public final class ConfigCommand implements Callable<Integer> {
                 out.flush();
                 return 0;
             }
-            PmOperator.execute(context, out, out, chosen.command().toArray(new String[0]));
+            var code = PmOperator.execute(context, out, out, chosen.command().toArray(new String[0]));
+            if (code == StartPrompt.EXIT_INTERRUPTED) {
+                out.flush();
+                return code;
+            }
             settings = readSettingsQuiet();
             items = settings != null ? itemsOf(locale, settings, devicesItem(locale)) : itemsOfValues(locale);
             if (items.isEmpty()) {
@@ -1698,25 +1702,32 @@ public final class ConfigCommand implements Callable<Integer> {
                     if (line == null || leaves(locale, line.trim())) {
                         return;
                     }
-                    var trimmed = line.trim();
-                    if ("?".equals(trimmed)) {
-                        out.println(MessageCatalogue.format(locale, NO_EXPLANATION, Map.of()));
-                        out.flush();
-                    } else {
-                        var choice = choiceNumber(trimmed);
-                        if (choice >= 1 && choice <= current.consents().size()) {
-                            withdraw(out, locale, current, current.consents().get(choice - 1));
-                            current = new ConfigCommand(context).readSettings();
-                        } else {
-                            printMenuRefusal(out, locale, trimmed, current.consents().size());
-                        }
+                    var updated = answerConsent(out, locale, line.trim(), current);
+                    if (updated != null) {
+                        current = updated;
                     }
                 }
             }
         }
 
+        private @Nullable MachineSettingsRecord answerConsent(PrintWriter out, String locale, String trimmed,
+                            MachineSettingsRecord current) throws IOException {
+            if ("?".equals(trimmed)) {
+                out.println(MessageCatalogue.format(locale, NO_EXPLANATION, Map.of()));
+                out.flush();
+                return null;
+            }
+            var choice = choiceNumber(trimmed);
+            if (choice >= 1 && choice <= current.consents().size()) {
+                withdraw(out, locale, current, current.consents().get(choice - 1));
+                return new ConfigCommand(context).readSettings();
+            }
+            printMenuRefusal(out, locale, trimmed, current.consents().size());
+            return null;
+        }
+
         private @Nullable String readConsentLine(PrintWriter out, String locale,
-                            org.jline.reader.LineReader reader, int size) throws IOException {
+                            org.jline.reader.LineReader reader, int size) {
             try {
                 return reader.readLine(AsciiOutput.text(context,
                                     MessageCatalogue.format(locale, "operator.consents.withdraw_prompt",
@@ -1818,7 +1829,7 @@ public final class ConfigCommand implements Callable<Integer> {
                     if (answer.isEmpty()) {
                         return true;
                     }
-                    if (isBackAnswer(locale, answer)) {
+                    if (isBackAnswer(answer)) {
                         return false;
                     }
                     handleConfirmRetry(out, locale, answer);
@@ -1838,7 +1849,7 @@ public final class ConfigCommand implements Callable<Integer> {
             out.flush();
         }
 
-        private static boolean isBackAnswer(String locale, String answer) {
+        private static boolean isBackAnswer(String answer) {
             if ("b".equalsIgnoreCase(answer) || "back".equalsIgnoreCase(answer)) {
                 return true;
             }
@@ -1889,30 +1900,44 @@ public final class ConfigCommand implements Callable<Integer> {
                 var other = otherNumbers(current);
                 var values = DocumentsMode.values();
                 while (true) {
-                    out.print(AsciiOutput.text(context,
-                                        MessageCatalogue.format(locale, "operator.config.documents_prompt",
-                                                            Map.of("other", other))));
-                    out.flush();
-                    var line = readDocumentsLine(reader);
-                    if (line == null || line.isBlank()) {
+                    var answer = readDocumentsAnswer(out, locale, reader, other);
+                    if (answer == null) {
                         return null;
                     }
-                    var answer = line.trim();
-                    if ("?".equals(answer)) {
-                        out.println(MessageCatalogue.format(locale, NO_EXPLANATION, Map.of()));
-                        out.flush();
-                    } else {
-                        var choice = choiceNumber(answer);
-                        if (choice >= 1 && choice <= values.length) {
-                            return values[choice - 1] == current ? null : values[choice - 1].wireValue();
-                        }
-                        out.println(MessageCatalogue.format(locale, NOT_OFFERED, Map.of(
-                                            INPUT, OutputSafety.stripControlSequences(answer),
-                                            OFFERED, "other: " + other)));
-                        out.flush();
+                    var choice = choiceNumber(answer);
+                    if (choice >= 1 && choice <= values.length) {
+                        return values[choice - 1] == current ? null : values[choice - 1].wireValue();
                     }
+                    printDocumentsRefusal(out, locale, answer, other);
                 }
             }
+        }
+
+        private @Nullable String readDocumentsAnswer(PrintWriter out, String locale,
+                            org.jline.reader.LineReader reader, String other) {
+            while (true) {
+                out.print(AsciiOutput.text(context,
+                                    MessageCatalogue.format(locale, "operator.config.documents_prompt",
+                                                        Map.of("other", other))));
+                out.flush();
+                var line = readDocumentsLine(reader);
+                if (line == null || line.isBlank()) {
+                    return null;
+                }
+                var answer = line.trim();
+                if (!"?".equals(answer)) {
+                    return answer;
+                }
+                out.println(MessageCatalogue.format(locale, NO_EXPLANATION, Map.of()));
+                out.flush();
+            }
+        }
+
+        private static void printDocumentsRefusal(PrintWriter out, String locale, String answer, String other) {
+            out.println(MessageCatalogue.format(locale, NOT_OFFERED, Map.of(
+                                INPUT, OutputSafety.stripControlSequences(answer),
+                                OFFERED, "other: " + other)));
+            out.flush();
         }
 
         private int apply(PrintWriter out, String locale, MachineSettingsRecord settings, String value)

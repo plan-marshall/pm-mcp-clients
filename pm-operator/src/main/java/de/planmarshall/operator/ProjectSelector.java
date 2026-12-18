@@ -362,12 +362,16 @@ public final class ProjectSelector {
                     continue;
                 }
                 var planId = Objects.requireNonNull(id, "id");
-                result.add(new PlanChoice(planId, Objects.requireNonNullElse(JsonTree.string(map, PROJECT_LABEL), ""),
-                                    Objects.requireNonNullElse(JsonTree.string(map, "phase"), ""),
-                                    Objects.requireNonNullElse(JsonTree.string(map, "state"), "")));
+                result.add(new PlanChoice(planId, textOrEmpty(map, PROJECT_LABEL),
+                                    textOrEmpty(map, "phase"), textOrEmpty(map, "state")));
             }
         }
         return List.copyOf(result);
+    }
+
+    private static String textOrEmpty(Map<String, Object> map, String key) {
+        var value = JsonTree.string(map, key);
+        return value == null ? "" : value;
     }
 
     private static void printPlanList(PrintWriter out, String locale, List<PlanChoice> plans) {

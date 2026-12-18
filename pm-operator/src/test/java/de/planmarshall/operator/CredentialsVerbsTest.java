@@ -151,6 +151,20 @@ class CredentialsVerbsTest {
     }
 
     @Test
+    @DisplayName("end of input at the secret prompt stores nothing and exits with the missing-input code")
+    void secretEndOfInputStoresNothing() throws Exception {
+        present();
+
+        int code = run("", "credentials", "rotate", "github", "--yes");
+
+        assertAll(
+                            () -> assertEquals(ConfigAspectRun.EXIT_MISSING_INPUT, code, out.toString() + err),
+                            () -> assertTrue(out.toString().contains("Nothing was stored"), out.toString()),
+                            () -> assertFalse(requests.stream().anyMatch(request -> request.startsWith("PUT ")),
+                                                requests.toString()));
+    }
+
+    @Test
     @DisplayName("remove says the token was removed, never stored")
     void removeSaysRemoved() throws Exception {
         present();
