@@ -126,6 +126,11 @@ to a tone of the project's colour and may be changed at setup; the six open poin
    - Skills: pm-dev-frontend:javascript
    - Done when: the landing report names each state checked and what was seen, with one light and one dark capture of the components page (evidence
      order: `none`); **the lane then stops, shows the captures of the components page to the operator and does not merge until the operator releases the merge** (once; Standing Constraints).
+4. An open row menu is never covered by the rows after it
+   - Skills: pm-dev-frontend:css, pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Persona: plan-marshall:persona-implementer
+
+Done when: (Provenance: folded in 2026-12-18 from the landing analysis of PLAN-10, PR #882 merged as aed67021, finding L3-1 (major, by reading, the render not observed) of landings/PLAN-10.md; read by the orchestrator's leaf and re-read by the orchestrator at that merge: RowLink.svelte .row-link has position relative and container-type inline-size (line 82; the base at aed67021^1 had position relative only), which applies layout containment and makes every row its own stacking context; the row menu of ActMenu.svelte is position absolute with z-index var(--layer-menu) below its trigger, so it stacks inside its own row and a later row paints over it; the only lift rule of RowLink is :has(a:focus-visible); the lane's Playwright cases measure the menu trigger's right edge and never open a menu of a row that is not the last; re-read again at this plan's head before anything is built, a point that no longer holds is recorded, not built.) The open menu of any row of a list stands above the rows that follow it: the stacking row is lifted while its menu is open, or containment is not put on the stacking box (one is chosen and stated in the landing report). A Playwright case at 1024 and 1440 px in en opens the menu of the first row of a list of at least three rows, and asserts with elementFromPoint at the centre of each menu entry that the element hit is inside the menu, and that a click on the entry fires its act; it fails when the container-type rule is back without the lift (evidence order: mutation-after, one removal run). A RowLink test reads the lift or the containment rule from the component's style through stylesheetOf. The landing report names the test that went red and the removal that did it.
 
 ## Standing Constraints
 
@@ -169,6 +174,9 @@ to a tone of the project's colour and may be changed at setup; the six open poin
 - OBSERVED: `pm-web-app/static/` (the 16 px favicon drawing, a new file beside `brand-mark.svg`; the drawing only)
 - Not on the surface (the operator, 2026-12-15): `pm-web-app/src/lib/favicon.ts`, `favicon.test.ts` and `pm-web-app/src/app.html` (the `<link rel="icon">` at `:6`): PLAN-28 wires the drawing into the per-route tab icon
 - Not on the surface (the operator, 2026-12-15): `doc/design/shared/project-onboarding.adoc`, `starting-work.adoc` and `starting-work-texts.adoc`; PLAN-28 owns them.
+- OBSERVED: `pm-web-app/src/lib/components/RowLink.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/RowLink.test.ts`
+- OBSERVED: `pm-web-e2e/tests/work-list.spec.js`
 
 ## Dependencies and Sequencing
 
