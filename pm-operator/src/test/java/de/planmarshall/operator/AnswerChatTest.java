@@ -105,7 +105,7 @@ class AnswerChatTest {
         var german = run("de", "v\n", "answer", "Q-007", "-i");
         assertAll(
                             () -> assertEquals(0, german, err.toString()),
-                            () -> assertTrue(terminalText.toString().contains("t) chat"), terminalText.toString()),
+                            () -> assertTrue(terminalText.toString().contains("t) Chat"), terminalText.toString()),
                             () -> assertTrue(terminalText.toString().contains("x) nichts passt"), terminalText.toString()),
                             () -> assertTrue(terminalText.toString().contains("s) sp\u00e4ter"), terminalText.toString()));
     }

@@ -20,7 +20,10 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +76,86 @@ class ReportsCommandTest {
         var clientEnv = new ClientEnvironment(locale, false, List.of(), Map.of());
         var context = new OperatorContext(fixture.environment(), tempDir, true, clientEnv, null, null);
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
+    private int executeWithLocaleAndClock(String locale, Clock clock, String... args) {
+        var clientEnv = new ClientEnvironment(locale, false, List.of(), Map.of());
+        var context = new OperatorContext(fixture.environment(), tempDir, true, clientEnv, null, null, clock);
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
+    @Test
+    @DisplayName("reports render their subjects and ages from the catalogue in both languages")
+    void reportsSubjectsAndAgesAreCatalogueTexts() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/reports".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, """
+                                    {
+                                      "reports": [
+                                        {
+                                          "id": "rep-0142",
+                                          "from": "pm-mcp-clients > relay-hardening > fix-relay",
+                                          "kind": "plan.ended",
+                                          "subject": "ended: merged (#214)",
+                                          "subject_params": {"plan": "fix-relay", "outcome": "merged (#214)"},
+                                          "created_at": "2026-10-16T09:20:00Z",
+                                          "sent_at": "2026-10-16T09:50:00Z"
+                                        },
+                                        {
+                                          "id": "rep-0131",
+                                          "from": "pm-mcp-core",
+                                          "kind": "project.onboarded",
+                                          "subject": "pm-mcp-core is onboarded",
+                                          "subject_params": {"project": "pm-mcp-core"},
+                                          "created_at": "2026-10-15T16:40:00Z"
+                                        },
+                                        {
+                                          "id": "rep-0139",
+                                          "from": "pm-mcp-clients > docs-typo",
+                                          "kind": "plan.ended",
+                                          "subject": "ended: no change",
+                                          "subject_params": {"plan": "docs-typo", "outcome": "no change"},
+                                          "created_at": "2026-10-13T09:00:00Z"
+                                        }
+                                      ],
+                                      "unread_count": 3,
+                                      "older_count": 0,
+                                      "has_older": false
+                                    }
+                                    """);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var clock = Clock.fixed(Instant.parse("2026-10-16T10:00:00Z"), ZoneId.of("Europe/Berlin"));
+
+        var germanCode = executeWithLocaleAndClock("de", clock, "reports");
+        var german = out.toString();
+        assertAll(
+                            () -> assertEquals(0, germanCode, err.toString()),
+                            () -> assertTrue(german.contains("ist beendet: zusammengef\u00fchrt (#214)"), german),
+                            () -> assertTrue(german.contains("heute 11:20"), german),
+                            () -> assertTrue(german.contains("gesendet 11:50"), german),
+                            () -> assertTrue(german.contains("gestern 18:40"), german),
+                            () -> assertTrue(german.contains("vor 3 T"), german),
+                            () -> assertTrue(german.contains("pm-mcp-core ist eingerichtet"), german),
+                            () -> assertTrue(german.contains("ist beendet: ohne \u00c4nderung"), german),
+                            () -> assertFalse(german.contains("d ago"), german),
+                            () -> assertFalse(german.contains("ended:"), german));
+
+        out = new StringWriter();
+        err = new StringWriter();
+        var englishCode = executeWithLocaleAndClock("en", clock, "reports");
+        var english = out.toString();
+        assertAll(
+                            () -> assertEquals(0, englishCode, err.toString()),
+                            () -> assertTrue(english.contains("ended: merged (#214)"), english),
+                            () -> assertTrue(english.contains("today 11:20"), english),
+                            () -> assertTrue(english.contains("sent 11:50"), english),
+                            () -> assertTrue(english.contains("yesterday 18:40"), english),
+                            () -> assertTrue(english.contains("3 d ago"), english),
+                            () -> assertTrue(english.contains("pm-mcp-core is onboarded"), english),
+                            () -> assertTrue(english.contains("ended: no change"), english));
     }
 
     @Test
