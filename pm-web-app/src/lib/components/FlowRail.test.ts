@@ -117,7 +117,7 @@ describe('FlowRail', () => {
     const user = userEvent.setup();
     const outside = document.createElement('button');
     document.body.appendChild(outside);
-    const onSelect = vi.fn(() => outside.focus());
+    const onSelect = vi.fn((_node: FlowRailNode) => outside.focus());
     render(FlowRail, {
       props: {
         nodes: nodes(),
