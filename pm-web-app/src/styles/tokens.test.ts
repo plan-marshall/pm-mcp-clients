@@ -66,7 +66,7 @@ const LAYER_TOKENS: Record<string, number> = {
   '--layer-dialog': 100,
 };
 
-/** The ten identity hues of components-identity.adoc, The Agreed Scheme. */
+/** The ten identity hues of components-identity.adoc, Identity Colours. */
 const IDENTITY_HUES = [
   'indigo',
   'ocean',
@@ -365,6 +365,17 @@ describe('tokens.css: the design system v2 contract', () => {
       );
 
       expect(repeated, 'a dark colour token repeats its light value').toEqual([]);
+    });
+
+    it('repeats every identity token unchanged in :root and the light block, and in the system-dark and dark blocks', () => {
+      for (const token of IDENTITY_TOKENS) {
+        expect(themes.root[token]?.toLowerCase(), `${token} in :root`).toBe(
+          themes.light[token]?.toLowerCase(),
+        );
+        expect(themes.mediaDark[token]?.toLowerCase(), `${token} in the system-dark block`).toBe(
+          themes.dark[token]?.toLowerCase(),
+        );
+      }
     });
 
     it('keeps the set of theme-varying tokens identical in light, dark and the system-dark block', () => {

@@ -6,7 +6,7 @@ import { identityGlyphUrl } from '../icons/identity/identityIcons';
 import { blockOf, stylesheetOf } from '../test/stylesheet';
 
 /**
- * `ProjectMark` (components-identity.adoc, The Project Mark): a tile in the project's identity
+ * `ProjectMark` (components-identity.adoc, The Two Marks): a tile in the project's identity
  * colour with its two letters, or its chosen glyph in place of them; the letters are always the
  * accessible name, and a mark given no letters is refused.
  */

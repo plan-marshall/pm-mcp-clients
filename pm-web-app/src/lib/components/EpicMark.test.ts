@@ -6,7 +6,7 @@ import { identityGlyphUrl } from '../icons/identity/identityIcons';
 import { blockOf, stylesheetOf } from '../test/stylesheet';
 
 /**
- * `EpicMark` (components-identity.adoc, The Epic Mark): a stacked tile whose back tile is always
+ * `EpicMark` (components-identity.adoc, The Two Marks): a stacked tile whose back tile is always
  * the project's colour and whose front tile takes a tone of the project's hue or a chosen identity
  * colour; the letters are the accessible name, a glyph replaces them by choice, and a mark given no
  * letters is refused.

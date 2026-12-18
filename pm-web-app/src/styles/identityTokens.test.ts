@@ -5,7 +5,8 @@ import { contrastRatio, parseHex } from '../test/colourMetrics';
 import { parseThemes, type ThemeBlocks } from '../lib/test/stylesheet';
 
 /**
- * The identity colour contract of `tokens.css` (components-identity.adoc, The Agreed Scheme):
+ * The identity colour contract of `tokens.css` (components-identity.adoc, Identity Colours and
+ * Epic Tones):
  *
  * - the ten identity fills and their letter colours keep at least 4.71:1 in both themes;
  * - every tone of all ten hues and its letter colour keep at least 5.66:1 in both themes;

@@ -3,7 +3,7 @@
   import type { Mark, MarkSize } from './ProjectMark.svelte';
 
   /**
-   * The epic mark (components-identity.adoc, The Epic Mark): a stacked tile whose back tile is
+   * The epic mark (components-identity.adoc, The Two Marks): a stacked tile whose back tile is
    * always the project's colour and whose front tile takes a tone of the project's hue or a chosen
    * identity colour. The letters are always present and are the accessible name, a chosen glyph
    * replaces them in the front tile, and a mark given none is refused.

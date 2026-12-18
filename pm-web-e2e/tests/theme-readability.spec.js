@@ -1007,7 +1007,7 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
   }
 
   test.describe('Identity marks on the components page', () => {
-    /** The ten identity hues of components-identity.adoc, The Agreed Scheme. */
+    /** The ten identity hues of components-identity.adoc, Identity Colours. */
     const IDENTITY_HUES = [
       'indigo',
       'ocean',

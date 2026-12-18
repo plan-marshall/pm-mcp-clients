@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import type { IdentityGlyph } from '../icons/identity/identityIcons';
 
-  /** The ten identity hues of components-identity.adoc, The Agreed Scheme. */
+  /** The ten identity hues of components-identity.adoc, Identity Colours. */
   export type IdentityHue =
     | 'indigo'
     | 'ocean'
@@ -34,7 +34,7 @@
   import { identityGlyphUrl } from '../icons/identity/identityIcons';
 
   /**
-   * The project mark (components-identity.adoc, The Project Mark): a tile in the project's
+   * The project mark (components-identity.adoc, The Two Marks): a tile in the project's
    * identity colour with its two letters, or its chosen glyph in place of them. The letters are
    * always present: a mark given none is refused and never draws an empty tile, and the letters are
    * always the accessible name even where the glyph is shown.
