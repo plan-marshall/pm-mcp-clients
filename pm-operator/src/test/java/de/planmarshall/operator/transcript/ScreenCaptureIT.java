@@ -98,7 +98,7 @@ class ScreenCaptureIT {
      * @param expectedExit the exit code the capture expects, {@code 0} when the line names none
      * @param declaresExit whether the line names an expected exit at all
      */
-    private record Capture(String name, String scenario, List<String> states, List<String> command,
+    record Capture(String name, String scenario, List<String> states, List<String> command,
     String keys, int columns, int rows, String locale, Map<String, String> environment,
     String beforeKeys, String broadcast, int expectedExit, boolean declaresExit, String timing,
     String afterBroadcast) {
@@ -129,7 +129,7 @@ class ScreenCaptureIT {
         }
     }
 
-    private void capture(Capture capture, Path output) throws Exception {
+    void capture(Capture capture, Path output) throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
                                  .webPort(0)
                                  .scenario(capture.scenario())
@@ -381,7 +381,7 @@ class ScreenCaptureIT {
      * @return the captures of the set, in file order
      * @throws IOException if the set cannot be read
      */
-    private static List<Capture> readSet(String setName) throws IOException {
+    static List<Capture> readSet(String setName) throws IOException {
         var resource = RESOURCE_DIR + "/" + setName + ".txt";
         try (var in = ScreenCaptureIT.class.getClassLoader().getResourceAsStream(resource)) {
             if (in == null) {

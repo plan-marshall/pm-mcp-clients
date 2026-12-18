@@ -1,0 +1,320 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator.transcript;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.jline.utils.WCWidth;
+
+import de.planmarshall.operator.tui.Glyphs;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+
+/**
+ * Checks the colour rule on the attribute lines of captures generated inside this test run
+ * (PLAN-26): a role colour only on a one- or two-cell glyph, no faint text (faint only on the
+ * rule {@code ─}), and a selection drawn as plain reverse video. Screens that a later plan still
+ * rebuilds carry a line in {@code screen-captures/colour-rule-allowlist.txt}; every other screen
+ * must comply. The operator's own capture files are never read.
+ */
+@DisplayName("pm-operator colour rule on generated screen captures")
+@EnabledOnOs({OS.MAC, OS.LINUX})
+class AttributeColourCheckIT {
+
+    private static final String CAPTURE_SET = "colour-rule";
+    private static final String ALLOWLIST = "screen-captures/colour-rule-allowlist.txt";
+    private static final String ATTRS_SUFFIX = ".attrs.txt";
+    private static final int RULE = 0x2500;
+
+    private static final Set<Integer> GLYPHS = glyphs();
+
+    /**
+     * One screen allowed to fail until the plan named as its owner rebuilds it.
+     *
+     * @param screen        the capture file's screen name (the file name without its suffix)
+     * @param ownerPlan     the plan that rebuilds the screen and removes the entry
+     * @param justification why the screen is allowed to fail until then
+     */
+    record AllowEntry(String screen, String ownerPlan, String justification) {
+    }
+
+    @Test
+    @DisplayName("every generated capture obeys the colour rule or is allowlisted")
+    void generatedCapturesObeyColourRule() throws Exception {
+        var output = Files.createTempDirectory(Path.of("target"), "colour-rule-");
+        var captures = new ScreenCaptureIT();
+        for (var capture : ScreenCaptureIT.readSet(CAPTURE_SET)) {
+            captures.capture(capture, output);
+        }
+        var allowlist = readAllowlist();
+        var failures = new ArrayList<String>();
+        try (Stream<Path> files = Files.list(output)) {
+            for (var attrs : files.filter(path -> path.getFileName().toString().endsWith(ATTRS_SUFFIX))
+                                .sorted()
+                                .toList()) {
+                var name = attrs.getFileName().toString();
+                var screen = name.substring(0, name.length() - ATTRS_SUFFIX.length());
+                var text = output.resolve(screen + ".txt");
+                assertTrue(Files.exists(text), "the screen text of " + screen + " was not written");
+                var violations = violations(Files.readString(text, StandardCharsets.UTF_8),
+                                    Files.readString(attrs, StandardCharsets.UTF_8));
+                if (violations.isEmpty()) {
+                    continue;
+                }
+                var entry = allowlist.get(screen);
+                if (entry == null) {
+                    failures.add(screen + ": " + String.join("; ", violations));
+                } else if (entry.ownerPlan().isBlank() || entry.justification().isBlank()) {
+                    failures.add(screen + ": allowlist entry carries no owner-plan or no justification");
+                }
+            }
+        }
+        assertTrue(failures.isEmpty(), "the colour rule failed on captures generated in this run:\n"
+                            + String.join("\n", failures));
+    }
+
+    @Test
+    @DisplayName("the allowlist names one screen per line with an owner plan and a justification")
+    void allowlistHasTheDocumentedFormat() throws IOException {
+        var errors = allowlistErrors(readResourceLines(ALLOWLIST));
+        assertTrue(errors.isEmpty(), "the colour allowlist is malformed:\n" + String.join("\n", errors));
+    }
+
+    @Test
+    @DisplayName("a role colour on a text cell is a violation, on a single glyph it is not")
+    void validatorSeparatesGlyphColourFromTextColour() {
+        var textCell = violations("  ! waits for you", "row 1: 0-1 - 2-2 c3 3-4 c3 5-17 -\n");
+        var glyphCell = violations("  \u2713 done", "row 1: 0-1 - 2-2 c2 3-6 -\n");
+        var word = violations("  \u2713 done", "row 1: 0-1 - 2-6 c2\n");
+        var faintText = violations("abc", "row 1: 0-2 d\n");
+        var faintRule = violations("\u2500\u2500\u2500", "row 1: 0-2 d\n");
+        var reverseColour = violations("  \u2713 done", "row 1: 0-1 - 2-2 rc2 3-6 r\n");
+
+        assertFalse(textCell.isEmpty(), "a role colour on a text cell is a violation");
+        assertTrue(glyphCell.isEmpty(), "a role colour on a one-cell glyph is allowed: " + glyphCell);
+        assertFalse(word.isEmpty(), "a coloured run carrying text is a violation");
+        assertFalse(faintText.isEmpty(), "faint on text is a violation");
+        assertTrue(faintRule.isEmpty(), "faint on the rule is allowed: " + faintRule);
+        assertFalse(reverseColour.isEmpty(), "a role colour on a selected cell is a violation");
+    }
+
+    /**
+     * @param screenText the visible screen, one line per row
+     * @param attrsText  the attribute lines of the same screen
+     * @return one message per cell run that breaks the colour rule
+     */
+    static List<String> violations(String screenText, String attrsText) {
+        var lines = screenText.split("\n", -1);
+        var violations = new ArrayList<String>();
+        var attrLines = attrsText.split("\n", -1);
+        for (var attrLine : attrLines) {
+            if (attrLine.isBlank()) {
+                continue;
+            }
+            var trimmed = attrLine.strip();
+            var parts = trimmed.split("\\s+");
+            if (parts.length < 3 || !"row".equals(parts[0]) || !parts[1].endsWith(":")) {
+                violations.add("unreadable attribute line: " + trimmed);
+                continue;
+            }
+            int row;
+            try {
+                row = Integer.parseInt(parts[1].substring(0, parts[1].length() - 1));
+            } catch (NumberFormatException _) {
+                violations.add("unreadable row number: " + trimmed);
+                continue;
+            }
+            var text = row - 1 < lines.length ? lines[row - 1] : "";
+            for (int index = 2; index + 1 < parts.length; index += 2) {
+                var range = parts[index].split("-", -1);
+                if (range.length != 2) {
+                    violations.add("unreadable run " + parts[index] + " on row " + row);
+                    continue;
+                }
+                int start;
+                int end;
+                try {
+                    start = Integer.parseInt(range[0]);
+                    end = Integer.parseInt(range[1]);
+                } catch (NumberFormatException _) {
+                    violations.add("unreadable run " + parts[index] + " on row " + row);
+                    continue;
+                }
+                checkRun(row, start, end, parts[index + 1], text, violations);
+            }
+        }
+        return List.copyOf(violations);
+    }
+
+    private static void checkRun(int row, int start, int end, String style, String text,
+                        List<String> violations) {
+        boolean dim = false;
+        boolean reverse = false;
+        int colour = -1;
+        int index = 0;
+        while (index < style.length()) {
+            char flag = style.charAt(index);
+            if (flag == '-' || flag == 'b') {
+                index++;
+            } else if (flag == 'd') {
+                dim = true;
+                index++;
+            } else if (flag == 'r') {
+                reverse = true;
+                index++;
+            } else if (flag == 'c') {
+                int digits = index + 1;
+                while (digits < style.length() && Character.isDigit(style.charAt(digits))) {
+                    digits++;
+                }
+                if (digits == index + 1) {
+                    violations.add("row " + row + " has a colour token without a number: " + style);
+                    return;
+                }
+                colour = Integer.parseInt(style.substring(index + 1, digits));
+                index = digits;
+            } else {
+                violations.add("row " + row + " has an unreadable style token: " + style);
+                return;
+            }
+        }
+        var cells = columns(text, end + 1);
+        if (dim) {
+            for (int column = start; column <= end; column++) {
+                if (cells[column] != RULE) {
+                    violations.add("row " + row + " cols " + start + "-" + end
+                                        + " are faint on text, faint is only the rule \u2500");
+                    break;
+                }
+            }
+        }
+        if (colour >= 0) {
+            if (reverse) {
+                violations.add("row " + row + " cols " + start + "-" + end
+                                    + " carry a role colour on a selected cell");
+                return;
+            }
+            int cell = start < cells.length ? cells[start] : ' ';
+            boolean same = true;
+            for (int column = start; column <= end && column < cells.length; column++) {
+                same = same && cells[column] == cell;
+            }
+            int width = cell < 0 ? -1 : WCWidth.wcwidth(cell);
+            boolean glyph = GLYPHS.contains(cell);
+            if (!same || !glyph || (width != 1 && width != 2) || end - start + 1 != width) {
+                violations.add("row " + row + " cols " + start + "-" + end
+                                    + " carry role colour c" + colour + " on text, not one glyph");
+            }
+        }
+    }
+
+    /**
+     * @param text    one screen line
+     * @param columns the number of cells to cover
+     * @return the code point drawn in each cell, a space beyond the line
+     */
+    private static int[] columns(String text, int columns) {
+        var cells = new int[columns];
+        Arrays.fill(cells, ' ');
+        int column = 0;
+        for (int index = 0; index < text.length(); ) {
+            int codePoint = text.codePointAt(index);
+            index += Character.charCount(codePoint);
+            int width = Math.max(1, WCWidth.wcwidth(codePoint));
+            for (int cell = 0; cell < width && column + cell < columns; cell++) {
+                cells[column + cell] = codePoint;
+            }
+            column += width;
+        }
+        return cells;
+    }
+
+    private static Set<Integer> glyphs() {
+        var glyphs = Glyphs.utf8Table().codePoints().boxed().collect(Collectors.toSet());
+        glyphs.add((int) '!');
+        return Set.copyOf(glyphs);
+    }
+
+    static Map<String, AllowEntry> readAllowlist() throws IOException {
+        var lines = readResourceLines(ALLOWLIST);
+        var errors = allowlistErrors(lines);
+        if (!errors.isEmpty()) {
+            throw new IllegalStateException("malformed colour allowlist: " + String.join("; ", errors));
+        }
+        var entries = new HashMap<String, AllowEntry>();
+        for (var line : lines) {
+            var trimmed = line.strip();
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                continue;
+            }
+            var parts = trimmed.split("\\|", -1);
+            entries.put(parts[0].strip(), new AllowEntry(parts[0].strip(), parts[1].strip(),
+                                parts[2].strip()));
+        }
+        return Map.copyOf(entries);
+    }
+
+    private static List<String> allowlistErrors(List<String> lines) {
+        var errors = new ArrayList<String>();
+        var seen = new HashMap<String, Integer>();
+        for (int number = 1; number <= lines.size(); number++) {
+            var trimmed = lines.get(number - 1).strip();
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                continue;
+            }
+            var parts = trimmed.split("\\|", -1);
+            if (parts.length != 3) {
+                errors.add("line " + number + " is not 'screen | owner-plan | justification'");
+                continue;
+            }
+            var screen = parts[0].strip();
+            var owner = parts[1].strip();
+            var justification = parts[2].strip();
+            if (screen.isEmpty() || owner.isEmpty() || justification.isEmpty()) {
+                errors.add("line " + number + " has an empty field");
+            }
+            if (!owner.matches("PLAN-\\d+")) {
+                errors.add("line " + number + " names no PLAN-NN owner: " + owner);
+            }
+            var previous = seen.put(screen, number);
+            if (previous != null) {
+                errors.add("line " + number + " repeats the screen of line " + previous + ": " + screen);
+            }
+        }
+        return List.copyOf(errors);
+    }
+
+    private static List<String> readResourceLines(String resource) throws IOException {
+        try (InputStream in = AttributeColourCheckIT.class.getClassLoader().getResourceAsStream(resource)) {
+            if (in == null) {
+                throw new IOException("missing resource " + resource);
+            }
+            return List.of(new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n", -1));
+        }
+    }
+}

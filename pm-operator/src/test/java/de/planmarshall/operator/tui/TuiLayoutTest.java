@@ -505,6 +505,10 @@ class TuiLayoutTest {
                                 () -> assertTrue(cells.get(7).reverse(), selected.toAnsi()),
                                 () -> assertTrue(cells.get(20).reverse(),
                                                     "the padding of the selection: " + selected.toAnsi()),
+                                () -> assertTrue(cells.stream().allMatch(cell -> cell.colour() < 0),
+                                                    "the selection takes no role colour: " + selected.toAnsi()),
+                                () -> assertTrue(cells.stream().noneMatch(AnsiScreen.CellStyle::dim),
+                                                    "the selection carries no faint: " + selected.toAnsi()),
                                 () -> assertFalse(deselected.toAnsi().contains("[7m"), deselected.toAnsi())
             );
         }
@@ -518,8 +522,8 @@ class TuiLayoutTest {
         }
 
         @Test
-        @DisplayName("a details line is drawn dim, the row line is not")
-        void detailsAreDim() {
+        @DisplayName("a details line is drawn in the default foreground, not dim")
+        void detailsAreNotDim() {
             var row = new TuiRow("d", List.of(TuiSegment.plain("the row")), "the details", false, false);
 
             var lines = layout.render(oneRow(row, -1), 120, 8);
@@ -530,14 +534,14 @@ class TuiLayoutTest {
             var cells = AnsiScreen.parse(detailsLine.toAnsi(), 119, 1).cellStyles().getFirst();
 
             assertAll(
-                                () -> assertTrue(cells.get(6).dim(), detailsLine.toAnsi()),
-                                () -> assertTrue(cells.get(0).dim(), "the indent is part of the details line: "
-                                                    + detailsLine.toAnsi())
+                                () -> assertFalse(cells.get(6).dim(), detailsLine.toAnsi()),
+                                () -> assertFalse(cells.get(0).dim(),
+                                                    "the indent is not dim either: " + detailsLine.toAnsi())
             );
         }
 
         @Test
-        @DisplayName("the role of a segment is drawn as an attribute, never as text")
+        @DisplayName("the role of a segment colours only a leading glyph, its text stays the default")
         void rolesAreAttributes() {
             var row = new TuiRow("roles", List.of(TuiSegment.styled("\u2713 done", Style.Role.DONE)), null,
                                 false, false);
@@ -549,6 +553,7 @@ class TuiLayoutTest {
             assertAll(
                                 () -> assertEquals("  \u2713 done", text),
                                 () -> assertEquals(2, cells.get(2).colour(), text),
+                                () -> assertEquals(-1, cells.get(4).colour(), "text is not coloured: " + text),
                                 () -> assertFalse(cells.get(20).bold(), text)
             );
         }

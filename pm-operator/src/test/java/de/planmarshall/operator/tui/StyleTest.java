@@ -31,14 +31,32 @@ class StyleTest {
     private static final String ESC = "\u001b[";
 
     @ParameterizedTest(name = "{0}")
-    @EnumSource(Style.Role.class)
-    @DisplayName("each role wraps its text in its SGR and resets it")
-    void eachRoleWrapsItsText(Style.Role role) {
+    @EnumSource(value = Style.Role.class, names = {"ATTENTION", "RUNNING", "DONE", "DANGER"})
+    @DisplayName("a colour role colours only a leading glyph and leaves its text in the default foreground")
+    void aColourRoleColoursOnlyItsGlyph(Style.Role role) {
         var style = Style.forEnvironment(true, Map.of(), "xterm-256color");
 
-        var painted = style.paint(role, "text");
+        assertEquals(ESC + sgr(role) + "m\u2713" + ESC + "0m text", style.paint(role, "\u2713 text"));
+        assertEquals("text", style.paint(role, "text"));
+        assertEquals(ESC + sgr(role) + "m!" + ESC + "0m waits", style.paint(role, "! waits"));
+    }
 
-        assertEquals(ESC + sgr(role) + "mtext" + ESC + "0m", painted);
+    @Test
+    @DisplayName("the muted role draws no faint text")
+    void mutedDrawsNoFaintText() {
+        var style = Style.forEnvironment(true, Map.of(), "xterm-256color");
+
+        assertEquals("text", style.paint(Style.Role.MUTED, "text"));
+        assertEquals("\u2500\u2500", style.paint(Style.Role.MUTED, "\u2500\u2500"));
+    }
+
+    @Test
+    @DisplayName("the place role bolds its whole text and the selection inverts its whole text")
+    void theWeightRolesWrapTheirWholeText() {
+        var style = Style.forEnvironment(true, Map.of(), "xterm-256color");
+
+        assertEquals(ESC + "1mtext" + ESC + "0m", style.paint(Style.Role.PLACE, "text"));
+        assertEquals(ESC + "7mtext" + ESC + "0m", style.paint(Style.Role.SELECTION, "text"));
     }
 
     /**
@@ -76,7 +94,7 @@ class StyleTest {
         assertFalse(style.colourEnabled());
         assertTrue(style.attributesEnabled(), "NO_COLOR switches colour off, not the weights");
         assertEquals("text", style.paint(Style.Role.ATTENTION, "text"));
-        assertEquals(ESC + "2mtext" + ESC + "0m", style.paint(Style.Role.MUTED, "text"));
+        assertEquals("text", style.paint(Style.Role.MUTED, "text"));
     }
 
     @Test
