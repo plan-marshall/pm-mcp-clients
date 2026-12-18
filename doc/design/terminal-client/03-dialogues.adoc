@@ -326,7 +326,7 @@ A refused request is printed as a `✗` line with the text of its error code fro
 |UTF-8 |ASCII |Description / used for
 
 |`▸`
-|`>`
+|`+`
 |collapsed tree node
 
 |`▾`
@@ -338,7 +338,7 @@ A refused request is printed as a `✗` line with the text of its error code fro
 |decision node
 
 |`▶`
-|`>`
+|`\|`
 |running state, selected-row marker
 
 |`○`

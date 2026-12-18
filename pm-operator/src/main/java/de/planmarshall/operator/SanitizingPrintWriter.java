@@ -21,11 +21,21 @@ import java.io.PrintWriter;
  */
 final class SanitizingPrintWriter extends PrintWriter {
 
+    private final PrintWriter delegate;
+
     /**
      * @param delegate the writer the neutralized text is passed on to
      */
     SanitizingPrintWriter(PrintWriter delegate) {
         super(delegate);
+        this.delegate = delegate;
+    }
+
+    /**
+     * @return the writer the sanitized text is passed on to
+     */
+    PrintWriter delegate() {
+        return delegate;
     }
 
     @Override
