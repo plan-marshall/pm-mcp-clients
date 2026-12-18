@@ -163,21 +163,28 @@ describe('OutlineTree', () => {
     const user = userEvent.setup();
     const onActivate = vi.fn();
     const onSelect = vi.fn();
-    const before = window.location.href;
-    render(OutlineTree, {
-      props: { rows: rows(), label: 'Structure', onActivate, onSelect },
-    });
+    const push = vi.spyOn(window.history, 'pushState');
+    const replace = vi.spyOn(window.history, 'replaceState');
+    try {
+      render(OutlineTree, {
+        props: { rows: rows(), label: 'Structure', onActivate, onSelect },
+      });
 
-    await user.tab();
-    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
-    const call = screen.getByTestId('outline-call-finalize.review-git.commit_and_push');
-    expect(call).toHaveFocus();
+      await user.tab();
+      await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+      const call = screen.getByTestId('outline-call-finalize.review-git.commit_and_push');
+      expect(call).toHaveFocus();
 
-    await user.keyboard('{Enter}');
-    expect(onActivate).toHaveBeenCalledTimes(1);
-    expect(onActivate.mock.calls[0][0].label).toBe('git.commit_and_push');
-    expect(onSelect).not.toHaveBeenCalled();
-    expect(window.location.href).toBe(before);
+      await user.keyboard('{Enter}');
+      expect(onActivate).toHaveBeenCalledTimes(1);
+      expect(onActivate.mock.calls[0][0].label).toBe('git.commit_and_push');
+      expect(onSelect).not.toHaveBeenCalled();
+      expect(push).not.toHaveBeenCalled();
+      expect(replace).not.toHaveBeenCalled();
+    } finally {
+      push.mockRestore();
+      replace.mockRestore();
+    }
   });
 
   it('shows an entry and an outcome as plain rows with no link, whether the outcome is a word or a transition text', () => {

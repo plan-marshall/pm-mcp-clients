@@ -115,7 +115,9 @@ describe('FlowRail', () => {
 
   it('puts aria-current on the selected node and keeps the focus in the rail when a node is chosen', async () => {
     const user = userEvent.setup();
-    const onSelect = vi.fn();
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    const onSelect = vi.fn(() => outside.focus());
     render(FlowRail, {
       props: {
         nodes: nodes(),
@@ -131,27 +133,38 @@ describe('FlowRail', () => {
       'aria-current',
     );
 
-    await user.click(select);
-    expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect.mock.calls[0][0].id).toBe('finalize.review');
-    expect(select).toHaveFocus();
-    expect(screen.getByTestId('flow-rail').contains(document.activeElement)).toBe(true);
+    try {
+      await user.click(select);
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(onSelect.mock.calls[0][0].id).toBe('finalize.review');
+      expect(select).toHaveFocus();
+      expect(screen.getByTestId('flow-rail').contains(document.activeElement)).toBe(true);
+    } finally {
+      outside.remove();
+    }
   });
 
   it('opens a called unit from Open without selecting the node and writes no address', async () => {
     const user = userEvent.setup();
     const onOpenCall = vi.fn();
     const onSelect = vi.fn();
-    const before = window.location.href;
-    render(FlowRail, {
-      props: { nodes: nodes(), label: 'The flow of Finalize', onOpenCall, onSelect },
-    });
+    const push = vi.spyOn(window.history, 'pushState');
+    const replace = vi.spyOn(window.history, 'replaceState');
+    try {
+      render(FlowRail, {
+        props: { nodes: nodes(), label: 'The flow of Finalize', onOpenCall, onSelect },
+      });
 
-    await user.click(screen.getByTestId('rail-open-finalize.review-git.commit_and_push'));
-    expect(onOpenCall).toHaveBeenCalledTimes(1);
-    expect(onOpenCall.mock.calls[0][0]).toBe('git.commit_and_push');
-    expect(onSelect).not.toHaveBeenCalled();
-    expect(window.location.href).toBe(before);
+      await user.click(screen.getByTestId('rail-open-finalize.review-git.commit_and_push'));
+      expect(onOpenCall).toHaveBeenCalledTimes(1);
+      expect(onOpenCall.mock.calls[0][0]).toBe('git.commit_and_push');
+      expect(onSelect).not.toHaveBeenCalled();
+      expect(push).not.toHaveBeenCalled();
+      expect(replace).not.toHaveBeenCalled();
+    } finally {
+      push.mockRestore();
+      replace.mockRestore();
+    }
   });
 
   it('moves between the nodes with the arrow keys', async () => {

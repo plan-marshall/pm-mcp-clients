@@ -2821,3 +2821,175 @@ describe('ProcessDesigner: the about tab (PLAN-14 D5)', () => {
   });
 });
 
+describe('ProcessDesigner texts (PLAN-14 D6)', () => {
+  it('pins the new English and German strings literally', () => {
+    const en = loadMessages('en');
+    const de = loadMessages('de');
+    expect(en['designer.panel.label']).toBe('Units, building blocks and about');
+    expect(de['designer.panel.label']).toBe('Einheiten, Bausteine und Über');
+    expect(en['designer.panel.units']).toBe('Units');
+    expect(de['designer.panel.units']).toBe('Einheiten');
+    expect(en['designer.panel.about']).toBe('About');
+    expect(de['designer.panel.about']).toBe('Über');
+    expect(en['designer.panel.open']).toBe('Units');
+    expect(de['designer.panel.open']).toBe('Einheiten');
+    expect(en['designer.scope.machine']).toBe("this machine's projects");
+    expect(de['designer.scope.machine']).toBe('die Projekte dieser Maschine');
+    expect(en['designer.about.written_at']).toBe('Changed in the text, lines {from}–{to}.');
+    expect(de['designer.about.written_at']).toBe('Geändert im Text, Zeilen {from}–{to}.');
+    expect(en['designer.place.disabled_reason']).toBe('Validate first.');
+    expect(de['designer.place.disabled_reason']).toBe('Prüfe zuerst.');
+    expect(en['designer.installed.read']).toBe('Read');
+    expect(de['designer.installed.read']).toBe('Lies');
+    expect(en['designer.level.read_only']).toBe('read only');
+    expect(de['designer.level.read_only']).toBe('nur lesbar');
+    expect(en['designer.units.actions']).toBe('Actions for {unit}');
+    expect(de['designer.units.actions']).toBe('Aktionen für {unit}');
+    expect(en['designer.units.group.project_owned']).toBe('phases and project-owned');
+    expect(de['designer.units.group.project_owned']).toBe('Phasen und projekteigene Einheiten');
+    expect(en['designer.units.group.axis_variant']).toBe('axis variants');
+    expect(de['designer.units.group.axis_variant']).toBe('Achsenvarianten');
+    expect(en['designer.units.group.recipe']).toBe('recipes');
+    expect(de['designer.units.group.recipe']).toBe('Rezepte');
+    expect(en['designer.units.group.compiled_only']).toBe('compiled only');
+    expect(de['designer.units.group.compiled_only']).toBe('nur eingebaut');
+    expect(en['designer.machine.title']).toBe('Workflow units of this machine');
+    expect(de['designer.machine.title']).toBe('Workflow-Einheiten dieser Maschine');
+    expect(en['designer.machine.open']).toBe('Open in the designer');
+    expect(de['designer.machine.open']).toBe('Im Designer öffnen');
+    expect(en['designer.machine.design']).toBe('Design a unit');
+    expect(de['designer.machine.design']).toBe('Entwirf eine Einheit');
+    expect(en['designer.machine.empty']).toBe('No workflow units are installed on this machine.');
+    expect(de['designer.machine.empty']).toBe(
+      'Auf dieser Maschine sind keine Workflow-Einheiten installiert.',
+    );
+    expect(en['project.process.title']).toBe('Process');
+    expect(de['project.process.title']).toBe('Prozess');
+    expect(en['project.process.open']).toBe('Open in the designer');
+    expect(de['project.process.open']).toBe('Im Designer öffnen');
+    expect(en['project.process.design']).toBe('Design a unit');
+    expect(de['project.process.design']).toBe('Entwirf eine Einheit');
+    expect(en['project.process.empty']).toBe(
+      'No workflow units are installed for this project.',
+    );
+    expect(de['project.process.empty']).toBe(
+      'Für dieses Projekt sind keine Workflow-Einheiten installiert.',
+    );
+    expect(en['project.process.error']).toBe('The workflow units could not be read.');
+    expect(de['project.process.error']).toBe(
+      'Die Workflow-Einheiten konnten nicht gelesen werden.',
+    );
+  });
+});
+
+describe('ProcessDesigner: the rail and outline through the designer (PLAN-14 D8)', () => {
+  const twoStateText = [
+    'workflow phase-6-finalize version 5 format 1',
+    '---',
+    'name: Finalize',
+    'type: subworkflow',
+    'icon: phase.finalize',
+    '---',
+    'state first.state',
+    '  done -> second.state',
+    'state second.state',
+    '  done -> merged',
+  ].join('\n');
+  const twoStateUnit: WorkflowUnit = {
+    ...units[0],
+    levels: [{ level: 'project', text: twoStateText, revision: 4, digest: 'sha256:pf6-p4' }],
+  };
+  const inOrder = {
+    display_name: 'Finalize',
+    entries: [],
+    exits: [],
+    states: [
+      { id: 'first.state', kind: 'state', outcomes: ['done'], calls: [] },
+      { id: 'second.state', kind: 'state', outcomes: ['done'], calls: [] },
+    ],
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    window.history.replaceState(null, '', '/');
+    vi.restoreAllMocks();
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([twoStateUnit]);
+    vi.spyOn(apiClient, 'getWorkflowCatalogue').mockResolvedValue(catalogue);
+    vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
+      favourites: [],
+      recent: [],
+      all_projects: [
+        {
+          project_id: 'pm-mcp-clients',
+          display_name: 'pm-mcp-clients',
+          readiness: 'ready',
+          needs_operator_count: 0,
+          active_plans_count: 0,
+          active_epics_count: 0,
+          is_favourite: false,
+          is_released: false,
+        },
+      ],
+      being_added: [],
+    });
+  });
+
+  it('marks the cursor’s state on the rail and on the outline when the text cursor moves', async () => {
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      structure: inOrder,
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(twoStateText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await screen.findByTestId('rail-node-first.state');
+
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+    const offset = twoStateText.indexOf('state second.state');
+    editor.focus();
+    editor.setSelectionRange(offset, offset);
+    await fireEvent.keyUp(editor);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('rail-select-second.state')).toHaveAttribute(
+        'aria-current',
+        'true',
+      ),
+    );
+    expect(screen.getByTestId('rail-select-first.state')).not.toHaveAttribute('aria-current');
+
+    await fireEvent.click(
+      within(screen.getByTestId('designer-view-switch')).getByRole('radio', { name: 'Outline' }),
+    );
+    expect(screen.getByTestId('outline-state-second.state')).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    expect(screen.getByTestId('outline-state-first.state')).not.toHaveAttribute('aria-current');
+  });
+
+  it('keeps the structure’s node order in the rail and the outline even when it differs from the text order', async () => {
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      structure: { ...inOrder, states: [...inOrder.states].reverse() },
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(twoStateText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    const rail = await screen.findByTestId('flow-rail');
+    expect(
+      within(rail)
+        .getAllByTestId(/^rail-node-/)
+        .map((node) => node.getAttribute('data-node-id')),
+    ).toEqual(['second.state', 'first.state']);
+
+    await fireEvent.click(
+      within(screen.getByTestId('designer-view-switch')).getByRole('radio', { name: 'Outline' }),
+    );
+    expect(screen.getAllByTestId(/^outline-state-/).map((el) => el.getAttribute('data-testid'))).toEqual([
+      'outline-state-second.state',
+      'outline-state-first.state',
+    ]);
+  });
+});
+
