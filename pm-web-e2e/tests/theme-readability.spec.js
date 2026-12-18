@@ -1094,9 +1094,12 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
     for (const theme of ['light', 'dark']) {
       test(`covers every identity fill and every epic tone in the ${theme} section`, async ({
         page,
+        request,
       }) => {
         test.setTimeout(120_000);
         await page.setViewportSize({ width: 1440, height: 900 });
+        await switchScenario(request, 'running-work');
+        await pair(page, request);
         await page.goto('/dev/components');
         await setTheme(page, theme);
         const fixture = page.locator(
