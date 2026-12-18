@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -1323,13 +1324,29 @@ public final class AnswerCommand implements Callable<Integer> {
 
     private static void renderOptions(PrintWriter out, DecisionPart part, DecisionStake stake, String locale) {
         var recommended = recommendedOption(part);
+        var ascii = AsciiOutput.isConverting(out);
+        var prefixes = new ArrayList<String>();
+        var supports = new ArrayList<String>();
+        var width = 0;
         for (var opt : part.options()) {
             var isRec = stake != DecisionStake.COSTLY
                                 && recommended != null && opt.key().equalsIgnoreCase(recommended.key());
+            var label = TerminalSanitizer.sanitizeLine(opt.label());
+            if (ascii) {
+                label = Glyphs.ascii(label);
+            }
             var recMark = isRec ? " " + Glyphs.ARROW_LEFT : "  ";
-            var supportStr = formatOptionSupport(opt, isRec, part, locale);
-            out.printf("    %s) %-25s%s  %s", opt.key(), TerminalSanitizer.sanitizeLine(opt.label()), recMark, supportStr);
-            out.println();
+            if (ascii) {
+                recMark = Glyphs.ascii(recMark);
+            }
+            var prefix = "    " + opt.key() + ") " + label + " ".repeat(Math.max(0, 25 - label.length())) + recMark;
+            prefixes.add(prefix);
+            supports.add(formatOptionSupport(opt, isRec, part, locale));
+            width = Math.max(width, prefix.length());
+        }
+        for (int i = 0; i < prefixes.size(); i++) {
+            var prefix = prefixes.get(i);
+            out.println(prefix + " ".repeat(width - prefix.length()) + "  " + supports.get(i));
         }
         if (stake == DecisionStake.COSTLY) {
             if (recommended != null) {

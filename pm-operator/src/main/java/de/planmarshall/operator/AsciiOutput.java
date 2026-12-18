@@ -102,6 +102,22 @@ public class AsciiOutput {
         return out instanceof AsciiPrintWriter converting ? converting.delegate : out;
     }
 
+    /**
+     * @param out a writer, possibly wrapped in {@link AsciiOutput} and the sanitizing writer
+     * @return {@code true} when text written through it is converted to the ASCII table
+     */
+    public static boolean isConverting(PrintWriter out) {
+        Objects.requireNonNull(out, "out");
+        PrintWriter current = out;
+        while (current != null) {
+            if (current instanceof AsciiPrintWriter) {
+                return true;
+            }
+            current = current instanceof SanitizingPrintWriter sanitizing ? sanitizing.delegate() : null;
+        }
+        return false;
+    }
+
     /** A writer that renders every text it writes through the ASCII table. */
     private static final class AsciiPrintWriter extends PrintWriter {
 
