@@ -330,6 +330,57 @@ test.describe('Work list column and navigation (PLAN-144 D5)', () => {
     expect(Math.abs(wide.groundBottom - wide.viewBottom)).toBeLessThanOrEqual(2);
   });
 
+  test('keeps the first row menu above the rows that follow it at 1024 and 1440 px in en', async ({
+    page,
+  }) => {
+    for (const width of [1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => localStorage.setItem('pm_locale', 'en'));
+      await page.goto('/overview?project=pm-mcp-clients');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+      const rows = page.locator('.plan-cards [data-testid="plan-card"]');
+      await expect(rows.nth(2)).toBeVisible();
+      await expect(rows.nth(0)).toBeVisible();
+      const trigger = rows.nth(0).locator('[aria-haspopup="menu"]');
+      await expect(trigger).toBeVisible();
+
+      const availability = page.waitForResponse(
+        (response) =>
+          response.url().includes('/api/v1/plans/fix-relay/actions') && response.ok(),
+      );
+      await trigger.click();
+      await availability;
+
+      const menu = page.getByRole('menu');
+      await expect(menu).toBeVisible();
+      await expect(menu.getByTestId('action-chat')).toBeVisible();
+      const entries = menu.getByRole('menuitem');
+      const count = await entries.count();
+      expect(count).toBeGreaterThan(0);
+
+      for (let index = 0; index < count; index += 1) {
+        const hitInsideMenu = await entries.nth(index).evaluate((entry) => {
+          const menuElement = entry.closest('[role="menu"]');
+          const box = entry.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            box.left + box.width / 2,
+            box.top + box.height / 2,
+          );
+          return hit !== null && menuElement !== null && menuElement.contains(hit);
+        });
+        expect(hitInsideMenu, `${width}px: menu entry ${index} is covered by a following row`).toBe(
+          true,
+        );
+      }
+
+      await menu.getByTestId('action-chat').click();
+      await expect(page.getByTestId('chat-panel')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('chat-panel')).toHaveCount(0);
+    }
+  });
+
   test('hides work list column on phone, shows Up there, and displays bottom bar', async ({
     page,
   }) => {
