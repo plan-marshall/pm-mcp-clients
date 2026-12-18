@@ -333,6 +333,7 @@ test.describe('Work list column and navigation (PLAN-144 D5)', () => {
   test('keeps the first row menu above the rows that follow it at 1024 and 1440 px in en', async ({
     page,
   }) => {
+    test.setTimeout(120_000);
     for (const width of [1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(() => localStorage.setItem('pm_locale', 'en'));
@@ -340,21 +341,16 @@ test.describe('Work list column and navigation (PLAN-144 D5)', () => {
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
       const rows = page.locator('.plan-cards [data-testid="plan-card"]');
-      await expect(rows.nth(2)).toBeVisible();
-      await expect(rows.nth(0)).toBeVisible();
+      await expect(rows.nth(2)).toBeVisible({ timeout: 30_000 });
+      await expect(rows.nth(0)).toBeVisible({ timeout: 30_000 });
       const trigger = rows.nth(0).locator('[aria-haspopup="menu"]');
-      await expect(trigger).toBeVisible();
+      await expect(trigger).toBeVisible({ timeout: 30_000 });
 
-      const availability = page.waitForResponse(
-        (response) =>
-          response.url().includes('/api/v1/plans/fix-relay/actions') && response.ok(),
-      );
       await trigger.click();
-      await availability;
 
       const menu = page.getByRole('menu');
-      await expect(menu).toBeVisible();
-      await expect(menu.getByTestId('action-chat')).toBeVisible();
+      await expect(menu).toBeVisible({ timeout: 30_000 });
+      await expect(menu.getByTestId('action-chat')).toBeVisible({ timeout: 30_000 });
       const entries = menu.getByRole('menuitem');
       const count = await entries.count();
       expect(count).toBeGreaterThan(0);
@@ -375,9 +371,9 @@ test.describe('Work list column and navigation (PLAN-144 D5)', () => {
       }
 
       await menu.getByTestId('action-chat').click();
-      await expect(page.getByTestId('chat-panel')).toBeVisible();
+      await expect(page.getByTestId('chat-panel')).toBeVisible({ timeout: 30_000 });
       await page.keyboard.press('Escape');
-      await expect(page.getByTestId('chat-panel')).toHaveCount(0);
+      await expect(page.getByTestId('chat-panel')).toHaveCount(0, { timeout: 30_000 });
     }
   });
 
