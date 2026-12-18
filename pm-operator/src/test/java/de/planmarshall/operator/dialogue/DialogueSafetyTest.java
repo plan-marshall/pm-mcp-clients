@@ -204,11 +204,6 @@ class DialogueSafetyTest {
         var clock = new long[]{0};
         var pacer = new StateDialogue.Pacer() {
             @Override
-            public long nanoTime() {
-                return clock[0];
-            }
-
-            @Override
             public void pauseNanos(long nanos) {
                 delays.add(nanos);
                 clock[0] += nanos;
@@ -220,10 +215,10 @@ class DialogueSafetyTest {
                             stateId -> new ChoicePrompt(new BufferedReader(new StringReader("x\n")), out, "en", stateId),
                             pacer);
 
-        dialogue.run();
+        var last = dialogue.run();
 
         assertAll(
-                            () -> assertEquals(completed().stateId(), completed().stateId()),
+                            () -> assertEquals(completed().stateId(), last.stateId()),
                             () -> assertTrue(delays.size() >= 6, delays.toString()),
                             () -> assertTrue(delays.getLast() > delays.getFirst(), delays.toString()),
                             () -> assertTrue(delays.get(1) >= delays.get(0), delays.toString()));

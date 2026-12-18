@@ -143,6 +143,16 @@ public final class ProjectCommand implements Callable<Integer> {
      * Renders a 404 by its body when the runtime named a code or message, or falls back to the
      * verb's bare not-found line on an empty 404.
      */
+    /**
+     * @param locale  the interface locale
+     * @param stateId the state the run stopped at
+     * @return the state's title, or the state id where the catalogue names none
+     */
+    private static String stateTitle(String locale, String stateId) {
+        var key = stateId + ".title";
+        return MessageCatalogue.hasKey(locale, key) ? MessageCatalogue.format(locale, key, Map.of()) : stateId;
+    }
+
     private static int refuseNotFound(PrintWriter err, String locale, String verb, HttpResponse response,
                         String fallbackKey, Map<String, ?> fallbackArgs) {
         var refusal = new OperatorRefusedException(verb, response);
@@ -346,16 +356,6 @@ public final class ProjectCommand implements Callable<Integer> {
             }
         }
 
-        /**
-         * @param locale  the interface locale
-         * @param stateId the state the run stopped at
-         * @return the state's title, or the state id where the catalogue names none
-         */
-        private static String stateTitle(String locale, String stateId) {
-            var key = stateId + ".title";
-            return MessageCatalogue.hasKey(locale, key) ? MessageCatalogue.format(locale, key, Map.of()) : stateId;
-        }
-
         private @Nullable Integer checkResponse(HttpResponse response, String safePath, String locale,
                             PrintWriter out, PrintWriter err) throws IOException {
             // Every refused enrolment is a failure of the one-shot verb: its line goes to stderr, with
@@ -480,6 +480,11 @@ public final class ProjectCommand implements Callable<Integer> {
                 // A project setup that ends without reaching its final state did not complete: the
                 // exit-code table's 3, the same code the onboarding run leaves with.
                 return dialogue.run().isFinal() ? 0 : EXIT_NEEDS_INPUT;
+            } catch (StartPrompt.MissingInputException missing) {
+                out.println(MessageCatalogue.format(locale, "project.add.no_input",
+                                    Map.of("title", stateTitle(locale, missing.state()), "need", missing.need())));
+                out.flush();
+                return EXIT_NEEDS_INPUT;
             } catch (StartPrompt.InterruptException _) {
                 return StartPrompt.EXIT_INTERRUPTED;
             } catch (StartPrompt.StartLeftException _) {

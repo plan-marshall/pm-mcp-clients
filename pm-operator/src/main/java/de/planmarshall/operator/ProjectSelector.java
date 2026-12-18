@@ -12,8 +12,11 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -190,27 +193,86 @@ public final class ProjectSelector {
         }
         var name = top.getFileName().toString();
         return projects.stream()
+                            .filter(project -> matchesDirectoryName(project, name))
                             .map(EnrolledProject::projectId)
-                            .filter(id -> id.equalsIgnoreCase(name))
                             .findFirst()
                             .orElse(null);
     }
 
+    private static boolean matchesDirectoryName(EnrolledProject project, String name) {
+        if (project.projectId().equalsIgnoreCase(name)
+                            || project.displayName().equalsIgnoreCase(name)) {
+            return true;
+        }
+        return remoteBasename(project.remoteUrl()).map(name::equalsIgnoreCase).orElse(false);
+    }
+
+    private static Optional<String> remoteBasename(@Nullable String remoteUrl) {
+        if (remoteUrl == null || remoteUrl.isBlank()) {
+            return Optional.empty();
+        }
+        var trimmed = remoteUrl.strip().replaceAll("/+$", "");
+        var slash = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf(':'));
+        var base = slash >= 0 ? trimmed.substring(slash + 1) : trimmed;
+        if (base.endsWith(".git")) {
+            base = base.substring(0, base.length() - 4);
+        }
+        return base.isBlank() ? Optional.empty() : Optional.of(base);
+    }
+
     /**
      * @param start the directory to start from
-     * @return the git top level of {@code start}, found by walking up to the directory that holds
-     *         {@code .git} (a directory in a main checkout, a file in a linked worktree), or
-     *         {@code null} when no parent holds one
+     * @return the main checkout's git top level for {@code start}, found by walking up to the directory
+     *         that holds {@code .git}: a directory in a main checkout, or a git pointer file in a
+     *         linked worktree whose common git directory names the main checkout; {@code null} when no
+     *         parent holds one
      */
     static @Nullable Path gitTopLevel(Path start) {
         var current = start.toAbsolutePath().normalize();
         while (current != null) {
-            if (Files.exists(current.resolve(GIT_MARKER))) {
+            var marker = current.resolve(GIT_MARKER);
+            if (Files.exists(marker)) {
+                if (Files.isRegularFile(marker)) {
+                    var main = mainCheckoutOfLinkedWorktree(marker);
+                    if (main != null) {
+                        return main;
+                    }
+                }
                 return current;
             }
             current = current.getParent();
         }
         return null;
+    }
+
+    private static @Nullable Path mainCheckoutOfLinkedWorktree(Path gitFile) {
+        try {
+            var text = Files.readString(gitFile, StandardCharsets.UTF_8).strip();
+            if (!text.startsWith("gitdir:")) {
+                return null;
+            }
+            var gitDirText = text.substring("gitdir:".length()).strip();
+            var gitDir = Path.of(gitDirText);
+            if (!gitDir.isAbsolute()) {
+                gitDir = gitFile.getParent().resolve(gitDir);
+            }
+            gitDir = gitDir.normalize();
+            var commonFile = gitDir.resolve("commondir");
+            Path common;
+            if (Files.isRegularFile(commonFile)) {
+                common = gitDir.resolve(Files.readString(commonFile, StandardCharsets.UTF_8).strip()).normalize();
+            } else if (gitDir.getParent() != null && "worktrees".equals(String.valueOf(gitDir.getParent().getFileName()))) {
+                common = gitDir.getParent().getParent();
+            } else {
+                common = gitDir;
+            }
+            if (common.getFileName() != null && ".git".equals(common.getFileName().toString())) {
+                return common.getParent();
+            }
+            return null;
+        } catch (IOException | InvalidPathException _) {
+            return null;
+        }
     }
 
     private static Outcome selectPlan(OperatorContext context, PrintWriter out, PrintWriter err, String[] args,
@@ -220,7 +282,8 @@ public final class ProjectSelector {
             err.flush();
             return Outcome.stopping(NEEDS_INPUT_CODE);
         }
-        var plans = fetchPlans(context, err, locale);
+        var projectFilter = optionValue(args, OPTION, OPTION_PREFIX);
+        var plans = fetchPlans(context, err, locale, projectFilter);
         if (plans == null) {
             return Outcome.stopping(FAILURE_CODE);
         }
@@ -248,7 +311,8 @@ public final class ProjectSelector {
     record PlanChoice(String id, String project, String phase, String state) {
     }
 
-    private static @Nullable List<PlanChoice> fetchPlans(OperatorContext context, PrintWriter err, String locale) {
+    private static @Nullable List<PlanChoice> fetchPlans(OperatorContext context, PrintWriter err, String locale,
+                        @Nullable String projectFilter) {
         try {
             var response = context.runtime(true).send(HttpRequest.get("/api/v1/plans"));
             if (response.status() != 200) {
@@ -256,7 +320,11 @@ public final class ProjectSelector {
                 err.flush();
                 return null;
             }
-            return parsePlans(response.bodyText());
+            var plans = parsePlans(response.bodyText());
+            if (projectFilter == null || projectFilter.isBlank()) {
+                return plans;
+            }
+            return plans.stream().filter(plan -> plan.project().equalsIgnoreCase(projectFilter)).toList();
         } catch (IOException failure) {
             err.println(OutputSafety.stripControlSequences(OperatorRefusedException.screenText(failure, locale)));
             err.flush();
@@ -461,6 +529,22 @@ public final class ProjectSelector {
             return value.isBlank() || QUESTION.equals(value);
         }
         return false;
+    }
+
+    private static @Nullable String optionValue(String[] args, String option, String prefix) {
+        for (int index = 0; index < args.length; index++) {
+            var arg = args[index];
+            if ("--".equals(arg)) {
+                return null;
+            }
+            if (option.equals(arg) && index + 1 < args.length) {
+                return args[index + 1];
+            }
+            if (arg.startsWith(prefix)) {
+                return arg.substring(prefix.length());
+            }
+        }
+        return null;
     }
 
     private static boolean projectDotGiven(String[] args) {

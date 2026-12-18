@@ -144,6 +144,35 @@ class DialogueDefaultsTest {
     }
 
     @Test
+    @DisplayName("the language enums take their values from the interface and model facts")
+    void languageEnumsUseTheirCurrentFacts() throws Exception {
+        var source = new RecordingSource(
+                            form("{\"summary\":\"Choose your languages\",\"interface\":\"de\",\"model\":\"same\"}",
+                                                "{\"language_interface\":\"enum[de|en]\",\"language_model\":\"enum[same|de|en]\"}"),
+                            completed());
+
+        dialogue(source, "\n\n\n", new StringWriter()).run();
+
+        var body = source.bodies.getFirst();
+        assertAll(
+                            () -> assertEquals("de", body.get("language_interface"), body.toString()),
+                            () -> assertEquals("same", body.get("language_model"), body.toString()));
+    }
+
+    @Test
+    @DisplayName("a parameter named language_model uses the model fact as its default")
+    void languageModelEnumUsesModelFact() throws Exception {
+        var source = new RecordingSource(
+                            form("{\"summary\":\"Choose the model language\",\"model\":\"de\"}",
+                                                "{\"language_model\":\"enum[same|de|en]\"}"),
+                            completed());
+
+        dialogue(source, "\n\n", new StringWriter()).run();
+
+        assertEquals("de", source.bodies.getFirst().get("language_model"));
+    }
+
+    @Test
     @DisplayName("an optional parameter left empty is skipped and not sent")
     void optionalParametersLeftEmptyAreNotSent() throws Exception {
         var source = new RecordingSource(

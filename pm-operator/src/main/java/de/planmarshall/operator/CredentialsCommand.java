@@ -211,12 +211,17 @@ public final class CredentialsCommand implements Callable<Integer> {
                             : MessageCatalogue.format(locale, "common.none", Map.of());
     }
 
-    private static String storeHint(@Nullable Map<String, Object> status, String locale) {
+    private static String storeWire(@Nullable Map<String, Object> status) {
         var path = status != null ? JsonTree.string(status, "token_path") : null;
-        if (path == null || path.isBlank() || "os".equalsIgnoreCase(path)) {
+        return path == null || path.isBlank() ? "os" : path;
+    }
+
+    private static String storeHint(@Nullable Map<String, Object> status, String locale) {
+        var wire = storeWire(status);
+        if ("os".equalsIgnoreCase(wire)) {
             return MessageCatalogue.format(locale, "operator.credentials.store_os", Map.of());
         }
-        return path;
+        return wire;
     }
 
     private int store(PrintWriter out, PrintWriter err, String key, String mode, boolean yes,
@@ -278,7 +283,7 @@ public final class CredentialsCommand implements Callable<Integer> {
                 }
                 var response = context.runtime(true).send(
                                     HttpRequest.json("PUT", path(key), JsonTree.write(body)));
-                return reportStored(out, err, key, response, storeHint(status, locale), terminal);
+                return reportStored(out, err, key, response, storeWire(status), projectScope, terminal);
             } finally {
                 SecretReader.dispose(secret);
             }
@@ -329,7 +334,7 @@ public final class CredentialsCommand implements Callable<Integer> {
     }
 
     private int reportStored(PrintWriter out, PrintWriter err, String key, HttpResponse response, String store,
-                        Terminal terminal) throws IOException {
+                        @Nullable String project, Terminal terminal) throws IOException {
         var locale = locale();
         if (response.status() != 200 && response.status() != 201 && response.status() != 204) {
             err.println(MessageCatalogue.format(locale, FAILED,
@@ -349,11 +354,11 @@ public final class CredentialsCommand implements Callable<Integer> {
         out.println(MessageCatalogue.format(locale, STORED,
                             Map.of(KEY, key, COUNT, dropped)));
         out.flush();
-        if (projectScope != null && !projectScope.isBlank()) {
+        if (project != null && !project.isBlank()) {
             // A project's token is checked where its project work runs; the machine check is not it.
             return 0;
         }
-        return verifyProviders(out, err, key, store, terminal);
+        return verifyProviders(out, err, key, store, null, terminal);
     }
 
     /**
@@ -368,8 +373,8 @@ public final class CredentialsCommand implements Callable<Integer> {
      * @return the exit code
      * @throws IOException on transport failure
      */
-    private int verifyProviders(PrintWriter out, PrintWriter err, String key, String store, Terminal terminal)
-                        throws IOException {
+    private int verifyProviders(PrintWriter out, PrintWriter err, String key, String store,
+                        @Nullable String project, Terminal terminal) throws IOException {
         var locale = locale();
         MachineSettingsRecord settings = null;
         try {
@@ -389,7 +394,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         }
         var facts = new LinkedHashMap<String, String>();
         facts.put("current", store);
-        var outcome = ConfigAspectRun.runFor(context, out, err, CREDENTIALS,
+        var outcome = ConfigAspectRun.runFor(context, out, err, CREDENTIALS, project,
                             new ConfigAspectRun.Answers(facts, hasConsent ? List.of("verify_providers") : List.of(),
                                                 false, false, false, noInput),
                             terminal);
@@ -480,6 +485,7 @@ public final class CredentialsCommand implements Callable<Integer> {
             var out = spec.commandLine().getOut();
             var command = new CredentialsCommand(context);
             command.noInput = noInput;
+            command.projectScope = project;
             var status = command.readStatus(spec.commandLine().getErr(), key);
             if (command.statusFailed) {
                 return PmOperator.EXIT_FAILURE;
@@ -635,6 +641,7 @@ public final class CredentialsCommand implements Callable<Integer> {
             var out = spec.commandLine().getOut();
             var err = spec.commandLine().getErr();
             var command = new CredentialsCommand(context);
+            command.projectScope = project;
             var status = command.readStatus(err, key);
             if (command.statusFailed) {
                 return PmOperator.EXIT_FAILURE;
@@ -644,7 +651,7 @@ public final class CredentialsCommand implements Callable<Integer> {
                                     MessageCatalogue.format(command.locale(), NOT_PRESENT, Map.of(KEY, key)));
             }
             try (var lease = context.openTerminal()) {
-                return command.verifyProviders(out, err, key, storeHint(status, command.locale()),
+                return command.verifyProviders(out, err, key, storeWire(status), command.projectScope,
                                     lease.terminal());
             }
         }

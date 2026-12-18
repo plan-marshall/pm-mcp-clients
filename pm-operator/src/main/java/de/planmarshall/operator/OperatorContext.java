@@ -147,6 +147,8 @@ public final class OperatorContext {
      * @param terminalProvider provider for JLine terminal, {@code null} for default
      * @param browserOpener    browser opener, {@code null} for default
      * @param clock            the clock to use, {@code null} for {@link Clock#systemDefaultZone()}
+     * @param workingDirectory the directory the verb treats as the working directory, {@code null}
+     *                         for the process working directory
      */
     record Seams(@Nullable TerminalProvider terminalProvider, @Nullable BrowserOpener browserOpener,
     @Nullable Clock clock, @Nullable Path workingDirectory) {
@@ -157,15 +159,6 @@ public final class OperatorContext {
         }
     }
 
-    /**
-     * Creates an operator context with the seams a test injects.
-     *
-     * @param environment         the process environment
-     * @param userHome            the user's home directory
-     * @param interactiveTerminal {@code true} if attached to an interactive terminal
-     * @param clientEnvironment   the captured client environment
-     * @param seams               what is injected: terminal, browser and clock
-     */
     /**
      * Creates an operator context with an explicit working directory, as tests use it.
      *

@@ -681,6 +681,13 @@ class ChoicePromptTest {
             var prompt = new ChoicePrompt(reader, new PrintWriter(new StringWriter(), true), "en", STATE);
             assertThrows(StartPrompt.InterruptException.class, () -> prompt.readSecretLine("Token"));
         }
+        try (var terminal = new DumbTerminal(
+                                 new ByteArrayInputStream(new byte[0]),
+                                 new ByteArrayOutputStream())) {
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var prompt = new ChoicePrompt(reader, new PrintWriter(new StringWriter(), true), "en", STATE);
+            assertThrows(StartPrompt.StartLeftException.class, () -> prompt.readSecretLine("Token"));
+        }
     }
 
     private ChoicePrompt keyedPrompt(String input, StringWriter out, String locale) {

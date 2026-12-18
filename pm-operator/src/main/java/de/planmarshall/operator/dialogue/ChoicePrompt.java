@@ -924,6 +924,9 @@ public final class ChoicePrompt {
             try {
                 var secret = SecretReader.read(terminal, out, locale);
                 try {
+                    if (secret.length == 0) {
+                        throw left();
+                    }
                     return new String(secret);
                 } finally {
                     SecretReader.dispose(secret);

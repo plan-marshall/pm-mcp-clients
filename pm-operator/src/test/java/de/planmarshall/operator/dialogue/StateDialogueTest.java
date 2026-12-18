@@ -44,6 +44,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
@@ -429,11 +430,6 @@ class StateDialogueTest {
         var clock = new long[]{0};
         var pacer = new StateDialogue.Pacer() {
             @Override
-            public long nanoTime() {
-                return clock[0];
-            }
-
-            @Override
             public void pauseNanos(long nanos) {
                 clock[0] += nanos;
             }
@@ -608,31 +604,23 @@ class StateDialogueTest {
         }
     }
 
-    @Test
-    @DisplayName("the letter keys of the design work in an onboarding state and an unknown key lists the keys offered")
-    void letterKeysWorkAndUnknownKeyListsOfferedKeys() throws Exception {
-        var keys = new LinkedHashMap<String, String>();
-        keys.put("y", "yes");
-        keys.put("r", "yes_remember");
-        keys.put("n", "no");
-        keys.put("b", "back");
-        keys.put("l", "recheck");
-        keys.put("x", "leave_out");
-        keys.put("o", "choose_another");
-        keys.put("d", "set_default");
-        keys.put("e", "edit");
-        keys.put("s", "ask_steward");
-        keys.put("v", "dictation");
-        keys.put("a", "add");
-        keys.put("k", "continue_without");
-        for (var entry : keys.entrySet()) {
-            var frame = new StateDialogue.Frame("harness.blocked", "operator_wait", 2, 7, null, Map.of(),
-                                List.of(new StateDialogue.Link(entry.getValue(), null, false)));
-            var source = new RecordingSource(frame, completed());
-            dialogue(source, entry.getKey() + "\n", new StringWriter()).run();
-            assertEquals(List.of(entry.getValue()), source.sent, "key " + entry.getKey());
-        }
+    @ParameterizedTest(name = "letter key {0} selects {1}")
+    @CsvSource({"y,yes", "r,yes_remember", "n,no", "b,back", "l,recheck", "x,leave_out", "o,choose_another",
+                        "d,set_default", "e,edit", "s,ask_steward", "v,dictation", "a,add", "k,continue_without"})
+    @DisplayName("the letter keys of the design work in an onboarding state")
+    void letterKeysWorkInAnOnboardingState(String key, String link) throws Exception {
+        var frame = new StateDialogue.Frame("harness.blocked", "operator_wait", 2, 7, null, Map.of(),
+                            List.of(new StateDialogue.Link(link, null, false)));
+        var source = new RecordingSource(frame, completed());
 
+        dialogue(source, key + "\n", new StringWriter()).run();
+
+        assertEquals(List.of(link), source.sent, "key " + key);
+    }
+
+    @Test
+    @DisplayName("an unknown key lists the keys offered and asks again")
+    void unknownKeyListsOfferedKeys() throws Exception {
         var blocked = new StateDialogue.Frame("harness.blocked", "operator_wait", 2, 7, null, Map.of(),
                             List.of(new StateDialogue.Link("again", "recheck", false),
                                                 new StateDialogue.Link("leave", "back", false)));

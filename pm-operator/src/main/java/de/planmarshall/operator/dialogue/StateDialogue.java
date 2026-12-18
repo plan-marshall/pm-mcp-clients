@@ -61,7 +61,6 @@ public final class StateDialogue {
      */
     static final Map<String, String> PROJECT_STEP_BY_STATE = projectSteps();
 
-    private static final long POLL_PAUSE_NANOS = 100_000_000L;
     private static final long INITIAL_POLL_NANOS = 10_000_000L;
     private static final long MAX_POLL_NANOS = 500_000_000L;
 
@@ -72,22 +71,12 @@ public final class StateDialogue {
     public interface Pacer {
 
         /**
-         * @return the monotonic time in nanoseconds
-         */
-        long nanoTime();
-
-        /**
          * @param nanos the time to pause
          */
         void pauseNanos(long nanos);
     }
 
     private static final Pacer DEFAULT_PACER = new Pacer() {
-        @Override
-        public long nanoTime() {
-            return System.nanoTime();
-        }
-
         @Override
         public void pauseNanos(long nanos) {
             LockSupport.parkNanos(nanos);
@@ -546,7 +535,7 @@ public final class StateDialogue {
         var task = new FutureTask<Frame>(source::fetch);
         Thread.ofVirtual().name("state-dialogue-fetch").start(task);
         while (true) {
-            if (prompt.cancelRequested()) {
+            if (prompt.cancelState() != ChoicePrompt.CancelState.NONE) {
                 task.cancel(true);
                 return null;
             }
@@ -826,7 +815,7 @@ public final class StateDialogue {
      *         {@code null} when the state names none
      */
     private static @Nullable String defaultOption(Frame frame, String name, List<String> options) {
-        for (var key : List.of(name, "recommendation", "current")) {
+        for (var key : defaultFactKeys(name)) {
             var raw = frame.facts().get(key);
             if (raw instanceof String value) {
                 for (var option : options) {
@@ -837,6 +826,23 @@ public final class StateDialogue {
             }
         }
         return null;
+    }
+
+    /**
+     * @param name the parameter's name
+     * @return the facts keys that can carry its current value or recommendation
+     */
+    private static List<String> defaultFactKeys(String name) {
+        var keys = new ArrayList<String>();
+        keys.add(name);
+        if ("language_interface".equals(name)) {
+            keys.add("interface");
+        } else if ("language_model".equals(name)) {
+            keys.add("model");
+        }
+        keys.add("recommendation");
+        keys.add("current");
+        return keys;
     }
 
     private Object askToggle(ChoicePrompt prompt, Frame frame, String name, String label, ParamType type) {
@@ -879,12 +885,12 @@ public final class StateDialogue {
      */
     private static List<String> defaultSelection(Frame frame, String name, List<String> options) {
         var candidates = new ArrayList<String>();
-        for (var key : List.of(name, "recommendation", "current")) {
+        for (var key : defaultFactKeys(name)) {
             var raw = frame.facts().get(key);
             if (raw instanceof List<?> items) {
                 for (var item : items) {
                     if (item instanceof Map<?, ?> map) {
-                        for (var field : List.of("id", NAME, VALUE, MODEL_ID, ROLE, HARNESS_ID)) {
+                        for (var field : factKeys(name)) {
                             if (map.get(field) instanceof String text) {
                                 candidates.add(text);
                                 break;

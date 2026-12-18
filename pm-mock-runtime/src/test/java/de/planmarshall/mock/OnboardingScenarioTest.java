@@ -976,7 +976,23 @@ class OnboardingScenarioTest {
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
                             linkIds(scenario, "roles.consent")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
-                            linkIds(scenario, "roles.speech-consent")));
+                            linkIds(scenario, "roles.speech-consent")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "harness.consent")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "harness.probe-consent")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "store.consent")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "providers.consent")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "github.consent")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "sonar.consent")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "harness.reconfigure-consent")),
+                    () -> assertEquals(List.of("yes", "no"), linkIds(scenario, "auto.consent")),
+                    () -> assertEquals(List.of("yes", "no"), linkIds(scenario, "harness.add-consent")));
         }
 
         @Test

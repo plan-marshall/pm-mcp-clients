@@ -218,7 +218,35 @@ class CredentialsVerbsTest {
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text + err),
-                            () -> assertTrue(text.contains("github verified"), text));
+                            () -> assertTrue(text.contains("github verified"), text),
+                            () -> assertTrue(steps.stream().anyMatch(step -> step.contains("\"current\":\"os\"")),
+                                                steps.toString()));
+    }
+
+    @Test
+    @DisplayName("credentials rotate sends the named project scope")
+    void rotateSendsTheProjectScope() throws Exception {
+        present();
+
+        int code = run("s3cret\ny\n", "credentials", "rotate", "github", "--project", "fix-relay");
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err),
+                            () -> assertTrue(requests.stream().anyMatch(request -> request.startsWith("BODY ")
+                                                && request.contains("\"project\":\"fix-relay\"")), requests.toString()));
+    }
+
+    @Test
+    @DisplayName("credentials verify runs in the named project scope")
+    void verifyUsesTheProjectScope() throws Exception {
+        verificationFixture();
+
+        int code = run("", "credentials", "verify", "github", "--project", "fix-relay");
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err),
+                            () -> assertTrue(requests.stream().anyMatch(request -> request.contains("project=fix-relay")),
+                                                requests.toString()));
     }
 
     @Test
@@ -259,9 +287,9 @@ class CredentialsVerbsTest {
             } else if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, "{\"revision\":1,\"consents\":[{\"kind\":\"verify_providers\","
                                     + "\"status\":\"remembered\",\"remember\":true}]}");
-            } else if ("/api/v1/onboarding/state".equals(request.target())) {
+            } else if (request.target().startsWith("/api/v1/onboarding/state")) {
                 response.json(200, state(current.get()));
-            } else if ("/api/v1/onboarding/step".equals(request.target())) {
+            } else if (request.target().startsWith("/api/v1/onboarding/step")) {
                 steps.add(request.bodyText());
                 current.set(nextOf(current.get()));
                 response.json(200, state(current.get()));

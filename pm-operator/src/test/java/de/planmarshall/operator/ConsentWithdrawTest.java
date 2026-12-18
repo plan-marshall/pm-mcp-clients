@@ -126,13 +126,15 @@ class ConsentWithdrawTest {
     void consentsListReAsksAndReturns() throws Exception {
         fixture(200, "{\"applied\":true,\"conflict\":false,\"revision\":2}");
 
-        int code = run("?\n99\n1\nk\nq\n", "config", "consents");
+        int code = run("?\n99\n1\n?\nzz\nk\nq\n", "config", "consents");
 
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text + err),
                             () -> assertTrue(text.contains("Nothing more is explained here"), text),
                             () -> assertTrue(text.contains("is not offered here"), text),
+                            () -> assertTrue(text.contains("Enter withdraws the consent"), text),
+                            () -> assertTrue(text.contains("Enter, k"), text),
                             () -> assertTrue(text.split("The consents you said not to ask again", -1).length >= 3, text),
                             () -> assertTrue(text.contains("Withdraw \"look for harnesses\"?"), text),
                             () -> assertTrue(bodies.isEmpty(), bodies.toString()));

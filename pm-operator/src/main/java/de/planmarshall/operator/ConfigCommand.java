@@ -216,7 +216,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 }
                 out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered", Map.of(
                                     "input", OutputSafety.stripControlSequences(trimmed),
-                                    "offered", "1-" + items.size() + ", q")));
+                                    "offered", "1-" + items.size() + ", " + ChoicePrompt.leaveKey(locale))));
                 out.flush();
             }
         }
@@ -1576,23 +1576,38 @@ public final class ConfigCommand implements Callable<Integer> {
             var keep = MessageCatalogue.format(locale, "operator.consents.keep_prompt", Map.of());
             try (var lease = context.openTerminal()) {
                 var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
-                String line;
-                try {
-                    line = reader.readLine(AsciiOutput.text(context,
-                                        MessageCatalogue.format(locale, "operator.consents.withdraw_confirm_prompt",
-                                                            Map.of())));
-                } catch (EndOfFileException _) {
-                    line = null;
+                while (true) {
+                    String line;
+                    try {
+                        line = reader.readLine(AsciiOutput.text(context,
+                                            MessageCatalogue.format(locale,
+                                                                "operator.consents.withdraw_confirm_prompt", Map.of())));
+                    } catch (EndOfFileException _) {
+                        line = null;
+                    }
+                    if (line == null) {
+                        return false;
+                    }
+                    var answer = line.trim();
+                    if (answer.isEmpty()) {
+                        return true;
+                    }
+                    if (keep.equalsIgnoreCase(answer) || "k".equalsIgnoreCase(answer)
+                                        || "b".equalsIgnoreCase(answer) || ChoicePrompt.isLeave(locale, answer)) {
+                        return false;
+                    }
+                    if ("?".equals(answer)) {
+                        out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_confirm_help",
+                                            Map.of()));
+                        out.flush();
+                        continue;
+                    }
+                    out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered", Map.of(
+                                        "input", OutputSafety.stripControlSequences(answer),
+                                        "offered", MessageCatalogue.format(locale,
+                                                            "operator.consents.withdraw_confirm_offered", Map.of()))));
+                    out.flush();
                 }
-                if (line == null) {
-                    return false;
-                }
-                var answer = line.trim();
-                if (answer.isEmpty()) {
-                    return true;
-                }
-                return !(keep.equalsIgnoreCase(answer) || "k".equalsIgnoreCase(answer)
-                                    || "b".equalsIgnoreCase(answer) || ChoicePrompt.isLeave(locale, answer));
             }
         }
 
@@ -1646,7 +1661,8 @@ public final class ConfigCommand implements Callable<Integer> {
                     if (choice < 1 || choice > current.consents().size()) {
                         out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered", Map.of(
                                             "input", OutputSafety.stripControlSequences(trimmed),
-                                            "offered", "1-" + current.consents().size() + ", q")));
+                                            "offered", "1-" + current.consents().size() + ", "
+                                                                + ChoicePrompt.leaveKey(locale))));
                         out.flush();
                         continue;
                     }
