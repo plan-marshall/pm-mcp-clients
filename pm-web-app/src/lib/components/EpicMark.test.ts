@@ -131,8 +131,10 @@ describe('EpicMark', () => {
       expect(block).toContain('outline:');
       expect(block).toContain('background-color: transparent');
     }
+    expect(forced).toContain('color: CanvasText');
     expect(print).toContain('outline: 1px solid var(--color-mascot-outline)');
     expect(ruleOf(print, '.epic-mark__front')).toContain('color: var(--color-mascot-outline)');
+    expect(print).toContain('print-color-adjust: exact');
     expect(style).toContain('background-color: var(--identity-back-fill)');
     expect(style).toContain('background-color: var(--identity-fill)');
     expect(style).toContain('color: var(--identity-ink)');

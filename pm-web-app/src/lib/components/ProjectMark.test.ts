@@ -103,8 +103,10 @@ describe('ProjectMark', () => {
     expect(style).toContain('color: var(--identity-ink)');
     expect(forced).toContain('outline:');
     expect(forced).toContain('background-color: transparent');
+    expect(forced).toContain('color: CanvasText');
     expect(print).toContain('background-color: transparent');
     expect(print).toContain('color: var(--color-mascot-outline)');
     expect(print).toContain('outline: 1px solid var(--color-mascot-outline)');
+    expect(print).toContain('print-color-adjust: exact');
   });
 });

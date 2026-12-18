@@ -147,6 +147,7 @@
     }
 
     .epic-mark__glyph {
+      color: CanvasText;
       forced-color-adjust: none;
     }
   }
@@ -164,6 +165,8 @@
     }
 
     .epic-mark__glyph {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
       forced-color-adjust: none;
     }
   }
