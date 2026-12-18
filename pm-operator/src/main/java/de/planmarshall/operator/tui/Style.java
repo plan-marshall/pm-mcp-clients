@@ -71,9 +71,8 @@ public record Style(boolean colourEnabled, boolean attributesEnabled) {
     public static Style forEnvironment(boolean tty, Map<String, String> environment,
                         @Nullable String terminalType) {
         Objects.requireNonNull(environment, "environment");
-        var dumb = "dumb".equals(terminalType);
-        var noColor = environment.containsKey("NO_COLOR") && !environment.get("NO_COLOR").isEmpty();
-        return new Style(tty && !noColor && !dumb, !dumb);
+        var capability = TerminalCapability.forEnvironment(tty, environment, terminalType);
+        return new Style(capability.colourEnabled(), capability.attributesEnabled());
     }
 
     /**
@@ -101,8 +100,8 @@ public record Style(boolean colourEnabled, boolean attributesEnabled) {
      * @return the style the process's terminal allows
      */
     public static Style forProcess() {
-        var console = System.console();
-        return forEnvironment(console != null && console.isTerminal(), System.getenv());
+        var capability = TerminalCapability.forProcess();
+        return new Style(capability.colourEnabled(), capability.attributesEnabled());
     }
 
     /**

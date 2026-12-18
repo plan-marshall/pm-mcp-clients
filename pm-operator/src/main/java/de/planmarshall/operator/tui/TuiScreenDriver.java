@@ -186,7 +186,9 @@ public final class TuiScreenDriver {
             return FullScreenAvailability.refused(FullScreenAvailability.Reason.NON_INTERACTIVE);
         }
         var type = terminal.getType();
-        if (type == null || Terminal.TYPE_DUMB.equals(type) || "dumb-color".equals(type)) {
+        var capability = TerminalCapability.forEnvironment(context.isInteractiveTerminal(),
+                            context.environment(), type);
+        if (type == null || !capability.attributesEnabled()) {
             return FullScreenAvailability.refused(FullScreenAvailability.Reason.DUMB_TERMINAL);
         }
         if (!fullScreenConfigured(context)) {
