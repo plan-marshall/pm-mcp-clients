@@ -2075,7 +2075,9 @@
                         </span>
                         <RowMenu
                           items={unitMenuItems(unit)}
-                          label={$t('designer.units.actions', { unit: unit.name })}
+                          label={$t('designer.units.actions', {
+                            unit: displayUnit(unit.name, $t),
+                          })}
                           confirmDestructive={false}
                           tabindex={activeUnitTab === unit.name ? 0 : -1}
                           data-unit-menu={unit.name}
@@ -2216,12 +2218,12 @@
                     class="frontmatter__interface-row"
                     data-testid={`frontmatter-entry-${entry.id}`}
                   >
-                    <code>{entry.id}</code>
+                    <code id={`frontmatter-entry-id-${entry.id}`}>{entry.id}</code>
                     <TextField
                       inline
                       look="bare"
                       class="frontmatter__description"
-                      label={entry.id}
+                      aria-labelledby={`frontmatter-entry-id-${entry.id}`}
                       value={entry.description ?? ''}
                       readonly={isReadOnly || isReplacing}
                       oninput={(event) =>
@@ -2250,12 +2252,12 @@
                     class="frontmatter__interface-row"
                     data-testid={`frontmatter-exit-${entry.id}`}
                   >
-                    <code>{entry.id}</code>
+                    <code id={`frontmatter-exit-id-${entry.id}`}>{entry.id}</code>
                     <TextField
                       inline
                       look="bare"
                       class="frontmatter__description"
-                      label={entry.id}
+                      aria-labelledby={`frontmatter-exit-id-${entry.id}`}
                       value={entry.description ?? ''}
                       readonly={isReadOnly || isReplacing}
                       oninput={(event) =>

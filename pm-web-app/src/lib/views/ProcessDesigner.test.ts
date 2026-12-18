@@ -1605,10 +1605,10 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
 
     expect(screen.getByTestId('unit-menu-phase-6-finalize')).toHaveAccessibleName(
-      'Actions for phase-6-finalize',
+      'Actions for Finalize',
     );
     expect(screen.getByTestId('unit-menu-landing.pull-request')).toHaveAccessibleName(
-      'Actions for landing.pull-request',
+      'Actions for Pull request',
     );
 
     expect(screen.getByTestId('unit-row-phase-6-finalize')).toHaveAttribute(
@@ -2870,11 +2870,17 @@ describe('ProcessDesigner: the about tab (PLAN-14 D5)', () => {
     expect(
       (within(entry).getByTestId('frontmatter-entry-description-start') as HTMLInputElement).value,
     ).toBe('The plan starts.');
+    expect(within(entry).getByTestId('frontmatter-entry-description-start')).toHaveAccessibleName(
+      'start',
+    );
     const exit = screen.getByTestId('frontmatter-exit-merged');
     expect(exit).toHaveTextContent('merged');
     expect(
       (within(exit).getByTestId('frontmatter-exit-description-merged') as HTMLInputElement).value,
     ).toBe('The change merged.');
+    expect(within(exit).getByTestId('frontmatter-exit-description-merged')).toHaveAccessibleName(
+      'merged',
+    );
     expect(screen.getByTestId('frontmatter-written-at')).toHaveTextContent(
       'Changed in the text, lines 2–13.',
     );
