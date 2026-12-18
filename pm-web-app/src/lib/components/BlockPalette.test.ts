@@ -162,6 +162,11 @@ describe('BlockPalette component', () => {
     expect(screen.getByTestId('block-select-git.commit_and_push')).toBeInTheDocument();
     expect(screen.queryByTestId('block-select-state')).not.toBeInTheDocument();
 
+    await fireEvent.input(screen.getByTestId('blocks-search'), { target: { value: '' } });
+    const toggle = screen.getByTestId('block-group-toggle-keyword');
+    expect(toggle).toHaveAttribute('tabindex', '-1');
+    await fireEvent.click(toggle);
+    expect(screen.getByTestId('block-group-keyword')).toHaveAttribute('data-expanded', 'false');
     const closedToggle = screen.getByTestId('block-group-toggle-keyword');
     expect(closedToggle).toHaveAttribute('tabindex', '0');
     await fireEvent.keyDown(closedToggle, { key: 'ArrowRight' });
