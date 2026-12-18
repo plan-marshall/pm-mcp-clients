@@ -1104,6 +1104,7 @@
     }
     if (plan !== null && selectedNodeId === null) {
       fallbackNodeId = defaultNodeSelection(plan.nodes);
+      revealNestedFallback(plan.nodes, fallbackNodeId);
     }
   });
 
@@ -1192,6 +1193,7 @@
         // part this refresh held only in the view (`plan-view-interaction.adoc#defaults`).
         const next = defaultNodeSelection(res.nodes);
         fallbackNodeId = next;
+        revealNestedFallback(res.nodes, next);
         syncStaleNode(res.nodes, next);
       }
     } catch (err: unknown) {
@@ -1796,6 +1798,24 @@
     if (row.id.startsWith('node:')) {
       selectNode(row.id.slice('node:'.length));
     }
+  }
+
+  /**
+   * Opens the rail's level to a nested fallback node, so the node the fallback chose is drawn and
+   * can carry `aria-current`.
+   *
+   * A top-level node needs no drill step and leaves the current path alone, so a refresh keeps the
+   * operator's own drill path.
+   *
+   * @param nodes the process tree
+   * @param nodeId the node the fallback chose, or `null`
+   */
+  function revealNestedFallback(nodes: ProcessNode[], nodeId: string | null): void {
+    if (!nodeId) return;
+    const ancestors = ancestorIdsOf(nodes, nodeId) ?? [];
+    if (ancestors.length === 0) return;
+    drillIds = ancestors;
+    drillOpenerId = null;
   }
 
   /**
