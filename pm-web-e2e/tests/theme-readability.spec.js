@@ -1006,6 +1006,122 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
     }
   }
 
+  test.describe('Identity marks on the components page', () => {
+    /** The ten identity hues of components-identity.adoc, The Agreed Scheme. */
+    const IDENTITY_HUES = [
+      'indigo',
+      'ocean',
+      'lagoon',
+      'pine',
+      'moss',
+      'ochre',
+      'rust',
+      'brick',
+      'plum',
+      'slate',
+    ];
+
+    /**
+     * Measures the letter contrast of every identity mark and epic tone in one theme's fixture.
+     *
+     * @param {import('@playwright/test').Page} page the page of the running app
+     * @param {'light' | 'dark'} theme the theme section to read
+     * @returns {Promise<Array<{ hue: string, tone: string | null, ratio: number }>>} one row per mark
+     */
+    async function measureIdentityMarks(page, theme) {
+      return page.evaluate((activeTheme) => {
+        const section = document.querySelector(
+          `section[data-theme="${activeTheme}"] [data-testid="identity-marks"]`,
+        );
+        if (!section) return [];
+
+        /**
+         * @param {string} colour a computed rgb() or rgba() background or text colour
+         * @returns {[number, number, number] | null} the three 0..255 channels
+         */
+        function channels(colour) {
+          const match = colour.match(/rgba?\(([^)]+)\)/);
+          if (!match) return null;
+          const [r, g, b] = match[1].split(/[,\s/]+/).map(Number);
+          return [r, g, b];
+        }
+
+        /** @param {number} channel a 0..255 sRGB channel @returns the linear-light channel */
+        function linear(channel) {
+          const value = channel / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        }
+
+        /** @param {[number, number, number]} rgb @returns the WCAG relative luminance */
+        function luminance([r, g, b]) {
+          return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+        }
+
+        /** @param {[number, number, number]} first @param {[number, number, number]} second @returns the contrast ratio */
+        function ratio(first, second) {
+          const a = luminance(first);
+          const b = luminance(second);
+          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        }
+
+        const rows = [];
+        for (const mark of section.querySelectorAll(
+          '.identity-mark:not(.identity-mark--refused), .epic-mark:not(.epic-mark--refused)',
+        )) {
+          const epic = mark.classList.contains('epic-mark');
+          const tile = epic ? mark.querySelector('.epic-mark__front') : mark;
+          const letters = mark.querySelector('.identity-mark__letters, .epic-mark__letters');
+          if (!tile || !letters) continue;
+          const foreground = channels(window.getComputedStyle(letters).color);
+          const background = channels(window.getComputedStyle(tile).backgroundColor);
+          if (!foreground || !background) continue;
+          rows.push({
+            hue: mark.getAttribute('data-hue'),
+            tone: epic ? mark.getAttribute('data-tone') : null,
+            ratio: ratio(foreground, background),
+          });
+        }
+        return rows;
+      }, theme);
+    }
+
+    for (const theme of ['light', 'dark']) {
+      test(`covers every identity fill and every epic tone in the ${theme} section`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto('/dev/components');
+        await setTheme(page, theme);
+        const fixture = page.locator(
+          `section[data-theme="${theme}"] [data-testid="identity-marks"]`,
+        );
+        await expect(fixture).toBeVisible();
+        await expect(
+          fixture.locator('.identity-mark__letters, .epic-mark__letters').first(),
+        ).toBeVisible();
+
+        const rows = await measureIdentityMarks(page, theme);
+        const fills = new Set(rows.filter((row) => row.tone === null).map((row) => row.hue));
+        const tones = new Set(
+          rows.filter((row) => row.tone !== null).map((row) => `${row.hue}:${row.tone}`),
+        );
+        expect([...fills].sort()).toEqual([...IDENTITY_HUES].sort());
+        expect([...tones].sort()).toEqual(
+          IDENTITY_HUES.flatMap((hue) => [1, 2, 3, 4, 5, 6].map((tone) => `${hue}:${tone}`)).sort(),
+        );
+
+        const fillFailures = rows.filter((row) => row.tone === null && row.ratio < 4.71);
+        const toneFailures = rows.filter((row) => row.tone !== null && row.ratio < 5.66);
+        expect(fillFailures, `identity fill contrast below 4.71:1 in ${theme}`).toEqual([]);
+        expect(toneFailures, `epic tone contrast below 5.66:1 in ${theme}`).toEqual([]);
+
+        const favicon = fixture.getByTestId('identity-favicon');
+        await expect(favicon).toBeVisible();
+        await expect(favicon.locator('img')).toHaveAttribute('width', '16');
+      });
+    }
+  });
+
   test.describe('Text Guard', () => {
     test('every declared view is reached by exactly one journey', () => {
       const reached = GUARD_JOURNEYS.flatMap((journey) => journey.views);

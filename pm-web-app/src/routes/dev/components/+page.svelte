@@ -29,6 +29,12 @@
   import Skeleton from '../../../lib/components/Skeleton.svelte';
   import WaitingMark from '../../../lib/components/WaitingMark.svelte';
   import KindMark, { KIND_ICONS, type Kind } from '../../../lib/components/KindMark.svelte';
+  import ProjectMark, {
+    type IdentityHue,
+    type Mark,
+    type MarkSize,
+  } from '../../../lib/components/ProjectMark.svelte';
+  import EpicMark from '../../../lib/components/EpicMark.svelte';
   import Link from '../../../lib/components/Link.svelte';
   import ExternalLink from '../../../lib/components/ExternalLink.svelte';
   import PrChip from '../../../lib/components/PrChip.svelte';
@@ -277,6 +283,38 @@
 
   /** The kinds of the closed set, in the order `KindMark` declares them. */
   const KINDS = Object.keys(KIND_ICONS) as Kind[];
+
+  /** The ten identity hues of components-identity.adoc, in the spec's order. */
+  const IDENTITY_HUES: readonly IdentityHue[] = [
+    'indigo',
+    'ocean',
+    'lagoon',
+    'pine',
+    'moss',
+    'ochre',
+    'rust',
+    'brick',
+    'plum',
+    'slate',
+  ];
+
+  /** The six epic tones of every hue. */
+  const IDENTITY_TONES = [1, 2, 3, 4, 5, 6] as const;
+
+  /** The four delivered mark sizes. */
+  const MARK_SIZES: readonly MarkSize[] = [20, 24, 32, 48];
+
+  /** The project mark fixture: the first edge of the scheme, letters only. */
+  const PROJECT_MARK: Mark = { hue: 'indigo', letters: 'CL' };
+
+  /** The epic mark fixture: the stacked tile with the first tone of the project's hue. */
+  const EPIC_MARK: Mark = { hue: 'indigo', letters: 'RH', tone: 1 };
+
+  /** A letters mark of another hue, to read the contrast beside a glyph mark. */
+  const LETTER_MARK: Mark = { hue: 'brick', letters: 'BH' };
+
+  /** A glyph mark: the chosen glyph replaces the letters, the letters stay the name. */
+  const GLYPH_MARK: Mark = { hue: 'moss', letters: 'MC', glyph: 'feather' };
 
   /**
    * The six grounds a kind icon stands on (components-tags.adoc, The Three Kind Tints), each with
@@ -684,6 +722,34 @@
                 <KindMark {kind} wordHidden />
               {/each}
             </div>
+          </div>
+        {/each}
+      </div>
+      <div class="dev__identity" data-testid="identity-marks">
+        <div class="dev__row" data-testid="identity-mark-sizes">
+          {#each MARK_SIZES as size (size)}
+            <ProjectMark mark={PROJECT_MARK} {size} />
+            <EpicMark mark={EPIC_MARK} project={PROJECT_MARK} {size} />
+          {/each}
+        </div>
+        <div class="dev__row" data-testid="identity-mark-choices">
+          <ProjectMark mark={LETTER_MARK} size={32} />
+          <ProjectMark mark={GLYPH_MARK} size={32} />
+          <span class="dev__identity-favicon" data-testid="identity-favicon">
+            <img src="/identity-mark-favicon.svg" alt="" width="16" height="16" />
+            <span>[CL]</span>
+          </span>
+        </div>
+        {#each IDENTITY_HUES as hue (hue)}
+          <div class="dev__row dev__identity-hue" data-hue={hue}>
+            <ProjectMark mark={{ hue, letters: 'ID' }} size={20} />
+            {#each IDENTITY_TONES as tone (tone)}
+              <EpicMark
+                mark={{ hue, letters: 'ID', tone }}
+                project={{ hue, letters: 'ID' }}
+                size={20}
+              />
+            {/each}
           </div>
         {/each}
       </div>
@@ -1192,6 +1258,20 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
     gap: var(--space-3);
+  }
+
+  .dev__identity {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .dev__identity-favicon {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
   }
 
   .dev__ground {

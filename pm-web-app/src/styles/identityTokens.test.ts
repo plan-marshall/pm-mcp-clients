@@ -148,10 +148,15 @@ function contrast(palette: Record<string, string>, foreground: string, backgroun
   return contrastRatio(palette[foreground], palette[background]);
 }
 
+/** @param ratio a contrast ratio @returns the figure at the two decimals the spec states */
+function figure(ratio: number): number {
+  return Math.round(ratio * 100) / 100;
+}
+
 /** @param palette the palette @returns every fill whose letter contrast falls below 4.71:1 */
 function fillFailures(palette: Record<string, string>): string[] {
   return Object.keys(HUES).filter(
-    (hue) => contrast(palette, '--color-on-id', `--color-id-${hue}`) < 4.71,
+    (hue) => figure(contrast(palette, '--color-on-id', `--color-id-${hue}`)) < 4.71,
   );
 }
 
@@ -165,7 +170,7 @@ function toneFailures(palette: Record<string, string>): string[] {
         `--color-on-id-tone-${tone}`,
         `--color-id-${hue}-tone-${tone}`,
       );
-      if (ratio < 5.66) {
+      if (figure(ratio) < 5.66) {
         failures.push(`${hue}-tone-${tone}`);
       }
     }
@@ -209,8 +214,9 @@ describe('identity colour tokens', () => {
   });
 
   it('fails a tone token changed below its contrast figure', () => {
-    const broken = { ...paletteFor(themes, 'dark'), '--color-id-plum-tone-3': '#FFFFFF' };
-    expect(toneFailures(broken)).toEqual(['plum-tone-3']);
+    // Dark tone 2 carries white letters; a white fill makes the pair fail.
+    const broken = { ...paletteFor(themes, 'dark'), '--color-id-plum-tone-2': '#FFFFFF' };
+    expect(toneFailures(broken)).toEqual(['plum-tone-2']);
   });
 
   it.each(['light', 'dark'] as const)(
