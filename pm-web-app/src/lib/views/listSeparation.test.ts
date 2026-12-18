@@ -104,6 +104,31 @@ describe('list separation on the views', () => {
     expect(css).not.toContain('border-bottom: none');
   });
 
+  it.each([
+    ['ReportsView.svelte', VIEWS, '.project-header'],
+    ['ReportsView.svelte', VIEWS, '.epic-header'],
+    ['EpicView.svelte', VIEWS, '.workstream__title'],
+    ['EpicView.svelte', VIEWS, '.section-title'],
+  ])('the group head %s :: %s draws a closing rule', (file, dir, selector) => {
+    expect(bodyOf(dir, file, selector)).toContain(RULE);
+  });
+
+  it.each([
+    ['PlanView.svelte', VIEWS, '.task-row'],
+    ['NodeNarrative.svelte', COMPONENTS, '.child-task'],
+    ['ProjectExplorerView.svelte', VIEWS, '.ended-row'],
+  ])('the tinted row %s :: %s keeps inline padding beside the tint', (file, dir, selector) => {
+    expect(bodyOf(dir, file, selector)).toContain('padding-inline: var(--space-2)');
+  });
+
+  it('resolves the result-list and list-rows tie by element specificity, not by order', () => {
+    const screens = fs.readFileSync(path.resolve(VIEWS, 'onboarding/screens.css'), 'utf-8');
+    const rules = styleRulesOf(withoutComments(screens));
+    const hidden = rules.filter((rule) => rule.selector === 'ul.result-list').map((rule) => rule.body);
+    expect(hidden.join('\n')).toContain('display: none');
+    expect(rules.filter((rule) => rule.selector === '.result-list')).toHaveLength(0);
+  });
+
   it('applies the shared list-row style in the plain-list views and onboarding screens', () => {
     for (const file of [
       'ReportsView.svelte',

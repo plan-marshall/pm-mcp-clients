@@ -635,58 +635,66 @@
 </script>
 
 <div class="project-onboarding" data-testid="project-onboarding-view">
-  <header class="project-onboarding__header">
-    <div>
-      <h1 class="project-onboarding__title">
-        {#if run?.checkout_path}
-          {$t('project.onboarding.title', { project: run.checkout_path })}
-        {:else}
-          {$t('project.onboarding.title_new')}
+  <div class="project-onboarding__frame">
+    <header class="project-onboarding__header">
+      <div>
+        <h1 class="project-onboarding__title">
+          {#if run?.checkout_path}
+            {$t('project.onboarding.title', { project: run.checkout_path })}
+          {:else}
+            {$t('project.onboarding.title_new')}
+          {/if}
+        </h1>
+        {#if run}
+          <p class="project-onboarding__progress">
+            {$t('project.adding.step', {
+              step: currentStep,
+              total: run.total_steps ?? STEPS.length,
+              name: $t(stepKey(currentStep)),
+            })}
+          </p>
         {/if}
-      </h1>
-      {#if run}
-        <p class="project-onboarding__progress">
-          {$t('project.adding.step', {
-            step: currentStep,
-            total: run.total_steps ?? STEPS.length,
-            name: $t(stepKey(currentStep)),
-          })}
-        </p>
-      {/if}
+      </div>
+    </header>
+
+    <!-- The step line wraps from tablet width up; only a phone scrolls it sideways, with a fade at
+         the right edge as the visible scroll cue. While it is wider than its box it takes the Tab
+         stop so the keyboard can scroll it (accessibility audit: scrollable-region-focusable).
+         `nav` is not an interactive element, which is what the compiler's rule below objects to. -->
+    <div class="step-line-wrap">
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <nav
+        class="step-line"
+        tabindex={stepLineOverflows ? 0 : -1}
+        bind:this={stepLine}
+        aria-label={$t('project.onboarding.steps')}
+      >
+        <ol class="step-line__list">
+          {#each stepRows as step}
+            <li
+              class="step-line__item"
+              class:step-line__item--current={step.status === 'current'}
+              class:step-line__item--done={step.status === 'done'}
+              class:step-line__item--skipped={step.status === 'skipped'}
+              data-testid="project-step-{step.step}"
+              aria-current={step.status === 'current' ? 'step' : undefined}
+            >
+              <span class="step-line__indicator" aria-hidden="true">
+                {#if step.status === 'done'}<Icon
+                    name="state.check"
+                    size={16}
+                  />{:else}{step.step}{/if}
+              </span>
+              <span class="step-line__label">{$t(stepKey(step.step))}</span>
+              <span class="step-line__status sr-only">{$t(statusKey(step.status))}</span>
+            </li>
+          {/each}
+        </ol>
+      </nav>
+      <span class="step-line__cue" aria-hidden="true"></span>
     </div>
-  </header>
 
-  <!-- The step line scrolls sideways only while it is wider than its box; while it is, it takes
-       the Tab stop so the keyboard can scroll it (accessibility audit: scrollable-region-focusable).
-       `nav` is not an interactive element, which is what the compiler's rule below objects to. -->
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <nav
-    class="step-line"
-    tabindex={stepLineOverflows ? 0 : -1}
-    bind:this={stepLine}
-    aria-label={$t('project.onboarding.steps')}
-  >
-    <ol class="step-line__list">
-      {#each stepRows as step}
-        <li
-          class="step-line__item"
-          class:step-line__item--current={step.status === 'current'}
-          class:step-line__item--done={step.status === 'done'}
-          class:step-line__item--skipped={step.status === 'skipped'}
-          data-testid="project-step-{step.step}"
-          aria-current={step.status === 'current' ? 'step' : undefined}
-        >
-          <span class="step-line__indicator" aria-hidden="true">
-            {#if step.status === 'done'}<Icon name="state.check" size={16} />{:else}{step.step}{/if}
-          </span>
-          <span class="step-line__label">{$t(stepKey(step.step))}</span>
-          <span class="step-line__status">{$t(statusKey(step.status))}</span>
-        </li>
-      {/each}
-    </ol>
-  </nav>
-
-  <main class="project-onboarding__main">
+    <main class="project-onboarding__main">
     {#if isLoading}
       <div class="state-card" role="status">
         <Skeleton shape="card" rows={3} label={$t('project.onboarding.loading')} />
@@ -790,18 +798,6 @@
                 onchange={(checked) => setIdentityField('pilot', checked)}
               />
             {/if}
-            <div class="identity__actions">
-              <Button
-                variant="primary"
-                loading={isSubmitting}
-                disabled={!identity.id.trim() || !identity.name.trim() || !canSave}
-                disabledReason={!canSave ? $t('project.identity.enrol_in_terminal') : undefined}
-                on:click={saveIdentity}
-                data-testid="project-identity-save"
-              >
-                {$t('project.identity.save')}
-              </Button>
-            </div>
           </section>
         {/if}
 
@@ -824,14 +820,6 @@
               >{run.build_environment?.command ?? 'pm-operator project add'}</code
             >
             <p class="needs-terminal__line">{$t('project.needs_terminal.after')}</p>
-            <Button
-              variant="secondary"
-              loading={isRefreshing}
-              on:click={checkAgain}
-              data-testid="project-needs-terminal-check"
-            >
-              {$t('project.needs_terminal.check_again')}
-            </Button>
           </section>
         {:else if currentStep <= 3}
           <section class="build-env" data-testid="project-build-environment">
@@ -909,55 +897,79 @@
           <p class="error-text" role="alert">{error}</p>
         {/if}
 
-        <div class="step-chat">
-          <Button
-            variant="ghost"
-            disabled={!chatOffered}
-            on:click={openChat}
-            data-testid="project-chat-open"
-          >
-            {$t('project.onboarding.open_chat')}
-          </Button>
-          {#if !chatOffered}
-            <span class="step-chat__reason" data-testid="project-chat-disabled">{chatReason}</span>
-          {/if}
-        </div>
-
         <div class="state-card__actions">
-          {#if activeProjectId}
-            {#each linkIds() as id}
+          <div class="state-card__chat">
+            <Button
+              variant="ghost"
+              disabled={!chatOffered}
+              on:click={openChat}
+              data-testid="project-chat-open"
+            >
+              {$t('project.onboarding.open_chat')}
+            </Button>
+            {#if !chatOffered}
+              <span class="step-chat__reason" data-testid="project-chat-disabled">{chatReason}</span>
+            {/if}
+          </div>
+          <div class="state-card__acts">
+            {#if needsTerminal}
+              <Button
+                variant="secondary"
+                loading={isRefreshing}
+                on:click={checkAgain}
+                data-testid="project-needs-terminal-check"
+              >
+                {$t('project.needs_terminal.check_again')}
+              </Button>
+            {/if}
+            {#if currentStep === 2}
+              <Button
+                variant="primary"
+                loading={isSubmitting}
+                disabled={!identity.id.trim() || !identity.name.trim() || !canSave}
+                disabledReason={!canSave ? $t('project.identity.enrol_in_terminal') : undefined}
+                on:click={saveIdentity}
+                data-testid="project-identity-save"
+              >
+                {$t('project.identity.save')}
+              </Button>
+            {/if}
+            {#if activeProjectId}
+              {#each linkIds() as id}
+                <Button
+                  variant="secondary"
+                  loading={isSubmitting}
+                  on:click={() => applyStep(id)}
+                  data-testid="project-step-link-{id}"
+                >
+                  {linkLabel(id)}
+                </Button>
+              {/each}
+            {:else}
               <Button
                 variant="secondary"
                 loading={isSubmitting}
-                on:click={() => applyStep(id)}
-                data-testid="project-step-link-{id}"
+                on:click={continueRun}
+                data-testid="project-continue"
               >
-                {linkLabel(id)}
+                {$t('project.adding.continue')}
               </Button>
-            {/each}
-          {:else}
-            <Button
-              variant="secondary"
-              loading={isSubmitting}
-              on:click={continueRun}
-              data-testid="project-continue"
-            >
-              {$t('project.adding.continue')}
-            </Button>
-            {#if beingAdded}
-              <Button
-                variant="secondary"
-                on:click={() => (confirmAbandon = true)}
-                data-testid="project-abandon"
-              >
-                {$t('project.adding.abandon')}
-              </Button>
+              {#if beingAdded}
+                <Button
+                  variant="secondary"
+                  on:click={() => (confirmAbandon = true)}
+                  data-testid="project-abandon"
+                >
+                  {$t('project.adding.abandon')}
+                </Button>
+              {/if}
             {/if}
-          {/if}
+          </div>
         </div>
       </div>
     {/if}
   </main>
+  </div>
 </div>
 
 {#if chatOpen}
@@ -1030,10 +1042,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding: var(--space-3);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background-color: var(--color-bg-subtle);
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
   }
 
   .identity__title {
@@ -1041,11 +1051,6 @@
     font-weight: var(--weight-semibold);
     color: var(--color-text-primary);
     margin: 0;
-  }
-
-  .identity__actions {
-    display: flex;
-    justify-content: flex-end;
   }
 
   .needs-terminal {
@@ -1094,16 +1099,24 @@
     flex-direction: column;
   }
 
+  /* The frame is the one page column: the header, the step line and the card share its left edge. */
+  .project-onboarding__frame {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    inline-size: 100%;
+    max-inline-size: 50rem;
+    margin-inline: auto;
+    padding-inline: var(--space-4);
+  }
+
   .project-onboarding__header {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3);
     align-items: flex-start;
     justify-content: space-between;
-    padding: var(--space-6) var(--space-4) var(--space-4);
-    max-width: 60rem;
-    width: 100%;
-    margin: 0 auto;
+    padding-block: var(--space-6) var(--space-4);
   }
 
   .project-onboarding__title {
@@ -1118,19 +1131,33 @@
     color: var(--color-text-secondary);
   }
 
+  .step-line-wrap {
+    position: relative;
+    /* The horizontal scroll of the step line stays inside its own bar; the clip keeps a little
+       room so the bar's focus ring is not cut. */
+    overflow: clip;
+    overflow-clip-margin: 4px;
+  }
+
   .step-line {
-    overflow-x: auto;
-    padding: var(--space-3) var(--space-4);
+    padding-block: var(--space-3);
     background-color: var(--color-bg-surface);
     border-block: 1px solid var(--color-border);
   }
 
   .step-line__list {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    min-width: max-content;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
     list-style: none;
+  }
+
+  .step-line__cue {
+    display: none;
   }
 
   .step-line__item {
@@ -1180,9 +1207,7 @@
   .project-onboarding__main {
     flex: 1;
     width: 100%;
-    max-width: 50rem;
-    margin: 0 auto;
-    padding: var(--space-8) var(--space-4);
+    padding-block: var(--space-8);
   }
 
   .state-card {
@@ -1219,18 +1244,33 @@
   .state-card__actions {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: space-between;
     gap: var(--space-3);
     margin-top: var(--space-5);
     border-top: 1px solid var(--color-border);
     padding-top: var(--space-4);
   }
 
+  .state-card__chat {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .state-card__acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+  }
+
   .build-env {
     margin-bottom: var(--space-4);
-    padding: var(--space-3) var(--space-4);
-    background-color: var(--color-bg-subtle);
-    border-radius: var(--radius-md);
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
   }
 
   .build-env__title {
@@ -1298,14 +1338,6 @@
     justify-content: flex-end;
     gap: var(--space-3);
     margin-top: var(--space-3);
-  }
-
-  .step-chat {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    margin-top: var(--space-4);
   }
 
   .step-chat__reason {
@@ -1387,9 +1419,35 @@
     color: var(--color-text-muted);
   }
 
+  @media (max-width: 767px) {
+    .step-line {
+      overflow-x: auto;
+    }
+
+    .step-line__list {
+      flex-wrap: nowrap;
+      min-inline-size: max-content;
+    }
+
+    /* The visible scroll cue of the phone: a fade at the right edge of the step line. */
+    .step-line__cue {
+      display: block;
+      position: absolute;
+      inset-block: 0;
+      inset-inline-end: 0;
+      inline-size: 2rem;
+      pointer-events: none;
+      background: linear-gradient(to right, transparent, var(--color-bg-surface));
+    }
+  }
+
   @media (max-width: 640px) {
+    .project-onboarding__frame {
+      padding-inline: var(--space-3);
+    }
+
     .project-onboarding__main {
-      padding: var(--space-4) var(--space-3);
+      padding-block: var(--space-4);
     }
 
     .state-card {
@@ -1397,6 +1455,7 @@
     }
 
     .state-card__actions,
+    .state-card__acts,
     .conflict__actions {
       flex-direction: column-reverse;
       align-items: stretch;

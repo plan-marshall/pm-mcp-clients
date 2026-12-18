@@ -364,9 +364,12 @@
 
     <div class="plan-changes__body" class:plan-changes__body--wide={wide}>
       <div class="change-list-column">
-        <ol class="change-list">
+        <ol class="change-list list-rows">
           {#each answer.files as file (file.path)}
-            <li class="change-row" class:change-row--current={selectedFile === file.path}>
+            <li
+              class="change-row list-row"
+              class:change-row--current={selectedFile === file.path}
+            >
               <button
                 type="button"
                 class="change-row__open"
@@ -517,6 +520,8 @@
 
   .change-row {
     min-inline-size: 0;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .change-row__open {

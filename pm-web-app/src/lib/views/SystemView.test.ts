@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import path from 'node:path';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import SystemView from './SystemView.svelte';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { runtimeStore, lifecycleEpochOf, lifecycleFieldsOf } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type SystemSnapshot, type StatusResponse } from '../api/client';
@@ -1243,6 +1245,57 @@ describe('SystemView component', () => {
       );
 
       expect(get(runtimeStore)).toMatchObject({ currentRoute: 'overview', overviewFocus: 'epics' });
+    });
+  });
+
+  describe('the page head and the key-value layout (D5)', () => {
+    it('draws one head element with its title, subtitle and controls', async () => {
+      vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+      const { container } = render(SystemView);
+      await waitFor(() => expect(screen.getByText('System')).toBeInTheDocument());
+
+      const heads = container.querySelectorAll('.dashboard-page__head');
+      expect(heads).toHaveLength(1);
+      expect(heads[0].querySelectorAll('h1')).toHaveLength(1);
+      expect(heads[0]).toHaveTextContent('pm-mcpd 0.9.1');
+      expect(heads[0].querySelector('[data-testid="dashboard-page-controls"]')).not.toBeNull();
+    });
+
+    it('spaces the head title and its subtitle through the component style', () => {
+      const sheet = stylesheetOf(path.resolve(__dirname, 'SystemView.svelte'));
+      const rule = ruleOf(sheet, '.system-header__titles');
+      expect(rule).toContain('display: flex');
+      expect(rule).toContain('flex-direction: column');
+      expect(rule).toMatch(/gap:\s*var\(--space-\d\)/);
+    });
+
+    it('draws one key-value layout per card with one row layout', async () => {
+      vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+      const { container } = render(SystemView);
+      await waitFor(() => expect(screen.getByText('System')).toBeInTheDocument());
+
+      const cards = Array.from(container.querySelectorAll('.system-grid .card'));
+      const withFigures = cards.filter((card) => card.querySelector('.metric-row') !== null);
+      expect(withFigures.length).toBeGreaterThanOrEqual(3);
+      for (const card of withFigures) {
+        const lists = card.querySelectorAll('.metrics-list');
+        expect(lists).toHaveLength(1);
+        for (const row of Array.from(lists[0].children)) {
+          expect(row).toHaveClass('metric-row');
+          expect(row).toHaveClass('list-row');
+          expect(row.children).toHaveLength(2);
+        }
+      }
+    });
+
+    it('sets the metric row as one two-column grid and stretches the models table to its card', () => {
+      const sheet = stylesheetOf(path.resolve(__dirname, 'SystemView.svelte'));
+      const row = ruleOf(sheet, '.metric-row');
+      expect(row).toContain('display: grid');
+      expect(row).toMatch(/grid-template-columns:\s*minmax\(/);
+      expect(ruleOf(sheet, '.models-card :global(.data-table)')).toMatch(
+        /max-inline-size:\s*none;/,
+      );
     });
   });
 });

@@ -1652,6 +1652,8 @@
     font-weight: var(--weight-semibold);
     color: var(--color-text-primary);
     margin: 0 0 var(--space-3) 0;
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -1675,6 +1677,8 @@
     font-weight: var(--weight-semibold);
     color: var(--color-text-secondary);
     margin: 0;
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     display: flex;
     align-items: center;
     gap: var(--space-2);

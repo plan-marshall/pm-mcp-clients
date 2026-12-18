@@ -145,6 +145,46 @@ Keys of the area `overview`, shared by both clients. A reason's word is the row'
 |! {count, plural, =1 {{reason}} other {# · {reason}}}
 |! {count, plural, =1 {{reason}} other {# · {reason}}}
 
+|`overview.needs.act.decision`
+|Decide
+|Entscheiden
+
+|`overview.needs.act.waiver`
+|Review
+|Prüfen
+
+|`overview.needs.act.waits_for_you`
+|Answer
+|Antworten
+
+|`overview.needs.act.check`
+|Check
+|Nachsehen
+
+|`overview.needs.act.unblock`
+|Unblock
+|Freigeben
+
+|`overview.needs.act.findings`
+|Triage
+|Sichten
+
+|`overview.needs.act.setup`
+|Set up
+|Einrichten
+
+|`overview.needs.act.credential`
+|Renew
+|Erneuern
+
+|`overview.needs.act.cleanup_due`
+|Clean up
+|Aufräumen
+
+|`overview.needs.act.open`
+|Open
+|Öffnen
+
 |`overview.find.title`
 |Go to work by name
 |Springe zu Arbeit nach Namen
@@ -166,4 +206,4 @@ Keys of the area `overview`, shared by both clients. A reason's word is the row'
 |Gib einen Namen zum Suchen ein.
 |===
 
-The kind of a row and of a match is the word of its kind mark, `common.kind.<kind>` (link:texts-and-languages.adoc#kinds[Texts and Languages, Kinds]), the same key in both clients; the reason of a row is `overview.needs.<reason>` in `overview.needs.badge`. The words of an act are those of the place the act opens, never a word of this list.
+The kind of a row and of a match is the word of its kind mark, `common.kind.<kind>` (link:texts-and-languages.adoc#kinds[Texts and Languages, Kinds]), the same key in both clients; the reason of a row is `overview.needs.<reason>` in `overview.needs.badge`. The word of an act is its kind's key `overview.needs.act.<kind>` in this list; several kinds share a word (`check`, `unblock`, `open`).

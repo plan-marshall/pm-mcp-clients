@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import path from 'node:path';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import WorkControlPanel from './WorkControlPanel.svelte';
+import { stylesheetOf } from '../test/stylesheet';
+import { styleRulesOf } from '../../test/templateStyle';
 import {
   apiClient,
   type ArchiveCheck,
@@ -1785,6 +1788,77 @@ describe('WorkControlPanel component', () => {
       );
     });
 
+    it('keeps both settings read-only when the server lists acts the state table does not (D8)', async () => {
+      vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+        subject_id: 'relay-hardening',
+        subject_kind: 'epic',
+        state: 'landing',
+        auto_enabled: true,
+        overlap_max_files: 2,
+        actions: [
+          { action: 'auto', available: true },
+          { action: 'common_files', available: true },
+        ],
+      });
+
+      render(WorkControlPanel, {
+        props: {
+          subjectId: 'relay-hardening',
+          subjectKind: 'epic',
+          autoStart: true,
+          overlapMaxFiles: 2,
+          scope: 3,
+        },
+      });
+
+      const menu = await openOverflow();
+      await fireEvent.click(within(menu).getByTestId('action-settings'));
+      expect(await screen.findByTestId('epic-settings-dialog')).toBeInTheDocument();
+
+      // The state table for landing lists neither act: the fields the server offers stay
+      // read-only, whatever the server's action list carries.
+      expect(screen.queryByTestId('epic-settings-auto')).toBeNull();
+      expect(screen.getByTestId('epic-settings-auto-value')).toHaveTextContent('on');
+      expect(screen.queryByTestId('epic-settings-common-files')).toBeNull();
+      expect(screen.getByTestId('epic-settings-common-files-value')).toHaveTextContent('2');
+    });
+
+    it('shows the refusal notice in the settings dialog when the runtime rejects the change (D8)', async () => {
+      vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+        subject_id: 'relay-hardening',
+        subject_kind: 'epic',
+        state: 'running',
+        auto_enabled: true,
+        overlap_max_files: 0,
+        actions: [
+          { action: 'auto', available: true },
+          { action: 'common_files', available: true },
+        ],
+      });
+      vi.spyOn(apiClient, 'applyEpicAction').mockRejectedValue(new Error('the epic is landing'));
+
+      render(WorkControlPanel, {
+        props: {
+          subjectId: 'relay-hardening',
+          subjectKind: 'epic',
+          autoStart: true,
+          overlapMaxFiles: 0,
+          scope: 3,
+        },
+      });
+
+      const menu = await openOverflow();
+      await fireEvent.click(within(menu).getByTestId('action-settings'));
+      await screen.findByTestId('epic-settings-dialog');
+
+      await fireEvent.click(screen.getByTestId('epic-settings-auto'));
+      await fireEvent.click(screen.getByTestId('epic-settings-save'));
+
+      expect(await screen.findByTestId('epic-settings-notice')).toHaveTextContent(
+        'The action did not go through: Update the client and try again; if the refusal stays, look at the details.',
+      );
+    });
+
     it('sends changes through handleAction via callback props and makes no plan-settings read', async () => {
       vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
         subject_id: 'relay-hardening',
@@ -1999,5 +2073,33 @@ describe('WorkControlPanel component', () => {
       expect(screen.getByTestId('epic-settings-auto')).toBeChecked();
       expect(screen.getByTestId('epic-settings-common-files')).toHaveValue(4);
     });
+  });
+
+  it('takes the shared list row separation for the archive checks (D7)', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'running',
+      actions: [{ action: 'archive', available: true }],
+    });
+    vi.spyOn(apiClient, 'getEpicArchiveCheck').mockResolvedValue(archiveCheck);
+    render(WorkControlPanel, {
+      props: { subjectId: 'relay-hardening', subjectKind: 'epic' },
+    });
+
+    await openOverflow();
+    await fireEvent.click(screen.getByTestId('action-archive'));
+    await screen.findByRole('dialog', { name: 'Archive relay-hardening?' });
+
+    const line = screen.getByTestId('archive-line-control.archive.open_findings');
+    expect(line).toHaveClass('list-row');
+    expect(line.parentElement).toHaveClass('list-rows');
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'WorkControlPanel.svelte'));
+    const body = styleRulesOf(sheet)
+      .filter((rule) => rule.selector.split(',').map((part) => part.trim()).includes('.control-body__check'))
+      .map((rule) => rule.body)
+      .join('\n');
+    expect(body).toContain('border-block-end: 1px solid var(--color-border)');
   });
 });

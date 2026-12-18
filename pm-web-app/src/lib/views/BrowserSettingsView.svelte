@@ -15,12 +15,10 @@
   <p class="browser-settings__hint">{$t('web.settings.browser.kept')}</p>
 
   <section class="browser-settings__section">
-    <h2 class="browser-settings__title">{$t('web.settings.browser.theme')}</h2>
-    <ThemeChoice idPrefix="browser" />
+    <ThemeChoice idPrefix="browser" legend={$t('web.settings.browser.theme')} />
   </section>
 
   <section class="browser-settings__section">
-    <h2 class="browser-settings__title">{$t('web.settings.browser.language')}</h2>
     <LocaleSwitch
       idPrefix="browser"
       variant="choice"
@@ -47,12 +45,5 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-  }
-
-  .browser-settings__title {
-    margin: 0;
-    font-size: var(--text-base);
-    font-weight: 600;
-    color: var(--color-text-primary);
   }
 </style>

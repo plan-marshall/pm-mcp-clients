@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import path from 'node:path';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import ProjectOnboardingView from './ProjectOnboardingView.svelte';
+import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { apiClient, type ProjectExplorer, type ProjectOnboardingState } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
 import { ClientError } from '../api/errors';
@@ -80,6 +82,76 @@ describe('ProjectOnboardingView component', () => {
     );
     expect(screen.getByTestId('project-build-environment')).toHaveTextContent('JAVA_HOME');
     expect(screen.getByTestId('project-chat-open')).not.toBeDisabled();
+  });
+
+  it('states each step’s state once, as a visually hidden word beside its mark', async () => {
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(RUN);
+
+    render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+    await waitFor(() => expect(screen.getByTestId('project-onboarding-step')).toBeInTheDocument());
+
+    for (let step = 1; step <= 10; step++) {
+      const item = screen.getByTestId(`project-step-${step}`);
+      const statements = item.querySelectorAll('.step-line__status');
+      expect(statements, `step ${step}`).toHaveLength(1);
+      expect(statements[0]).toHaveClass('sr-only');
+      expect(item.querySelectorAll('.step-line__indicator[aria-hidden="true"]')).toHaveLength(1);
+    }
+    expect(screen.getByTestId('project-step-1').querySelector('.step-line__status')).toHaveTextContent(
+      'done',
+    );
+    expect(screen.getByTestId('project-step-3').querySelector('.step-line__status')).toHaveTextContent(
+      'current step',
+    );
+    expect(screen.getByTestId('project-step-4').querySelector('.step-line__status')).toHaveTextContent(
+      'waiting',
+    );
+  });
+
+  it('wraps the step line from 1024 px and wider and scrolls it with a visible cue at the phone width only', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectOnboardingView.svelte'));
+
+    expect(ruleOf(sheet, '.step-line__list')).toContain('flex-wrap: wrap');
+    expect(ruleOf(sheet, '.step-line')).not.toContain('overflow-x: auto');
+
+    const phone = blockOf(sheet, '@media (max-width: 767px)');
+    expect(ruleOf(phone, '.step-line')).toContain('overflow-x: auto');
+    expect(ruleOf(phone, '.step-line__list')).toContain('flex-wrap: nowrap');
+    expect(ruleOf(phone, '.step-line__cue')).toContain('display: block');
+  });
+
+  it('draws the nested identity and build environment as dividers instead of surfaces', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectOnboardingView.svelte'));
+
+    for (const selector of ['.identity', '.build-env']) {
+      const rule = ruleOf(sheet, selector);
+      expect(rule, selector).toContain('border-block-start: 1px solid var(--color-border)');
+      expect(rule, selector).not.toContain('background-color');
+      expect(rule, selector).not.toContain('border-radius');
+    }
+  });
+
+  it('keeps every act of the step in the one act row at the card’s foot', async () => {
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+      ...RUN,
+      step: 2,
+      state: 'project.identity',
+    });
+
+    render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+    await waitFor(() => expect(screen.getByTestId('project-onboarding-step')).toBeInTheDocument());
+
+    const card = screen.getByTestId('project-onboarding-step');
+    expect(card.querySelector('.step-chat')).toBeNull();
+    expect(card.querySelector('.identity__actions')).toBeNull();
+    const rows = card.querySelectorAll('.state-card__actions');
+    expect(rows).toHaveLength(1);
+    expect(within(card).getByTestId('project-chat-open')).toBeInTheDocument();
+    expect(within(card).getByTestId('project-identity-save')).toBeInTheDocument();
+    for (const button of within(card).getAllByRole('button')) {
+      expect(rows[0].contains(button), button.textContent?.trim() ?? '').toBe(true);
+    }
   });
 
   it('re-measures the step line when the language switches', async () => {

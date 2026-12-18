@@ -98,13 +98,10 @@
 
   /**
    * @param item one item of the list
-   * @returns the words of its act: those of the place the act opens, and the decision's id where
-   *   the place is a decision
+   * @returns the act word the row's right slot names: what the row asks for, per kind
    */
   function actLabelOf(item: AttentionItem): string {
-    const label = attentionActLabelOf(item);
-    const base = $t(label.key, label.args);
-    return label.append ? `${base} ${label.append}` : base;
+    return $t(attentionActLabelOf(item).key);
   }
 
   /**

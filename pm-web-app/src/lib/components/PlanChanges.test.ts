@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import path from 'node:path';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import PlanChanges from './PlanChanges.svelte';
+import { stylesheetOf } from '../test/stylesheet';
+import { styleRulesOf } from '../../test/templateStyle';
 import { apiClient } from '../api/client';
 import type { ChangeSizeRecord, PlanChangesAnswer, PlanChangeFile } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
@@ -244,6 +247,27 @@ describe('PlanChanges', () => {
     // Assert
     await screen.findByTestId('changes-title');
     expect(screen.queryByTestId('changes-list-truncated')).toBeNull();
+  });
+
+  it('takes the shared list row separation for the changed files (D7)', async () => {
+    vi.spyOn(apiClient, 'getPlanChanges').mockResolvedValue(CAPTURED);
+    render(PlanChanges, {
+      planId: 'fix-relay',
+      change: CHANGE,
+      selectedFile: null,
+      onSelectFile: () => {},
+    });
+
+    const rows = await screen.findAllByTestId('change-row');
+    expect(rows[0].closest('li')).toHaveClass('list-row');
+    expect(rows[0].closest('ol')).toHaveClass('list-rows');
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'PlanChanges.svelte'));
+    const body = styleRulesOf(sheet)
+      .filter((rule) => rule.selector.split(',').map((part) => part.trim()).includes('.change-row'))
+      .map((rule) => rule.body)
+      .join('\n');
+    expect(body).toContain('border-block-end: 1px solid var(--color-border)');
   });
 
   it('shows no cut notice for a cut list that carries no count', async () => {
