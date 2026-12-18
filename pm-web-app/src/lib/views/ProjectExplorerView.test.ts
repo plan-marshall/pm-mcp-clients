@@ -6,7 +6,7 @@ import ProjectExplorerView from './ProjectExplorerView.svelte';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
-import { apiClient, type ProjectExplorer } from '../api/client';
+import { apiClient, type ProjectExplorer, type WorkflowUnit } from '../api/client';
 import { ClientError } from '../api/errors';
 
 /**
@@ -745,6 +745,55 @@ describe('the one project page', () => {
     expect(row).toHaveTextContent('Finalize');
     expect(row).toHaveTextContent("the project's copy");
     expect(within(row).getByRole('button', { name: 'Open in the designer' })).toBeInTheDocument();
+  });
+
+  it('keeps the setup Process reads when a project refresh runs meanwhile', async () => {
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    let resolveUnits: (units: WorkflowUnit[]) => void = () => {};
+    const workflows = vi.mocked(apiClient.getWorkflows);
+    workflows.mockReset();
+    workflows.mockImplementationOnce(
+      () =>
+        new Promise<WorkflowUnit[]>((resolve) => {
+          resolveUnits = resolve;
+        }),
+    );
+    runtimeStore.set(
+      state({
+        currentRoute: 'project',
+        selectedProjectId: 'pm-mcp-clients',
+        objectTab: 'setup',
+      }),
+    );
+
+    render(ProjectExplorerView);
+
+    await waitFor(() => expect(workflows).toHaveBeenCalledWith('pm-mcp-clients'));
+    onEvent?.('project.changed');
+    await screen.findByTestId('project-process-section');
+    resolveUnits([
+      {
+        name: 'phase-6-finalize',
+        group: 'project_owned',
+        level_in_force: 'project',
+        levels: [
+          {
+            level: 'project',
+            text: 'workflow phase-6-finalize version 1 format 1',
+            revision: 1,
+            digest: 'sha256:pf6',
+          },
+        ],
+      },
+    ]);
+
+    expect(
+      await screen.findByTestId('project-process-unit-phase-6-finalize'),
+    ).toBeInTheDocument();
   });
 
   it('gives the aspect select the accessible name the row label carries, origin included', async () => {

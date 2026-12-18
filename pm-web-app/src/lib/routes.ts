@@ -697,18 +697,22 @@ function applyChat(address: Address, query: URLSearchParams): void {
   if (turn) address.turn = turn;
 }
 
+/** Reads the designer's unit and level from the query, leaving them unset on other routes. */
+function applyDesignerKeys(address: Address, query: URLSearchParams): void {
+  if (address.route !== 'designer') return;
+  const unit = valueOf(query, 'unit');
+  if (unit) address.unit = unit;
+  const level = valueOf(query, 'level');
+  if (level && (DESIGNER_LEVELS as ReadonlyArray<string>).includes(level)) {
+    address.level = level as DesignerLevel;
+  }
+}
+
 /** Reads every query key the scheme knows onto the address, dropping the rest. */
 function applyQuery(address: Address, query: URLSearchParams): void {
   const project = valueOf(query, 'project');
   if (project) address.project = project;
-  if (address.route === 'designer') {
-    const unit = valueOf(query, 'unit');
-    if (unit) address.unit = unit;
-    const level = valueOf(query, 'level');
-    if (level && (DESIGNER_LEVELS as ReadonlyArray<string>).includes(level)) {
-      address.level = level as DesignerLevel;
-    }
-  }
+  applyDesignerKeys(address, query);
   if (query.get('mode') === 'ended') address.mode = 'ended';
   if (query.get('group') === 'epic') address.group = 'epic';
   if (query.get('follow') === 'on') address.follow = true;
@@ -785,7 +789,8 @@ export function formatAddress(address: Address): string | null {
         });
   if (!path) return null;
   const parts = queryParts(address);
-  return parts.length > 0 ? `${path}?${parts.join('&')}` : path;
+  const joiner = path.includes('?') ? '&' : '?';
+  return parts.length > 0 ? `${path}${joiner}${parts.join('&')}` : path;
 }
 
 /** The query of an address, in the scheme's one fixed order. */

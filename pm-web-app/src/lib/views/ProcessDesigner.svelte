@@ -98,6 +98,8 @@
     unitKind: string;
     projectId: string | null;
     savedAt: string;
+    openedLevel?: string | null;
+    copied?: boolean;
   }
 
   type IntakeMode = 'installed' | 'upload' | 'paste' | 'template';
@@ -168,11 +170,10 @@
 
   /** The route project the designer has settled on, so the same route is not adopted twice. */
   let appliedRouteProjectId: string | null = null;
-  let routeProjectSeeded = false;
+  let routeSeeded = false;
   /** The route unit and level the designer has settled on, so the same route is not adopted twice. */
   let appliedRouteUnitId: string | null = null;
   let appliedRouteLevel: DesignerLevel | null = null;
-  let routeUnitSeeded = false;
   /** The wire level of the text the editor currently holds. */
   let openedLevel = $state<string | null>(null);
   /** Whether the editor holds a new draft started from a compiled default copy. */
@@ -574,48 +575,42 @@
       (frontmatter.author === '' || frontmatter.author === 'plan-marshall'),
   );
 
-  // A navigation from one `/designer?project=…` to another keeps this component mounted: adopt
-  // the route's project only once the leave guard commits, through the same guard as the
-  // selector. A plain `/designer` is machine scope, not "keep the previous project".
+  // A navigation from one `/designer?...` to another keeps this component mounted: adopt the
+  // route's project, unit and level together once the leave guard commits, through the same guard
+  // as the selector. A plain `/designer` is machine scope, not "keep the previous project". The
+  // project and its unit are one selection: the unit resolves against the new project's units,
+  // never the previous scope's.
   $effect(() => {
-    const next = routeProjectId ?? null;
-    if (next === appliedRouteProjectId) {
-      return;
-    }
-    if (!routeProjectSeeded) {
-      // The first render is seeded by onMount, which also loads the units.
-      appliedRouteProjectId = next;
-      routeProjectSeeded = true;
-      return;
-    }
-    guardDraft(() => void adoptProject(next));
-  });
-
-  // The route's unit and level follow the same rule: a changed address (a call opened one step
-  // down, or the browser's Back) adopts the unit at the named level once the leave guard commits.
-  $effect(() => {
+    const nextProject = routeProjectId ?? null;
     const nextUnit = routeUnitId ?? null;
     const nextLevel = routeLevel ?? null;
-    if (nextUnit === appliedRouteUnitId && nextLevel === appliedRouteLevel) {
-      return;
-    }
-    if (!routeUnitSeeded) {
+    if (!routeSeeded) {
+      // The first render is seeded by onMount, which also loads the units.
+      appliedRouteProjectId = nextProject;
       appliedRouteUnitId = nextUnit;
       appliedRouteLevel = nextLevel;
-      routeUnitSeeded = true;
+      routeSeeded = true;
       return;
     }
-    guardDraft(() => adoptRouteUnit(nextUnit, nextLevel));
+    const projectChanged = nextProject !== appliedRouteProjectId;
+    const unitChanged = nextUnit !== appliedRouteUnitId || nextLevel !== appliedRouteLevel;
+    if (!projectChanged && !unitChanged) return;
+    guardDraft(() => {
+      if (projectChanged) {
+        void adoptProject(nextProject);
+      } else {
+        adoptRouteUnit(nextUnit, nextLevel);
+      }
+    });
   });
 
   onMount(() => {
     // The route seeds the selection and its unit; a restored draft overrides it in loadAll.
     projectId = routeProjectId;
     appliedRouteProjectId = routeProjectId ?? null;
-    routeProjectSeeded = true;
     appliedRouteUnitId = routeUnitId ?? null;
     appliedRouteLevel = routeLevel ?? null;
-    routeUnitSeeded = true;
+    routeSeeded = true;
     savedAuthor = readAuthor();
     if (typeof window !== 'undefined' && window.matchMedia) {
       mediaQuery = window.matchMedia('(max-width: 767px)');
@@ -709,6 +704,13 @@
         unitKind: typeof draft.unitKind === 'string' ? draft.unitKind : 'subworkflow',
         projectId: typeof draft.projectId === 'string' ? draft.projectId : null,
         savedAt: typeof draft.savedAt === 'string' ? draft.savedAt : '',
+        openedLevel:
+          'openedLevel' in draft
+            ? typeof draft.openedLevel === 'string'
+              ? draft.openedLevel
+              : null
+            : undefined,
+        copied: draft.copied === true,
       };
     } catch {
       return null;
@@ -724,6 +726,8 @@
         unitKind,
         projectId,
         savedAt: new Date().toISOString(),
+        openedLevel,
+        copied: copiedDraft,
       };
       window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
     } catch {
@@ -782,11 +786,15 @@
         structure = null;
         dirty = true;
         touched = true;
-        copiedDraft = false;
+        copiedDraft = draft.copied === true;
         const existing = units.find((unit) => unit.name === unitName);
-        openedLevel = existing?.level_in_force ?? null;
+        openedLevel =
+          draft.openedLevel !== undefined
+            ? draft.openedLevel
+            : (existing?.level_in_force ?? null);
         appliedRouteUnitId = unitName || null;
-        appliedRouteLevel = openedLevel ? designerLevelOfWireLevel(openedLevel) : null;
+        appliedRouteLevel =
+          copiedDraft || !openedLevel ? null : designerLevelOfWireLevel(openedLevel);
         replaceDesignerRoute(projectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
         notice = $t('designer.draft.restored', { time: formatDraftTime(draft.savedAt) });
         return true;
@@ -895,13 +903,13 @@
     pendingAction = action;
   }
 
-  /** Keeps the draft and stays on the project whose units are loaded, with the route put back. */
+  /** Keeps the draft and stays on the project, unit and level whose text is loaded, route put back. */
   function stayInDesigner(): void {
     pendingAction = null;
     projectId = loadedProjectId;
     projectSelectValue = loadedProjectId ?? '';
     appliedRouteProjectId = loadedProjectId;
-    replaceDesignerProject(loadedProjectId);
+    replaceDesignerRoute(loadedProjectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
   }
 
   /** Discards the draft and runs the change that was waiting for the answer. */
@@ -936,7 +944,7 @@
     projectSelectValue = previousProjectId ?? '';
     loadedProjectId = previousProjectId;
     appliedRouteProjectId = previousProjectId;
-    replaceDesignerProject(previousProjectId);
+    replaceDesignerRoute(previousProjectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
   }
 
   function onTextEdited(): void {
@@ -1090,6 +1098,7 @@
 
   /** Adds the frontmatter the unit has none of yet. */
   function addFrontmatter(): void {
+    if (isReadOnly) return;
     applyFrontmatterEdit((fields) => {
       if (!fields.displayName) fields.displayName = unitName;
       if (!fields.type) fields.type = unitKind;
@@ -1369,13 +1378,13 @@
    * @param event the key press inside the panel
    */
   function onPanelKeydown(event: KeyboardEvent): void {
-    if (isTextEntryTarget(event.target)) return;
     if (event.key === 'Escape' && drawerOpen) {
       event.preventDefault();
       event.stopPropagation();
       drawerOpen = false;
       return;
     }
+    if (isTextEntryTarget(event.target)) return;
     if (isAltOKey(event)) {
       toggleProcessViewWithKey(event, panelElement);
     }
@@ -1678,6 +1687,12 @@
       notice = $t('designer.validate.outdated');
       return;
     }
+    const submittedTarget = placeComparedTarget;
+    const submittedUnitName = unitName;
+    const submittedUnitKind = unitKind;
+    const submittedText = text;
+    const submittedDigest = placeDigest;
+    const submittedAuthor = savedAuthor || $runtimeStore.deviceLabel || null;
     isPlacing = true;
     landingError = '';
     placeOutcomeUnknown = false;
@@ -1685,28 +1700,33 @@
     landingSteps = [];
     placeStage = 'progress';
     try {
-      const placed = await apiClient.placeWorkflowUnit(placeComparedTarget, unitName, {
-        text,
-        unit_name: unitName,
-        unit_kind: unitKind,
-        author: savedAuthor || $runtimeStore.deviceLabel || null,
-        digest: placeDigest,
+      const placed = await apiClient.placeWorkflowUnit(submittedTarget, submittedUnitName, {
+        text: submittedText,
+        unit_name: submittedUnitName,
+        unit_kind: submittedUnitKind,
+        author: submittedAuthor,
+        digest: submittedDigest,
       });
+      // A placement belongs to the unit and text that were submitted: a navigation or an edit
+      // while it ran keeps the successor's text, draft and dirty state untouched.
+      if (unitName !== submittedUnitName) return;
       landingSteps = placed.steps ?? [];
       // The result names the unit's display name, author, and modification date from what was
       // placed: the placed text's frontmatter, where the runtime's answer names no author.
-      const placedFields = parseUnit(text).fields;
+      const placedFields = parseUnit(submittedText).fields;
       placeMessage = $t('designer.place.result', {
-        name: placedFields.displayName || unitName,
+        name: placedFields.displayName || submittedUnitName,
         author: placed.author ?? placedFields.author,
         date: placedFields.modified,
         digest: placed.digest ?? '',
       });
       placeStage = 'done';
-      dirty = false;
-      touched = false;
-      clearDraft();
-      digest = placed.digest ?? placeDigest ?? digest;
+      if (text === submittedText) {
+        dirty = false;
+        touched = false;
+        clearDraft();
+        digest = placed.digest ?? submittedDigest ?? digest;
+      }
       try {
         // Refresh the installed units without replacing the placed text the editor holds.
         await fetchAll();
@@ -1714,6 +1734,7 @@
         // The placement already landed; a failed refresh leaves the placed text on screen.
       }
     } catch (err: unknown) {
+      if (unitName !== submittedUnitName) return;
       // The refusal `conflict` opens the card; every other failure reads its sentence.
       if (errorCodeOf(err) === 'conflict') {
         await showConflict();
@@ -2026,14 +2047,11 @@
         <h2 class="designer__units-title" tabindex="-1" bind:this={unitsHeading}>
           {$t('designer.input.installed')}
         </h2>
-        {#if units.length === 0}
-          <p class="designer__units-empty">—</p>
-        {:else}
-          <div
-            class="designer__units-list list-rows"
-            data-testid="units-list"
-            onkeydown={onUnitsKeydown}
-          >
+        <div
+          class="designer__units-list list-rows"
+          data-testid="units-list"
+          onkeydown={onUnitsKeydown}
+        >
             {#each unitGroups as group (group.group)}
               <section class="designer__unit-group" data-testid={`unit-group-${group.group}`}>
                 <h3 class="designer__unit-group-title">
@@ -2104,8 +2122,7 @@
                 </ul>
               </section>
             {/each}
-          </div>
-        {/if}
+        </div>
       </div>
 
       <div
@@ -2213,22 +2230,27 @@
             />
             {#if frontmatter.entries.length > 0}
               <ul class="frontmatter__interface" data-testid="frontmatter-entries-rows">
-                {#each frontmatter.entries as entry (entry.id)}
+                {#each frontmatter.entries as entry, index (`${index}:${entry.id}`)}
+                  {@const rowSuffix = frontmatter.entries.some(
+                    (other, otherIndex) => other.id === entry.id && otherIndex !== index,
+                  )
+                    ? `-${index}`
+                    : ''}
                   <li
                     class="frontmatter__interface-row"
-                    data-testid={`frontmatter-entry-${entry.id}`}
+                    data-testid={`frontmatter-entry-${entry.id}${rowSuffix}`}
                   >
-                    <code id={`frontmatter-entry-id-${entry.id}`}>{entry.id}</code>
+                    <code id={`frontmatter-entry-id-${index}`}>{entry.id}</code>
                     <TextField
                       inline
                       look="bare"
                       class="frontmatter__description"
-                      aria-labelledby={`frontmatter-entry-id-${entry.id}`}
+                      aria-labelledby={`frontmatter-entry-id-${index}`}
                       value={entry.description ?? ''}
                       readonly={isReadOnly || isReplacing}
                       oninput={(event) =>
                         setInterfaceDescription('entries', entry.id, event.currentTarget.value)}
-                      testid={`frontmatter-entry-description-${entry.id}`}
+                      testid={`frontmatter-entry-description-${entry.id}${rowSuffix}`}
                     />
                     {@render fieldFinding(
                       `entry-${entry.id}`,
@@ -2247,22 +2269,27 @@
             />
             {#if frontmatter.exits.length > 0}
               <ul class="frontmatter__interface" data-testid="frontmatter-exits-rows">
-                {#each frontmatter.exits as entry (entry.id)}
+                {#each frontmatter.exits as entry, index (`${index}:${entry.id}`)}
+                  {@const rowSuffix = frontmatter.exits.some(
+                    (other, otherIndex) => other.id === entry.id && otherIndex !== index,
+                  )
+                    ? `-${index}`
+                    : ''}
                   <li
                     class="frontmatter__interface-row"
-                    data-testid={`frontmatter-exit-${entry.id}`}
+                    data-testid={`frontmatter-exit-${entry.id}${rowSuffix}`}
                   >
-                    <code id={`frontmatter-exit-id-${entry.id}`}>{entry.id}</code>
+                    <code id={`frontmatter-exit-id-${index}`}>{entry.id}</code>
                     <TextField
                       inline
                       look="bare"
                       class="frontmatter__description"
-                      aria-labelledby={`frontmatter-exit-id-${entry.id}`}
+                      aria-labelledby={`frontmatter-exit-id-${index}`}
                       value={entry.description ?? ''}
                       readonly={isReadOnly || isReplacing}
                       oninput={(event) =>
                         setInterfaceDescription('exits', entry.id, event.currentTarget.value)}
-                      testid={`frontmatter-exit-description-${entry.id}`}
+                      testid={`frontmatter-exit-description-${entry.id}${rowSuffix}`}
                     />
                     {@render fieldFinding(
                       `exit-${entry.id}`,
@@ -2315,9 +2342,11 @@
         {:else}
           <div class="frontmatter__missing">
             <p class="text-muted text-sm">{$t('designer.frontmatter.add')}</p>
-            <Button variant="secondary" onclick={addFrontmatter} data-testid="frontmatter-add">
-              {$t('designer.frontmatter.add_action')}
-            </Button>
+            {#if !isReadOnly}
+              <Button variant="secondary" onclick={addFrontmatter} data-testid="frontmatter-add">
+                {$t('designer.frontmatter.add_action')}
+              </Button>
+            {/if}
           </div>
         {/if}
       </div>
@@ -3030,8 +3059,7 @@
     gap: var(--space-2);
   }
 
-  .designer__structure-empty,
-  .designer__units-empty {
+  .designer__structure-empty {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
   }

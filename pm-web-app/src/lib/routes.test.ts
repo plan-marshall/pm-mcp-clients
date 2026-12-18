@@ -127,6 +127,21 @@ describe('the routes of the app', () => {
     );
   });
 
+  it('joins the designer query with the rest of the address using an ampersand', () => {
+    expect(
+      formatAddress({
+        route: 'designer',
+        projectId: 'pm-mcp-clients',
+        unit: 'phase-6-finalize',
+        level: 'project',
+        chat: true,
+      }),
+    ).toBe('/designer?project=pm-mcp-clients&unit=phase-6-finalize&level=project&chat=open');
+    expect(canonicalAddress('/designer?project=pm-mcp-clients&unit=phase-6-finalize&chat=open')).toBe(
+      '/designer?project=pm-mcp-clients&unit=phase-6-finalize&chat=open',
+    );
+  });
+
   it('carries the onboarding step in the query', () => {
     expect(pathForRoute('onboarding', { onboardingStep: 6 })).toBe('/onboarding?step=6');
     expect(matchPath('/onboarding')).toEqual({ route: 'onboarding' });

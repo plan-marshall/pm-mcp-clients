@@ -1901,6 +1901,72 @@ describe('ProcessDesigner route reconciliation', () => {
     expect(get(runtimeStore).designerProjectId).toBeNull();
   });
 
+  it('adopts a changed project and unit together when a dirty route change is discarded', async () => {
+    const projectBText =
+      'workflow project-b-unit version 1 format 1\n---\nname: Project B unit\n---\n';
+    const projectBUnit: WorkflowUnit = {
+      name: 'project-b-unit',
+      group: 'project_owned',
+      level_in_force: 'project',
+      levels: [
+        { level: 'project', text: projectBText, revision: 1, digest: 'sha256:pb' },
+      ],
+    };
+    vi.spyOn(apiClient, 'getWorkflows').mockImplementation(async (project) =>
+      project === 'project-b' ? [projectBUnit] : units,
+    );
+    const { rerender } = render(ProcessDesigner, {
+      props: { projectId: 'project-a', unitId: 'phase-6-finalize', level: 'project' } as never,
+    });
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await makeDirty(`${finalizeText}state draft\n`);
+
+    runtimeStore.update((s) => ({
+      ...s,
+      designerProjectId: 'project-b',
+      designerUnitId: 'project-b-unit',
+      designerLevel: 'project',
+    }));
+    await rerender({
+      projectId: 'project-b',
+      unitId: 'project-b-unit',
+      level: 'project',
+    } as never);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Discard the draft' }));
+
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(projectBText));
+    expect((screen.getByTestId('project-select') as HTMLSelectElement).value).toBe('project-b');
+    expect(window.location.pathname + window.location.search).toBe(
+      '/designer?project=project-b&unit=project-b-unit&level=project',
+    );
+    expect(screen.getByTestId('designer-unit')).toHaveTextContent('project-b-unit');
+  });
+
+  it('restores the loaded unit and level when Stay cancels navigation', async () => {
+    const { rerender } = render(ProcessDesigner, {
+      props: { projectId: 'project-a', unitId: 'phase-6-finalize', level: 'project' } as never,
+    });
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await makeDirty(`${finalizeText}state draft\n`);
+
+    runtimeStore.update((s) => ({
+      ...s,
+      designerProjectId: 'project-b',
+      designerUnitId: 'epic',
+      designerLevel: 'compiled',
+    }));
+    await rerender({ projectId: 'project-b', unitId: 'epic', level: 'compiled' } as never);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Stay' }));
+
+    expect(window.location.pathname + window.location.search).toBe(
+      '/designer?project=project-a&unit=phase-6-finalize&level=project',
+    );
+    expect(get(runtimeStore).designerProjectId).toBe('project-a');
+    expect(get(runtimeStore).designerUnitId).toBe('phase-6-finalize');
+    expect(get(runtimeStore).designerLevel).toBe('project');
+    expect(screen.getByTestId('designer-unit')).toHaveTextContent('phase-6-finalize');
+  });
+
   it('keeps a local selection in the route, so a rerender and a reload open it again', async () => {
     const workflows = vi.spyOn(apiClient, 'getWorkflows');
     const { rerender, unmount } = render(ProcessDesigner, {
@@ -2149,6 +2215,85 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
       digest: 'sha256:placed',
     });
     expect(await screen.findByTestId('designer-place-done')).toBeInTheDocument();
+  });
+
+  it('keeps the successor unit’s draft when an earlier placement lands after leaving it', async () => {
+    const successorText =
+      'workflow landing.pull-request version 1 format 1\n---\nname: Landing PR\ntype: subworkflow\nicon: phase.finalize\nentry start\nexit merged\n---\nstate landing.review\n  done -> merged\n';
+    const successorUnit: WorkflowUnit = {
+      ...units[0],
+      name: 'landing.pull-request',
+      group: 'axis_variant',
+      level_in_force: 'machine',
+      levels: [
+        { level: 'machine', text: successorText, revision: 2, digest: 'sha256:lp2' },
+      ],
+    };
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([units[0], successorUnit]);
+    let resolvePlace: (value: unknown) => void = () => {};
+    const placeSpy = vi.spyOn(apiClient, 'placeWorkflowUnit').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvePlace = resolve;
+        }) as never,
+    );
+    const { rerender } = render(ProcessDesigner, {
+      props: { projectId: 'pm-mcp-clients', unitId: 'phase-6-finalize', level: 'project' } as never,
+    });
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.input(screen.getByTestId('workflow-text'), {
+      target: { value: `${finalizeText}state placed\n` },
+    });
+    const callerEdited = (screen.getByTestId('workflow-text') as HTMLTextAreaElement).value;
+    await openPlacement();
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    await fireEvent.click(await screen.findByTestId('place-confirm'));
+    await waitFor(() => expect(placeSpy).toHaveBeenCalled());
+    expect(placeSpy).toHaveBeenCalledWith(
+      'pm-mcp-clients',
+      'phase-6-finalize',
+      expect.objectContaining({ text: callerEdited }),
+    );
+
+    // The operator leaves the dirty caller draft for the successor unit and edits it while the
+    // placement of the caller is still in flight.
+    runtimeStore.update((s) => ({
+      ...s,
+      designerProjectId: 'pm-mcp-clients',
+      designerUnitId: 'landing.pull-request',
+      designerLevel: 'machine',
+    }));
+    await rerender({
+      projectId: 'pm-mcp-clients',
+      unitId: 'landing.pull-request',
+      level: 'machine',
+    } as never);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Discard the draft' }));
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(successorText));
+    await fireEvent.input(screen.getByTestId('workflow-text'), {
+      target: { value: `${successorText}state successor\n` },
+    });
+    const successorEdited = (screen.getByTestId('workflow-text') as HTMLTextAreaElement).value;
+
+    resolvePlace({
+      unit: 'phase-6-finalize',
+      target: 'pm-mcp-clients',
+      status: 'landed',
+      steps: ['written'],
+      digest: 'sha256:placed',
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-busy', 'true'),
+    );
+
+    expect((screen.getByTestId('workflow-text') as HTMLTextAreaElement).value).toBe(
+      successorEdited,
+    );
+    expect(JSON.parse(window.localStorage.getItem('pm_designer_draft') ?? '{}').text).toBe(
+      successorEdited,
+    );
+    expect(screen.queryByTestId('designer-placed')).toBeNull();
+    expect(screen.queryByTestId('place-dialog')).toBeNull();
   });
 
   it('closes the leave dialog on Escape and keeps the draft the person typed', async () => {
@@ -2591,6 +2736,12 @@ describe('ProcessDesigner: the left panel and the drawer (PLAN-14 D2)', () => {
 
     await fireEvent.click(screen.getByTestId('panel-open'));
     expect(panel).toHaveAttribute('data-drawer-open', 'true');
+    await fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    await fireEvent.keyDown(screen.getByTestId('frontmatter-name'), { key: 'Escape' });
+    expect(panel).toHaveAttribute('data-drawer-open', 'false');
+
+    await fireEvent.click(screen.getByTestId('panel-open'));
+    expect(panel).toHaveAttribute('data-drawer-open', 'true');
     const inside = screen.getByRole('tab', { name: 'Units' });
     const outside = screen.getByTestId('validate-button');
     await fireEvent.focusOut(inside, { relatedTarget: outside });
@@ -2789,6 +2940,44 @@ describe('ProcessDesigner: the units tab and the head (PLAN-14 D3)', () => {
     await fireEvent.keyDown(first, { key: 'ArrowDown' });
     await waitFor(() => expect(second).toHaveFocus());
   });
+
+  it('keeps A new recipe in the panel when no unit is installed', async () => {
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([]);
+    render(ProcessDesigner);
+
+    const recipeGroup = await screen.findByTestId('unit-group-recipe');
+    expect(within(recipeGroup).getByTestId('unit-new-recipe')).toBeInTheDocument();
+    expect(screen.queryByTestId('unit-group-project_owned')).toBeNull();
+  });
+
+  it('restores a draft started from a compiled default copy as editable', async () => {
+    const defaultText =
+      'workflow phase-6-finalize version 1 format 1\n---\nname: Finalize\nauthor: plan-marshall\n---\n';
+    const copyUnit: WorkflowUnit = {
+      ...rowUnits[0],
+      level_in_force: 'default',
+      levels: [
+        { level: 'project', text: finalizeText, revision: 4, digest: 'sha256:pf6-p4' },
+        { level: 'default', text: defaultText, revision: 1, digest: 'sha256:pf6-d1' },
+      ],
+    };
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([copyUnit]);
+    const { unmount } = render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(defaultText));
+    expect(screen.getByTestId('workflow-text')).toHaveAttribute('readonly');
+
+    await chooseUnitAct('phase-6-finalize', 'copy');
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).not.toHaveAttribute('readonly'));
+    await waitFor(() =>
+      expect(JSON.parse(window.localStorage.getItem('pm_designer_draft') ?? '{}').copied).toBe(true),
+    );
+
+    unmount();
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(defaultText));
+    expect(screen.getByTestId('workflow-text')).not.toHaveAttribute('readonly');
+    expect(screen.getByTestId('place-button')).toBeInTheDocument();
+  });
 });
 
 describe('ProcessDesigner: the about tab (PLAN-14 D5)', () => {
@@ -2884,6 +3073,51 @@ describe('ProcessDesigner: the about tab (PLAN-14 D5)', () => {
     expect(screen.getByTestId('frontmatter-written-at')).toHaveTextContent(
       'Changed in the text, lines 2–13.',
     );
+  });
+
+  it('renders duplicate interface ids without crashing and keeps the rows distinct', async () => {
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(describedText));
+    await openAboutTab();
+    await fireEvent.input(screen.getByTestId('frontmatter-entries'), {
+      target: { value: 'start, start' },
+    });
+
+    await waitFor(() => {
+      const rows = screen
+        .getByTestId('frontmatter-entries-rows')
+        .querySelectorAll('.frontmatter__interface-row');
+      expect(rows).toHaveLength(2);
+    });
+    expect(document.getElementById('frontmatter-entry-id-0')).not.toBeNull();
+    expect(document.getElementById('frontmatter-entry-id-1')).not.toBeNull();
+    expect(screen.getByTestId('frontmatter-entry-start-0')).toBeInTheDocument();
+    expect(screen.getByTestId('frontmatter-entry-start-1')).toBeInTheDocument();
+  });
+
+  it('hides the Add the frontmatter action on a read-only compiled unit', async () => {
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([
+      {
+        name: 'epic',
+        group: 'compiled_only',
+        level_in_force: 'default',
+        levels: [
+          {
+            level: 'default',
+            text: 'workflow epic version 1 format 1',
+            revision: 1,
+            digest: 'sha256:epic',
+          },
+        ],
+      },
+    ]);
+    render(ProcessDesigner, { props: { unitId: 'epic', level: 'compiled' } as never });
+    await waitFor(() =>
+      expect(screen.getByTestId('workflow-text')).toHaveValue('workflow epic version 1 format 1'),
+    );
+
+    await openAboutTab();
+    expect(screen.queryByTestId('frontmatter-add')).toBeNull();
   });
 });
 

@@ -140,6 +140,9 @@
   let devices: PairedDevice[] = [];
   /** The workflow units of this machine, listed in the setup tab. */
   let machineUnits: WorkflowUnit[] = [];
+  let machineUnitsLoading = true;
+  let machineUnitsError: string | null = null;
+  let machineUnitsAttempts = 0;
   let isLoadingDevices = false;
   let loadError: string | null = null;
   /** Whether the devices read has been served at least once, so a later failure is an arrival. */
@@ -189,13 +192,19 @@
 
   /** Reads the workflow units of this machine for the setup tab's list. */
   async function loadMachineWorkflows() {
+    machineUnitsLoading = true;
+    machineUnitsAttempts += 1;
+    machineUnitsError = null;
     try {
       const loaded = await apiClient.getWorkflows(null);
       if (!isMounted) return;
       machineUnits = Array.isArray(loaded) ? loaded : [];
-    } catch {
+    } catch (err: unknown) {
       if (!isMounted) return;
       machineUnits = [];
+      machineUnitsError = errorCodeOf(err);
+    } finally {
+      if (isMounted) machineUnitsLoading = false;
     }
   }
 
@@ -1186,7 +1195,17 @@
 
         <section class="settings-section" data-testid="settings-machine-units">
           <h2 class="settings-section__title">{$t('designer.machine.title')}</h2>
-          {#if machineUnits.length === 0}
+          {#if machineUnitsLoading}
+            <Skeleton shape="card" rows={1} label={$t('web.settings.loading')} />
+          {:else if machineUnitsError !== null}
+            <ErrorState
+              code={machineUnitsError}
+              actionLabel={$t('common.action.retry')}
+              onAct={() => void loadMachineWorkflows()}
+              titleLevel={3}
+              announce={machineUnitsAttempts > 1}
+            />
+          {:else if machineUnits.length === 0}
             <p class="empty-text">{$t('designer.machine.empty')}</p>
           {:else}
             <ul class="aspect-list list-rows" data-testid="machine-units-list">

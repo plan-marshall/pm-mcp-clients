@@ -153,6 +153,8 @@
 
   /** The project the setup tab's reads belong to, so a page that is opened anew reads them again. */
   let setupProjectId = $state<string | null>(null);
+  /** The generation of the setup tab's reads, independent of the page detail's own refreshes. */
+  let setupGeneration = 0;
 
   /** The project the page's own reads belong to, so a re-render does not read them again. */
   let pageProjectId = $state<string | null>(null);
@@ -265,6 +267,7 @@
     processUnits = [];
     processError = null;
     setupProjectId = null;
+    setupGeneration += 1;
     if (projectId) {
       void loadProjectPage(projectId);
       if (wantedEnded) void loadEndedWork(projectId, 1);
@@ -306,7 +309,7 @@
    */
   async function loadSetup(projectId: string): Promise<void> {
     setupProjectId = projectId;
-    const generation = pageGeneration;
+    const generation = ++setupGeneration;
     settingsLoading = true;
     settingsLoadError = null;
     settingsError = '';
@@ -315,7 +318,7 @@
     isLoadingOnboarding = true;
     try {
       const loaded = await apiClient.getProjectSettings(projectId);
-      if (generation !== pageGeneration) return;
+      if (generation !== setupGeneration) return;
       settings = loaded;
       const drafts: Record<string, string> = {};
       for (const value of loaded.values) {
@@ -323,30 +326,30 @@
       }
       settingsDrafts = drafts;
     } catch (err: unknown) {
-      if (generation !== pageGeneration) return;
+      if (generation !== setupGeneration) return;
       settings = null;
       settingsLoadError = errorCodeOf(err);
     } finally {
-      if (generation === pageGeneration) settingsLoading = false;
+      if (generation === setupGeneration) settingsLoading = false;
     }
     try {
       const loaded = await apiClient.getProjectOnboarding(projectId);
-      if (generation !== pageGeneration) return;
+      if (generation !== setupGeneration) return;
       onboarding = loaded;
     } catch (err: unknown) {
-      if (generation !== pageGeneration) return;
+      if (generation !== setupGeneration) return;
       onboarding = null;
       onboardingError = errorCodeOf(err);
     } finally {
-      if (generation === pageGeneration) isLoadingOnboarding = false;
+      if (generation === setupGeneration) isLoadingOnboarding = false;
     }
     try {
       const loadedUnits = await apiClient.getWorkflows(projectId);
-      if (generation !== pageGeneration) return;
+      if (generation !== setupGeneration) return;
       processUnits = Array.isArray(loadedUnits) ? loadedUnits : [];
       processError = null;
     } catch (err: unknown) {
-      if (generation !== pageGeneration) return;
+      if (generation !== setupGeneration) return;
       processUnits = [];
       processError = errorCodeOf(err);
     }

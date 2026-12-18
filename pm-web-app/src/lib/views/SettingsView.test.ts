@@ -569,6 +569,37 @@ describe('the machine settings panels of the one settings view', () => {
     expect(within(row).getByRole('button', { name: 'Open in the designer' })).toBeInTheDocument();
   });
 
+  it('shows a machine workflow read failure apart from the empty list and retries', async () => {
+    const workflows = vi.mocked(apiClient.getWorkflows);
+    workflows.mockReset();
+    workflows
+      .mockRejectedValueOnce(new ClientError('timeout'))
+      .mockResolvedValueOnce([
+        {
+          name: 'landing.pull-request',
+          group: 'axis_variant',
+          level_in_force: 'machine',
+          levels: [
+            {
+              level: 'machine',
+              text: 'workflow landing.pull-request version 1 format 1',
+              revision: 1,
+              digest: 'sha256:lp-m1',
+            },
+          ],
+        },
+      ]);
+
+    render(SettingsView);
+
+    const section = await screen.findByTestId('settings-machine-units');
+    const error = await within(section).findByTestId('error-state');
+    expect(section).not.toHaveTextContent('No workflow units are installed on this machine.');
+    await fireEvent.click(within(error).getByRole('button', { name: /try again/i }));
+    expect(await within(section).findByTestId('machine-unit-landing.pull-request')).toBeInTheDocument();
+    expect(section).not.toContainElement(error);
+  });
+
   it('shows the aspects of the setup and the documents mode on the setup tab', async () => {
     render(SettingsView);
 
