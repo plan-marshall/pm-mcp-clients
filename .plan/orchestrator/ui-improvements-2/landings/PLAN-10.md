@@ -8,6 +8,8 @@ pr: #882 (merge commit `aed67021`, merged 2026-12-18T00:46:12Z through the merge
 > `rb-10-web-row-anatomy-and-composition-001` (a lead, corroborated below against git, the PR, the review threads and Sonar).
 > The message's `landing-check` reads `complete: false` (`total_tokens`, `plugin_version` unknown: the opencode harness measured neither): the harness-gap defect (Open Defects F, OD 1), a recurrence.
 
+> **Correction 2026-12-18 (PLAN-6 analysis):** L3-1 (the open row menu covered by later rows) is **not reproduced in Chromium**. PLAN-6's lane wrote the first-row `elementFromPoint` case, found it passed with no lift, and recorded D4 as not built; its reasoning (current `container-type: inline-size` applies no layout containment and no stacking context) matches the current CSS Containment text as recalled, but the run is in a git-ignored log and WebKit and Gecko were not observed. Treat L3-1 as "not reproduced, evidence not in the repository", not as an open major. See `landings/PLAN-6.md` L2-1.
+
 ## Deliverable Fidelity vs Spec
 
 | Deliverable (spec) | Verdict | Evidence |
