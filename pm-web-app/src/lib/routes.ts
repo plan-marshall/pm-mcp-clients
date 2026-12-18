@@ -52,10 +52,10 @@ export type AppRoute =
   | 'listener-off';
 
 /** The levels the designer route may open a unit at (`compiled` is the wire's `default`). */
-export type DesignerLevel = 'project' | 'machine' | 'compiled';
+export const DESIGNER_LEVELS = ['project', 'machine', 'compiled'] as const;
 
-/** Every level the designer route accepts. */
-export const DESIGNER_LEVELS: ReadonlyArray<DesignerLevel> = ['project', 'machine', 'compiled'];
+/** Every level the designer route accepts, derived from the tuple the parser checks against. */
+export type DesignerLevel = (typeof DESIGNER_LEVELS)[number];
 
 /**
  * The wire level a route level names: `compiled` is the compiled `default` level of a unit.

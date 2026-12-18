@@ -1942,6 +1942,61 @@ describe('ProcessDesigner route reconciliation', () => {
     expect(screen.getByTestId('designer-unit')).toHaveTextContent('project-b-unit');
   });
 
+  it('does not re-adopt the old scope while the new project load is still pending', async () => {
+    const projectBText =
+      'workflow project-b-unit version 1 format 1\n---\nname: Project B unit\n---\n';
+    const projectBUnit: WorkflowUnit = {
+      name: 'project-b-unit',
+      group: 'project_owned',
+      level_in_force: 'project',
+      levels: [
+        { level: 'project', text: projectBText, revision: 1, digest: 'sha256:pb' },
+      ],
+    };
+    let resolveWorkflows: (units: WorkflowUnit[]) => void = () => {};
+    const workflows = vi.mocked(apiClient.getWorkflows);
+    workflows.mockReset();
+    workflows.mockImplementation((project) =>
+      project === 'project-b'
+        ? new Promise<WorkflowUnit[]>((resolve) => {
+            resolveWorkflows = resolve;
+          })
+        : Promise.resolve(units),
+    );
+    const { rerender } = render(ProcessDesigner, {
+      props: { projectId: 'project-a', unitId: 'phase-6-finalize', level: 'project' } as never,
+    });
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await makeDirty(`${finalizeText}state draft\n`);
+
+    runtimeStore.update((s) => ({
+      ...s,
+      designerProjectId: 'project-b',
+      designerUnitId: 'project-b-unit',
+      designerLevel: 'project',
+    }));
+    window.history.replaceState(null, '', '/designer?project=project-b&unit=project-b-unit&level=project');
+    await rerender({
+      projectId: 'project-b',
+      unitId: 'project-b-unit',
+      level: 'project',
+    } as never);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Discard the draft' }));
+    await tick();
+    await waitFor(() => expect(workflows).toHaveBeenCalledWith('project-b'));
+
+    // While the project's units are still being read, the discard must not re-run the route
+    // effect and adopt the unit against project A's units.
+    expect(window.location.pathname + window.location.search).toBe(
+      '/designer?project=project-b&unit=project-b-unit&level=project',
+    );
+    resolveWorkflows([projectBUnit]);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(projectBText));
+    expect(window.location.pathname + window.location.search).toBe(
+      '/designer?project=project-b&unit=project-b-unit&level=project',
+    );
+  });
+
   it('restores the loaded unit and level when Stay cancels navigation', async () => {
     const { rerender } = render(ProcessDesigner, {
       props: { projectId: 'project-a', unitId: 'phase-6-finalize', level: 'project' } as never,

@@ -69,13 +69,16 @@
   }
 
   /**
+   * @param kind the group's kind
    * @param name the block's name
-   * @returns its select button, when it is drawn
+   * @returns its select button in the group, when it is drawn
    */
-  function selectButton(name: string): HTMLButtonElement | null {
+  function selectButton(kind: BlockKind, name: string): HTMLButtonElement | null {
     if (!paletteElement) return null;
+    const group = paletteElement.querySelector<HTMLElement>(`[data-testid="block-group-${kind}"]`);
+    if (!group) return null;
     return (
-      Array.from(paletteElement.querySelectorAll<HTMLButtonElement>('[data-block-select]')).find(
+      Array.from(group.querySelectorAll<HTMLButtonElement>('[data-block-select]')).find(
         (element) => element.dataset.blockSelect === name,
       ) ?? null
     );
@@ -153,7 +156,7 @@
     const target = items[next];
     if (!target) return;
     activeName = { ...activeName, [kind]: target.name };
-    void tick().then(() => selectButton(target.name)?.focus());
+    void tick().then(() => selectButton(kind, target.name)?.focus());
   }
 </script>
 

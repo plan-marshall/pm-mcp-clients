@@ -111,6 +111,25 @@ describe('BlockPalette component', () => {
     );
   });
 
+  it('scopes arrow-key focus to the group when two kinds share a block name', async () => {
+    const duplicateCatalogue: WorkflowCatalogue = {
+      ...catalogue,
+      blocks: [
+        ...catalogue.blocks,
+        { ...commitBlock, kind: 'role', name: 'state', summary: 'A role named state.' },
+      ],
+    };
+    render(BlockPalette, { props: { catalogue: duplicateCatalogue } });
+    const roleGroup = screen.getByTestId('block-group-role');
+    const roleButton = within(roleGroup).getByTestId('block-select-state');
+    const roleList = roleGroup.querySelector('ul') as HTMLElement;
+
+    roleButton.focus();
+    await fireEvent.keyDown(roleList, { key: 'Home' });
+
+    await waitFor(() => expect(roleButton).toHaveFocus());
+  });
+
   it("names the selected block's Insert with the block too", () => {
     render(BlockPalette, { props: { catalogue, selected: commitBlock } });
 

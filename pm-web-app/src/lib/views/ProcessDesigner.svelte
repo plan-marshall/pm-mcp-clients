@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { t, currentLocale, messagesStore } from '../i18n';
   import { formatTime } from '../display/format';
   import { displayUnit, hasUnitName } from '../display';
@@ -595,13 +595,18 @@
     const projectChanged = nextProject !== appliedRouteProjectId;
     const unitChanged = nextUnit !== appliedRouteUnitId || nextLevel !== appliedRouteLevel;
     if (!projectChanged && !unitChanged) return;
-    guardDraft(() => {
-      if (projectChanged) {
-        void adoptProject(nextProject);
-      } else {
-        adoptRouteUnit(nextUnit, nextLevel);
-      }
-    });
+    // The guard reads the dirty state; reading it untracked keeps a discard from re-running the
+    // route effect while the adopted project's read is still pending (which would adopt the unit
+    // against the previous project's units).
+    untrack(() =>
+      guardDraft(() => {
+        if (projectChanged) {
+          void adoptProject(nextProject);
+        } else {
+          adoptRouteUnit(nextUnit, nextLevel);
+        }
+      }),
+    );
   });
 
   onMount(() => {
