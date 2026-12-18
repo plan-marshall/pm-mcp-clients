@@ -14,22 +14,22 @@ Status: `AGREED`. The process designer is the one part of the operator's work th
 [#what]
 == What Is Designed
 
-A workflow unit the operator may own. Which units those are is the runtime's, served with the units of a project; the designer shows them in three groups:
+A workflow unit the operator may own. Which units those are is the runtime's, served with the units of a project; the designer shows them as one list in four groups — phases and project-owned, axis variants, recipes, compiled only — one line per unit with its icon and the level in force below it. The acts (_Open_, _Start from a copy_, _Read_, _Remove…_) live in the row's `RowMenu`, never as visible buttons on the row; _A new recipe_ stands at the top of the recipes. The rows follow the flat-list rule of link:components.adoc#lists-and-rows[Components, Lists and rows]. The groups are:
 
 [cols="2,3,2",options="header"]
 |===
 |Group |Units |In the designer
 
-|Project-owned units
+|Phases and project-owned units
 |the phase units `phase-1-init`, `phase-2-refine`, `phase-3-outline`, `phase-4-plan`, `phase-5-execute`, `phase-sanity-check`, `phase-6-finalize`, and the `land` lane's `land`; `git.commit_and_push`, `remediation.*`, `replan`, `adjudicate.decisions`, `sanity-check`
 |opened, edited, placed, removed
 
-|Variants of the plan behaviour axes
+|Axis variants
 |`landing.*`, `method.*`, `ask.*`
 |opened, edited, placed, removed
 
 |Recipes
-|a recipe is a named workflow (type `recipe`) of this machine or of a project (link:../../../../pm-mcp-core/doc/specification/domain-extensions/05-recipes-and-extension-points.adoc#recipe-workflow[A Recipe Is a Workflow]), its file beside the recipe: `<PM_MCP_BASE>/recipes/<id>.pmwf` on the machine, `.marshall/recipes/<id>.pmwf` in the project
+|a recipe is a named workflow (type `recipe`) of this machine or of a project (link:../../../../pm-mcp-core/doc/specification/domain-extensions/05-recipes-and-extension-points.adoc#recipe-workflow[A Recipe Is a Workflow]), its file beside the recipe: `<PM_MCP_BASE>/recipes/<id>.pmwf` on the machine, `.marshall/recipes/<id>.pmwf` in the project; _A new recipe_ starts one from an empty template
 |opened, edited, placed, removed
 
 |Compiled only
@@ -42,11 +42,12 @@ A workflow unit the operator may own. Which units those are is the runtime's, se
 [#entry]
 == Where It Opens
 
-The designer is a route of its own, `/designer`, with the project it checks against and, where one is open, the unit (`/designer?project=pm-mcp-clients&unit=phase-6-finalize&level=project`); without a project it designs for this machine (`/designer?unit=landing.pull-request&level=machine`). It opens from:
+The designer is a route of its own, `/designer`, with the project it checks against and, where one is open, the unit and its level (`/designer?project=pm-mcp-clients&unit=phase-6-finalize&level=project`); without a project it designs for this machine (`/designer?unit=landing.pull-request&level=machine`). `level` takes `project`, `machine` and `compiled`: `compiled` is the wire's `default` level (the `level` of a `WorkflowUnitLevel`), and it opens the unit's compiled text read only, offered for any unit that has a `default` level, not only for compiled-only ones; no save and no remove are offered there. A called unit opens at its `level_in_force` from the units list, never at a level guessed from the route's default, and an address without `level` opens the level in force. It opens from:
 
-* *A project's settings* (its setup): the section _Process_ lists the project's units with the level in force (`Finalize · the project's copy`), each with _Open in the designer_, and _Design a unit_ opens the input choice for that project.
-* *The plan view*: the unit a phase or a sub-workflow came from is one step away: the node offers _Open in the designer_, which opens that unit at the level it came from in the plan's project (link:../shared/plan-view.adoc#kinds[Plan View, Phase, Sub-Workflow, State]); the plan itself is not changed by it.
+* *A project's page* (its setup): the section _Process_ lists the project's units with the level in force (`Finalize · the project's copy`), each with _Open in the designer_, and _Design a unit_ opens the input choice for that project.
+* *The plan view*: the head link and the left navigation rail's entry stay. A plan's node does not offer _Open in the designer_, since `ProcessNode` carries no unit name and no source level; that field is asked of core and never guessed.
 * *The machine settings*: _Workflow units of this machine_ lists the machine's copies and recipes, each with _Open in the designer_ and _Remove…_, and _Design a unit_ (link:machine-settings.adoc[Machine Settings]). It opens with no project chosen: the installed units are the machine's (`GET /api/v1/workflows`), the building blocks those of the machine scope (<<blocks>>), and the head reads _checked against this machine's projects_ (`designer.checked_against_machine`); choosing a project in the head is possible, never required.
+* *A call*: _Open_ on a call node of the rail and `Enter` on a call in the outline open the called unit one step down and write its `unit` and `level` through the route, so the browser's Back returns to the calling unit.
 
 *No CLI in between*: every request of the designer goes to the runtime's own `/api/v1/` on the web listener with the device's secret (link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#web-proxy[API Access & Device Secret]); none of them is `cli_only`, so a paired device and the browser on this machine's loopback listener read, validate, place, and remove alike. Placing and removing are operator acts of the web channel; they write no audit record, since a unit's origin is its frontmatter (<<frontmatter>>).
 
@@ -61,7 +62,7 @@ The designer is a route of its own, `/designer`, with the project it checks agai
 │ Process designer   Finalize · from the project's copy                            │
 │ checked against [ pm-mcp-clients ▾ ]                      [ Validate ] [Place…]  │
 ├────────────────────┬──────────────────────────────┬──────────────────────────────┤
-│ Building blocks    │ Text                         │ Structure                    │
+│ [Units][Blocks][About] Text                       │ Structure                    │
 │ [ search…        ] │  1 ---                       │ Finalize            sub-wf   │
 │ ▸ keywords    24   │  2 name: Finalize            │ → start  → adopt  → hand_back│
 │ ▸ primitives  42   │  …                           │ ├─ finalize.settle-commit    │
@@ -78,7 +79,7 @@ The designer is a route of its own, `/designer`, with the project it checks agai
 └──────────────────────────────────────────────────────────────────────────────────┘
 ----
 
-The head names the unit and where it came from, the project it is checked against, and the two acts. Below: the building blocks, the text, and the structure side by side; the validation as a band at the bottom, which opens to the findings or to the composed process (<<validate>>). The three panes stand side by side only while the workspace is wide enough for the building blocks, the structure and a text pane of at least 20 rem; narrower, the structure goes below the text, and narrower still the panes stand in one column — measured on the workspace itself (`@container`), never on the viewport.
+The head names the open unit and the level it came from (`Finalize · the project's copy`), the scope it is checked against (the select's machine entry reads _this machine's projects_) and the two acts. Below it the workspace holds one left panel with three tabs — _Units_, _Building blocks_ and _About_ (`designer.panel.*`) — the text, and the flow pane; the frontmatter lives in the _About_ tab, never above the structure. The workspace is measured on itself (`@container designer`), never on the viewport: from a `64rem` container the three columns stand side by side — the panel `17rem`, the text `minmax(20rem, 1fr)` and the flow pane `26.25rem`; from `45rem` to `64rem` the text and the flow pane (`22.5rem`) stand side by side and the left panel is a drawer opened from the text pane's head (_Units_), closing on Escape, on focus leaving it and on an outside click; below the phone switch the panes stack. Each pane is a named region (`designer.panel.label`, `designer.pane.text`, `designer.pane.structure`), so no two landmarks share a name. The validation band at the bottom opens to the findings or to the composed process (<<validate>>).
 
 [#input]
 == Choosing the Input (`designer.open`, `designer.input`)
@@ -91,18 +92,16 @@ The head names the unit and where it came from, the project it is checked agains
 
   [ Installed ]  [ Upload ]  [ Paste ]  [ Template ]
 
-  Start from an installed unit:
-        phase-6-finalize      the project's copy · in force       [ Open ]
-                              the compiled default, revision 4    [ Start from a copy ]
-        landing.pull-request  this machine's copy · in force      [ Open ]
-        remediation.ci-failure  the compiled default · in force   [ Start from a copy ]
-        epic                  compiled only: a building block, never replaced  [ Read ]
+  Start from an installed unit (one line each; the acts are in the row's menu):
+        phase-6-finalize      the project's copy      [ ⋯ Open · Start from a copy · Remove… ]
+        landing.pull-request  this machine's copy      [ ⋯ Open · Remove… ]
+        epic                  read only                [ ⋯ Read ]
 ----
 
 * *Upload*: a file chosen in the browser, read by the browser; it must be UTF-8 text no larger than the limit the runtime states for a unit (the line says it). Nothing is uploaded to the runtime until it is validated (<<validate>>).
 * *Paste*: the text as pasted; one paste, then edited in the text pane.
 * *A new recipe*: an empty unit of type `recipe` with its frontmatter to fill in (<<frontmatter>>); its key is the recipe's, which a delivered recipe must not hold (<<place>>).
-* *An installed unit*: the units of the project (`GET /api/v1/projects/{project_id}/workflows`), or with no project chosen the machine's units and the compiled defaults (`GET /api/v1/workflows`), each with every level that has it and the one in force first; _Open_ opens a copy's text, _Start from a copy_ the compiled default's text as a new draft for this project or machine. A compiled-only unit opens read only.
+* *An installed unit*: the units of the project (`GET /api/v1/projects/{project_id}/workflows`), or with no project chosen the machine's units and the compiled defaults (`GET /api/v1/workflows`), each listed with the level in force below it; the row's `RowMenu` offers _Open_ (the copy's text at its level in force), _Start from a copy_ (the compiled default's text as a new draft for this project or machine) and _Remove…_; a compiled-only unit offers _Read_. A unit opened at `level=compiled` is read only, with no _Place…_ and no removal offered.
 * *Its name*: the unit's id comes from its header (`workflow phase-6-finalize version 5 format 1`), its display name from its frontmatter (`name: Finalize`); a text without a header that parses is refused before editing (`designer.input.no_header`). A text without a frontmatter opens with a finding at line 1 and the offer to add one (`designer.frontmatter.add`), which inserts the fields to fill in (<<frontmatter>>).
 * *The operator's own*: what is uploaded or pasted is the operator's content, trusted like code on this machine and never screened (link:../../../../pm-mcp-core/doc/specification/model-work/07-untrusted-text-screening.adoc#local-trusted[What Is on This Machine Is Trusted]); it never runs before it is validated and placed.
 
@@ -125,7 +124,7 @@ The one exception to _The screen is the state_: until it is placed, the unit bei
 [#frontmatter]
 == The Frontmatter
 
-The frontmatter at the top of the text (link:../../../../pm-mcp-core/doc/specification/workflow-dsl/01-grammar.adoc#unit-frontmatter[Unit Frontmatter]) is also shown as a panel above the structure, _About this unit_, kept in step with the text both ways like the structure:
+The frontmatter at the top of the text (link:../../../../pm-mcp-core/doc/specification/workflow-dsl/01-grammar.adoc#unit-frontmatter[Unit Frontmatter]) is shown in the left panel's _About_ tab, _About this unit_, kept in step with the text both ways like the structure:
 
 [source,text]
 ----
@@ -142,9 +141,11 @@ The frontmatter at the top of the text (link:../../../../pm-mcp-core/doc/specifi
                 reenter_execute · loop_back_outline
   Author        Oliver Wolff       Modified  2026-10-14   Release 0.9.0
   Signature     none
+  Changed in the text, lines 2–11.
 ----
 
-* *Edited as text or in the panel*: a field changed in the panel writes its line; a line changed in the text fills the panel. An entry or exit is added with its description line directly below it, as the frontmatter requires.
+* *Edited as text or in the panel*: a field changed in the panel writes its line; a line changed in the text fills the panel. One row stands per entry and per exit of the unit with its description (`designer.about.written_at` names where the panel writes them).
+* *Finding marks*: a field that carries a finding shows `✗` and its rule beside it (`INV-NAME-1`), as the text's line does; colour is never the only mark.
 * *The icon*: the required `icon` field (link:../../../../pm-mcp-core/doc/specification/workflow-dsl/01-grammar.adoc#unit-frontmatter[Unit Frontmatter]) names one icon of link:workflow-visual-language.adoc[Workflow Visual Language]; the panel shows the resolved icon beside the editable id and the installed-unit rows and the header carry the same icon. The text stays the source of truth: an unknown id stays visible and renders as `workflow.default`, while an empty value is the schema finding, not a silent fallback.
 * *Set on an edit*: the first change of the text sets the modification date to the day and the release to the runtime's version, and drops a signature, since it would no longer cover the content; one line says so (`designer.frontmatter.signature_dropped`).
 * *The author*: the operator's name, asked once on this device and offered from then on (`designer.frontmatter.author`); `plan-marshall` is the author of the delivered units only, and a draft that still names it is a finding until the operator's name replaces it.
@@ -187,7 +188,8 @@ The catalogue of the runtime, in the scope the designer is in: a project's as th
 ** *Sub-workflows*: the phases as sub-workflows, the reusable sub-workflows, and the compiled ones (marked _compiled only: called, never replaced_), each by its display name and id, with its description, parameters, entries, and exits; a sub-workflow with several entries offers one insert per entry.
 ** *Roles*: those of the effective role set of the scope, each with its class, for a task state and a `consult`.
 ** *Parameters*: the declarable parameters of the unit open, each with its compiled bounds, for a `declare`.
-* *Search*: one field over names, summaries, and parameter names of every group; the groups with a match open, the others close, each count then the number of matches; nothing matching says so (`designer.blocks.no_match`).
+* *Search*: one field over names, summaries, and parameter names of every group; the groups with a match open, the others close, each count then the number of matches; nothing matching says so (`designer.blocks.no_match`). The `link_relation` group is titled by its own word (`links`, never `parameters`).
+* *The list*: each group's list is one Tab stop, with `ArrowDown`, `ArrowUp`, `Home` and `End` moving inside it; every other item and each row's inline _Insert_ sits at `tabindex="-1"`, and the selected block's _Insert_ is a secondary act in its detail. The block rows follow the flat-list rule of link:components.adoc#lists-and-rows[Components, Lists and rows] (a structural separator, never an alternating tint or a computed style).
 * *A block's details*: selecting a block shows its summary, its parameters with their types and bounds, its outcomes (with their classes), what it needs (a role, a skill, a configuration key), where it may be used (the clauses and the unit kinds that take it), and the text it inserts (`designer.blocks.detail.*`).
 * *Insert* puts the block's text at the cursor, as the catalogue gives it (a state with its outcomes, a call with its parameters to fill in); the structure follows. A block the open unit cannot use shows its reason and cannot be inserted (`designer.blocks.not_here`).
 * *Kept current*: the catalogue carries the runtime's version and a digest. When the digest the app holds differs from the one the units' record or the event of a placing names (after an upgrade, or after a placing that changes a sub-workflow or a role set), the app loads it again and says so in one line (`designer.blocks.reloaded`); a draft is never changed by it, and a block it used that is gone shows at its next validation as a finding.
