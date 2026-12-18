@@ -2909,7 +2909,6 @@
     grid-area: structure;
     padding: var(--space-3);
     background-color: var(--color-bg-surface);
-    overflow-y: auto;
   }
 
   .designer__structure-title {
@@ -3139,6 +3138,10 @@
       grid-template-areas: 'text structure';
       grid-template-rows: minmax(0, 1fr);
       overflow: hidden;
+    }
+
+    .designer__structure {
+      overflow-y: auto;
     }
   }
 

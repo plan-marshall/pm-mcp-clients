@@ -41,11 +41,7 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
 
     // A machine unit is opened and its text is in the editor.
     await expect(page.getByTestId('workflow-text')).toHaveValue(/workflow landing\.pull-request/);
-    expect(await page.getByRole('tab').allTextContents()).toEqual([
-      'Units',
-      'Building blocks',
-      'About',
-    ]);
+    await expect(page.getByRole('tab')).toHaveText(['Units', 'Building blocks', 'About']);
 
     // The compiled-only unit is marked in the units list.
     await expect(page.getByTestId('unit-compiled-epic')).toBeVisible();
@@ -164,9 +160,14 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
       const clipped = await page.evaluate(() => {
         const active = document.activeElement;
         if (!active) return ['no active element'];
-        const rect = active.getBoundingClientRect();
+        // The ring is drawn on the row of an outline item (its children sit below it), or on the
+        // rail's select button itself.
+        const ringed = active.matches('.outline-tree__item')
+          ? (active.querySelector(':scope > .outline-tree__row') ?? active)
+          : active;
+        const rect = ringed.getBoundingClientRect();
         const failures = [];
-        for (let element = active.parentElement; element; element = element.parentElement) {
+        for (let element = ringed.parentElement; element; element = element.parentElement) {
           const style = getComputedStyle(element);
           const scrolls =
             /(auto|scroll)/.test(style.overflowY) || /(auto|scroll)/.test(style.overflowX);
