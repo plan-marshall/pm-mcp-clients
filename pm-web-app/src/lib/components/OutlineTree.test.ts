@@ -125,6 +125,40 @@ describe('OutlineTree', () => {
     expect(unit).toHaveFocus();
   });
 
+  it('ignores modified keys so Alt+ArrowLeft and Alt+O reach the browser or the view switch', async () => {
+    const user = userEvent.setup();
+    render(OutlineTree, { props: { rows: rows(), label: 'Structure' } });
+
+    await user.tab();
+    const unit = screen.getByTestId('outline-unit');
+    expect(unit).toHaveFocus();
+
+    await user.keyboard('{Alt>}{ArrowLeft}{/Alt}');
+    expect(unit).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('outline-entry-start')).toBeInTheDocument();
+
+    await user.keyboard('{Alt>}o{/Alt}');
+    expect(unit).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('moves the roving focus to the row whose chevron was clicked without choosing it', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(OutlineTree, {
+      props: { rows: rows(), label: 'Structure', onSelect },
+    });
+
+    const unit = screen.getByTestId('outline-unit');
+    const chevron = unit.querySelector(
+      ':scope > .outline-tree__row > .outline-tree__chevron',
+    ) as HTMLElement;
+    await user.click(chevron);
+
+    expect(unit).toHaveAttribute('aria-expanded', 'false');
+    expect(unit).toHaveFocus();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it('activates a call link with Enter and writes no address', async () => {
     const user = userEvent.setup();
     const onActivate = vi.fn();

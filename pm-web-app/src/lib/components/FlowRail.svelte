@@ -653,4 +653,17 @@
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
   }
+
+  @media (max-width: 767px) {
+    .flow-rail__back,
+    .flow-rail__open,
+    .flow-rail__node-open {
+      min-block-size: 44px;
+      min-inline-size: 44px;
+    }
+
+    .flow-rail__select {
+      min-block-size: 44px;
+    }
+  }
 </style>

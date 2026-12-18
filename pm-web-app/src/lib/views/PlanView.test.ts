@@ -1801,6 +1801,110 @@ describe('PlanView component', () => {
       }
     });
 
+    it('keeps the focus inside the process panel across repeated Alt+O presses', async () => {
+      const user = userEvent.setup();
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      const railSelect = screen.getByTestId('select-node-execute');
+      railSelect.focus();
+      await user.keyboard('{Alt>}o{/Alt}');
+      expect(screen.getByRole('tree', { name: 'Process Tree' })).toBeInTheDocument();
+      expect(screen.getByTestId('process-tree')).toContainElement(
+        document.activeElement as HTMLElement,
+      );
+
+      await user.keyboard('{Alt>}o{/Alt}');
+      expect(screen.getByTestId('flow-rail')).toBeInTheDocument();
+    });
+
+    it('resets the drill path when another plan opens in place', async () => {
+      let onEvent: ((event: string, data?: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback;
+        return () => {};
+      });
+      vi.spyOn(apiClient, 'getPlanProcess')
+        .mockResolvedValueOnce(nestedPlan())
+        .mockResolvedValue({ ...mockPlan, plan_id: 'other-plan', title: 'other-plan' });
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      await fireEvent.click(await screen.findByTestId('open-node-execute'));
+      expect(await screen.findByTestId('node-execute.envelope')).toBeInTheDocument();
+      expect(screen.getByTestId('flow-rail-path')).toHaveTextContent('fix-relay › execute');
+
+      runtimeStore.update((state) => ({ ...state, selectedPlanId: 'other-plan' }));
+      await waitFor(() => expect(screen.getByTestId('plan-title')).toHaveTextContent('other-plan'));
+      expect(screen.queryByTestId('flow-rail-path')).toBeNull();
+      expect(screen.getByTestId('node-execute')).toBeInTheDocument();
+      expect(onEvent).toBeDefined();
+    });
+
+    it('goes back one visible step when a refresh drops an intermediate drilled node', async () => {
+      let onEvent: ((event: string, data?: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback;
+        return () => {};
+      });
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(nestedPlan());
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      await fireEvent.click(await screen.findByTestId('open-node-execute'));
+      await screen.findByTestId('node-execute.envelope');
+      await fireEvent.click(screen.getByTestId('open-node-execute.envelope'));
+      await screen.findByTestId('node-execute.envelope.remediation');
+      expect(screen.getByTestId('flow-rail-path')).toHaveTextContent(
+        'fix-relay › execute › execute.envelope',
+      );
+
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlan);
+      onEvent?.('activity.changed');
+      await waitFor(() =>
+        expect(screen.getByTestId('flow-rail-path')).toHaveTextContent('fix-relay › execute'),
+      );
+      expect(screen.queryByTestId('node-execute.envelope.remediation')).toBeNull();
+
+      await fireEvent.click(screen.getByTestId('flow-rail-back'));
+      expect(await screen.findByTestId('node-execute')).toBeInTheDocument();
+      expect(screen.queryByTestId('flow-rail-path')).toBeNull();
+      expect(screen.getByTestId('select-node-execute')).toHaveFocus();
+    });
+
+    it('keeps an explicit choice when the browser refuses storage', async () => {
+      const listeners: Array<(event: { matches: boolean }) => void> = [];
+      const original = window.matchMedia;
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
+          listeners.push(listener),
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      const setItem = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
+        throw new Error('storage blocked');
+      });
+      window.localStorage.clear();
+      try {
+        render(PlanView);
+        await screen.findByTestId('plan-title');
+        const switchControl = screen.getByTestId('plan-process-switch');
+        await fireEvent.click(within(switchControl).getByRole('radio', { name: 'Outline' }));
+        expect(screen.getByRole('tree', { name: 'Process Tree' })).toBeInTheDocument();
+
+        for (const listener of listeners) listener({ matches: true });
+        for (const listener of listeners) listener({ matches: false });
+
+        expect(screen.getByRole('tree', { name: 'Process Tree' })).toBeInTheDocument();
+        expect(screen.queryByTestId('flow-rail')).toBeNull();
+      } finally {
+        setItem.mockRestore();
+        window.matchMedia = original;
+        window.localStorage.clear();
+      }
+    });
+
     it('switches the view on Alt+O over a rail node that opens one step down, without drilling into it', async () => {
       const user = userEvent.setup();
       vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(nestedPlan());

@@ -219,6 +219,9 @@
    * @param event the key press inside the tree
    */
   function onKeydown(event: KeyboardEvent): void {
+    // Modified keys belong to the browser, the screen reader or the view's own shortcut
+    // (Alt+Left is unbound, Alt+O switches the view): the tree's keys act on the bare key only.
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[role="treeitem"]');
     const currentId = target?.dataset.outlineId ?? activeId;
     if (currentId === null || currentId === undefined) return;
@@ -306,6 +309,7 @@
           return;
         }
         if (hasChildren && target.closest('.outline-tree__chevron')) {
+          focusRow(row.id);
           toggle(row);
           return;
         }

@@ -639,6 +639,77 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     expect(screen.queryByRole('tree')).toBeNull();
   });
 
+  it('keeps the focus inside the structure pane across repeated Alt+O presses', async () => {
+    const user = userEvent.setup();
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    const railSelect = await screen.findByTestId('rail-select-finalize.review');
+    railSelect.focus();
+    await user.keyboard('{Alt>}o{/Alt}');
+    expect(screen.getByRole('tree')).toBeInTheDocument();
+    expect(screen.getByTestId('designer-flow')).toContainElement(
+      document.activeElement as HTMLElement,
+    );
+
+    await user.keyboard('{Alt>}o{/Alt}');
+    expect(screen.getByTestId('flow-rail')).toBeInTheDocument();
+  });
+
+  it('does not mark a state named constructor with a finding it does not have', async () => {
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      structure: {
+        display_name: 'Finalize',
+        entries: ['start'],
+        exits: ['merged'],
+        states: [{ id: 'constructor', kind: 'state', outcomes: ['done'], calls: [] }],
+      },
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    const node = await screen.findByTestId('rail-node-constructor');
+    expect(node).not.toHaveClass('flow-rail__node--finding');
+    expect(node).not.toHaveTextContent('✗');
+  });
+
+  it('keeps an explicit choice when the browser refuses storage', async () => {
+    const listeners: Array<(event: { matches: boolean }) => void> = [];
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
+        listeners.push(listener),
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    const setItem = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('storage blocked');
+    });
+    window.localStorage.clear();
+    try {
+      render(ProcessDesigner);
+      await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+      await fireEvent.click(screen.getByTestId('validate-button'));
+      const switchControl = await screen.findByTestId('designer-view-switch');
+      await fireEvent.click(within(switchControl).getByRole('radio', { name: 'Outline' }));
+      expect(screen.getByRole('tree')).toBeInTheDocument();
+
+      for (const listener of listeners) listener({ matches: true });
+      for (const listener of listeners) listener({ matches: false });
+
+      expect(screen.getByRole('tree')).toBeInTheDocument();
+      expect(screen.queryByTestId('flow-rail')).toBeNull();
+    } finally {
+      setItem.mockRestore();
+      window.matchMedia = original;
+      window.localStorage.clear();
+    }
+  });
+
   it('does nothing on Alt+O while the focus is in the text editor', async () => {
     const user = userEvent.setup();
     render(ProcessDesigner);

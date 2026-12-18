@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { t, currentLocale, messagesStore } from '../i18n';
   import { formatTime } from '../display/format';
   import { displayUnit, hasUnitName } from '../display';
@@ -158,6 +158,8 @@
   let activeStateId = $state<string | null>(null);
   /** The view of the structure pane: the flow rail or its text equivalent, the outline. */
   let processView = $state<FlowView>('flow');
+  /** Whether the operator chose the view during this visit, so a failed write keeps the choice. */
+  let viewChosen = false;
   let isPhone = $state(false);
   let mediaQuery: MediaQueryList | null = null;
 
@@ -271,7 +273,9 @@
 
   /** The rule of a finding inside each state's lines: the whole range, not the first line only. */
   let stateFindings = $derived.by<Record<string, string>>(() => {
-    const found: Record<string, string> = {};
+    // A state id may be any word, `constructor` included: a null-prototype map keeps an absent
+    // finding absent instead of handing back an inherited value.
+    const found = Object.create(null) as Record<string, string>;
     const findings = result?.findings ?? [];
     for (const range of stateRanges) {
       const finding = findings.find(
@@ -484,8 +488,9 @@
 
   function onMediaChange(event: MediaQueryListEvent): void {
     isPhone = event.matches;
-    // With nothing stored the width decides; a remembered choice wins over the default.
-    if (readFlowView() === null) {
+    // With nothing stored and no choice made during this visit the width decides; a remembered
+    // or an explicit choice wins over the default.
+    if (!viewChosen && readFlowView() === null) {
       processView = defaultFlowView(event.matches);
     }
   }
@@ -1010,6 +1015,7 @@
    * @param view the chosen view
    */
   function setProcessView(view: FlowView): void {
+    viewChosen = true;
     processView = view;
     writeFlowView(view);
   }
@@ -1023,7 +1029,15 @@
   function onFlowPaneKeydown(event: KeyboardEvent): void {
     if (isAltOKey(event)) {
       event.preventDefault();
+      const panel = event.currentTarget as HTMLElement | null;
       setProcessView(processView === 'flow' ? 'outline' : 'flow');
+      // The switch replaces the focused rail or outline: when the focus fell out of the panel
+      // with the removed view, put it on the switch so the next Alt+O still reaches the handler.
+      void tick().then(() => {
+        if (panel && !panel.contains(document.activeElement)) {
+          panel.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
+        }
+      });
     }
   }
 

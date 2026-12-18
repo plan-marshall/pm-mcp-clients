@@ -128,6 +128,9 @@
       outlineRecord = null;
       intentAnnounced = null;
       outlineAnnounced = null;
+      // The drill path belongs to the plan left behind: a new plan opens at its top level.
+      drillIds = [];
+      drillOpenerId = null;
       void loadPlanProcess(true);
     } else if (current && lastLoadedPlanId === null) {
       lastLoadedPlanId = current;
@@ -944,6 +947,8 @@
 
   /** The view of the Process tab: the flow rail or its text equivalent, the outline. */
   let processView = $state<FlowView>('flow');
+  /** Whether the operator chose the view during this visit, so a failed write keeps the choice. */
+  let viewChosen = false;
   /** The ids of the nodes opened one step down in the rail (the path). */
   let drillIds = $state<string[]>([]);
   /** The node whose Open started the current drill step, to return the focus to on the way back. */
@@ -960,7 +965,7 @@
    * @param event the media query change
    */
   function onViewMediaChange(event: MediaQueryListEvent): void {
-    if (readFlowView() === null) {
+    if (!viewChosen && readFlowView() === null) {
       processView = defaultFlowView(event.matches);
     }
   }
@@ -1535,6 +1540,7 @@
    * @param view the chosen view
    */
   function setProcessView(view: FlowView): void {
+    viewChosen = true;
     processView = view;
     writeFlowView(view);
   }
@@ -1548,7 +1554,15 @@
   function onProcessKeydown(event: KeyboardEvent): void {
     if (isAltOKey(event)) {
       event.preventDefault();
+      const panel = event.currentTarget as HTMLElement | null;
       setProcessView(processView === 'flow' ? 'outline' : 'flow');
+      // The switch replaces the focused rail or outline: when the focus fell out of the panel
+      // with the removed view, put it on the switch so the next Alt+O still reaches the handler.
+      void tick().then(() => {
+        if (panel && !panel.contains(document.activeElement)) {
+          panel.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
+        }
+      });
     }
   }
 
@@ -1582,6 +1596,21 @@
     const opened = drillNodes.at(-1);
     const list = opened ? (opened.sub_nodes ?? []) : plan.nodes;
     return list.filter((node) => node.state !== 'not_in_plan');
+  });
+
+  // A refresh can drop an intermediate drilled node: the path stops at the last node still in the
+  // tree, and the stored path follows it, so Back removes the last visible step and its opener is
+  // always a node of the level it returns to.
+  $effect(() => {
+    if (!plan) return;
+    const resolved = drillNodes.map((entry) => entry.node_id);
+    if (
+      resolved.length !== drillIds.length ||
+      resolved.some((id, index) => drillIds[index] !== id)
+    ) {
+      drillIds = resolved;
+      drillOpenerId = resolved.length > 0 ? resolved[resolved.length - 1] : null;
+    }
   });
 
   /** The path of the opened level: the plan and the nodes opened one step down. */
@@ -1660,9 +1689,15 @@
 
   /** Goes back one step out of an opened sub-workflow and returns the focus to its opener. */
   function goBackOneStep(): void {
-    if (drillIds.length === 0) return;
-    const opener = drillOpenerId ?? drillIds[drillIds.length - 1];
-    drillIds = drillIds.slice(0, -1);
+    const resolved = drillNodes.map((entry) => entry.node_id);
+    if (resolved.length === 0) {
+      if (drillIds.length === 0) return;
+      drillIds = [];
+      drillOpenerId = null;
+      return;
+    }
+    const opener = resolved[resolved.length - 1];
+    drillIds = resolved.slice(0, -1);
     drillOpenerId = null;
     void tick().then(() => railComponent?.focusNode(opener));
   }
