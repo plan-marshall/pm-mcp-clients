@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-10",
+  "slug": "web-row-anatomy-and-composition",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "10-web-row-anatomy-and-composition",
+  "pr": "882",
+  "landing": "landings/PLAN-10.md",
+  "seq": 10
+}

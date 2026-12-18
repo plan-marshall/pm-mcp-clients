@@ -51,6 +51,11 @@ wider screen". Fix them. Test-first throughout.
    - Persona: plan-marshall:persona-documenter
    - Skills: pm-documents:ref-asciidoc, pm-documents:ref-documentation
    - Done when: the two documents carry the rules and strings named above, and the landing report names each place checked in the browser and what was seen (evidence order: `none`).
+7. The outline names each row by its own label, the rail's long ids wrap at the phone, and the clip test sees the ancestors
+   - Skills: pm-dev-frontend:css, pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Persona: plan-marshall:persona-implementer
+
+Done when: (Provenance: folded in 2026-12-18 from the landing analysis of PLAN-13, PR #883 merged as da4c7a1c, findings L3-1, L3-3, L3-4 and L2-4 of landings/PLAN-13.md; read by the orchestrator's leaf and re-read by the orchestrator at that merge: OutlineTree.svelte puts the whole subtree, a ul with role group, inside the li with role treeitem, which has no aria-label or aria-labelledby, so the name from content can include every descendant's text (what a screen reader announces was not shown by reading); the OutlineTree tests assert the name with a loose regular expression and cannot see it; FlowRail.svelte puts aria-label on plain div elements at about :349-352 and :375, where it is not announced; .flow-rail__label, .flow-rail__call-name, .flow-rail__job-name and .flow-rail__outcome carry no overflow-wrap, while .outline-tree__label does; the PlanView case that clips no focus ring only checks that the node has no overflow hidden and cannot see an ancestor scroll container; re-read again at this plan's head before anything is built, a point that no longer holds is recorded, not built.) (a) Each outline row's treeitem is named by its own label (aria-labelledby the row element), and an OutlineTree test asserts the exact accessible name of a parent row and of a leaf row with a name computation (not a regular expression) and fails when the subtree's text is part of the name. (b) The text that FlowRail puts in an aria-label on a non-interactive div is reachable by assistive technology (a role that takes a name, or visible or visually hidden text), and a test fails when it is a bare label on a div. (c) A long unbroken dotted id wraps in the rail's label, call name, job name and outcome at 390 px, asserted by the rule from the component's style through stylesheetOf, and a Playwright check at 390 px asserts that the rail's box has no horizontal overflow with such an id. (d) The PlanView case about clipped focus rings walks every ancestor of a rail node up to the page and asserts that none that scrolls or clips has less padding than the ring's width, and fails when the padding of .plan-tree-panel is removed. The landing report names, per point, the test that went red and the removal that did it.
 
 ## Standing Constraints
 
@@ -89,6 +94,10 @@ wider screen". Fix them. Test-first throughout.
 - OBSERVED: `doc/design/web-app/process-designer.adoc`
 - OBSERVED: `doc/design/web-app/process-designer-texts.adoc`
 - OBSERVED: `pm-web-e2e/tests/designer.spec.js`
+- OBSERVED: `pm-web-app/src/lib/components/OutlineTree.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/OutlineTree.test.ts`
+- OBSERVED: `pm-web-app/src/lib/components/FlowRail.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/PlanView.test.ts`
 
 ## Dependencies and Sequencing
 
