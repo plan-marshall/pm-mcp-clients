@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.jline.utils.AttributedString;
 
@@ -519,6 +520,48 @@ class TuiLayoutTest {
             var line = onlyRow(layout, TuiRow.leaf("plain", "row number 0 title"), -1, 80).toString();
 
             assertEquals("  row number 0 title", line.stripTrailing());
+        }
+
+        @Test
+        @DisplayName("the rule is faint when attributes are on, no text is faint")
+        void ruleIsFaintNoTextIs() {
+            var lines = layout.render(oneRow(TuiRow.leaf("r", "row number 1"), -1), 120, 8);
+            var rule = AnsiScreen.parse(lines.get(1).toAnsi(), 119, 1).cellStyles().getFirst();
+            var textCells = AnsiScreen.parse(lines.get(2).toAnsi(), 119, 1).cellStyles().getFirst();
+
+            assertAll(
+                                () -> assertEquals("\u2500".repeat(119), lines.get(1).toString()),
+                                () -> assertTrue(rule.stream().allMatch(AnsiScreen.CellStyle::dim)),
+                                () -> assertTrue(textCells.stream().noneMatch(AnsiScreen.CellStyle::dim))
+            );
+        }
+
+        @Test
+        @DisplayName("NO_COLOR keeps the rule faint and drops all role colour")
+        void noColorKeepsRuleFaint() {
+            var noColor = new TuiLayout("en", false, Style.forEnvironment(true, Map.of("NO_COLOR", "1"), "xterm"));
+            var lines = noColor.render(screen(0, 3), 120, 8);
+            var rule = AnsiScreen.parse(lines.get(1).toAnsi(), 119, 1).cellStyles().getFirst();
+            var all = lines.stream()
+                                .flatMap(line -> AnsiScreen.parse(line.toAnsi(), 119, 1).cellStyles().getFirst().stream())
+                                .toList();
+
+            assertAll(
+                                () -> assertTrue(rule.stream().allMatch(AnsiScreen.CellStyle::dim)),
+                                () -> assertTrue(all.stream().allMatch(cell -> cell.colour() < 0)),
+                                () -> assertTrue(all.stream().anyMatch(AnsiScreen.CellStyle::reverse),
+                                                    "the selected row stays reverse video")
+            );
+        }
+
+        @Test
+        @DisplayName("a dumb terminal renders no SGR attribute at all")
+        void dumbRendersNoAttributes() {
+            var dumb = new TuiLayout("en", false, Style.forEnvironment(true, Map.of(), "dumb"));
+            var lines = dumb.render(screen(0, 3), 120, 8);
+
+            assertTrue(lines.stream().allMatch(line -> line.toAnsi().indexOf('\u001b') < 0),
+                                lines.stream().map(org.jline.utils.AttributedString::toAnsi).toList().toString());
         }
 
         @Test
