@@ -175,6 +175,10 @@
   let routeUnitSeeded = false;
   /** The wire level of the text the editor currently holds. */
   let openedLevel = $state<string | null>(null);
+  /** Whether the editor holds a new draft started from a compiled default copy. */
+  let copiedDraft = $state(false);
+  /** The unit row whose menu trigger holds the units list's single Tab stop. */
+  let unitTabStop = $state<string | null>(null);
 
   // Editor and structure
   let textareaElement = $state<HTMLTextAreaElement | null>(null);
@@ -349,7 +353,15 @@
   );
   let isCompiledOnly = $derived(targetUnit?.group === 'compiled_only');
   /** Whether the text on screen is a compiled default copy: read-only, never saved or removed. */
-  let isCompiledLevel = $derived(openedLevel === 'default' || isCompiledOnly);
+  let isCompiledLevel = $derived(
+    (openedLevel === 'default' && !copiedDraft) || isCompiledOnly,
+  );
+  /** The unit whose row menu trigger holds the units list's single Tab stop. */
+  let activeUnitTab = $derived(
+    unitTabStop && units.some((unit) => unit.name === unitTabStop)
+      ? unitTabStop
+      : (units[0]?.name ?? null),
+  );
   /** Whether the editor, the frontmatter and the blocks may be edited. */
   let isReadOnly = $derived(isPhone || isCompiledLevel);
   /** The wire level the head names for the open unit. */
@@ -407,7 +419,7 @@
     { id: 'outline', label: $t('designer.view.outline') },
   ]);
 
-  /** The unit's structure as the flow rail nodes: one node per state, in the order of the text. */
+  /** The flow nodes of the designer, in the runtime structure's order (which the runtime parses from the text). */
   let flowNodes = $derived.by<FlowRailNode[]>(() => {
     if (!structure) return [];
     return structure.states.map((state) => {
@@ -555,6 +567,7 @@
   /** The author prompt is offered once per device, when the unit names no author yet. */
   let needsAuthor = $derived(
     !isCompiledOnly &&
+      !isCompiledLevel &&
       !savedAuthor &&
       (frontmatter.author === '' || frontmatter.author === 'plan-marshall'),
   );
@@ -767,6 +780,7 @@
         structure = null;
         dirty = true;
         touched = true;
+        copiedDraft = false;
         const existing = units.find((unit) => unit.name === unitName);
         openedLevel = existing?.level_in_force ?? null;
         appliedRouteUnitId = unitName || null;
@@ -817,6 +831,7 @@
       unit.levels.find((entry) => entry.level === unit.level_in_force) ??
       unit.levels[0];
     openedLevel = level?.level ?? unit.level_in_force ?? null;
+    copiedDraft = false;
     unitName = unit.name;
     unitKind = unit.frontmatter?.type || 'subworkflow';
     text = level?.text ?? '';
@@ -833,6 +848,36 @@
     appliedRouteUnitId = unit.name;
     appliedRouteLevel = openedLevel ? designerLevelOfWireLevel(openedLevel) : null;
     replaceDesignerRoute(projectId, unit.name, appliedRouteLevel, intent);
+  }
+
+  /**
+   * Starts an editable draft from a unit's compiled default copy, placing nothing until validated.
+   *
+   * @param unit the unit whose compiled default is copied
+   */
+  function startFromCopy(unit: WorkflowUnit): void {
+    const defaultLevel = unit.levels.find((entry) => entry.level === 'default');
+    if (!defaultLevel) return;
+    retireComparison();
+    openedLevel = 'default';
+    copiedDraft = true;
+    unitName = unit.name;
+    unitKind = unit.frontmatter?.type || 'subworkflow';
+    text = defaultLevel.text;
+    digest = null;
+    result = null;
+    structure = null;
+    outdated = false;
+    placeMessage = '';
+    placeStage = 'idle';
+    touched = false;
+    dirty = true;
+    signatureDropped = false;
+    clearDraft();
+    saveDraft();
+    appliedRouteUnitId = unit.name;
+    appliedRouteLevel = null;
+    replaceDesignerRoute(projectId, unit.name, null, 'replace');
   }
 
   /**
@@ -1093,6 +1138,7 @@
     signatureDropped = false;
     notice = '';
     openedLevel = null;
+    copiedDraft = false;
     appliedRouteUnitId = name;
     appliedRouteLevel = null;
     replaceDesignerRoute(projectId, name, null, 'replace');
@@ -1401,6 +1447,44 @@
   }
 
   /**
+   * @param name the unit's name
+   * @returns the unit row's menu trigger, when it is drawn
+   */
+  function unitTrigger(name: string): HTMLElement | null {
+    if (!panelElement) return null;
+    return (
+      Array.from(panelElement.querySelectorAll<HTMLElement>('[data-unit-menu]')).find(
+        (element) => element.dataset.unitMenu === name,
+      ) ?? null
+    );
+  }
+
+  /**
+   * Moves the units list's single Tab stop with the arrow keys, Home and End.
+   *
+   * @param event the key press inside the units list
+   */
+  function onUnitsKeydown(event: KeyboardEvent): void {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('[role="menu"]')) return;
+    const trigger = target?.closest<HTMLElement>('[data-unit-menu]');
+    if (!trigger || units.length === 0) return;
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const current = units.findIndex((unit) => unit.name === trigger.dataset.unitMenu);
+    let next = Math.max(0, current);
+    if (event.key === 'ArrowDown') next = Math.min(next + 1, units.length - 1);
+    else if (event.key === 'ArrowUp') next = Math.max(next - 1, 0);
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = units.length - 1;
+    const nextUnit = units[next];
+    if (!nextUnit) return;
+    unitTabStop = nextUnit.name;
+    void tick().then(() => unitTrigger(nextUnit.name)?.focus());
+  }
+
+  /**
    * The acts of one installed unit's row menu.
    *
    * @param unit the unit of the row
@@ -1427,7 +1511,7 @@
       items.push({
         id: `unit-copy-${unit.name}`,
         label: $t('designer.installed.copy'),
-        onclick: () => guardDraft(() => openUnit(unit, 'default')),
+        onclick: () => guardDraft(() => startFromCopy(unit)),
       });
     }
     if (!(unit.name === unitName && isCompiledLevel)) {
@@ -1821,6 +1905,9 @@
         <Button
           variant="secondary"
           disabled={!result?.valid || outdated || isPlacing}
+          disabledReason={!result?.valid || outdated
+            ? $t('designer.place.disabled_reason')
+            : undefined}
           loading={isPlacing}
           onclick={openPlace}
           data-testid="place-button"
@@ -1940,7 +2027,11 @@
         {#if units.length === 0}
           <p class="designer__units-empty">—</p>
         {:else}
-          <div class="designer__units-list list-rows" data-testid="units-list">
+          <div
+            class="designer__units-list list-rows"
+            data-testid="units-list"
+            onkeydown={onUnitsKeydown}
+          >
             {#each unitGroups as group (group.group)}
               <section class="designer__unit-group" data-testid={`unit-group-${group.group}`}>
                 <h3 class="designer__unit-group-title">
@@ -1984,6 +2075,8 @@
                           items={unitMenuItems(unit)}
                           label={$t('designer.units.actions', { unit: unit.name })}
                           confirmDestructive={false}
+                          tabindex={activeUnitTab === unit.name ? 0 : -1}
+                          data-unit-menu={unit.name}
                           data-testid={`unit-menu-${unit.name}`}
                         />
                       </div>

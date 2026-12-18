@@ -1041,6 +1041,68 @@ describe('PlanView component', () => {
     expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('execute.land');
   });
 
+  it('drills to the nested running task node on a refresh that changes the default selection', async () => {
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    const nestedRunning: ProcessTree = {
+      ...mockPlan,
+      current_position_path: [],
+      nodes: [
+        mockPlan.nodes[0],
+        {
+          ...mockPlan.nodes[1],
+          state: 'planned',
+          leaf_tasks: [],
+          sub_nodes: [
+            {
+              node_id: 'execute.land',
+              title: 'execute.land',
+              kind: 'tasks',
+              state: 'running',
+              run_count: 1,
+              current_run: 1,
+              duration_seconds: 120,
+              sub_nodes: [],
+              leaf_tasks: [
+                {
+                  task_id: 'TASK-009',
+                  role: 'implement',
+                  harness: 'claude',
+                  model: 'sonnet',
+                  attempt: 1,
+                  status: 'running',
+                  duration_seconds: 60,
+                  tokens_so_far: 100,
+                },
+              ],
+            },
+          ],
+        },
+        mockPlan.nodes[2],
+      ],
+    };
+    vi.spyOn(apiClient, 'getPlanProcess')
+      .mockResolvedValueOnce(mockPlan)
+      .mockResolvedValue(nestedRunning);
+
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+    expect(screen.getByTestId('select-node-execute')).toHaveAttribute('aria-current', 'true');
+
+    onEvent?.('phase.changed');
+    await waitFor(() =>
+      expect(screen.getByTestId('select-node-execute.land')).toHaveAttribute(
+        'aria-current',
+        'true',
+      ),
+    );
+    expect(screen.getByTestId('flow-rail-path')).toHaveTextContent('fix-relay › execute');
+    expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('execute.land');
+  });
+
   it('narrates a done phase without fetching task activity', async () => {
     render(PlanView);
 

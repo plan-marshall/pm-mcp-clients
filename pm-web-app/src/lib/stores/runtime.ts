@@ -2080,22 +2080,6 @@ export function replaceDesignerProject(projectId: string | null): void {
 }
 
 /**
- * Opens a called unit one step down: the address pushes a new history entry, so Back returns to
- * the calling unit.
- *
- * @param projectId the project scope the designer shows
- * @param unitId the called unit to open
- * @param level the route level the called unit opens at
- */
-export function pushDesignerRoute(
-  projectId: string | null,
-  unitId: string | null,
-  level: DesignerLevel | null,
-): void {
-  replaceDesignerRoute(projectId, unitId, level, 'push');
-}
-
-/**
  * Takes the route the address bar names, if it names one of the app's routes.
  *
  * The whole address is read: the selection, the lens's mode and grouping, the tab, the object

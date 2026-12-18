@@ -300,7 +300,7 @@
   }
 
   /**
-   * Loads the setup tab: the project's own values and the steps of its setup.
+   * Loads the setup tab: the project's own values, the steps of its setup and its workflow units.
    *
    * @param projectId the project
    */

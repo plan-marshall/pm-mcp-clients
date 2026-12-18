@@ -442,6 +442,7 @@ describe('ProcessDesigner view', () => {
       'INV-FIN-1 · line 42, column 3: a mandatory finalize step is missing',
     );
     expect(screen.getByTestId('place-button')).toBeDisabled();
+    expect(screen.getByTestId('place-button')).toHaveAttribute('title', 'Validate first.');
   });
 });
 
@@ -2463,6 +2464,9 @@ describe('ProcessDesigner: the route, the ways in and call addresses (PLAN-14 D1
 
     await fireEvent.click(screen.getByTestId('unit-menu-phase-6-finalize'));
     expect(screen.queryByTestId('action-unit-remove-phase-6-finalize')).toBeNull();
+    await fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    expect(screen.queryByTestId('designer-author-input')).toBeNull();
   });
 
   it('opens a call target at its level_in_force and writes unit and level through the rail and the outline', async () => {
@@ -2728,6 +2732,40 @@ describe('ProcessDesigner: the units tab and the head (PLAN-14 D3)', () => {
     const selected = ruleOf(sheet, '.designer__unit-row--active');
     expect(selected).toContain('--color-brand-subtle');
     expect(selected).toMatch(/border-inline-start:\s*3px solid var\(--color-brand\)/);
+  });
+
+  it('starts an editable draft from a compiled default copy', async () => {
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+
+    await chooseUnitAct('phase-6-finalize', 'copy');
+    await waitFor(() =>
+      expect(screen.getByTestId('workflow-text')).toHaveValue(
+        'workflow phase-6-finalize version 1 format 1\n',
+      ),
+    );
+    const editor = screen.getByTestId('workflow-text');
+    expect(editor).not.toHaveAttribute('readonly');
+    expect(screen.getByTestId('place-button')).toBeInTheDocument();
+  });
+
+  it('gives the units list one Tab stop and moves its focus with the arrow keys', async () => {
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+
+    const first = screen.getByTestId('unit-menu-phase-6-finalize');
+    const second = screen.getByTestId('unit-menu-landing.pull-request');
+    expect(first).toHaveAttribute('tabindex', '0');
+    expect(second).toHaveAttribute('tabindex', '-1');
+
+    first.focus();
+    await fireEvent.keyDown(first, { key: 'ArrowDown' });
+    await waitFor(() => expect(second).toHaveFocus());
+    expect(second).toHaveAttribute('tabindex', '0');
+    expect(first).toHaveAttribute('tabindex', '-1');
+    await fireEvent.keyDown(second, { key: 'ArrowUp' });
+    await waitFor(() => expect(first).toHaveFocus());
+    expect(first).toHaveAttribute('tabindex', '0');
   });
 });
 

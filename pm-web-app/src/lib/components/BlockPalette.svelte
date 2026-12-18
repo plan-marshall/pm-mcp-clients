@@ -82,14 +82,60 @@
   }
 
   /**
-   * Moves the group's Tab stop with the arrow keys, Home and End.
+   * @param kind the group's kind
+   * @returns the group's toggle button, when it is drawn
+   */
+  function toggleButton(kind: BlockKind): HTMLButtonElement | null {
+    if (!paletteElement) return null;
+    return (
+      Array.from(paletteElement.querySelectorAll<HTMLButtonElement>('[data-group-toggle]')).find(
+        (element) => element.dataset.groupToggle === kind,
+      ) ?? null
+    );
+  }
+
+  /**
+   * Lets the keyboard open and close a group when its toggle has the focus.
+   *
+   * @param event the key press on the group's toggle
+   * @param kind the group's kind
+   * @param open whether the group is open
+   */
+  function onGroupToggleKeydown(event: KeyboardEvent, kind: BlockKind, open: boolean): void {
+    if (event.key === 'ArrowRight' && !open) {
+      event.preventDefault();
+      toggleGroup(kind, false);
+      void tick().then(() => {
+        toggleButton(kind)
+          ?.closest('section')
+          ?.querySelector<HTMLButtonElement>('[data-block-select]')
+          ?.focus();
+      });
+    } else if (event.key === 'ArrowLeft' && open) {
+      event.preventDefault();
+      toggleGroup(kind, true);
+    }
+  }
+
+  /**
+   * Moves the group's Tab stop with the arrow keys, Home and End, and leaves the list with
+   * `ArrowLeft` to its group's toggle.
    *
    * @param event the key press inside one list
    * @param kind the list's kind
    * @param items the list's blocks
    */
   function onListKeydown(event: KeyboardEvent, kind: BlockKind, items: BuildingBlock[]): void {
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) || items.length === 0) {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      toggleGroup(kind, true);
+      void tick().then(() => toggleButton(kind)?.focus());
+      return;
+    }
+    if (
+      !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) ||
+      items.length === 0
+    ) {
       return;
     }
     event.preventDefault();
@@ -162,8 +208,10 @@
                 class="palette__group-toggle"
                 aria-expanded={group.open}
                 tabindex="-1"
+                data-group-toggle={group.kind}
                 data-testid={`block-group-toggle-${group.kind}`}
                 on:click={() => toggleGroup(group.kind, group.open)}
+                on:keydown={(event) => onGroupToggleKeydown(event, group.kind, group.open)}
               >
                 {groupLabel(group.kind)}
                 <span class="palette__count">{group.items.length}</span>
@@ -251,7 +299,7 @@
       <h4 class="palette__detail-heading">{$t('designer.blocks.detail.inserts')}</h4>
       <pre class="palette__template" data-testid="block-template">{selected.template}</pre>
       <Button
-        variant="primary"
+        variant="secondary"
         on:click={() => onInsert(selected)}
         aria-label={$t('designer.blocks.insert_named', { block: selected.name })}
         data-dsl-token="true"
@@ -363,7 +411,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-    padding-block: var(--space-1);
+    padding-block: var(--space-2);
   }
 
   .palette__item--selected {
