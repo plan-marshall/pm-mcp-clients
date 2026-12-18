@@ -5,6 +5,7 @@
   import { displayUnit, hasUnitName } from '../display';
   import Button from '../components/Button.svelte';
   import RowMenu, { type RowMenuItem } from '../components/RowMenu.svelte';
+  import Tabs, { type TabItem } from '../components/Tabs.svelte';
   import BlockPalette from '../components/BlockPalette.svelte';
   import WorkflowIcon from '../components/WorkflowIcon.svelte';
   import Icon from '../components/Icon.svelte';
@@ -187,6 +188,47 @@
   let isPhone = $state(false);
   let mediaQuery: MediaQueryList | null = null;
 
+  /** The active tab of the left panel. */
+  type PanelTab = 'units' | 'blocks' | 'about';
+  let activePanel = $state<PanelTab>('units');
+  /** Whether the left panel is open as a drawer below the 64rem container breakpoint. */
+  let drawerOpen = $state(false);
+  let panelElement = $state<HTMLElement | null>(null);
+  let panelOpenButton = $state<HTMLButtonElement | null>(null);
+
+  /** The tabs of the left panel. */
+  const panelTabs = $derived<TabItem[]>([
+    {
+      id: 'units',
+      label: $t('designer.panel.units'),
+      tabId: 'designer-tab-units',
+      panelId: 'designer-panel-units',
+    },
+    {
+      id: 'blocks',
+      label: $t('designer.blocks.title'),
+      tabId: 'designer-tab-blocks',
+      panelId: 'designer-panel-blocks',
+    },
+    {
+      id: 'about',
+      label: $t('designer.panel.about'),
+      tabId: 'designer-tab-about',
+      panelId: 'designer-panel-about',
+    },
+  ]);
+
+  /** The order of the unit groups in the units tab. */
+  const UNIT_GROUP_ORDER = ['project_owned', 'axis_variant', 'recipe', 'compiled_only'] as const;
+
+  /** The installed units grouped as the design names them; recipes always show their new act. */
+  let unitGroups = $derived.by(() =>
+    UNIT_GROUP_ORDER.map((group) => ({
+      group,
+      units: units.filter((unit) => unit.group === group),
+    })).filter((entry) => entry.units.length > 0 || entry.group === 'recipe'),
+  );
+
   // Placing
   let placeStage = $state<PlaceStage>('idle');
   let placeTargetProject = $state<string | null>(null);
@@ -258,6 +300,46 @@
   /** The frontmatter as the text currently has it. */
   let frontmatter = $derived<FrontmatterFields>(parseUnit(text).fields);
   let hasFrontmatter = $derived(parseUnit(text).hasFrontmatter);
+  /** The 1-based line where the frontmatter opens and closes in the text. */
+  let frontmatterRange = $derived.by<{ from: number; to: number } | null>(() => {
+    const lines = text.split('\n');
+    const open = lines.findIndex((line, index) => index > 0 && line.trim() === '---');
+    if (open < 0) return null;
+    const close = lines.findIndex((line, index) => index > open && line.trim() === '---');
+    if (close < 0) return null;
+    return { from: open + 1, to: close + 1 };
+  });
+  /** The 1-based line of each frontmatter field and entry/exit row. */
+  let frontmatterFieldLines = $derived.by<Record<string, number>>(() => {
+    const found: Record<string, number> = {};
+    const lines = text.split('\n');
+    const open = lines.findIndex((line, index) => index > 0 && line.trim() === '---');
+    if (open < 0) return found;
+    const close = lines.findIndex((line, index) => index > open && line.trim() === '---');
+    if (close < 0) return found;
+    const scalarKeys: Record<string, string> = {
+      name: 'displayName',
+      description: 'description',
+      type: 'type',
+      icon: 'icon',
+      author: 'author',
+      modified: 'modified',
+      release: 'release',
+      signature: 'signature',
+    };
+    for (let index = open + 1; index < close; index += 1) {
+      const line = lines[index].trim();
+      const scalar = /^([A-Za-z][\w.-]*)\s*:/.exec(line);
+      if (scalar && scalarKeys[scalar[1]] && found[scalarKeys[scalar[1]]] === undefined) {
+        found[scalarKeys[scalar[1]]] = index + 1;
+      }
+      const iface = /^(entry|exit)\s+(\S+)/.exec(line);
+      if (iface && found[`${iface[1]}:${iface[2]}`] === undefined) {
+        found[`${iface[1]}:${iface[2]}`] = index + 1;
+      }
+    }
+    return found;
+  });
   /** The selected unit's icon; an empty draft shows the neutral fallback until validation refuses it. */
   let currentIcon = $derived(frontmatter.icon || 'workflow.default');
 
@@ -864,12 +946,24 @@
   }
 
   /**
-   * Appends a building block's template; the palette is offered only where the text is editable.
+   * Inserts a building block's template at the cursor; the palette is offered only where the text
+   * is editable.
    *
    * @param block the block the operator chose
    */
   function insertBlock(block: BuildingBlock): void {
-    text = `${text.replace(/\s+$/, '')}\n${block.template}\n`;
+    if (textareaElement) {
+      const start = textareaElement.selectionStart ?? text.length;
+      const end = textareaElement.selectionEnd ?? start;
+      const insertion = block.template;
+      text = `${text.slice(0, start)}${insertion}${text.slice(end)}`;
+      const caret = start + insertion.length;
+      void tick().then(() => {
+        textareaElement?.setSelectionRange(caret, caret);
+      });
+    } else {
+      text = `${text}${block.template}`;
+    }
     if (!touched) touched = true;
     afterEdit();
   }
@@ -925,6 +1019,25 @@
       }));
       if (kind === 'entries') fields.entries = next;
       else fields.exits = next;
+    });
+  }
+
+  /**
+   * Writes one interface row's description into the text.
+   *
+   * @param kind entries or exits
+   * @param id the entry's or exit's id
+   * @param description its description line
+   */
+  function setInterfaceDescription(
+    kind: 'entries' | 'exits',
+    id: string,
+    description: string,
+  ): void {
+    applyFrontmatterEdit((fields) => {
+      const list = kind === 'entries' ? fields.entries : fields.exits;
+      const item = list.find((entry) => entry.id === id);
+      if (item) item.description = description;
     });
   }
 
@@ -1038,6 +1151,29 @@
     guardDraft(() => openIntakeText(template));
   }
 
+  /** Starts a draft from an empty recipe template, at the top of the recipes group. */
+  function startNewRecipe(): void {
+    const name = 'new-recipe';
+    const release = catalogue?.runtime_version ?? '';
+    const modified = new Date().toISOString().slice(0, 10);
+    const template = [
+      `workflow ${name} version 1 format 1`,
+      '---',
+      `name: ${name}`,
+      'description:',
+      'type: recipe',
+      'icon: recipe.default',
+      `author: ${savedAuthor}`,
+      `modified: ${modified}`,
+      `release: ${release}`,
+      '---',
+      'state start',
+      '  done -> done',
+      '',
+    ].join('\n');
+    guardDraft(() => openIntakeText(template));
+  }
+
   /** Reads the cursor's line and selects its state in the structure. */
   function updateCursorFromTextarea(): void {
     if (!textareaElement) return;
@@ -1123,23 +1259,46 @@
   }
 
   /**
+   * Whether a key press happens inside a text field, where an Alt-only key composes a character
+   * and never fires a shortcut.
+   *
+   * @param target the event's target
+   * @returns whether the target is a text entry
+   */
+  function isTextEntryTarget(target: EventTarget | null): boolean {
+    return (
+      target instanceof HTMLElement &&
+      Boolean(target.closest('input, textarea, select, [contenteditable="true"]'))
+    );
+  }
+
+  /**
+   * Toggles the Flow / Outline switch and keeps the focus in the host when the view replaced the
+   * focused node.
+   *
+   * @param event the key press
+   * @param host the element the switch was pressed in
+   */
+  function toggleProcessViewWithKey(event: KeyboardEvent, host: HTMLElement | null): void {
+    event.preventDefault();
+    setProcessView(processView === 'flow' ? 'outline' : 'flow');
+    void tick().then(() => {
+      if (host && !host.contains(document.activeElement)) {
+        host.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
+      }
+    });
+  }
+
+  /**
    * The Flow / Outline switch's key: `Alt`+`O` toggles the view from the rail and from the
    * outline, never from a text field (the handler sits on the flow pane, not on the document).
    *
    * @param event the key press inside the flow pane
    */
   function onFlowPaneKeydown(event: KeyboardEvent): void {
+    if (isTextEntryTarget(event.target)) return;
     if (isAltOKey(event)) {
-      event.preventDefault();
-      const panel = event.currentTarget as HTMLElement | null;
-      setProcessView(processView === 'flow' ? 'outline' : 'flow');
-      // The switch replaces the focused rail or outline: when the focus fell out of the panel
-      // with the removed view, put it on the switch so the next Alt+O still reaches the handler.
-      void tick().then(() => {
-        if (panel && !panel.contains(document.activeElement)) {
-          panel.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
-        }
-      });
+      toggleProcessViewWithKey(event, event.currentTarget as HTMLElement | null);
     }
   }
 
@@ -1153,6 +1312,82 @@
     const listener = (event: KeyboardEvent) => onFlowPaneKeydown(event);
     node.addEventListener('keydown', listener);
     return () => node.removeEventListener('keydown', listener);
+  }
+
+  /**
+   * The left panel's keys: `Escape` closes the open drawer, and `Alt`+`O` fires the Flow / Outline
+   * switch with its one meaning, never from a text field.
+   *
+   * @param event the key press inside the panel
+   */
+  function onPanelKeydown(event: KeyboardEvent): void {
+    if (isTextEntryTarget(event.target)) return;
+    if (event.key === 'Escape' && drawerOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      drawerOpen = false;
+      return;
+    }
+    if (isAltOKey(event)) {
+      toggleProcessViewWithKey(event, panelElement);
+    }
+  }
+
+  /**
+   * Binds the panel's keys on the panel element.
+   *
+   * @param node the panel element
+   * @returns the cleanup
+   */
+  function attachPanelKeydown(node: HTMLElement): () => void {
+    const listener = (event: KeyboardEvent) => onPanelKeydown(event);
+    node.addEventListener('keydown', listener);
+    return () => node.removeEventListener('keydown', listener);
+  }
+
+  /**
+   * Closes the open drawer when the focus leaves it.
+   *
+   * @param event the focusout event
+   */
+  function onPanelFocusOut(event: FocusEvent): void {
+    if (!drawerOpen) return;
+    const next = event.relatedTarget as Node | null;
+    if (!next) return;
+    if (panelElement?.contains(next)) return;
+    if (panelOpenButton?.contains(next)) return;
+    drawerOpen = false;
+  }
+
+  /**
+   * Closes the open drawer on a click outside it.
+   *
+   * @param event the window click
+   */
+  function onDrawerWindowClick(event: MouseEvent): void {
+    if (!drawerOpen) return;
+    const target = event.target as Node | null;
+    if (!target) return;
+    if (panelElement?.contains(target)) return;
+    if (panelOpenButton?.contains(target)) return;
+    drawerOpen = false;
+  }
+
+  /**
+   * @param line the 1-based line of the field in the text, if any
+   * @returns the rule of a finding on that line
+   */
+  function frontmatterFinding(line: number | undefined): string | undefined {
+    if (!line) return undefined;
+    return findingLines[line];
+  }
+
+  /** Opens the left panel as a drawer below the 64rem workspace breakpoint. */
+  function openDrawer(): void {
+    drawerOpen = true;
+    void tick().then(() => {
+      panelElement?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+    });
   }
 
   /**
@@ -1470,13 +1705,21 @@
     isRemoving = true;
     try {
       await apiClient.removeWorkflowUnit(asked.projectId, asked.unit.name);
-      pendingRemoval = null;
+      const activeBeforeClose =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const operatorAct =
+        activeBeforeClose !== null &&
+        activeBeforeClose.isConnected &&
+        !activeBeforeClose.closest('[role="dialog"]');
       await loadAll();
+      pendingRemoval = null;
+      await tick();
       // The act that opened the confirmation went with the removed row; the heading outlives the
       // list, so the focus goes there instead of the page body. A control the operator chose while
       // the removal ran keeps the focus.
-      const active = document.activeElement;
-      if (active === null || active === document.body || !active.isConnected) {
+      if (operatorAct && activeBeforeClose?.isConnected) {
+        activeBeforeClose.focus();
+      } else {
         unitsHeading?.focus();
       }
     } catch {
@@ -1524,6 +1767,15 @@
     {/each}
   </div>
 {/snippet}
+
+{#snippet fieldFinding(key: string, line: number | undefined)}
+  {@const rule = frontmatterFinding(line)}
+  {#if rule}
+    <span class="frontmatter__finding" data-testid={`frontmatter-finding-${key}`}>✗ {rule}</span>
+  {/if}
+{/snippet}
+
+<svelte:window onclick={onDrawerWindowClick} />
 
 <div class="designer" data-testid="process-designer">
   <header class="designer__head">
@@ -1657,76 +1909,336 @@
   {/if}
 
   <div class="designer__workspace">
-    <aside class="designer__units">
-      <h2 class="designer__units-title" tabindex="-1" bind:this={unitsHeading}>
-        {$t('designer.input.installed')}
-      </h2>
-      {#if units.length === 0}
-        <p class="designer__units-empty">—</p>
-      {:else}
-        <ul class="designer__units-list">
-          {#each units as unit (unit.name)}
-            <li
-              class="designer__unit-row"
-              class:designer__unit-row--active={unit.name === unitName}
-            >
-              <span class="designer__unit-icon" data-testid={`unit-icon-${unit.name}`}>
-                <WorkflowIcon id={unit.frontmatter?.icon || 'workflow.default'} size={16} />
-              </span>
-              <Button
-                look="bare"
-                class="designer__unit-open"
-                onclick={() => guardDraft(() => openUnit(unit))}
-                aria-current={unit.name === unitName ? 'true' : undefined}
-                data-testid={`unit-open-${unit.name}`}
-              >
-                {#if hasUnitIn($messagesStore, unit.name)}
-                  <span class="designer__unit-label">{displayUnit(unit.name, $t)}</span>
-                  <code class="designer__unit-id">{unit.name}</code>
-                {:else}
-                  <code class="designer__unit-id">{unit.name}</code>
+    <aside
+      class="designer__panel"
+      class:designer__panel--drawer-open={drawerOpen}
+      aria-label={$t('designer.panel.label')}
+      data-testid="designer-panel"
+      data-drawer-open={drawerOpen ? 'true' : 'false'}
+      bind:this={panelElement}
+      onfocusout={onPanelFocusOut}
+      {@attach attachPanelKeydown}
+    >
+      <Tabs
+        tabs={panelTabs}
+        active={activePanel}
+        label={$t('designer.panel.label')}
+        onSelect={(id) => (activePanel = id as PanelTab)}
+      />
+
+      <div
+        class="designer__panel-body designer__panel-body--units"
+        id="designer-panel-units"
+        role="tabpanel"
+        aria-labelledby="designer-tab-units"
+        hidden={activePanel !== 'units'}
+        data-testid="panel-units"
+      >
+        <h2 class="designer__units-title" tabindex="-1" bind:this={unitsHeading}>
+          {$t('designer.input.installed')}
+        </h2>
+        {#if units.length === 0}
+          <p class="designer__units-empty">—</p>
+        {:else}
+          <div class="designer__units-list list-rows" data-testid="units-list">
+            {#each unitGroups as group (group.group)}
+              <section class="designer__unit-group" data-testid={`unit-group-${group.group}`}>
+                <h3 class="designer__unit-group-title">
+                  {$t(`designer.units.group.${group.group}`)}
+                  <span class="designer__unit-group-count">{group.units.length}</span>
+                </h3>
+                {#if group.group === 'recipe'}
+                  <Button
+                    variant="ghost"
+                    class="designer__new-recipe"
+                    on:click={startNewRecipe}
+                    data-testid="unit-new-recipe"
+                  >
+                    {$t('designer.open.new_recipe')}
+                  </Button>
                 {/if}
-              </Button>
-              <span class="designer__unit-level">
-                {$t(`designer.level.${unit.level_in_force}`)}
-              </span>
-              {#if unit.group === 'compiled_only'}
-                <span class="designer__unit-compiled" data-testid={`unit-compiled-${unit.name}`}>
-                  {$t('designer.installed.compiled_only')}
-                </span>
-              {:else}
+                <ul class="designer__group-list list-rows">
+                  {#each group.units as unit (unit.name)}
+                    <li
+                      class="designer__unit-row list-row"
+                      class:designer__unit-row--active={unit.name === unitName}
+                      aria-current={unit.name === unitName ? 'true' : undefined}
+                      data-testid={`unit-row-${unit.name}`}
+                    >
+                      <div class="designer__unit-main">
+                        <span class="designer__unit-icon" data-testid={`unit-icon-${unit.name}`}>
+                          <WorkflowIcon
+                            id={unit.frontmatter?.icon || unitIconId(unit.name)}
+                            size={16}
+                          />
+                        </span>
+                        <span class="designer__unit-name" data-testid={`unit-name-${unit.name}`}>
+                          {#if hasUnitIn($messagesStore, unit.name)}
+                            <span class="designer__unit-label">{displayUnit(unit.name, $t)}</span>
+                            <code class="designer__unit-id">{unit.name}</code>
+                          {:else}
+                            <code class="designer__unit-id">{unit.name}</code>
+                          {/if}
+                        </span>
+                        <RowMenu
+                          items={unitMenuItems(unit)}
+                          label={$t('designer.units.actions', { unit: unit.name })}
+                          confirmDestructive={false}
+                          data-testid={`unit-menu-${unit.name}`}
+                        />
+                      </div>
+                      <span class="designer__unit-level" data-testid={`unit-level-${unit.name}`}>
+                        {#if unit.group === 'compiled_only'}
+                          {$t('designer.level.read_only')}
+                        {:else}
+                          {$t(`designer.level.${unit.level_in_force}`)}
+                        {/if}
+                      </span>
+                      {#if unit.group === 'compiled_only'}
+                        <span
+                          class="designer__unit-compiled"
+                          data-testid={`unit-compiled-${unit.name}`}
+                        >
+                          {$t('designer.installed.compiled_only')}
+                        </span>
+                      {/if}
+                    </li>
+                  {/each}
+                </ul>
+              </section>
+            {/each}
+          </div>
+        {/if}
+      </div>
+
+      <div
+        class="designer__panel-body designer__panel-body--blocks"
+        id="designer-panel-blocks"
+        role="tabpanel"
+        aria-labelledby="designer-tab-blocks"
+        hidden={activePanel !== 'blocks'}
+        data-testid="panel-blocks"
+      >
+        {#if !isReadOnly}
+          <BlockPalette
+            {catalogue}
+            selected={selectedBlock}
+            onInsert={insertBlock}
+            onSelect={(block) => (selectedBlock = block)}
+          />
+        {/if}
+      </div>
+
+      <div
+        class="designer__panel-body designer__panel-body--about"
+        id="designer-panel-about"
+        role="tabpanel"
+        aria-labelledby="designer-tab-about"
+        hidden={activePanel !== 'about'}
+        data-testid="panel-about"
+      >
+        {#if hasFrontmatter}
+          <section class="frontmatter" aria-labelledby="frontmatter-title">
+            <h2 id="frontmatter-title" class="designer__structure-title">
+              {$t('designer.frontmatter.title')}
+            </h2>
+
+            {#if needsAuthor && !isPhone}
+              <div class="frontmatter__author-ask">
+                <TextField
+                  id="designer-author"
+                  label={$t('designer.frontmatter.author')}
+                  bind:value={authorDraft}
+                  testid="designer-author-input"
+                />
                 <Button
-                  variant="ghost"
-                  on:click={() => askToRemove(unit)}
-                  aria-label={$t('designer.remove.named', { unit: unit.name })}
-                  data-dsl-token="true"
-                  data-testid={`unit-remove-${unit.name}`}
+                  variant="secondary"
+                  onclick={rememberAuthor}
+                  data-testid="designer-author-save"
                 >
-                  {$t('designer.remove.action')}
+                  {$t('designer.frontmatter.author_save')}
                 </Button>
-              {/if}
-              <RowMenu
-                items={unitMenuItems(unit)}
-                label={$t('designer.units.actions', { unit: unit.name })}
-                confirmDestructive={false}
-                data-testid={`unit-menu-${unit.name}`}
-              />
-            </li>
-          {/each}
-        </ul>
-      {/if}
-      {#if !isReadOnly}
-        <BlockPalette
-          {catalogue}
-          selected={selectedBlock}
-          onInsert={insertBlock}
-          onSelect={(block) => (selectedBlock = block)}
-        />
-      {/if}
+              </div>
+            {/if}
+
+            <TextField
+              label={$t('designer.frontmatter.name')}
+              value={frontmatter.displayName}
+              readonly={isReadOnly}
+              oninput={(event) => setField('displayName', event.currentTarget.value)}
+              testid="frontmatter-name"
+            />
+            {@render fieldFinding('name', frontmatterFieldLines.displayName)}
+            <TextField
+              label={$t('designer.frontmatter.description')}
+              value={frontmatter.description}
+              readonly={isReadOnly}
+              oninput={(event) => setField('description', event.currentTarget.value)}
+              testid="frontmatter-description"
+            />
+            {@render fieldFinding('description', frontmatterFieldLines.description)}
+            <TextField
+              label={$t('designer.frontmatter.type')}
+              value={frontmatter.type}
+              readonly={isReadOnly || isReplacing}
+              oninput={(event) => setField('type', event.currentTarget.value)}
+              testid="frontmatter-type"
+            />
+            {@render fieldFinding('type', frontmatterFieldLines.type)}
+            {#if isReplacing}
+              <p class="frontmatter__kept text-muted text-xs">
+                {$t('designer.frontmatter.interface_kept')}
+              </p>
+            {/if}
+            <Field id="designer-icon" label={$t('designer.frontmatter.icon')}>
+              <div class="frontmatter__icon">
+                <WorkflowIcon id={currentIcon} size={20} />
+                <TextField
+                  inline
+                  look="bare"
+                  class="frontmatter__input"
+                  id="designer-icon"
+                  value={frontmatter.icon}
+                  readonly={isReadOnly}
+                  oninput={(event) => setField('icon', event.currentTarget.value)}
+                  data-dsl-token="true"
+                  testid="frontmatter-icon"
+                />
+              </div>
+            </Field>
+            {@render fieldFinding('icon', frontmatterFieldLines.icon)}
+            <TextField
+              label={$t('designer.frontmatter.entries')}
+              value={frontmatter.entries.map((entry) => entry.id).join(', ')}
+              readonly={isReadOnly || isReplacing}
+              oninput={(event) => setInterface('entries', event.currentTarget.value)}
+              testid="frontmatter-entries"
+            />
+            {#if frontmatter.entries.length > 0}
+              <ul class="frontmatter__interface" data-testid="frontmatter-entries-rows">
+                {#each frontmatter.entries as entry (entry.id)}
+                  <li
+                    class="frontmatter__interface-row"
+                    data-testid={`frontmatter-entry-${entry.id}`}
+                  >
+                    <code>{entry.id}</code>
+                    <TextField
+                      inline
+                      look="bare"
+                      class="frontmatter__description"
+                      label={entry.id}
+                      value={entry.description ?? ''}
+                      readonly={isReadOnly || isReplacing}
+                      oninput={(event) =>
+                        setInterfaceDescription('entries', entry.id, event.currentTarget.value)}
+                      testid={`frontmatter-entry-description-${entry.id}`}
+                    />
+                    {@render fieldFinding(
+                      `entry-${entry.id}`,
+                      frontmatterFieldLines[`entry:${entry.id}`],
+                    )}
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+            <TextField
+              label={$t('designer.frontmatter.exits')}
+              value={frontmatter.exits.map((entry) => entry.id).join(', ')}
+              readonly={isReadOnly || isReplacing}
+              oninput={(event) => setInterface('exits', event.currentTarget.value)}
+              testid="frontmatter-exits"
+            />
+            {#if frontmatter.exits.length > 0}
+              <ul class="frontmatter__interface" data-testid="frontmatter-exits-rows">
+                {#each frontmatter.exits as entry (entry.id)}
+                  <li
+                    class="frontmatter__interface-row"
+                    data-testid={`frontmatter-exit-${entry.id}`}
+                  >
+                    <code>{entry.id}</code>
+                    <TextField
+                      inline
+                      look="bare"
+                      class="frontmatter__description"
+                      label={entry.id}
+                      value={entry.description ?? ''}
+                      readonly={isReadOnly || isReplacing}
+                      oninput={(event) =>
+                        setInterfaceDescription('exits', entry.id, event.currentTarget.value)}
+                      testid={`frontmatter-exit-description-${entry.id}`}
+                    />
+                    {@render fieldFinding(
+                      `exit-${entry.id}`,
+                      frontmatterFieldLines[`exit:${entry.id}`],
+                    )}
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+            <TextField
+              label={$t('designer.frontmatter.author_label')}
+              value={frontmatter.author}
+              readonly={isReadOnly}
+              oninput={(event) => setField('author', event.currentTarget.value)}
+              testid="frontmatter-author"
+            />
+            {@render fieldFinding('author', frontmatterFieldLines.author)}
+            <TextField
+              label={$t('designer.frontmatter.modified')}
+              value={frontmatter.modified}
+              readonly={isReadOnly}
+              oninput={(event) => setField('modified', event.currentTarget.value)}
+              testid="frontmatter-modified"
+            />
+            {@render fieldFinding('modified', frontmatterFieldLines.modified)}
+            <TextField
+              label={$t('designer.frontmatter.release')}
+              value={frontmatter.release}
+              readonly={isReadOnly}
+              oninput={(event) => setField('release', event.currentTarget.value)}
+              testid="frontmatter-release"
+            />
+            {@render fieldFinding('release', frontmatterFieldLines.release)}
+            <p class="frontmatter__signature text-muted text-xs">
+              {$t('designer.frontmatter.signature')}:
+              {frontmatter.signature || $t('designer.frontmatter.signature_none')}
+            </p>
+            {#if frontmatterRange}
+              <p
+                class="frontmatter__written text-muted text-xs"
+                data-testid="frontmatter-written-at"
+              >
+                {$t('designer.about.written_at', {
+                  from: frontmatterRange.from,
+                  to: frontmatterRange.to,
+                })}
+              </p>
+            {/if}
+          </section>
+        {:else}
+          <div class="frontmatter__missing">
+            <p class="text-muted text-sm">{$t('designer.frontmatter.add')}</p>
+            <Button variant="secondary" onclick={addFrontmatter} data-testid="frontmatter-add">
+              {$t('designer.frontmatter.add_action')}
+            </Button>
+          </div>
+        {/if}
+      </div>
     </aside>
 
-    <section class="designer__text-pane">
+    <section class="designer__text-pane" aria-label={$t('designer.pane.text')}>
       <div class="designer__text-head">
+        <Button
+          look="bare"
+          class="designer__panel-open"
+          onclick={openDrawer}
+          aria-expanded={drawerOpen}
+          aria-controls="designer-panel"
+          bind:buttonElement={panelOpenButton}
+          data-testid="panel-open"
+        >
+          {$t('designer.panel.open')}
+        </Button>
         <h2 class="designer__pane-title">{$t('designer.pane.text')}</h2>
         <span class="text-muted text-xs">{cursorLine} / {lines.length}</span>
       </div>
@@ -1771,122 +2283,11 @@
       </div>
     </section>
 
-    <aside class="designer__structure" data-testid="structure-pane">
-      {#if hasFrontmatter}
-        <section class="frontmatter" aria-labelledby="frontmatter-title">
-          <h2 id="frontmatter-title" class="designer__structure-title">
-            {$t('designer.frontmatter.title')}
-          </h2>
-
-          {#if needsAuthor && !isPhone}
-            <div class="frontmatter__author-ask">
-              <TextField
-                id="designer-author"
-                label={$t('designer.frontmatter.author')}
-                bind:value={authorDraft}
-                testid="designer-author-input"
-              />
-              <Button
-                variant="secondary"
-                onclick={rememberAuthor}
-                data-testid="designer-author-save"
-              >
-                {$t('designer.frontmatter.author_save')}
-              </Button>
-            </div>
-          {/if}
-
-          <TextField
-            label={$t('designer.frontmatter.name')}
-            value={frontmatter.displayName}
-            readonly={isReadOnly}
-            oninput={(event) => setField('displayName', event.currentTarget.value)}
-            testid="frontmatter-name"
-          />
-          <TextField
-            label={$t('designer.frontmatter.description')}
-            value={frontmatter.description}
-            readonly={isReadOnly}
-            oninput={(event) => setField('description', event.currentTarget.value)}
-            testid="frontmatter-description"
-          />
-          <TextField
-            label={$t('designer.frontmatter.type')}
-            value={frontmatter.type}
-            readonly={isReadOnly || isReplacing}
-            oninput={(event) => setField('type', event.currentTarget.value)}
-            testid="frontmatter-type"
-          />
-          {#if isReplacing}
-            <p class="frontmatter__kept text-muted text-xs">
-              {$t('designer.frontmatter.interface_kept')}
-            </p>
-          {/if}
-          <Field id="designer-icon" label={$t('designer.frontmatter.icon')}>
-            <div class="frontmatter__icon">
-              <WorkflowIcon id={currentIcon} size={20} />
-              <TextField
-                inline
-                look="bare"
-                class="frontmatter__input"
-                id="designer-icon"
-                value={frontmatter.icon}
-                readonly={isReadOnly}
-                oninput={(event) => setField('icon', event.currentTarget.value)}
-                data-dsl-token="true"
-                testid="frontmatter-icon"
-              />
-            </div>
-          </Field>
-          <TextField
-            label={$t('designer.frontmatter.entries')}
-            value={frontmatter.entries.map((entry) => entry.id).join(', ')}
-            readonly={isReadOnly || isReplacing}
-            oninput={(event) => setInterface('entries', event.currentTarget.value)}
-            testid="frontmatter-entries"
-          />
-          <TextField
-            label={$t('designer.frontmatter.exits')}
-            value={frontmatter.exits.map((entry) => entry.id).join(', ')}
-            readonly={isReadOnly || isReplacing}
-            oninput={(event) => setInterface('exits', event.currentTarget.value)}
-            testid="frontmatter-exits"
-          />
-          <TextField
-            label={$t('designer.frontmatter.author_label')}
-            value={frontmatter.author}
-            readonly={isReadOnly}
-            oninput={(event) => setField('author', event.currentTarget.value)}
-            testid="frontmatter-author"
-          />
-          <TextField
-            label={$t('designer.frontmatter.modified')}
-            value={frontmatter.modified}
-            readonly={isReadOnly}
-            oninput={(event) => setField('modified', event.currentTarget.value)}
-            testid="frontmatter-modified"
-          />
-          <TextField
-            label={$t('designer.frontmatter.release')}
-            value={frontmatter.release}
-            readonly={isReadOnly}
-            oninput={(event) => setField('release', event.currentTarget.value)}
-            testid="frontmatter-release"
-          />
-          <p class="frontmatter__signature text-muted text-xs">
-            {$t('designer.frontmatter.signature')}:
-            {frontmatter.signature || $t('designer.frontmatter.signature_none')}
-          </p>
-        </section>
-      {:else}
-        <div class="frontmatter__missing">
-          <p class="text-muted text-sm">{$t('designer.frontmatter.add')}</p>
-          <Button variant="secondary" onclick={addFrontmatter} data-testid="frontmatter-add">
-            {$t('designer.frontmatter.add_action')}
-          </Button>
-        </div>
-      {/if}
-
+    <section
+      class="designer__structure"
+      aria-label={$t('designer.pane.structure')}
+      data-testid="structure-pane"
+    >
       <div
         class="designer__flow"
         role="group"
@@ -1930,7 +2331,7 @@
           <p class="designer__structure-empty">—</p>
         {/if}
       </div>
-    </aside>
+    </section>
   </div>
 
   <WorkflowValidationResults
@@ -2276,24 +2677,25 @@
   }
 
   /*
-   * One column until the container fits more: the units, then the text pane (at least 20rem high),
-   * then the structure, and the workspace scrolls.
+   * One column until the container fits more: the text pane (at least 20rem high) and the
+   * structure, and the workspace scrolls. The left panel is a drawer below 64rem (see the container
+   * queries at the end of this sheet).
    */
   .designer__workspace {
+    position: relative;
     flex: 1;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      'units'
       'text'
       'structure';
-    grid-template-rows: auto minmax(20rem, 1fr) auto;
+    grid-template-rows: minmax(20rem, 1fr) auto;
     gap: 1px;
     background-color: var(--color-border);
     overflow-y: auto;
   }
 
-  .designer__units {
+  .designer__panel {
     grid-area: units;
     display: flex;
     flex-direction: column;
@@ -2301,6 +2703,17 @@
     padding: var(--space-3);
     background-color: var(--color-bg-surface);
     overflow-y: auto;
+  }
+
+  .designer__panel-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-height: 0;
+  }
+
+  .designer__panel-body[hidden] {
+    display: none;
   }
 
   .designer__units-title,
@@ -2312,37 +2725,78 @@
   }
 
   .designer__units-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .designer__unit-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .designer__unit-group-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+    padding-block-end: var(--space-1);
+    border-block-end: 1px solid var(--color-border);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--color-text-secondary);
+  }
+
+  .designer__unit-group-count {
+    font-weight: 500;
+    color: var(--color-text-muted);
+  }
+
+  .designer__group-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   .designer__unit-row {
     display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    border-radius: var(--radius-sm);
-    padding: 2px;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding-block: var(--space-2);
+    padding-inline: var(--space-2);
+    border-inline-start: 3px solid transparent;
   }
 
   .designer__unit-row--active {
     background-color: var(--color-brand-subtle);
+    border-inline-start: 3px solid var(--color-brand);
   }
 
-  :global(.designer__unit-open) {
+  .designer__unit-main {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .designer__unit-name {
     flex: 1;
     display: flex;
     align-items: baseline;
-    flex-wrap: wrap;
     gap: var(--space-2);
-    text-align: left;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: var(--text-sm);
-    background: none;
-    border: none;
-    cursor: pointer;
     color: var(--color-text-primary);
   }
 
@@ -2350,10 +2804,28 @@
   .designer__unit-compiled {
     font-size: var(--text-xs);
     color: var(--color-text-muted);
+    padding-inline-start: calc(16px + var(--space-2));
   }
 
   .designer__unit-compiled {
     font-style: italic;
+  }
+
+  :global(.designer__new-recipe) {
+    align-self: flex-start;
+    padding-inline: var(--space-2);
+  }
+
+  :global(.designer__panel-open) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 24px;
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-primary);
+    background: none;
+    border: none;
+    cursor: pointer;
   }
 
   .designer__text-pane {
@@ -2505,6 +2977,44 @@
     margin-bottom: var(--space-2);
   }
 
+  .frontmatter__interface {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .frontmatter__interface-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-xs);
+  }
+
+  :global(.frontmatter__description) {
+    flex: 1;
+    min-inline-size: 8rem;
+    padding: var(--space-1);
+    font-size: var(--text-xs);
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-bg-app);
+    color: var(--color-text-primary);
+  }
+
+  .frontmatter__finding {
+    color: var(--color-danger);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+
+  .frontmatter__written {
+    margin: var(--space-1) 0 0 0;
+  }
+
   .frontmatter__missing {
     display: flex;
     flex-direction: column;
@@ -2622,24 +3132,43 @@
     gap: var(--space-2);
   }
 
-  /* The container holds the blocks pane and at least ~25rem for the text pane: the structure goes below it. */
+  /* The container holds the text and the 22.5rem structure pane side by side; the panel stays a drawer. */
   @container designer (min-width: 45rem) {
     .designer__workspace {
-      grid-template-columns: 20rem minmax(0, 1fr);
-      grid-template-areas:
-        'units text'
-        'units structure';
-      grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+      grid-template-columns: minmax(20rem, 1fr) 22.5rem;
+      grid-template-areas: 'text structure';
+      grid-template-rows: minmax(0, 1fr);
       overflow: hidden;
     }
   }
 
-  /* ... and the structure pane beside them: 20rem + 20rem + 22.5rem + the two 1px gaps. */
-  @container designer (min-width: calc(62.5rem + 2px)) {
+  /* Below 64rem the left panel is a drawer over the text, opened from the text pane's head. */
+  @container designer (max-width: 63.99rem) {
+    .designer__panel {
+      display: none;
+    }
+
+    .designer__panel--drawer-open {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      display: flex;
+      inline-size: min(17rem, 90%);
+      z-index: var(--layer-sticky);
+      box-shadow: var(--shadow-2);
+    }
+  }
+
+  /* From 64rem the panel stands beside the text and the 26.25rem flow pane as the third column. */
+  @container designer (min-width: 64rem) {
     .designer__workspace {
-      grid-template-columns: 20rem minmax(0, 1fr) 22.5rem;
+      grid-template-columns: 17rem minmax(20rem, 1fr) 26.25rem;
       grid-template-areas: 'units text structure';
       grid-template-rows: minmax(0, 1fr);
+    }
+
+    :global(.designer__panel-open) {
+      display: none;
     }
   }
 

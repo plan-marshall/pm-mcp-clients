@@ -179,6 +179,7 @@ describe('BlockPalette component', () => {
 
     const state = screen.getByTestId('block-select-state');
     const call = screen.getByTestId('block-select-call');
+    const link = screen.getByTestId('block-select-calls');
     const commit = screen.getByTestId('block-select-git.commit_and_push');
     expect(state).toHaveAttribute('tabindex', '0');
     expect(call).toHaveAttribute('tabindex', '-1');
@@ -189,6 +190,8 @@ describe('BlockPalette component', () => {
     search.focus();
     await user.tab();
     expect(state).toHaveFocus();
+    await user.tab();
+    expect(link).toHaveFocus();
     await user.tab();
     expect(commit).toHaveFocus();
 

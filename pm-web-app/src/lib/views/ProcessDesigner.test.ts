@@ -164,6 +164,11 @@ async function chooseUnitAct(name: string, act: string): Promise<void> {
   await fireEvent.click(await screen.findByTestId(`action-unit-${act}-${name}`));
 }
 
+/** Opens the left panel's About tab, where the frontmatter panel lives. */
+async function openAboutTab(): Promise<void> {
+  await fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+}
+
 describe('ProcessDesigner view', () => {
   beforeEach(() => {
     vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue(units);
@@ -1622,6 +1627,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
       target: { value: 'Ada Lovelace ' },
     });
     expect(screen.getByTestId('designer-author-input')).toBeInTheDocument();
+    await openAboutTab();
     await fireEvent.click(screen.getByRole('button', { name: 'Remember my name' }));
 
     expect(localStorage.getItem('pm_designer_author')).toBe('Ada Lovelace');
@@ -1657,6 +1663,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
       target: { value: 'workflow bare-unit version 1 format 1\nstate bare.one\n' },
     });
     await fireEvent.click(screen.getByTestId('designer-paste-open'));
+    await openAboutTab();
     await fireEvent.click(screen.getByRole('button', { name: 'Add the frontmatter' }));
   }
 
@@ -1705,6 +1712,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     });
     await fireEvent.click(screen.getByTestId('designer-paste-open'));
 
+    await openAboutTab();
     await fireEvent.click(screen.getByRole('button', { name: 'Add the frontmatter' }));
 
     const lines = editorText().split('\n');
@@ -2151,7 +2159,7 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
     // The edit stamps the draft's date and release, so the draft is read back from the editor.
     const drafted = (screen.getByTestId('workflow-text') as HTMLTextAreaElement).value;
 
-    await chooseUnitAct('epic', 'open');
+    await chooseUnitAct('epic', 'read');
     const leave = await screen.findByTestId('designer-leave-dialog');
     // A discard is a destructive act: the dialog names what it costs in the danger colour.
     expect(leave).toHaveClass('dialog--danger');
@@ -2290,7 +2298,7 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
     await fireEvent.click(screen.getByTestId('place-compare'));
 
     // Another unit opens while the comparison runs: the answer belongs to the closed dialogue.
-    await chooseUnitAct('epic', 'open');
+    await chooseUnitAct('epic', 'read');
     await waitFor(() => expect(screen.getByTestId('designer-unit')).toHaveTextContent('epic'));
 
     resolveUnits(units);
