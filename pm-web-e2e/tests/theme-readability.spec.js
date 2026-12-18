@@ -1036,14 +1036,20 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
         if (!section) return [];
 
         /**
-         * @param {string} colour a computed rgb() or rgba() background or text colour
-         * @returns {[number, number, number] | null} the three 0..255 channels
+         * @param {string} colour a computed rgb() or rgba() colour
+         * @returns {[number, number, number] | null} the three 0..255 channels, or null when the colour is not opaque
          */
         function channels(colour) {
           const match = colour.match(/rgba?\(([^)]+)\)/);
           if (!match) return null;
-          const [r, g, b] = match[1].split(/[,\s/]+/).map(Number);
-          return [r, g, b];
+          const components = match[1]
+            .split(/[,\s/]+/)
+            .filter(Boolean)
+            .map(Number);
+          if (components.length < 3) return null;
+          const alpha = components.length >= 4 ? components[3] : 1;
+          if (alpha < 1) return null;
+          return [components[0], components[1], components[2]];
         }
 
         /** @param {number} channel a 0..255 sRGB channel @returns the linear-light channel */

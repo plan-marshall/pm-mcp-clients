@@ -68,12 +68,20 @@ describe('identity glyph set', () => {
       .sort();
     expect(files).toEqual(IDENTITY_GLYPH_IDS.map((name) => `${name}.svg`).sort());
 
+    const assetUrls = import.meta.glob('./*.svg', {
+      eager: true,
+      query: '?url',
+      import: 'default',
+    }) as Record<string, string>;
     const urls = IDENTITY_GLYPH_IDS.map((name) => identityGlyphUrl(name));
     expect(new Set(urls).size).toBe(IDENTITY_GLYPH_IDS.length);
 
     for (const name of IDENTITY_GLYPH_IDS) {
       expect(existsSync(join(iconDirectory, `${name}.svg`)), `${name} is delivered`).toBe(true);
       expect(isIdentityGlyphId(name)).toBe(true);
+      expect(identityGlyphUrl(name), `${name} resolves its own asset`).toBe(
+        assetUrls[`./${name}.svg`],
+      );
     }
     expect(identityGlyphUrl('flag')).toBeNull();
     expect(isIdentityGlyphId('not-a-glyph')).toBe(false);
@@ -92,6 +100,10 @@ describe('identity glyph set', () => {
       expect(svg, file).toContain('stroke-linecap="round"');
       expect(svg, file).toContain('stroke-linejoin="round"');
       expect((svg.match(/<svg/g) ?? []).length, `${file} has one root`).toBe(1);
+      expect(
+        (svg.match(/<(?:path|circle|line|polyline|rect|ellipse|polygon)\b/g) ?? []).length,
+        `${file} draws a shape`,
+      ).toBeGreaterThan(0);
 
       for (const forbidden of [
         '<text',

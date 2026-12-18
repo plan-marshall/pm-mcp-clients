@@ -3,7 +3,7 @@ import path from 'node:path';
 import { render, screen } from '@testing-library/svelte';
 import EpicMark from './EpicMark.svelte';
 import { identityGlyphUrl } from '../icons/identity/identityIcons';
-import { blockOf, stylesheetOf } from '../test/stylesheet';
+import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 
 /**
  * `EpicMark` (components-identity.adoc, The Two Marks): a stacked tile whose back tile is always
@@ -49,13 +49,28 @@ describe('EpicMark', () => {
     expect(mark.getAttribute('style')).toContain('--identity-ink: var(--color-on-id)');
   });
 
+  it('draws a tone of the project hue even when the mark names another hue', () => {
+    render(EpicMark, {
+      props: { mark: { hue: 'rust', letters: 'RH', tone: 1 }, project: PROJECT, size: 24 },
+    });
+    const mark = screen.getByRole('img', { name: 'RH' });
+
+    expect(mark.getAttribute('data-hue')).toBe('indigo');
+    expect(mark.getAttribute('style')).toContain(
+      '--identity-fill: var(--color-id-indigo-tone-1)',
+    );
+  });
+
   it.each([20, 24, 32, 48] as const)('draws the stack at %i px', (size) => {
     const { container } = render(EpicMark, {
       props: { mark: { hue: 'indigo', letters: 'RH', tone: 2 }, project: PROJECT, size },
     });
     const mark = container.querySelector('.epic-mark') as HTMLElement;
+    const style = stylesheetOf(path.resolve(__dirname, 'EpicMark.svelte'));
 
     expect(mark.getAttribute('style')).toContain(`--identity-size: ${size}px`);
+    expect(blockOf(style, '.epic-mark__front')).toContain('inline-size: var(--identity-size)');
+    expect(blockOf(style, '.epic-mark__front')).toContain('block-size: var(--identity-size)');
   });
 
   it('shows the chosen glyph in place of the letters and keeps the letters as the accessible name', () => {
@@ -68,13 +83,27 @@ describe('EpicMark', () => {
     });
     const mark = screen.getByRole('img', { name: 'RH' });
     const glyph = container.querySelector('.epic-mark__glyph') as HTMLElement;
+    const glyphRule = blockOf(
+      stylesheetOf(path.resolve(__dirname, 'EpicMark.svelte')),
+      '.epic-mark__glyph',
+    );
 
     expect(mark).toBe(container.querySelector('.epic-mark'));
     expect(container.querySelector('.epic-mark__letters')).toBeNull();
     expect(glyph).not.toBeNull();
     expect(glyph.getAttribute('aria-hidden')).toBe('true');
     expect(glyph.getAttribute('style')).toContain(`url("${identityGlyphUrl('lantern')}")`);
+    expect(glyphRule).toContain('mask-image: var(--identity-glyph-url)');
     expect(mark).not.toHaveTextContent('RH');
+  });
+
+  it('refuses letters that are not two letters', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { container } = render(EpicMark, {
+      props: { mark: { hue: 'indigo', letters: 'ABC' }, project: PROJECT, size: 24 },
+    });
+
+    expect(container.querySelector('[data-refused]')).not.toBeNull();
   });
 
   it('refuses a mark given no letters and draws no empty stack', () => {
@@ -102,6 +131,8 @@ describe('EpicMark', () => {
       expect(block).toContain('outline:');
       expect(block).toContain('background-color: transparent');
     }
+    expect(print).toContain('outline: 1px solid var(--color-mascot-outline)');
+    expect(ruleOf(print, '.epic-mark__front')).toContain('color: var(--color-mascot-outline)');
     expect(style).toContain('background-color: var(--identity-back-fill)');
     expect(style).toContain('background-color: var(--identity-fill)');
     expect(style).toContain('color: var(--identity-ink)');

@@ -20,12 +20,16 @@
   /** The delivered tile sizes of a mark. */
   export type MarkSize = 20 | 24 | 32 | 48;
 
-  /** The content of a mark: its hue, its two letters and, when chosen, its glyph. */
+  /** The content of a project's mark: its hue, its two letters and, when chosen, its glyph. */
   export interface Mark {
     hue: IdentityHue;
     letters: string;
     glyph?: IdentityGlyph;
-    /** Epic marks only: a tone of `hue`; omitted means the identity fill itself. */
+  }
+
+  /** The content of an epic's mark: the project mark's fields and an optional tone of the project hue. */
+  export interface EpicMarkData extends Mark {
+    /** A tone of the project's hue; omitted means the chosen identity fill itself. */
     tone?: IdentityTone;
   }
 </script>
@@ -49,7 +53,7 @@
   let { mark, size = 24 }: Props = $props();
 
   const letters = $derived((mark.letters ?? '').trim());
-  const hasLetters = $derived(letters.length > 0);
+  const hasLetters = $derived([...letters].length === 2);
   const glyphUrl = $derived(identityGlyphUrl(mark.glyph));
   const fillToken = $derived(`--color-id-${mark.hue}`);
   const markStyle = $derived(
@@ -152,8 +156,9 @@
   @media print {
     .identity-mark {
       background-color: transparent;
-      color: var(--color-text-primary);
-      outline: 1px solid var(--color-text-primary);
+      /* The mascot outline is the one token dark in both themes, so printed letters stay on paper. */
+      color: var(--color-mascot-outline);
+      outline: 1px solid var(--color-mascot-outline);
     }
 
     .identity-mark__glyph {

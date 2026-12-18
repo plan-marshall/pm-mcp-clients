@@ -35,8 +35,11 @@ describe('ProjectMark', () => {
       props: { mark: { hue: 'ocean', letters: 'CL' }, size },
     });
     const mark = container.querySelector('.identity-mark') as HTMLElement;
+    const style = stylesheetOf(path.resolve(__dirname, 'ProjectMark.svelte'));
 
     expect(mark.getAttribute('style')).toContain(`--identity-size: ${size}px`);
+    expect(blockOf(style, '.identity-mark')).toContain('inline-size: var(--identity-size)');
+    expect(blockOf(style, '.identity-mark')).toContain('block-size: var(--identity-size)');
   });
 
   it('shows the chosen glyph in place of the letters and keeps the letters as the accessible name', () => {
@@ -45,13 +48,27 @@ describe('ProjectMark', () => {
     });
     const mark = screen.getByRole('img', { name: 'CL' });
     const glyph = container.querySelector('.identity-mark__glyph') as HTMLElement;
+    const glyphRule = blockOf(
+      stylesheetOf(path.resolve(__dirname, 'ProjectMark.svelte')),
+      '.identity-mark__glyph',
+    );
 
     expect(mark).toBe(container.querySelector('.identity-mark'));
     expect(container.querySelector('.identity-mark__letters')).toBeNull();
     expect(glyph).not.toBeNull();
     expect(glyph.getAttribute('aria-hidden')).toBe('true');
     expect(glyph.getAttribute('style')).toContain(`url("${identityGlyphUrl('feather')}")`);
+    expect(glyphRule).toContain('mask-image: var(--identity-glyph-url)');
     expect(mark).not.toHaveTextContent('CL');
+  });
+
+  it('refuses letters that are not two letters', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { container } = render(ProjectMark, {
+      props: { mark: { hue: 'indigo', letters: 'ABC' }, size: 24 },
+    });
+
+    expect(container.querySelector('[data-refused]')).not.toBeNull();
   });
 
   it('refuses a mark given no letters and never draws an empty tile', () => {
@@ -86,7 +103,8 @@ describe('ProjectMark', () => {
     expect(style).toContain('color: var(--identity-ink)');
     expect(forced).toContain('outline:');
     expect(forced).toContain('background-color: transparent');
-    expect(print).toContain('outline:');
     expect(print).toContain('background-color: transparent');
+    expect(print).toContain('color: var(--color-mascot-outline)');
+    expect(print).toContain('outline: 1px solid var(--color-mascot-outline)');
   });
 });

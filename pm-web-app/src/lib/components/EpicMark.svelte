@@ -1,6 +1,6 @@
 <script lang="ts">
   import { identityGlyphUrl } from '../icons/identity/identityIcons';
-  import type { Mark, MarkSize } from './ProjectMark.svelte';
+  import type { EpicMarkData, Mark, MarkSize } from './ProjectMark.svelte';
 
   /**
    * The epic mark (components-identity.adoc, The Two Marks): a stacked tile whose back tile is
@@ -10,7 +10,7 @@
    */
   interface Props {
     /** The epic's mark: its colour (or tone), its two letters and its chosen glyph. */
-    mark: Mark;
+    mark: EpicMarkData;
     /** The project's own mark, whose identity colour is the back tile of the stack. */
     project: Mark;
     /** The delivered tile size: 20, 24, 32 or 48 px. */
@@ -20,11 +20,12 @@
   let { mark, project, size = 24 }: Props = $props();
 
   const letters = $derived((mark.letters ?? '').trim());
-  const hasLetters = $derived(letters.length > 0);
+  const hasLetters = $derived([...letters].length === 2);
   const glyphUrl = $derived(identityGlyphUrl(mark.glyph));
   const fillToken = $derived(
-    mark.tone ? `--color-id-${mark.hue}-tone-${mark.tone}` : `--color-id-${mark.hue}`,
+    mark.tone ? `--color-id-${project.hue}-tone-${mark.tone}` : `--color-id-${mark.hue}`,
   );
+  const hue = $derived(mark.tone ? project.hue : mark.hue);
   const inkToken = $derived(mark.tone ? `--color-on-id-tone-${mark.tone}` : '--color-on-id');
   const backToken = $derived(`--color-id-${project.hue}`);
   const markStyle = $derived(
@@ -54,7 +55,7 @@
     role="img"
     aria-label={letters}
     title={letters}
-    data-hue={mark.hue}
+    data-hue={hue}
     data-tone={mark.tone ?? ''}
     data-size={size}
     style={markStyle}
@@ -154,7 +155,12 @@
     .epic-mark__back,
     .epic-mark__front {
       background-color: transparent;
-      outline: 1px solid var(--color-text-primary);
+      outline: 1px solid var(--color-mascot-outline);
+    }
+
+    .epic-mark__front {
+      /* The mascot outline is the one token dark in both themes, so printed letters stay on paper. */
+      color: var(--color-mascot-outline);
     }
 
     .epic-mark__glyph {

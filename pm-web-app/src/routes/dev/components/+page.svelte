@@ -30,6 +30,7 @@
   import WaitingMark from '../../../lib/components/WaitingMark.svelte';
   import KindMark, { KIND_ICONS, type Kind } from '../../../lib/components/KindMark.svelte';
   import ProjectMark, {
+    type EpicMarkData,
     type IdentityHue,
     type Mark,
     type MarkSize,
@@ -308,7 +309,7 @@
   const PROJECT_MARK: Mark = { hue: 'indigo', letters: 'CL' };
 
   /** The epic mark fixture: the stacked tile with the first tone of the project's hue. */
-  const EPIC_MARK: Mark = { hue: 'indigo', letters: 'RH', tone: 1 };
+  const EPIC_MARK: EpicMarkData = { hue: 'indigo', letters: 'RH', tone: 1 };
 
   /** A letters mark of another hue, to read the contrast beside a glyph mark. */
   const LETTER_MARK: Mark = { hue: 'brick', letters: 'BH' };
