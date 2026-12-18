@@ -952,12 +952,13 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     expect(editor.value.split('\n')[line - 1]).toContain('state finalize.review');
     expect(select).toHaveFocus();
 
-    const before = window.location.href;
     await user.click(screen.getByTestId('rail-open-finalize.review-epic'));
     await waitFor(() =>
       expect(screen.getByTestId('workflow-text')).toHaveValue('workflow epic version 1 format 1'),
     );
-    expect(window.location.href).toBe(before);
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get('unit')).toBe('epic');
+    expect(params.get('level')).toBe('compiled');
   });
 
   it('draws the composed process with the shared rail, every node planned, the left-out group and the scope in words', async () => {
@@ -1803,6 +1804,7 @@ describe('ProcessDesigner route reconciliation', () => {
 
   it('keeps the project, the selector, and the route when Stay refuses a dirty route change', async () => {
     const workflows = vi.spyOn(apiClient, 'getWorkflows');
+    const historyBefore = window.history.length;
     const { rerender } = render(ProcessDesigner, { props: { projectId: 'project-a' } });
     await waitFor(() => expect(workflows).toHaveBeenCalledWith('project-a'));
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
@@ -1812,8 +1814,10 @@ describe('ProcessDesigner route reconciliation', () => {
     await fireEvent.click(await screen.findByRole('button', { name: 'Stay' }));
 
     expect((screen.getByTestId('project-select') as HTMLSelectElement).value).toBe('project-a');
-    expect(window.location.pathname + window.location.search).toBe('/designer?project=project-a');
-    expect(window.history).toHaveLength(1);
+    expect(window.location.pathname + window.location.search).toBe(
+      '/designer?project=project-a&unit=phase-6-finalize&level=project',
+    );
+    expect(window.history).toHaveLength(historyBefore);
     expect(get(runtimeStore).designerProjectId).toBe('project-a');
 
     // The route returns to A, so a later route to B is a new request, not an already-adopted one.
@@ -1836,7 +1840,7 @@ describe('ProcessDesigner route reconciliation', () => {
     await waitFor(() =>
       expect((screen.getByTestId('project-select') as HTMLSelectElement).value).toBe('project-b'),
     );
-    expect(window.location.pathname + window.location.search).toBe('/designer?project=project-b');
+    expect(window.location.pathname + window.location.search).toBe('/designer?project=project-b&unit=phase-6-finalize&level=project');
     expect(get(runtimeStore).designerProjectId).toBe('project-b');
   });
 
@@ -1851,7 +1855,9 @@ describe('ProcessDesigner route reconciliation', () => {
     await fireEvent.click(await screen.findByRole('button', { name: 'Discard the draft' }));
 
     await waitFor(() => expect(workflows).toHaveBeenCalledWith(null));
-    expect(window.location.pathname + window.location.search).toBe('/designer');
+    expect(window.location.pathname + window.location.search).toBe(
+      '/designer?unit=phase-6-finalize&level=project',
+    );
     expect(screen.getByTestId('designer-checked')).toHaveTextContent(
       "checked against this machine's projects",
     );
@@ -1871,12 +1877,12 @@ describe('ProcessDesigner route reconciliation', () => {
 
     await waitFor(() => expect(workflows).toHaveBeenCalledWith('project-b'));
     await waitFor(() => expect(select.value).toBe('project-b'));
-    expect(window.location.pathname + window.location.search).toBe('/designer?project=project-b');
+    expect(window.location.pathname + window.location.search).toBe('/designer?project=project-b&unit=phase-6-finalize&level=project');
 
     // The store follows the selection, so the same prop comes back on a rerender with no reload.
     await rerender({ projectId: 'project-b' });
     expect(screen.queryByRole('button', { name: 'Stay' })).not.toBeInTheDocument();
-    expect(window.location.pathname + window.location.search).toBe('/designer?project=project-b');
+    expect(window.location.pathname + window.location.search).toBe('/designer?project=project-b&unit=phase-6-finalize&level=project');
 
     // A reload remounts the designer with the project the address bar now names.
     unmount();
@@ -1901,7 +1907,7 @@ describe('ProcessDesigner route reconciliation', () => {
 
     await waitFor(() => expect(workflows).toHaveBeenCalledWith('project-a'));
     await waitFor(() =>
-      expect(window.location.pathname + window.location.search).toBe('/designer?project=project-a'),
+      expect(window.location.pathname + window.location.search).toBe('/designer?project=project-a&unit=phase-6-finalize&level=project'),
     );
     expect(get(runtimeStore).designerProjectId).toBe('project-a');
     await waitFor(() =>
@@ -1927,7 +1933,7 @@ describe('ProcessDesigner route reconciliation', () => {
     );
     expect(workflows).toHaveBeenCalledWith('project-b');
     await waitFor(() => expect(select.value).toBe('project-a'));
-    expect(window.location.pathname + window.location.search).toBe('/designer?project=project-a');
+    expect(window.location.pathname + window.location.search).toBe('/designer?project=project-a&unit=phase-6-finalize&level=project');
     expect(get(runtimeStore).designerProjectId).toBe('project-a');
   });
 });

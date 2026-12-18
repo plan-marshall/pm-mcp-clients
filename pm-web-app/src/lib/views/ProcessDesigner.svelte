@@ -4,6 +4,7 @@
   import { formatTime } from '../display/format';
   import { displayUnit, hasUnitName } from '../display';
   import Button from '../components/Button.svelte';
+  import RowMenu, { type RowMenuItem } from '../components/RowMenu.svelte';
   import BlockPalette from '../components/BlockPalette.svelte';
   import WorkflowIcon from '../components/WorkflowIcon.svelte';
   import Icon from '../components/Icon.svelte';
@@ -41,7 +42,16 @@
     type WorkflowUnit,
     type WorkflowValidationResult,
   } from '../api/client';
-  import { runtimeStore, replaceDesignerProject } from '../stores/runtime';
+  import {
+    runtimeStore,
+    replaceDesignerProject,
+    replaceDesignerRoute,
+  } from '../stores/runtime';
+  import {
+    designerLevelOfWireLevel,
+    wireLevelOfDesignerLevel,
+    type DesignerLevel,
+  } from '../routes';
   import { actFailureReason, errorCodeOf, isClientError } from '../api/errors';
   import { diffLines, type DiffRow, type LineDiff } from '../utils/lineDiff';
   import {
@@ -69,9 +79,17 @@
   interface Props {
     /** The project the route was opened for, unless a restored draft names one. */
     projectId?: string | null;
+    /** The unit the route names, or null to open the first installed unit. */
+    unitId?: string | null;
+    /** The level the route names, or null to open the unit's level in force. */
+    level?: DesignerLevel | null;
   }
 
-  let { projectId: routeProjectId = null }: Props = $props();
+  let {
+    projectId: routeProjectId = null,
+    unitId: routeUnitId = null,
+    level: routeLevel = null,
+  }: Props = $props();
 
   interface Draft {
     text: string;
@@ -107,7 +125,7 @@
   ]);
 
   const projectOptions = $derived<SelectOption[]>([
-    { value: '', label: $t('designer.level.machine') },
+    { value: '', label: $t('designer.scope.machine') },
     ...projects.map((project) => ({
       value: project.project_id,
       label: project.display_name,
@@ -150,6 +168,12 @@
   /** The route project the designer has settled on, so the same route is not adopted twice. */
   let appliedRouteProjectId: string | null = null;
   let routeProjectSeeded = false;
+  /** The route unit and level the designer has settled on, so the same route is not adopted twice. */
+  let appliedRouteUnitId: string | null = null;
+  let appliedRouteLevel: DesignerLevel | null = null;
+  let routeUnitSeeded = false;
+  /** The wire level of the text the editor currently holds. */
+  let openedLevel = $state<string | null>(null);
 
   // Editor and structure
   let textareaElement = $state<HTMLTextAreaElement | null>(null);
@@ -242,6 +266,12 @@
     units.find((unit) => unit.name === unitName) ?? null,
   );
   let isCompiledOnly = $derived(targetUnit?.group === 'compiled_only');
+  /** Whether the text on screen is a compiled default copy: read-only, never saved or removed. */
+  let isCompiledLevel = $derived(openedLevel === 'default' || isCompiledOnly);
+  /** Whether the editor, the frontmatter and the blocks may be edited. */
+  let isReadOnly = $derived(isPhone || isCompiledLevel);
+  /** The wire level the head names for the open unit. */
+  let headLevel = $derived(openedLevel ?? targetUnit?.level_in_force ?? null);
   let isReplacing = $derived(Boolean(targetUnit && targetUnit.group !== 'compiled_only'));
 
   /** The line range of each state, from the runtime's structure and the text. */
@@ -464,11 +494,31 @@
     guardDraft(() => void adoptProject(next));
   });
 
+  // The route's unit and level follow the same rule: a changed address (a call opened one step
+  // down, or the browser's Back) adopts the unit at the named level once the leave guard commits.
+  $effect(() => {
+    const nextUnit = routeUnitId ?? null;
+    const nextLevel = routeLevel ?? null;
+    if (nextUnit === appliedRouteUnitId && nextLevel === appliedRouteLevel) {
+      return;
+    }
+    if (!routeUnitSeeded) {
+      appliedRouteUnitId = nextUnit;
+      appliedRouteLevel = nextLevel;
+      routeUnitSeeded = true;
+      return;
+    }
+    guardDraft(() => adoptRouteUnit(nextUnit, nextLevel));
+  });
+
   onMount(() => {
-    // The route seeds the selection; a restored draft overrides it in loadAll.
+    // The route seeds the selection and its unit; a restored draft overrides it in loadAll.
     projectId = routeProjectId;
     appliedRouteProjectId = routeProjectId ?? null;
     routeProjectSeeded = true;
+    appliedRouteUnitId = routeUnitId ?? null;
+    appliedRouteLevel = routeLevel ?? null;
+    routeUnitSeeded = true;
     savedAuthor = readAuthor();
     if (typeof window !== 'undefined' && window.matchMedia) {
       mediaQuery = window.matchMedia('(max-width: 767px)');
@@ -482,7 +532,12 @@
       // reload does not land on the project the draft overrode.
       if (loaded && loadedProjectId !== (routeProjectId ?? null)) {
         appliedRouteProjectId = loadedProjectId;
-        replaceDesignerProject(loadedProjectId);
+        replaceDesignerRoute(
+          loadedProjectId,
+          unitName || null,
+          openedLevel ? designerLevelOfWireLevel(openedLevel) : null,
+          'replace',
+        );
       }
     });
   });
@@ -630,10 +685,20 @@
         structure = null;
         dirty = true;
         touched = true;
+        const existing = units.find((unit) => unit.name === unitName);
+        openedLevel = existing?.level_in_force ?? null;
+        appliedRouteUnitId = unitName || null;
+        appliedRouteLevel = openedLevel ? designerLevelOfWireLevel(openedLevel) : null;
+        replaceDesignerRoute(projectId, appliedRouteUnitId, appliedRouteLevel, 'replace');
         notice = $t('designer.draft.restored', { time: formatDraftTime(draft.savedAt) });
         return true;
       }
-      if (units.length > 0) {
+      const requested = routeUnitId
+        ? units.find((unit) => unit.name === routeUnitId) ?? null
+        : null;
+      if (requested) {
+        openUnit(requested, routeLevel ? wireLevelOfDesignerLevel(routeLevel) : null);
+      } else if (units.length > 0) {
         openUnit(units[0]);
       }
       return true;
@@ -649,16 +714,27 @@
   }
 
   /**
-   * Opens an installed unit in the editor.
+   * Opens an installed unit in the editor, at its level in force unless the route names a level.
    *
    * @param unit the unit to open
+   * @param requestedLevel the wire level the address named, or `null` for the level in force
+   * @param intent whether the address write pushes (a called unit) or replaces
    */
-  function openUnit(unit: WorkflowUnit): void {
+  function openUnit(
+    unit: WorkflowUnit,
+    requestedLevel: string | null = null,
+    intent: 'replace' | 'push' = 'replace',
+  ): void {
     // Another unit or scope replaces the text the open dialogue was for: its comparison is retired
     // with the dialogue, so no answer in flight can reopen it against the new unit.
     retireComparison();
     const level =
-      unit.levels.find((entry) => entry.level === unit.level_in_force) ?? unit.levels[0];
+      (requestedLevel
+        ? unit.levels.find((entry) => entry.level === requestedLevel)
+        : undefined) ??
+      unit.levels.find((entry) => entry.level === unit.level_in_force) ??
+      unit.levels[0];
+    openedLevel = level?.level ?? unit.level_in_force ?? null;
     unitName = unit.name;
     unitKind = unit.frontmatter?.type || 'subworkflow';
     text = level?.text ?? '';
@@ -672,6 +748,9 @@
     dirty = false;
     signatureDropped = false;
     clearDraft();
+    appliedRouteUnitId = unit.name;
+    appliedRouteLevel = openedLevel ? designerLevelOfWireLevel(openedLevel) : null;
+    replaceDesignerRoute(projectId, unit.name, appliedRouteLevel, intent);
   }
 
   /**
@@ -764,6 +843,24 @@
     dirty = true;
     saveDraft();
     updateCursorFromTextarea();
+  }
+
+  /**
+   * Adopts the unit and level the route changed to (a call opened one step down, or Back).
+   *
+   * @param unitId the unit name the route names, or `null`
+   * @param level the route level, or `null` for the unit's level in force
+   */
+  function adoptRouteUnit(unitId: string | null, level: DesignerLevel | null): void {
+    const requestedLevel = level ? wireLevelOfDesignerLevel(level) : null;
+    if (unitId) {
+      const unit = units.find((entry) => entry.name === unitId);
+      if (unit) {
+        openUnit(unit, requestedLevel);
+        return;
+      }
+    }
+    if (units.length > 0) openUnit(units[0], requestedLevel);
   }
 
   /**
@@ -882,6 +979,10 @@
     dirty = true;
     signatureDropped = false;
     notice = '';
+    openedLevel = null;
+    appliedRouteUnitId = name;
+    appliedRouteLevel = null;
+    replaceDesignerRoute(projectId, name, null, 'replace');
     saveDraft();
   }
 
@@ -1055,13 +1156,53 @@
   }
 
   /**
-   * Opens the unit a call names in the designer, as the installed list opens it.
+   * Opens the unit a call names in the designer, at its level in force, one step down.
    *
    * @param name the called unit's name
    */
   function openCalledUnit(name: string): void {
     const unit = units.find((entry) => entry.name === name);
-    if (unit) guardDraft(() => openUnit(unit));
+    if (unit) guardDraft(() => openUnit(unit, null, 'push'));
+  }
+
+  /**
+   * The acts of one installed unit's row menu.
+   *
+   * @param unit the unit of the row
+   * @returns the menu items: Open, Start from a copy, Read or Remove…
+   */
+  function unitMenuItems(unit: WorkflowUnit): RowMenuItem[] {
+    if (unit.group === 'compiled_only') {
+      return [
+        {
+          id: `unit-read-${unit.name}`,
+          label: $t('designer.installed.read'),
+          onclick: () => guardDraft(() => openUnit(unit, 'default')),
+        },
+      ];
+    }
+    const items: RowMenuItem[] = [
+      {
+        id: `unit-open-${unit.name}`,
+        label: $t('designer.flow.open'),
+        onclick: () => guardDraft(() => openUnit(unit)),
+      },
+    ];
+    if (unit.levels.some((entry) => entry.level === 'default')) {
+      items.push({
+        id: `unit-copy-${unit.name}`,
+        label: $t('designer.installed.copy'),
+        onclick: () => guardDraft(() => openUnit(unit, 'default')),
+      });
+    }
+    if (!(unit.name === unitName && isCompiledLevel)) {
+      items.push({
+        id: `unit-remove-${unit.name}`,
+        label: $t('designer.remove.action'),
+        onclick: () => askToRemove(unit),
+      });
+    }
+    return items;
   }
 
   /** Keeps the gutter aligned with the text as it scrolls. */
@@ -1401,6 +1542,11 @@
           {'—'}
         {/if}
       </span>
+      {#if headLevel}
+        <span class="designer__head-level" data-testid="designer-head-level"
+          >{$t(`designer.level.${headLevel}`)}</span
+        >
+      {/if}
       <span class="designer__checked" data-testid="designer-checked">{checkedAgainst}</span>
     </div>
     <div class="designer__head-right">
@@ -1419,10 +1565,10 @@
       >
         {$t('designer.validate.action')}
       </Button>
-      {#if !isPhone}
+      {#if !isReadOnly}
         <Button
           variant="secondary"
-          disabled={!result?.valid || outdated || isPlacing || isCompiledOnly}
+          disabled={!result?.valid || outdated || isPlacing}
           loading={isPlacing}
           onclick={openPlace}
           data-testid="place-button"
@@ -1559,11 +1705,17 @@
                   {$t('designer.remove.action')}
                 </Button>
               {/if}
+              <RowMenu
+                items={unitMenuItems(unit)}
+                label={$t('designer.units.actions', { unit: unit.name })}
+                confirmDestructive={false}
+                data-testid={`unit-menu-${unit.name}`}
+              />
             </li>
           {/each}
         </ul>
       {/if}
-      {#if !isPhone && !isCompiledOnly}
+      {#if !isReadOnly}
         <BlockPalette
           {catalogue}
           selected={selectedBlock}
@@ -1610,7 +1762,7 @@
           onclick={updateCursorFromTextarea}
           onkeyup={updateCursorFromTextarea}
           onscroll={syncGutterScroll}
-          readonly={isPhone || isCompiledOnly}
+          readonly={isReadOnly}
           spellcheck={false}
           data-code-editor="true"
           testid="workflow-text"
@@ -1647,21 +1799,21 @@
           <TextField
             label={$t('designer.frontmatter.name')}
             value={frontmatter.displayName}
-            readonly={isPhone || isCompiledOnly}
+            readonly={isReadOnly}
             oninput={(event) => setField('displayName', event.currentTarget.value)}
             testid="frontmatter-name"
           />
           <TextField
             label={$t('designer.frontmatter.description')}
             value={frontmatter.description}
-            readonly={isPhone || isCompiledOnly}
+            readonly={isReadOnly}
             oninput={(event) => setField('description', event.currentTarget.value)}
             testid="frontmatter-description"
           />
           <TextField
             label={$t('designer.frontmatter.type')}
             value={frontmatter.type}
-            readonly={isPhone || isCompiledOnly || isReplacing}
+            readonly={isReadOnly || isReplacing}
             oninput={(event) => setField('type', event.currentTarget.value)}
             testid="frontmatter-type"
           />
@@ -1679,7 +1831,7 @@
                 class="frontmatter__input"
                 id="designer-icon"
                 value={frontmatter.icon}
-                readonly={isPhone || isCompiledOnly}
+                readonly={isReadOnly}
                 oninput={(event) => setField('icon', event.currentTarget.value)}
                 data-dsl-token="true"
                 testid="frontmatter-icon"
@@ -1689,35 +1841,35 @@
           <TextField
             label={$t('designer.frontmatter.entries')}
             value={frontmatter.entries.map((entry) => entry.id).join(', ')}
-            readonly={isPhone || isCompiledOnly || isReplacing}
+            readonly={isReadOnly || isReplacing}
             oninput={(event) => setInterface('entries', event.currentTarget.value)}
             testid="frontmatter-entries"
           />
           <TextField
             label={$t('designer.frontmatter.exits')}
             value={frontmatter.exits.map((entry) => entry.id).join(', ')}
-            readonly={isPhone || isCompiledOnly || isReplacing}
+            readonly={isReadOnly || isReplacing}
             oninput={(event) => setInterface('exits', event.currentTarget.value)}
             testid="frontmatter-exits"
           />
           <TextField
             label={$t('designer.frontmatter.author_label')}
             value={frontmatter.author}
-            readonly={isPhone || isCompiledOnly}
+            readonly={isReadOnly}
             oninput={(event) => setField('author', event.currentTarget.value)}
             testid="frontmatter-author"
           />
           <TextField
             label={$t('designer.frontmatter.modified')}
             value={frontmatter.modified}
-            readonly={isPhone || isCompiledOnly}
+            readonly={isReadOnly}
             oninput={(event) => setField('modified', event.currentTarget.value)}
             testid="frontmatter-modified"
           />
           <TextField
             label={$t('designer.frontmatter.release')}
             value={frontmatter.release}
-            readonly={isPhone || isCompiledOnly}
+            readonly={isReadOnly}
             oninput={(event) => setField('release', event.currentTarget.value)}
             testid="frontmatter-release"
           />
@@ -2054,6 +2206,11 @@
   }
 
   .designer__checked {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+  }
+
+  .designer__head-level {
     font-size: var(--text-xs);
     color: var(--color-text-muted);
   }
