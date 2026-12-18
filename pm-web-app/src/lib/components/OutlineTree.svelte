@@ -418,7 +418,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: 1rem;
+    min-inline-size: 24px;
+    min-block-size: 24px;
     flex: 0 0 auto;
     color: var(--color-text-secondary);
   }
@@ -462,5 +463,12 @@
 
   .outline-tree__line {
     margin-inline-start: auto;
+  }
+
+  @media (max-width: 767px) {
+    .outline-tree__chevron {
+      min-inline-size: 44px;
+      min-block-size: 44px;
+    }
   }
 </style>

@@ -1175,6 +1175,10 @@
       const addressed = first && res.nodes ? namedNodeIn(res.nodes) : null;
       if (addressed !== null) {
         fallbackNodeId = null;
+        // The Flow rail shows one level: the addressed nested node opens its ancestors' path, so
+        // its row exists with the current marker (`plan-view-interaction.adoc#addresses`).
+        drillIds = ancestorIdsOf(res.nodes ?? [], addressed) ?? [];
+        drillOpenerId = null;
         // An address that names another tab keeps it; the node waits for the return to Process.
         selectPlanNode(addressed, { keepTab: activeTab !== 'process' });
       } else if (
@@ -1581,11 +1585,17 @@
 
   /** The nodes opened one step down, outermost first, read from the current tree. */
   const drillNodes = $derived.by<ProcessNode[]>(() => {
+    if (!plan) return [];
     const found: ProcessNode[] = [];
+    let level = plan.nodes;
     for (const id of drillIds) {
-      const node = findNode(plan?.nodes ?? [], id);
-      if (node === null) break;
+      const node = level.find((entry) => entry.node_id === id);
+      if (!node) break;
+      // A step opens a level: a node whose current children are all gone no longer holds a step.
+      const children = visibleSubNodes(node);
+      if (children.length === 0) break;
       found.push(node);
+      level = children;
     }
     return found;
   });

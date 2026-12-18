@@ -57,7 +57,9 @@ function pills(): { entries: FlowRailPill[]; exits: FlowRailPill[] } {
 
 describe('FlowRail', () => {
   it('draws one node per state in text order with the call icon and Open and the outcome words', () => {
-    render(FlowRail, { props: { nodes: nodes(), label: 'The flow of Finalize' } });
+    render(FlowRail, {
+      props: { nodes: nodes(), label: 'The flow of Finalize', onOpenCall: vi.fn() },
+    });
 
     const rail = screen.getByRole('group', { name: 'The flow of Finalize' });
     const drawn = within(rail).getAllByTestId(/^rail-node-/);
@@ -155,7 +157,12 @@ describe('FlowRail', () => {
   it('moves between the nodes with the arrow keys', async () => {
     const user = userEvent.setup();
     render(FlowRail, {
-      props: { nodes: nodes(), label: 'The flow of Finalize', selectedId: 'finalize.review' },
+      props: {
+        nodes: nodes(),
+        label: 'The flow of Finalize',
+        selectedId: 'finalize.review',
+        onSelect: vi.fn(),
+      },
     });
 
     await user.tab();
@@ -209,6 +216,42 @@ describe('FlowRail', () => {
     expect(onOpenNode.mock.calls[0][0].id).toBe('execute');
   });
 
+  it('renders static nodes without select buttons or Open controls when no callback is given', () => {
+    render(FlowRail, { props: { nodes: nodes(), label: 'The flow of Finalize' } });
+
+    const first = screen.getByTestId('rail-node-finalize.review');
+    expect(first.querySelector('button')).toBeNull();
+    expect(first.querySelector('[data-node-select]')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
+    expect(screen.queryByTestId('rail-select-finalize.review')).toBeNull();
+  });
+
+  it('renders repeated calls with distinct keys and rows', () => {
+    const nodesWithCalls: FlowRailNode[] = [
+      {
+        id: 'finalize.review',
+        label: 'finalize.review',
+        calls: [
+          { name: 'epic', iconId: 'unit.epic' },
+          { name: 'epic', iconId: 'unit.epic' },
+        ],
+        testid: 'rail-node-finalize.review',
+      },
+    ];
+    render(FlowRail, {
+      props: {
+        nodes: nodesWithCalls,
+        label: 'The flow of Finalize',
+        onSelect: vi.fn(),
+        onOpenCall: vi.fn(),
+      },
+    });
+
+    const node = screen.getByTestId('rail-node-finalize.review');
+    expect(node.querySelectorAll('.flow-rail__call')).toHaveLength(2);
+    expect(within(node).getAllByRole('button', { name: 'Open' })).toHaveLength(2);
+  });
+
   it('opens a node one step down with O and leaves a modified O to the switch', async () => {
     const user = userEvent.setup();
     const onOpenNode = vi.fn();
@@ -224,6 +267,7 @@ describe('FlowRail', () => {
           },
         ],
         label: 'The flow of fix-relay',
+        onSelect: vi.fn(),
         onOpenNode,
       },
     });

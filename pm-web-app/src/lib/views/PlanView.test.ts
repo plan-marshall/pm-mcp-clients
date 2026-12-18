@@ -1859,17 +1859,82 @@ describe('PlanView component', () => {
         'fix-relay › execute › execute.envelope',
       );
 
-      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlan);
+      const withSibling = {
+        ...mockPlan,
+        nodes: [
+          mockPlan.nodes[0],
+          {
+            ...mockPlan.nodes[1],
+            leaf_tasks: [],
+            sub_nodes: [
+              {
+                node_id: 'execute.other',
+                title: 'execute.other',
+                kind: 'tasks',
+                state: 'planned',
+                run_count: 0,
+                current_run: 0,
+                duration_seconds: 0,
+                sub_nodes: [],
+                leaf_tasks: [],
+              },
+            ],
+          },
+          mockPlan.nodes[2],
+        ],
+      };
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(withSibling);
       onEvent?.('activity.changed');
       await waitFor(() =>
         expect(screen.getByTestId('flow-rail-path')).toHaveTextContent('fix-relay › execute'),
       );
       expect(screen.queryByTestId('node-execute.envelope.remediation')).toBeNull();
+      expect(screen.getByTestId('node-execute.other')).toBeInTheDocument();
 
       await fireEvent.click(screen.getByTestId('flow-rail-back'));
       expect(await screen.findByTestId('node-execute')).toBeInTheDocument();
       expect(screen.queryByTestId('flow-rail-path')).toBeNull();
       expect(screen.getByTestId('select-node-execute')).toHaveFocus();
+
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlan);
+      onEvent?.('activity.changed');
+      await waitFor(() => expect(screen.queryByTestId('node-execute.other')).toBeNull());
+      expect(screen.queryByTestId('flow-rail-path')).toBeNull();
+      expect(screen.getByTestId('node-execute')).toBeInTheDocument();
+    });
+
+    it('trims the drill path to the root when a level loses its last visible child', async () => {
+      let onEvent: ((event: string, data?: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback;
+        return () => {};
+      });
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(nestedPlan());
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      await fireEvent.click(await screen.findByTestId('open-node-execute'));
+      await screen.findByTestId('node-execute.envelope');
+      expect(screen.getByTestId('flow-rail-path')).toHaveTextContent('fix-relay › execute');
+
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlan);
+      onEvent?.('activity.changed');
+      await waitFor(() => expect(screen.queryByTestId('flow-rail-path')).toBeNull());
+      expect(screen.getByTestId('node-execute')).toBeInTheDocument();
+    });
+
+    it('opens the Flow rail on the path of a nested addressed node', async () => {
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(nestedPlan());
+      runtimeStore.update((state) => ({ ...state, phaseNode: 'execute/execute.envelope' }));
+      window.history.replaceState({}, '', '/plans/fix-relay?node=execute/execute.envelope');
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      expect(await screen.findByTestId('flow-rail-path')).toHaveTextContent('fix-relay › execute');
+      expect(screen.getByTestId('select-node-execute.envelope')).toHaveAttribute(
+        'aria-current',
+        'true',
+      );
     });
 
     it('keeps an explicit choice when the browser refuses storage', async () => {
@@ -1895,7 +1960,9 @@ describe('PlanView component', () => {
 
         for (const listener of listeners) listener({ matches: true });
         for (const listener of listeners) listener({ matches: false });
+        await tick();
 
+        expect(setItem).toHaveBeenCalled();
         expect(screen.getByRole('tree', { name: 'Process Tree' })).toBeInTheDocument();
         expect(screen.queryByTestId('flow-rail')).toBeNull();
       } finally {

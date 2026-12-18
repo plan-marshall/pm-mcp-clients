@@ -249,9 +249,10 @@
     if (!structure) return [];
     const found: Array<{ id: string; start: number }> = [];
     for (const state of structure.states) {
-      const index = lines.findIndex((line) =>
-        new RegExp(`^\\s*state\\s+${escapeRegExp(state.id)}\\b`).test(line),
-      );
+      const index = lines.findIndex((line) => {
+        const declaration = /^\s*state\s+(\S+)/.exec(line);
+        return declaration?.[1] === state.id;
+      });
       if (index >= 0) found.push({ id: state.id, start: index });
     }
     found.sort((left, right) => left.start - right.start);
@@ -264,6 +265,7 @@
 
   /** The lines a validation finding marks in the gutter. */
   let findingLines = $derived.by<Record<number, string>>(() => {
+    if (outdated) return {};
     const marked: Record<number, string> = {};
     for (const finding of result?.findings ?? []) {
       marked[finding.line] = finding.rule;
@@ -276,6 +278,7 @@
     // A state id may be any word, `constructor` included: a null-prototype map keeps an absent
     // finding absent instead of handing back an inherited value.
     const found = Object.create(null) as Record<string, string>;
+    if (outdated) return found;
     const findings = result?.findings ?? [];
     for (const range of stateRanges) {
       const finding = findings.find(
@@ -386,15 +389,18 @@
     }
     for (const state of structure.states) {
       const stateChildren: OutlineTreeRow[] = [];
-      for (const call of state.calls) {
+      state.calls.forEach((call, index) => {
         stateChildren.push({
-          id: `call:${state.id}:${call}`,
+          id: `call:${state.id}:${call}:${index}`,
           label: call,
           iconId: unitIconId(call),
           link: true,
-          testid: `outline-call-${state.id}-${call}`,
+          testid:
+            index === 0
+              ? `outline-call-${state.id}-${call}`
+              : `outline-call-${state.id}-${call}-${index}`,
         });
-      }
+      });
       state.outcomes.forEach((outcome, index) => {
         stateChildren.push({
           id: `outcome:${state.id}:${index}`,
@@ -504,11 +510,6 @@
     if (!dirty) return;
     event.preventDefault();
     event.returnValue = '';
-  }
-
-  /** @param value the text to escape @returns the text as a regular expression literal */
-  function escapeRegExp(value: string): string {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
   function displayNameFor(id: string): string {

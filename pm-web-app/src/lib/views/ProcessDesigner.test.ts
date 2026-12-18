@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import path from 'node:path';
+import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import ProcessDesigner from './ProcessDesigner.svelte';
 import { apiClient } from '../api/client';
@@ -700,7 +701,9 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
 
       for (const listener of listeners) listener({ matches: true });
       for (const listener of listeners) listener({ matches: false });
+      await tick();
 
+      expect(setItem).toHaveBeenCalled();
       expect(screen.getByRole('tree')).toBeInTheDocument();
       expect(screen.queryByTestId('flow-rail')).toBeNull();
     } finally {
@@ -708,6 +711,110 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
       window.matchMedia = original;
       window.localStorage.clear();
     }
+  });
+
+  it('suppresses finding markers while the result is out of date', async () => {
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      valid: false,
+      findings: [
+        {
+          stage: 'rules',
+          rule: 'INV-FIN-1',
+          line: 10,
+          column: 1,
+          severity: 'error',
+          message: 'a mandatory finalize step is missing',
+        },
+      ],
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    expect(await screen.findByTestId('rail-node-finalize.review')).toHaveClass(
+      'flow-rail__node--finding',
+    );
+
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+    await fireEvent.input(editor, {
+      target: { value: editor.value.replace('state finalize.review', '\nstate finalize.review') },
+    });
+
+    const node = screen.getByTestId('rail-node-finalize.review');
+    expect(node).not.toHaveClass('flow-rail__node--finding');
+    expect(node).not.toHaveTextContent('✗');
+  });
+
+  it('matches the full state id token when a longer id shares its prefix', async () => {
+    const text = [
+      'workflow test version 1 format 1',
+      'state build.test',
+      '  done -> done',
+      'state build',
+      '  done -> done',
+      '',
+    ].join('\n');
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      valid: false,
+      findings: [
+        {
+          stage: 'rules',
+          rule: 'INV-FIN-1',
+          line: 3,
+          column: 1,
+          severity: 'error',
+          message: 'a finding on the longer state id',
+        },
+      ],
+      structure: {
+        display_name: 'Test',
+        entries: ['start'],
+        exits: ['merged'],
+        states: [
+          { id: 'build.test', kind: 'state', outcomes: ['done'], calls: [] },
+          { id: 'build', kind: 'state', outcomes: ['done'], calls: [] },
+        ],
+      },
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+    await fireEvent.input(editor, { target: { value: text } });
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    expect(await screen.findByTestId('rail-node-build.test')).toHaveClass(
+      'flow-rail__node--finding',
+    );
+    expect(screen.getByTestId('rail-node-build')).not.toHaveClass('flow-rail__node--finding');
+  });
+
+  it('renders repeated calls in both Flow and Outline with distinct rows', async () => {
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      structure: {
+        display_name: 'Finalize',
+        entries: ['start'],
+        exits: ['merged'],
+        states: [
+          {
+            id: 'finalize.review',
+            kind: 'state',
+            outcomes: ['done'],
+            calls: ['epic', 'epic'],
+          },
+        ],
+      },
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+
+    const node = await screen.findByTestId('rail-node-finalize.review');
+    expect(within(node).getAllByRole('button', { name: 'Open' })).toHaveLength(2);
+    await fireEvent.click(within(screen.getByTestId('designer-view-switch')).getByRole('radio', { name: 'Outline' }));
+    expect(screen.getByTestId('outline-call-finalize.review-epic')).toBeInTheDocument();
+    expect(screen.getByTestId('outline-call-finalize.review-epic-1')).toBeInTheDocument();
   });
 
   it('does nothing on Alt+O while the focus is in the text editor', async () => {

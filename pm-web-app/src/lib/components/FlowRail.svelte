@@ -239,6 +239,28 @@
   }
 </script>
 
+{#snippet nodeHead(node: FlowRailNode)}
+  <span class="flow-rail__head">
+    {#if node.finding}<span class="flow-rail__finding" aria-hidden="true">✗</span>{/if}
+    {#if node.iconId}
+      <WorkflowIcon id={node.iconId} size={16} label={node.iconLabel} />
+    {/if}
+    <span class="flow-rail__label node-title">{node.label}</span>
+    {#if node.finding}<span class="flow-rail__rule">{node.finding}</span>{/if}
+  </span>
+  {#if node.status}
+    <span class="flow-rail__state">
+      <span class="flow-rail__glyph" data-testid="node-state-icon-{node.id}"
+        ><Icon name={node.status.glyph} size={16} /></span
+      >
+      <span class="flow-rail__state-word">{node.status.label}</span>
+      {#if node.duration}
+        <span class="flow-rail__duration">{node.duration}</span>
+      {/if}
+    </span>
+  {/if}
+{/snippet}
+
 <div
   class="flow-rail"
   role="group"
@@ -299,56 +321,52 @@
           data-testid={node.testid ?? `rail-node-${node.id}`}
           data-node-id={node.id}
         >
-          <button
-            type="button"
-            class="flow-rail__select"
-            class:flow-rail__select--selected={selectedId === node.id}
-            data-testid={node.selectTestid ?? `rail-select-${node.id}`}
-            data-node-select={node.id}
-            aria-current={selectedId === node.id ? 'true' : undefined}
-            tabindex={activeId === node.id ? 0 : -1}
-            onclick={() => choose(node)}
-          >
-            <span class="flow-rail__head">
-              {#if node.finding}<span class="flow-rail__finding" aria-hidden="true">✗</span>{/if}
-              {#if node.iconId}
-                <WorkflowIcon id={node.iconId} size={16} label={node.iconLabel} />
-              {/if}
-              <span class="flow-rail__label node-title">{node.label}</span>
-              {#if node.finding}<span class="flow-rail__rule">{node.finding}</span>{/if}
-            </span>
-            {#if node.status}
-              <span class="flow-rail__state">
-                <span class="flow-rail__glyph" data-testid="node-state-icon-{node.id}"
-                  ><Icon name={node.status.glyph} size={16} /></span
-                >
-                <span class="flow-rail__state-word">{node.status.label}</span>
-                {#if node.duration}
-                  <span class="flow-rail__duration">{node.duration}</span>
-                {/if}
-              </span>
-            {/if}
-          </button>
+          {#if onSelect}
+            <button
+              type="button"
+              class="flow-rail__select"
+              class:flow-rail__select--selected={selectedId === node.id}
+              data-testid={node.selectTestid ?? `rail-select-${node.id}`}
+              data-node-select={node.id}
+              aria-current={selectedId === node.id ? 'true' : undefined}
+              tabindex={activeId === node.id ? 0 : -1}
+              onclick={() => choose(node)}
+            >
+              {@render nodeHead(node)}
+            </button>
+          {:else}
+            <div
+              class="flow-rail__select flow-rail__select--static"
+              class:flow-rail__select--selected={selectedId === node.id}
+              aria-current={selectedId === node.id ? 'true' : undefined}
+            >
+              {@render nodeHead(node)}
+            </div>
+          {/if}
 
           {#if node.calls && node.calls.length > 0}
-            {#each node.calls as call (call.name)}
+            {#each node.calls as call, index (`${call.name}:${index}`)}
               <div
                 class="flow-rail__call"
                 aria-label={$t('designer.flow.call', { unit: call.name })}
               >
                 <WorkflowIcon id={call.iconId} size={16} />
                 <span class="flow-rail__call-name">{call.name}</span>
-                <button
-                  type="button"
-                  class="flow-rail__open"
-                  data-testid="rail-open-{node.id}-{call.name}"
-                  onclick={(event) => {
-                    event.stopPropagation();
-                    onOpenCall?.(call.name);
-                  }}
-                >
-                  {$t('designer.flow.open')}
-                </button>
+                {#if onOpenCall}
+                  <button
+                    type="button"
+                    class="flow-rail__open"
+                    data-testid={index === 0
+                      ? `rail-open-${node.id}-${call.name}`
+                      : `rail-open-${node.id}-${call.name}-${index}`}
+                    onclick={(event) => {
+                      event.stopPropagation();
+                      onOpenCall(call.name);
+                    }}
+                  >
+                    {$t('designer.flow.open')}
+                  </button>
+                {/if}
               </div>
             {/each}
           {/if}
@@ -374,14 +392,14 @@
             </div>
           {/if}
 
-          {#if node.opens}
+          {#if node.opens && onOpenNode}
             <button
               type="button"
               class="flow-rail__node-open"
               data-testid="open-node-{node.id}"
               onclick={(event) => {
                 event.stopPropagation();
-                onOpenNode?.(node);
+                onOpenNode(node);
               }}
             >
               {$t('designer.flow.open')} ›
@@ -555,6 +573,10 @@
     outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
     border-radius: var(--radius-sm);
+  }
+
+  .flow-rail__select--static {
+    cursor: default;
   }
 
   .flow-rail__head {
