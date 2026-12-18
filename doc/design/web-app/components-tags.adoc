@@ -155,7 +155,7 @@ Source and surface: `pm-web-app/src/lib/components/PrChip.svelte` (new), tests b
 
 image::../../resources/diagrams/web-component-kind-mark.svg[The eight kind marks in light and dark: project, epic and plan in their tints, task, side job, decision, report and machine neutral,360,align=center]
 
-Every object has exactly one kind, from a closed set, and `KindMark` shows it: the kind's icon and its word, no box. It stands first in every row and every object head, and wherever else the navigation design shows an object (a list column's head, a breadcrumb segment, Up, the strip of hidden levels, a match of find, a row of what waits). Where the space is short, the word is visually hidden and stays the accessible name; the icon never stands without its word in the accessibility tree.
+Every object has exactly one kind, from a closed set, and `KindMark` shows it: the kind's icon and its word, no box. It stands first in every row and every object head, and wherever else the navigation design shows an object (a list column's head, a breadcrumb segment, Up, the strip of hidden levels, a match of find, a row of what waits). Where the space is short, the word is visually hidden and stays the accessible name; the icon never stands without its word in the accessibility tree. For a project and an epic, the identity mark replaces the kind icon in rows of projects and epics (link:components-identity.adoc#marks[Identity Marks, The Two Marks]); the components exist, and the replacement in the views is *planned, built by PLAN-28*, so the views still draw the kind icons until then.
 
 [cols="1,2,2,2",options="header"]
 |===
@@ -163,12 +163,12 @@ Every object has exactly one kind, from a closed set, and `KindMark` shows it: t
 
 |Project
 |an enrolled project
-|`kind-project` (new)
+|`kind-project` (new); replaced by the project mark in rows of projects — *planned, built by PLAN-28* (link:components-identity.adoc#marks[Identity Marks])
 |`--color-kind-project`
 
 |Epic
 |an epic
-|`kind-epic`: layers
+|`kind-epic`: layers; replaced by the epic mark in rows of epics — *planned, built by PLAN-28* (link:components-identity.adoc#marks[Identity Marks])
 |`--color-kind-epic`
 
 |Plan
@@ -321,6 +321,7 @@ Chip(id) · PrChip · head links · PhaseLabel · StatusLabel · state sentence
 * *An attention count* is amber wherever it stands; a plain count is neutral (<<count-badge>>).
 * *The brand violet* marks the one primary act of a screen, the focus ring, and the selected item. It is never an id, a count, a marker, a tag or a kind.
 * *A kind's tint* is on its icon only (<<kind-tints>>).
+* *The identity colours* fill an identity mark's tile and nothing else (link:components-identity.adoc[Identity Marks]): never a dot, an edge, a word or a ground. Ten hues cannot keep a safe distance from the state colours (ΔE~00~ 4 to 13 from the nearest), so the form keeps the registers apart: state is a dot and a word, reason a tinted box starting with `!`, kind a line icon and a word, identity a filled tile with letters or a glyph. Forced colours and print draw the tile in outline and the stack with its second edge.
 * *`--color-success-subtle`* has a value of its own in both themes instead of being an alias of `--color-bg-subtle`.
 * *Danger and attention* never colour a reversibility, an untrusted source or a retry: those are detail text with an icon.
 * *The one exception* is a diff — of a chat's proposal and of a plan's changes: `--color-diff-removed` and `--color-diff-added` tint its removed and added lines red and green there and nowhere else, and the signs `−` and `+` carry the meaning without the colour (link:chat.adoc#proposal[Chat and Voice, The Change Proposal], link:plan-view-interaction.adoc#changes[Plan View, The Changes Tab]; values and contrast in link:theme-readability.adoc#token-contract[Theme Readability, The Design Token Contract]).

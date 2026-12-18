@@ -37,6 +37,11 @@ the `1.5` px stroke that proposal sets, delivered under `pm-web-app/src/lib/icon
 `uiIcons.ts`. It is not part of the workflow catalogue: no unit carries a UI icon id, and no view resolves
 one from the runtime.
 
+The *identity glyph set* of link:components-identity.adoc#glyphs[Identity Marks, The Glyph Set] is a third
+delivered set on the same contract: 24 original line drawings on the `24 × 24` grid at the `1.5` px stroke
+in `currentColor`, under `pm-web-app/src/lib/icons/identity/`. It is not part of the workflow catalogue
+either: a mark shows a glyph only when the operator chose it, and the letters stay the mark's name.
+
 [#families]
 == Semantic Families
 
