@@ -414,6 +414,50 @@ class ProjectSelectorTest {
     }
 
     @Test
+    @DisplayName("--project . and --plan ? together resolve the project first and then offer its plans")
+    void projectDotAndPlanQuestionCombine() throws Exception {
+        var top = tempDir.resolve("checkout").resolve("pm-mcp-clients");
+        Files.createDirectories(top.resolve(".git"));
+        try (var fixture = RuntimeFixture.create();
+             var borrowed = VirtualScreenTerminal.create(120, 30)) {
+            PmOperatorTest.writeLiveRecord(fixture);
+            fixture.start((request, response) -> {
+                if ("/api/v1/projects".equals(request.target())) {
+                    response.json(200, "{\"favourites\":[],\"recent\":[],\"all_projects\":["
+                                        + "{\"project_id\":\"pm-mcp-clients\",\"display_name\":\"pm-mcp-clients\"}],"
+                                        + "\"being_added\":[]}");
+                } else if ("/api/v1/plans".equals(request.target())) {
+                    response.json(200, "{\"plans\":["
+                                        + "{\"id\":\"fix-relay\",\"title\":\"Fix Relay\",\"project\":\"pm-mcp-clients\","
+                                        + "\"phase\":\"execute\",\"state\":\"running\"},"
+                                        + "{\"id\":\"other\",\"title\":\"Other\",\"project\":\"pm-mcp-core\","
+                                        + "\"phase\":\"execute\",\"state\":\"running\"}]}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), true,
+                                ClientEnvironment.capture(fixture.environment()), () -> {
+                                    throw new IllegalStateException("a scoped terminal must be used");
+                                }, null, null, top);
+            context.useTerminal(borrowed.terminal());
+            borrowed.type("1\n");
+            var out = new StringWriter();
+            var err = new StringWriter();
+
+            var outcome = ProjectSelector.rewrite(context, new PrintWriter(out), new PrintWriter(err),
+                                new String[]{"config", "roles", "--project", ".", "--plan", "?"});
+
+            assertAll(
+                                () -> assertTrue(outcome.proceed(), err.toString()),
+                                () -> assertEquals(List.of("config", "roles", "--project", "pm-mcp-clients", "--plan",
+                                                    "fix-relay"), outcome.args(), err.toString()),
+                                () -> assertTrue(out.toString().contains("fix-relay"), out.toString()),
+                                () -> assertFalse(out.toString().contains("other"), out.toString()));
+        }
+    }
+
+    @Test
     @DisplayName("--plan ? stops with exit 3 when the run is not interactive")
     void planQuestionStopsWithoutATerminal() throws Exception {
         var context = new OperatorContext(Map.of(), Path.of("."), false);

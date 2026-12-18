@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -71,7 +72,7 @@ class SecretReaderTest {
     void endOfInput() throws Exception {
         try (var terminal = terminal("only")) {
             var secret = SecretReader.read(terminal, new PrintWriter(rendered, true), "en");
-            assertArrayEquals(new char[0], secret, "end of input is a cancel, not a submit");
+            assertNull(secret, "end of input is a cancel, not a submit");
             SecretReader.dispose(secret);
         }
     }
@@ -81,7 +82,7 @@ class SecretReaderTest {
     void emptyEndOfInput() throws Exception {
         try (var terminal = terminal("")) {
             var secret = SecretReader.read(terminal, new PrintWriter(rendered, true), "en");
-            assertArrayEquals(new char[0], secret);
+            assertNull(secret);
             SecretReader.dispose(secret);
         }
     }

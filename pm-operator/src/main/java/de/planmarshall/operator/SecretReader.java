@@ -45,15 +45,17 @@ public final class SecretReader {
      * @param out      the writer the prompt is written to
      * @param locale   the interface locale, for the prompt
      * @return the secret in a fresh {@code char[]}; the caller must dispose of it with
-     *         {@link #dispose(char[])}
+     *         {@link #dispose(char[])}, or {@code null} when the input ended before a newline (a
+     *         cancel, never a submit)
      * @throws IOException           if the terminal cannot be read
      * @throws UserInterruptException if the operator presses {@code Ctrl+C} while typing
      */
-    public static char[] read(Terminal terminal, PrintWriter out, String locale) throws IOException {
+    public static char @Nullable [] read(Terminal terminal, PrintWriter out, String locale) throws IOException {
         out.print(MessageCatalogue.format(locale, "operator.credentials.secret_prompt", Map.of()));
         out.flush();
         var buffer = new Buffer();
         var originalAttributes = terminal.enterRawMode();
+        boolean completed;
         try {
             // A terminal that keeps ISIG turns Ctrl+C into a signal that ends the JVM before this
             // finally restores the echo: the interrupt is read as a key here, as
@@ -62,7 +64,7 @@ public final class SecretReader {
             var raw = terminal.getAttributes();
             raw.setLocalFlag(Attributes.LocalFlag.ISIG, false);
             terminal.setAttributes(raw);
-            readInto(terminal.reader(), buffer);
+            completed = readInto(terminal.reader(), buffer);
         } catch (UserInterruptException e) {
             buffer.clear();
             throw e;
@@ -74,7 +76,7 @@ public final class SecretReader {
         }
         out.println();
         out.flush();
-        return buffer.take();
+        return completed ? buffer.take() : null;
     }
 
     /**
@@ -82,29 +84,29 @@ public final class SecretReader {
      *
      * @param reader the reader
      * @param buffer the buffer to fill
+     * @return {@code true} when a newline ended the secret, {@code false} when the input ended first
      * @throws IOException on transport failure
      */
-    static void readInto(NonBlockingReader reader, Buffer buffer) throws IOException {
+    static boolean readInto(NonBlockingReader reader, Buffer buffer) throws IOException {
         try {
-            fill(reader, buffer);
+            return fill(reader, buffer);
         } catch (IOException e) {
             buffer.clear();
             throw e;
         }
     }
 
-    private static void fill(NonBlockingReader reader, Buffer buffer)
+    private static boolean fill(NonBlockingReader reader, Buffer buffer)
                         throws IOException {
-        boolean done = false;
-        while (!done) {
+        while (true) {
             int c = reader.read();
             if (c < 0) {
                 // The end of input before a newline is a cancel: a half-typed secret is not submitted.
                 buffer.clear();
-                return;
+                return false;
             }
             if (c == '\r' || c == '\n') {
-                done = true;
+                return true;
             } else if (c == CTRL_C) {
                 throw new UserInterruptException("secret entry cancelled");
             } else if ((c == BACKSPACE || c == DELETE) && buffer.length() > 0) {

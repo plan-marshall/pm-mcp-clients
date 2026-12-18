@@ -16,13 +16,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.util.Optional;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
@@ -120,8 +120,9 @@ public final class ProjectSelector {
         Objects.requireNonNull(args, "args");
         var locale = context.clientEnvironment().locale();
         var machineReadable = PmOperator.machineReadable(args);
-        if (asksForProject(args)) {
-            if (machineReadable || !context.isInteractiveTerminal() || List.of(args).contains("--no-input")) {
+        String[] current = args;
+        if (asksForProject(current)) {
+            if (machineReadable || !context.isInteractiveTerminal() || List.of(current).contains("--no-input")) {
                 // A machine-readable run never opens the selector: a choice would be human text beside
                 // (or instead of) the one document, so it stops here like a run given --no-input.
                 err.println(MessageCatalogue.format(locale, "operator.projects.select.no_input", Map.of()));
@@ -144,16 +145,19 @@ public final class ProjectSelector {
             if (!decision.proceed()) {
                 return Outcome.stopping(decision.exitCode());
             }
-            var resolved = replace(args, OPTION, OPTION_PREFIX, decision.project().projectId());
-            return Outcome.proceeding(resolved);
+            current = replace(current, OPTION, OPTION_PREFIX, decision.project().projectId())
+                                .toArray(String[]::new);
+        } else if (projectDotGiven(current)) {
+            var resolved = resolveDot(context, err, current, locale, machineReadable);
+            if (!resolved.proceed()) {
+                return resolved;
+            }
+            current = resolved.args().toArray(String[]::new);
         }
-        if (projectDotGiven(args)) {
-            return resolveDot(context, err, args, locale, machineReadable);
+        if (asksForPlan(current)) {
+            return selectPlan(context, out, err, current, locale, machineReadable, reader);
         }
-        if (asksForPlan(args)) {
-            return selectPlan(context, out, err, args, locale, machineReadable, reader);
-        }
-        return Outcome.proceeding(List.of(args));
+        return Outcome.proceeding(List.of(current));
     }
 
     /**

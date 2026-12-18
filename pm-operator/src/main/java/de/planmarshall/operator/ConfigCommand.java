@@ -1593,6 +1593,7 @@ public final class ConfigCommand implements Callable<Integer> {
                         return true;
                     }
                     if (keep.equalsIgnoreCase(answer) || "k".equalsIgnoreCase(answer)
+                                        || "keep".equalsIgnoreCase(answer) || "behalten".equalsIgnoreCase(answer)
                                         || "b".equalsIgnoreCase(answer) || ChoicePrompt.isLeave(locale, answer)) {
                         return false;
                     }
@@ -1662,7 +1663,7 @@ public final class ConfigCommand implements Callable<Integer> {
                         out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered", Map.of(
                                             "input", OutputSafety.stripControlSequences(trimmed),
                                             "offered", "1-" + current.consents().size() + ", "
-                                                                + ChoicePrompt.leaveKey(locale))));
+                                            + ChoicePrompt.leaveKey(locale))));
                         out.flush();
                         continue;
                     }

@@ -254,7 +254,7 @@ public final class CredentialsCommand implements Callable<Integer> {
                                     Map.of(REASON, TerminalSanitizer.sanitize(e.getMessage()))));
             }
             try {
-                if (secret.length == 0) {
+                if (secret == null || secret.length == 0) {
                     return ConfigCommand.refuse(err, MessageCatalogue.format(locale, READ_FAILED,
                                         Map.of(REASON, MessageCatalogue.format(locale, SECRET_EMPTY, Map.of()))));
                 }

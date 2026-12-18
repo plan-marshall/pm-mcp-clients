@@ -140,10 +140,6 @@ public final class ProjectCommand implements Callable<Integer> {
     }
 
     /**
-     * Renders a 404 by its body when the runtime named a code or message, or falls back to the
-     * verb's bare not-found line on an empty 404.
-     */
-    /**
      * @param locale  the interface locale
      * @param stateId the state the run stopped at
      * @return the state's title, or the state id where the catalogue names none
@@ -153,6 +149,10 @@ public final class ProjectCommand implements Callable<Integer> {
         return MessageCatalogue.hasKey(locale, key) ? MessageCatalogue.format(locale, key, Map.of()) : stateId;
     }
 
+    /**
+     * Renders a 404 by its body when the runtime named a code or message, or falls back to the
+     * verb's bare not-found line on an empty 404.
+     */
     private static int refuseNotFound(PrintWriter err, String locale, String verb, HttpResponse response,
                         String fallbackKey, Map<String, ?> fallbackArgs) {
         var refusal = new OperatorRefusedException(verb, response);

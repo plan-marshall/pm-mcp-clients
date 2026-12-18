@@ -703,11 +703,17 @@ public final class StateDialogue {
         if (isSecret(name)) {
             // A secret is never read through the line reader: its echo would show it and its
             // history would keep it. A list of tokens is read the same way, one secret per line.
-            var secret = prompt.readSecretLine(label);
-            if (secret == null || secret.isBlank()) {
-                return type.optional() ? SKIP : "";
+            while (true) {
+                var secret = prompt.readSecretLine(label);
+                if (secret != null && !secret.isBlank()) {
+                    return type.list() ? List.of(secret.split("[\\s,]+")) : secret;
+                }
+                if (type.optional()) {
+                    return SKIP;
+                }
+                out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.empty_secret", Map.of()));
+                out.flush();
             }
-            return type.list() ? List.of(secret.split("[\\s,]+")) : secret;
         }
         if (type.list()) {
             return askToggle(prompt, frame, name, label, type);
