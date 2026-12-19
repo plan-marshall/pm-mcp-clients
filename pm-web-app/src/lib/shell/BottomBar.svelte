@@ -283,7 +283,7 @@
       text-align: center;
       line-height: 1.2;
       hyphens: none;
-      overflow-wrap: break-word;
+      overflow-wrap: normal;
     }
 
     /* The desktop rail is hidden, so the phone carries the same counts beside the labels. */

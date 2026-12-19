@@ -153,6 +153,7 @@ describe('BottomBar component', () => {
     expect(labelRule).not.toMatch(/text-overflow:\s*ellipsis/);
     expect(labelRule).not.toMatch(/white-space:\s*nowrap/);
     expect(labelRule).toMatch(/hyphens:\s*none\s*;/);
+    expect(labelRule).toMatch(/overflow-wrap:\s*normal\s*;/);
   });
 
   it('renders bar and sheet destinations as links while keeping More as a button', async () => {
