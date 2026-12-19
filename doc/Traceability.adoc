@@ -535,6 +535,15 @@ Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-
 
 Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
 
+[#PM-EXT-7]
+=== PM-EXT-7: Team Configuration Validation
+
+link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-EXT-7[PM-EXT-7]
+
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/ConfigCommand.java[`ConfigCommand`] (`config check`), link:../pm-api/src/main/java/de/planmarshall/api/config/[`pm-api`] (`ConfigCheckFinding`, `ConfigCheckResult`, `ConfigCheckRequest`, `ConfigFindingClass`), link:../pm-mock-runtime/src/main/java/de/planmarshall/mock/http/MockConfigRoutes.java[`MockConfigRoutes`] (`POST /api/v1/config/check`, candidate wire contract)
+
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/ConfigCommandTest.java[`ConfigCommandTest`], link:../pm-api/src/test/java/de/planmarshall/api/config/ConfigCheckCodecTest.java[`ConfigCheckCodecTest`], link:../pm-mock-runtime/src/test/java/de/planmarshall/mock/http/MockConfigRoutesTest.java[`MockConfigRoutesTest`]
+
 [#PM-EXT-9]
 === PM-EXT-9: Catalogues as Data
 

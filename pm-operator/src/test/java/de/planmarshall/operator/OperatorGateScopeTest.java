@@ -102,6 +102,7 @@ class OperatorGateScopeTest {
                             new String[]{"roles", "show", "implementer"},
                             new String[]{"config"},
                             new String[]{"config", "show"},
+                            new String[]{"config", "check"},
                             new String[]{"credentials", "status", "github"},
                             new String[]{"web", "devices"},
                             new String[]{"project", "pm-mcp-clients"},

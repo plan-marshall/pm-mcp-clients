@@ -11,7 +11,11 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -25,6 +29,10 @@ import org.jline.reader.LineReaderBuilder;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.config.AspectOwnedKeys;
+import de.planmarshall.api.config.ConfigCheckFinding;
+import de.planmarshall.api.config.ConfigCheckRequest;
+import de.planmarshall.api.config.ConfigCheckResult;
+import de.planmarshall.api.config.ConfigFindingClass;
 import de.planmarshall.api.config.ConfigOrigin;
 import de.planmarshall.api.config.ConfigValueChange;
 import de.planmarshall.api.config.ConfigValueResource;
@@ -56,6 +64,7 @@ import picocli.CommandLine.Spec;
 @Command(name = "config", description = "Manages machine and project configuration.",
                     subcommands = {
                                         ConfigCommand.ShowCommand.class,
+                                        ConfigCommand.CheckCommand.class,
                                         ConfigCommand.SetCommand.class,
                                         ConfigCommand.UnsetCommand.class,
                                         ConfigCommand.LanguageCommand.class,
@@ -1038,6 +1047,123 @@ public final class ConfigCommand implements Callable<Integer> {
             ConfigCommand.printValues(out, locale, selected);
             out.flush();
             return 0;
+        }
+    }
+
+    @Command(name = "check", description = "Checks the team configuration of a checkout.")
+    @OperatorVerb
+    static final class CheckCommand implements Callable<Integer> {
+        static final String CHECK_PATH = CONFIG_PATH + "/check";
+
+        @Spec
+        CommandSpec spec = CommandSpec.create();
+        private final OperatorContext context;
+
+        @Parameters(index = "0", arity = "0..1", description = "Checkout root (the working directory without one)")
+        @Nullable
+        String root;
+
+        @Option(names = "--json", descriptionKey = "operator.json.option.config_check")
+        boolean json;
+
+        CheckCommand(OperatorContext context) {
+            this.context = context;
+        }
+
+        @Override
+        public Integer call() {
+            var locale = context.clientEnvironment().locale();
+            var out = spec.commandLine().getOut();
+            var err = spec.commandLine().getErr();
+            Path resolved;
+            try {
+                resolved = root == null || root.isBlank() ? context.workingDirectory()
+                        : Path.of(root).toAbsolutePath().normalize();
+            } catch (InvalidPathException e) {
+                return cannotRun(err, locale, MessageCatalogue.format(locale,
+                                    "operator.config.check.root_unreadable", Map.of("root", root)));
+            }
+            if (!Files.isDirectory(resolved) || !Files.isReadable(resolved)) {
+                return cannotRun(err, locale, MessageCatalogue.format(locale,
+                                    "operator.config.check.root_unreadable", Map.of("root", resolved.toString())));
+            }
+            var response = send(resolved, locale, err);
+            if (response == null) {
+                return 2;
+            }
+            if (response.status() != 200) {
+                return cannotRun(err, locale, MessageCatalogue.format(locale,
+                                    "operator.config.check.unreadable", Map.of("reason", "HTTP " + response.status())));
+            }
+            ConfigCheckResult result;
+            try {
+                result = ConfigCheckResult.fromJson(response.bodyText());
+            } catch (IOException e) {
+                return cannotRun(err, locale, MessageCatalogue.format(locale,
+                                    "operator.config.check.unreadable",
+                                    Map.of("reason", Objects.toString(e.getMessage(), "unreadable body"))));
+            }
+            if (json) {
+                out.println(response.bodyText().strip());
+                out.flush();
+            } else {
+                print(out, locale, resolved, result);
+                out.flush();
+            }
+            return result.findings().isEmpty() ? 0 : 1;
+        }
+
+        private de.planmarshall.api.http.HttpResponse send(Path resolved, String locale, PrintWriter err) {
+            try {
+                return context.runtime(true).send(HttpRequest.json("POST", CHECK_PATH,
+                                    new ConfigCheckRequest(resolved.toString()).toJson()));
+            } catch (IOException e) {
+                err.println(MessageCatalogue.format(locale, "operator.config.check.unreadable",
+                                    Map.of("reason", Objects.toString(e.getMessage(), "runtime unreachable"))));
+                err.flush();
+                return null;
+            }
+        }
+
+        private static int cannotRun(PrintWriter err, String locale, String message) {
+            err.println(message);
+            err.flush();
+            return 2;
+        }
+
+        private static void print(PrintWriter out, String locale, Path root, ConfigCheckResult result) {
+            if (result.findings().isEmpty()) {
+                out.println(MessageCatalogue.format(locale, "operator.config.check.valid",
+                                    Map.of("root", root.toString())));
+                return;
+            }
+            var sorted = new ArrayList<>(result.findings());
+            sorted.sort(Comparator.comparingInt(finding -> rank(finding.classification())));
+            for (var finding : sorted) {
+                var locator = finding.pointer() != null ? finding.pointer()
+                        : finding.line() != null ? finding.line().toString() : "";
+                out.println(MessageCatalogue.format(locale, "operator.config.check.row", Map.of(
+                                    "file", finding.file(),
+                                    "locator", locator,
+                                    "reason", finding.reason(),
+                                    "class", finding.classification().wire())));
+            }
+            out.println(MessageCatalogue.format(locale, "operator.config.check.count", Map.of(
+                                "refuse_lifecycle", count(result, ConfigFindingClass.REFUSE_LIFECYCLE),
+                                "refuse_use", count(result, ConfigFindingClass.REFUSE_USE),
+                                "degrade", count(result, ConfigFindingClass.DEGRADE))));
+        }
+
+        private static int rank(ConfigFindingClass classification) {
+            return switch (classification) {
+                case REFUSE_LIFECYCLE -> 0;
+                case REFUSE_USE -> 1;
+                case DEGRADE -> 2;
+            };
+        }
+
+        private static long count(ConfigCheckResult result, ConfigFindingClass classification) {
+            return result.findings().stream().filter(f -> f.classification() == classification).count();
         }
     }
 

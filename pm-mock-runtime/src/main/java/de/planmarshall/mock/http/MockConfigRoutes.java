@@ -10,6 +10,8 @@
 package de.planmarshall.mock.http;
 
 import java.io.IOException;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,6 +24,9 @@ import java.util.TreeMap;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.config.AspectOwnedKeys;
+import de.planmarshall.api.config.ConfigCheckFinding;
+import de.planmarshall.api.config.ConfigCheckResult;
+import de.planmarshall.api.config.ConfigFindingClass;
 import de.planmarshall.api.config.ConfigOrigin;
 import de.planmarshall.api.config.ConfigValueChange;
 import de.planmarshall.api.config.ConfigValueResource;
@@ -47,6 +52,18 @@ public final class MockConfigRoutes {
 
     /** The path of the configuration values. */
     public static final String PATH = "/api/v1/config";
+
+    /** The path of the team-configuration check (candidate wire contract). */
+    public static final String CHECK_PATH = PATH + "/check";
+
+    /** The scenario of findings the check route answers by default. */
+    private static final List<ConfigCheckFinding> CHECK_FINDINGS = List.of(
+            new ConfigCheckFinding("team/marshall.yaml", "/roles/0/model", null, "unknown model",
+                    ConfigFindingClass.DEGRADE),
+            new ConfigCheckFinding("team/marshall.yaml", null, 12, "unknown lifecycle",
+                    ConfigFindingClass.REFUSE_LIFECYCLE),
+            new ConfigCheckFinding("team/marshall.yaml", "/providers/0", 8, "provider unavailable",
+                    ConfigFindingClass.REFUSE_USE));
 
     private static final String KEY_VALUE = "value";
     private static final String KEY_ERROR = "error";
@@ -94,6 +111,10 @@ public final class MockConfigRoutes {
         if (!collection && !request.path().startsWith(PATH + SLASH)) {
             return false;
         }
+        if ("POST".equals(request.method()) && CHECK_PATH.equals(request.path())) {
+            check(request, response);
+            return true;
+        }
         if ("GET".equals(request.method())) {
             if (!collection) {
                 return false;
@@ -124,6 +145,28 @@ public final class MockConfigRoutes {
             return true;
         }
         return false;
+    }
+
+    private static void check(MockHttpRequest request, MockHttpResponse response) throws IOException {
+        Map<String, Object> body;
+        try {
+            body = JsonTree.asObject(JsonTree.parse(request.bodyText()));
+        } catch (IOException _) {
+            body = null;
+        }
+        var root = body == null ? null : JsonTree.string(body, "root");
+        boolean absolute;
+        try {
+            absolute = root != null && !root.isBlank() && Path.of(root).isAbsolute();
+        } catch (InvalidPathException _) {
+            absolute = false;
+        }
+        if (!absolute) {
+            response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(),
+                    KEY_MESSAGE, "A configuration check names an absolute root"));
+            return;
+        }
+        response.json(200, new ConfigCheckResult(CHECK_FINDINGS).toJson());
     }
 
     /**

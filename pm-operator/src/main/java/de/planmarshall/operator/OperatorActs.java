@@ -55,7 +55,7 @@ final class OperatorActs {
 
     private static final Set<String> WEB_READ_ACTIONS = Set.of(LIST);
 
-    private static final Set<String> CONFIG_READ_SUBCOMMANDS = Set.of("show");
+    private static final Set<String> CONFIG_READ_SUBCOMMANDS = Set.of("show", "check");
 
     /**
      * The verbs of the command tree that are acts as a whole (01-commands.adoc#command-tree). A

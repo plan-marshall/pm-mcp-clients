@@ -3109,6 +3109,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return handleDeviceRoutes(request, response, isWeb)
                 || handleOnboardingRoutes(request, response)
                 || handleMachineSettingsRoutes(request, response)
+                || handleConfigCheckRoute(request, response)
                 || handleConfigRoutes(request, response)
                 || handleEnrolmentRoutes(request, response)
                 || refuseTamperedEnrolment(request, response)
@@ -10013,6 +10014,18 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private boolean handleConfigRoutes(MockHttpRequest request, MockHttpResponse response) throws IOException {
         return configRoutes.handle(request, response, machineConfigValues(), planProjects());
+    }
+
+    private boolean handleConfigCheckRoute(MockHttpRequest request, MockHttpResponse response) throws IOException {
+        if (!"POST".equals(request.method()) || !MockConfigRoutes.CHECK_PATH.equals(request.path())) {
+            return false;
+        }
+        var route = activeRoute("POST", request.path());
+        if (route == null) {
+            return false;
+        }
+        handleRouteWithDynamicStatus(route, request.path(), response);
+        return true;
     }
 
     /**

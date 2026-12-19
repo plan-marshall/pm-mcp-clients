@@ -136,6 +136,27 @@ class ReadVerbExitCodesTest {
     }
 
     @Test
+    @DisplayName("config check is a read whose three exit codes are 0, 1 and 2; a refused read is 2")
+    void configCheckExitCodes() throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> response.send(500, null,
+                            "{\"error\":\"unavailable\",\"reason\":\"" + request.target() + "\"}"));
+        var context = new OperatorContext(fixture.environment(), tempDir, true,
+                            ClientEnvironment.capture(fixture.environment()),
+                            () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]),
+                                                new ByteArrayOutputStream()),
+                            null);
+
+        int refused = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                            new String[]{"config", "check", tempDir.toString()});
+        int missing = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                            new String[]{"config", "check", tempDir.resolve("missing").toString()});
+
+        assertEquals(2, refused, out + err.toString());
+        assertEquals(2, missing, out + err.toString());
+    }
+
+    @Test
     @DisplayName("config exits 1 when only the settings read is refused")
     void onlySettingsRefusedExitsOne() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
