@@ -17,6 +17,7 @@ import {
   SETTINGS_TABS,
   type Address,
   type AppRoute,
+  type DesignerLevel,
   type ObjectTab,
   type RouteParams,
 } from '../routes';
@@ -142,6 +143,10 @@ export interface RuntimeState {
   selectedOnboardingId?: string | null;
   /** The project the designer opens, carried in `/designer?project=…`. */
   designerProjectId?: string | null;
+  /** The workflow unit the designer opens, carried in `/designer?unit=…`. */
+  designerUnitId?: string | null;
+  /** The level the designer opens the unit at, carried in `/designer?level=…`. */
+  designerLevel?: DesignerLevel | null;
   /** The onboarding step another screen opened the onboarding at, 1-based. */
   onboardingStep?: number | null;
   /** How an ended plan ended, when a view opened it from Ended Work. */
@@ -250,6 +255,8 @@ const initialState: RuntimeState = {
   startKind: 'plan',
   selectedOnboardingId: null,
   designerProjectId: null,
+  designerUnitId: null,
+  designerLevel: null,
   onboardingStep: null,
   selectedPlanEnded: null,
   cleanupUncheckedIds: {},
@@ -1884,6 +1891,11 @@ export function routeParamsOf(state: RuntimeState): RouteParams {
       state.currentRoute === 'project-onboarding'
         ? (state.selectedOnboardingId ?? state.selectedProjectId ?? undefined)
         : undefined,
+    // The designer's unit and level are its query identifiers beside its project.
+    unit:
+      state.currentRoute === 'designer' ? (state.designerUnitId ?? undefined) : undefined,
+    level:
+      state.currentRoute === 'designer' ? (state.designerLevel ?? undefined) : undefined,
   };
 }
 
@@ -1938,8 +1950,14 @@ function applyRoute(route: AppRoute, params: RouteParams): void {
     ...(route === 'projects' || route === 'project'
       ? { selectedProjectId: params.projectId ?? params.explorerProjectId ?? null }
       : {}),
-    // The designer carries the project it was opened for; a plain visit preselects none.
-    ...(route === 'designer' ? { designerProjectId: params.projectId ?? null } : {}),
+    // The designer carries the project, unit and level it was opened for; a plain visit clears them.
+    ...(route === 'designer'
+      ? {
+          designerProjectId: params.projectId ?? null,
+          designerUnitId: params.unit ?? null,
+          designerLevel: params.level ?? null,
+        }
+      : {}),
     // A settings tab belongs to the settings view. A tab of a plan that is still in the store is
     // not one, so opening the settings starts on its first tab instead of carrying it there.
     ...(route === 'settings' && !isSettingsTab(s.objectTab) ? { objectTab: null } : {}),
@@ -2009,17 +2027,56 @@ export function navigateTo(route: AppRoute, start: RouteParams = {}): void {
 }
 
 /**
+ * Shows the designer for a project, unit and level, replacing the address by default.
+ *
+ * The local selector and a refused route change both converge on what the designer actually shows.
+ * Replacing rather than pushing means Back does not walk through refused route changes. Opening a
+ * called unit passes `push` so the browser's Back returns to the calling unit.
+ *
+ * @param projectId the project the designer shows, or `null` for machine scope
+ * @param unitId the workflow unit to open, or `null` when none is open
+ * @param level the route level to open the unit at, or `null` when the unit opens at its level in force
+ * @param intent whether the address write pushes or replaces
+ */
+export function replaceDesignerRoute(
+  projectId: string | null,
+  unitId: string | null,
+  level: DesignerLevel | null,
+  intent: WriteIntent = 'replace',
+): void {
+  runtimeStore.update((s) => ({
+    ...s,
+    designerProjectId: projectId,
+    designerUnitId: unitId,
+    designerLevel: level,
+  }));
+  writeAddress(
+    {
+      route: 'designer',
+      projectId: projectId ?? undefined,
+      unit: unitId ?? undefined,
+      level: level ?? undefined,
+    },
+    intent,
+  );
+}
+
+/**
  * Shows the designer for a project and keeps the address bar on it without a history entry.
  *
- * The local selector and a refused route change both converge on the project the designer
- * actually shows. Replacing rather than pushing means Back does not walk through refused route
- * changes.
+ * The project it already holds keeps its unit and level, so a project selector change does not
+ * silently drop the open unit before the new scope's units load.
  *
  * @param projectId the project the designer shows, or `null` for machine scope
  */
 export function replaceDesignerProject(projectId: string | null): void {
-  runtimeStore.update((s) => ({ ...s, designerProjectId: projectId }));
-  writeAddress({ route: 'designer', projectId: projectId ?? undefined }, 'replace');
+  const state = get(runtimeStore);
+  replaceDesignerRoute(
+    projectId,
+    state.designerUnitId ?? null,
+    state.designerLevel ?? null,
+    'replace',
+  );
 }
 
 /**
@@ -2052,11 +2109,14 @@ export function adoptRouteFromLocation(): AppRoute | null {
       selectedDecisionId: match.decisionId ?? (match.route === 'decisions'
         ? new URLSearchParams(window.location.search).get('decision')
         : null),
-      // The designer keeps the project it was opened for the same way.
-      designerProjectId:
-        match.route === 'designer'
-          ? new URLSearchParams(window.location.search).get('project')
-          : null,
+      // The designer keeps the project, unit and level it was opened for the same way.
+      ...(match.route === 'designer'
+        ? {
+            designerProjectId: new URLSearchParams(window.location.search).get('project'),
+            designerUnitId: new URLSearchParams(window.location.search).get('unit'),
+            designerLevel: address?.level ?? null,
+          }
+        : { designerProjectId: null, designerUnitId: null, designerLevel: null }),
       // The onboarding keeps the step the address names, so a later store update cannot drop it.
       onboardingStep: match.route === 'onboarding' ? requestedOnboardingStepFromUrl() : null,
       selectedOnboardingId:

@@ -99,6 +99,49 @@ describe('the routes of the app', () => {
     expect(pathForRoute('designer', { projectId: 'a b' })).toBe('/designer?project=a%20b');
   });
 
+  it('carries the designer’s unit and level, compiled included', () => {
+    expect(
+      pathForRoute('designer', {
+        projectId: 'pm-mcp-clients',
+        unit: 'phase-6-finalize',
+        level: 'project',
+      }),
+    ).toBe('/designer?project=pm-mcp-clients&unit=phase-6-finalize&level=project');
+    expect(pathForRoute('designer', { unit: 'landing.pull-request', level: 'compiled' })).toBe(
+      '/designer?unit=landing.pull-request&level=compiled',
+    );
+    expect(
+      parseAddress('/designer?project=pm-mcp-clients&unit=phase-6-finalize&level=compiled'),
+    ).toEqual({
+      route: 'designer',
+      project: 'pm-mcp-clients',
+      unit: 'phase-6-finalize',
+      level: 'compiled',
+    });
+    expect(
+      canonicalAddress('/designer?project=pm-mcp-clients&unit=phase-6-finalize&level=compiled'),
+    ).toBe('/designer?project=pm-mcp-clients&unit=phase-6-finalize&level=compiled');
+    // A level the scheme does not know is dropped like any other unknown value.
+    expect(canonicalAddress('/designer?unit=landing.pull-request&level=other')).toBe(
+      '/designer?unit=landing.pull-request',
+    );
+  });
+
+  it('joins the designer query with the rest of the address using an ampersand', () => {
+    expect(
+      formatAddress({
+        route: 'designer',
+        projectId: 'pm-mcp-clients',
+        unit: 'phase-6-finalize',
+        level: 'project',
+        chat: true,
+      }),
+    ).toBe('/designer?project=pm-mcp-clients&unit=phase-6-finalize&level=project&chat=open');
+    expect(canonicalAddress('/designer?project=pm-mcp-clients&unit=phase-6-finalize&chat=open')).toBe(
+      '/designer?project=pm-mcp-clients&unit=phase-6-finalize&chat=open',
+    );
+  });
+
   it('carries the onboarding step in the query', () => {
     expect(pathForRoute('onboarding', { onboardingStep: 6 })).toBe('/onboarding?step=6');
     expect(matchPath('/onboarding')).toEqual({ route: 'onboarding' });
@@ -224,6 +267,8 @@ describe('the address model', () => {
     '/epics/relay-hardening?tab=events',
     '/settings?tab=access',
     '/settings?tab=setup',
+    '/designer?project=pm-mcp-clients&unit=phase-6-finalize&level=project',
+    '/designer?unit=landing.pull-request&level=compiled',
   ])('round-trips %s', (address) => {
     const parsed = parseAddress(address);
     expect(parsed, `address ${address} is not one of the scheme`).not.toBeNull();

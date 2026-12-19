@@ -11,7 +11,7 @@ import { parse } from 'svelte/compiler';
  */
 
 /**
- * The component vocabulary, carried here as the expectation (ADR 002): 8 groups, 62 names, as the
+ * The component vocabulary, carried here as the expectation (ADR 002): 9 groups, 64 names, as the
  * design's `components.adoc#vocabulary` describes them. The test reads no document; a component the
  * design adds is added here with the view that needs it.
  */
@@ -26,6 +26,7 @@ export const VOCABULARY = Object.freeze({
     'PhaseLabel',
     'Marker',
   ],
+  Identity: ['ProjectMark', 'EpicMark'],
   Interaction: [
     'Button',
     'IconButton',
@@ -197,13 +198,13 @@ describe('vocabulary completeness', () => {
     const vocabulary = Object.entries(VOCABULARY).flatMap(([group, names]) =>
       names.map((name) => ({ group, name })),
     );
-    // The vocabulary carries exactly 62 components across 8 groups.
-    expect(Object.keys(VOCABULARY)).toHaveLength(8);
-    expect(vocabulary).toHaveLength(62);
+    // The vocabulary carries exactly 64 components across 9 groups.
+    expect(Object.keys(VOCABULARY)).toHaveLength(9);
+    expect(vocabulary).toHaveLength(64);
 
     // 1 component pending landing (VoiceInput)
     const activeComponents = vocabulary.filter((c) => !PENDING_LIST.has(c.name));
-    expect(activeComponents).toHaveLength(62 - PENDING_LIST.size);
+    expect(activeComponents).toHaveLength(64 - PENDING_LIST.size);
 
     for (const { group, name } of activeComponents) {
       const componentInComponents = path.join(COMPONENTS_DIR, `${name}.svelte`);

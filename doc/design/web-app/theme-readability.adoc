@@ -63,7 +63,86 @@ The tokens of design system v2 are declared in `pm-web-app/src/styles/tokens.css
 |`--color-overlay` |`rgb(0 0 0 / 0.7)` |`rgb(15 23 42 / 0.5)` |The scrim behind a dialog.
 |`--color-diff-removed` |`#3D1F24` |`#FBE3E1` |The ground of a removed line in a diff — a chat proposal's and a plan's changes — and nowhere else.
 |`--color-diff-added` |`#132E22` |`#DDF2E5` |The ground of an added line in a diff — a chat proposal's and a plan's changes — and nowhere else.
+|`--color-id-indigo` |`#87A0F0` |`#3F53A3` |The indigo identity fill of a mark; letters take `--color-on-id`.
+|`--color-id-indigo-tone-1` |`#BFD0FF` |`#293986` |Epic tone 1 of indigo; letters take `--color-on-id-tone-1`.
+|`--color-id-indigo-tone-2` |`#4458A1` |`#8BA6FD` |Epic tone 2 of indigo; letters take `--color-on-id-tone-2`.
+|`--color-id-indigo-tone-3` |`#DFE7FF` |`#17226D` |Epic tone 3 of indigo; letters take `--color-on-id-tone-3`.
+|`--color-id-indigo-tone-4` |`#34468E` |`#7993E8` |Epic tone 4 of indigo; letters take `--color-on-id-tone-4`.
+|`--color-id-indigo-tone-5` |`#A4BBFF` |`#374B99` |Epic tone 5 of indigo; letters take `--color-on-id-tone-5`.
+|`--color-id-indigo-tone-6` |`#768EDC` |`#ADC2FF` |Epic tone 6 of indigo; letters take `--color-on-id-tone-6`.
+|`--color-id-ocean` |`#57AFE0` |`#006C98` |The ocean identity fill of a mark; letters take `--color-on-id`.
+|`--color-id-ocean-tone-1` |`#9CDAFF` |`#004867` |Epic tone 1 of ocean; letters take `--color-on-id-tone-1`.
+|`--color-id-ocean-tone-2` |`#00658E` |`#5EB6E6` |Epic tone 2 of ocean; letters take `--color-on-id-tone-2`.
+|`--color-id-ocean-tone-3` |`#CFEDFF` |`#003249` |Epic tone 3 of ocean; letters take `--color-on-id-tone-3`.
+|`--color-id-ocean-tone-4` |`#005476` |`#4AA3D2` |Epic tone 4 of ocean; letters take `--color-on-id-tone-4`.
+|`--color-id-ocean-tone-5` |`#71C9FA` |`#005A7E` |Epic tone 5 of ocean; letters take `--color-on-id-tone-5`.
+|`--color-id-ocean-tone-6` |`#439CCC` |`#7BCFFF` |Epic tone 6 of ocean; letters take `--color-on-id-tone-6`.
+|`--color-id-lagoon` |`#50BFBE` |`#007979` |The lagoon identity fill of a mark; letters take `--color-on-id`.
+|`--color-id-lagoon-tone-1` |`#7AE6E5` |`#004D4D` |Epic tone 1 of lagoon; letters take `--color-on-id-tone-1`.
+|`--color-id-lagoon-tone-2` |`#006C6C` |`#5EBDBC` |Epic tone 2 of lagoon; letters take `--color-on-id-tone-2`.
+|`--color-id-lagoon-tone-3` |`#91FDFD` |`#003636` |Epic tone 3 of lagoon; letters take `--color-on-id-tone-3`.
+|`--color-id-lagoon-tone-4` |`#005959` |`#49AAA9` |Epic tone 4 of lagoon; letters take `--color-on-id-tone-4`.
+|`--color-id-lagoon-tone-5` |`#65D2D2` |`#005F5F` |Epic tone 5 of lagoon; letters take `--color-on-id-tone-5`.
+|`--color-id-lagoon-tone-6` |`#31A5A5` |`#78D7D6` |Epic tone 6 of lagoon; letters take `--color-on-id-tone-6`.
+|`--color-id-pine` |`#58BA93` |`#117555` |The pine identity fill of a mark; letters take `--color-on-id`.
+|`--color-id-pine-tone-1` |`#87E8BF` |`#004F38` |Epic tone 1 of pine; letters take `--color-on-id-tone-1`.
+|`--color-id-pine-tone-2` |`#006F4F` |`#68BF9B` |Epic tone 2 of pine; letters take `--color-on-id-tone-2`.
+|`--color-id-pine-tone-3` |`#A1FFD6` |`#003726` |Epic tone 3 of pine; letters take `--color-on-id-tone-3`.
+|`--color-id-pine-tone-4` |`#005C41` |`#55AC89` |Epic tone 4 of pine; letters take `--color-on-id-tone-4`.
+|`--color-id-pine-tone-5` |`#73D4AC` |`#006246` |Epic tone 5 of pine; letters take `--color-on-id-tone-5`.
+|`--color-id-pine-tone-6` |`#44A781` |`#82D9B4` |Epic tone 6 of pine; letters take `--color-on-id-tone-6`.
+|`--color-id-moss` |`#8CBF70` |`#4F7A34` |The moss identity fill of a mark; letters take `--color-on-id`.
+|`--color-id-moss-tone-1` |`#AFE392` |`#264E01` |Epic tone 1 of moss; letters take `--color-on-id-tone-1`.
+|`--color-id-moss-tone-2` |`#3E6C1D` |`#8CBB73` |Epic tone 2 of moss; letters take `--color-on-id-tone-2`.
+|`--color-id-moss-tone-3` |`#C5FAA8` |`#183700` |Epic tone 3 of moss; letters take `--color-on-id-tone-3`.
+|`--color-id-moss-tone-4` |`#2D5A04` |`#7AA761` |Epic tone 4 of moss; letters take `--color-on-id-tone-4`.
+|`--color-id-moss-tone-5` |`#9CCF7F` |`#365F19` |Epic tone 5 of moss; letters take `--color-on-id-tone-5`.
+|`--color-id-moss-tone-6` |`#71A255` |`#A5D48B` |Epic tone 6 of moss; letters take `--color-on-id-tone-6`.
+|`--color-id-ochre` |`#DBB155` |`#926E10` |The ochre identity fill of a mark; letters take `--color-on-id`.
+|`--color-id-ochre-tone-1` |`#F5CB70` |`#553E00` |Epic tone 1 of ochre; letters take `--color-on-id-tone-1`.
+|`--color-id-ochre-tone-2` |`#775800` |`#CBA553` |Epic tone 2 of ochre; letters take `--color-on-id-tone-2`.
+|`--color-id-ochre-tone-3` |`#FFE5AF` |`#3C2B00` |Epic tone 3 of ochre; letters take `--color-on-id-tone-3`.
+|`--color-id-ochre-tone-4` |`#624800` |`#B7933F` |Epic tone 4 of ochre; letters take `--color-on-id-tone-4`.
+|`--color-id-ochre-tone-5` |`#E1B75C` |`#694E00` |Epic tone 5 of ochre; letters take `--color-on-id-tone-5`.
+|`--color-id-ochre-tone-6` |`#B48C2B` |`#E5BF6D` |Epic tone 6 of ochre; letters take `--color-on-id-tone-6`.
+|`--color-id-rust` |`#E7885D` |`#A84811` |The rust identity fill of a mark; letters take `--color-on-id`.
+|`--color-id-rust-tone-1` |`#FFC1A5` |`#6F2A00` |Epic tone 1 of rust; letters take `--color-on-id-tone-1`.
+|`--color-id-rust-tone-2` |`#97400D` |`#F28C5C` |Epic tone 2 of rust; letters take `--color-on-id-tone-2`.
+|`--color-id-rust-tone-3` |`#FFE1D3` |`#4F1C00` |Epic tone 3 of rust; letters take `--color-on-id-tone-3`.
+|`--color-id-rust-tone-4` |`#803200` |`#DE7949` |Epic tone 4 of rust; letters take `--color-on-id-tone-4`.
+|`--color-id-rust-tone-5` |`#FFA47A` |`#883500` |Epic tone 5 of rust; letters take `--color-on-id-tone-5`.
+|`--color-id-rust-tone-6` |`#D2764A` |`#FFAE89` |Epic tone 6 of rust; letters take `--color-on-id-tone-6`.
+|`--color-id-brick` |`#E8777A` |`#A12E39` |The brick identity fill of a mark; letters take `--color-on-id`.
+|`--color-id-brick-tone-1` |`#FFBEBD` |`#7F041E` |Epic tone 1 of brick; letters take `--color-on-id-tone-1`.
+|`--color-id-brick-tone-2` |`#9D343B` |`#FB8083` |Epic tone 2 of brick; letters take `--color-on-id-tone-2`.
+|`--color-id-brick-tone-3` |`#FFDFDE` |`#5C0012` |Epic tone 3 of brick; letters take `--color-on-id-tone-3`.
+|`--color-id-brick-tone-4` |`#89202B` |`#E66D71` |Epic tone 4 of brick; letters take `--color-on-id-tone-4`.
+|`--color-id-brick-tone-5` |`#FF9F9F` |`#93202E` |Epic tone 5 of brick; letters take `--color-on-id-tone-5`.
+|`--color-id-brick-tone-6` |`#DA6B6E` |`#FFAAA9` |Epic tone 6 of brick; letters take `--color-on-id-tone-6`.
+|`--color-id-plum` |`#C781CB` |`#7B3A7F` |The plum identity fill of a mark; letters take `--color-on-id`.
+|`--color-id-plum-tone-1` |`#FBB4FF` |`#632267` |Epic tone 1 of plum; letters take `--color-on-id-tone-1`.
+|`--color-id-plum-tone-2` |`#814085` |`#D48DD8` |Epic tone 2 of plum; letters take `--color-on-id-tone-2`.
+|`--color-id-plum-tone-3` |`#FEDAFF` |`#4B0750` |Epic tone 3 of plum; letters take `--color-on-id-tone-3`.
+|`--color-id-plum-tone-4` |`#6F2E73` |`#C07BC4` |Epic tone 4 of plum; letters take `--color-on-id-tone-4`.
+|`--color-id-plum-tone-5` |`#E8A0EC` |`#753479` |Epic tone 5 of plum; letters take `--color-on-id-tone-5`.
+|`--color-id-plum-tone-6` |`#BA75BE` |`#EFA6F2` |Epic tone 6 of plum; letters take `--color-on-id-tone-6`.
+|`--color-id-slate` |`#97A7B7` |`#515F6E` |The slate identity fill of a mark; letters take `--color-on-id`.
+|`--color-id-slate-tone-1` |`#C3D3E4` |`#364452` |Epic tone 1 of slate; letters take `--color-on-id-tone-1`.
+|`--color-id-slate-tone-2` |`#515F6E` |`#9DADBE` |Epic tone 2 of slate; letters take `--color-on-id-tone-2`.
+|`--color-id-slate-tone-3` |`#D9EAFC` |`#222F3C` |Epic tone 3 of slate; letters take `--color-on-id-tone-3`.
+|`--color-id-slate-tone-4` |`#414F5D` |`#8B9AAB` |Epic tone 4 of slate; letters take `--color-on-id-tone-4`.
+|`--color-id-slate-tone-5` |`#B0C0D1` |`#465463` |Epic tone 5 of slate; letters take `--color-on-id-tone-5`.
+|`--color-id-slate-tone-6` |`#8594A4` |`#B6C6D7` |Epic tone 6 of slate; letters take `--color-on-id-tone-6`.
+|`--color-on-id` |`#0E1116` |`#FFFFFF` |The letters on an identity fill.
+|`--color-on-id-tone-1` |`#0E1116` |`#FFFFFF` |The letters on epic tone 1.
+|`--color-on-id-tone-2` |`#FFFFFF` |`#0E1116` |The letters on epic tone 2.
+|`--color-on-id-tone-3` |`#0E1116` |`#FFFFFF` |The letters on epic tone 3.
+|`--color-on-id-tone-4` |`#FFFFFF` |`#0E1116` |The letters on epic tone 4.
+|`--color-on-id-tone-5` |`#0E1116` |`#FFFFFF` |The letters on epic tone 5.
+|`--color-on-id-tone-6` |`#0E1116` |`#0E1116` |The letters on epic tone 6.
 |===
+
+The identity tokens are the ten `--color-id-<hue>` fills and the sixty `--color-id-<hue>-tone-<1..6>` epic tones, with their letter colours `--color-on-id` and `--color-on-id-tone-<1..6>`. A tone is derived from its hue's chroma and hue and the tone's OKLCH lightness, its chroma reduced at fixed lightness and hue until it is inside sRGB; link:components-identity.adoc#tones[Identity Marks, Epic Tones] states the derivation rule and the tone order. `identityTokens.test.ts` computes the letter contrast of every fill and every tone from these tokens and asserts at least 4.71:1 on the ten fills and at least 5.66:1 on every tone of all ten hues in both themes, and recomputes every tone hex from the derivation rule (within one 8-bit step per channel); `tokens.test.ts` keeps every identity token identical in `:root` and the light block, and in the system-dark and dark blocks.
 
 Every value above is the proposal of VD-P-02 except the tuned brand and strong-border values and the tokens the proposal does not name:
 
@@ -77,7 +156,7 @@ Every value above is the proposal of VD-P-02 except the tuned brand and strong-b
 
 === Mascot Palette Tokens
 
-The five colours of the brand icon, `--color-mascot-*`, are the same in both themes, so no theme block overrides them. What each draws and why is link:brand-mark.adoc#palette[Brand Mark and Mascot, The Mascot Palette]; the contrast is measured against `--color-bg-rail`, `--color-bg-surface`, `--color-bg-app`, `--color-bg-subtle` and a light and a dark browser tab strip (link:brand-mark.adoc#theme[Brand Mark and Mascot, Theme and Contrast]). No state, act, row, tag or text takes them.
+The five colours of the brand icon, `--color-mascot-*`, are the same in both themes, so no theme block overrides them. What each draws and why is link:brand-mark.adoc#palette[Brand Mark and Mascot, The Mascot Palette]; the contrast is measured against `--color-bg-rail`, `--color-bg-surface`, `--color-bg-app`, `--color-bg-subtle` and a light and a dark browser tab strip (link:brand-mark.adoc#theme[Brand Mark and Mascot, Theme and Contrast]). No state, act, row, tag or text of the interface takes them; the one exception is the printed identity mark's ink and outline, which take `--color-mascot-outline` so they stay dark on white paper in both themes (link:components-identity.adoc#sizes[Identity Marks, Sizes and Forced Colours]).
 
 [cols="2,1,2,2",options="header"]
 |===
@@ -176,11 +255,12 @@ Contrast ratio between two luminances \(L_1\) (lighter) and \(L_2\) (darker) is 
 [#audit-allowlist]
 == The Audit Allowlist
 
-Three reasoned, functional exceptions carry colour literals; the first sits inside the scanned surface, the second outside it, the third in `tokens.css` itself:
+Four reasoned, functional exceptions carry colour literals; the first sits inside the scanned surface, the second and fourth outside it, the third in `tokens.css` itself:
 
 * **`PairingQr.svelte`:** SVG QR code modules use `#ffffff` (quiet zone and light modules) and `#000000` (dark modules). QR code optical scanners require strict binary black-on-white module contrast regardless of operating system or browser theme.
 * **The two browser-tab copies** (`pm-web-app/static/brand-mark.svg`, `pm-web-app/static/brand-mark-attention.svg`): a standalone SVG has no page context for `currentColor`, so they bake their colours and the attention dot. Today they carry the light-theme brand colour of the earlier mark; the D3 brand assets package redraws them on the chosen brand icon in the mascot palette, and link:brand-mark.adoc#favicon[Brand Mark and Mascot, The Browser Tab] names those values.
 * **The mascot palette** (`--color-mascot-*`, <<token-contract>>): the brand icon's literal colours, the same in both themes (link:brand-mark.adoc#palette[Brand Mark and Mascot, The Mascot Palette]). They join `tokens.css` with the D3 brand assets package; `tokens.test.ts` allows their literals there only, and the kind-tint check reads the fur and the gold from them (link:brand-mark.adoc#implementation[Brand Mark and Mascot, Implementation]).
+* **The identity favicon drawing** (`pm-web-app/static/identity-mark-favicon.svg`): a standalone SVG has no page context for tokens, so it bakes the light-theme indigo fill `#3F53A3` and white letters `#FFFFFF` of the identity table for its single 16 px drawing; the wiring into the per-route tab icon belongs to PLAN-28 (link:components-identity.adoc#sizes[Identity Marks, Sizes and Forced Colours]).
 
 All other components and views must reference defined tokens in `tokens.css`. Static scans in `tokens.test.ts` enforce zero unexpected color literals across `pm-web-app/src/lib/`; the `static/` copies are outside that scan and are documented in link:brand-mark.adoc[Brand Mark].
 

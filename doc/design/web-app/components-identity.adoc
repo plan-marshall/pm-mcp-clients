@@ -1,0 +1,110 @@
+= Design: Web App, Components: Identity Marks
+:toc: left
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
+:nofooter:
+
+link:../README.adoc[Design] » link:README.adoc[Web App] » link:components.adoc[Components] » Identity Marks
+
+_Relies on: link:components.adoc#rules[Components, Rules Every Component Keeps], link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour], link:theme-readability.adoc[Theme Readability] (the contrast every colour pair owes), link:workflow-visual-language.adoc[Workflow Visual Language] (the icon contract), link:../terminal-client/15-overview.adoc[Terminal Client, The Overview], link:../terminal-client/17-projects.adoc[Terminal Client, Projects]_
+
+Status: `FINAL`. This part of link:components.adoc[Components] is the contract of the two identity marks: the project's mark and the epic's stacked mark. It states the marks, the letters, the glyph set, the ten identity colours with the six epic tones, the sizes and the forced-colour and print drawing. The choice fields, the uniqueness enforcement and the machine-local storage belong to PLAN-28; this document states the visual scheme only.
+
+[#marks]
+== The Two Marks
+
+image::../../resources/diagrams/web-component-identity-marks.svg[The project and epic identity marks at 20, 24, 32 and 48 px in light and dark, and the ten identity colours with the six tones of each hue,720,align=center]
+
+* *The project mark* is a tile in the project's identity colour, with two letters, or with a glyph the operator picked in place of the letters. It is one tile.
+* *The epic mark* is a stacked tile: the front tile takes a tone of the project's colour by default, or any identity colour the operator chose for the epic; the tile behind is always the project's colour. The stack says *epic* and *whose*.
+* *The letters* are always present and never empty. A mark given no letters is refused: the component draws a refusal in development and never an empty tile. This is the _Letters_ rule of the components' contract.
+* *The glyph* is shown only by explicit choice: it replaces the letters in the tile everywhere, while the letters stay the mark's name in the tooltip, the accessible name, the terminal and search. Two projects may pick the same glyph; only the letters must be unique (the uniqueness rule and the field for the choice belong to PLAN-28).
+* *The mark replaces the kind icon in rows*: the project mark replaces the project kind icon in rows of projects, and the epic mark replaces the epic kind icon in rows of epics. The word `project` or `epic` stays where kinds are mixed (search, reports). The mark stands first in every row where projects mix (What waits, Decisions, Find, reports), and in the breadcrumb, the head of a project's and an epic's view, the favourites, and the browser tab. The components are delivered by this plan; the views still draw the kind icons until PLAN-28 places the marks, so the replacement in the views is *planned, built by PLAN-28*.
+* *The colour rule*: an identity colour fills a tile and nothing else — never a dot, an edge, a word or a ground. See link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour] for the four registers (state, reason, kind, identity).
+
+Source and surface: `pm-web-app/src/lib/components/ProjectMark.svelte` and `pm-web-app/src/lib/components/EpicMark.svelte` (new), tests beside them; the props are the mark, the size (`20`, `24`, `32` or `48`) and, for `EpicMark`, the project's mark as well. The letters are the mark's accessible name, with a glyph shown and without. The stack is drawn so that it survives forced colours. Both stand on the components page (`pm-web-app/src/routes/dev/components/+page.svelte`).
+
+[#letters]
+== Letters
+
+A mark always carries its two letters. The letters are the mark's name: the accessible name, the tooltip, the terminal and search use them even when the tile shows a glyph. A mark with no letters is refused with a development-time refusal and never draws an empty tile (<<marks>>).
+
+The proposal's derivation, its uniqueness among the active projects and epics of the machine, and the fields that carry it belong to PLAN-28 (link:components-identity.adoc#marks[Identity Marks, The Two Marks]).
+
+[#glyphs]
+== The Glyph Set
+
+A glyph is a choice, never a proposal: nothing proposes one, and a tile shows either its letters or the glyph the operator picked for it. The set holds exactly the 24 names below, drawn for the app on the icon contract of link:workflow-visual-language.adoc#contract[Workflow Visual Language, Technical Contract]: a `24 × 24` grid, a `1.5` px stroke, `currentColor` and original line art. Shapes that already mean something in the app are left out: `flag`, `gear`, `lock`, `clock`, `cube`, `layers`, `play`, `bell`, `clipboard` and `star`.
+
+[cols="1,1,1,1",options="header"]
+|===
+|Name |Name |Name |Name
+
+|`feather` |`wave` |`mountain` |`flame`
+|`drop` |`key` |`compass` |`anchor`
+|`cup` |`moon` |`cloud` |`rocket`
+|`bridge` |`leaf` |`gem` |`tree`
+|`fish` |`sprout` |`bolt` |`spark`
+|`planet` |`shell` |`lantern` |`kite`
+|===
+
+Source and surface: `pm-web-app/src/lib/icons/identity/` holds one SVG per name, named `<name>.svg`; the components draw the glyph in place of the letters when the mark names one. `shell`, `lantern` and `kite` are the three further names added to the set on 2026-12-15.
+
+[#colours]
+== Identity Colours
+
+There are ten identity colours for projects, one hue in both themes: a dark fill with white letters in the light theme, and a light fill with ink letters (`#0e1116`) in the dark theme. Letters on every fill measure at least 4.71:1 in both themes; the unit test computes the contrast from the tokens and fails a value below that figure (link:theme-readability.adoc#token-contract[Theme Readability, The Design Token Contract]).
+
+[cols="1,2,1,2,1",options="header"]
+|===
+|Hue |Light OKLCH |Light |Dark OKLCH |Dark
+
+|indigo |`0.47 0.13 270` |`#3f53a3` |`0.72 0.12 270` |`#87a0f0`
+|ocean |`0.50 0.11 235` |`#006c98` |`0.72 0.11 235` |`#57afe0`
+|lagoon |`0.52 0.09 195` |`#007979` |`0.74 0.10 195` |`#50bfbe`
+|pine |`0.50 0.10 165` |`#117555` |`0.72 0.11 165` |`#58ba93`
+|moss |`0.53 0.11 135` |`#4f7a34` |`0.75 0.12 135` |`#8cbf70`
+|ochre |`0.56 0.11 85` |`#926e10` |`0.78 0.12 85` |`#dbb155`
+|rust |`0.52 0.14 45` |`#a84811` |`0.72 0.13 45` |`#e7885d`
+|brick |`0.48 0.15 20` |`#a12e39` |`0.70 0.14 20` |`#e8777a`
+|plum |`0.46 0.13 325` |`#7b3a7f` |`0.70 0.13 325` |`#c781cb`
+|slate |`0.48 0.03 250` |`#515f6e` |`0.72 0.03 250` |`#97a7b7`
+|===
+
+The tokens are `--color-id-<hue>` for the ten fills, with their letter colour in `--color-on-id` (white in the light theme, ink in the dark theme). The least-used colour among active projects is the proposal; that rule and its field belong to PLAN-28.
+
+[#tones]
+== Epic Tones
+
+Six tones of the project's hue — its chroma and hue, with these OKLCH lightnesses — are proposed in the order below, the first tone no active epic of the project uses: light theme `0.38`, `0.74`, `0.30`, `0.68`, `0.44`, `0.82`; dark theme `0.86`, `0.48`, `0.93`, `0.42`, `0.80`, `0.66`. White letters stand below `0.6`, ink letters above; no tone sits in the `0.5`–`0.64` band where neither reads. Letters on every tone of all ten hues measure at least 5.66:1 in both themes. From the seventh active epic of a project the tones repeat.
+
+[cols="1,1,1,1,1",options="header"]
+|===
+|Tone |Light lightness |Dark lightness |Light letters |Dark letters
+
+|`1` |`0.38` |`0.86` |white (`--color-on-id-tone-1` = `#ffffff`) |ink (`--color-on-id-tone-1` = `#0e1116`)
+|`2` |`0.74` |`0.48` |ink (`--color-on-id-tone-2` = `#0e1116`) |white (`--color-on-id-tone-2` = `#ffffff`)
+|`3` |`0.30` |`0.93` |white |ink
+|`4` |`0.68` |`0.42` |ink |white
+|`5` |`0.44` |`0.80` |white |ink
+|`6` |`0.82` |`0.66` |ink |ink
+|===
+
+The tokens are `--color-id-<hue>-tone-<1..6>` for the ten hues and six tones in both themes, as literal hex values, with their letter colours in `--color-on-id-tone-<1..6>`. The derivation rule is:
+
+[quote]
+____
+A tone is the OKLCH colour with the tone's lightness of this section and the hue's chroma and hue of the same theme (the `C` and `H` of the theme's column of <<colours>>). When it falls outside sRGB, reduce the chroma at fixed lightness and fixed hue (bisection) until it is inside, convert to sRGB with the standard OKLab matrices, round each channel to 8 bits and write the hex.
+____
+
+The unit test recomputes every tone hex from this rule and fails a literal that differs by more than one 8-bit step in any channel (link:theme-readability.adoc#token-contract[Theme Readability, The Design Token Contract]).
+
+[#sizes]
+== Sizes and Forced Colours
+
+* *Sizes*: a tile is drawn at `20`, `24`, `32` or `48` px; `20` px is the smallest tile. The favicon alone is drawn for `16` px with both letters bold.
+* *Favicon drawing*: the 16 px drawing is delivered as a file beside `brand-mark.svg` in `pm-web-app/static/`; the drawing only. Wiring it into the per-route tab icon (`favicon.ts`, `app.html`) is PLAN-28's.
+* *Forced colours and print*: the tile is drawn in outline and the epic stack with its second edge, so the mark stays legible when colours are forced or printed in one colour.
+* *Terminal*: the letters stand in brackets, `[CL]` and `[RH]`; colour is optional and never needed to tell two marks apart (link:../terminal-client/15-overview.adoc[Terminal Client, The Overview], link:../terminal-client/17-projects.adoc[Terminal Client, Projects]).
