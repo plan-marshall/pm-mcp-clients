@@ -88,12 +88,13 @@ class AbortCommandTest {
         int code = execute("plan", "cancel", planId, "--reason", reason);
 
         var request = post(server);
+        var output = TestText.plain(out.toString());
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(request.bodyText().contains("\"reason\":\"" + reason + "\""),
                                                 request.bodyText()),
-                            () -> assertTrue(out.toString().contains("✓ " + planId + " cancelled and archived"),
-                                                out.toString()));
+                            () -> assertTrue(output.contains("✓ " + planId + " cancelled and archived"),
+                                                output));
     }
 
     @Test
@@ -112,14 +113,15 @@ class AbortCommandTest {
         });
 
         int code = execute("plan", "cancel", planId, "--reason", Generators.letterStrings(4, 24).next());
+        var output = TestText.plain(out.toString());
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertNotNull(post(server), "the cancel was sent"),
-                            () -> assertTrue(out.toString().contains("✓ " + planId + " aborted and archived"),
-                                                out.toString()),
-                            () -> assertFalse(out.toString().contains("cancelled and archived"), out.toString()),
-                            () -> assertFalse(out.toString().contains("Abort the plan?"), out.toString()));
+                            () -> assertTrue(output.contains("✓ " + planId + " aborted and archived"),
+                                                output),
+                            () -> assertFalse(output.contains("cancelled and archived"), output),
+                            () -> assertFalse(output.contains("Abort the plan?"), output));
     }
 
     @Test
@@ -136,12 +138,13 @@ class AbortCommandTest {
         });
 
         int code = execute("plan", "cancel", planId, "--reason", Generators.letterStrings(4, 24).next());
+        var output = TestText.plain(out.toString());
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertNotNull(post(server), "the cancel was sent"),
-                            () -> assertTrue(out.toString().contains("✓ " + planId + " aborted and archived"),
-                                                out.toString()));
+                            () -> assertTrue(output.contains("✓ " + planId + " aborted and archived"),
+                                                output));
     }
 
     private static String heldActions(String planId) {
@@ -171,11 +174,12 @@ class AbortCommandTest {
                             "--keep-pr");
 
         var request = server.awaitRequest(Duration.ofSeconds(1));
+        var output = TestText.plain(out.toString());
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(request.bodyText().contains("\"close_pr\":false"), request.bodyText()),
-                            () -> assertTrue(out.toString().contains("✓ " + planId + " abandoned and archived"),
-                                                out.toString()));
+                            () -> assertTrue(output.contains("✓ " + planId + " abandoned and archived"),
+                                                output));
     }
 
     @Test
@@ -188,10 +192,11 @@ class AbortCommandTest {
                             "--without-plans");
 
         var request = server.awaitRequest(Duration.ofSeconds(1));
+        var output = TestText.plain(out.toString());
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(request.bodyText().contains("\"with_plans\":false"), request.bodyText()),
-                            () -> assertTrue(out.toString().contains("✓ " + epicId + " cancelled"), out.toString()));
+                            () -> assertTrue(output.contains("✓ " + epicId + " cancelled"), output));
     }
 
     @Test

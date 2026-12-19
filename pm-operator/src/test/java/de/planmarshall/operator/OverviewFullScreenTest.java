@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -24,6 +25,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HashMap;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
@@ -454,13 +456,27 @@ class OverviewFullScreenTest {
 
             // Type / then "core\r": the filter is one line of the prompt, read to the Enter, so the
             // whole line is written at once and the filtered state awaited with the class's bound.
+            // The snapshot that satisfied the wait is the one asserted: a second read can catch a
+            // later partial redraw of the terminal.
             virtual.type("/core\r");
-            await(() -> virtual.alternateScreenActive()
-                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("pm-mcp-core"))
-                                && virtual.screen().lines().stream().noneMatch(l -> l.contains("pm-mcp-clients")));
+            var filtered = new AtomicReference<List<String>>();
+            await(() -> {
+                var screen = virtual.screen();
+                if (!screen.alternateScreenActive()) {
+                    return false;
+                }
+                var lines = screen.lines();
+                if (lines.stream().anyMatch(l -> l.contains("pm-mcp-core"))
+                                    && lines.stream().noneMatch(l -> l.contains("pm-mcp-clients"))) {
+                    filtered.set(lines);
+                    return true;
+                }
+                return false;
+            });
 
-            // Assert filtered: pm-mcp-clients is not visible
-            var filteredLines = virtual.screen().lines();
+            // Assert filtered: pm-mcp-core is visible and pm-mcp-clients is not
+            var filteredLines = filtered.get();
+            assertNotNull(filteredLines);
             assertTrue(filteredLines.stream().anyMatch(l -> l.contains("pm-mcp-core")));
             assertFalse(filteredLines.stream().anyMatch(l -> l.contains("pm-mcp-clients")));
 

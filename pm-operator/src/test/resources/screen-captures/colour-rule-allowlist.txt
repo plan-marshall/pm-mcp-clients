@@ -1,0 +1,17 @@
+# Colour rule allowlist (PLAN-26): screens a later plan rebuilds, one line per capture-set screen:
+#   screen | owner-plan | justification
+# The AttributeColourCheckIT skips a failing screen only when it carries such an entry; every
+# entry names the plan that rebuilds the screen and removes it in its own pull request. The
+# screens of PLAN-19 and PLAN-20 (the onboarding states, consents, settings and credentials) are
+# this plan's and carry no entry: they comply when this plan lands.
+overview-80x24-en | PLAN-21 | overview screen PLAN-21 rebuilds
+overview-120x30-en | PLAN-21 | overview screen PLAN-21 rebuilds
+plan-view-80x24-en | PLAN-21 | plan view PLAN-21 rebuilds
+plan-view-120x30-en | PLAN-21 | plan view PLAN-21 rebuilds
+help-overlay-80x24-en | PLAN-21 | overview screen the help overlay opens over, PLAN-21 rebuilds
+help-overlay-80x24-en.after | PLAN-22 | help overlay and footers PLAN-22 rebuilds
+console-80x24-en | PLAN-23 | console and notices PLAN-23 rebuilds
+decision-80x24-en | PLAN-24 | decision dialogue PLAN-24 rebuilds
+system-80x24-en | PLAN-25 | system screen PLAN-25 rebuilds
+cleanup-80x24-en | PLAN-23 | console and notices PLAN-23 rebuilds
+cleanup-80x24-en.after | PLAN-25 | cleanup dialogue PLAN-25 rebuilds

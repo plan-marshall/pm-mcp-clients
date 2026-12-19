@@ -64,6 +64,7 @@ import de.planmarshall.operator.planview.ChangesLevel;
 import de.planmarshall.operator.planview.PlanChangeSizes;
 import de.planmarshall.operator.planview.PlanCompletionLevel;
 import de.planmarshall.operator.planview.PlanViewLevel;
+import de.planmarshall.operator.tui.FullScreenAvailability;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
@@ -131,6 +132,7 @@ public final class PlanCommand implements Callable<Integer> {
     private static final String SETTINGS_SUFFIX = "/settings";
 
     private final OperatorContext context;
+    private @Nullable FullScreenAvailability pendingUnavailable;
 
     @Spec
     CommandSpec spec = CommandSpec.create();
@@ -312,6 +314,11 @@ public final class PlanCommand implements Callable<Integer> {
         }
         var response = runtime.send(HttpRequest.get(path));
         if (response.status() == 200) {
+            if (pendingUnavailable != null) {
+                var unavailable = pendingUnavailable;
+                pendingUnavailable = null;
+                TuiScreenDriver.printUnavailable(context, err, unavailable);
+            }
             printProcess(out, response.bodyText());
             return 0;
         }
@@ -402,7 +409,8 @@ public final class PlanCommand implements Callable<Integer> {
         try {
             var availability = TuiScreenDriver.availability(context, terminal, TuiLayout.MIN_COLUMNS);
             if (!availability.available()) {
-                TuiScreenDriver.printUnavailable(context, spec.commandLine().getErr(), availability);
+                // A plan that does not exist must be refused before the fallback notice is shown.
+                pendingUnavailable = availability;
                 return null;
             }
             var app = new OverviewFullScreenApp(
@@ -755,8 +763,7 @@ public final class PlanCommand implements Callable<Integer> {
     private void renderNode(PrintWriter out, ProcessNode node, int level, int maxDepth) {
         var indent = "  ".repeat(level);
         var stateEnum = NodeState.fromValue(node.state());
-        var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-        var glyph = Glyphs.stateGlyph(stateEnum, ascii);
+        var glyph = Glyphs.stateGlyph(stateEnum);
         var stateName = stateEnum.value();
         var locale = context.clientEnvironment().locale();
 
@@ -775,7 +782,7 @@ public final class PlanCommand implements Callable<Integer> {
         }
         var titleCol = kindPrefix.isEmpty() ? title : kindPrefix + " " + title;
 
-        printRow(out, indent, glyph, paintState(OperatorStyle.stateRole(stateEnum.value()), stateCol),
+        printRow(out, indent, paintState(OperatorStyle.stateRole(stateEnum.value()), glyph), stateCol,
                             titleCol, nodeInfo(node, stateEnum, locale));
 
         if ((level + 1) <= maxDepth && !node.leafTasks().isEmpty()) {
@@ -835,9 +842,9 @@ public final class PlanCommand implements Callable<Integer> {
 
     private void printLeafTasks(PrintWriter out, String locale, List<LeafTask> tasks, int level) {
         var taskIndent = "  ".repeat(level);
-        var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
         for (var task : tasks) {
-            var taskGlyph = PlanViewLevel.taskGlyph(task.status(), ascii);
+            var taskGlyph = paintState(OperatorStyle.stateRole(task.status()),
+                                PlanViewLevel.taskGlyph(task.status()));
             var taskStateCol = String.format("%-9s", OutputSafety.stripControlSequences(task.status()));
             var taskDesc = OutputSafety.stripControlSequences(task.taskId() + " (" + task.role() + ")");
             var taskInfoParts = new ArrayList<String>();
@@ -852,16 +859,15 @@ public final class PlanCommand implements Callable<Integer> {
                 taskInfoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.off_track",
                                     Map.of(KEY_SIGNAL, OutputSafety.stripControlSequences(task.offTrack().signal()))));
             }
-            printRow(out, taskIndent, taskGlyph,
-                                paintState(OperatorStyle.stateRole(task.status()), taskStateCol),
-                                taskDesc, String.join(Glyphs.SEP, taskInfoParts));
+            printRow(out, taskIndent, taskGlyph, taskStateCol, taskDesc,
+                                String.join(Glyphs.SEP, taskInfoParts));
         }
     }
 
     private void printLeafJob(PrintWriter out, String locale, LeafJob job, int level) {
         var jobIndent = "  ".repeat(level);
-        var jobGlyph = PlanViewLevel.taskGlyph(job.status(),
-                            Glyphs.asciiMode(context.clientEnvironment().buildEnvironment()));
+        var jobGlyph = paintState(OperatorStyle.stateRole(job.status()),
+                            PlanViewLevel.taskGlyph(job.status()));
         var jobStateCol = String.format("%-9s", OutputSafety.stripControlSequences(job.status()));
         var jobDesc = OutputSafety.stripControlSequences("job (" + job.kind() + ")");
         var jobInfoParts = new ArrayList<String>();
@@ -875,9 +881,8 @@ public final class PlanCommand implements Callable<Integer> {
                             && !PlanViewLevel.outcomeImpliedByState(job.status(), job.outcome())) {
             jobInfoParts.add(OutputSafety.stripControlSequences(job.outcome()));
         }
-        printRow(out, jobIndent, jobGlyph,
-                            paintState(OperatorStyle.stateRole(job.status()), jobStateCol),
-                            jobDesc, String.join(Glyphs.SEP, jobInfoParts));
+        printRow(out, jobIndent, jobGlyph, jobStateCol, jobDesc,
+                            String.join(Glyphs.SEP, jobInfoParts));
     }
 
     private String paintState(Style.@Nullable Role role, String text) {

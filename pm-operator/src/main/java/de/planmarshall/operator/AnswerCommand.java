@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -246,7 +247,7 @@ public final class AnswerCommand implements Callable<Integer> {
     private void printWaiverDetail(PrintWriter out, DecisionEnvelope envelope, String locale) {
         out.println(MessageCatalogue.format(locale, "operator.decision.header.waiver", Map.of(
                             ID_KEY, envelope.id(),
-                            SCOPE_KEY, envelope.subject(),
+                            SCOPE_KEY, decisionSubject(envelope, locale),
                             GATE_KEY, waiverGate(envelope, locale)
         )));
         if (envelope.waiverReason() != null) {
@@ -260,14 +261,15 @@ public final class AnswerCommand implements Callable<Integer> {
         var blocksMsg = DecisionBlockWords.text(locale, envelope.blocks());
         var revMsg = getMessage(locale, "decision.reversibility." + envelope.reversibility().value());
 
-        var headerKey = envelope.askingPhase() != null && !envelope.askingPhase().isBlank()
+        var askingPhase = envelope.askingPhase();
+        var headerKey = askingPhase != null && !askingPhase.isBlank()
                             ? "operator.decision.header.question"
                             : "operator.decision.header.question_short";
         var params = new LinkedHashMap<String, Object>();
         params.put(ID_KEY, envelope.id());
-        params.put(SCOPE_KEY, envelope.subject());
-        if (envelope.askingPhase() != null && !envelope.askingPhase().isBlank()) {
-            params.put("phase", envelope.askingPhase());
+        params.put(SCOPE_KEY, decisionSubject(envelope, locale));
+        if (askingPhase != null && !askingPhase.isBlank()) {
+            params.put("phase", decisionPhase(askingPhase, locale));
         }
         params.put(BLOCKS_KEY, blocksMsg);
         params.put(REVERSIBILITY_KEY, revMsg);
@@ -675,7 +677,7 @@ public final class AnswerCommand implements Callable<Integer> {
     private int runInteractiveWaiver(DialogueSession session, DecisionEnvelope envelope) throws IOException {
         session.out().println(MessageCatalogue.format(session.locale(), "operator.decision.header.waiver", Map.of(
                             ID_KEY, envelope.id(),
-                            SCOPE_KEY, envelope.subject(),
+                            SCOPE_KEY, decisionSubject(envelope, session.locale()),
                             GATE_KEY, waiverGate(envelope, session.locale())
         )));
         if (envelope.waiverReason() != null) {
@@ -1323,13 +1325,29 @@ public final class AnswerCommand implements Callable<Integer> {
 
     private static void renderOptions(PrintWriter out, DecisionPart part, DecisionStake stake, String locale) {
         var recommended = recommendedOption(part);
+        var ascii = AsciiOutput.isConverting(out);
+        var prefixes = new ArrayList<String>();
+        var supports = new ArrayList<String>();
+        var width = 0;
         for (var opt : part.options()) {
             var isRec = stake != DecisionStake.COSTLY
                                 && recommended != null && opt.key().equalsIgnoreCase(recommended.key());
+            var label = TerminalSanitizer.sanitizeLine(opt.label());
+            if (ascii) {
+                label = Glyphs.ascii(label);
+            }
             var recMark = isRec ? " " + Glyphs.ARROW_LEFT : "  ";
-            var supportStr = formatOptionSupport(opt, isRec, part, locale);
-            out.printf("    %s) %-25s%s  %s", opt.key(), TerminalSanitizer.sanitizeLine(opt.label()), recMark, supportStr);
-            out.println();
+            if (ascii) {
+                recMark = Glyphs.ascii(recMark);
+            }
+            var prefix = "    " + opt.key() + ") " + label + " ".repeat(Math.max(0, 25 - label.length())) + recMark;
+            prefixes.add(prefix);
+            supports.add(formatOptionSupport(opt, isRec, part, locale));
+            width = Math.max(width, prefix.length());
+        }
+        for (int i = 0; i < prefixes.size(); i++) {
+            var prefix = prefixes.get(i);
+            out.println(prefix + " ".repeat(width - prefix.length()) + "  " + supports.get(i));
         }
         if (stake == DecisionStake.COSTLY) {
             if (recommended != null) {
@@ -2023,6 +2041,50 @@ public final class AnswerCommand implements Callable<Integer> {
             }
         }
         return key;
+    }
+
+    /**
+     * The decision's subject as the operator reads it: the kind of a plan or epic scope comes from
+     * the shared catalogue ({@code Plan fix-relay}), and a setup or start keeps its own phrase.
+     *
+     * @param envelope the decision envelope
+     * @param locale   the interface locale
+     * @return the subject with its kind rendered from the catalogue
+     */
+    private static String decisionSubject(DecisionEnvelope envelope, String locale) {
+        var subject = envelope.subject();
+        if (subject.startsWith("plan ")) {
+            return MessageCatalogue.format(locale, "common.kind.plan", Map.of()) + subject.substring(4);
+        }
+        if (subject.startsWith("epic ")) {
+            return MessageCatalogue.format(locale, "common.kind.epic", Map.of()) + subject.substring(4);
+        }
+        if (subject.startsWith("setup of ")) {
+            return MessageCatalogue.format(locale, "operator.decision.subject.setup",
+                                Map.of("name", subject.substring("setup of ".length())));
+        }
+        if (subject.startsWith("start in ")) {
+            return MessageCatalogue.format(locale, "operator.decision.subject.entry",
+                                Map.of("name", subject.substring("start in ".length())));
+        }
+        return subject;
+    }
+
+    /**
+     * @param phase  the wire phase or setup step that asked the decision
+     * @param locale the interface locale
+     * @return the catalogue word of the phase or step, or the catalogue's unknown word
+     */
+    private static String decisionPhase(String phase, String locale) {
+        var phaseKey = "phase.name." + phase;
+        if (MessageCatalogue.hasKey(locale, phaseKey)) {
+            return MessageCatalogue.format(locale, phaseKey, Map.of());
+        }
+        var stepKey = "project.step." + phase;
+        if (MessageCatalogue.hasKey(locale, stepKey)) {
+            return MessageCatalogue.format(locale, stepKey, Map.of());
+        }
+        return MessageCatalogue.format(locale, "common.unknown", Map.of());
     }
 
     /**

@@ -24,6 +24,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.PmVersion;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
+import de.planmarshall.operator.tui.TerminalCapability;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiScreenDriver;
 
@@ -286,6 +287,7 @@ public final class PmOperator implements Callable<Integer> {
         commandLine.setOut(out);
         commandLine.setErr(err);
         applyResourceBundle(commandLine, MessageCatalogue.resourceBundle(context.locale()));
+        applyTerminalCapability(commandLine, context);
         return commandLine;
     }
 
@@ -305,11 +307,36 @@ public final class PmOperator implements Callable<Integer> {
         commandLine.setOut(out);
         commandLine.setErr(err);
         applyResourceBundle(commandLine, MessageCatalogue.resourceBundle(context.locale()));
+        applyTerminalCapability(commandLine, context);
         commandLine.setParameterExceptionHandler((ex, parseArgs) ->
                             handleParameterException(ex, context));
         commandLine.setExecutionExceptionHandler((exception, executed, _) ->
                             handleExecutionException(exception, executed, context, err, false));
         return commandLine;
+    }
+
+    /**
+     * Picocli's usage colours follow the one shared terminal-capability decision: under the dumb
+     * or pipe rule the help and usage render with no SGR sequence at all.
+     *
+     * @param commandLine the command line
+     * @param context     the operator context
+     */
+    private static void applyTerminalCapability(CommandLine commandLine, OperatorContext context) {
+        var capability = TerminalCapability.forEnvironment(context.isInteractiveTerminal(),
+                            context.environment());
+        if (capability.attributesEnabled()) {
+            return;
+        }
+        applyColorScheme(commandLine, CommandLine.Help.defaultColorScheme(
+                            CommandLine.Help.Ansi.OFF));
+    }
+
+    private static void applyColorScheme(CommandLine commandLine, CommandLine.Help.ColorScheme scheme) {
+        commandLine.setColorScheme(scheme);
+        for (var subcommand : commandLine.getSubcommands().values()) {
+            applyColorScheme(subcommand, scheme);
+        }
     }
 
     /**

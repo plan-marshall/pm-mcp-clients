@@ -212,9 +212,9 @@ class RefusalStreamTest {
                             : new String[]{verb, id};
 
         assertEquals(1, execute(args));
-        assertTrue(err.toString().contains("✗ This runtime does not know the request"), err.toString());
-        assertFalse(err.toString().contains("No plan, epic, decision, report or entry carries this id."),
-                            err.toString());
+        var refusal = TestText.plain(err.toString());
+        assertTrue(refusal.contains("✗ This runtime does not know the request"), err.toString());
+        assertFalse(refusal.contains("No plan, epic, decision, report or entry carries this id."), err.toString());
         assertFalse(out.toString().contains("✗"), out.toString());
     }
 
@@ -249,7 +249,7 @@ class RefusalStreamTest {
         fixture.start((request, response) -> response.send(500, null, ""));
 
         assertEquals(1, execute("reports", "read"));
-        assertTrue(err.toString().contains("✗ Give the report ids, or --all."), err.toString());
+        assertTrue(TestText.plain(err.toString()).contains("✗ Give the report ids, or --all."), err.toString());
         assertFalse(out.toString().contains("Give the report ids"), out.toString());
     }
 
@@ -273,8 +273,9 @@ class RefusalStreamTest {
 
     private void assertRefusedWithCause(int code, String cause) {
         assertEquals(1, code, out + "\n" + err);
-        assertTrue(err.toString().contains(cause), "the refusal names its cause on stderr: " + err);
-        assertFalse(out.toString().contains(cause), "stdout carries none of it: " + out);
+        var refusal = TestText.plain(err.toString());
+        assertTrue(refusal.contains(cause), "the refusal names its cause on stderr: " + err);
+        assertFalse(TestText.plain(out.toString()).contains(cause), "stdout carries none of it: " + out);
         assertFalse(out.toString().contains("✗"), "stdout carries none of it: " + out);
     }
 

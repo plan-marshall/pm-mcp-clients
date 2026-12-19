@@ -20,7 +20,10 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +76,86 @@ class ReportsCommandTest {
         var clientEnv = new ClientEnvironment(locale, false, List.of(), Map.of());
         var context = new OperatorContext(fixture.environment(), tempDir, true, clientEnv, null, null);
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
+    private int executeWithLocaleAndClock(String locale, Clock clock, String... args) {
+        var clientEnv = new ClientEnvironment(locale, false, List.of(), Map.of());
+        var context = new OperatorContext(fixture.environment(), tempDir, true, clientEnv, null, null, clock);
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
+    @Test
+    @DisplayName("reports render their subjects and ages from the catalogue in both languages")
+    void reportsSubjectsAndAgesAreCatalogueTexts() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/reports".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, """
+                                    {
+                                      "reports": [
+                                        {
+                                          "id": "rep-0142",
+                                          "from": "pm-mcp-clients > relay-hardening > fix-relay",
+                                          "kind": "plan.ended",
+                                          "subject": "ended: merged (#214)",
+                                          "subject_params": {"plan": "fix-relay", "outcome": "merged (#214)"},
+                                          "created_at": "2026-10-16T09:20:00Z",
+                                          "sent_at": "2026-10-16T09:50:00Z"
+                                        },
+                                        {
+                                          "id": "rep-0131",
+                                          "from": "pm-mcp-core",
+                                          "kind": "project.onboarded",
+                                          "subject": "pm-mcp-core is onboarded",
+                                          "subject_params": {"project": "pm-mcp-core"},
+                                          "created_at": "2026-10-15T16:40:00Z"
+                                        },
+                                        {
+                                          "id": "rep-0139",
+                                          "from": "pm-mcp-clients > docs-typo",
+                                          "kind": "plan.ended",
+                                          "subject": "ended: no change",
+                                          "subject_params": {"plan": "docs-typo", "outcome": "no change"},
+                                          "created_at": "2026-10-13T09:00:00Z"
+                                        }
+                                      ],
+                                      "unread_count": 3,
+                                      "older_count": 0,
+                                      "has_older": false
+                                    }
+                                    """);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var clock = Clock.fixed(Instant.parse("2026-10-16T10:00:00Z"), ZoneId.of("Europe/Berlin"));
+
+        var germanCode = executeWithLocaleAndClock("de", clock, "reports");
+        var german = out.toString();
+        assertAll(
+                            () -> assertEquals(0, germanCode, err.toString()),
+                            () -> assertTrue(german.contains("ist beendet: zusammengef\u00fchrt (#214)"), german),
+                            () -> assertTrue(german.contains("heute 11:20"), german),
+                            () -> assertTrue(german.contains("gesendet 11:50"), german),
+                            () -> assertTrue(german.contains("gestern 18:40"), german),
+                            () -> assertTrue(german.contains("vor 3 T"), german),
+                            () -> assertTrue(german.contains("pm-mcp-core ist eingerichtet"), german),
+                            () -> assertTrue(german.contains("ist beendet: ohne \u00c4nderung"), german),
+                            () -> assertFalse(german.contains("d ago"), german),
+                            () -> assertFalse(german.contains("ended:"), german));
+
+        out = new StringWriter();
+        err = new StringWriter();
+        var englishCode = executeWithLocaleAndClock("en", clock, "reports");
+        var english = out.toString();
+        assertAll(
+                            () -> assertEquals(0, englishCode, err.toString()),
+                            () -> assertTrue(english.contains("ended: merged (#214)"), english),
+                            () -> assertTrue(english.contains("today 11:20"), english),
+                            () -> assertTrue(english.contains("sent 11:50"), english),
+                            () -> assertTrue(english.contains("yesterday 18:40"), english),
+                            () -> assertTrue(english.contains("3 d ago"), english),
+                            () -> assertTrue(english.contains("pm-mcp-core is onboarded"), english),
+                            () -> assertTrue(english.contains("ended: no change"), english));
     }
 
     @Test
@@ -203,6 +286,7 @@ class ReportsCommandTest {
         int code = execute("reports", "read", "--all");
 
         var requests = server.requests();
+        var output = TestText.plain(out.toString());
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertEquals(2, requests.size(), "one list read and one ids write"),
@@ -217,9 +301,8 @@ class ReportsCommandTest {
                                                 requests.get(1).bodyText()),
                             () -> assertFalse(requests.get(1).bodyText().contains("\"all\""),
                                                 requests.get(1).bodyText()),
-                            () -> assertTrue(out.toString().contains("✓ " + markedCount + " report"),
-                                                out.toString()),
-                            () -> assertFalse(out.toString().contains("older unread reports remain"),
+                            () -> assertTrue(output.contains("✓ " + markedCount + " report"), output),
+                            () -> assertFalse(output.contains("older unread reports remain"),
                                                 "a list with no second page prints no older-page hint: " + out)
         );
     }
@@ -254,14 +337,14 @@ class ReportsCommandTest {
 
         int code = execute("reports", "read", "--all");
 
+        var output = TestText.plain(out.toString());
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertEquals(2, server.requests().size(), "one list read and one ids write"),
-                            () -> assertTrue(out.toString().contains("✓ " + markedCount + " reports marked read."),
-                                                out.toString()),
-                            () -> assertTrue(out.toString().contains(
+                            () -> assertTrue(output.contains("✓ " + markedCount + " reports marked read."), output),
+                            () -> assertTrue(output.contains(
                                                                     olderCount + " older unread reports remain. Run reports to see the unread list."),
-                                                out.toString())
+                                                output)
         );
     }
 
@@ -335,7 +418,7 @@ class ReportsCommandTest {
     void reportsReadNoIds() {
         int code = execute("reports", "read");
         assertEquals(1, code);
-        assertTrue(err.toString().contains("✗ Give the report ids, or --all."), err.toString());
+        assertTrue(TestText.plain(err.toString()).contains("✗ Give the report ids, or --all."), err.toString());
         assertFalse(out.toString().contains("Give the report ids"), out.toString());
     }
 
@@ -359,7 +442,7 @@ class ReportsCommandTest {
         assertEquals(1, code, "a refused id makes the verb exit 1");
         assertTrue(err.toString().contains(refused), err.toString());
         assertFalse(out.toString().contains(refused), out.toString());
-        assertTrue(out.toString().contains("✓ 1 report marked read."), out.toString());
+        assertTrue(TestText.plain(out.toString()).contains("✓ 1 report marked read."), out.toString());
     }
 
     @Test
@@ -430,15 +513,17 @@ class ReportsCommandTest {
                             ? List.of("POST " + refusedPath, "POST " + markPath)
                             : List.of("POST " + markPath, "POST " + refusedPath);
         var posts = requests.stream().filter(request -> request.startsWith("POST ")).toList();
+        var error = TestText.plain(err.toString());
+        var output = TestText.plain(out.toString());
         assertAll(
                             () -> assertEquals(1, code, err.toString()),
                             () -> assertTrue(requests.contains("POST " + markPath), requests.toString()),
                             () -> assertTrue(requests.contains("POST " + refusedPath), requests.toString()),
                             () -> assertEquals(expectedPosts, posts, requests.toString()),
-                            () -> assertTrue(err.toString().contains("✗ "), err.toString()),
-                            () -> assertTrue(err.toString().contains(cause), err.toString()),
-                            () -> assertFalse(out.toString().contains(cause), out.toString()),
-                            () -> assertTrue(out.toString().contains("✓ 1 report marked read."), out.toString()));
+                            () -> assertTrue(error.contains("✗ "), err.toString()),
+                            () -> assertTrue(error.contains(cause), err.toString()),
+                            () -> assertFalse(output.contains(cause), out.toString()),
+                            () -> assertTrue(output.contains("✓ 1 report marked read."), out.toString()));
     }
 
     @Test

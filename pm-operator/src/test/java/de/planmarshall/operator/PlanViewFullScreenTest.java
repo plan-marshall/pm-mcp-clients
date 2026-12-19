@@ -307,7 +307,7 @@ class PlanViewFullScreenTest {
 
 
     @Test
-    @DisplayName("the printed process tree carries the state's colour role (D3)")
+    @DisplayName("the printed process tree leaves state words plain without colouring them")
     void printedTreeCarriesStateRoles() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(160, 40)) {
             var context = createContext(virtual);
@@ -319,11 +319,20 @@ class PlanViewFullScreenTest {
             var printed = out.toString() + err + virtual.rawOutput();
             var doneLine = printed.lines().filter(line -> line.contains("TASK-001")).findFirst().orElseThrow();
             var runningLine = printed.lines().filter(line -> line.contains("TASK-003")).findFirst().orElseThrow();
+            var donePlain = TestText.plain(doneLine);
+            var runningPlain = TestText.plain(runningLine);
             assertAll(
-                                () -> assertTrue(doneLine.contains("\u001b[32mdone"),
-                                                    "the done state cell is green, exactly there: " + doneLine),
-                                () -> assertTrue(runningLine.contains("\u001b[36mrunning"),
-                                                    "the running state cell is cyan, exactly there: " + runningLine));
+                                () -> assertTrue(doneLine.contains("\u001b[32m\u2713\u001b[0m done"),
+                                                    "the done glyph is coloured and its word stays plain: " + doneLine),
+                                () -> assertTrue(runningLine.contains("\u001b[36m\u25b6\u001b[0m running"),
+                                                    "the running glyph is coloured and its word stays plain: "
+                                                                        + runningLine),
+                                () -> assertTrue(donePlain.contains("\u2713 done"),
+                                                    "the done state glyph and word stay visible: " + donePlain),
+                                () -> assertTrue(runningPlain.contains("\u25b6 running"),
+                                                    "the running state glyph and word stay visible: " + runningPlain),
+                                () -> assertFalse(printed.contains("\u001b[2m"),
+                                                    "no tree text is faint: " + printed));
         }
     }
 

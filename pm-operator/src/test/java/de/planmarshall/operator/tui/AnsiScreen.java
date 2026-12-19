@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import org.jline.utils.WCWidth;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One parsed terminal screen: the visible lines, the rows drawn inverted, whether the alternate
@@ -42,15 +43,16 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
     /**
      * The attributes of one cell, as the screen capture records them.
      *
-     * @param bold    whether the cell is bold
-     * @param dim     whether the cell is dim
-     * @param reverse whether the cell is drawn in reverse
-     * @param colour  the foreground colour index, or {@code -1} for the terminal's default
+     * @param bold       whether the cell is bold
+     * @param dim        whether the cell is dim
+     * @param reverse    whether the cell is drawn in reverse
+     * @param colour     the foreground colour index, or {@code -1} for the terminal's default
+     * @param background the background colour index, or {@code -1} for the terminal's default
      */
-    public record CellStyle(boolean bold, boolean dim, boolean reverse, int colour) {
+    public record CellStyle(boolean bold, boolean dim, boolean reverse, int colour, int background) {
 
         /** The style of a cell the terminal drew without attributes. */
-        public static final CellStyle PLAIN = new CellStyle(false, false, false, -1);
+        public static final CellStyle PLAIN = new CellStyle(false, false, false, -1, -1);
 
         /**
          * @return the compact run text, for example {@code -}, {@code b}, {@code br4}
@@ -68,6 +70,9 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
             }
             if (colour >= 0) {
                 text.append('c').append(colour);
+            }
+            if (background >= 0) {
+                text.append('g').append(background);
             }
             return text.isEmpty() ? "-" : text.toString();
         }
@@ -108,6 +113,7 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
         private final boolean[] bold;
         private final boolean[] dim;
         private final int[] colour;
+        private final int[] background;
         private final boolean[] continuation;
         private final Set<Integer> invertedRows = new TreeSet<>();
         private final StringBuilder csi = new StringBuilder();
@@ -119,6 +125,7 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
         private boolean boldStyle;
         private boolean dimStyle;
         private int colourIndex = -1;
+        private int backgroundIndex = -1;
         private boolean alternateCharacterSet;
         private boolean cursorVisible = true;
         private boolean alternate;
@@ -134,6 +141,8 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
             dim = new boolean[this.columns * this.rows];
             colour = new int[this.columns * this.rows];
             Arrays.fill(colour, -1);
+            background = new int[this.columns * this.rows];
+            Arrays.fill(background, -1);
             continuation = new boolean[this.columns * this.rows];
         }
 
@@ -235,6 +244,7 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
             bold[cell] = boldStyle;
             dim[cell] = dimStyle;
             colour[cell] = colourIndex;
+            background[cell] = backgroundIndex;
             continuation[cell] = false;
             if (inverseStyle) {
                 invertedRows.add(row);
@@ -245,6 +255,7 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
                 bold[cell + 1] = boldStyle;
                 dim[cell + 1] = dimStyle;
                 colour[cell + 1] = colourIndex;
+                background[cell + 1] = backgroundIndex;
                 continuation[cell + 1] = true;
             }
             column = Math.min(columns, column + width);
@@ -279,6 +290,7 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
             System.arraycopy(bold, columns, bold, 0, columns * (rows - 1));
             System.arraycopy(dim, columns, dim, 0, columns * (rows - 1));
             System.arraycopy(colour, columns, colour, 0, columns * (rows - 1));
+            System.arraycopy(background, columns, background, 0, columns * (rows - 1));
             System.arraycopy(continuation, columns, continuation, 0, columns * (rows - 1));
             for (int cell = columns * (rows - 1); cell < columns * rows; cell++) {
                 cells[cell] = null;
@@ -286,6 +298,7 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
                 bold[cell] = false;
                 dim[cell] = false;
                 colour[cell] = -1;
+                background[cell] = -1;
                 continuation[cell] = false;
             }
             recomputeInvertedRows();
@@ -342,6 +355,12 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
             for (int index = 0; index < parts.length; index++) {
                 var part = parts[index];
                 if ("38".equals(part) || "48".equals(part)) {
+                    int extended = extendedColour(parts, index);
+                    if ("38".equals(part)) {
+                        colourIndex = extended >= 0 ? extended : colourIndex;
+                    } else {
+                        backgroundIndex = extended >= 0 ? extended : 8;
+                    }
                     index += extendedColourOperands(parts, index);
                     continue;
                 }
@@ -356,7 +375,15 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
                     case "7" -> inverseStyle = true;
                     case "27" -> inverseStyle = false;
                     case "39" -> colourIndex = -1;
-                    default -> colourIndex = colourOf(part, colourIndex);
+                    case "49" -> backgroundIndex = -1;
+                    default -> {
+                        var backgroundCode = backgroundOf(part);
+                        if (backgroundCode != null) {
+                            backgroundIndex = backgroundCode;
+                        } else {
+                            colourIndex = colourOf(part, colourIndex);
+                        }
+                    }
                 }
             }
         }
@@ -366,6 +393,47 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
             boldStyle = false;
             dimStyle = false;
             colourIndex = -1;
+            backgroundIndex = -1;
+        }
+
+        private static @Nullable Integer backgroundOf(String part) {
+            try {
+                int code = Integer.parseInt(part);
+                if (code >= 40 && code <= 47) {
+                    return code - 40;
+                }
+                if (code >= 100 && code <= 107) {
+                    return code - 100 + 8;
+                }
+            } catch (NumberFormatException _) {
+                // A parameter the screen text does not carry.
+            }
+            return null;
+        }
+
+        /**
+         * @param parts the SGR parameters
+         * @param index the position of the {@code 38} or {@code 48} introducer
+         * @return the colour index of an indexed (5;n) or packed RGB (2;r;g;b) colour, or -1 when
+         *         the sequence is malformed
+         */
+        private static int extendedColour(String[] parts, int index) {
+            if (index + 1 >= parts.length) {
+                return -1;
+            }
+            if ("5".equals(parts[index + 1]) && index + 2 < parts.length) {
+                return Math.clamp(parseInt(parts[index + 2], -1), -1, 255);
+            }
+            if ("2".equals(parts[index + 1]) && index + 4 < parts.length) {
+                int red = parseInt(parts[index + 2], -1);
+                int green = parseInt(parts[index + 3], -1);
+                int blue = parseInt(parts[index + 4], -1);
+                if (red < 0 || red > 255 || green < 0 || green > 255 || blue < 0 || blue > 255) {
+                    return -1;
+                }
+                return 0x1000000 | red << 16 | green << 8 | blue;
+            }
+            return -1;
         }
 
         /**
@@ -457,6 +525,7 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
             bold[cell] = false;
             dim[cell] = false;
             colour[cell] = -1;
+            background[cell] = -1;
             continuation[cell] = false;
         }
 
@@ -468,7 +537,8 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
                 var rowStyles = new ArrayList<CellStyle>(columns);
                 for (int c = 0; c < columns; c++) {
                     int cell = r * columns + c;
-                    rowStyles.add(new CellStyle(bold[cell], dim[cell], inverse[cell], colour[cell]));
+                    rowStyles.add(new CellStyle(bold[cell], dim[cell], inverse[cell], colour[cell],
+                                        background[cell]));
                     if (continuation[cell]) {
                         continue;
                     }

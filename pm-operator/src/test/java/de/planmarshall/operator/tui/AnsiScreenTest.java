@@ -78,7 +78,7 @@ class AnsiScreenTest {
                             arguments("\u001b[1;2;7;31mA\u001b[0mB\u001b[94mC",
                                                 List.of("bdrc1", "-", "c12")),
                             arguments("\u001b[1mA\u001b[0m\u001b[38;5;1mB",
-                                                List.of("b", "-")),
+                                                List.of("b", "c1")),
                             arguments("\u001b[1mA\u001b[1;mB",
                                                 List.of("b", "-")),
                             arguments("\u001b[1m\u4e2dB",
@@ -117,6 +117,35 @@ class AnsiScreenTest {
         var screen = AnsiScreen.parse("\u001b]0;a title\u0007ok\u001b]9;notify\u0007!\u001bPignored\u001b\\?", 10, 2);
 
         assertEquals("ok!?", screen.lines().get(0));
+    }
+
+    @Test
+    @DisplayName("records extended foreground colours and preserves an indexed background")
+    void recordsExtendedColours() {
+        var foreground = AnsiScreen.parse("\u001b[38;5;1mabc\u001b[0m", 3, 1);
+        var background = AnsiScreen.parse("\u001b[48;5;1mA", 1, 1);
+
+        assertAll(
+                            () -> assertEquals(1, foreground.cellStyles().getFirst().get(0).colour()),
+                            () -> assertEquals(-1, foreground.cellStyles().getFirst().get(0).background()),
+                            () -> assertTrue(foreground.cellStyles().getFirst().stream()
+                                                .allMatch(cell -> cell.colour() == 1)),
+                            () -> assertEquals(1, background.cellStyles().getFirst().get(0).background()),
+                            () -> assertEquals("g1", background.cellStyles().getFirst().get(0).text())
+        );
+    }
+
+    @Test
+    @DisplayName("moves a cell's background colour when the screen scrolls and clears the new row")
+    void movesBackgroundOnScroll() {
+        var screen = AnsiScreen.parse("A\r\n\u001b[41mB\u001b[0m\r\nC", 2, 2);
+
+        assertAll(
+                            () -> assertEquals("B", screen.lines().get(0)),
+                            () -> assertEquals(1, screen.cellStyles().get(0).get(0).background()),
+                            () -> assertEquals("C", screen.lines().get(1)),
+                            () -> assertEquals(-1, screen.cellStyles().get(1).get(0).background())
+        );
     }
 
     @Test

@@ -69,13 +69,14 @@ import org.junit.jupiter.api.io.TempDir;
 class OperatorDialogueAndCommandRolesTest {
 
     private static final Pattern SGR = Pattern.compile("\u001b\\[[0-9;]*m");
+    private static final Pattern OSC = Pattern.compile("\u001b\\][^\u0007]*\u0007");
     private static final Pattern COLOUR_SGR = Pattern.compile("\u001b\\[3[0-7]m");
 
     @TempDir
     Path tempDir;
 
     @Test
-    @DisplayName("StartRenderer paints done, failed, attention, running, place and written-by-others muted roles")
+    @DisplayName("StartRenderer paints the leading state glyphs, place weight, and leaves muted text plain")
     void startRendererCarriesRoles() {
         var failed = new SourceResource("s-1", SourceKind.ISSUE, "https://example.test/1", null,
                             SourceState.FAILED, SourceTrust.UNTRUSTED, null,
@@ -103,204 +104,265 @@ class OperatorDialogueAndCommandRolesTest {
         var dumb = renderStart(state, true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[32m"), "expected DONE (32m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[36m"), "expected RUNNING (36m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[32m✓\u001b[0m"),
+                                                "expected DONE on the check glyph: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[31m✗\u001b[0m"),
+                                                "expected DANGER on the cross glyph: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[33m!\u001b[0m"),
+                                                "expected ATTENTION on the warning glyph: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[36m▶\u001b[0m"),
+                                                "expected RUNNING on the running glyph: " + coloured),
                             () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[2mwritten by others\u001b[0m"),
-                                                "expected written by others MUTED (2m): " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("written by others"),
+                                                "muted text stays visible and plain: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 
     @Test
-    @DisplayName("StartPrompt paints question, done, refusal/failed and attention roles")
+    @DisplayName("StartPrompt paints done and attention glyphs and the place question, leaving refusal text plain")
     void startPromptCarriesRoles() throws Exception {
         var coloured = runStartPrompt(false, false);
         var noColor = runStartPrompt(true, false);
         var dumb = runStartPrompt(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[32m"), "expected DONE (32m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[32m✓\u001b[0m"),
+                                                "expected DONE on the check glyph: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[33m!\u001b[0m"),
+                                                "expected ATTENTION on the warning glyph: " + coloured),
                             () -> assertTrue(coloured.contains("\u001b[1mQuestion\u001b[0m"),
                                                 "expected PLACE (1m) on prompt question: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[31m"),
+                                                "refusal text without a leading glyph stays default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("--copy and --move exclude each other"),
+                                                "refusal text stays visible: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 
     @Test
-    @DisplayName("StartDialogue paints started, refusal and attention lines")
+    @DisplayName("StartDialogue paints the started glyph and place headers, leaving refusal and attention text plain")
     void startDialogueCarriesRoles() throws Exception {
         var coloured = runStartDialogue(false, false);
         var noColor = runStartDialogue(true, false);
         var dumb = runStartDialogue(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[32m"), "expected DONE (32m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[32m✓\u001b[0m"),
+                                                "expected DONE on the check glyph: " + coloured),
                             () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[31m"),
+                                                "refusal text without a leading glyph stays default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[33m"),
+                                                "attention text without a leading glyph stays default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("--copy and --move exclude each other"),
+                                                "refusal text stays visible: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 
     @Test
-    @DisplayName("ConsolePrompt paints prompt badges as attention and pm as place")
+    @DisplayName("ConsolePrompt paints pm as place and leaves badges without a leading glyph default")
     void consolePromptCarriesRoles() {
         var coloured = runConsolePrompt(false, false);
         var noColor = runConsolePrompt(true, false);
         var dumb = runConsolePrompt(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
                             () -> assertTrue(coloured.contains("\u001b[1mpm\u001b[0m"),
                                                 "expected PLACE (1m) on pm: " + coloured),
+                            () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                                                "badges without a leading glyph stay default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 
     @Test
-    @DisplayName("ConsoleNotice paints paired done, landing-failed danger, question attention and muted details")
+    @DisplayName("ConsoleNotice paints paired, landing-failed and question glyphs and leaves details plain")
     void consoleNoticeCarriesRoles() throws Exception {
         var coloured = runConsoleNotice(false, false);
         var noColor = runConsoleNotice(true, false);
         var dumb = runConsoleNotice(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[32m"), "expected DONE (32m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[2m"), "expected MUTED (2m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[32m✓\u001b[0m Paired: Firefox"),
+                                                "expected DONE on the check glyph: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[31m◆\u001b[0m Epic ep-1"),
+                                                "expected DANGER on the hold glyph: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[33m◆\u001b[0m Question Q-7"),
+                                                "expected ATTENTION on the question glyph: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("the landing failed: conflict"),
+                                                "detail stays visible and plain: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 
     @Test
-    @DisplayName("ReviewDialogue paints kept done, dropped danger and open attention")
+    @DisplayName("ReviewDialogue keeps the place weight and leaves words without a leading glyph plain")
     void reviewDialogueCarriesRoles() throws Exception {
         var coloured = runReviewDialogue(false, false);
         var noColor = runReviewDialogue(true, false);
         var dumb = runReviewDialogue(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[32m"), "expected DONE (32m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[1mrelay · findings review\u001b[0m"),
+                                                "expected PLACE (1m) on the title: " + coloured),
+                            () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                                                "words without a leading glyph stay default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("F-1 kept as a finding"),
+                                                "visible text stays: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 
     @Test
-    @DisplayName("WorkActionDialogue paints done, failed/not-archivable and attention/pause")
+    @DisplayName("WorkActionDialogue paints done and danger glyphs and leaves attention text plain")
     void workActionDialogueCarriesRoles() throws Exception {
         var coloured = runWorkActionDialogue(false, false);
         var noColor = runWorkActionDialogue(true, false);
         var dumb = runWorkActionDialogue(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[32m"), "expected DONE (32m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[32m✓\u001b[0m"),
+                                                "expected DONE on the check glyph: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[31m✗\u001b[0m"),
+                                                "expected DANGER on the cross glyph: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[33m"),
+                                                "attention text without a leading glyph stays default: " + coloured),
                             () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("fix paused"),
+                                                "visible text stays: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 
     @Test
-    @DisplayName("WorkChatDialogue paints applied done, before danger and unoffered attention")
+    @DisplayName("WorkChatDialogue paints the queued-revision glyph and place text, leaving status words plain")
     void workChatDialogueCarriesRoles() throws Exception {
         var coloured = runWorkChatDialogue(false, false);
         var noColor = runWorkChatDialogue(true, false);
         var dumb = runWorkChatDialogue(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[32m"), "expected DONE (32m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[36m↻\u001b[0m Revision from the chat queued"),
+                                                "expected RUNNING on the queued-revision glyph: " + coloured),
                             () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[32m"),
+                                                "done text without a leading glyph stays default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[31m"),
+                                                "danger text without a leading glyph stays default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[33m"),
+                                                "attention text without a leading glyph stays default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("Proposed change"),
+                                                "visible text stays: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 
     @Test
-    @DisplayName("EpicCommand paints done, failed, attention, running, place and muted roles")
+    @DisplayName("EpicCommand keeps the place weight and leaves state words without a leading glyph plain")
     void epicCommandCarriesRoles() throws Exception {
         var coloured = runEpicCommand(false, false);
         var noColor = runEpicCommand(true, false);
         var dumb = runEpicCommand(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[32m"), "expected DONE (32m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[36m"), "expected RUNNING (36m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[2m"), "expected MUTED (2m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[1mrelay-hardening · epic\u001b[0m"),
+                                                "expected PLACE (1m) on the title: " + coloured),
+                            () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                                                "state words without a leading glyph stay default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("WS-1 Transport"),
+                                                "visible text stays: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 
     @Test
-    @DisplayName("ProjectsCommand paints ready done, setup attention, adding running and refusal danger")
+    @DisplayName("ProjectsCommand paints the place header and refusal glyph, leaving state words plain")
     void projectsCommandCarriesRoles() throws Exception {
         var coloured = runProjectsCommand(false, false);
         var noColor = runProjectsCommand(true, false);
         var dumb = runProjectsCommand(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[32m"), "expected DONE (32m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[36m"), "expected RUNNING (36m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[2m"), "expected MUTED (2m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[1mProjects\u001b[0m"),
+                                                "expected PLACE (1m) on the header: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[31m✗\u001b[0m"),
+                                                "expected DANGER on the refusal cross glyph: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[32m"),
+                                                "done text without a leading glyph stays default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[33m"),
+                                                "attention text without a leading glyph stays default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[36m"),
+                                                "running text without a leading glyph stays default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("ReadyProj"),
+                                                "visible text stays: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 
     @Test
-    @DisplayName("SystemCommand paints running, attention, error/stopping danger, header place and details muted")
+    @DisplayName("SystemCommand keeps the place headers and leaves state words and details plain")
     void systemCommandCarriesRoles() throws Exception {
         var coloured = runSystemCommand(false, false);
         var noColor = runSystemCommand(true, false);
         var dumb = runSystemCommand(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[36m"), "expected RUNNING (36m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[2m"), "expected MUTED (2m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[1mSystem\u001b[0m"),
+                                                "expected PLACE (1m) on the title: " + coloured),
+                            () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                                                "state words without a leading glyph stay default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("2 errors"),
+                                                "plain counters stay visible: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 
     @Test
-    @DisplayName("ReportsCommand paints done, danger and attention reports and hints muted")
+    @DisplayName("ReportsCommand keeps the place weight and leaves report words and hints plain")
     void reportsCommandCarriesRoles() throws Exception {
         var coloured = runReportsCommand(false, false);
         var noColor = runReportsCommand(true, false);
         var dumb = runReportsCommand(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[32m"), "expected DONE (32m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[2m"), "expected MUTED (2m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[1mReports · 3 unread\u001b[0m"),
+                                                "expected PLACE (1m) on the title: " + coloured),
+                            () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                                                "report words without a leading glyph stay default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("ended: merged"),
+                                                "visible report stays: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 
     @Test
-    @DisplayName("SystemCommand paints localized German state tokens and keeps Runtime prose unstyled")
+    @DisplayName("SystemCommand leaves localized state words plain and keeps Runtime prose unstyled")
     void systemCommandGermanStatesAndProse() throws Exception {
         var english = runSystemCommand("en_US.UTF-8", false, false);
         var german = runSystemCommand("de_DE.UTF-8", false, false);
+        var plainEnglish = TestText.plain(english);
+        var plainGerman = TestText.plain(german);
 
         assertAll(
                             () -> assertFalse(english.contains("\u001b[36mrunning\u001b[0m since"),
                                                 "Runtime prose must not be highlighted: " + english),
-                            () -> assertTrue(english.contains("2 \u001b[31merrors\u001b[0m"),
-                                                "expected English error counter in DANGER: " + english),
-                            () -> assertTrue(german.contains("\u001b[36ml\u00e4uft\u001b[0m"),
-                                                "expected German running token cyan: " + german),
-                            () -> assertTrue(german.contains("\u001b[36mbesch\u00e4ftigt\u001b[0m"),
-                                                "expected German busy token cyan: " + german),
-                            () -> assertTrue(german.contains("2 \u001b[31mFehler\u001b[0m"),
-                                                "expected German Fehler counter in DANGER: " + german));
+                            () -> assertTrue(plainEnglish.contains("2 errors"),
+                                                "expected English error counter: " + english),
+                            () -> assertTrue(plainGerman.contains("2 l\u00e4uft"),
+                                                "expected German running count: " + german),
+                            () -> assertTrue(plainGerman.contains("1 besch\u00e4ftigt"),
+                                                "expected German busy token: " + german),
+                            () -> assertTrue(plainGerman.contains("2 Fehler"),
+                                                "expected German Fehler counter: " + german),
+                            () -> assertFalse(COLOUR_SGR.matcher(english).find(),
+                                                "English state words without a leading glyph stay default: " + english),
+                            () -> assertFalse(COLOUR_SGR.matcher(german).find(),
+                                                "German state words without a leading glyph stay default: " + german),
+                            () -> assertFalse(english.contains("\u001b[2m") || german.contains("\u001b[2m"),
+                                                "no text is faint: " + german));
     }
 
     @Test
@@ -326,47 +388,59 @@ class OperatorDialogueAndCommandRolesTest {
     }
 
     @Test
-    @DisplayName("PlansCommand narrow fallback paints done, failed, attention and running roles")
+    @DisplayName("PlansCommand paints the attention marker glyph and leaves plan state words plain")
     void plansCommandCarriesRoles() throws Exception {
         var coloured = runPlansCommand(false, false);
         var noColor = runPlansCommand(true, false);
         var dumb = runPlansCommand(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[32m"), "expected DONE (32m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[36m"), "expected RUNNING (36m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[33m!\u001b[0m stalled"),
+                                                "expected ATTENTION on the need marker glyph: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[32m"),
+                                                "done text without a leading glyph stays default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[31m"),
+                                                "danger text without a leading glyph stays default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[36m"),
+                                                "running text without a leading glyph stays default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("Done Plan"),
+                                                "visible plan title stays: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 
     @Test
-    @DisplayName("NeedsCommand paints attention badges, place header and muted ages")
+    @DisplayName("NeedsCommand paints the attention glyph and place header and leaves ages plain")
     void needsCommandCarriesRoles() throws Exception {
         var coloured = runNeedsCommand(false, false);
         var noColor = runNeedsCommand(true, false);
         var dumb = runNeedsCommand(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[33m!\u001b[0m new findings"),
+                                                "expected ATTENTION on the need marker glyph: " + coloured),
                             () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[2m"), "expected MUTED (2m): " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("new findings"),
+                                                "need text stays plain after the glyph: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 
     @Test
-    @DisplayName("FindCommand paints merged done, failed danger, decision attention and muted details")
+    @DisplayName("FindCommand keeps the place weight and leaves outcome words and details plain")
     void findCommandCarriesRoles() throws Exception {
         var coloured = runFindCommand(false, false);
         var noColor = runFindCommand(true, false);
         var dumb = runFindCommand(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[32m"), "expected DONE (32m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[2m"), "expected MUTED (2m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[1mGo to work by name\u001b[0m"),
+                                                "expected PLACE (1m) on the title: " + coloured),
+                            () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                                                "outcome words without a leading glyph stay default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("Relay Merged"),
+                                                "visible match stays: " + coloured),
                             () -> assertFalse(dumb.contains("Relay Merged\n\n"),
                                                 "must not emit extra blank line between title and detail: " + dumb),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
@@ -391,16 +465,22 @@ class OperatorDialogueAndCommandRolesTest {
                 }
             });
             var coloured = executePrinted(fixture.environment(), false, false, "find", "q", "--print");
+            var plain = TestText.plain(coloured);
             assertAll(
-                                () -> assertTrue(coloured.contains("\u001b[2maborted-retry"),
-                                                    "location title must remain MUTED: " + coloured),
-                                () -> assertTrue(coloured.contains("\u001b[31maborted\u001b[0m"),
-                                                    "outcome token must carry DANGER: " + coloured));
+                                () -> assertTrue(plain.contains("aborted-retry"),
+                                                    "location title stays visible: " + coloured),
+                                () -> assertTrue(plain.contains("ended · aborted"),
+                                                    "outcome token stays visible: " + coloured),
+                                () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                                                    "location title and outcome token without a leading glyph stay default: "
+                                                                        + coloured),
+                                () -> assertFalse(coloured.contains("\u001b[2m"),
+                                                    "muted text draws no faint: " + coloured));
         }
     }
 
     @Test
-    @DisplayName("FindCommand paints localized German outcome rather than matching wire token in id")
+    @DisplayName("FindCommand leaves localized German outcome and plan id plain without a leading glyph")
     void findOutcomeRoleMatchesLocalizedGermanOutcome() throws Exception {
         try (var fixture = RuntimeFixture.create()) {
             writeLive(fixture);
@@ -424,16 +504,21 @@ class OperatorDialogueAndCommandRolesTest {
             var ctx = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env));
             PmOperator.execute(ctx, new PrintWriter(out, true), new PrintWriter(err, true), "find", "q", "--print");
             var coloured = out.toString() + err.toString();
+            var plain = TestText.plain(coloured);
             assertAll(
-                                () -> assertTrue(coloured.contains("\u001b[31mabgebrochen\u001b[0m"),
-                                                    "localized German outcome must carry DANGER: " + coloured),
-                                () -> assertFalse(coloured.contains("\u001b[31mcancelled\u001b[0m-plan"),
-                                                    "plan id must remain MUTED: " + coloured));
+                                () -> assertTrue(plain.contains("abgebrochen"),
+                                                    "localized German outcome stays visible: " + coloured),
+                                () -> assertTrue(plain.contains("cancelled-plan"),
+                                                    "plan id stays visible: " + coloured),
+                                () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                                                    "outcome and plan id without a leading glyph stay default: " + coloured),
+                                () -> assertFalse(coloured.contains("\u001b[2m"),
+                                                    "muted text draws no faint: " + coloured));
         }
     }
 
     @Test
-    @DisplayName("ProjectsCommand being_added highlights step field rather than matching path segment")
+    @DisplayName("ProjectsCommand being_added leaves the step field and path plain without a leading glyph")
     void projectsCommandBeingAddedSkipsMatchingPathSegment() throws Exception {
         try (var fixture = RuntimeFixture.create()) {
             writeLive(fixture);
@@ -451,17 +536,22 @@ class OperatorDialogueAndCommandRolesTest {
                 }
             });
             var coloured = executePrinted(fixture.environment(), false, false, "projects", "--list");
+            var plain = TestText.plain(coloured);
             assertAll(
-                                () -> assertTrue(coloured.contains("/work/Identity/project"), coloured),
+                                () -> assertTrue(plain.contains("/work/Identity/project"), coloured),
                                 () -> assertFalse(coloured.contains("/work/\u001b[36m"),
                                                     "path must not be coloured RUNNING: " + coloured),
-                                () -> assertTrue(coloured.contains("\u001b[36mIdentity"),
-                                                    "step column must carry RUNNING: " + coloured));
+                                () -> assertTrue(plain.contains("Identity (2 of 5)"),
+                                                    "step column stays visible: " + coloured),
+                                () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                                                    "step text without a leading glyph stays default: " + coloured),
+                                () -> assertFalse(coloured.contains("\u001b[2m"),
+                                                    "no text is faint: " + coloured));
         }
     }
 
     @Test
-    @DisplayName("ReportsCommand styles timestamp separately and classifies by ReportKind rather than name")
+    @DisplayName("ReportsCommand leaves the subject and timestamp plain and classifies by ReportKind rather than name")
     void reportsCommandSeparatesTimestampAndClassifiesByKind() throws Exception {
         try (var fixture = RuntimeFixture.create()) {
             writeLive(fixture);
@@ -482,20 +572,25 @@ class OperatorDialogueAndCommandRolesTest {
                 }
             });
             var coloured = executePrinted(fixture.environment(), false, false, "reports");
+            var plain = TestText.plain(coloured);
             assertAll(
-                                () -> assertTrue(coloured.contains("\u001b[32mfailed-build is onboarded\u001b[0m"),
-                                                    "PROJECT_ONBOARDED must be DONE even with 'failed' in name: " + coloured),
+                                () -> assertTrue(plain.contains("failed-build is onboarded"),
+                                                    "PROJECT_ONBOARDED subject stays visible: " + coloured),
                                 () -> assertFalse(coloured.contains("\u001b[31mfailed-build"),
                                                     "PROJECT_ONBOARDED must not turn DANGER: " + coloured),
-                                () -> assertTrue(coloured.contains("\u001b[32mcompleted today 11:20\u001b[0m"),
-                                                    "timestamp style must not split matching subject: " + coloured),
-                                () -> assertTrue(coloured.contains("\u001b[2mtoday 11:20\u001b[0m"),
-                                                    "trailing timestamp must carry MUTED: " + coloured));
+                                () -> assertTrue(plain.contains("ended: completed"),
+                                                    "the subject is rendered from the report's kind: " + coloured),
+                                () -> assertTrue(plain.contains("today 10:00") && plain.contains("today 11:20"),
+                                                    "trailing timestamps stay visible: " + coloured),
+                                () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                                                    "subjects and timestamps without a leading glyph stay default: " + coloured),
+                                () -> assertFalse(coloured.contains("\u001b[2m"),
+                                                    "no text is faint: " + coloured));
         }
     }
 
     @Test
-    @DisplayName("SystemCommand paints error/retry counters without matching model name")
+    @DisplayName("SystemCommand leaves error/retry counter words plain next to the model name")
     void systemCommandPaintsCounterFieldAfterModelName() throws Exception {
         try (var fixture = RuntimeFixture.create()) {
             writeLive(fixture);
@@ -525,19 +620,24 @@ class OperatorDialogueAndCommandRolesTest {
                 }
             });
             var coloured = executePrinted(fixture.environment(), false, false, "system");
+            var plain = TestText.plain(coloured);
             assertAll(
-                                () -> assertTrue(coloured.contains("claude:errors-bench"), coloured),
+                                () -> assertTrue(plain.contains("claude:errors-bench"), coloured),
                                 () -> assertFalse(coloured.contains("claude:\u001b[31merrors\u001b[0m-bench"),
                                                     "model name must not be highlighted: " + coloured),
-                                () -> assertTrue(coloured.contains("1 \u001b[31merror\u001b[0m"),
-                                                    "error counter must carry DANGER: " + coloured),
-                                () -> assertTrue(coloured.contains("1 \u001b[33mretry\u001b[0m"),
-                                                    "retry counter must carry ATTENTION: " + coloured));
+                                () -> assertTrue(plain.contains("1 error"),
+                                                    "error counter stays visible: " + coloured),
+                                () -> assertTrue(plain.contains("1 retry"),
+                                                    "retry counter stays visible: " + coloured),
+                                () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                                                    "counter words without a leading glyph stay default: " + coloured),
+                                () -> assertFalse(coloured.contains("\u001b[2m"),
+                                                    "no text is faint: " + coloured));
         }
     }
 
     @Test
-    @DisplayName("SystemCommand paints starting and restarting worker states from WorkerState")
+    @DisplayName("SystemCommand keeps starting and restarting worker states plain without a leading glyph")
     void systemCommandPaintsStartingAndRestartingWorkerStates() throws Exception {
         try (var fixture = RuntimeFixture.create()) {
             writeLive(fixture);
@@ -569,16 +669,21 @@ class OperatorDialogueAndCommandRolesTest {
                 }
             });
             var coloured = executePrinted(fixture.environment(), false, false, "system");
+            var plain = TestText.plain(coloured);
             assertAll(
-                                () -> assertTrue(coloured.contains("\u001b[36mstarting\u001b[0m"),
-                                                    "starting worker state must carry RUNNING: " + coloured),
-                                () -> assertTrue(coloured.contains("\u001b[36mrestarting\u001b[0m"),
-                                                    "restarting worker state must carry RUNNING: " + coloured));
+                                () -> assertTrue(plain.contains("starting"),
+                                                    "starting worker state stays visible: " + coloured),
+                                () -> assertTrue(plain.contains("restarting"),
+                                                    "restarting worker state stays visible: " + coloured),
+                                () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                                                    "worker state words without a leading glyph stay default: " + coloured),
+                                () -> assertFalse(coloured.contains("\u001b[2m"),
+                                                    "no text is faint: " + coloured));
         }
     }
 
     @Test
-    @DisplayName("SystemCommand does not tint worker model names or plan titles containing state tokens")
+    @DisplayName("SystemCommand leaves worker model names, plan titles and state words with state tokens plain")
     void systemCommandDoesNotTintModelOrPlanTitleWithStateTokens() throws Exception {
         try (var fixture = RuntimeFixture.create()) {
             writeLive(fixture);
@@ -610,6 +715,7 @@ class OperatorDialogueAndCommandRolesTest {
                 }
             });
             var coloured = executePrinted(fixture.environment(), false, false, "system");
+            var plain = TestText.plain(coloured);
             assertAll(
                                 () -> assertFalse(coloured.contains("\u001b[33mheld\u001b[0m-out"),
                                                     "idle worker model must not tint held: " + coloured),
@@ -617,23 +723,34 @@ class OperatorDialogueAndCommandRolesTest {
                                                     "idle worker plan must not tint held: " + coloured),
                                 () -> assertFalse(coloured.contains("\u001b[33mpaused\u001b[0m-work"),
                                                     "busy worker plan must not tint paused: " + coloured),
-                                () -> assertTrue(coloured.contains("\u001b[36mbusy\u001b[0m"),
-                                                    "busy worker state must keep RUNNING: " + coloured));
+                                () -> assertTrue(plain.contains("busy"),
+                                                    "busy worker state stays visible: " + coloured),
+                                () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                                                    "state words and titles without a leading glyph stay default: " + coloured),
+                                () -> assertFalse(coloured.contains("\u001b[2m"),
+                                                    "no text is faint: " + coloured));
         }
     }
 
     @Test
-    @DisplayName("RuntimeCommand paints check done, conflict danger, stop attention and running cyan")
+    @DisplayName("RuntimeCommand paints the check glyph and leaves conflict, stop and running words plain")
     void runtimeCommandCarriesRoles() throws Exception {
         var coloured = runRuntimeCommand(false, false);
         var noColor = runRuntimeCommand(true, false);
         var dumb = runRuntimeCommand(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[32m"), "expected DONE (32m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[36m"), "expected RUNNING (36m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[32m✓\u001b[0m Version check completed"),
+                                                "expected DONE on the check glyph: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[31m"),
+                                                "danger text without a leading glyph stays default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[33m"),
+                                                "attention text without a leading glyph stays default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[36m"),
+                                                "running text without a leading glyph stays default: " + coloured),
+                            () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("running (pid 12345)"),
+                                                "visible runtime line stays: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 
@@ -698,7 +815,9 @@ class OperatorDialogueAndCommandRolesTest {
             var out = new StringWriter();
             var termOut = new ByteArrayOutputStream();
             var env = env(fixture.environment(), noColor, dumb);
-            try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), termOut)) {
+            var type = dumb ? "dumb" : "xterm-256color";
+            try (var terminal = new DumbTerminal(type, type, new ByteArrayInputStream(new byte[0]), termOut,
+                                     StandardCharsets.UTF_8)) {
                 var ctx = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> terminal, null);
                 var console = new PmConsole(ctx);
                 var reader = LineReaderBuilder.builder().terminal(terminal).build();
@@ -1119,10 +1238,16 @@ class OperatorDialogueAndCommandRolesTest {
                             () -> assertFalse(COLOUR_SGR.matcher(noColor).find(),
                                                 "NO_COLOR must strip colour SGR: " + noColor),
                             () -> assertEquals(stripSgr(coloured), stripSgr(noColor)),
-                            () -> assertEquals(stripSgr(coloured), dumb));
+                            () -> assertFalse(OSC.matcher(dumb).find(),
+                                                "the dumb rule writes no OSC sequence: " + dumb),
+                            () -> assertEquals(stripOsc(stripSgr(coloured)), stripSgr(dumb)));
     }
 
     private static String stripSgr(String text) {
         return SGR.matcher(text).replaceAll("");
+    }
+
+    private static String stripOsc(String text) {
+        return OSC.matcher(text).replaceAll("");
     }
 }

@@ -95,10 +95,11 @@ class PmConsoleEventsTest {
             console.applyConsoleEvent("device.paired", Map.of("type", "paired", "label", label), reader);
         }
         var text = rendered.toString(StandardCharsets.UTF_8);
+        var plain = TestText.plain(text);
         assertAll(
-                            () -> assertEquals(2, occurrences(text, "Paired: " + label), text),
-                            () -> assertEquals(2, occurrences(text, "✓ Paired: " + label), text),
-                            () -> assertTrue(text.contains("FRESH-CODE"), text)
+                            () -> assertEquals(2, occurrences(plain, "Paired: " + label), text),
+                            () -> assertEquals(2, occurrences(plain, "✓ Paired: " + label), text),
+                            () -> assertTrue(plain.contains("FRESH-CODE"), text)
         );
     }
 
@@ -219,7 +220,8 @@ class PmConsoleEventsTest {
         var rendered = new ByteArrayOutputStream();
         var input = new ByteArrayInputStream("web copy ssh\nexit\n".getBytes(StandardCharsets.UTF_8));
         var context = new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment),
-                            () -> new DumbTerminal(input, rendered), null);
+                            () -> new DumbTerminal("xterm", "xterm-256color", input, rendered,
+                                                StandardCharsets.UTF_8), null);
 
         assertEquals(0, new PmConsole(context).run());
 

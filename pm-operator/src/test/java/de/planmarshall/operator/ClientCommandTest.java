@@ -79,11 +79,12 @@ class ClientCommandTest {
         int code = execute("client", "status");
 
         var title = ErrorTexts.title("en", ApiErrorCode.INTERNAL_FAULT);
+        var error = TestText.plain(err.toString());
         assertAll(
                             () -> assertEquals(1, code),
-                            () -> assertTrue(err.toString().contains("✗ " + title), err.toString()),
+                            () -> assertTrue(error.contains("✗ " + title), err.toString()),
                             () -> assertFalse(out.toString().contains(title), out.toString()),
-                            () -> assertFalse(err.toString().contains("Failed to query"), err.toString()));
+                            () -> assertFalse(error.contains("Failed to query"), err.toString()));
     }
 
     @Test

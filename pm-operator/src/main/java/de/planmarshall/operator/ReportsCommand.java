@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,7 +39,7 @@ import picocli.CommandLine.Spec;
  * {@code pm-operator reports}: list unread reports, mark reports read, or open report details
  * according to {@code 24-reports.adoc} and {@code shared/reports.adoc}.
  */
-@Command(name = "reports", description = "Reports operations.",
+@Command(name = "reports", description = "Lists, reads, or opens unread reports.",
                     subcommands = {
                                         ReportsCommand.ReadCommand.class,
                                         ReportsCommand.OpenCommand.class
@@ -87,13 +88,15 @@ public final class ReportsCommand implements Callable<Integer> {
                 out.flush();
                 return 0;
             }
-            printReports(out, context.clientEnvironment().locale(), response.bodyText(), OperatorStyle.of(context));
+            printReports(out, context.clientEnvironment().locale(), response.bodyText(), OperatorStyle.of(context),
+                                context.clock());
             return 0;
         }
         throw new OperatorRefusedException("reports", response);
     }
 
-    private static void printReports(PrintWriter out, String locale, String bodyText, Style style) throws IOException {
+    private static void printReports(PrintWriter out, String locale, String bodyText, Style style,
+                        Clock clock) throws IOException {
         var page = ReportsPage.fromJson(bodyText);
         if (page.items().isEmpty()) {
             out.println(style.paint(Style.Role.MUTED, MessageCatalogue.get(locale, "report.list.empty")));
@@ -106,7 +109,7 @@ public final class ReportsCommand implements Callable<Integer> {
 
         var projectGroups = groupReportsByProject(page.items(), locale);
         for (var entry : projectGroups.entrySet()) {
-            printProjectGroup(out, locale, entry.getKey(), entry.getValue(), style);
+            printProjectGroup(out, locale, entry.getKey(), entry.getValue(), style, clock);
         }
 
         var firstId = page.items().get(0).id();
@@ -134,7 +137,7 @@ public final class ReportsCommand implements Callable<Integer> {
     }
 
     private static void printProjectGroup(PrintWriter out, String locale, String projectName,
-                        List<ReportItem> projectItems, Style style) {
+                        List<ReportItem> projectItems, Style style, Clock clock) {
         out.println(style.paint(Style.Role.PLACE, ConsoleNotice.stripControlSequences(projectName)));
 
         var epicGroups = new LinkedHashMap<String, List<ReportItem>>();
@@ -155,14 +158,14 @@ public final class ReportsCommand implements Callable<Integer> {
             out.println(style.paint(Style.Role.PLACE,
                                 "  " + ConsoleNotice.stripControlSequences(epicEntry.getKey())));
             for (var item : epicEntry.getValue()) {
-                printReportItem(out, locale, item, "    ", style);
+                printReportItem(out, locale, item, "    ", style, clock);
             }
         }
         for (var item : planItems) {
-            printReportItem(out, locale, item, "  ", style);
+            printReportItem(out, locale, item, "  ", style, clock);
         }
         for (var item : projSelfItems) {
-            printReportItem(out, locale, item, "  ", style);
+            printReportItem(out, locale, item, "  ", style, clock);
         }
     }
 
@@ -177,14 +180,15 @@ public final class ReportsCommand implements Callable<Integer> {
         return ConsoleNotice.stripControlSequences(targetName);
     }
 
-    private static void printReportItem(PrintWriter out, String locale, ReportItem item, String indent, Style style) {
+    private static void printReportItem(PrintWriter out, String locale, ReportItem item, String indent, Style style,
+                        Clock clock) {
         var id = ConsoleNotice.stripControlSequences(item.id());
         var targetName = resolveTargetName(item, locale);
-        var subject = ConsoleNotice.stripControlSequences(item.subject());
-        var created = ConsoleNotice.stripControlSequences(item.created());
+        var subject = ConsoleNotice.stripControlSequences(item.localizedSubject(locale));
+        var created = ConsoleNotice.stripControlSequences(item.localizedCreated(locale, clock));
         var timeStr = item.isSentLater()
                             ? created + Glyphs.SEP + MessageCatalogue.format(locale, "report.list.sent_at",
-                            Map.of("time", ConsoleNotice.stripControlSequences(item.sent())))
+                            Map.of("time", ConsoleNotice.stripControlSequences(item.localizedSent(locale, clock))))
                             : created;
 
         var subjectRole = ReportRoles.subjectRole(item);

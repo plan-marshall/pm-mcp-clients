@@ -83,7 +83,7 @@ Every row of the overview, the plan view, the reports, the system view, the epic
 
 |facts
 |rest
-|`execute · 2 of 3 tasks · 25 min · #214`, dim except the number that matters
+|`execute · 2 of 3 tasks · 25 min · #214`, in the default foreground without faint text; the number that matters keeps bold
 |===
 
 * *Task rows* use the same state column as phase rows, so a phase's and its task's state start in
@@ -91,7 +91,7 @@ Every row of the overview, the plan view, the reports, the system view, the epic
 
 * *Longer state wording* (`waiting for you`, `pausing after the task`, `run 3`) moves to the facts:
   the state column holds only the short closed word. German words are chosen to fit the column
-  (for example `Fehler` in the state and `Landung` in the need).
+  (for example `Fehler` in the state and `Abschluss` in the need).
 
 * *System view*: the system view gets a label column (10, including its separator) and a sub-label
   column (12).

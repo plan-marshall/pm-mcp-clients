@@ -193,7 +193,7 @@ class AsciiOutputPromptsTest {
         var text = new String(bytes, StandardCharsets.UTF_8);
         assertAll(
                             () -> assertAllAscii(bytes, "StartPrompt.above"),
-                            () -> assertTrue(text.contains("> working +"), text));
+                            () -> assertTrue(text.contains("| working +"), text));
     }
 
     @Test
@@ -491,7 +491,7 @@ class AsciiOutputPromptsTest {
             assertAll(
                                 () -> assertAllAscii(bytes, "ChatStreamFollower"),
                                 () -> assertTrue(raw.contains("> "), raw),
-                                () -> assertTrue(raw.contains("b?ro > ok"), raw));
+                                () -> assertTrue(raw.contains("buero | ok"), raw));
         }
     }
 
@@ -528,7 +528,7 @@ class AsciiOutputPromptsTest {
             assertAllAscii(raw.getBytes(StandardCharsets.UTF_8), "FindCommand.readField echo");
             assertAll(
                                 () -> assertEquals("a\u00e4", entered),
-                                () -> assertTrue(raw.contains("Query  > a?"), raw));
+                                () -> assertTrue(raw.contains("Query  > aae"), raw));
         }
     }
 
@@ -571,7 +571,8 @@ class AsciiOutputPromptsTest {
             }
         });
         var rendered = new ByteArrayOutputStream();
-        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
+        try (var terminal = new DumbTerminal("xterm", "xterm-256color",
+                                 new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var context = langCContext("", rendered);
             var console = new PmConsole(context);
@@ -776,7 +777,7 @@ class AsciiOutputPromptsTest {
         var text = new String(bytes, StandardCharsets.UTF_8);
         assertAll(
                             () -> assertAllAscii(bytes, "WebCommand revoke help"),
-                            () -> assertTrue(text.contains("best?tigt"),
+                            () -> assertTrue(text.contains("bestaetigt"),
                                                 "the German revoke help reached the terminal, converted: " + text));
     }
 

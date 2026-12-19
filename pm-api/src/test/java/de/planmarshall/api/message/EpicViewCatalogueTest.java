@@ -261,7 +261,7 @@ class EpicViewCatalogueTest {
 
         assertEquals("1 landing", MessageCatalogue.format("en", "epic.views.landing_count", Map.of("count", 1)));
         assertEquals("2 landings", MessageCatalogue.format("en", "epic.views.landing_count", Map.of("count", 2)));
-        assertEquals("2 Landungen", MessageCatalogue.format("de", "epic.views.landing_count", Map.of("count", 2)));
+        assertEquals("2 Abschl\u00fcsse", MessageCatalogue.format("de", "epic.views.landing_count", Map.of("count", 2)));
         assertEquals("1 task not measured",
                 MessageCatalogue.format("en", "epic.views.not_measured", Map.of("count", 1)));
 

@@ -232,10 +232,16 @@ public final class TuiLayout {
 
     private AttributedString header(TuiScreen screen, int width) {
         var brand = text(MessageCatalogue.format(locale, "operator.overview.brand", Map.of())) + "  ";
-        var badgeText = text(screen.connected()
+        var badgeRole = screen.connected() ? Style.Role.RUNNING : null;
+        var badgeRaw = screen.connected()
                             ? CONNECTED + MessageCatalogue.format(locale, "operator.overview.connected", Map.of())
-                            : DISCONNECTED + MessageCatalogue.format(locale, "operator.console.badge.reconnecting",
-                            Map.of()));
+                            : DISCONNECTED + MessageCatalogue.format(locale,
+                            "operator.console.badge.reconnecting", Map.of());
+        var badgePiece = RowLayout.textPiece(badgeRaw, badgeRole);
+        if (ascii) {
+            badgePiece = RowLayout.asciiPiece(badgePiece);
+        }
+        var badgeText = badgePiece.text();
         var room = Math.max(0, width - displayWidth(badgeText) - 1);
         // A narrowed terminal keeps the place readable: the brand steps aside before it is cut
         // into the breadcrumb, the left side fits the room the badge leaves, and a badge wider than
@@ -245,17 +251,19 @@ public final class TuiLayout {
         var badge = displayWidth(badgeText) < width ? badgeText : "";
         int gap = Math.max(1, width - displayWidth(left) - displayWidth(badge));
         var builder = new AttributedStringBuilder();
-        builder.style(roleStyle(Style.Role.PLACE, false));
-        builder.append(left);
-        builder.style(roleStyle(null, false));
-        builder.append(" ".repeat(Math.max(0, gap)));
-        builder.style(roleStyle(screen.connected() ? Style.Role.RUNNING : null, false));
-        builder.append(badge);
+        appendStyled(builder, left, Style.Role.PLACE, false, 0);
+        appendStyled(builder, " ".repeat(Math.max(0, gap)), null, false, 0);
+        appendStyled(builder, badge, badgeRole, false, badge.isEmpty() ? 0 : badgePiece.glyphEnd());
         return builder.toAttributedString();
     }
 
     private AttributedString rule(int width) {
-        return new AttributedString(text(RULE.repeat(Math.max(0, width))));
+        var text = text(RULE.repeat(Math.max(0, width)));
+        if (!style.attributesEnabled()) {
+            return new AttributedString(text);
+        }
+        return new AttributedStringBuilder().style(AttributedStyle.DEFAULT.faint()).append(text)
+                            .toAttributedString();
     }
 
     private AttributedString footer(TuiScreen screen, int width) {
@@ -514,8 +522,9 @@ public final class TuiLayout {
             }
             var rendered = text(label);
             if (index == menu.selectedIndex()) {
-                lines.add(new BodyLine(new AttributedString(padLine(rendered, width), AttributedStyle.DEFAULT.inverse()),
-                                    rowIndex));
+                lines.add(new BodyLine(new AttributedString(padLine(rendered, width),
+                                    style.attributesEnabled() ? AttributedStyle.DEFAULT.inverse()
+                                                        : AttributedStyle.DEFAULT), rowIndex));
             } else {
                 lines.add(new BodyLine(new AttributedString(padLine(rendered, width)), rowIndex));
             }
@@ -527,12 +536,15 @@ public final class TuiLayout {
     }
 
     /**
-     * One run of a drawn line: its visible text and the role the style renders it with, or none.
+     * One run of a drawn line: its visible text, the role the style renders it with, and the
+     * character index after a leading colour glyph that the line keeps when the ASCII table has
+     * replaced it.
      *
-     * @param text the visible text, already sanitized and rendered through the ASCII table
-     * @param role the role, or {@code null}
+     * @param text     the visible text, already sanitized and rendered through the ASCII table
+     * @param role     the role, or {@code null}
+     * @param glyphEnd the character index after a leading colour glyph, or 0
      */
-    private record Run(String text, Style.@Nullable Role role) {
+    private record Run(String text, Style.@Nullable Role role, int glyphEnd) {
     }
 
     /**
@@ -549,14 +561,22 @@ public final class TuiLayout {
      * @return the drawn line
      */
     private AttributedString rowLine(boolean selected, TuiRow row, int width, int columns) {
-        var segments = row.layout() == null
-                            ? row.segments()
-                            : row.layout().compose(Math.max(0, width - displayWidth(CURSOR)),
-                            columns >= DETAIL_COLUMNS, ascii);
-        var runs = new ArrayList<Run>(segments.size() + 1);
-        runs.add(new Run(text(cursor(selected)), selected ? Style.Role.RUNNING : null));
-        for (var segment : segments) {
-            runs.add(new Run(text(segment.text()), segment.role()));
+        var runs = new ArrayList<Run>(row.segments().size() + 4);
+        runs.add(new Run(text(cursor(selected)), selected ? Style.Role.RUNNING : null, 0));
+        var layout = row.layout();
+        if (layout != null) {
+            for (var piece : layout.composePieces(Math.max(0, width - displayWidth(CURSOR)),
+                                columns >= DETAIL_COLUMNS, ascii)) {
+                runs.add(new Run(piece.text(), piece.role(), piece.glyphEnd()));
+            }
+        } else {
+            for (var segment : row.segments()) {
+                var piece = RowLayout.textPiece(segment.text(), segment.role());
+                if (ascii) {
+                    piece = RowLayout.asciiPiece(piece);
+                }
+                runs.add(new Run(piece.text(), piece.role(), piece.glyphEnd()));
+            }
         }
         return styledLine(runs, width, selected);
     }
@@ -568,7 +588,7 @@ public final class TuiLayout {
      * @return the text padded to the cell width and drawn in {@code role}
      */
     private AttributedString roleLine(String value, int width, Style.Role role) {
-        return styledLine(List.of(new Run(sanitizeCell(value), role)), width, false);
+        return styledLine(List.of(new Run(sanitizeCell(value), role, 0)), width, false);
     }
 
     /**
@@ -582,15 +602,64 @@ public final class TuiLayout {
         var builder = new AttributedStringBuilder();
         int used = 0;
         for (var run : fitted) {
-            builder.style(roleStyle(run.role(), selected));
-            builder.append(run.text());
+            appendStyled(builder, run.text(), run.role(), selected, run.glyphEnd());
             used += displayWidth(run.text());
         }
         if (used < width) {
-            builder.style(roleStyle(null, selected));
-            builder.append(" ".repeat(width - used));
+            appendStyled(builder, " ".repeat(width - used), null, selected, 0);
         }
         return builder.toAttributedString();
+    }
+
+    /**
+     * Appends one run in its role: a colour role paints the leading one- or two-cell glyph only and
+     * leaves the text in the default foreground; the muted role draws no faint text; a selection is
+     * plain reverse video and never takes a role colour. Off switches drop the attribute.
+     *
+     * @param builder  the line being built
+     * @param value    the visible text
+     * @param role     the role, or {@code null}
+     * @param selected whether the line is the selected row
+     * @param glyphEnd the character index after a leading colour glyph, or 0
+     */
+    private void appendStyled(AttributedStringBuilder builder, String value, Style.@Nullable Role role,
+                        boolean selected, int glyphEnd) {
+        if (value.isEmpty()) {
+            return;
+        }
+        if (role != null && role.coloured() && !selected && style.colourEnabled() && glyphEnd > 0) {
+            int end = Math.min(glyphEnd, value.length());
+            builder.style(AttributedStyle.DEFAULT.foreground(colourOf(role)));
+            builder.append(value.substring(0, end));
+            builder.style(attributeStyle(null, false));
+            builder.append(value.substring(end));
+            return;
+        }
+        builder.style(attributeStyle(role, selected));
+        builder.append(value);
+    }
+
+    /**
+     * @param role     the role, or {@code null} for the terminal's default
+     * @param selected whether the line is the selected row, which inverts it
+     * @return the terminal attributes the role and the switch-off rules leave (no colour and no
+     *         faint on text; the selection is reverse video only)
+     */
+    private AttributedStyle attributeStyle(Style.@Nullable Role role, boolean selected) {
+        if (!style.attributesEnabled()) {
+            return AttributedStyle.DEFAULT;
+        }
+        if (selected) {
+            return AttributedStyle.DEFAULT.inverse();
+        }
+        if (role == null) {
+            return AttributedStyle.DEFAULT;
+        }
+        return switch (role) {
+            case PLACE -> AttributedStyle.DEFAULT.bold();
+            case SELECTION -> AttributedStyle.DEFAULT.inverse();
+            default -> AttributedStyle.DEFAULT;
+        };
     }
 
     /**
@@ -610,7 +679,7 @@ public final class TuiLayout {
         int total = 0;
         for (var run : runs) {
             var value = sanitizeCell(run.text());
-            safe.add(new Run(value, run.role()));
+            safe.add(new Run(value, run.role(), carriedGlyphEnd(run, value)));
             total += displayWidth(value);
         }
         if (total <= width) {
@@ -619,7 +688,7 @@ public final class TuiLayout {
         var suffix = ascii ? "..." : Glyphs.ELLIPSIS;
         int budget = width - displayWidth(suffix);
         if (budget <= 0) {
-            return displayWidth(suffix) <= width ? List.of(new Run(suffix, null)) : List.of();
+            return displayWidth(suffix) <= width ? List.of(new Run(suffix, null, 0)) : List.of();
         }
         var fitted = new ArrayList<Run>(safe.size() + 1);
         int used = 0;
@@ -628,16 +697,25 @@ public final class TuiLayout {
             if (room < displayWidth(run.text())) {
                 var head = headToWidth(run.text(), room);
                 if (!head.isEmpty()) {
-                    fitted.add(new Run(head, run.role()));
+                    fitted.add(new Run(head, run.role(), carriedGlyphEnd(run, head)));
                 }
-                fitted.add(new Run(suffix, null));
+                fitted.add(new Run(suffix, null, 0));
                 return fitted;
             }
             fitted.add(run);
             used += displayWidth(run.text());
         }
-        fitted.add(new Run(suffix, null));
+        fitted.add(new Run(suffix, null, 0));
         return fitted;
+    }
+
+    private static int carriedGlyphEnd(Run original, String visible) {
+        if (original.glyphEnd() <= 0 || visible.length() < original.glyphEnd()
+                            || original.text().length() < original.glyphEnd()
+                            || !visible.startsWith(original.text().substring(0, original.glyphEnd()))) {
+            return 0;
+        }
+        return original.glyphEnd();
     }
 
     /**
@@ -660,30 +738,6 @@ public final class TuiLayout {
             end = index;
         }
         return text.substring(0, end);
-    }
-
-    /**
-     * @param role     the role, or {@code null} for the terminal's default
-     * @param selected whether the line is the selected row, which inverts it
-     * @return the terminal style the role and the switch-off rules leave
-     */
-    private AttributedStyle roleStyle(Style.@Nullable Role role, boolean selected) {
-        var base = selected ? AttributedStyle.DEFAULT.inverse() : AttributedStyle.DEFAULT;
-        if (role == null) {
-            return base;
-        }
-        if (role.coloured()) {
-            return style.colourEnabled() ? base.foreground(colourOf(role)) : base;
-        }
-        if (!style.attributesEnabled()) {
-            return base;
-        }
-        return switch (role) {
-            case MUTED -> base.faint();
-            case PLACE -> base.bold();
-            case SELECTION -> base.inverse();
-            default -> base;
-        };
     }
 
     /**

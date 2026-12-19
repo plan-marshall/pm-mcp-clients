@@ -353,6 +353,44 @@ class AnswerDirectFormTest {
         assertFalse(out.toString().contains("blockiert den Plan"), out.toString());
     }
 
+    @Test
+    @DisplayName("the German decision header names the scope with its catalogue word and its phase")
+    void germanHeaderUsesCatalogueWords() throws Exception {
+        serve("Q-31", """
+                            {"id": "Q-31", "title": "Strategy", "subject": "plan fix-relay", "scope": "plan",
+                             "asking_phase": "execute", "blocks": "plan", "reversibility": "reversible",
+                             "plan": "fix-relay",
+                             "parts": [{"part_id": "1", "question": "Which?",
+                               "options": [{"key": "1", "label": "Rebase"}, {"key": "2", "label": "Keep"}]}]}
+                            """);
+
+        var code = run("de", "1\n", "answer", "Q-31", "-i");
+
+        assertEquals(0, code, err.toString());
+        assertTrue(out.toString().contains(
+                                                "Frage Q-31 \u00b7 Plan fix-relay \u00b7 execute \u00b7 blockiert den Plan \u00b7 l\u00e4sst sich r\u00fcckg\u00e4ngig machen"),
+                            out.toString());
+    }
+
+    @Test
+    @DisplayName("an asking phase with no catalogue word reads as unknown, never as the wire token")
+    void unknownAskingPhaseIsNotPrintedAsWireToken() throws Exception {
+        serve("Q-31", """
+                            {"id": "Q-31", "title": "Strategy", "subject": "plan fix-relay", "scope": "plan",
+                             "asking_phase": "phase-9", "blocks": "plan", "reversibility": "reversible",
+                             "plan": "fix-relay",
+                             "parts": [{"part_id": "1", "question": "Which?",
+                               "options": [{"key": "1", "label": "Rebase"}, {"key": "2", "label": "Keep"}]}]}
+                            """);
+
+        var code = run("de", "1\n", "answer", "Q-31", "-i");
+
+        assertEquals(0, code, err.toString());
+        assertTrue(out.toString().contains("Frage Q-31 \u00b7 Plan fix-relay \u00b7 unbekannt"),
+                            out.toString());
+        assertFalse(out.toString().contains("phase-9"), out.toString());
+    }
+
     private void serve(String id, String envelope) throws IOException {
         fixture.start((request, response) -> {
             var target = request.target();
