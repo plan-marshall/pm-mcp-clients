@@ -470,9 +470,9 @@ class PlanViewLevelTest {
         var tree = TREE.replace("\"needs_operator\": false", "\"needs_operator\": true")
                             .replace("\"duration_seconds\": 7800,", "\"duration_seconds\": 0,")
                             .replace("\"pull_request_number\": 214,", "");
-        var line = summary(new PlanViewLevel(ProcessTree.fromJson(tree)));
+        var line = summary(new PlanViewLevel(ProcessTree.fromJson(tree), "decision Q-009", null));
 
-        assertTrue(line.endsWith("waits for you"), line);
+        assertTrue(line.endsWith("waits for decision Q-009"), line);
         assertFalse(line.contains("#214"), line);
         assertTrue(summary(view()).contains("#214"), summary(view()));
     }

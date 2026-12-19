@@ -874,7 +874,7 @@ public final class OverviewFullScreenApp {
                 return LoadRefusal.of(locale, response, PLAN_LEVEL);
             }
             var tree = ProcessTree.fromJson(response.bodyText());
-            var view = new PlanViewLevel(tree, ended, ascii);
+            var view = new PlanViewLevel(tree, ended, ascii, waitsForOf(planId), holdTextOf(planId, tree));
             currentPlanView.set(view);
             planViews.put(planId, view);
             var level = TuiLevel.of(TuiLevel.Kind.PLAN, planId,
@@ -885,6 +885,45 @@ public final class OverviewFullScreenApp {
             return LoadRefusal.unreachable(locale, PLAN_LEVEL);
         } catch (IllegalArgumentException failure) {
             return LoadRefusal.of(locale, failure.getMessage(), PLAN_LEVEL);
+        }
+    }
+
+    private @Nullable String waitsForOf(String planId) {
+        var page = cachedNeedsOperator.get();
+        if (page == null) {
+            return null;
+        }
+        for (var item : page.items()) {
+            if (item.plan() != null && planId.equals(item.plan().id())) {
+                var kind = OverviewFormatting.formatNeedsItemKind(item.kind(), locale);
+                var subject = OverviewFormatting.formatNeedsItemSubject(item, locale);
+                return subject.isBlank() ? kind : kind + de.planmarshall.operator.tui.Glyphs.SEP + subject;
+            }
+        }
+        return null;
+    }
+
+    private @Nullable String holdTextOf(String planId, ProcessTree tree) {
+        if (!"held".equalsIgnoreCase(tree.phaseState())) {
+            return null;
+        }
+        try {
+            var hold = actionsClient().hold(planId);
+            if (hold == null) {
+                return null;
+            }
+            var kindKey = "control.hold.kind." + hold.kind();
+            var kind = hold.kind() != null && MessageCatalogue.hasKey(locale, kindKey)
+                                ? MessageCatalogue.format(locale, kindKey, Map.of())
+                                : OverviewFormatting.clean(hold.kind());
+            var time = hold.lastTriedAt() != null
+                                ? de.planmarshall.api.display.Display.time(locale, hold.lastTriedAt(),
+                                                    de.planmarshall.api.display.Display.TimeStyle.SHORT, clock)
+                                : "";
+            return MessageCatalogue.format(locale, "operator.plan.header.holds",
+                                Map.of("kind", kind, "time", time));
+        } catch (IOException _) {
+            return null;
         }
     }
 

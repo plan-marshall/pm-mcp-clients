@@ -22,6 +22,7 @@ import de.planmarshall.api.process.ActivityEntryKind;
 import de.planmarshall.api.process.TaskActivity;
 import de.planmarshall.api.report.TokenFormat;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiRow;
 
 /**
@@ -39,6 +40,7 @@ public final class WorkerActivityLevel {
     private static final String ENTRY_PREFIX = "activity:entry:";
     private static final String INDENT = "  ";
     private static final String KEY_SEPARATOR = "  ";
+    private static final int KIND_COLUMN = 10;
 
     private TaskActivity activity;
     private final String planId;
@@ -175,12 +177,14 @@ public final class WorkerActivityLevel {
 
     private String head(String locale) {
         var duration = Display.duration(locale, Math.max(0L, activity.durationSeconds()));
-        var tokens = TokenFormat.formatTokens(activity.tokensSoFar(), false, locale) + " tokens";
+        var tokens = MessageCatalogue.format(locale, "plan.activity.tokens",
+                            Map.of("tokens", TokenFormat.formatTokens(activity.tokensSoFar(), false, locale)));
         return MessageCatalogue.format(locale, "operator.plan.activity.subheader", Map.of(
                             "role", PlanViewFormatting.clean(activity.role()),
                             "harness", PlanViewFormatting.clean(activity.harness()),
                             "model", PlanViewFormatting.clean(activity.model()),
                             "attempt", activity.attempt(),
+                            "state", MessageCatalogue.format(locale, "overview.state.running", Map.of()),
                             "duration", duration,
                             "tokens", tokens));
     }
@@ -188,21 +192,28 @@ public final class WorkerActivityLevel {
     private static String entryLine(String locale, ActivityEntry entry, java.util.Set<String> sharedTitles) {
         var timestamp = PlanViewFormatting.clean(entry.timestamp());
         var kind = ActivityEntryKind.fromValue(entry.kind());
+        var kindWord = switch (kind) {
+            case MODEL_TEXT -> MessageCatalogue.format(locale, "plan.activity.kind.text", Map.of());
+            case TOOL_CALL -> MessageCatalogue.format(locale, "plan.activity.kind.tool_call", Map.of());
+            case FILES_CHANGED -> MessageCatalogue.format(locale, "plan.activity.kind.file_changed", Map.of());
+            case QUESTIONS_ASKED -> MessageCatalogue.format(locale, "plan.activity.kind.question", Map.of());
+            case LINK -> MessageCatalogue.format(locale, "plan.activity.kind.link", Map.of());
+            case ANSWER_ACK -> MessageCatalogue.format(locale, "plan.activity.kind.answer_ack", Map.of());
+            case MODEL_DIFFERS -> MessageCatalogue.format(locale, "plan.activity.kind.model_differs", Map.of());
+        };
         var body = switch (kind) {
-            case MODEL_TEXT -> MessageCatalogue.format(locale, "plan.activity.kind.text", Map.of())
-                                + KEY_SEPARATOR + safe(entry.content());
+            case MODEL_TEXT -> safe(entry.content());
             case TOOL_CALL -> toolCall(locale, entry);
-            case FILES_CHANGED -> MessageCatalogue.format(locale, "plan.activity.kind.file_changed", Map.of())
-                                + KEY_SEPARATOR + String.join(", ", entry.files().stream()
+            case FILES_CHANGED -> String.join(", ", entry.files().stream()
                                 .map(PlanViewFormatting::clean).toList());
-            case QUESTIONS_ASKED -> asked(locale, entry);
+            case QUESTIONS_ASKED -> asked(entry);
             case LINK -> linkEvent(locale, entry, sharedTitles);
-            case ANSWER_ACK -> MessageCatalogue.format(locale, "plan.activity.kind.answer_ack", Map.of())
-                                + KEY_SEPARATOR + safe(entry.content());
+            case ANSWER_ACK -> safe(entry.content());
             case MODEL_DIFFERS -> MessageCatalogue.format(locale, "plan.activity.model_differs",
                                 Map.of("served", safe(entry.servedModel()), "launched", safe(entry.launchModel())));
         };
-        return INDENT + timestamp + KEY_SEPARATOR + body;
+        var padding = " ".repeat(Math.max(1, KIND_COLUMN - TuiLayout.displayWidth(kindWord)));
+        return INDENT + timestamp + KEY_SEPARATOR + PlanViewFormatting.clean(kindWord) + padding + body;
     }
 
     /**
@@ -242,8 +253,7 @@ public final class WorkerActivityLevel {
     private static String toolCall(String locale, ActivityEntry entry) {
         var name = safe(entry.toolName());
         var target = safe(entry.toolTarget());
-        var call = MessageCatalogue.format(locale, "plan.activity.kind.tool_call", Map.of())
-                            + KEY_SEPARATOR + (target.isEmpty() ? name : name + " " + target);
+        var call = target.isEmpty() ? name : name + " " + target;
         if (!entry.toolFailed()) {
             return call;
         }
@@ -252,12 +262,11 @@ public final class WorkerActivityLevel {
         return call + INDENT + failed;
     }
 
-    private static String asked(String locale, ActivityEntry entry) {
+    private static String asked(ActivityEntry entry) {
         var text = entry.content() != null && !entry.content().isBlank()
                             ? entry.content()
                             : String.join(Glyphs.SEP, entry.questions());
-        return MessageCatalogue.format(locale, "plan.activity.kind.question", Map.of())
-                            + KEY_SEPARATOR + safe(text);
+        return safe(text);
     }
 
     private static String safe(@Nullable String text) {

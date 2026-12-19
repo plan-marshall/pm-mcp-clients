@@ -99,6 +99,8 @@ public final class PlanViewLevel {
     private ProcessTree tree;
     private final @Nullable EndedInfo ended;
     private final boolean ascii;
+    private final @Nullable String waitsFor;
+    private final @Nullable String holdText;
     private final Set<String> expandedNodes = new HashSet<>();
     private final Map<String, ProcessNode> nodesById = new LinkedHashMap<>();
     private final Map<String, LeafTask> tasksById = new LinkedHashMap<>();
@@ -121,9 +123,32 @@ public final class PlanViewLevel {
      * @param ascii whether the locale is not UTF-8, so the state glyphs come from the ASCII table
      */
     public PlanViewLevel(ProcessTree tree, @Nullable EndedInfo ended, boolean ascii) {
+        this(tree, ended, ascii, null, null);
+    }
+
+    /**
+     * @param tree     the plan's process
+     * @param waitsFor what the plan waits for, or {@code null}
+     * @param holdText the rendered hold of a held plan, or {@code null}
+     */
+    public PlanViewLevel(ProcessTree tree, @Nullable String waitsFor, @Nullable String holdText) {
+        this(tree, null, false, waitsFor, holdText);
+    }
+
+    /**
+     * @param tree     the plan's process
+     * @param ended    the ended plan's facts, or {@code null} while the plan runs
+     * @param ascii    whether the locale is not UTF-8, so the state glyphs come from the ASCII table
+     * @param waitsFor what the plan waits for, or {@code null}
+     * @param holdText the rendered hold of a held plan, or {@code null}
+     */
+    public PlanViewLevel(ProcessTree tree, @Nullable EndedInfo ended, boolean ascii,
+                        @Nullable String waitsFor, @Nullable String holdText) {
         this.tree = Objects.requireNonNull(tree, "tree");
         this.ended = ended;
         this.ascii = ascii;
+        this.waitsFor = waitsFor;
+        this.holdText = holdText;
         indexTree();
         expandCurrentPath();
     }
@@ -449,6 +474,11 @@ public final class PlanViewLevel {
             return;
         }
         for (var node : tree.nodes()) {
+            if (NodeState.fromValue(node.state()) == NodeState.WAITING_FOR_OPERATOR) {
+                expandedNodes.add(node.nodeId());
+            }
+        }
+        for (var node : tree.nodes()) {
             if (NodeState.fromValue(node.state()) == NodeState.RUNNING) {
                 expandedNodes.add(node.nodeId());
             }
@@ -466,12 +496,41 @@ public final class PlanViewLevel {
                 return NODE_PREFIX + id;
             }
         }
-        for (var node : tree.nodes()) {
-            if (NodeState.fromValue(node.state()) == NodeState.RUNNING) {
-                return NODE_PREFIX + node.nodeId();
-            }
+        var waiting = firstNodeInState(NodeState.WAITING_FOR_OPERATOR);
+        if (waiting != null) {
+            return NODE_PREFIX + waiting.nodeId();
+        }
+        var running = firstNodeInState(NodeState.RUNNING);
+        if (running != null) {
+            return NODE_PREFIX + running.nodeId();
         }
         return tree.nodes().isEmpty() ? SUMMARY_ROW_ID : NODE_PREFIX + tree.nodes().getFirst().nodeId();
+    }
+
+    private @Nullable ProcessNode firstNodeInState(NodeState state) {
+        for (var node : tree.nodes()) {
+            if (NodeState.fromValue(node.state()) == state) {
+                return node;
+            }
+            var nested = firstNodeInState(node, state);
+            if (nested != null) {
+                return nested;
+            }
+        }
+        return null;
+    }
+
+    private static @Nullable ProcessNode firstNodeInState(ProcessNode node, NodeState state) {
+        if (NodeState.fromValue(node.state()) == state) {
+            return node;
+        }
+        for (var sub : node.subNodes()) {
+            var nested = firstNodeInState(sub, state);
+            if (nested != null) {
+                return nested;
+            }
+        }
+        return null;
     }
 
     private void expandRecursively(ProcessNode node) {
@@ -498,8 +557,12 @@ public final class PlanViewLevel {
             parts.add(MessageCatalogue.format(locale, "plan.view.pull_request",
                                 Map.of("number", tree.pullRequestNumber())));
         }
-        if (tree.needsOperator()) {
-            parts.add(MessageCatalogue.format(locale, "overview.needs.waits_for_you", Map.of()));
+        if (waitsFor != null && !waitsFor.isBlank()) {
+            parts.add(MessageCatalogue.format(locale, "plan.view.waits_for",
+                                Map.of("what", PlanViewFormatting.clean(waitsFor))));
+        }
+        if (holdText != null && !holdText.isBlank()) {
+            parts.add(PlanViewFormatting.clean(holdText));
         }
         if (ended != null) {
             var endedParts = new ArrayList<String>();
