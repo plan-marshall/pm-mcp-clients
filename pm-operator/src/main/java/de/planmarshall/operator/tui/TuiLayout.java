@@ -38,6 +38,9 @@ public final class TuiLayout {
     /** Below this width the view does not open; the caller prints the tree instead. */
     public static final int MIN_COLUMNS = 60;
 
+    /** Below this height the view does not open; the caller prints the tree instead. */
+    public static final int MIN_ROWS = 20;
+
     /** From this width the details line of a row is drawn below it. */
     public static final int DETAIL_COLUMNS = 100;
 

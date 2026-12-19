@@ -73,6 +73,7 @@ class OverviewReturnLevelsTest {
     private RuntimeFixture fixture;
     private OverviewFullScreenApp app;
     private TuiScreenDriver.KeyHandler keys;
+    private OperatorContext context;
 
     private String first;
     private String second;
@@ -109,7 +110,7 @@ class OverviewReturnLevelsTest {
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", "en_US.UTF-8");
         var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream());
-        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> terminal, null);
+        context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> terminal, null);
         app = new OverviewFullScreenApp(context, terminal, selection, clock,
                             new OverviewStateStore(context.stateDirectory()), new ConsoleNoticeBuffer());
         app.loadInitialData(context.runtime(false));
@@ -148,8 +149,7 @@ class OverviewReturnLevelsTest {
                             + "\"kind\":\"project.onboarded\",\"subject\":\"onboarded\",\"created_at\":\"2026-10-20T11:00:00Z\","
                             + "\"sent_at\":\"2026-10-20T11:00:00Z\"}],\"unread_count\":1,\"has_older\":false,\"older_count\":0}");
         open(OverviewFullScreenApp.InitialSelection.DEFAULT);
-        app.stack().select(first);
-        keys.handle(TuiKeyAction.OPEN);
+        assertTrue(app.openProject(context.runtime(false), first, false, null));
         keys.handle(TuiKeyAction.REPORTS);
         app.stack().select(ReportsLevel.REPORT_PREFIX + "rep-1");
         keys.handle(TuiKeyAction.PROJECT);
@@ -173,8 +173,7 @@ class OverviewReturnLevelsTest {
         bodyOf.put("/api/v1/projects", "{\"projects\":[" + summary(first) + "]}");
         bodyOf.put("/api/v1/projects/" + first, detail(first));
         open(OverviewFullScreenApp.InitialSelection.DEFAULT);
-        app.stack().select(first);
-        keys.handle(TuiKeyAction.OPEN);
+        assertTrue(app.openProject(context.runtime(false), first, false, null));
         keys.filter(first);
         app.stack().select(first + "-plan");
 
@@ -198,8 +197,7 @@ class OverviewReturnLevelsTest {
         bodyOf.put("/api/v1/projects", "{\"projects\":[" + summary(first) + "]}");
         bodyOf.put("/api/v1/projects/" + first, detail(first));
         open(OverviewFullScreenApp.InitialSelection.DEFAULT);
-        app.stack().select(first);
-        keys.handle(TuiKeyAction.OPEN);
+        assertTrue(app.openProject(context.runtime(false), first, false, null));
         app.stack().select(first + "-plan");
 
         assertTrue(keys.handle(TuiKeyAction.OPEN));
@@ -216,8 +214,7 @@ class OverviewReturnLevelsTest {
         bodyOf.put("/api/v1/projects", "{\"projects\":[" + summary(first) + "," + summary(second) + "]}");
         bodyOf.put("/api/v1/projects/" + first, detail(first));
         open(OverviewFullScreenApp.InitialSelection.DEFAULT);
-        app.stack().select(first);
-        keys.handle(TuiKeyAction.OPEN);
+        assertTrue(app.openProject(context.runtime(false), first, false, null));
         var before = rowIds();
         var other = ProjectDetailResponse.fromJson(detail(second));
 
@@ -243,8 +240,7 @@ class OverviewReturnLevelsTest {
         bodyOf.put("/api/v1/projects/" + first + "/ended?page=1", endedPage(first, 1, true, "newer-plan"));
         bodyOf.put("/api/v1/projects/" + first + "/ended?page=2", endedPage(first, 2, false, "older-plan"));
         open(OverviewFullScreenApp.InitialSelection.DEFAULT);
-        app.stack().select(first);
-        keys.handle(TuiKeyAction.ENDED);
+        app.openEnded(context.runtime(false), first);
         assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind());
         assertFalse(rowIds().contains("older-plan"), rowIds().toString());
 
@@ -260,8 +256,7 @@ class OverviewReturnLevelsTest {
         bodyOf.put("/api/v1/projects", "{\"projects\":[" + summary(first) + "]}");
         bodyOf.put("/api/v1/projects/" + first + "/ended?page=1", endedPage(first, 1, true, "newer-plan"));
         open(OverviewFullScreenApp.InitialSelection.DEFAULT);
-        app.stack().select(first);
-        keys.handle(TuiKeyAction.ENDED);
+        app.openEnded(context.runtime(false), first);
         var before = rowIds();
 
         keys.handle(TuiKeyAction.LAST);
@@ -275,8 +270,7 @@ class OverviewReturnLevelsTest {
         bodyOf.put("/api/v1/projects", "{\"projects\":[" + summary(first) + "]}");
         bodyOf.put("/api/v1/projects/" + first, detail(first).replace(",\"epic_id\":\"" + first + "-epic\"", ""));
         open(OverviewFullScreenApp.InitialSelection.DEFAULT);
-        app.stack().select(first);
-        keys.handle(TuiKeyAction.OPEN);
+        assertTrue(app.openProject(context.runtime(false), first, false, null));
         app.stack().select(first + "-plan");
 
         keys.handle(TuiKeyAction.EPIC);

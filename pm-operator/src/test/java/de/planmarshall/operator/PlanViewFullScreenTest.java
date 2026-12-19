@@ -492,19 +492,29 @@ class PlanViewFullScreenTest {
         try (var virtual = VirtualScreenTerminal.create(160, 40)) {
             var context = createContext(virtual);
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.DEFAULT), new StringWriter());
-            await(() -> virtual.alternateScreenActive() && shows(virtual, "pm-mcp-clients"));
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "What needs you"));
 
-            virtual.type("\r");
-            await(() -> shows(virtual, "by plan"));
+            for (int step = 0; step < 30; step++) {
+                var selected = virtual.screen().lines().stream()
+                                    .filter(line -> line.startsWith("\u25b6")).findFirst().orElse("");
+                if (selected.contains("Fix Relay Transport")) {
+                    break;
+                }
+                virtual.type("j");
+                delay(20L);
+            }
+            await(() -> virtual.screen().lines().stream()
+                                .anyMatch(line -> line.startsWith("\u25b6") && line.contains("Fix Relay Transport")));
             virtual.type("\r");
             await(() -> shows(virtual, "execute.envelope") && shows(virtual, "p project"));
-            // p from a plan opened in the project goes back to that project
+            // p from a plan opened in the overview opens its project
             virtual.type("p");
             await(() -> shows(virtual, "by plan"));
             delay(200L);
             virtual.type("\u001b");
-            await(() -> shows(virtual, "projects"));
-            delay(120L);
+            await(() -> shows(virtual, "p project"));
+            virtual.type("\u001b");
+            await(() -> shows(virtual, "What needs you"));
             delay(200L);
             virtual.type("q");
             join(thread);
@@ -539,7 +549,7 @@ class PlanViewFullScreenTest {
         try (var virtual = VirtualScreenTerminal.create(160, 40)) {
             var context = createContext(virtual);
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.DEFAULT), new StringWriter());
-            await(() -> virtual.alternateScreenActive() && shows(virtual, "pm-mcp-clients"));
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "What needs you"));
 
             virtual.type("E");
             await(() -> shows(virtual, "Fix Relay Transport") && shows(virtual, "merged"));

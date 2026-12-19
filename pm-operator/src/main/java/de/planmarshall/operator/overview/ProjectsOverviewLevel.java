@@ -10,108 +10,267 @@
 package de.planmarshall.operator.overview;
 
 import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.overview.ActivePlanSummary;
+import de.planmarshall.api.overview.EndedWorkItem;
+import de.planmarshall.api.overview.EndedWorkPage;
 import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
+import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.overview.ProjectSummary;
+import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.operator.LoadRefusal;
+import de.planmarshall.operator.planview.PlanViewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiSegment;
 
 /**
- * Level 1 of the full-screen overview: the projects list and needs-you group
+ * The overview root level: the four bands Needs you, Runs now, Waits and Ended today
  * ({@code doc/design/terminal-client/15-overview.adoc#full-screen-layout}).
  *
  * @param projects        the list of project summaries
  * @param needsOperator   the page of items needing operator attention, or {@code null}
  * @param projectsRefusal the refusal of the projects read, or {@code null} when it succeeded
  * @param needsRefusal    the refusal of the needs read, or {@code null} when it succeeded
+ * @param details         the project details the running and paused plans come from
+ * @param endedPages      the first ended-work pages the ended-today band comes from
  */
 public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable NeedsOperatorPage needsOperator,
-@Nullable LoadRefusal projectsRefusal, @Nullable LoadRefusal needsRefusal) {
+@Nullable LoadRefusal projectsRefusal, @Nullable LoadRefusal needsRefusal,
+List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
 
-    /** Group header row ID for the Needs You section. */
+    /** Legacy group header row ID kept for callers that name the needs band. */
     public static final String GROUP_NEEDS_YOU_ID = "__group_needs_you__";
 
-    /** Row ID prefix for items in the Needs You section. */
+    /** Row ID prefix for items in the Needs you band. */
     public static final String NEEDS_ITEM_PREFIX = "needs:";
+
+    /** Row ID prefix of a band heading. */
+    public static final String BAND_PREFIX = "__band:";
+
+    /** Row ID prefix of a band's {@code N more} row. */
+    public static final String MORE_PREFIX = "__more:";
+
+    /** Row ID prefix of a group's sub-heading from 120 columns. */
+    public static final String SUBHEAD_PREFIX = "__subhead:";
+
+    /** Row ID prefix of a folded group row below 120 columns. */
+    public static final String GROUP_PREFIX = "group:";
+
+    /** Row ID prefix of an ended-today row. */
+    public static final String ENDED_PREFIX = "ended:";
+
+    /** The identifier of the needs band. */
+    public static final String BAND_NEEDS = "needs";
+    /** The identifier of the runs-now band. */
+    public static final String BAND_RUNS = "runs";
+    /** The identifier of the waits band. */
+    public static final String BAND_WAITS = "waits";
+    /** The identifier of the ended-today band. */
+    public static final String BAND_ENDED = "ended";
 
     /** Empty project list row ID. */
     public static final String EMPTY_ROW_ID = "__empty__";
 
+    private static final String RUNNING = "running";
+    private static final String PAUSING = "pausing";
+    private static final String PAUSED = "paused";
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT);
+
     /**
-     * Compact constructor guaranteeing immutable non-null list.
+     * Compact constructor guaranteeing immutable non-null lists.
      */
     public ProjectsOverviewLevel {
         projects = List.copyOf(Objects.requireNonNull(projects, "projects"));
+        details = details == null ? List.of() : List.copyOf(details);
+        endedPages = endedPages == null ? List.of() : List.copyOf(endedPages);
     }
 
     /**
-     * Convenience constructor without needs-operator page and without a refusal.
+     * Convenience constructor without needs-operator page, details and refusals.
      *
      * @param projects the list of project summaries
      */
     public ProjectsOverviewLevel(List<ProjectSummary> projects) {
-        this(projects, null, null, null);
+        this(projects, null, null, null, List.of(), List.of());
     }
 
     /**
-     * Convenience constructor without a refusal.
+     * Convenience constructor without refusals, details or ended pages.
      *
      * @param projects      the list of project summaries
      * @param needsOperator the page of items needing operator attention, or {@code null}
      */
     public ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable NeedsOperatorPage needsOperator) {
-        this(projects, needsOperator, null, null);
+        this(projects, needsOperator, null, null, List.of(), List.of());
     }
 
     /**
-     * Creates the {@link TuiLevel} representation for Level 1.
+     * Convenience constructor without refusals.
+     *
+     * @param projects      the list of project summaries
+     * @param needsOperator the page of items needing operator attention, or {@code null}
+     * @param details       the project details
+     * @param endedPages    the ended-work pages
+     */
+    public ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable NeedsOperatorPage needsOperator,
+                        List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
+        this(projects, needsOperator, null, null, details, endedPages);
+    }
+
+    /**
+     * Creates the {@link TuiLevel} representation for the overview root.
      *
      * @param locale the target locale
      * @return the root overview level
      */
     public static TuiLevel level(String locale) {
-        var projectsLabel = MessageCatalogue.format(locale, "system.work.field.projects", Map.of());
-        if (!locale.toLowerCase(Locale.ROOT).startsWith("de")) {
-            projectsLabel = projectsLabel.toLowerCase(Locale.ROOT);
-        }
-        var title = MessageCatalogue.format(locale, "overview.running.title", Map.of())
-                            + Glyphs.SEP
-                            + projectsLabel;
+        var title = MessageCatalogue.format(locale, "operator.overview.title", Map.of());
         return TuiLevel.root(TuiLevel.Kind.OVERVIEW, title);
     }
 
     /**
-     * Builds the visible {@link TuiRow} items for this level.
+     * @param kind a needs-operator kind
+     * @return the group that holds the kind
+     */
+    public static OverviewGroup groupOf(NeedsOperatorKind kind) {
+        return OverviewGroup.of(kind);
+    }
+
+    /**
+     * @param band one of {@link #BAND_NEEDS}, {@link #BAND_RUNS}, {@link #BAND_WAITS} or
+     *             {@link #BAND_ENDED}
+     * @return the heading row's id
+     */
+    public static String bandRowId(String band) {
+        return BAND_PREFIX + band + "__";
+    }
+
+    /**
+     * @param band a band identifier
+     * @return the id of the band's {@code N more} row
+     */
+    public static String moreRowId(String band) {
+        return MORE_PREFIX + band + "__";
+    }
+
+    /**
+     * @param id a row id that may be a {@code N more} row
+     * @return the band identifier, or {@code null} when the row is no {@code N more} row
+     */
+    public static @Nullable String bandOfMoreRow(@Nullable String id) {
+        if (id == null || !id.startsWith(MORE_PREFIX)) {
+            return null;
+        }
+        var band = id.substring(MORE_PREFIX.length());
+        return band.endsWith("__") ? band.substring(0, band.length() - 2) : band;
+    }
+
+    /**
+     * @param group a group
+     * @return the folded group row's id
+     */
+    public static String groupRowId(OverviewGroup group) {
+        return GROUP_PREFIX + group.id();
+    }
+
+    /**
+     * @param rowId a row id
+     * @return the group of a folded group row, or {@code null} when the row is none
+     */
+    public static @Nullable OverviewGroup groupOfRowId(@Nullable String rowId) {
+        if (rowId == null || !rowId.startsWith(GROUP_PREFIX)) {
+            return null;
+        }
+        var id = rowId.substring(GROUP_PREFIX.length());
+        for (var group : OverviewGroup.values()) {
+            if (group.id().equals(id)) {
+                return group;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param rowId a row id
+     * @return {@code true} when the row is a band heading or a group sub-heading
+     */
+    public static boolean isHeading(@Nullable String rowId) {
+        return rowId != null && (rowId.startsWith(BAND_PREFIX) || rowId.startsWith(SUBHEAD_PREFIX));
+    }
+
+    /**
+     * Builds the visible rows for the default wide terminal.
      *
      * @param locale the target locale
-     * @param clock  the reference clock for relative activity timestamps
-     * @return list of TUI rows
+     * @param clock  the reference clock
+     * @return the rows
      */
     public List<TuiRow> rows(String locale, Clock clock) {
-        var rows = new ArrayList<TuiRow>();
-        if (needsRefusal != null) {
-            rows.addAll(needsRefusal.rows());
-        } else {
-            addNeedsYouRows(rows, locale, clock);
-        }
+        return rows(locale, clock, 120, 40, Set.of());
+    }
 
+    /**
+     * Builds the visible rows for a terminal of the given size and the unfolded groups.
+     *
+     * @param locale   the target locale
+     * @param clock    the reference clock
+     * @param columns  the terminal width
+     * @param height   the terminal height
+     * @param unfolded the groups unfolded below 120 columns
+     * @return the rows
+     */
+    public List<TuiRow> rows(String locale, Clock clock, int columns, int height,
+                        Set<OverviewGroup> unfolded) {
+        var rows = new ArrayList<TuiRow>();
         if (projectsRefusal != null) {
             rows.addAll(projectsRefusal.rows());
         }
-        if (projects.isEmpty()) {
+        if (needsRefusal != null) {
+            rows.addAll(needsRefusal.rows());
+        }
+        var bands = new ArrayList<Band>();
+        if (needsRefusal == null && needsOperator != null && !needsOperator.items().isEmpty()) {
+            var needs = NeedsBand.build(this, locale, clock, columns, unfolded);
+            bands.add(new Band(BAND_NEEDS, Glyphs.NEEDS, Style.Role.ATTENTION, "operator.overview.band.needs",
+                                needsOperator.total(), needs));
+        }
+        var running = runningPlans(locale, clock, columns);
+        if (!running.isEmpty()) {
+            bands.add(new Band(BAND_RUNS, Glyphs.RUNNING, Style.Role.RUNNING, "operator.overview.band.runs",
+                                running.size(), running));
+        }
+        var paused = pausedPlans(locale, clock);
+        if (!paused.isEmpty()) {
+            bands.add(new Band(BAND_WAITS, Glyphs.PAUSED, Style.Role.ATTENTION,
+                                "operator.overview.band.waits", paused.size(), paused));
+        }
+        var ended = endedToday(locale, clock);
+        if (!ended.isEmpty()) {
+            bands.add(new Band(BAND_ENDED, Glyphs.CHECK, Style.Role.DONE, "operator.overview.band.ended",
+                                ended.size(), ended));
+        }
+        if (bands.isEmpty()) {
             if (!rows.isEmpty()) {
                 return rows;
             }
@@ -125,43 +284,248 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
             }
             return rows;
         }
-
-        var sorted = OverviewFormatting.sortProjects(projects);
-
-        for (var project : sorted) {
-            rows.add(projectRow(project, locale, clock));
-        }
-
+        rows.addAll(layoutBands(bands, locale, columns, height));
         return rows;
     }
 
     /**
-     * @param project the project
+     * Builds every row of one band for its full-screen list level.
+     *
+     * @param band    the band identifier
      * @param locale  the target locale
      * @param clock   the reference clock
-     * @return the row of one project
+     * @param columns the terminal width
+     * @return the band's rows, without a heading or overflow row
      */
-    private static TuiRow projectRow(ProjectSummary project, String locale, Clock clock) {
-        boolean needs = OverviewFormatting.needsOperator(project);
-        int attentionCount = OverviewFormatting.projectAttentionCount(project);
+    public List<TuiRow> bandRows(String band, String locale, Clock clock, int columns) {
+        return switch (band) {
+            case BAND_NEEDS -> needsOperator == null ? List.of()
+                                : NeedsBand.buildAll(this, locale, clock);
+            case BAND_RUNS -> runningPlans(locale, clock, columns);
+            case BAND_WAITS -> pausedPlans(locale, clock);
+            case BAND_ENDED -> endedToday(locale, clock);
+            default -> List.of();
+        };
+    }
 
-        String markerText = attentionCount > 0
-                            ? MessageCatalogue.format(locale, "overview.needs.count", Map.of("count", attentionCount))
-                            : "";
+    /**
+     * @param band   a band identifier
+     * @param locale the target locale
+     * @return the localized name of the band
+     */
+    public static String bandName(String band, String locale) {
+        return MessageCatalogue.format(locale, "operator.overview.band." + band, Map.of());
+    }
 
-        var name = project.displayName();
-        var cleanName = OverviewFormatting.clean(name);
-        var summary = formatSummary(locale, project);
-        var relativeTime = OverviewFormatting.formatRelativeActivity(locale, project.lastActivityAt(), clock);
-        var facts = relativeTime.isEmpty() ? summary : summary + Glyphs.SEP + relativeTime;
+    private record Band(String id, String glyph, Style.Role glyphRole, String nameKey, int count,
+    List<TuiRow> rows) {
+    }
 
-        return TuiRow.laidOut(project.projectId(),
-                            RowLayout.builder()
-                                                .need(markerText, markerText.isEmpty() ? null : Style.Role.ATTENTION)
-                                                .title(cleanName)
-                                                .facts(facts)
-                                                .build(),
-                            null, needs, true);
+    private List<TuiRow> layoutBands(List<Band> bands, String locale, int columns, int height) {
+        int bodyHeight = Math.max(4, height - 4);
+        int available = Math.max(0, bodyHeight - bands.size());
+        int maxItems = Math.max(3, available / bands.size());
+        if (columns < 120) {
+            compactUntilFits(bands, bodyHeight, maxItems);
+        }
+        // Recompute the budget after a possible needs compaction.
+        var result = new ArrayList<TuiRow>();
+        int remainingHeight = bodyHeight;
+        int totalHeadings = bands.size();
+        int contentRoom = Math.max(0, remainingHeight - totalHeadings);
+        int budget = Math.max(1, contentRoom / bands.size());
+        if (budget < 3) {
+            budget = Math.max(1, budget);
+        } else {
+            budget = maxItems;
+        }
+        // Reserve one line per overflowing band before splitting the budget.
+        while (budget > 1 && totalLines(bands, budget) > bodyHeight) {
+            budget--;
+        }
+        if (totalLines(bands, budget) > bodyHeight) {
+            // Extreme narrow body: keep headings and the first row of each band.
+            budget = 1;
+        }
+        for (var band : bands) {
+            result.add(bandHeading(band, locale));
+            int total = band.rows.size();
+            int shown = Math.min(total, budget);
+            for (int index = 0; index < shown; index++) {
+                result.add(band.rows.get(index));
+            }
+            if (total > shown) {
+                result.add(moreRow(band, locale, total - shown));
+            }
+        }
+        return result;
+    }
+
+    private void compactUntilFits(List<Band> bands, int bodyHeight, int maxItems) {
+        while (totalLines(bands, maxItems) > bodyHeight) {
+            var needs = bands.stream().filter(band -> BAND_NEEDS.equals(band.id())).findFirst().orElse(null);
+            if (needs != null && needs.rows().size() > 1) {
+                var compact = new ArrayList<>(needs.rows());
+                var first = compact.getFirst();
+                compact.clear();
+                compact.add(first);
+                bands.set(bands.indexOf(needs), new Band(needs.id(), needs.glyph(), needs.glyphRole(),
+                                    needs.nameKey(), needs.count(), compact));
+                continue;
+            }
+            if (maxItems > 1) {
+                maxItems--;
+                continue;
+            }
+            // Last resort: keep the heading of the last band and trim one row from the biggest.
+            var biggest = bands.stream().filter(band -> !band.rows().isEmpty())
+                                .max((left, right) -> Integer.compare(left.rows().size(), right.rows().size()))
+                                .orElse(null);
+            if (biggest == null) {
+                return;
+            }
+            var trimmed = new ArrayList<>(biggest.rows());
+            trimmed.removeLast();
+            bands.set(bands.indexOf(biggest), new Band(biggest.id(), biggest.glyph(), biggest.glyphRole(),
+                                biggest.nameKey(), biggest.count(), trimmed));
+        }
+    }
+
+    private static int totalLines(List<Band> bands, int budget) {
+        int total = 0;
+        for (var band : bands) {
+            total++;
+            int shown = Math.min(band.rows().size(), budget);
+            total += shown;
+            if (band.rows().size() > shown) {
+                total++;
+            }
+        }
+        return total;
+    }
+
+    private TuiRow bandHeading(Band band, String locale) {
+        var name = MessageCatalogue.format(locale, band.nameKey(), Map.of());
+        return new TuiRow(bandRowId(band.id()),
+                            List.of(TuiSegment.styled(band.glyph() + " ", band.glyphRole()),
+                                TuiSegment.styled(name, Style.Role.PLACE),
+                                TuiSegment.plain(" " + band.count())),
+                            null, false, false);
+    }
+
+    private TuiRow moreRow(Band band, String locale, int count) {
+        var line = MessageCatalogue.format(locale, "operator.overview.more_above", Map.of("count", count));
+        return new TuiRow(moreRowId(band.id()), List.of(TuiSegment.plain(line)), null, false, true);
+    }
+
+    private List<TuiRow> runningPlans(String locale, Clock clock, int columns) {
+        var rows = new ArrayList<TuiRow>();
+        for (var detail : details) {
+            for (var plan : detail.plans()) {
+                var state = plan.phaseState();
+                if (!RUNNING.equalsIgnoreCase(state) && !PAUSING.equalsIgnoreCase(state)) {
+                    continue;
+                }
+                var facts = new ArrayList<String>();
+                var progress = OverviewFormatting.clean(plan.currentPhase());
+                if (plan.tasksTotal() > 0) {
+                    progress += " " + plan.tasksDone() + "/" + plan.tasksTotal();
+                }
+                if (!progress.isBlank()) {
+                    facts.add(progress);
+                }
+                var duration = Display.duration(locale, plan.runningSince(), clock);
+                if (!duration.isBlank()) {
+                    facts.add(duration);
+                }
+                if (columns >= 120 && plan.offTrackSignal() != null && !plan.offTrackSignal().isBlank()) {
+                    facts.add(MessageCatalogue.format(locale, "overview.plan.off_track",
+                                        Map.of("signal", PlanViewFormatting.signal(locale, plan.offTrackSignal()))));
+                }
+                rows.add(TuiRow.laidOut(plan.planId(),
+                                    RowLayout.builder()
+                                                        .title(OverviewFormatting.clean(plan.title()))
+                                                        .facts(String.join(Glyphs.SEP, facts))
+                                                        .build(),
+                                    null, false, true));
+            }
+        }
+        return rows;
+    }
+
+    private List<TuiRow> pausedPlans(String locale, Clock clock) {
+        var rows = new ArrayList<TuiRow>();
+        for (var detail : details) {
+            for (var plan : detail.plans()) {
+                if (!PAUSED.equalsIgnoreCase(plan.phaseState())) {
+                    continue;
+                }
+                var reason = pausedReason(plan, locale);
+                var text = MessageCatalogue.format(locale, "operator.overview.paused_at",
+                                    Map.of("phase", OverviewFormatting.clean(plan.currentPhase()),
+                                                        "reason", reason));
+                rows.add(TuiRow.laidOut(plan.planId(),
+                                    RowLayout.builder()
+                                                        .title(OverviewFormatting.clean(plan.title()))
+                                                        .facts(text)
+                                                        .build(),
+                                    null, false, true));
+            }
+        }
+        return rows;
+    }
+
+    private static String pausedReason(ActivePlanSummary plan, String locale) {
+        var kind = plan.needsOperatorKind();
+        if (kind != null && !kind.isBlank() && !PAUSED.equalsIgnoreCase(kind)) {
+            var parsed = NeedsOperatorKind.fromValue(kind);
+            if (parsed != null) {
+                return OverviewFormatting.formatNeedsItemKind(parsed, locale);
+            }
+            return OverviewFormatting.clean(kind);
+        }
+        return MessageCatalogue.format(locale, "overview.state.paused", Map.of());
+    }
+
+    private List<TuiRow> endedToday(String locale, Clock clock) {
+        var rows = new ArrayList<TuiRow>();
+        var today = LocalDate.ofInstant(clock.instant(), clock.getZone());
+        for (var page : endedPages) {
+            for (var item : page.items()) {
+                if (!"plan".equalsIgnoreCase(item.kind())) {
+                    continue;
+                }
+                if (!today.equals(LocalDate.ofInstant(item.endedAt(), clock.getZone()))) {
+                    continue;
+                }
+                var time = TIME.format(item.endedAt().atZone(clock.getZone()));
+                var status = isShipped(item.outcome())
+                                    ? MessageCatalogue.format(locale, "operator.overview.ended.shipped",
+                                                        Map.of("time", time))
+                                    : MessageCatalogue.format(locale, "operator.overview.ended.failed",
+                                                        Map.of("time", time));
+                if (isShipped(item.outcome()) && item.pullRequestNumber() != null) {
+                    status += " #" + item.pullRequestNumber();
+                }
+                rows.add(TuiRow.laidOut(ENDED_PREFIX + item.id(),
+                                    RowLayout.builder()
+                                                        .title(OverviewFormatting.clean(item.title()))
+                                                        .facts(status)
+                                                        .build(),
+                                    null, false, true));
+            }
+        }
+        return rows;
+    }
+
+    private static boolean isShipped(@Nullable String outcome) {
+        if (outcome == null) {
+            return false;
+        }
+        return switch (outcome.toLowerCase(Locale.ROOT)) {
+            case "merged", "completed", "shipped" -> true;
+            default -> false;
+        };
     }
 
     /**
@@ -183,11 +547,7 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
     }
 
     /**
-     * The row ID of one item: its own identity, never its position, so an item that arrives above a
-     * row never moves the selection or what {@code !} opens
-     * ({@code doc/design/shared/needs-and-find.adoc#waits}). Every part of the item's place belongs
-     * to the identity: a decision and a failed landing can name the same plan, and two items of one
-     * kind can share a link while they belong to different work, yet two rows must never share an id.
+     * The row ID of one item: its own identity, never its position.
      *
      * @param item the item
      * @return the row ID
@@ -227,58 +587,181 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
         return rows.isEmpty() ? null : rows.getFirst().id();
     }
 
-    private void addNeedsYouRows(List<TuiRow> rows, String locale, Clock clock) {
-        if (needsOperator == null || needsOperator.items().isEmpty()) {
-            return;
-        }
-        var header = MessageCatalogue.format(locale, "operator.needs.title", Map.of("total", needsOperator.total()));
-        rows.add(new TuiRow(GROUP_NEEDS_YOU_ID, List.of(TuiSegment.styled(header, Style.Role.PLACE)), null,
-                            false, false));
+    private static final class NeedsBand {
 
-        for (var item : needsOperator.items()) {
-            var kindLabel = OverviewFormatting.shortNeedsItemKind(item.kind(), locale);
+        private NeedsBand() {
+        }
+
+        static List<TuiRow> build(ProjectsOverviewLevel level, String locale, Clock clock, int columns,
+                            Set<OverviewGroup> unfolded) {
+            var page = Objects.requireNonNull(level.needsOperator(), "needsOperator");
+            var grouped = groupItems(page.items());
+            var numbers = numbers(grouped);
+            var rows = new ArrayList<TuiRow>();
+            if (columns >= 120) {
+                addAllRows(level, grouped, numbers, rows, locale, clock);
+                return rows;
+            }
+            int groupNumber = 0;
+            for (var group : OverviewGroup.ordered()) {
+                var items = grouped.get(group);
+                if (items.isEmpty()) {
+                    continue;
+                }
+                groupNumber++;
+                var label = MessageCatalogue.format(locale, group.labelKey(), Map.of());
+                var oldest = oldest(items);
+                rows.add(groupRow(groupNumber, group, label, items.size(), oldest, locale, clock, columns));
+                if (unfolded.contains(group)) {
+                    for (var item : items) {
+                        rows.add(needRow(item, numbers.get(rowIdOf(item)), locale, clock));
+                    }
+                }
+            }
+            return rows;
+        }
+
+        static List<TuiRow> buildAll(ProjectsOverviewLevel level, String locale, Clock clock) {
+            var page = Objects.requireNonNull(level.needsOperator(), "needsOperator");
+            var grouped = groupItems(page.items());
+            var numbers = numbers(grouped);
+            var rows = new ArrayList<TuiRow>();
+            addAllRows(level, grouped, numbers, rows, locale, clock);
+            return rows;
+        }
+
+        private static void addAllRows(ProjectsOverviewLevel level, Map<OverviewGroup, List<NeedsOperatorItem>> grouped,
+                            Map<String, Integer> numbers, List<TuiRow> rows, String locale, Clock clock) {
+            for (var group : OverviewGroup.ordered()) {
+                var items = grouped.get(group);
+                if (items.isEmpty()) {
+                    continue;
+                }
+                var label = MessageCatalogue.format(locale, group.labelKey(), Map.of());
+                rows.add(new TuiRow(SUBHEAD_PREFIX + group.id() + "__",
+                                    List.of(TuiSegment.styled(label + Glyphs.SEP + items.size(),
+                                                        Style.Role.PLACE)),
+                                    null, false, false));
+                for (var item : items) {
+                    rows.add(needRow(item, numbers.get(rowIdOf(item)), locale, clock));
+                }
+            }
+        }
+
+        private static Map<OverviewGroup, List<NeedsOperatorItem>> groupItems(List<NeedsOperatorItem> items) {
+            var grouped = new EnumMap<OverviewGroup, List<NeedsOperatorItem>>(OverviewGroup.class);
+            for (var group : OverviewGroup.ordered()) {
+                grouped.put(group, new ArrayList<>());
+            }
+            for (var item : items) {
+                grouped.get(groupOf(item.kind())).add(item);
+            }
+            return grouped;
+        }
+
+        private static Map<String, Integer> numbers(Map<OverviewGroup, List<NeedsOperatorItem>> grouped) {
+            var numbers = new LinkedHashMap<String, Integer>();
+            int number = 1;
+            for (var group : OverviewGroup.ordered()) {
+                for (var item : grouped.get(group)) {
+                    numbers.put(rowIdOf(item), number++);
+                }
+            }
+            return numbers;
+        }
+
+        private static NeedsOperatorItem oldest(List<NeedsOperatorItem> items) {
+            var oldest = items.getFirst();
+            for (var item : items) {
+                var current = item.since();
+                var best = oldest.since();
+                if (current != null && (best == null || current.isBefore(best))) {
+                    oldest = item;
+                }
+            }
+            return oldest;
+        }
+
+        private static TuiRow needRow(NeedsOperatorItem item, @Nullable Integer number, String locale, Clock clock) {
+            var act = MessageCatalogue.format(locale, "operator.overview.act." + item.kind().value(), Map.of());
+            var id = idOf(item);
             var subject = OverviewFormatting.formatNeedsItemSubject(item, locale);
-            var blocks = OverviewFormatting.formatNeedsItemBlocks(item.blocks(), locale);
-            var since = OverviewFormatting.formatNeedsItemSince(item.since(), locale, clock);
-            var cmd = OverviewFormatting.formatNeedsItemCommand(item);
+            var scope = scopeOf(item, locale);
+            var age = item.since() == null ? "" : Display.duration(locale, item.since(), clock);
+            var command = OverviewFormatting.formatNeedsItemCommand(item);
+            var layout = RowLayout.builder()
+                                .order(RowLayout.Kind.NUMBER, RowLayout.Kind.NEED, RowLayout.Kind.ID_FIELD,
+                                                    RowLayout.Kind.TITLE, RowLayout.Kind.SCOPE, RowLayout.Kind.AGE,
+                                                    RowLayout.Kind.COMMAND)
+                                .number(number != null && number <= 9 ? String.valueOf(number) : "")
+                                .need(act, Style.Role.PLACE)
+                                .idField(id)
+                                .title(subject)
+                                .scope(scope)
+                                .age(age)
+                                .command(command)
+                                .build();
+            return TuiRow.laidOut(rowIdOf(item), layout, null, true, true);
+        }
 
-            var facts = new ArrayList<String>(3);
-            if (!blocks.isEmpty()) {
-                facts.add(blocks);
+        private static String idOf(NeedsOperatorItem item) {
+            if (item.kind() != NeedsOperatorKind.DECISION && item.kind() != NeedsOperatorKind.WAIVER) {
+                return "";
             }
-            if (!since.isEmpty()) {
-                facts.add(since);
+            var link = item.link();
+            if (link == null || link.isBlank()) {
+                return "";
             }
-            if (!cmd.isEmpty()) {
-                facts.add(cmd);
+            var slash = link.lastIndexOf('/');
+            return slash >= 0 && slash + 1 < link.length() ? link.substring(slash + 1) : link;
+        }
+
+        private static String scopeOf(NeedsOperatorItem item, String locale) {
+            if (nonBlank(item.plan())) {
+                return MessageCatalogue.format(locale, "common.kind.plan", Map.of());
             }
+            if (nonBlank(item.epic())) {
+                return MessageCatalogue.format(locale, "common.kind.epic", Map.of());
+            }
+            if (nonBlank(item.project())) {
+                return MessageCatalogue.format(locale, "common.kind.project", Map.of());
+            }
+            return MessageCatalogue.format(locale, "common.kind.machine", Map.of());
+        }
 
-            rows.add(TuiRow.laidOut(rowIdOf(item),
-                                RowLayout.builder()
-                                                    .need("! " + kindLabel, Style.Role.ATTENTION)
-                                                    .title(subject)
-                                                    .facts(String.join(Glyphs.SEP, facts))
-                                                    .build(),
-                                null, true, true));
+        private static boolean nonBlank(@Nullable WorkLocation location) {
+            return location != null && !location.id().isBlank();
         }
-    }
 
-    private static String formatSummary(String locale, ProjectSummary project) {
-        if (project.setupNeedsOperator()) {
-            return MessageCatalogue.format(locale, "overview.project.setup", Map.of());
+        private static TuiRow groupRow(int number, OverviewGroup group, String label, int count,
+                            NeedsOperatorItem oldest, String locale, Clock clock, int columns) {
+            var target = Math.max(20, columns - 3);
+            var labelWidth = "de".equalsIgnoreCase(locale.substring(0, Math.min(2, locale.length()))) ? 14 : 12;
+            var numberPart = String.format("%3d ", number);
+            var labelPart = TuiLayout.pad(label, labelWidth) + " ";
+            var countPart = String.format("%2d ", count);
+            var age = oldest.since() == null ? "" : Display.duration(locale, oldest.since(), clock);
+            var agePart = age.isBlank() ? "" : " " + String.format("%6s", TuiLayout.truncate(age, 6));
+            var fixed = TuiLayout.displayWidth(numberPart + labelPart + countPart + agePart);
+            var textWidth = Math.max(0, target - fixed);
+            var act = MessageCatalogue.format(locale, "operator.overview.act." + oldest.kind().value(), Map.of());
+            var parts = new ArrayList<String>();
+            if (!act.equalsIgnoreCase(label)) {
+                parts.add(act);
+            }
+            var id = idOf(oldest);
+            if (!id.isBlank()) {
+                parts.add(id);
+            }
+            var subject = OverviewFormatting.formatNeedsItemSubject(oldest, locale);
+            if (!subject.isBlank()) {
+                parts.add(subject);
+            }
+            var text = TuiLayout.truncate(String.join(" ", parts), textWidth);
+            var line = numberPart + labelPart + countPart + text
+                                + " ".repeat(Math.max(0, textWidth - TuiLayout.displayWidth(text))) + agePart;
+            return new TuiRow(groupRowId(group),
+                                List.of(TuiSegment.plain(line)), null, true, true);
         }
-        int plans = project.activePlansCount();
-        int epics = project.activeEpicsCount();
-
-        if (plans > 0 && epics > 0) {
-            return MessageCatalogue.format(locale, "overview.project.counts", Map.of("plans", plans, "epics", epics));
-        }
-        if (plans > 0) {
-            return MessageCatalogue.format(locale, "overview.project.plans_only", Map.of("plans", plans));
-        }
-        if (epics > 0) {
-            return MessageCatalogue.format(locale, "overview.project.epics_only", Map.of("epics", epics));
-        }
-        return MessageCatalogue.format(locale, "overview.projects.none_active", Map.of());
     }
 }

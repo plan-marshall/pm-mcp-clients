@@ -107,14 +107,15 @@ class NeedColumnsTest {
             var layout = Objects.requireNonNull(row.layout(), "a laid-out row: " + row.id());
             var kindCell = cellText(layout, RowLayout.Kind.NEED);
             var subjectCell = cellText(layout, RowLayout.Kind.TITLE);
-            var drawn = layout.compose(columns - 2, true).stream().map(TuiSegment::text).reduce("", String::concat);
+            var drawn = layout.compose(columns - 2, false).stream().map(TuiSegment::text).reduce("", String::concat);
             assertAll(
-                                () -> assertFalse(kindCell.isBlank(), "the kind cell names the reason"),
+                                () -> assertFalse(kindCell.isBlank(), "the act cell names the act"),
                                 () -> assertTrue(subjectCell.isBlank(),
                                                     "a placeless machine row shows no title, as the design draws "
                                                                         + "the reason alone: " + subjectCell),
-                                () -> assertTrue(drawn.startsWith("!"),
-                                                    "the row is drawn at " + columns + " columns: " + drawn));
+                                () -> assertTrue(drawn.contains(kindCell.trim()),
+                                                    "the row is drawn at " + columns + " columns: " + drawn),
+                                () -> assertTrue(TuiLayout.displayWidth(drawn) <= columns - 2, drawn));
         }
     }
 

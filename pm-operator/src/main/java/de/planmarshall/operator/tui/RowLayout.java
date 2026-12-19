@@ -61,13 +61,29 @@ public final class RowLayout {
     /** The smallest width the kind-and-title cell keeps when the facts arrive beside it. */
     public static final int TITLE_MIN_COLUMNS = 40;
 
+    /** The smallest width a need row's title keeps at 80 columns while its command stays whole. */
+    public static final int COMPACT_TITLE_MIN_COLUMNS = 12;
+
+    /** The need row's number column. */
+    public static final int NUMBER_COLUMNS = 2;
+
+    /** The need row's id column (a decision's or a waiver's id). */
+    public static final int ID_FIELD_COLUMNS = 6;
+
+    /** The need row's scope column. */
+    public static final int SCOPE_COLUMNS = 8;
+
+    /** The need row's age column. */
+    public static final int AGE_COLUMNS = 6;
+
     /**
      * The order the shared grid draws the cells in when the row does not declare one: the need, the
      * state, the label and sub-label of the system view, the id and the title, and the facts.
      */
     private static final List<Kind> DEFAULT_ORDER =
-                        List.of(Kind.NEED, Kind.STATE, Kind.LABEL, Kind.SUB_LABEL, Kind.ID, Kind.TITLE,
-                                            Kind.FACTS);
+                        List.of(Kind.NEED, Kind.STATE, Kind.LABEL, Kind.SUB_LABEL, Kind.NUMBER, Kind.ID_FIELD,
+                                            Kind.SCOPE, Kind.AGE, Kind.ID, Kind.TITLE, Kind.FACTS,
+                                            Kind.COMMAND);
 
     private static final String ASCII_SUFFIX = "...";
     private static final String SEPARATOR = " ";
@@ -82,12 +98,22 @@ public final class RowLayout {
         LABEL,
         /** The system view's sub-label, beside the label. */
         SUB_LABEL,
+        /** The need row's number, right-aligned in its own column. */
+        NUMBER,
+        /** The need row's decision or waiver id. */
+        ID_FIELD,
+        /** The need row's scope word. */
+        SCOPE,
+        /** The need row's age. */
+        AGE,
         /** The id the row names; never cut for the title's sake. */
         ID,
         /** The kind and title, cut last. */
         TITLE,
         /** The facts, cut first. */
-        FACTS
+        FACTS,
+        /** The command that runs the row's act: never cut. */
+        COMMAND
     }
 
     /**
@@ -124,6 +150,10 @@ public final class RowLayout {
                 case STATE -> STATE_COLUMNS;
                 case LABEL -> LABEL_COLUMNS;
                 case SUB_LABEL -> SUB_LABEL_COLUMNS;
+                case NUMBER -> NUMBER_COLUMNS;
+                case ID_FIELD -> ID_FIELD_COLUMNS;
+                case SCOPE -> SCOPE_COLUMNS;
+                case AGE -> AGE_COLUMNS;
                 default -> 0;
             };
         }
@@ -217,6 +247,9 @@ public final class RowLayout {
             return List.of();
         }
         var suffix = ascii ? ASCII_SUFFIX : Glyphs.ELLIPSIS;
+        if (!select(Kind.COMMAND).isEmpty()) {
+            return commandLine(columns, suffix, ascii);
+        }
         var id = group(select(Kind.ID), ascii);
         var title = group(select(Kind.TITLE), ascii);
         var head = concat(id, title);
@@ -224,6 +257,127 @@ public final class RowLayout {
         return grid
                             ? gridLine(id, title, head, facts, columns, suffix, ascii)
                             : plainLine(id, title, head, facts, columns, suffix, ascii);
+    }
+
+    /**
+     * A need row whose command is never cut: the command keeps its whole width at the right, the
+     * title keeps at least {@link #COMPACT_TITLE_MIN_COLUMNS} columns while it fits, and the
+     * optional id, scope and age columns are left out before the title's minimum or the command
+     * gives way. The act verb and the title are cut with the locale's suffix first.
+     *
+     * @param columns the columns the row's cells may use
+     * @param suffix  the cut suffix
+     * @param ascii   whether the locale is not UTF-8
+     * @return the rendered runs in their order
+     */
+    private List<Piece> commandLine(int columns, String suffix, boolean ascii) {
+        var commandCell = cellOf(cells, Kind.COMMAND);
+        var commandText = commandCell == null ? "" : cellText(commandCell, ascii);
+        var commandWidth = TuiLayout.displayWidth(commandText);
+        var reserved = commandWidth > 0 ? commandWidth + 1 : 0;
+        var available = Math.max(0, columns - reserved);
+        var numberCell = cellOf(cells, Kind.NUMBER);
+        var actCell = cellOf(cells, Kind.NEED);
+        var idCell = cellOf(cells, Kind.ID_FIELD);
+        var scopeCell = cellOf(cells, Kind.SCOPE);
+        var ageCell = cellOf(cells, Kind.AGE);
+        var titleCell = cellOf(cells, Kind.TITLE);
+
+        var numbered = numberCell != null;
+        var numberWidth = numbered ? NUMBER_COLUMNS : 0;
+        var actWidth = actCell != null ? NEED_COLUMNS : 0;
+        var titleMin = titleCell != null ? COMPACT_TITLE_MIN_COLUMNS : 0;
+        var mandatory = numberWidth + actWidth + (numbered ? 1 : 0) + (actCell != null && numbered ? 1 : 0);
+        if (titleCell != null) {
+            mandatory += 1;
+        }
+        while (actWidth > 1 && mandatory + titleMin > available) {
+            actWidth--;
+            mandatory--;
+        }
+        int titleWidth = titleCell == null ? 0 : Math.max(0, available - mandatory);
+        // Include each optional field while the title still keeps its minimum width.
+        var includeId = false;
+        var includeScope = false;
+        var includeAge = false;
+        var optionalUsed = 0;
+        if (idCell != null && titleWidth - (ID_FIELD_COLUMNS + 1) >= titleMin) {
+            includeId = true;
+            optionalUsed += ID_FIELD_COLUMNS + 1;
+        }
+        if (scopeCell != null && titleWidth - optionalUsed - (SCOPE_COLUMNS + 1) >= titleMin) {
+            includeScope = true;
+            optionalUsed += SCOPE_COLUMNS + 1;
+        }
+        if (ageCell != null && titleWidth - optionalUsed - (AGE_COLUMNS + 1) >= titleMin) {
+            includeAge = true;
+            optionalUsed += AGE_COLUMNS + 1;
+        }
+        titleWidth -= optionalUsed;
+
+        var line = new ArrayList<Piece>();
+        for (var kind : order) {
+            switch (kind) {
+                case NUMBER -> {
+                    if (numbered) {
+                        append(line, fixedRendered(numberCell, suffix, ascii, true));
+                    }
+                }
+                case NEED -> {
+                    if (actCell != null) {
+                        append(line, List.of(truncatedCell(actCell, actWidth, suffix, ascii, false)));
+                    }
+                }
+                case ID_FIELD -> {
+                    if (includeId) {
+                        append(line, List.of(truncatedCell(idCell, ID_FIELD_COLUMNS, suffix, ascii, false)));
+                    }
+                }
+                case SCOPE -> {
+                    if (includeScope) {
+                        append(line, List.of(truncatedCell(scopeCell, SCOPE_COLUMNS, suffix, ascii, false)));
+                    }
+                }
+                case AGE -> {
+                    if (includeAge) {
+                        append(line, List.of(truncatedCell(ageCell, AGE_COLUMNS, suffix, ascii, true)));
+                    }
+                }
+                case TITLE -> {
+                    if (titleCell != null) {
+                        var shown = truncatedCell(titleCell, titleWidth, suffix, ascii, false);
+                        append(line, List.of(shown));
+                        var written = TuiLayout.displayWidth(shown.text());
+                        if (written < titleWidth) {
+                            line.add(plainPiece(SEPARATOR.repeat(titleWidth - written)));
+                        }
+                    }
+                }
+                case COMMAND -> {
+                    if (commandWidth > 0) {
+                        append(line, List.of(textPiece(commandText, roleOf(commandCell))));
+                    }
+                }
+                default -> {
+                    // A need row carries none of the other fixed columns.
+                }
+            }
+        }
+        return List.copyOf(line);
+    }
+
+    private Piece truncatedCell(Cell cell, int width, String suffix, boolean ascii, boolean rightAlign) {
+        if (width <= 0) {
+            return plainPiece("");
+        }
+        var raw = cellText(cell, ascii);
+        var fitted = truncateText(raw, width, suffix);
+        var written = TuiLayout.displayWidth(fitted);
+        var padded = rightAlign && written < width
+                            ? SEPARATOR.repeat(width - written) + fitted
+                            : fitted + SEPARATOR.repeat(Math.max(0, width - written));
+        var piece = cellPiece(cell, ascii);
+        return new Piece(padded, piece.role(), fittedPiece(piece, fitted).glyphEnd());
     }
 
     /**
@@ -469,7 +623,9 @@ public final class RowLayout {
     }
 
     private static boolean isFixedKind(Kind kind) {
-        return kind == Kind.NEED || kind == Kind.STATE || kind == Kind.LABEL || kind == Kind.SUB_LABEL;
+        return kind == Kind.NEED || kind == Kind.STATE || kind == Kind.LABEL || kind == Kind.SUB_LABEL
+                            || kind == Kind.NUMBER || kind == Kind.ID_FIELD || kind == Kind.SCOPE
+                            || kind == Kind.AGE;
     }
 
     private List<Cell> select(Kind... kinds) {
@@ -813,6 +969,46 @@ public final class RowLayout {
         }
 
         /**
+         * @param text the need row's number
+         * @return this builder
+         */
+        public Builder number(@Nullable String text) {
+            return cell(Kind.NUMBER, text, Style.Role.PLACE);
+        }
+
+        /**
+         * @param text the need row's decision or waiver id
+         * @return this builder
+         */
+        public Builder idField(@Nullable String text) {
+            return cell(Kind.ID_FIELD, text, Style.Role.PLACE);
+        }
+
+        /**
+         * @param text the need row's scope word
+         * @return this builder
+         */
+        public Builder scope(@Nullable String text) {
+            return cell(Kind.SCOPE, text, null);
+        }
+
+        /**
+         * @param text the need row's age
+         * @return this builder
+         */
+        public Builder age(@Nullable String text) {
+            return cell(Kind.AGE, text, Style.Role.MUTED);
+        }
+
+        /**
+         * @param text the command that runs the row's act, never cut
+         * @return this builder
+         */
+        public Builder command(@Nullable String text) {
+            return cell(Kind.COMMAND, text, Style.Role.PLACE);
+        }
+
+        /**
          * @param text the facts
          * @return this builder
          */
@@ -890,7 +1086,8 @@ public final class RowLayout {
 
         private static boolean isFixed(Kind kind) {
             return kind == Kind.NEED || kind == Kind.STATE || kind == Kind.LABEL
-                                || kind == Kind.SUB_LABEL;
+                                || kind == Kind.SUB_LABEL || kind == Kind.NUMBER
+                                || kind == Kind.ID_FIELD || kind == Kind.SCOPE || kind == Kind.AGE;
         }
 
         private static TuiSegment segment(String text, Style.@Nullable Role role) {

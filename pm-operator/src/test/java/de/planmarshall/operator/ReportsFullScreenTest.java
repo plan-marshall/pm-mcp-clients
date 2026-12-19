@@ -351,7 +351,7 @@ class ReportsFullScreenTest {
             }
         });
         thread.start();
-        await(() -> virtual.alternateScreenActive() && shows(virtual, "pm-mcp-clients"));
+        await(() -> virtual.alternateScreenActive() && shows(virtual, "What needs you"));
         return thread;
     }
 

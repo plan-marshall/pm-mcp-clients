@@ -309,7 +309,7 @@ public final class OverviewFormatting {
             case DONE, COMPLETED, MERGED -> Glyphs.CHECK;
             case FAILED -> Glyphs.CROSS;
             case WAITING, WAITING_FOR_YOU -> "!";
-            case KIND_PAUSED, PAUSING, HELD -> Glyphs.PAUSED_BARS;
+            case KIND_PAUSED, PAUSING, HELD -> Glyphs.PAUSED;
             default -> Glyphs.RUNNING;
         };
     }

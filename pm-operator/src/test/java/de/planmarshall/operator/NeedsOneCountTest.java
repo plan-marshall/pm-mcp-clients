@@ -106,8 +106,10 @@ class NeedsOneCountTest {
             var projects = ProjectOverviewResponse.fromJson(projRes.bodyText()).projects();
             var overview = new ProjectsOverviewLevel(projects, page);
             var overviewRows = overview.rows("en", context.clock());
-            assertEquals(ProjectsOverviewLevel.GROUP_NEEDS_YOU_ID, overviewRows.getFirst().id());
-            assertTrue(overviewRows.getFirst().line().contains("Needs you · 18"), overviewRows.getFirst().line());
+            assertEquals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS),
+                                overviewRows.getFirst().id());
+            assertTrue(overviewRows.getFirst().line().contains("Needs you")
+                                && overviewRows.getFirst().line().contains("18"), overviewRows.getFirst().line());
             var overviewKinds = new TreeMap<String, Integer>();
             for (var row : overviewRows) {
                 var item = overview.needsItemOf(row.id());

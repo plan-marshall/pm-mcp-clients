@@ -586,10 +586,10 @@ class OverviewFullScreenAppTest {
     void switchingTheViewWithHelpOpenKeepsTheDepth() throws Exception {
         var virtual = VirtualScreenTerminal.create(120, 30);
         var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
-        app.loadInitialData(createContext(virtual).runtime(false));
+        var runtime = createContext(virtual).runtime(false);
+        app.loadInitialData(runtime);
         var handler = app.keyHandler();
-        app.stack().select("pm-mcp-clients");
-        assertTrue(handler.handle(TuiKeyAction.OPEN));
+        assertTrue(app.openProject(runtime, "pm-mcp-clients", false, null));
         var depth = app.stack().depth();
         assertTrue(handler.handle(TuiKeyAction.HELP));
 
@@ -609,10 +609,8 @@ class OverviewFullScreenAppTest {
 
         var handler = app.keyHandler();
 
-        // Open the project the fixture serves; the root carries the refusal of the unserved needs
-        // read above it, so the first row is not the project.
-        app.stack().select("pm-mcp-clients");
-        assertTrue(handler.handle(TuiKeyAction.OPEN));
+        // Open the project the fixture serves.
+        assertTrue(app.openProject(runtime, "pm-mcp-clients", false, null));
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
 
         // Help toggle on project view
@@ -647,10 +645,10 @@ class OverviewFullScreenAppTest {
     void endedPlanRefusalIsNamed() throws Exception {
         var virtual = VirtualScreenTerminal.create(120, 30);
         var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
-        app.loadInitialData(createContext(virtual).runtime(false));
+        var runtime = createContext(virtual).runtime(false);
+        app.loadInitialData(runtime);
         var handler = app.keyHandler();
-        app.stack().select("pm-mcp-clients");
-        assertTrue(handler.handle(TuiKeyAction.OPEN));
+        assertTrue(app.openProject(runtime, "pm-mcp-clients", false, null));
         assertTrue(handler.handle(TuiKeyAction.ENDED));
         app.stack().select("pln-relay-drops");
 
@@ -671,10 +669,8 @@ class OverviewFullScreenAppTest {
 
         var handler = app.keyHandler();
 
-        // Open the project the fixture serves; the root carries the refusal of the unserved needs
-        // read above it, so the first row is not the project.
-        app.stack().select("pm-mcp-clients");
-        assertTrue(handler.handle(TuiKeyAction.OPEN));
+        // Open the project the fixture serves.
+        assertTrue(app.openProject(runtime, "pm-mcp-clients", false, null));
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
 
         // Open ended level from project
@@ -697,9 +693,7 @@ class OverviewFullScreenAppTest {
         assertTrue(handler.handle(TuiKeyAction.BACK));
         assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
 
-        // Open ended level from the overview's project row (the first row is the unserved needs
-        // read's refusal).
-        app.stack().select("pm-mcp-clients");
+        // Open ended level from the overview root (the first enrolled project).
         assertTrue(handler.handle(TuiKeyAction.ENDED));
         assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind());
         assertTrue(handler.handle(TuiKeyAction.BACK));

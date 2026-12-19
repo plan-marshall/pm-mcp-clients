@@ -79,6 +79,7 @@ class OverviewWaitsKeysTest {
     private RuntimeFixture fixture;
     private OverviewFullScreenApp app;
     private TuiScreenDriver.KeyHandler keys;
+    private OperatorContext context;
     private String project;
     private String plan;
 
@@ -123,7 +124,7 @@ class OverviewWaitsKeysTest {
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", "en_US.UTF-8");
         var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream());
-        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> terminal, null);
+        context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> terminal, null);
         app = new OverviewFullScreenApp(context, terminal, selection, clock,
                             new OverviewStateStore(context.stateDirectory()), new ConsoleNoticeBuffer());
         app.loadInitialData(context.runtime(false));
@@ -218,9 +219,12 @@ class OverviewWaitsKeysTest {
     void projectSetup() throws Exception {
         bodyOf.put("/api/v1/projects", bodyOf.get("/api/v1/projects").replace("\"setup_needs_operator\":false",
                             "\"setup_needs_operator\":true"));
+        bodyOf.put("/api/v1/projects/" + project, "{\"project_id\":\"" + project + "\",\"display_name\":\""
+                            + project + "\",\"plans\":[],\"epics\":[],\"alongside_landings\":[]}");
         needs();
         open();
-        app.stack().select(project);
+        assertTrue(app.openProject(context.runtime(false), project, false, null));
+        app.stack().select("setup:" + project);
 
         keys.handle(TuiKeyAction.WAITS);
 
@@ -254,11 +258,7 @@ class OverviewWaitsKeysTest {
 
         private void openProject(boolean byEpic) throws IOException {
             open();
-            app.stack().select(project);
-            keys.handle(TuiKeyAction.OPEN);
-            if (byEpic) {
-                keys.handle(TuiKeyAction.SWITCH_VIEW);
-            }
+            assertTrue(app.openProject(context.runtime(false), project, byEpic, null));
             reads.clear();
         }
 

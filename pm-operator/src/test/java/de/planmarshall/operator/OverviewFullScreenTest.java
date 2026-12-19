@@ -372,12 +372,11 @@ class OverviewFullScreenTest {
             assertEquals(1, screen.alternation().exits());
 
             var output = virtual.rawOutput();
-            assertTrue(output.contains("Running work"), output);
-            assertTrue(output.contains("pm-mcp-clients"), output);
-            assertTrue(output.contains("! 2"), output);
-            assertTrue(output.contains("3 plans · 1 epic"), output);
-            assertTrue(output.contains("pm-mcp-core"), output);
-            assertTrue(output.contains("setup needs you"), output);
+            assertTrue(output.contains("What needs you"), output);
+            assertTrue(output.contains("Runs now"), output);
+            assertTrue(output.contains("Overview resource of the runtime"), output);
+            assertTrue(output.contains("Session log and generations"), output);
+            assertTrue(output.contains("Message catalogue"), output);
         }
     }
 
@@ -386,7 +385,8 @@ class OverviewFullScreenTest {
     void shouldNavigateEnterTabAndJumpToEpic() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {
             var context = createContext(virtual);
-            var app = new OverviewFullScreenApp(context, virtual.terminal(), OverviewFullScreenApp.InitialSelection.DEFAULT, clock,
+            var app = new OverviewFullScreenApp(context, virtual.terminal(),
+                                new OverviewFullScreenApp.InitialSelection("pm-mcp-clients", "plan", false), clock,
                                 new OverviewStateStore(context.stateDirectory()),
                                 new ConsoleNoticeBuffer());
 
@@ -400,34 +400,30 @@ class OverviewFullScreenTest {
             });
             thread.start();
             await(() -> virtual.alternateScreenActive()
-                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("pm-mcp-clients")));
+                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("by plan")));
 
-            // 1. Enter to open pm-mcp-clients (by plan)
-            virtual.type("\r");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("by plan")));
-
-            // 2. Tab to switch to by epic
+            // 1. Tab to switch to by epic
             virtual.type("\t");
             await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("by epic")));
 
-            // 3. Tab to switch back to by plan
+            // 2. Tab to switch back to by plan
             virtual.type("\t");
             await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("by plan")));
 
-            // 4. Move down to second plan (pln-overview-resource, belongs to epc-client-work)
+            // 3. Move down to second plan (pln-overview-resource, belongs to epc-client-work)
             virtual.type("j");
             await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("▶") && l.contains("Overview resource")));
 
-            // 5. Press 'e' -> jumps to parent epic in by epic view!
+            // 4. Press 'e' -> jumps to parent epic in by epic view!
             virtual.type("e");
             await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("by epic"))
                                 && virtual.screen().lines().stream().anyMatch(l -> l.contains("client work")));
 
-            // 6. Press Esc -> returns to projects overview
+            // 5. Press Esc -> returns to the overview root
             virtual.type("\u001b");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("projects")));
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("What needs you")));
 
-            // 7. Exit with q
+            // 6. Exit with q
             virtual.type("q");
             join(thread);
         }
@@ -452,13 +448,13 @@ class OverviewFullScreenTest {
             });
             thread.start();
             await(() -> virtual.alternateScreenActive()
-                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("pm-mcp-clients")));
+                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("What needs you")));
 
-            // Type / then "core\r": the filter is one line of the prompt, read to the Enter, so the
+            // Type / then "resource\r": the filter is one line of the prompt, read to the Enter, so the
             // whole line is written at once and the filtered state awaited with the class's bound.
             // The snapshot that satisfied the wait is the one asserted: a second read can catch a
             // later partial redraw of the terminal.
-            virtual.type("/core\r");
+            virtual.type("/resource\r");
             var filtered = new AtomicReference<List<String>>();
             await(() -> {
                 var screen = virtual.screen();
@@ -466,23 +462,23 @@ class OverviewFullScreenTest {
                     return false;
                 }
                 var lines = screen.lines();
-                if (lines.stream().anyMatch(l -> l.contains("pm-mcp-core"))
-                                    && lines.stream().noneMatch(l -> l.contains("pm-mcp-clients"))) {
+                if (lines.stream().anyMatch(l -> l.contains("Overview resource"))
+                                    && lines.stream().noneMatch(l -> l.contains("Message catalogue"))) {
                     filtered.set(lines);
                     return true;
                 }
                 return false;
             });
 
-            // Assert filtered: pm-mcp-core is visible and pm-mcp-clients is not
+            // Assert filtered: the matching run is visible and the others are not
             var filteredLines = filtered.get();
             assertNotNull(filteredLines);
-            assertTrue(filteredLines.stream().anyMatch(l -> l.contains("pm-mcp-core")));
-            assertFalse(filteredLines.stream().anyMatch(l -> l.contains("pm-mcp-clients")));
+            assertTrue(filteredLines.stream().anyMatch(l -> l.contains("Overview resource")));
+            assertFalse(filteredLines.stream().anyMatch(l -> l.contains("Message catalogue")));
 
             // Press Esc to clear filter
             virtual.type("\u001b");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("pm-mcp-clients")));
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("Message catalogue")));
 
             // Exit with q
             virtual.type("q");
@@ -509,7 +505,7 @@ class OverviewFullScreenTest {
             });
             thread.start();
             await(() -> virtual.alternateScreenActive()
-                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("pm-mcp-clients")));
+                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("What needs you")));
 
             // Press E -> opens EndedWorkLevel
             virtual.type("E");
@@ -522,9 +518,9 @@ class OverviewFullScreenTest {
             virtual.type("G");
             await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("Page 2 plan")));
 
-            // Press Esc -> pops back to projects level
+            // Press Esc -> pops back to the overview root
             virtual.type("\u001b");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("projects")));
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("What needs you")));
 
             // Exit with q
             virtual.type("q");
@@ -550,7 +546,7 @@ class OverviewFullScreenTest {
             });
             thread.start();
             await(() -> virtual.alternateScreenActive()
-                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("pm-mcp-clients")));
+                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("What needs you")));
 
             virtual.type("E");
             await(() -> virtual.screen().lines().stream()
@@ -698,14 +694,12 @@ class OverviewFullScreenTest {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {
             var context = createContext(virtual);
             var thread = new Thread(() -> {
-                PmOperator.execute(context, new PrintWriter(new StringWriter()), new PrintWriter(new StringWriter()), "plans");
+                PmOperator.execute(context, new PrintWriter(new StringWriter()), new PrintWriter(new StringWriter()),
+                                    "plans", "--project", "pm-mcp-clients");
             });
             thread.start();
             await(() -> virtual.alternateScreenActive()
-                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("pm-mcp-clients")));
-
-            virtual.type("\r");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("by plan")));
+                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("by plan")));
 
             virtual.type("\t");
             await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("by epic")));
@@ -782,7 +776,7 @@ class OverviewFullScreenTest {
             });
             thread.start();
             await(() -> virtual.alternateScreenActive()
-                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("pm-mcp-clients")));
+                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("What needs you")));
 
             // Press 'R' for reports
             virtual.type("R");
@@ -790,7 +784,7 @@ class OverviewFullScreenTest {
 
             // Press Esc to return
             virtual.type("\u001b");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("pm-mcp-clients")));
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("What needs you")));
 
             // Press 'S' for system
             virtual.type("S");
@@ -798,7 +792,7 @@ class OverviewFullScreenTest {
 
             // Press Esc to return
             virtual.type("\u001b");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("pm-mcp-clients")));
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("What needs you")));
 
             virtual.type("q");
             join(thread);
@@ -810,7 +804,8 @@ class OverviewFullScreenTest {
     void shouldToggleHelpDrillDownAndRefresh() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {
             var context = createContext(virtual);
-            var app = new OverviewFullScreenApp(context, virtual.terminal(), OverviewFullScreenApp.InitialSelection.DEFAULT, clock,
+            var app = new OverviewFullScreenApp(context, virtual.terminal(),
+                                new OverviewFullScreenApp.InitialSelection("pm-mcp-clients", "plan", false), clock,
                                 new OverviewStateStore(context.stateDirectory()),
                                 new ConsoleNoticeBuffer());
 
@@ -824,11 +819,7 @@ class OverviewFullScreenTest {
             });
             thread.start();
             await(() -> virtual.alternateScreenActive()
-                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("pm-mcp-clients")));
-
-            // Enter pm-mcp-clients
-            virtual.type("\r");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("by plan")));
+                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("by plan")));
 
             // Toggle help with '?'
             virtual.type("?");
@@ -864,11 +855,11 @@ class OverviewFullScreenTest {
             virtual.type("\u000c");
             delay(50L);
 
-            // Return to projects overview
+            // Return to the overview root
             virtual.type("\u001b");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("pm-mcp-clients")));
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("What needs you")));
 
-            // Trigger refresh in projects view with Ctrl-L
+            // Trigger refresh in the overview with Ctrl-L
             virtual.type("\u000c");
             delay(50L);
 
@@ -896,25 +887,16 @@ class OverviewFullScreenTest {
             });
             thread.start();
             await(() -> virtual.alternateScreenActive()
-                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("pm-mcp-clients")));
-
-            // Navigate down to the third project (served order: clients, core, plan-marshall) with 'j'
-            virtual.type("j");
-            virtual.type("j");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("▶") && l.contains("plan-marshall")));
-
-            // Navigate back up to the first project with 'k'
-            virtual.type("k");
-            virtual.type("k");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("▶") && l.contains("pm-mcp-clients")));
+                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("What needs you")));
 
             // Open ended work directly from overview with 'E'
             virtual.type("E");
             await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("Relay drops events on reconnect")));
 
-            // Return with Esc
+            // Return with Esc to the overview root
             virtual.type("\u001b");
-            await(() -> virtual.screen().lines().stream().noneMatch(l -> l.contains("Relay drops events on reconnect")));
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("What needs you"))
+                                && virtual.screen().lines().stream().noneMatch(l -> l.contains("Relay drops events on reconnect")));
             delay(100L);
 
             virtual.type("q");
@@ -980,7 +962,7 @@ class OverviewFullScreenTest {
                                 && virtual.screen().lines().stream().anyMatch(l -> l.contains("Relay drops events on reconnect")));
 
             virtual.type("\u001b");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("pm-mcp-core")));
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("What needs you")));
             delay(100L);
 
             virtual.type("q");

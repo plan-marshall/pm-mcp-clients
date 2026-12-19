@@ -84,8 +84,6 @@ public class Glyphs {
     public static final String BULLET = "\u2022";
     /** The paused state as double bars ({@code ‖}). */
     public static final String PAUSED = "\u2016";
-    /** The paused state as the pause sign ({@code ⏸}). */
-    public static final String PAUSED_BARS = "\u23f8";
     /** A reload mark ({@code ↻}). */
     public static final String REFRESH = "\u21bb";
     /** A filled diamond ({@code ◆}). */
@@ -261,7 +259,6 @@ public class Glyphs {
                         Map.entry((int) '\u2014', "-"),
                         Map.entry((int) '\u2022', "*"),
                         Map.entry((int) '\u2016', "||"),
-                        Map.entry((int) '\u23f8', "||"),
                         Map.entry((int) '\u21bb', "~"),
                         Map.entry((int) '\u25c6', "<>"),
                         Map.entry((int) '\u25aa', "*"),

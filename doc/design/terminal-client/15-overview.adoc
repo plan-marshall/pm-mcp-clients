@@ -37,7 +37,14 @@ What the overview of running work shows and in which order is link:../shared/pla
  ↑↓ move   Enter open   ? help   q leave   E ended work   R 5 reports   / filter
 ----
 
-* *Header*: the full-screen header starts with the product name in bold (`plan-marshall`), then the place (`projects`, or the project and its view), and the connection to the runtime (<<full-screen-brand>>).
+* *Header*: the full-screen header starts with the product name in bold (`plan-marshall`), then the place (`What needs you · what runs` at the overview root, or the project and its view), and the connection to the runtime (<<full-screen-brand>>).
+
+* *The overview root*: the root is titled `operator.overview.title` and has four bands in this order: `!` *Needs you*, `▶` *Runs now*, `‖` *Waits* and `✓` *Ended today*. Each band has a heading with its glyph, its name in bold and its count. Needs are grouped by the thirteen kinds of `NeedsOperatorKind` into Decide (`decision`, `waiver`), Review (`findings`, `landing_failed`), Unblock (`held`, `condition`, `stalled`, `integrity_hold`, `waits_for_you`, `other`) and This machine (`setup`, `credential`, `cleanup_due`). Below 120 columns a non-empty group is one numbered row showing its oldest item and its age; an unfolded group shows its need rows in place. From 120 columns every need is a row under a plain sub-heading per group, the first nine numbered. A need row carries its number, its act verb (`operator.overview.act.<kind>`), the decision or waiver id where it has one, its subject, its scope, its age and its command (`OverviewFormatting.needsItemCommand`); the command is never cut, and at 80 columns the title keeps at least 12 columns (`RowLayout.COMPACT_TITLE_MIN_COLUMNS`) while the title and the kind are cut before the command.
+* *Bands longer than the screen*: each band has a row budget, its share of the body height and at least three item rows. A band with more items than its budget shows a single `N more` row at the end of its share; `Enter` on that row opens the band as a full-screen list level and `Esc` returns to the overview. The band's heading and count stay visible. When four bands plus the folded needs rows do not fit the body height, the needs band folds to its heading and the other bands keep three rows each.
+* *Folding and the acts of a need*: `Space` is the only fold toggle: it unfolds a folded group and folds an unfolded one. `Enter` and `→` on a group row only unfold it and never fold an unfolded group. `Esc` never folds a group: on the overview root it does nothing (the filter and the help overlay still consume their own first `Esc`), and `q` leaves the view. `Enter` on a need runs the command `OverviewFormatting.needsItemCommand` derives and returns to the overview when the act ends; `o` opens the row's object (its plan, its epic or its project); `1`–`9` from 120 columns run the act of that numbered need row, and `1`–`4` below 120 columns select that group; `Tab` moves to the first row of the next band.
+* *Paused glyph*: `‖` (`Glyphs.PAUSED`, U+2016) is the single-cell glyph of the paused, pausing and held states in every layout; `⏸` is not drawn.
+* *Ended today*: plans that ended today from the ended-work API read `shipped HH:mm #N` or `failed HH:mm`; Waiting plans read `paused at <phase> · <reason>`.
+* *Minimum height*: the full-screen view needs at least 20 rows (`TuiLayout.MIN_ROWS`); below 20 rows it does not draw and names the reason `operator.tui.unavailable.too_small`.
 * *List*: one row per project, plan, or epic, the selected one marked `▶` and drawn inverted; it scrolls when it is longer than the screen, with `↑ 3 more` and `↓ 5 more` at its edges. Rows follow a single column grid (<<full-screen-grid>>).
 * *Mark*: a project's or an epic's letters stand in brackets at the start of its row (`[CL]`, `[RH]`); colour is optional and never needed to tell two apart (link:../web-app/components-identity.adoc#sizes[Identity Marks, Sizes and Forced Colours]).
 * *Footer*: the keys that apply here, filled by priority: `q leave` is kept at the documented widths,
@@ -127,7 +134,7 @@ plan-marshall  Running work · pm-mcp-clients · by plan                        
     53 d 8 h · 53 d 5 h in this phase · 4 of 4 tasks
                ▶ running    ▸ plan  Fix Relay Transport              execute
     53 d 7 h · 53 d 5 h in this phase · 2 of 3 tasks · in ◇ Relay Hardening · off track: repeating · #214
-               ⏸ paused     ▸ plan  Relay metrics                    execute
+               ‖ paused     ▸ plan  Relay metrics                    execute
     53 d 11 h · 53 d 6 h in this phase · 8 of 8 tasks · in ◇ Relay Hardening
   alongside
   ! landing    landing CI failure · failed
@@ -180,13 +187,22 @@ The keys follow the conventions of `k9s`, `lazygit`, and `tig`; they are the sam
 |a page; the first and the last row
 
 |`Enter`, `→`, `l`
-|open: a project shows its plans; a plan or an epic opens its own view
+|open: a project shows its plans; a plan or an epic opens its own view; on a need row run its act; on a group row unfold the group (never fold an unfolded one); on an `N more` row open the band as a level
+
+|`o`
+|open the selected row's object: the plan, the epic or the project (whatever the row)
+
+|`Space`
+|the only fold toggle: unfold a folded need group or fold an unfolded one
+
+|`1`–`9`
+|from 120 columns: run the act of that numbered need row; below 120: `1`–`4` select that folded group
 
 |`Esc`, `←`, `h`
-|back one level
+|back one level; `Esc` never folds a group, and on the overview root `Esc` does nothing (`q` leaves)
 
 |`Tab`
-|switch the view of a project: by plan, by epic
+|switch the view of a project: by plan, by epic; on the overview: the first row of the next band
 
 |`e`
 |on a plan: its epic
@@ -235,9 +251,17 @@ stack and has no level below it.
 |the prompt
 |the root `plans` (Overview, by plan)
 
-|`projects`, `Esc` on the `plans` root
-|the prompt / the root
-|the root `projects` (Explorer); `Esc` on a root stays there
+|`projects`
+|the prompt
+|the root `projects` (Explorer)
+
+|`Esc` on the `plans` root
+|the root `plans`
+|stays on the root `plans`; `q` leaves the view
+
+|`Esc` on the `projects` root
+|the root `projects`
+|stays on the root `projects`; `q` leaves the view
 
 |`Enter`, `→`, `l`
 |the `projects` root
@@ -263,9 +287,25 @@ stack and has no level below it.
 |the `projects` root or a project level
 |the ended work of the selected or shown project (<<ended>>)
 
+|`o`
+|every overview row
+|the row's object: its plan, its epic or its project
+
+|`Space`
+|the overview root
+|fold or unfold the selected need group
+
+|`1`–`9`
+|the overview root
+|from 120 columns run the act of that numbered row; below 120 `1`–`4` select that group row
+
+|`Tab`
+|the overview root
+|the first row of the next band
+
 |`Esc`, `←`, `h`
 |every level but a root
-|the level that opened it, with its selection, filter, and scroll position unchanged
+|the level that opened it, with its selection, filter, and scroll position unchanged; `Esc` never folds a group
 |===
 
 * `Esc` pops exactly one level. It first clears an open `/` filter or closes the `?` overlay; only a
@@ -298,15 +338,27 @@ levels and nowhere else.
 
 |`Enter`, `→`, `l`
 |open (`operator.overview.keys.open`)
-|all but a leaf
+|all but a leaf; on the overview, unfolds a group or opens a `N more` band and runs a need's act
+
+|`o`
+|open object (`operator.overview.keys.open_object`)
+|overview rows and bands
+
+|`Space`
+|fold (`operator.overview.keys.fold`)
+|the overview root: the only fold toggle
+
+|`1`–`9`
+|act on row / group (`operator.overview.keys.act_row`, `operator.overview.keys.group`)
+|the overview root
 
 |`Esc`, `←`, `h`
 |back (`operator.overview.keys.back`)
-|all but the filter/help overlay, which consume the first `Esc`
+|all but the filter/help overlay, which consume the first `Esc`; never folds a group; on a root stays there
 
 |`Tab`
-|switch view (`operator.overview.keys.switch_view`)
-|project levels (`by plan` / `by epic`)
+|switch view (`operator.overview.keys.switch_view`); next band (`operator.overview.keys.next_band`)
+|project levels (`by plan` / `by epic`); the overview root
 
 |`e`
 |epic (`operator.overview.keys.epic`)
@@ -423,6 +475,10 @@ with `? more` when it does not hold them all (<<full-screen-footer>>)
 |`< 60` columns
 |the view does not open: the command names the reason (`operator.tui.unavailable.too_narrow`) and
  then prints the tree as `status` does (<<status-tree>>)
+
+|`< 20` rows
+|the view does not open: the command names the reason (`operator.tui.unavailable.too_small`) and
+ then prints the tree as `status` does (<<status-tree>>); 20 rows is the least height that draws
 |===
 
 * Every cell is truncated to the terminal's column width without splitting a surrogate pair or a

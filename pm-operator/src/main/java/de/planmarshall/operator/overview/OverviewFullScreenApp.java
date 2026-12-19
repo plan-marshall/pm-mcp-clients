@@ -245,7 +245,10 @@ public final class OverviewFullScreenApp {
     private final InitialSelection initialSelection;
 
     private final AtomicReference<ProjectOverviewResponse> cachedProjects = new AtomicReference<>();
+    private final AtomicReference<List<ProjectDetailResponse>> cachedDetails = new AtomicReference<>(List.of());
+    private final AtomicReference<List<EndedWorkPage>> cachedEndedPages = new AtomicReference<>(List.of());
     private final AtomicReference<NeedsOperatorPage> cachedNeedsOperator = new AtomicReference<>();
+    private final Set<OverviewGroup> unfoldedGroups = java.util.EnumSet.noneOf(OverviewGroup.class);
     private final AtomicReference<ProjectsOverviewLevel> currentOverviewLevel = new AtomicReference<>();
     private final AtomicReference<ProjectsExplorerLevel> explorerLevel = new AtomicReference<>();
     private final AtomicReference<ProjectDetailResponse> currentProjectDetail = new AtomicReference<>();
@@ -487,6 +490,7 @@ public final class OverviewFullScreenApp {
             return;
         }
         fetchProjects(runtime);
+        fetchOverviewExtras(runtime);
         fetchNeedsOperator(runtime);
         fetchUnreadReports(runtime);
         seedNeedsNotices();
@@ -495,7 +499,7 @@ public final class OverviewFullScreenApp {
         var projects = cached != null ? cached.projects() : List.<ProjectSummary>of();
         var rootLevel = overviewLevel(projects);
         currentOverviewLevel.set(rootLevel);
-        var rootRows = rootLevel.rows(locale, clock);
+        var rootRows = rootLevel.rows(locale, clock, viewColumns(), viewRows(), unfoldedGroups);
 
         if (initialSelection.system()) {
             stack.replaceRoot(ProjectsOverviewLevel.level(locale), rootRows, null);
@@ -618,7 +622,46 @@ public final class OverviewFullScreenApp {
      */
     private ProjectsOverviewLevel overviewLevel(List<ProjectSummary> projects) {
         var current = refusals.get();
-        return new ProjectsOverviewLevel(projects, cachedNeedsOperator.get(), current.projects(), current.needs());
+        return new ProjectsOverviewLevel(projects, cachedNeedsOperator.get(), current.projects(), current.needs(),
+                            cachedDetails.get(), cachedEndedPages.get());
+    }
+
+    /**
+     * Reads the project details and first ended-work pages the runs-now, waits and ended-today
+     * bands show. A refused read leaves the band without that project's rows.
+     *
+     * @param runtime the runtime client
+     */
+    void fetchOverviewExtras(RuntimeClient runtime) {
+        var cached = cachedProjects.get();
+        if (cached == null) {
+            cachedDetails.set(List.of());
+            cachedEndedPages.set(List.of());
+            return;
+        }
+        var details = new ArrayList<ProjectDetailResponse>();
+        var ended = new ArrayList<EndedWorkPage>();
+        for (var project : cached.projects()) {
+            var segment = OperatorUrlUtil.encodePathSegment(project.projectId());
+            try {
+                var response = runtime.send(HttpRequest.get(PROJECTS_API_PREFIX + segment));
+                if (response.status() == 200) {
+                    details.add(ProjectDetailResponse.fromJson(response.bodyText()));
+                }
+            } catch (IOException | IllegalArgumentException _) {
+                // The other projects still fill their rows.
+            }
+            try {
+                var response = runtime.send(HttpRequest.get(PROJECTS_API_PREFIX + segment + "/ended?page=1"));
+                if (response.status() == 200) {
+                    ended.add(EndedWorkPage.fromJson(response.bodyText()));
+                }
+            } catch (IOException | IllegalArgumentException _) {
+                // The other projects still fill their ended rows.
+            }
+        }
+        cachedDetails.set(List.copyOf(details));
+        cachedEndedPages.set(List.copyOf(ended));
     }
 
     void fetchProjects(RuntimeClient runtime) {
@@ -940,7 +983,8 @@ public final class OverviewFullScreenApp {
                 return;
             }
             if (kind == TuiLevel.Kind.PLAN_ACTIVITY || kind == TuiLevel.Kind.PLAN_COMPLETION
-                                || kind == TuiLevel.Kind.PLAN_CHANGES || kind == TuiLevel.Kind.REPORTS) {
+                                || kind == TuiLevel.Kind.PLAN_CHANGES || kind == TuiLevel.Kind.REPORTS
+                                || kind == TuiLevel.Kind.BAND) {
                 // A sub-level of a plan, or the reports, does not describe a place of the
                 // overview; keep the snapshot the operator had before opening it.
                 return;
@@ -1061,6 +1105,13 @@ public final class OverviewFullScreenApp {
         var selectedId = selected != null ? selected.id() : null;
         var breadcrumb = levelBreadcrumb(lvl, selectedId);
         var footer = levelFooter(lvl);
+        if (kind == TuiLevel.Kind.OVERVIEW) {
+            var overviewModel = currentOverviewLevel.get();
+            if (overviewModel != null) {
+                stack.refresh(overviewModel.rows(locale, clock, viewColumns(), viewRows(),
+                                    unfoldedGroups));
+            }
+        }
         var rows = stack.visibleRows();
         if (statusMessage != null && !statusMessage.isBlank()) {
             var withStatus = new ArrayList<TuiRow>(rows.size() + 1);
@@ -1126,6 +1177,22 @@ public final class OverviewFullScreenApp {
         return consoleOut != null ? consoleOut
                             : AsciiOutput.of(new PrintWriter(System.out, true),
                             context.clientEnvironment().buildEnvironment());
+    }
+
+    private int viewColumns() {
+        if ("dumb".equalsIgnoreCase(terminal.getType())) {
+            return 120;
+        }
+        var columns = terminal.getColumns();
+        return columns > 0 ? columns : 120;
+    }
+
+    private int viewRows() {
+        if ("dumb".equalsIgnoreCase(terminal.getType())) {
+            return 40;
+        }
+        var rows = terminal.getRows();
+        return rows > 0 ? rows : 40;
     }
 
     private void runDialogue(DialogueTask task) {
@@ -1658,6 +1725,9 @@ public final class OverviewFullScreenApp {
                 return;
             }
             fetchProjects(runtime);
+            if (targetKind == TuiLevel.Kind.OVERVIEW) {
+                fetchOverviewExtras(runtime);
+            }
             fetchUnreadReports(runtime);
 
             ProjectDetailResponse fetchedDetail = fetchTargetDetail(runtime, targetKind, targetProjectId);
@@ -1702,7 +1772,9 @@ public final class OverviewFullScreenApp {
 
         if (targetKind == TuiLevel.Kind.OVERVIEW) {
             try {
-                fetchNeedsOperator(context.runtime(false));
+                var runtime = context.runtime(false);
+                fetchNeedsOperator(runtime);
+                fetchOverviewExtras(runtime);
             } catch (IOException _) {
                 // best effort
             }
@@ -1710,7 +1782,7 @@ public final class OverviewFullScreenApp {
             var projects = cached != null ? cached.projects() : List.<ProjectSummary>of();
             var levelModel = overviewLevel(projects);
             currentOverviewLevel.set(levelModel);
-            stack.refresh(levelModel.rows(locale, clock));
+            stack.refresh(levelModel.rows(locale, clock, viewColumns(), viewRows(), unfoldedGroups));
         } else if (targetKind == TuiLevel.Kind.PROJECT_BY_PLAN || targetKind == TuiLevel.Kind.PROJECT_BY_EPIC) {
             if (fetchedDetail != null) {
                 currentProjectDetail.set(fetchedDetail);
@@ -2544,6 +2616,10 @@ public final class OverviewFullScreenApp {
          * @param selectedId the selected row's id
          */
         private void openProjectWait(String selectedId) {
+            if (selectedId.startsWith("setup:")) {
+                runVerb(PROJECT_VERB, VERB_SETUP, selectedId.substring("setup:".length()));
+                return;
+            }
             var detail = currentProjectDetail.get();
             if (detail != null) {
                 var plan = detail.plans().stream().filter(p -> p.planId().equals(selectedId))
@@ -2806,16 +2882,90 @@ public final class OverviewFullScreenApp {
          * @param selectedId the selected row's id
          */
         private void openOverviewRow(String selectedId) {
+            var band = ProjectsOverviewLevel.bandOfMoreRow(selectedId);
+            if (band != null) {
+                openBandLevel(band);
+                return;
+            }
             var overview = currentOverviewLevel.get();
             var needsItem = overview != null ? overview.needsItemOf(selectedId) : null;
             if (needsItem != null) {
                 openNeedsItemAct(needsItem);
                 return;
             }
+            if (selectedId.startsWith(ProjectsOverviewLevel.ENDED_PREFIX)) {
+                var planId = endedPlanId(selectedId.substring(ProjectsOverviewLevel.ENDED_PREFIX.length()));
+                if (planId != null) {
+                    openEndedPlanById(planId);
+                }
+                return;
+            }
             try {
+                if (planKnown(selectedId)) {
+                    var refusal = readPlan(context.runtime(true), selectedId, null);
+                    if (refusal != null) {
+                        statusMessage = refusal.line();
+                    }
+                    return;
+                }
                 openProject(context.runtime(true), selectedId, false, null);
             } catch (IOException _) {
                 // best effort
+            }
+        }
+
+        private void openBandLevel(String band) {
+            var overview = currentOverviewLevel.get();
+            if (overview == null) {
+                return;
+            }
+            var rows = overview.bandRows(band, locale, clock, viewColumns());
+            var title = ProjectsOverviewLevel.bandName(band, locale);
+            stack.push(TuiLevel.of(TuiLevel.Kind.BAND, band, title), rows,
+                                ProjectsOverviewLevel.firstSelectableId(rows));
+        }
+
+        private boolean planKnown(String planId) {
+            for (var detail : cachedDetails.get()) {
+                for (var plan : detail.plans()) {
+                    if (plan.planId().equals(planId)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private @Nullable String endedPlanId(String rowId) {
+            for (var page : cachedEndedPages.get()) {
+                for (var item : page.items()) {
+                    if (item.id().equals(rowId)) {
+                        return item.id();
+                    }
+                }
+            }
+            return null;
+        }
+
+        private void openEndedPlanById(String planId) {
+            for (var page : cachedEndedPages.get()) {
+                for (var item : page.items()) {
+                    if (!item.id().equals(planId)) {
+                        continue;
+                    }
+                    var outcome = item.outcome() != null ? item.outcome() : STATUS_COMPLETED;
+                    var info = new EndedInfo(outcome, item.reason(),
+                                        OverviewFormatting.formatEndedTime(locale, item.endedAt(), clock));
+                    try {
+                        var refusal = readPlan(context.runtime(true), planId, info);
+                        if (refusal != null) {
+                            statusMessage = refusal.line();
+                        }
+                    } catch (IOException _) {
+                        statusMessage = LoadRefusal.unreachable(locale, PLAN_LEVEL).line();
+                    }
+                    return;
+                }
             }
         }
 
@@ -3339,6 +3489,16 @@ public final class OverviewFullScreenApp {
             var needsItem = sel != null && overview != null ? overview.needsItemOf(sel.id()) : null;
             if (needsItem != null) {
                 return needsItem.project() != null ? needsItem.project().id() : null;
+            }
+            var cached = cachedProjects.get();
+            if (cached != null) {
+                if (sel != null && cached.projects().stream()
+                                    .anyMatch(project -> project.projectId().equals(sel.id()))) {
+                    return sel.id();
+                }
+                if (!cached.projects().isEmpty()) {
+                    return cached.projects().getFirst().projectId();
+                }
             }
             return sel != null ? sel.id() : null;
         }

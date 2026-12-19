@@ -289,7 +289,7 @@ class SystemFullScreenTest {
             }
         });
         thread.start();
-        await(() -> virtual.alternateScreenActive() && shows(virtual, "pm-mcp-clients"));
+        await(() -> virtual.alternateScreenActive() && shows(virtual, "What needs you"));
         virtual.type("S");
         await(() -> shows(virtual, "System \u00b7 pm-mcpd 0.9.1"));
         return thread;
@@ -379,7 +379,7 @@ class SystemFullScreenTest {
 
             // Leaving from the overview, not from the system level, must keep the choice too.
             virtual.type("\u001b");
-            await(() -> shows(virtual, "Running work"));
+            await(() -> shows(virtual, "What needs you"));
             virtual.type("q");
             join(thread);
         }

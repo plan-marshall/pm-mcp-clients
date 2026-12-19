@@ -624,6 +624,12 @@ public final class TuiKeyRegistry {
                             footer("E", TuiKeyAction.ENDED), footer("R", TuiKeyAction.REPORTS),
                             footer("/", TuiKeyAction.FILTER), footer("?", TuiKeyAction.HELP),
                             footer("q", TuiKeyAction.LEAVE)));
+        registry.put(TuiLevel.Kind.BAND, level(overviewNavigation,
+                            footer(MOVE_LABEL, TuiKeyAction.MOVE_UP), footer(ENTER_LABEL, TuiKeyAction.OPEN),
+                            footer(ESC_LABEL, TuiKeyAction.BACK),
+                            footer("E", TuiKeyAction.ENDED), footer("R", TuiKeyAction.REPORTS),
+                            footer("/", TuiKeyAction.FILTER), footer("?", TuiKeyAction.HELP),
+                            footer("q", TuiKeyAction.LEAVE)));
 
         registry.put(TuiLevel.Kind.PROJECTS, level(projectsNavigation(),
                             footer(MOVE_LABEL, TuiKeyAction.MOVE_UP), footer(ENTER_LABEL, TuiKeyAction.OPEN),
