@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-26",
+  "slug": "terminal-colour-degradation-german",
+  "workstream": "WS-04",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "26-terminal-colour-degradation-german",
+  "pr": "893,894",
+  "landing": "landings/PLAN-26.md",
+  "seq": 26
+}
