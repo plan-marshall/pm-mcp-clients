@@ -176,6 +176,10 @@ class ConsoleNoticeTest {
                                                     ConsoleNotice.formatHoldNotice("condition", "fix-relay", "broken symlink")),
                                 () -> assertEquals("◆ Epic storage-v2: 1 held for you",
                                                     ConsoleNotice.formatHoldNotice("held", "storage-v2", "1 held for you")),
+                                () -> assertEquals("◆ Epic storage-v2: 42 held for you",
+                                                    ConsoleNotice.formatHoldNotice("held", "storage-v2", "  42 held for you")),
+                                () -> assertEquals("◆ Epic storage-v2: 1 held for you",
+                                                    ConsoleNotice.formatHoldNotice("held", "storage-v2", "999999999999999999999")),
                                 () -> assertEquals("◆ Epic storage-v2: the landing failed: git conflict",
                                                     ConsoleNotice.formatHoldNotice("landing_failed", "storage-v2", "git conflict")),
                                 () -> assertEquals("◆ Epic storage-v2: 3 new findings",
@@ -452,10 +456,16 @@ class ConsoleNoticeTest {
         @DisplayName("maps landing.failed to the landing-failed notice")
         void landingFailed() {
             var event = Map.<String, Object>of("epic", "storage-v2", "reason", "git conflict");
+            var removal = Map.<String, Object>of("epic", "storage-v2", "reason", "git conflict",
+                                "what", "removal");
 
             var notice = ConsoleNotice.fromEventMap("en", "landing.failed", event);
+            var removalNotice = ConsoleNotice.fromEventMap("en", "landing.failed", removal);
 
-            assertEquals("◆ Epic storage-v2: the landing failed: git conflict", notice);
+            assertAll(
+                                () -> assertEquals("◆ Epic storage-v2: the landing failed: git conflict", notice),
+                                () -> assertEquals("◆ Epic storage-v2: the removal from git failed: git conflict",
+                                                    removalNotice));
         }
 
         @Test

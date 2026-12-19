@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>The parser understands the subset of ANSI that {@code Display}, an {@code xterm} terminal,
  * and the console hand-off use: cursor addressing and movement, erase in line and display, SGR
- * (inverse, bold, dim, and the foreground colour index), the private modes 1049/47/1047 (alternate
+ * (inverse, bold, dim, foreground and background colour indices), the private modes 1049/47/1047 (alternate
  * screen) and 25 (cursor), OSC, and the string introducers. Everything else is skipped.
  *
  * <p>The same parser serves the in-memory {@link VirtualScreenTerminal} and the real

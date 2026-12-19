@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -174,6 +175,37 @@ class SystemCommandTest {
                             () -> assertTrue(output.contains("Cleanup   due: 12 plans · 2 epics · 40 logs · 5 read reports · 1 unenrolled project · frees 1.8 GB"), "cleanup header"),
                             () -> assertTrue(output.contains("4 kept for good · last sweep today 03:00"), "cleanup kept"),
                             () -> assertTrue(output.contains("plans · cleanup · system --window today · system --by role"), "footer")
+        );
+    }
+
+    @Test
+    @DisplayName("system prints German byte sizes with a decimal comma")
+    void systemRunningInGerman() throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        var snapshot = sampleSnapshot();
+        var jsonText = JsonTree.write(snapshot.toMap());
+
+        fixture.start((request, response) -> {
+            if ("/api/v1/system?window=hour".equals(request.target()) || "/api/v1/system".equals(request.target())) {
+                response.json(200, jsonText);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("LANG", "de_DE.UTF-8");
+        var context = new OperatorContext(environment, tempDir, true,
+                            ClientEnvironment.capture(environment), null, null);
+
+        int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "system");
+
+        var output = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(output.contains("2,3 GB"), output),
+                            () -> assertTrue(output.contains("1,8 GB"), output),
+                            () -> assertTrue(output.contains("680 MB im RAM"), output),
+                            () -> assertFalse(output.contains("2.3 GB"), output)
         );
     }
 
