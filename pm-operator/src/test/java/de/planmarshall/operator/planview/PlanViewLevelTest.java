@@ -368,9 +368,9 @@ class PlanViewLevelTest {
     @DisplayName("the header carries the path from the project through the epic and the plan to the node")
     void breadcrumb() throws Exception {
         var view = view();
-        assertEquals("pm-mcp-clients \u203a relay-hardening \u203a fix-relay \u203a execute.envelope",
+        assertEquals("pm-mcp-clients \u203a relay-hardening \u203a Fix Relay Transport \u203a execute.envelope",
                             view.breadcrumb("en", "node:execute.envelope"));
-        assertEquals("pm-mcp-clients \u203a relay-hardening \u203a fix-relay \u203a fix-relay",
+        assertEquals("pm-mcp-clients \u203a relay-hardening \u203a Fix Relay Transport \u203a Fix Relay Transport",
                             view.breadcrumb("en", "summary:plan"));
     }
 
@@ -515,7 +515,7 @@ class PlanViewLevelTest {
         var text = view.rows("en").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
         assertAll(
                             () -> assertTrue(text.contains("none yet"), text),
-                            () -> assertTrue(view.breadcrumb("en", "node:execute").contains("docs-typo")),
+                            () -> assertTrue(view.breadcrumb("en", "node:execute").contains("Docs")),
                             () -> assertFalse(view.footer("en").contains("e epic"))
         );
     }

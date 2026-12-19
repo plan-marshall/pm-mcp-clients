@@ -156,7 +156,7 @@ class WorkerActivityLevelTest {
                             () -> assertTrue(text.contains("3 older entries gave way"), text),
                             () -> assertTrue(text.contains("This harness reports no steps"), text),
                             () -> assertTrue(text.contains("pom.xml, README.md"), text),
-                            () -> assertTrue(text.contains("submit:TASK-9"), text),
+                            () -> assertTrue(text.contains("submits TASK-9"), text),
                             () -> assertTrue(text.contains("answer received"), text),
                             () -> assertTrue(text.contains("answered by gemini instead of deepseek"), text),
                             () -> assertTrue(text.contains("pytest tests/"), text)
@@ -220,7 +220,7 @@ class WorkerActivityLevelTest {
         assertAll(
                             () -> assertTrue(en.contains("submits Fix Relay Transport"), en),
                             () -> assertFalse(en.contains("submit:TASK-003"), en),
-                            () -> assertTrue(de.contains("sendet Fix Relay Transport ab"), de),
+                            () -> assertTrue(de.contains("\u00fcbergibt Fix Relay Transport"), de),
                             () -> assertFalse(de.contains("submit:TASK-003"), de));
     }
 

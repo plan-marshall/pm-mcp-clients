@@ -261,7 +261,7 @@ class PlanViewFullScreenTest {
                                 && shows(virtual, "execute.envelope"));
 
             var screen = String.join("\n", virtual.screen().lines());
-            assertTrue(screen.contains("pm-mcp-clients \u203a relay-hardening \u203a fix-relay"), screen);
+            assertTrue(screen.contains("pm-mcp-clients \u203a relay-hardening \u203a Fix Relay Transport"), screen);
             assertTrue(screen.contains("phase execute"), screen);
             assertTrue(screen.contains("run 3"), screen);
             assertTrue(screen.contains("TASK-003"), screen);
@@ -430,7 +430,7 @@ class PlanViewFullScreenTest {
             await(() -> shows(virtual, "attempt 1") && shows(virtual, "wrote"));
 
             var screen = String.join("\n", virtual.screen().lines());
-            assertTrue(screen.contains("fix-relay \u203a execute.envelope \u203a TASK-003"), screen);
+            assertTrue(screen.contains("Fix Relay Transport \u203a execute.envelope \u203a TASK-003"), screen);
             assertTrue(screen.contains("Injected Reading the relay's transport"), screen);
             assertTrue(screen.contains("bash ./mvnw -pl pm-relay test"), screen);
             assertTrue(screen.contains("failed \u00b7 4 KiB"), screen);

@@ -2943,7 +2943,8 @@ public final class OverviewFullScreenApp {
                 if (response.status() != 200) {
                     return false;
                 }
-                var activity = new WorkerActivityLevel(planId, view.nodeIdOfTask(taskId), TaskActivity.fromJson(response.bodyText()));
+                var activity = new WorkerActivityLevel(planId, view.planTitle(), view.nodeIdOfTask(taskId),
+                                    TaskActivity.fromJson(response.bodyText()));
                 var levelId = planId + "/" + taskId;
                 currentActivity.set(activity);
                 activities.put(levelId, activity);

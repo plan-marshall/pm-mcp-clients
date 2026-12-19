@@ -145,6 +145,11 @@ public final class PlanViewLevel {
         return tree.planId();
     }
 
+    /** @return the plan's title, or the id when the process carries none */
+    public String planTitle() {
+        return tree.title();
+    }
+
     /** @return the project id */
     public String projectId() {
         return tree.project().projectId();
@@ -196,10 +201,10 @@ public final class PlanViewLevel {
         var node = selectedLabel(selectedRowId, locale);
         var params = new LinkedHashMap<String, Object>();
         params.put("project", project);
-        params.put("plan", PlanViewFormatting.clean(tree.planId()));
+        params.put("plan", PlanViewFormatting.planLabel(tree.title(), tree.planId(), false));
         params.put("node", node);
         if (tree.epic() != null) {
-            params.put("epic", PlanViewFormatting.clean(tree.epic().epicId()));
+            params.put("epic", PlanViewFormatting.clean(tree.epic().title()));
             return MessageCatalogue.format(locale, "operator.plan.header.node_epic", params);
         }
         return MessageCatalogue.format(locale, "operator.plan.header.node", params);
@@ -401,7 +406,7 @@ public final class PlanViewLevel {
         if (rowId != null && rowId.startsWith(TASK_PREFIX)) {
             return PlanViewFormatting.clean(rowId.substring(TASK_PREFIX.length()));
         }
-        return PlanViewFormatting.clean(tree.planId());
+        return PlanViewFormatting.planLabel(tree.title(), tree.planId(), false);
     }
 
     private void indexTree() {
@@ -484,7 +489,7 @@ public final class PlanViewLevel {
                             ARG_PHASE, PlanViewFormatting.clean(tree.currentPhase()),
                             "state", PlanViewFormatting.phaseState(locale, tree.phaseState())));
         var parts = new ArrayList<String>();
-        parts.add(PlanViewFormatting.clean(tree.planId()));
+        parts.add(PlanViewFormatting.planLabel(tree.title(), tree.planId(), false));
         parts.add(state);
         if (tree.durationSeconds() > 0) {
             parts.add(Display.duration(locale, tree.durationSeconds()));

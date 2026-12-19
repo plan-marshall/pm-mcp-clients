@@ -841,7 +841,7 @@ class OverviewFullScreenTest {
             // Drill down into first plan with Enter: the plan view of the served process, with the
             // node that waits for the operator
             virtual.type("\r");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("pln-console-history"))
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("Console history of answers"))
                                 && virtual.screen().lines().stream().anyMatch(l -> l.contains("your decision")));
 
             // Return with Esc

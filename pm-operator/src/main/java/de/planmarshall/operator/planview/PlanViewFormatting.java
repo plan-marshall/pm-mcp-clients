@@ -45,6 +45,24 @@ public final class PlanViewFormatting {
     }
 
     /**
+     * Names a plan by its title; the id is added in brackets only where two entries in the same
+     * view share a title. A plan without a title falls back to its id.
+     *
+     * @param title       the plan's title, or {@code null}
+     * @param planId      the plan's id
+     * @param sharedTitle whether another entry of the view carries the same title
+     * @return the label shown for the plan
+     */
+    public static String planLabel(@Nullable String title, String planId, boolean sharedTitle) {
+        var id = clean(planId);
+        var cleanTitle = clean(title);
+        if (cleanTitle.isEmpty()) {
+            return id;
+        }
+        return sharedTitle ? cleanTitle + " [" + id + "]" : cleanTitle;
+    }
+
+    /**
      * @param text raw text, possibly {@code null}
      * @return the text without control sequences or line breaks
      */

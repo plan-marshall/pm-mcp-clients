@@ -42,6 +42,7 @@ public final class WorkerActivityLevel {
 
     private TaskActivity activity;
     private final String planId;
+    private final @Nullable String planTitle;
     private final String nodeId;
 
     /**
@@ -50,7 +51,19 @@ public final class WorkerActivityLevel {
      * @param activity the task's activity
      */
     public WorkerActivityLevel(String planId, @Nullable String nodeId, TaskActivity activity) {
+        this(planId, null, nodeId, activity);
+    }
+
+    /**
+     * @param planId    the plan id
+     * @param planTitle the plan's title, or {@code null} to fall back to the id
+     * @param nodeId    the leaf's node id
+     * @param activity  the task's activity
+     */
+    public WorkerActivityLevel(String planId, @Nullable String planTitle, @Nullable String nodeId,
+                        TaskActivity activity) {
         this.planId = Objects.requireNonNull(planId, "planId");
+        this.planTitle = planTitle;
         this.nodeId = nodeId != null ? nodeId : "";
         this.activity = Objects.requireNonNull(activity, "activity");
     }
@@ -88,7 +101,8 @@ public final class WorkerActivityLevel {
      * @return the header path from the plan through the leaf to the task
      */
     public String breadcrumb() {
-        return PlanViewFormatting.clean(planId) + PlanViewFormatting.PATH_SEPARATOR
+        return PlanViewFormatting.planLabel(planTitle, planId, false)
+                            + PlanViewFormatting.PATH_SEPARATOR
                             + PlanViewFormatting.clean(nodeId) + PlanViewFormatting.PATH_SEPARATOR
                             + PlanViewFormatting.clean(activity.taskId());
     }
@@ -118,11 +132,37 @@ public final class WorkerActivityLevel {
             rows.add(TuiRow.leaf("activity:empty",
                                 MessageCatalogue.format(locale, "plan.activity.empty", Map.of())));
         }
+        var sharedTitles = sharedLinkTitles();
         int index = 0;
         for (var entry : activity.entries()) {
-            rows.add(TuiRow.leaf(ENTRY_PREFIX + index++, entryLine(locale, entry)));
+            rows.add(TuiRow.leaf(ENTRY_PREFIX + index++, entryLine(locale, entry, sharedTitles)));
         }
         return rows;
+    }
+
+    /**
+     * @return the link target titles that two different target ids share in this activity
+     */
+    private java.util.Set<String> sharedLinkTitles() {
+        var idsByTitle = new java.util.HashMap<String, java.util.Set<String>>();
+        for (var entry : activity.entries()) {
+            if (ActivityEntryKind.fromValue(entry.kind()) != ActivityEntryKind.LINK) {
+                continue;
+            }
+            var title = safe(entry.targetTitle());
+            if (title.isEmpty()) {
+                continue;
+            }
+            var targetId = linkTargetId(entry);
+            idsByTitle.computeIfAbsent(title, key -> new java.util.HashSet<>()).add(targetId);
+        }
+        var shared = new java.util.HashSet<String>();
+        idsByTitle.forEach((title, ids) -> {
+            if (ids.size() > 1) {
+                shared.add(title);
+            }
+        });
+        return shared;
     }
 
     /**
@@ -145,7 +185,7 @@ public final class WorkerActivityLevel {
                             "tokens", tokens));
     }
 
-    private static String entryLine(String locale, ActivityEntry entry) {
+    private static String entryLine(String locale, ActivityEntry entry, java.util.Set<String> sharedTitles) {
         var timestamp = PlanViewFormatting.clean(entry.timestamp());
         var kind = ActivityEntryKind.fromValue(entry.kind());
         var body = switch (kind) {
@@ -156,14 +196,47 @@ public final class WorkerActivityLevel {
                                 + KEY_SEPARATOR + String.join(", ", entry.files().stream()
                                 .map(PlanViewFormatting::clean).toList());
             case QUESTIONS_ASKED -> asked(locale, entry);
-            case LINK -> MessageCatalogue.format(locale, "plan.activity.kind.link", Map.of())
-                                + KEY_SEPARATOR + safe(entry.toolTarget());
+            case LINK -> linkEvent(locale, entry, sharedTitles);
             case ANSWER_ACK -> MessageCatalogue.format(locale, "plan.activity.kind.answer_ack", Map.of())
                                 + KEY_SEPARATOR + safe(entry.content());
             case MODEL_DIFFERS -> MessageCatalogue.format(locale, "plan.activity.model_differs",
                                 Map.of("served", safe(entry.servedModel()), "launched", safe(entry.launchModel())));
         };
         return INDENT + timestamp + KEY_SEPARATOR + body;
+    }
+
+    /**
+     * Renders a link event as what the link does and the target's title, never the relation word
+     * followed by the raw id. The id stands in for a target without a title, and tells two targets
+     * of the same title apart in brackets.
+     *
+     * @param locale       the interface locale
+     * @param entry        the link entry
+     * @param sharedTitles titles two different targets share
+     * @return the entry's body
+     */
+    private static String linkEvent(String locale, ActivityEntry entry, java.util.Set<String> sharedTitles) {
+        var raw = safe(entry.toolTarget());
+        var colon = raw.indexOf(':');
+        var relation = colon > 0 ? raw.substring(0, colon) : raw;
+        var targetId = colon >= 0 && colon + 1 < raw.length() ? raw.substring(colon + 1) : "";
+        var key = "plan.activity.link." + relation;
+        var action = MessageCatalogue.hasKey(locale, key)
+                            ? MessageCatalogue.format(locale, key, Map.of())
+                            : PlanViewFormatting.clean(relation);
+        var title = safe(entry.targetTitle());
+        if (title.isEmpty()) {
+            title = PlanViewFormatting.clean(targetId);
+        } else if (!targetId.isEmpty() && sharedTitles.contains(title)) {
+            title = title + " [" + PlanViewFormatting.clean(targetId) + "]";
+        }
+        return title.isEmpty() ? action : action + " " + title;
+    }
+
+    private static String linkTargetId(ActivityEntry entry) {
+        var raw = safe(entry.toolTarget());
+        var colon = raw.indexOf(':');
+        return colon >= 0 && colon + 1 < raw.length() ? raw.substring(colon + 1) : raw;
     }
 
     private static String toolCall(String locale, ActivityEntry entry) {
