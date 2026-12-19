@@ -127,7 +127,15 @@ class LinuxConfinementTest {
     }
 
     @ParameterizedTest(name = "ABI {0} -> {1}")
-    @CsvSource({"1, partial(abi=1)", "0, unavailable"})
+    @CsvSource({"0, unavailable", "1, unavailable", "2, partial(abi=2)", "3, confined", "4, confined",
+            "5, confined", "6, confined"})
+    @DisplayName("the ABI floor classifies ABI 0 to 6 by the specification")
+    void abiFloor(int abi, String state) {
+        assertEquals(state, Confinement.forAbi(abi, true).state());
+    }
+
+    @ParameterizedTest(name = "ABI {0} -> {1}")
+    @CsvSource({"1, unavailable", "0, unavailable"})
     @DisplayName("applies no ruleset below ABI 2")
     void noRuleset(int abi, String state) throws Exception {
         var kernel = new FakeKernel(abi);
@@ -135,9 +143,23 @@ class LinuxConfinementTest {
         var confinement = new LinuxConfinement(kernel, root).apply(launch(List.of(base), List.of(project)));
 
         assertEquals(state, confinement.state());
-        assertFalse(confinement.isConfined());
+        assertFalse(confinement.appliesRuleset());
         assertEquals("null", confinement.abiJson());
         assertEquals(List.of("prctl", "abi"), kernel.calls);
+    }
+
+    @Test
+    @DisplayName("ABI 2 applies the ruleset and records partial(abi=2) with landlock_abi 2")
+    void abi2AppliesRuleset() throws Exception {
+        var kernel = new FakeKernel(2);
+
+        var confinement = new LinuxConfinement(kernel, root).apply(launch(List.of(base), List.of(project)));
+
+        assertEquals(new Confinement("partial(abi=2)", 2, true), confinement);
+        assertFalse(confinement.isConfined());
+        assertTrue(confinement.appliesRuleset());
+        assertEquals("2", confinement.abiJson());
+        assertEquals(List.of("prctl", "abi", "create:3fff", "restrict:100"), kernel.calls);
     }
 
     @Test

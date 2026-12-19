@@ -74,8 +74,13 @@ class Landlock {
      */
     static final long READ_RIGHTS = EXECUTE | READ_FILE | READ_DIR | RESOLVE_UNIX;
 
-    /** Lowest ABI that confines a job (ABI 1 lacks {@code REFER}, so cross-directory renames fail). */
-    static final int MIN_CONFINING_ABI = 2;
+    /** Lowest ABI that applies any ruleset (ABI 1 is treated as a kernel without Landlock). */
+    static final int MIN_RULESET_ABI = 2;
+    /**
+     * Lowest ABI that confines a job ({@code confined}): ABI 2 applies a ruleset but does not
+     * govern truncation ({@code LANDLOCK_ACCESS_FS_TRUNCATE} arrives with ABI 3).
+     */
+    static final int MIN_CONFINING_ABI = 3;
 
     /**
      * {@code struct landlock_ruleset_attr}; only {@code handled_access_fs} is passed (size 8), so

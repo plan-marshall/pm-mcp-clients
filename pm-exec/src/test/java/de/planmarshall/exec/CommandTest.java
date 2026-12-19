@@ -46,6 +46,12 @@ class CommandTest {
         }
 
         @Test
+        @DisplayName("--self-check alone")
+        void selfCheck() throws Exception {
+            assertInstanceOf(Command.SelfCheck.class, Command.parse(List.of("--self-check")));
+        }
+
+        @Test
         @DisplayName("a launch with write, read and deny-read sets")
         void fullLaunch() throws Exception {
             var workPath = absolutePath("/work", "p");
@@ -126,6 +132,14 @@ class CommandTest {
         @DisplayName("an unknown option")
         void unknownOption() {
             assertThrows(UsageException.class, () -> Command.parse(List.of("--probe", "x", "--", "/bin/true")));
+        }
+
+        @Test
+        @DisplayName("--self-check combined with a launch argument")
+        void selfCheckCombined() {
+            var e = assertThrows(UsageException.class,
+                    () -> Command.parse(List.of("--self-check", "--", "/bin/true")));
+            assertTrue(e.getMessage().contains("--self-check"));
         }
 
         @Test

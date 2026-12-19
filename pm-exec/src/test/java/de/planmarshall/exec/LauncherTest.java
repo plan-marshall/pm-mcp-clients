@@ -79,16 +79,75 @@ class LauncherTest {
         }
 
         @Test
-        @DisplayName("Linux refusing no-new-privileges, ABI 1")
-        void linuxPartial() throws Exception {
+        @DisplayName("Linux refusing no-new-privileges, ABI 1 is unavailable")
+        void linuxAbi1Unavailable() throws Exception {
             var kernel = new FakeKernel(1);
             kernel.refuseNoNewPrivs = true;
 
             launcher(Os.LINUX, kernel).run(List.of("--probe"));
 
             assertEquals(
-                    "{\"os\":\"linux\",\"landlock_abi\":1,\"no_new_privs\":false,\"confinement\":\"partial(abi=1)\"}",
+                    "{\"os\":\"linux\",\"landlock_abi\":1,\"no_new_privs\":false,\"confinement\":\"unavailable\"}",
                     out());
+        }
+
+        @Test
+        @DisplayName("Linux ABI 2 is partial(abi=2)")
+        void linuxAbi2Partial() throws Exception {
+            launcher(Os.LINUX, new FakeKernel(2)).run(List.of("--probe"));
+
+            assertEquals(
+                    "{\"os\":\"linux\",\"landlock_abi\":2,\"no_new_privs\":true,\"confinement\":\"partial(abi=2)\"}",
+                    out());
+        }
+    }
+
+    @Nested
+    @DisplayName("--self-check")
+    class SelfCheck {
+
+        @Test
+        @DisplayName("macOS reports the check unavailable")
+        void macos() throws Exception {
+            var kernel = new FakeKernel(0);
+
+            int exit = launcher(Os.MACOS, kernel).run(List.of("--self-check"));
+
+            assertEquals(0, exit);
+            assertEquals(
+                    "{\"pm_exec\":\"self-check\",\"os\":\"macos\",\"confinement\":\"unavailable\",\"landlock_abi\":0,"
+                            + "\"checks\":[],\"result\":\"unavailable\"}",
+                    out());
+            assertTrue(kernel.calls.isEmpty());
+        }
+
+        @Test
+        @DisplayName("Linux runs every check with its positive control")
+        void linux() throws Exception {
+            var kernel = new FakeKernel(3);
+
+            int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check"));
+
+            assertEquals(0, exit, err());
+            assertTrue(out().contains("\"confinement\":\"confined\",\"landlock_abi\":3"), out());
+            assertTrue(out().contains("\"name\":\"write_outside_refused\",\"status\":\"passed\""), out());
+            assertTrue(out().contains("\"name\":\"write_inside_allowed\",\"status\":\"passed\""), out());
+            assertTrue(out().contains("\"name\":\"read_denied_refused\",\"status\":\"passed\""), out());
+            assertTrue(out().contains("\"name\":\"read_allowed_allowed\",\"status\":\"passed\""), out());
+            assertTrue(out().endsWith("\"result\":\"passed\"}"), out());
+        }
+
+        @Test
+        @DisplayName("a kernel that lets the forbidden act through fails the refusal check")
+        void forbiddenActLetThrough() throws Exception {
+            var kernel = new FakeKernel(3);
+            kernel.letForbiddenThrough = true;
+
+            int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check"));
+
+            assertEquals(1, exit);
+            assertTrue(out().contains("\"name\":\"write_outside_refused\",\"status\":\"failed\""), out());
+            assertTrue(out().contains("\"result\":\"failed\""), out());
         }
     }
 
@@ -112,7 +171,9 @@ class LauncherTest {
             assertTrue(lines.getFirst().startsWith("{\"pm_exec\":\"launched\",\"pid\":" + ProcessHandle.current().pid()
                     + ",\"process_started_at\":\""), lines.getFirst());
             assertTrue(lines.getFirst().endsWith(
-                    ",\"confinement\":\"unavailable\",\"landlock_abi\":null,\"no_new_privs\":false}"), lines.getFirst());
+                    ",\"confinement\":\"unavailable\",\"landlock_abi\":null,\"no_new_privs\":false,"
+                            + "\"seccomp\":\"unavailable\",\"egress\":\"not_enforced\","
+                            + "\"git_metadata\":\"not_enforced\"}"), lines.getFirst());
             assertEquals("{\"pm_exec\":\"error\",\"stage\":\"execve\",\"errno\":2,"
                     + "\"message\":\"cannot execute /bin/echo\"}", lines.get(1));
         }
@@ -126,8 +187,25 @@ class LauncherTest {
             launcher(Os.LINUX, kernel).run(List.of("--deny-read", base.toString(), "--", "/bin/true"));
 
             assertEquals(List.of("prctl", "abi", "create:7fff", "restrict:100", "setpgid", "execve"), kernel.calls);
-            assertTrue(err().lines().findFirst().orElseThrow()
-                    .endsWith(",\"confinement\":\"confined\",\"landlock_abi\":3,\"no_new_privs\":true}"));
+            assertTrue(err().lines().findFirst().orElseThrow().endsWith(
+                    ",\"confinement\":\"confined\",\"landlock_abi\":3,\"no_new_privs\":true,"
+                            + "\"seccomp\":\"not_enforced\",\"egress\":\"not_enforced\","
+                            + "\"git_metadata\":\"not_enforced\"}"));
+        }
+
+        @Test
+        @DisplayName("Linux ABI 2: the report says partial(abi=2) and still applies the ruleset")
+        void linuxAbi2Partial() throws Exception {
+            var base = Files.createDirectories(temp.toRealPath().resolve(Generators.letterStrings(4, 10).next()));
+            var kernel = new FakeKernel(2);
+
+            launcher(Os.LINUX, kernel).run(List.of("--deny-read", base.toString(), "--", "/bin/true"));
+
+            assertTrue(kernel.calls.contains("restrict:100"), kernel.calls.toString());
+            assertTrue(err().lines().findFirst().orElseThrow().endsWith(
+                    ",\"confinement\":\"partial(abi=2)\",\"landlock_abi\":2,\"no_new_privs\":true,"
+                            + "\"seccomp\":\"not_enforced\",\"egress\":\"not_enforced\","
+                            + "\"git_metadata\":\"not_enforced\"}"));
         }
 
         @Test
@@ -154,7 +232,9 @@ class LauncherTest {
             assertEquals(0xdL, kernel.accessOf(sibling));
             assertEquals(0xdL, kernel.accessOf(systemd));
             assertTrue(err().lines().findFirst().orElseThrow().endsWith(
-                    ",\"confinement\":\"confined\",\"landlock_abi\":3,\"no_new_privs\":true}"));
+                    ",\"confinement\":\"confined\",\"landlock_abi\":3,\"no_new_privs\":true,"
+                            + "\"seccomp\":\"not_enforced\",\"egress\":\"not_enforced\","
+                            + "\"git_metadata\":\"not_enforced\"}"));
         }
 
         @Test

@@ -163,6 +163,29 @@ class PmExecIT {
     }
 
     @Test
+    @DisplayName("--self-check reports the checks of a confining kernel or unavailable")
+    void selfCheck() throws Exception {
+        var result = run(List.of("--self-check"));
+
+        if (Os.of(System.getProperty("os.name")) == Os.LINUX) {
+            var probe = run(List.of("--probe"));
+            var abiMatcher = PROBE_ABI.matcher(probe.out());
+            int abi = abiMatcher.find() ? Integer.parseInt(abiMatcher.group(1)) : 0;
+            if (abi >= 2) {
+                assertEquals(0, result.exit(), result.out() + result.err());
+                assertTrue(result.out().contains("\"result\":\"passed\""), result.out());
+                measured("self_check_abi", abi, true);
+            } else {
+                assertEquals(0, result.exit(), result.out() + result.err());
+                assertTrue(result.out().contains("\"result\":\"unavailable\""), result.out());
+            }
+        } else {
+            assertEquals(0, result.exit(), result.out() + result.err());
+            assertTrue(result.out().contains("\"result\":\"unavailable\""), result.out());
+        }
+    }
+
+    @Test
     @DisplayName("--probe prints the platform JSON")
     void probe() throws Exception {
         var result = run(List.of("--probe"));
@@ -259,7 +282,8 @@ class PmExecIT {
         @BeforeEach
         void requireLandlock() throws Exception {
             var probe = run(List.of("--probe"));
-            assumeTrue(probe.out().contains("\"confinement\":\"confined\""), "Landlock ABI >= 2 needed: " + probe.out());
+            assumeTrue(probe.out().contains("\"confinement\":\"confined\""),
+                    "Landlock ABI >= 3 needed for confined landlock tests: " + probe.out());
         }
 
         @Test

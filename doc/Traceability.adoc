@@ -220,9 +220,12 @@ link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-EXEC-4[PM-EXEC-4
 Implementation: link:../pm-exec/src/main/java/de/planmarshall/exec/Launcher.java[Launcher],
 link:../pm-exec/src/main/java/de/planmarshall/exec/LinuxConfinement.java[LinuxConfinement],
 link:../pm-exec/src/main/java/de/planmarshall/exec/Landlock.java[Landlock],
-link:../pm-exec/src/main/java/de/planmarshall/exec/ReadSet.java[ReadSet] (the launcher: its own process group, `PR_SET_NO_NEW_PRIVS`, the Linux Landlock read and write sets, the launch report, and `--probe`)
+link:../pm-exec/src/main/java/de/planmarshall/exec/Confinement.java[Confinement],
+link:../pm-exec/src/main/java/de/planmarshall/exec/ReadSet.java[ReadSet] (the launcher: its own process group, `PR_SET_NO_NEW_PRIVS`, the Linux Landlock read and write sets with the ABI floor `unavailable`/`partial(abi=2)`/`confined`, the launch report with the established `seccomp`, `egress` and `git_metadata` members, `--probe` and `--self-check`)
 
 Verified by: link:../pm-exec/src/test/java/de/planmarshall/exec/LauncherTest.java[LauncherTest],
+link:../pm-exec/src/test/java/de/planmarshall/exec/CommandTest.java[CommandTest],
+link:../pm-exec/src/test/java/de/planmarshall/exec/LinuxConfinementTest.java[LinuxConfinementTest],
 link:../pm-exec/src/test/java/de/planmarshall/exec/LandlockTest.java[LandlockTest],
 link:../pm-exec/src/test/java/de/planmarshall/exec/PmExecIT.java[PmExecIT]
 

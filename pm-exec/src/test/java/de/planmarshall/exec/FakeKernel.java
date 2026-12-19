@@ -33,6 +33,7 @@ class FakeKernel implements Kernel {
     boolean refuseNoNewPrivs;
     boolean refuseProcessGroup;
     boolean refuseRule;
+    boolean letForbiddenThrough;
     List<String> executed;
 
     private final List<Path> openPaths = new ArrayList<>();
@@ -101,6 +102,24 @@ class FakeKernel implements Kernel {
         calls.add("execve");
         executed = argv;
         return 2;
+    }
+
+    @Override
+    public boolean attemptWrite(Path path) {
+        return permitted(path, 2L);
+    }
+
+    @Override
+    public boolean attemptRead(Path path) {
+        return permitted(path, 4L);
+    }
+
+    private boolean permitted(Path path, long bit) {
+        if (rules.stream()
+                .anyMatch(rule -> path.startsWith(rule.path()) && (rule.access() & bit) != 0)) {
+            return true;
+        }
+        return letForbiddenThrough;
     }
 
     long accessOf(Path path) {

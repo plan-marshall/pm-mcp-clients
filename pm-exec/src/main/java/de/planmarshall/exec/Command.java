@@ -21,6 +21,8 @@ sealed interface Command {
 
     /** Option printing the platform probe. */
     String PROBE = "--probe";
+    /** Option running the confinement self-check. */
+    String SELF_CHECK = "--self-check";
     /** Option adding a path to the write set. */
     String WRITE = "--write";
     /** Option adding a path to the read set. */
@@ -35,6 +37,10 @@ sealed interface Command {
 
     /** {@code pm-exec --probe}. */
     record Probe() implements Command {
+    }
+
+    /** {@code pm-exec --self-check}. */
+    record SelfCheck() implements Command {
     }
 
     /**
@@ -88,6 +94,12 @@ sealed interface Command {
     static Command parse(List<String> args) throws UsageException {
         if (args.size() == 1 && PROBE.equals(args.getFirst())) {
             return new Probe();
+        }
+        if (args.contains(SELF_CHECK)) {
+            if (args.size() == 1) {
+                return new SelfCheck();
+            }
+            throw new UsageException(SELF_CHECK + " cannot be combined with a launch argument");
         }
         var writes = new ArrayList<Path>();
         var reads = new ArrayList<Path>();
