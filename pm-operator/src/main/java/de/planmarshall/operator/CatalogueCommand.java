@@ -61,6 +61,10 @@ public final class CatalogueCommand implements Callable<Integer> {
     private static final String KEY_POINTER = "pointer";
     private static final String KEY_REASON = "reason";
     private static final String KEY_OVERWRITTEN = "overwritten";
+    private static final String KEY_ACTION = "action";
+    private static final String KEY_CATALOGUE = "catalogue";
+    private static final String KEY_MEMBER = "member";
+    private static final String ARGUMENTS_KEY = "operator.catalogue.arguments";
     private static final String SHOW = "show";
     private static final String SET = "set";
     private static final String UNSET = "unset";
@@ -104,7 +108,7 @@ public final class CatalogueCommand implements Callable<Integer> {
             case ENABLE -> switchRecord(locale, out, err, true);
             case DISABLE -> switchRecord(locale, out, err, false);
             default -> throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                "operator.catalogue.unknown_action", Map.of("action", action)));
+                                "operator.catalogue.unknown_action", Map.of(KEY_ACTION, action)));
         };
     }
 
@@ -117,8 +121,8 @@ public final class CatalogueCommand implements Callable<Integer> {
 
     record ShowResult(String catalogue, List<RecordView> records) {
 
-        Optional<RecordView> record(String key) {
-            return records.stream().filter(record -> record.key().equals(key)).findFirst();
+        Optional<RecordView> recordFor(String key) {
+            return records.stream().filter(recordView -> recordView.key().equals(key)).findFirst();
         }
     }
 
@@ -131,7 +135,7 @@ public final class CatalogueCommand implements Callable<Integer> {
         }
         try {
             return parseShow(response.bodyText());
-        } catch (IOException e) {
+        } catch (IOException _) {
             throw new OperatorRefusedException(MessageCatalogue.format(context.locale(),
                                 "operator.catalogue.show.unreadable", Map.of()));
         }
@@ -142,55 +146,70 @@ public final class CatalogueCommand implements Callable<Integer> {
         if (map == null) {
             throw new IOException("not an object");
         }
-        var catalogue = Objects.toString(JsonTree.string(map, "catalogue"), "");
+        var catalogue = Objects.toString(JsonTree.string(map, KEY_CATALOGUE), "");
         var recordsArray = JsonTree.asArray(map.get(KEY_RECORDS));
         var records = new ArrayList<RecordView>();
         if (recordsArray != null) {
             for (var element : recordsArray) {
-                var record = JsonTree.asObject(element);
-                if (record == null) {
-                    continue;
+                var recordView = parseRecord(element);
+                if (recordView != null) {
+                    records.add(recordView);
                 }
-                var key = Objects.toString(JsonTree.string(record, KEY_KEY), "");
-                var enabled = Boolean.TRUE.equals(record.get(KEY_ENABLED));
-                var revision = JsonTree.integralNumber(record, KEY_REVISION, 0, Long.MAX_VALUE);
-                var membersArray = JsonTree.asArray(record.get(KEY_MEMBERS));
-                var members = new ArrayList<MemberView>();
-                if (membersArray != null) {
-                    for (var memberElement : membersArray) {
-                        var member = JsonTree.asObject(memberElement);
-                        if (member == null) {
-                            continue;
-                        }
-                        members.add(new MemberView(
-                                            Objects.toString(JsonTree.string(member, KEY_NAME), ""),
-                                            member.get(KEY_VALUE),
-                                            Objects.toString(JsonTree.string(member, KEY_LEVEL), ""),
-                                            JsonTree.string(member, KEY_OVERRIDES),
-                                            Boolean.TRUE.equals(member.get(KEY_HOST_DECIDING))));
-                    }
-                }
-                records.add(new RecordView(key, enabled, revision, List.copyOf(members)));
             }
         }
         return new ShowResult(catalogue, List.copyOf(records));
     }
 
+    private static @Nullable RecordView parseRecord(@Nullable Object element) throws IOException {
+        var recordNode = JsonTree.asObject(element);
+        if (recordNode == null) {
+            return null;
+        }
+        var key = Objects.toString(JsonTree.string(recordNode, KEY_KEY), "");
+        var enabled = Boolean.TRUE.equals(recordNode.get(KEY_ENABLED));
+        var revision = JsonTree.integralNumber(recordNode, KEY_REVISION, 0, Long.MAX_VALUE);
+        var membersArray = JsonTree.asArray(recordNode.get(KEY_MEMBERS));
+        var members = new ArrayList<MemberView>();
+        if (membersArray != null) {
+            for (var memberElement : membersArray) {
+                var memberView = parseMember(memberElement);
+                if (memberView != null) {
+                    members.add(memberView);
+                }
+            }
+        }
+        return new RecordView(key, enabled, revision, List.copyOf(members));
+    }
+
+    private static @Nullable MemberView parseMember(@Nullable Object element) {
+        var member = JsonTree.asObject(element);
+        if (member == null) {
+            return null;
+        }
+        return new MemberView(
+                            Objects.toString(JsonTree.string(member, KEY_NAME), ""),
+                            member.get(KEY_VALUE),
+                            Objects.toString(JsonTree.string(member, KEY_LEVEL), ""),
+                            JsonTree.string(member, KEY_OVERRIDES),
+                            Boolean.TRUE.equals(member.get(KEY_HOST_DECIDING)));
+    }
+
     private int show(String locale, PrintWriter out) throws IOException {
         var result = fetchShow(catalogue, project);
         out.println(MessageCatalogue.format(locale, "operator.catalogue.show.title",
-                            Map.of("catalogue", result.catalogue().isEmpty() ? catalogue : result.catalogue())));
+                            Map.of(KEY_CATALOGUE, result.catalogue().isEmpty() ? catalogue : result.catalogue())));
         if (result.records().isEmpty()) {
             out.println(MessageCatalogue.format(locale, "operator.catalogue.show.empty",
-                                Map.of("catalogue", catalogue)));
+                                Map.of(KEY_CATALOGUE, catalogue)));
         }
-        for (var record : result.records()) {
+        for (var recordView : result.records()) {
             var state = MessageCatalogue.format(locale,
-                                record.enabled() ? "operator.catalogue.state.enabled" : "operator.catalogue.state.disabled",
+                                recordView.enabled() ? "operator.catalogue.state.enabled"
+                                                    : "operator.catalogue.state.disabled",
                                 Map.of());
             out.println(MessageCatalogue.format(locale, "operator.catalogue.show.record", Map.of(
-                                KEY_KEY, record.key(), "state", state)));
-            for (var member : record.members()) {
+                                KEY_KEY, recordView.key(), "state", state)));
+            for (var member : recordView.members()) {
                 var line = MessageCatalogue.format(locale, "operator.catalogue.show.member", Map.of(
                                     KEY_NAME, member.name(), KEY_VALUE, display(member.value()),
                                     KEY_LEVEL, member.level()));
@@ -212,27 +231,26 @@ public final class CatalogueCommand implements Callable<Integer> {
         context.gate().verify();
         if (args.size() < 3) {
             throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                "operator.catalogue.arguments", Map.of("action", SET)));
+                                ARGUMENTS_KEY, Map.of(KEY_ACTION, SET)));
         }
         var key = args.get(0);
         var member = args.get(1);
         var value = args.get(2);
         var current = fetchShow(catalogue, project);
-        var record = current.record(key).orElse(null);
-        var memberView = record == null ? null
-                            : record.members().stream().filter(m -> m.name().equals(member)).findFirst().orElse(null);
+        var recordView = current.recordFor(key).orElse(null);
+        var memberView = recordView == null ? null
+                            : recordView.members().stream().filter(m -> m.name().equals(member)).findFirst()
+                                                .orElse(null);
         var parsed = parseValue(value);
         var shown = display(parsed);
-        if (memberView != null && memberView.hostDeciding() && !yes) {
-            if (!confirm(out, locale, key, member, shown)) {
-                err.println(MessageCatalogue.format(locale, "operator.catalogue.not_confirmed", Map.of()));
-                err.flush();
-                return 1;
-            }
+        if (memberView != null && memberView.hostDeciding() && !yes && !confirm(out, locale, key, member, shown)) {
+            err.println(MessageCatalogue.format(locale, "operator.catalogue.not_confirmed", Map.of()));
+            err.flush();
+            return 1;
         }
         var body = new LinkedHashMap<String, Object>();
         body.put(KEY_VALUE, parsed);
-        body.put(KEY_REVISION, record == null ? 0L : record.revision());
+        body.put(KEY_REVISION, recordView == null ? 0L : recordView.revision());
         body.put(KEY_CONFIRMED, true);
         var response = context.runtime(true).send(HttpRequest.json("PUT",
                             OperatorUrlUtil.appendScope(actPath(key) + "/members/"
@@ -242,7 +260,7 @@ public final class CatalogueCommand implements Callable<Integer> {
             refuse("catalogue set", response, err, locale);
         }
         out.println(MessageCatalogue.format(locale, "operator.catalogue.set.done", Map.of(
-                            "catalogue", catalogue, KEY_KEY, key, "member", member, KEY_VALUE, shown)));
+                            KEY_CATALOGUE, catalogue, KEY_KEY, key, KEY_MEMBER, member, KEY_VALUE, shown)));
         out.flush();
         return 0;
     }
@@ -251,12 +269,12 @@ public final class CatalogueCommand implements Callable<Integer> {
         context.gate().verify();
         if (args.size() < 2) {
             throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                "operator.catalogue.arguments", Map.of("action", UNSET)));
+                                ARGUMENTS_KEY, Map.of(KEY_ACTION, UNSET)));
         }
         var key = args.get(0);
         var member = args.get(1);
         var current = fetchShow(catalogue, project);
-        var revision = current.record(key).map(RecordView::revision).orElse(0L);
+        var revision = current.recordFor(key).map(RecordView::revision).orElse(0L);
         var response = context.runtime(true).send(HttpRequest.json("DELETE",
                             OperatorUrlUtil.appendScope(actPath(key) + "/members/"
                                                 + OperatorUrlUtil.encodePathSegment(member), project, null),
@@ -265,7 +283,7 @@ public final class CatalogueCommand implements Callable<Integer> {
             refuse("catalogue unset", response, err, locale);
         }
         out.println(MessageCatalogue.format(locale, "operator.catalogue.unset.done", Map.of(
-                            "catalogue", catalogue, KEY_KEY, key, "member", member)));
+                            KEY_CATALOGUE, catalogue, KEY_KEY, key, KEY_MEMBER, member)));
         out.flush();
         return 0;
     }
@@ -274,11 +292,11 @@ public final class CatalogueCommand implements Callable<Integer> {
         context.gate().verify();
         if (args.isEmpty()) {
             throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                "operator.catalogue.arguments", Map.of("action", enabled ? ENABLE : DISABLE)));
+                                ARGUMENTS_KEY, Map.of(KEY_ACTION, enabled ? ENABLE : DISABLE)));
         }
         var key = args.get(0);
         var current = fetchShow(catalogue, project);
-        var revision = current.record(key).map(RecordView::revision).orElse(0L);
+        var revision = current.recordFor(key).map(RecordView::revision).orElse(0L);
         var response = context.runtime(true).send(HttpRequest.json("POST",
                             OperatorUrlUtil.appendScope(actPath(key) + "/actions/"
                                                 + (enabled ? ENABLE : DISABLE), project, null),
@@ -288,7 +306,7 @@ public final class CatalogueCommand implements Callable<Integer> {
         }
         out.println(MessageCatalogue.format(locale,
                             enabled ? "operator.catalogue.enable.done" : "operator.catalogue.disable.done",
-                            Map.of("catalogue", catalogue, KEY_KEY, key)));
+                            Map.of(KEY_CATALOGUE, catalogue, KEY_KEY, key)));
         out.flush();
         return 0;
     }
@@ -301,7 +319,7 @@ public final class CatalogueCommand implements Callable<Integer> {
     private boolean confirm(PrintWriter out, String locale, String key, String member, String value)
                         throws IOException {
         var prompt = MessageCatalogue.format(locale, "operator.catalogue.confirm", Map.of(
-                            "catalogue", catalogue, KEY_KEY, key, "member", member, KEY_VALUE, value));
+                            KEY_CATALOGUE, catalogue, KEY_KEY, key, KEY_MEMBER, member, KEY_VALUE, value));
         out.print(AsciiOutput.text(context, prompt));
         out.flush();
         if (!context.isInteractiveTerminal()) {
@@ -346,7 +364,7 @@ public final class CatalogueCommand implements Callable<Integer> {
         throw new OperatorRefusedException(verb, response);
     }
 
-    private static Object parseValue(String raw) {
+    private static @Nullable Object parseValue(String raw) {
         var trimmed = raw.trim();
         if ("true".equals(trimmed) || "false".equals(trimmed) || "null".equals(trimmed)
                             || trimmed.startsWith("[") || trimmed.startsWith("{")
@@ -364,8 +382,8 @@ public final class CatalogueCommand implements Callable<Integer> {
         if (value instanceof String text) {
             return text;
         }
-        if (value instanceof JsonNumber number) {
-            return number.text();
+        if (value instanceof JsonNumber(String text)) {
+            return text;
         }
         return JsonTree.write(value);
     }

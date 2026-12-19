@@ -74,9 +74,10 @@ class BinaryUnderTestTest {
     @DisplayName("pm.it.jvm together with pm.it.native.required is refused")
     void jvmAndRequiredRefused() {
         properties("true", "true");
+        var name = missingBinaryName();
 
         var thrown = assertThrows(AssertionFailedError.class,
-                () -> BinaryUnderTest.locate(missingBinaryName(), BinaryUnderTestTest.class));
+                () -> BinaryUnderTest.locate(name, BinaryUnderTestTest.class));
 
         assertTrue(thrown.getMessage().contains("cannot be combined"), thrown.getMessage());
     }
@@ -85,7 +86,8 @@ class BinaryUnderTestTest {
     @DisplayName("without the properties a missing binary falls back to the JVM")
     void fallsBackToJvmWithoutProperties() {
         properties(null, null);
-        var binary = BinaryUnderTest.locate(missingBinaryName(), BinaryUnderTestTest.class);
+        var name = missingBinaryName();
+        var binary = BinaryUnderTest.locate(name, BinaryUnderTestTest.class);
 
         assertFalse(binary.nativeImage(), "the fallback is the JVM command");
         assertTrue(binary.command().size() > 1, "the JVM command has its arguments");

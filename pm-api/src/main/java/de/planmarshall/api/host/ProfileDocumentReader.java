@@ -150,37 +150,48 @@ public class ProfileDocumentReader {
         for (var profile : readShippedProfiles()) {
             byId.put(profile.clientId(), profile);
         }
-        var machineDir = base.resolve(PROFILES);
-        if (Files.isDirectory(machineDir)) {
-            List<Path> files;
-            try (var listing = Files.list(machineDir)) {
-                files = listing.filter(Files::isRegularFile)
-                        .filter(path -> path.getFileName().toString().endsWith(DOCUMENT_SUFFIX)).sorted().toList();
-            } catch (IOException _) {
-                files = List.of();
-            }
-            for (var file : files) {
-                var name = file.getFileName().toString();
-                var clientId = name.substring(0, name.length() - DOCUMENT_SUFFIX.length());
-                try {
-                    var bytes = Files.readAllBytes(file);
-                    if (!verified(base, clientId, bytes)) {
-                        continue;
-                    }
-                    var machine = parseDocument(new ByteArrayInputStream(bytes));
-                    if (!clientId.equals(machine.clientId())) {
-                        continue;
-                    }
-                    var shipped = byId.get(clientId);
-                    byId.put(clientId, shipped == null ? machine : merge(shipped, machine));
-                } catch (IOException | IllegalStateException _) {
-                    // an unreadable, malformed or unverified machine profile leaves the lower set in force
-                }
-            }
-        }
+        mergeMachineProfiles(base, byId);
         var profiles = List.copyOf(byId.values());
         requireDistinctPrecedence(profiles);
         return profiles.stream().sorted(Comparator.comparingInt(profile -> profile.detection().precedence())).toList();
+    }
+
+    private static void mergeMachineProfiles(Path base, Map<String, Profile> byId) {
+        var machineDir = base.resolve(PROFILES);
+        if (!Files.isDirectory(machineDir)) {
+            return;
+        }
+        for (var file : machineFiles(machineDir)) {
+            mergeMachineProfile(base, file, byId);
+        }
+    }
+
+    private static List<Path> machineFiles(Path machineDir) {
+        try (var listing = Files.list(machineDir)) {
+            return listing.filter(Files::isRegularFile)
+                    .filter(path -> path.getFileName().toString().endsWith(DOCUMENT_SUFFIX)).sorted().toList();
+        } catch (IOException _) {
+            return List.of();
+        }
+    }
+
+    private static void mergeMachineProfile(Path base, Path file, Map<String, Profile> byId) {
+        var name = file.getFileName().toString();
+        var clientId = name.substring(0, name.length() - DOCUMENT_SUFFIX.length());
+        try {
+            var bytes = Files.readAllBytes(file);
+            if (!verified(base, clientId, bytes)) {
+                return;
+            }
+            var machine = parseDocument(new ByteArrayInputStream(bytes));
+            if (!clientId.equals(machine.clientId())) {
+                return;
+            }
+            var shipped = byId.get(clientId);
+            byId.put(clientId, shipped == null ? machine : merge(shipped, machine));
+        } catch (IOException | IllegalStateException _) {
+            // an unreadable, malformed or unverified machine profile leaves the lower set in force
+        }
     }
 
     /**

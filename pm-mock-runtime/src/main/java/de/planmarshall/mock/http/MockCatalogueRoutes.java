@@ -62,6 +62,9 @@ public final class MockCatalogueRoutes {
     private static final String SHIPPED = "shipped";
     private static final String MACHINE = "machine";
     private static final String PROJECT = "project";
+    private static final String DOMAINS = "domains";
+    private static final String UNKNOWN_RECORD = "unknown catalogue record: ";
+    private static final String REVISION_NEEDED = "The catalogue write needs a revision";
     private static final Set<String> ECOSYSTEMS = Set.of("java", "python", "node");
 
     private static final class MemberState {
@@ -145,35 +148,48 @@ public final class MockCatalogueRoutes {
             notFound(response, "unknown catalogue: " + catalogue);
             return true;
         }
+        if (dispatch(request, response, segments, catalogue)) {
+            return true;
+        }
+        response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(),
+                KEY_MESSAGE, "Unsupported catalogue route " + request.method() + " " + request.path()));
+        return true;
+    }
+
+    private boolean dispatch(MockHttpRequest request, MockHttpResponse response, List<String> segments,
+            String catalogue) throws IOException {
         var method = request.method();
         if ("GET".equals(method) && segments.size() == 1) {
             show(response, catalogue, scopeOf(scopeOf(request)));
             return true;
         }
-        if (segments.size() >= 5 && "records".equals(segments.get(1)) && "members".equals(segments.get(3))) {
-            var key = segments.get(2);
+        if (segments.size() < 5 || !KEY_RECORDS.equals(segments.get(1))) {
+            return false;
+        }
+        var key = segments.get(2);
+        if (KEY_MEMBERS.equals(segments.get(3))) {
             var member = segments.get(4);
-            if ("PUT".equals(method)) {
-                setMember(request, response, catalogue, key, member, scopeOf(request));
-                return true;
-            }
-            if ("DELETE".equals(method)) {
-                unsetMember(request, response, catalogue, key, member, scopeOf(request));
-                return true;
-            }
-        }
-        if (segments.size() == 5 && "records".equals(segments.get(1)) && "actions".equals(segments.get(3))
-                && "POST".equals(method)) {
-            var key = segments.get(2);
-            var action = segments.get(4);
-            if ("enable".equals(action) || "disable".equals(action)) {
-                switchRecord(request, response, catalogue, key, "enable".equals(action), scopeOf(request));
-                return true;
+            switch (method) {
+                case "PUT" -> {
+                    setMember(request, response, catalogue, key, member, scopeOf(request));
+                    return true;
+                }
+                case "DELETE" -> {
+                    unsetMember(request, response, catalogue, key, member, scopeOf(request));
+                    return true;
+                }
+                default -> {
+                    // fall through to the unsupported-route refusal
+                }
             }
         }
-        response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(),
-                KEY_MESSAGE, "Unsupported catalogue route " + method + " " + request.path()));
-        return true;
+        var action = segments.get(4);
+        if ("actions".equals(segments.get(3)) && "POST".equals(method)
+                && ("enable".equals(action) || "disable".equals(action))) {
+            switchRecord(request, response, catalogue, key, "enable".equals(action), scopeOf(request));
+            return true;
+        }
+        return false;
     }
 
     private static List<String> segments(String path) {
@@ -194,7 +210,7 @@ public final class MockCatalogueRoutes {
         }
         for (var pair : query.split("&")) {
             var separator = pair.indexOf('=');
-            if (separator > 0 && "project".equals(pair.substring(0, separator))) {
+            if (separator > 0 && PROJECT.equals(pair.substring(0, separator))) {
                 var project = pair.substring(separator + 1);
                 return project.isBlank() ? null : PROJECT + ":" + project;
             }
@@ -217,7 +233,7 @@ public final class MockCatalogueRoutes {
         javaMembers.put("implementation", new MemberState("maven", SHIPPED, null, true));
         javaMembers.put("ecosystem", new MemberState("java", SHIPPED, null, false));
         domains.put("java", new RecordState(true, 1, javaMembers));
-        catalogues.put("domains", domains);
+        catalogues.put(DOMAINS, domains);
         var reviewBots = new LinkedHashMap<String, RecordState>();
         var coderabbitMembers = new LinkedHashMap<String, MemberState>();
         coderabbitMembers.put("author_login", new MemberState("coderabbitai[bot]", SHIPPED, null, false));
@@ -230,7 +246,7 @@ public final class MockCatalogueRoutes {
     private void show(MockHttpResponse response, String catalogue, Map<String, Map<String, RecordState>> scope)
             throws IOException {
         var records = new ArrayList<Map<String, Object>>();
-        scope.get(catalogue).forEach((key, record) -> records.add(record.toMap(key)));
+        scope.get(catalogue).forEach((key, recordState) -> records.add(recordState.toMap(key)));
         var body = new LinkedHashMap<String, Object>();
         body.put(KEY_CATALOGUE, catalogue);
         body.put(KEY_RECORDS, records);
@@ -238,19 +254,19 @@ public final class MockCatalogueRoutes {
         response.json(200, body);
     }
 
-    private @Nullable RecordState record(@Nullable Map<String, RecordState> catalogue, String key) {
+    private @Nullable RecordState recordOf(@Nullable Map<String, RecordState> catalogue, String key) {
         return catalogue == null ? null : catalogue.get(key);
     }
 
     private void setMember(MockHttpRequest request, MockHttpResponse response, String catalogue, String key,
             String member, @Nullable String scopeKey) throws IOException {
         var scope = scopeOf(scopeKey);
-        var record = record(scope.get(catalogue), key);
-        if (record == null) {
-            notFound(response, "unknown catalogue record: " + key);
+        var recordState = recordOf(scope.get(catalogue), key);
+        if (recordState == null) {
+            notFound(response, UNKNOWN_RECORD + key);
             return;
         }
-        var state = record.members.get(member);
+        var state = recordState.members.get(member);
         if (state == null) {
             notFound(response, "unknown catalogue member: " + member);
             return;
@@ -262,11 +278,11 @@ public final class MockCatalogueRoutes {
         }
         var revision = revisionOf(body);
         if (revision == null) {
-            invalid(response, "The catalogue write needs a revision", List.of());
+            invalid(response, REVISION_NEEDED, List.of());
             return;
         }
-        if (revision != record.revision) {
-            conflict(response, catalogue, key, record);
+        if (revision != recordState.revision) {
+            conflict(response, catalogue, key, recordState);
             return;
         }
         if (state.hostDeciding && !Boolean.TRUE.equals(body.get(KEY_CONFIRMED))) {
@@ -288,19 +304,19 @@ public final class MockCatalogueRoutes {
         state.overrides = SHIPPED.equals(state.level) ? SHIPPED : state.overrides;
         state.value = value;
         state.level = scopeKey == null ? MACHINE : PROJECT;
-        record.revision++;
-        response.json(200, changed(catalogue, key, record));
+        recordState.revision++;
+        response.json(200, changed(catalogue, key, recordState));
     }
 
     private void unsetMember(MockHttpRequest request, MockHttpResponse response, String catalogue, String key,
             String member, @Nullable String scopeKey) throws IOException {
         var scope = scopeOf(scopeKey);
-        var record = record(scope.get(catalogue), key);
-        if (record == null) {
-            notFound(response, "unknown catalogue record: " + key);
+        var recordState = recordOf(scope.get(catalogue), key);
+        if (recordState == null) {
+            notFound(response, UNKNOWN_RECORD + key);
             return;
         }
-        var state = record.members.get(member);
+        var state = recordState.members.get(member);
         if (state == null) {
             notFound(response, "unknown catalogue member: " + member);
             return;
@@ -312,49 +328,49 @@ public final class MockCatalogueRoutes {
         var body = bodyOf(request);
         var revision = body == null ? null : revisionOf(body);
         if (revision == null) {
-            invalid(response, "The catalogue write needs a revision", List.of());
+            invalid(response, REVISION_NEEDED, List.of());
             return;
         }
-        if (revision != record.revision) {
-            conflict(response, catalogue, key, record);
+        if (revision != recordState.revision) {
+            conflict(response, catalogue, key, recordState);
             return;
         }
         var base = scenario().get(catalogue).get(key).members.get(member);
         state.value = base.value;
         state.level = SHIPPED;
         state.overrides = null;
-        record.revision++;
-        response.json(200, changed(catalogue, key, record));
+        recordState.revision++;
+        response.json(200, changed(catalogue, key, recordState));
     }
 
     private void switchRecord(MockHttpRequest request, MockHttpResponse response, String catalogue, String key,
             boolean enabled, @Nullable String scopeKey) throws IOException {
         var scope = scopeOf(scopeKey);
-        var record = record(scope.get(catalogue), key);
-        if (record == null) {
-            notFound(response, "unknown catalogue record: " + key);
+        var recordState = recordOf(scope.get(catalogue), key);
+        if (recordState == null) {
+            notFound(response, UNKNOWN_RECORD + key);
             return;
         }
         var body = bodyOf(request);
         var revision = body == null ? null : revisionOf(body);
         if (revision == null) {
-            invalid(response, "The catalogue write needs a revision", List.of());
+            invalid(response, REVISION_NEEDED, List.of());
             return;
         }
-        if (revision != record.revision) {
-            conflict(response, catalogue, key, record);
+        if (revision != recordState.revision) {
+            conflict(response, catalogue, key, recordState);
             return;
         }
-        record.enabled = enabled;
-        record.revision++;
-        response.json(200, changed(catalogue, key, record));
+        recordState.enabled = enabled;
+        recordState.revision++;
+        response.json(200, changed(catalogue, key, recordState));
     }
 
     private static boolean valid(String catalogue, String member, @Nullable Object value) {
-        if ("domains".equals(catalogue) && "ecosystem".equals(member)) {
+        if (DOMAINS.equals(catalogue) && "ecosystem".equals(member)) {
             return value instanceof String text && ECOSYSTEMS.contains(text);
         }
-        if ("domains".equals(catalogue) && "implementation".equals(member)) {
+        if (DOMAINS.equals(catalogue) && "implementation".equals(member)) {
             return value instanceof String text && !text.isBlank();
         }
         return value != null;
@@ -369,10 +385,10 @@ public final class MockCatalogueRoutes {
         return finding;
     }
 
-    private static Map<String, Object> changed(String catalogue, String key, RecordState record) throws IOException {
+    private static Map<String, Object> changed(String catalogue, String key, RecordState recordState) {
         var body = new LinkedHashMap<String, Object>();
         body.put(KEY_CATALOGUE, catalogue);
-        body.put(KEY_RECORDS, List.of(record.toMap(key)));
+        body.put(KEY_RECORDS, List.of(recordState.toMap(key)));
         return body;
     }
 
@@ -395,9 +411,9 @@ public final class MockCatalogueRoutes {
         }
     }
 
-    private static void conflict(MockHttpResponse response, String catalogue, String key, RecordState record)
+    private static void conflict(MockHttpResponse response, String catalogue, String key, RecordState recordState)
             throws IOException {
-        var body = new LinkedHashMap<String, Object>(changed(catalogue, key, record));
+        var body = new LinkedHashMap<String, Object>(changed(catalogue, key, recordState));
         body.put(KEY_ERROR, KEY_CONFLICT);
         response.json(409, body);
     }

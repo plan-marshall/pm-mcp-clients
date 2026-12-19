@@ -29,6 +29,7 @@ import org.jline.reader.LineReaderBuilder;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.config.AspectOwnedKeys;
+import de.planmarshall.api.config.ConfigCheckFinding;
 import de.planmarshall.api.config.ConfigCheckRequest;
 import de.planmarshall.api.config.ConfigCheckResult;
 import de.planmarshall.api.config.ConfigFindingClass;
@@ -107,6 +108,7 @@ public final class ConfigCommand implements Callable<Integer> {
     private static final String CONFLICT = "conflict";
     private static final String ERROR = "error";
     private static final String SHOW_UNREADABLE = "operator.config.show.unreadable";
+    private static final String CHECK_UNREADABLE = "operator.config.check.unreadable";
     static final String NO_SETTING = "operator.settings.no_setting";
     private static final String APPLY_AGAIN = "operator.settings.apply_again";
     private static final String KEY = "key";
@@ -1078,12 +1080,12 @@ public final class ConfigCommand implements Callable<Integer> {
             try {
                 resolved = root == null || root.isBlank() ? context.workingDirectory()
                                     : Path.of(root).toAbsolutePath().normalize();
-            } catch (InvalidPathException e) {
-                return cannotRun(err, locale, MessageCatalogue.format(locale,
+            } catch (InvalidPathException _) {
+                return cannotRun(err, MessageCatalogue.format(locale,
                                     "operator.config.check.root_unreadable", Map.of("root", root)));
             }
             if (!Files.isDirectory(resolved) || !Files.isReadable(resolved)) {
-                return cannotRun(err, locale, MessageCatalogue.format(locale,
+                return cannotRun(err, MessageCatalogue.format(locale,
                                     "operator.config.check.root_unreadable", Map.of("root", resolved.toString())));
             }
             var response = send(resolved, locale, err);
@@ -1091,16 +1093,15 @@ public final class ConfigCommand implements Callable<Integer> {
                 return 2;
             }
             if (response.status() != 200) {
-                return cannotRun(err, locale, MessageCatalogue.format(locale,
-                                    "operator.config.check.unreadable", Map.of("reason", "HTTP " + response.status())));
+                return cannotRun(err, MessageCatalogue.format(locale, CHECK_UNREADABLE,
+                                    Map.of(REASON, "HTTP " + response.status())));
             }
             ConfigCheckResult result;
             try {
                 result = ConfigCheckResult.fromJson(response.bodyText());
             } catch (IOException e) {
-                return cannotRun(err, locale, MessageCatalogue.format(locale,
-                                    "operator.config.check.unreadable",
-                                    Map.of("reason", Objects.toString(e.getMessage(), "unreadable body"))));
+                return cannotRun(err, MessageCatalogue.format(locale, CHECK_UNREADABLE,
+                                    Map.of(REASON, Objects.toString(e.getMessage(), "unreadable body"))));
             }
             if (json) {
                 out.println(response.bodyText().strip());
@@ -1112,13 +1113,13 @@ public final class ConfigCommand implements Callable<Integer> {
             return result.findings().isEmpty() ? 0 : 1;
         }
 
-        private HttpResponse send(Path resolved, String locale, PrintWriter err) {
+        private @Nullable HttpResponse send(Path resolved, String locale, PrintWriter err) {
             try {
                 return context.runtime(true).send(HttpRequest.json("POST", CHECK_PATH,
                                     new ConfigCheckRequest(resolved.toString()).toJson()));
             } catch (IOException e) {
-                err.println(MessageCatalogue.format(locale, "operator.config.check.unreadable",
-                                    Map.of("reason", Objects.toString(e.getMessage(),
+                err.println(MessageCatalogue.format(locale, CHECK_UNREADABLE,
+                                    Map.of(REASON, Objects.toString(e.getMessage(),
                                                         MessageCatalogue.format(locale,
                                                                             "operator.config.check.runtime_unreachable",
                                                                             Map.of())))));
@@ -1127,7 +1128,7 @@ public final class ConfigCommand implements Callable<Integer> {
             }
         }
 
-        private static int cannotRun(PrintWriter err, String locale, String message) {
+        private static int cannotRun(PrintWriter err, String message) {
             err.println(message);
             err.flush();
             return 2;
@@ -1142,11 +1143,9 @@ public final class ConfigCommand implements Callable<Integer> {
             var sorted = new ArrayList<>(result.findings());
             sorted.sort(Comparator.comparingInt(finding -> rank(finding.classification())));
             for (var finding : sorted) {
-                var locator = finding.pointer() != null ? finding.pointer()
-                                    : finding.line() != null ? finding.line().toString() : "";
                 out.println(MessageCatalogue.format(locale, "operator.config.check.row", Map.of(
                                     "file", finding.file(),
-                                    "locator", locator,
+                                    "locator", locator(finding),
                                     "reason", finding.reason(),
                                     "class", finding.classification().wire())));
             }
@@ -1154,6 +1153,13 @@ public final class ConfigCommand implements Callable<Integer> {
                                 "refuse_lifecycle", count(result, ConfigFindingClass.REFUSE_LIFECYCLE),
                                 "refuse_use", count(result, ConfigFindingClass.REFUSE_USE),
                                 "degrade", count(result, ConfigFindingClass.DEGRADE))));
+        }
+
+        private static String locator(ConfigCheckFinding finding) {
+            if (finding.pointer() != null) {
+                return finding.pointer();
+            }
+            return finding.line() != null ? finding.line().toString() : "";
         }
 
         private static int rank(ConfigFindingClass classification) {

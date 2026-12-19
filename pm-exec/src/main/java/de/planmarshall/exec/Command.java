@@ -135,6 +135,29 @@ sealed interface Command {
         if (args.size() == 1 && PROBE.equals(args.getFirst())) {
             return new Probe();
         }
+        var parsed = parseOptions(args);
+        if (parsed.selfCheck()) {
+            if (parsed.next() < args.size()) {
+                throw new UsageException(SELF_CHECK + " cannot be combined with a launch argument");
+            }
+            return new SelfCheck(parsed.writes(), parsed.reads(), parsed.denied(), parsed.listedRead());
+        }
+        if (parsed.next() >= args.size() - 1) {
+            throw new UsageException("missing '-- <program>'");
+        }
+        var argv = args.subList(parsed.next() + 1, args.size());
+        absolute("program", argv.getFirst());
+        if (parsed.listedRead() && !parsed.denied().isEmpty()) {
+            throw new UsageException(LISTED_READ + " cannot be combined with " + DENY_READ);
+        }
+        return new Launch(parsed.writes(), parsed.reads(), parsed.denied(), parsed.listedRead(), argv);
+    }
+
+    record ParsedOptions(boolean selfCheck, boolean listedRead, List<Path> writes, List<Path> reads,
+            List<Path> denied, int next) {
+    }
+
+    private static ParsedOptions parseOptions(List<String> args) throws UsageException {
         var writes = new ArrayList<Path>();
         var reads = new ArrayList<Path>();
         var denied = new ArrayList<Path>();
@@ -146,40 +169,24 @@ sealed interface Command {
             if (SELF_CHECK.equals(option)) {
                 selfCheck = true;
                 i++;
-                continue;
-            }
-            if (LISTED_READ.equals(option)) {
+            } else if (LISTED_READ.equals(option)) {
                 listedRead = true;
                 i++;
-                continue;
+            } else {
+                if (i + 1 >= args.size()) {
+                    throw new UsageException("option " + option + " needs a value");
+                }
+                var value = absolute(option, args.get(i + 1));
+                switch (option) {
+                    case WRITE -> writes.add(value);
+                    case READ, READ_ONLY, SOCKET -> reads.add(value);
+                    case DENY_READ -> denied.add(value);
+                    default -> throw new UsageException("unknown option " + option);
+                }
+                i += 2;
             }
-            if (i + 1 >= args.size()) {
-                throw new UsageException("option " + option + " needs a value");
-            }
-            var value = absolute(option, args.get(i + 1));
-            switch (option) {
-                case WRITE -> writes.add(value);
-                case READ, READ_ONLY, SOCKET -> reads.add(value);
-                case DENY_READ -> denied.add(value);
-                default -> throw new UsageException("unknown option " + option);
-            }
-            i += 2;
         }
-        if (selfCheck) {
-            if (i < args.size()) {
-                throw new UsageException(SELF_CHECK + " cannot be combined with a launch argument");
-            }
-            return new SelfCheck(writes, reads, denied, listedRead);
-        }
-        if (i >= args.size() - 1) {
-            throw new UsageException("missing '-- <program>'");
-        }
-        var argv = args.subList(i + 1, args.size());
-        absolute("program", argv.getFirst());
-        if (listedRead && !denied.isEmpty()) {
-            throw new UsageException(LISTED_READ + " cannot be combined with " + DENY_READ);
-        }
-        return new Launch(writes, reads, denied, listedRead, argv);
+        return new ParsedOptions(selfCheck, listedRead, writes, reads, denied, i);
     }
 
     private static Path absolute(String what, String value) throws UsageException {

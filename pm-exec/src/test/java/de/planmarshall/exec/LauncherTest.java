@@ -123,11 +123,25 @@ class LauncherTest {
         }
 
         @Test
+        @DisplayName("Linux without a fixture write set reports filesystem not applicable")
+        void linuxWithoutFixture() throws Exception {
+            int exit = launcher(Os.LINUX, new FakeKernel(3)).run(List.of("--self-check"));
+
+            assertEquals(0, exit, err());
+            assertEquals(
+                    "{\"pm_exec\":\"self_check\",\"checks\":{\"filesystem\":\"not_applicable\","
+                            + "\"egress\":\"not_applicable\",\"resolver\":\"not_applicable\","
+                            + "\"seccomp\":\"not_applicable\",\"signal\":\"not_applicable\"}}",
+                    out());
+        }
+
+        @Test
         @DisplayName("Linux enforces the filesystem refusal and its positive control")
         void linux() throws Exception {
             var kernel = new FakeKernel(3);
+            var write = Files.createDirectories(temp.resolve("allowed"));
 
-            int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check"));
+            int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check", "--write", write.toString()));
 
             assertEquals(0, exit, err());
             assertEquals(
@@ -142,8 +156,9 @@ class LauncherTest {
         void forbiddenActLetThrough() throws Exception {
             var kernel = new FakeKernel(3);
             kernel.letForbiddenThrough = true;
+            var write = Files.createDirectories(temp.resolve("allowed"));
 
-            int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check"));
+            int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check", "--write", write.toString()));
 
             assertEquals(0, exit);
             assertEquals(
@@ -162,8 +177,9 @@ class LauncherTest {
                     return false;
                 }
             };
+            var write = Files.createDirectories(temp.resolve("allowed"));
 
-            int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check"));
+            int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check", "--write", write.toString()));
 
             assertEquals(0, exit);
             assertTrue(out().contains("\"filesystem\":\"control_failed\""), out());

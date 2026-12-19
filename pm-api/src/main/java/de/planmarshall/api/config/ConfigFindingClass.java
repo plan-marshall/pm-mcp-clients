@@ -9,6 +9,8 @@
  */
 package de.planmarshall.api.config;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * The consequence class of a configuration-check finding (candidate wire contract):
  * {@code refuse_lifecycle} and {@code refuse_use} are refusing classes, {@code degrade} is the
@@ -45,7 +47,7 @@ public enum ConfigFindingClass {
      * @param wire the wire spelling
      * @return the class, or {@code null} when unknown
      */
-    public static ConfigFindingClass fromWireOrNull(String wire) {
+    public static @Nullable ConfigFindingClass fromWireOrNull(@Nullable String wire) {
         for (var value : values()) {
             if (value.wire.equals(wire)) {
                 return value;

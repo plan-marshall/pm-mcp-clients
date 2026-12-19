@@ -56,13 +56,16 @@ public final class MockConfigRoutes {
     /** The path of the team-configuration check (candidate wire contract). */
     public static final String CHECK_PATH = PATH + "/check";
 
+    /** The team configuration file of the default check findings. */
+    private static final String TEAM_FILE = "team/marshall.yaml";
+
     /** The scenario of findings the check route answers by default. */
     private static final List<ConfigCheckFinding> CHECK_FINDINGS = List.of(
-            new ConfigCheckFinding("team/marshall.yaml", "/roles/0/model", null, "unknown model",
+            new ConfigCheckFinding(TEAM_FILE, "/roles/0/model", null, "unknown model",
                     ConfigFindingClass.DEGRADE),
-            new ConfigCheckFinding("team/marshall.yaml", null, 12, "unknown lifecycle",
+            new ConfigCheckFinding(TEAM_FILE, null, 12, "unknown lifecycle",
                     ConfigFindingClass.REFUSE_LIFECYCLE),
-            new ConfigCheckFinding("team/marshall.yaml", "/providers/0", 8, "provider unavailable",
+            new ConfigCheckFinding(TEAM_FILE, "/providers/0", 8, "provider unavailable",
                     ConfigFindingClass.REFUSE_USE));
 
     private static final String KEY_VALUE = "value";

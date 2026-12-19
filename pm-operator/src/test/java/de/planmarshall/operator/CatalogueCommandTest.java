@@ -56,7 +56,7 @@ class CatalogueCommandTest {
     }
 
     @AfterEach
-    void tearDown() throws Exception {
+    void tearDown() {
         if (mock != null) {
             mock.close();
         }
@@ -109,7 +109,7 @@ class CatalogueCommandTest {
         int refused = executeWithInput("n\n", "catalogue", "domains", "set", "java", "implementation", "gradle");
         var prompt = out.toString();
         out.getBuffer().setLength(0);
-        int show = execute("catalogue", "domains", "show");
+        execute("catalogue", "domains", "show");
 
         assertAll(
                             () -> assertEquals(1, refused, prompt + err.toString()),
