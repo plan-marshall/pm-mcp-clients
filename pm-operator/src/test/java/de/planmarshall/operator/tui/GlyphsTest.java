@@ -125,7 +125,7 @@ class GlyphsTest {
                             () -> assertEquals("\u2013", utf8.get(NodeState.NOT_TAKEN)),
                             () -> assertEquals("\u00b7", utf8.get(NodeState.NOT_IN_PLAN)),
                             () -> assertEquals("+", ascii.get(NodeState.DONE)),
-                            () -> assertEquals(">", ascii.get(NodeState.RUNNING)),
+                            () -> assertEquals("|", ascii.get(NodeState.RUNNING)),
                             () -> assertEquals("!", ascii.get(NodeState.WAITING_FOR_OPERATOR)),
                             () -> assertEquals("x", ascii.get(NodeState.FAILED)),
                             () -> assertEquals("o", ascii.get(NodeState.PLANNED)),

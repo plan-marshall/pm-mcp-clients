@@ -19,9 +19,10 @@ import org.jspecify.annotations.Nullable;
  * on a leading one- or two-cell glyph only; its text stays in the terminal's default foreground at
  * full strength, and no text is faint (faint is the layout's rule {@code ─} alone).
  *
- * <p>The switch-off rules: no colour without a TTY, with {@code NO_COLOR} set to a non-empty value,
- * or with {@code TERM=dumb}. Bold, dim and reverse stay unless {@code TERM=dumb}.
- * {@code console.colour} is not consulted (the operator's decision of 2026-12-03).
+ * <p>The switch-off rules: no colour or SGR without a TTY, with {@code TERM=dumb} or
+ * {@code TERM=dumb-color}, or on a pipe; {@code NO_COLOR} switches the colours off and keeps bold,
+ * reverse and the faint rule {@code ─}. {@code console.colour} is not consulted (the operator's
+ * decision of 2026-12-03).
  */
 public record Style(boolean colourEnabled, boolean attributesEnabled) {
 
@@ -41,7 +42,7 @@ public record Style(boolean colourEnabled, boolean attributesEnabled) {
         DONE(32),
         /** The danger colour, red. */
         DANGER(31),
-        /** The muted weight, dim. */
+        /** The muted role: draws plain text (no faint text). */
         MUTED(2),
         /** The place weight, bold. */
         PLACE(1),

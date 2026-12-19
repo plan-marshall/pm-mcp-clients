@@ -18,8 +18,9 @@ import de.planmarshall.operator.tui.Style;
 
 /**
  * Resolves the colour roles and weights the operator's terminal allows for the printed paths and
- * the dialogues: no colour without a TTY, with {@code NO_COLOR} set to a non-empty value, or with
- * {@code TERM=dumb}; bold, dim and reverse stay unless {@code TERM=dumb}.
+ * the dialogues: no colour or SGR without a TTY, on a pipe, with {@code TERM=dumb} or
+ * {@code TERM=dumb-color}; {@code NO_COLOR} drops colour only and keeps bold, reverse and the faint
+ * rule.
  */
 @UtilityClass
 public class OperatorStyle {

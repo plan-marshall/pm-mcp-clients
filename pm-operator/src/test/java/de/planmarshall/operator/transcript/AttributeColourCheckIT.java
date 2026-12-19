@@ -114,6 +114,8 @@ class AttributeColourCheckIT {
         var faintText = violations("abc", "row 1: 0-2 d\n");
         var faintRule = violations("\u2500\u2500\u2500", "row 1: 0-2 d\n");
         var reverseColour = violations("  \u2713 done", "row 1: 0-1 - 2-2 rc2 3-6 r\n");
+        var background = violations("abc", "row 1: 0-2 g4\n");
+        var backgroundSelected = violations("abc", "row 1: 0-2 rg4\n");
 
         assertFalse(textCell.isEmpty(), "a role colour on a text cell is a violation");
         assertTrue(glyphCell.isEmpty(), "a role colour on a one-cell glyph is allowed: " + glyphCell);
@@ -121,6 +123,8 @@ class AttributeColourCheckIT {
         assertFalse(faintText.isEmpty(), "faint on text is a violation");
         assertTrue(faintRule.isEmpty(), "faint on the rule is allowed: " + faintRule);
         assertFalse(reverseColour.isEmpty(), "a role colour on a selected cell is a violation");
+        assertFalse(background.isEmpty(), "a background colour is a violation");
+        assertFalse(backgroundSelected.isEmpty(), "a background colour on a selected cell is a violation");
     }
 
     /**
@@ -176,6 +180,7 @@ class AttributeColourCheckIT {
         boolean dim = false;
         boolean reverse = false;
         int colour = -1;
+        int background = -1;
         int index = 0;
         while (index < style.length()) {
             char flag = style.charAt(index);
@@ -187,16 +192,21 @@ class AttributeColourCheckIT {
             } else if (flag == 'r') {
                 reverse = true;
                 index++;
-            } else if (flag == 'c') {
+            } else if (flag == 'c' || flag == 'g') {
                 int digits = index + 1;
                 while (digits < style.length() && Character.isDigit(style.charAt(digits))) {
                     digits++;
                 }
                 if (digits == index + 1) {
-                    violations.add("row " + row + " has a colour token without a number: " + style);
+                    violations.add("row " + row + " has a background-colour token without a number: " + style);
                     return;
                 }
-                colour = Integer.parseInt(style.substring(index + 1, digits));
+                int parsed = Integer.parseInt(style.substring(index + 1, digits));
+                if (flag == 'c') {
+                    colour = parsed;
+                } else {
+                    background = parsed;
+                }
                 index = digits;
             } else {
                 violations.add("row " + row + " has an unreadable style token: " + style);
@@ -204,9 +214,14 @@ class AttributeColourCheckIT {
             }
         }
         var cells = columns(text, end + 1);
+        var ruleLine = text.strip().matches("-+");
+        if (background >= 0) {
+            violations.add("row " + row + " cols " + start + "-" + end
+                                + " carry a background colour g" + background);
+        }
         if (dim) {
             for (int column = start; column <= end; column++) {
-                if (cells[column] != RULE) {
+                if (cells[column] != RULE && !(ruleLine && (cells[column] == '-' || cells[column] == ' '))) {
                     violations.add("row " + row + " cols " + start + "-" + end
                                         + " are faint on text, faint is only the rule \u2500");
                     break;
