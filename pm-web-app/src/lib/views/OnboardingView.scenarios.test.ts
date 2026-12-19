@@ -1070,7 +1070,7 @@ describe('OnboardingView against the mock runtime states', () => {
     await fireEvent.click(screen.getByTestId('role-departure-reject-qgate'));
 
     const row = screen.getByTestId('role-row-qgate');
-    expect(row).toHaveTextContent('Departure rejected');
+    expect(row).toHaveTextContent('Default');
     expect(row).toHaveTextContent('claude · sonnet-5.5');
 
     await fireEvent.click(screen.getByTestId('roles-record'));

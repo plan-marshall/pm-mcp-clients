@@ -212,7 +212,8 @@
    * Kinds of the origin word, one status label per row.
    *
    * - `unmet` is an open role: no chosen model of the class it needs;
-   * - `accepted` and `rejected` are the operator's decision on a steward's departure;
+   * - `accepted` is the operator's acceptance of a steward's departure; a rejected departure
+   *   returns the row to the default;
    * - `changed` is the operator's own assignment;
    * - `steward` is a departure still to decide;
    * - `default` is the shipped assignment.
@@ -223,7 +224,7 @@
   function originOf(role: RoleRow): string {
     const decision = decisions[role.role];
     if (decision === 'accept') return 'accepted';
-    if (decision === 'reject') return 'rejected';
+    if (decision === 'reject') return 'default';
     if (isChanged(role)) return 'changed';
     if (isOpen(role)) return 'unmet';
     return role.origin === 'steward' ? 'steward' : role.origin === 'changed' ? 'changed' : 'default';
