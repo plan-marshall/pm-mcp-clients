@@ -10,7 +10,6 @@
 package de.planmarshall.operator.overview;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -26,7 +25,6 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.ActivePlanSummary;
-import de.planmarshall.api.overview.EndedWorkItem;
 import de.planmarshall.api.overview.EndedWorkPage;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
@@ -277,9 +275,9 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             if (projectsRefusal == null) {
                 var emptyText = MessageCatalogue.format(locale, "operator.overview.empty", Map.of())
                                     + " " + MessageCatalogue.format(locale, "operator.overview.empty.fix",
-                                                        Map.of("command", "plan add --project <name>",
-                                                                            "projects", "projects",
-                                                                            "count", projects.size()));
+                                    Map.of("command", "plan add --project <name>",
+                                                        "projects", "projects",
+                                                        "count", projects.size()));
                 return List.of(TuiRow.leaf(EMPTY_ROW_ID, emptyText));
             }
             return rows;
@@ -425,8 +423,8 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         var name = MessageCatalogue.format(locale, band.nameKey(), Map.of());
         return new TuiRow(bandRowId(band.id()),
                             List.of(TuiSegment.styled(band.glyph() + " ", band.glyphRole()),
-                                TuiSegment.styled(name, Style.Role.PLACE),
-                                TuiSegment.plain(" " + band.count())),
+                                                TuiSegment.styled(name, Style.Role.PLACE),
+                                                TuiSegment.plain(" " + band.count())),
                             null, false, false);
     }
 
@@ -518,9 +516,9 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                 var time = TIME.format(item.endedAt().atZone(clock.getZone()));
                 var status = isShipped(item.outcome())
                                     ? MessageCatalogue.format(locale, "operator.overview.ended.shipped",
-                                                        Map.of("time", time))
+                                    Map.of("time", time))
                                     : MessageCatalogue.format(locale, "operator.overview.ended.failed",
-                                                        Map.of("time", time));
+                                    Map.of("time", time));
                 if (isShipped(item.outcome()) && item.pullRequestNumber() != null) {
                     status += " #" + item.pullRequestNumber();
                 }

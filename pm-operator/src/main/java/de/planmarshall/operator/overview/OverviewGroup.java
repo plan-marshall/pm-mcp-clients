@@ -10,6 +10,7 @@
 package de.planmarshall.operator.overview;
 
 import java.util.List;
+import java.util.Locale;
 
 import de.planmarshall.api.overview.NeedsOperatorKind;
 
@@ -48,7 +49,7 @@ public enum OverviewGroup {
      * @return the stable id fragment of the group's row
      */
     public String id() {
-        return name().toLowerCase(java.util.Locale.ROOT);
+        return name().toLowerCase(Locale.ROOT);
     }
 
     /**

@@ -22,6 +22,8 @@ import java.util.stream.Collectors;
 import org.jline.utils.AttributedString;
 
 import org.junit.jupiter.api.DisplayName;
+
+import de.planmarshall.api.message.MessageCatalogue;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -132,8 +134,8 @@ class TuiLayoutTest {
     @Test
     @DisplayName("operator.overview.connected is removed from the catalogue")
     void connectedKeyRemoved() {
-        assertFalse(de.planmarshall.api.message.MessageCatalogue.hasKey("en", "operator.overview.connected"));
-        assertFalse(de.planmarshall.api.message.MessageCatalogue.hasKey("de", "operator.overview.connected"));
+        assertFalse(MessageCatalogue.hasKey("en", "operator.overview.connected"));
+        assertFalse(MessageCatalogue.hasKey("de", "operator.overview.connected"));
     }
 
     @Test
@@ -234,9 +236,9 @@ class TuiLayoutTest {
     void minimumHeightIsTwentyRows() {
         assertAll(
                             () -> assertEquals(20, TuiLayout.MIN_ROWS),
-                            () -> assertTrue(de.planmarshall.api.message.MessageCatalogue.hasKey("en",
+                            () -> assertTrue(MessageCatalogue.hasKey("en",
                                                 "operator.tui.unavailable.too_small")),
-                            () -> assertTrue(de.planmarshall.api.message.MessageCatalogue.hasKey("de",
+                            () -> assertTrue(MessageCatalogue.hasKey("de",
                                                 "operator.tui.unavailable.too_small"))
         );
     }

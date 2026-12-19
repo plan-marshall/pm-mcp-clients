@@ -12,6 +12,8 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -96,7 +98,7 @@ public final class NeedsCommand implements Callable<Integer> {
     }
 
     private int executeAllPages(RuntimeSender sender, PrintWriter out, String locale) throws IOException {
-        var items = new java.util.ArrayList<NeedsOperatorItem>();
+        var items = new ArrayList<NeedsOperatorItem>();
         NeedsOperatorPage first = null;
         int pageNumber = 1;
         while (true) {
@@ -122,7 +124,7 @@ public final class NeedsCommand implements Callable<Integer> {
     }
 
     private int printPage(PrintWriter out, NeedsOperatorPage list, String locale,
-                        java.util.List<NeedsOperatorItem> items, int startNumber) {
+                        List<NeedsOperatorItem> items, int startNumber) {
         var style = OperatorStyle.of(context);
         if (items.isEmpty()) {
             var emptyKey = MessageCatalogue.hasKey(locale, "operator.needs.empty")

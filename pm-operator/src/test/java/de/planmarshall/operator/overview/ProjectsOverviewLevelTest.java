@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -33,7 +32,6 @@ import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.ProjectDetailResponse;
-import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
@@ -127,8 +125,8 @@ class ProjectsOverviewLevelTest {
     void fourBandsBelow120() {
         var item = decisionItem("Q-001", "Plan One", 60);
         var level = level(needsPage(item), List.of(detail("proj-a", List.of(
-                            plan("plan-run", "Fix Relay", "execute", "running", 2, 3, null),
-                            plan("plan-wait", "Relay metrics", "execute", "paused", 0, 0, "paused")))),
+                                                plan("plan-run", "Fix Relay", "execute", "running", 2, 3, null),
+                                                plan("plan-wait", "Relay metrics", "execute", "paused", 0, 0, "paused")))),
                             List.of(ended("proj-a", List.of(endedItem("plan-ship", "Relay ships", "merged", 1800, 211),
                                                 endedItem("plan-fail", "Relay fails", "aborted", 3600, null)))));
 
@@ -302,7 +300,7 @@ class ProjectsOverviewLevelTest {
                             () -> assertEquals("\u2016", OverviewFormatting.stateGlyph("pausing")),
                             () -> assertEquals("\u2016", OverviewFormatting.stateGlyph("held")),
                             () -> assertFalse(Glyphs.utf8Table().contains("\u23f8"), "the pause sign is gone from the table"),
-                            () -> assertTrue(TuiLayout.displayWidth(OverviewFormatting.stateGlyph("paused")) == 1)
+                            () -> assertEquals(1, TuiLayout.displayWidth(OverviewFormatting.stateGlyph("paused")))
         );
     }
 

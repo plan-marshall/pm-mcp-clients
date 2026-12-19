@@ -245,7 +245,7 @@ public final class TuiLayout {
             var reconnect = text(MessageCatalogue.format(locale, "operator.frame.reconnecting", Map.of()));
             right = reconnect.isEmpty() ? List.of()
                                 : List.of(new HeaderRun(reconnect, Style.Role.DANGER,
-                                                    displayWidth(RECONNECTING)));
+                                displayWidth(RECONNECTING)));
         } else {
             right = countRuns(screen);
         }

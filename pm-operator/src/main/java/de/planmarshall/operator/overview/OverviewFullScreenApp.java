@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +38,7 @@ import de.planmarshall.api.changes.PlanChangesAnswer;
 import de.planmarshall.api.changes.PlanChangesRoutes;
 import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.api.control.HoldRecord;
+import de.planmarshall.api.display.Display;
 import de.planmarshall.api.event.EventKind;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
@@ -248,7 +250,7 @@ public final class OverviewFullScreenApp {
     private final AtomicReference<List<ProjectDetailResponse>> cachedDetails = new AtomicReference<>(List.of());
     private final AtomicReference<List<EndedWorkPage>> cachedEndedPages = new AtomicReference<>(List.of());
     private final AtomicReference<NeedsOperatorPage> cachedNeedsOperator = new AtomicReference<>();
-    private final Set<OverviewGroup> unfoldedGroups = java.util.EnumSet.noneOf(OverviewGroup.class);
+    private final Set<OverviewGroup> unfoldedGroups = EnumSet.noneOf(OverviewGroup.class);
     private final AtomicReference<ProjectsOverviewLevel> currentOverviewLevel = new AtomicReference<>();
     private final AtomicReference<ProjectsExplorerLevel> explorerLevel = new AtomicReference<>();
     private final AtomicReference<ProjectDetailResponse> currentProjectDetail = new AtomicReference<>();
@@ -940,7 +942,7 @@ public final class OverviewFullScreenApp {
             if (item.plan() != null && planId.equals(item.plan().id())) {
                 var kind = OverviewFormatting.formatNeedsItemKind(item.kind(), locale);
                 var subject = OverviewFormatting.formatNeedsItemSubject(item, locale);
-                return subject.isBlank() ? kind : kind + de.planmarshall.operator.tui.Glyphs.SEP + subject;
+                return subject.isBlank() ? kind : kind + Glyphs.SEP + subject;
             }
         }
         return null;
@@ -960,8 +962,8 @@ public final class OverviewFullScreenApp {
                                 ? MessageCatalogue.format(locale, kindKey, Map.of())
                                 : OverviewFormatting.clean(hold.kind());
             var time = hold.lastTriedAt() != null
-                                ? de.planmarshall.api.display.Display.time(locale, hold.lastTriedAt(),
-                                                    de.planmarshall.api.display.Display.TimeStyle.SHORT, clock)
+                                ? Display.time(locale, hold.lastTriedAt(),
+                                Display.TimeStyle.SHORT, clock)
                                 : "";
             return MessageCatalogue.format(locale, "operator.plan.header.holds",
                                 Map.of("kind", kind, "time", time));

@@ -175,7 +175,7 @@ class OverviewKeysTest {
     private String rowOf(String text) {
         return app.stack().visibleRows().stream().filter(row -> row.line().contains(text)).map(TuiRow::id)
                             .findFirst().orElseThrow(() -> new AssertionError("no row names " + text + ": "
-                                                + app.stack().visibleRows()));
+                            + app.stack().visibleRows()));
     }
 
     private List<String> rowIds() {

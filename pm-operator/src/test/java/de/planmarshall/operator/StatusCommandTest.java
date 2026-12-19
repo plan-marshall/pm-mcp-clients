@@ -36,6 +36,7 @@ import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.overview.ProjectOverviewResponse;
 import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.operator.tui.TuiLayout;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -280,8 +281,8 @@ class StatusCommandTest {
                             () -> assertTrue(output.contains("cleanup"), output),
                             () -> assertTrue(output.contains("credentials"), output),
                             () -> assertTrue(output.contains("plan plan-1"), output),
-                            () -> assertEquals(0, lines.stream().filter(line -> de.planmarshall.operator.tui.TuiLayout
-                                                .displayWidth(line) > 80).count(),
+                            () -> assertEquals(0, lines.stream().filter(line -> TuiLayout
+                                                                    .displayWidth(line) > 80).count(),
                                                 "a status line passed 80 columns:\n" + output)
         );
     }

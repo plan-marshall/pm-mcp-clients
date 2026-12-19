@@ -23,6 +23,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jline.terminal.impl.DumbTerminal;
@@ -35,7 +36,7 @@ import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.MockRuntimeConfig;
 import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.runtime.MockTiming;
-import de.planmarshall.operator.overview.OverviewFormatting;
+import de.planmarshall.operator.tui.TuiLayout;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -370,7 +371,7 @@ class NeedsCommandTest {
                             + "\"items\":[{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-1\",\"blocks\":\"plan\"}]}";
         var pageTwo = "{\"page\":2,\"total_pages\":2,\"has_newer\":true,\"has_older\":false,\"total\":2,"
                             + "\"items\":[{\"kind\":\"cleanup_due\",\"blocks\":\"nothing\"}]}";
-        var requested = new java.util.ArrayList<String>();
+        var requested = new ArrayList<String>();
         NeedsCommand.RuntimeSender sender = request -> {
             requested.add(request.target());
             return new HttpResponse(200, "application/json",
@@ -417,7 +418,7 @@ class NeedsCommandTest {
         var lines = output.toString().lines().toList();
         assertAll(
                             () -> assertEquals(0, lines.stream().filter(line ->
-                                                de.planmarshall.operator.tui.TuiLayout.displayWidth(line) > 80).count(),
+                                                                    TuiLayout.displayWidth(line) > 80).count(),
                                                 "a line passed 80 columns: " + output),
                             () -> assertTrue(output.toString().contains("plan " + longPlan), output.toString()),
                             () -> assertTrue(output.toString().contains("cleanup"), output.toString()),

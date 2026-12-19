@@ -10,9 +10,12 @@
 package de.planmarshall.operator.planview;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
@@ -145,8 +148,8 @@ public final class WorkerActivityLevel {
     /**
      * @return the link target titles that two different target ids share in this activity
      */
-    private java.util.Set<String> sharedLinkTitles() {
-        var idsByTitle = new java.util.HashMap<String, java.util.Set<String>>();
+    private Set<String> sharedLinkTitles() {
+        var idsByTitle = new HashMap<String, Set<String>>();
         for (var entry : activity.entries()) {
             if (ActivityEntryKind.fromValue(entry.kind()) != ActivityEntryKind.LINK) {
                 continue;
@@ -156,9 +159,9 @@ public final class WorkerActivityLevel {
                 continue;
             }
             var targetId = linkTargetId(entry);
-            idsByTitle.computeIfAbsent(title, key -> new java.util.HashSet<>()).add(targetId);
+            idsByTitle.computeIfAbsent(title, key -> new HashSet<>()).add(targetId);
         }
-        var shared = new java.util.HashSet<String>();
+        var shared = new HashSet<String>();
         idsByTitle.forEach((title, ids) -> {
             if (ids.size() > 1) {
                 shared.add(title);
@@ -189,7 +192,7 @@ public final class WorkerActivityLevel {
                             "tokens", tokens));
     }
 
-    private static String entryLine(String locale, ActivityEntry entry, java.util.Set<String> sharedTitles) {
+    private static String entryLine(String locale, ActivityEntry entry, Set<String> sharedTitles) {
         var timestamp = PlanViewFormatting.clean(entry.timestamp());
         var kind = ActivityEntryKind.fromValue(entry.kind());
         var kindWord = switch (kind) {
@@ -226,7 +229,7 @@ public final class WorkerActivityLevel {
      * @param sharedTitles titles two different targets share
      * @return the entry's body
      */
-    private static String linkEvent(String locale, ActivityEntry entry, java.util.Set<String> sharedTitles) {
+    private static String linkEvent(String locale, ActivityEntry entry, Set<String> sharedTitles) {
         var raw = safe(entry.toolTarget());
         var colon = raw.indexOf(':');
         var relation = colon > 0 ? raw.substring(0, colon) : raw;
