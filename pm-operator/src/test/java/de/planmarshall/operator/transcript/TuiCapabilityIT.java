@@ -87,7 +87,7 @@ class TuiCapabilityIT {
 
     @BeforeEach
     void startRuntime() throws IOException {
-        Assumptions.assumeTrue(Files.isExecutable(Path.of(SCRIPT)), SCRIPT + " is not available");
+        NativeRequirements.requireScript();
         startScenario(StandardScenarios.FULLY_ONBOARDED);
     }
 

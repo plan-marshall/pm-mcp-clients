@@ -79,7 +79,7 @@ final class DialogueHarness implements AutoCloseable {
      * @throws IOException if the mock cannot start
      */
     static DialogueHarness start(String scenario) throws IOException {
-        Assumptions.assumeTrue(Files.isExecutable(Path.of(SCRIPT)), SCRIPT + " is not available");
+        NativeRequirements.requireScript();
         var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(scenario).recordActBodies(true)
                             .timing(MockTiming.ORDERED).build());
         try {

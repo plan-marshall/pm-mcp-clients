@@ -56,7 +56,6 @@ class ConsoleNoticeIT {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(20);
     private static final String SCRIPT = "/usr/bin/script";
-    private static final Pattern SGR = Pattern.compile("\u001b\\[[0-9;]*m");
 
     /** The badge of the showroom: the open project setup, then three decisions and one pause. */
     private static final String BADGE =
@@ -214,7 +213,7 @@ class ConsoleNoticeIT {
      * @return how often the text appears outside SGR toggles
      */
     private static int noticeTimes(String raw, String needle) {
-        return DialogueHarness.times(SGR.matcher(raw).replaceAll(""), needle);
+        return DialogueHarness.times(Sgr.strip(raw), needle);
     }
 
     private static void leave(PtySession session) throws IOException, InterruptedException {
@@ -229,7 +228,7 @@ class ConsoleNoticeIT {
     }
 
     private static MockRuntime start() throws IOException {
-        Assumptions.assumeTrue(Files.isExecutable(Path.of(SCRIPT)), SCRIPT + " is not available");
+        NativeRequirements.requireScript();
         var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(StandardScenarios.FULLY_ONBOARDED)
                             .timing(MockTiming.ORDERED).build());
         MockMachine.recordLiveRuntime(runtime);

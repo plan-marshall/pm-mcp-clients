@@ -101,11 +101,16 @@ class PmExecIT {
 
     static List<String> launcher() {
         var nativeBinary = Path.of(System.getProperty("pm.exec.native", "target/pm-exec"));
-        if (!Files.isExecutable(nativeBinary) && Boolean.getBoolean("pm.it.native.required")) {
+        var required = Boolean.getBoolean("pm.it.native.required");
+        var jvm = Boolean.getBoolean("pm.it.jvm");
+        if (required && jvm) {
+            fail("-Dpm.it.native.required=true and -Dpm.it.jvm=true cannot be combined");
+        }
+        if (!Files.isExecutable(nativeBinary) && required) {
             fail("native binary " + nativeBinary.toAbsolutePath()
                     + " is missing; -Dpm.it.native.required=true requires it");
         }
-        if (Files.isExecutable(nativeBinary)) {
+        if (Files.isExecutable(nativeBinary) && !jvm) {
             return List.of(nativeBinary.toAbsolutePath().toString());
         }
         var java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
@@ -282,8 +287,12 @@ class PmExecIT {
         @BeforeEach
         void requireLandlock() throws Exception {
             var probe = run(List.of("--probe"));
-            assumeTrue(probe.out().contains("\"confinement\":\"confined\""),
-                    "Landlock ABI >= 3 needed for confined landlock tests: " + probe.out());
+            if (!probe.out().contains("\"confinement\":\"confined\"")) {
+                if (Boolean.getBoolean("pm.it.native.required")) {
+                    fail("Landlock ABI >= 3 needed for confined landlock tests: " + probe.out());
+                }
+                assumeTrue(false, "Landlock ABI >= 3 needed for confined landlock tests: " + probe.out());
+            }
         }
 
         @Test

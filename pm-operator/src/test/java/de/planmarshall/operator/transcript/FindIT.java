@@ -41,7 +41,6 @@ class FindIT {
     private static final String EPIC_VIEW = "\u00b7 epic \u00b7 running";
 
     private static final Duration POLL = Duration.ofMillis(25);
-    private static final Pattern SGR = Pattern.compile("\u001b\\[[0-9;]*m");
 
     @Test
     @DisplayName("/relay lists the matches and selecting the first opens its view")
@@ -55,7 +54,7 @@ class FindIT {
             // the viewport once all matches flush; wait on the choice prompt at the bottom, then
             // verify the header and first match in the full scrollback.
             awaitText(session, "Open a match:");
-            var plain = SGR.matcher(session.rawOutput()).replaceAll("");
+            var plain = Sgr.strip(session.rawOutput());
             assertTrue(plain.contains("Go to work by name"), plain);
             assertTrue(plain.contains("Fix Relay Transport"), plain);
 

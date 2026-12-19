@@ -4,6 +4,10 @@
 # check is not in a ruleset yet: the operator decides that after it has run green for a while.
 name: Native Image
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 on:
   push:
     branches: [main]
@@ -70,3 +74,14 @@ jobs:
           export GITHUB_TOKEN="$MAVEN_GITHUB_TOKEN"
           unset MAVEN_GITHUB_TOKEN
           ./mvnw verify -Pnative,integration-tests -Dpm.it.native.required=true
+
+      - name: Upload native test output
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-image-test-output
+          if-no-files-found: ignore
+          path: |
+            **/target/failsafe-reports/**
+            **/target/surefire-reports/**
+            pm-operator/target/native-measurements.txt

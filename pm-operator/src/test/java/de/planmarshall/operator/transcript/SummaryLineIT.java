@@ -135,7 +135,7 @@ class SummaryLineIT {
     }
 
     private static MockRuntime start(String scenario) throws IOException {
-        Assumptions.assumeTrue(Files.isExecutable(Path.of(SCRIPT)), SCRIPT + " is not available");
+        NativeRequirements.requireScript();
         var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(scenario).timing(MockTiming.ORDERED).build());
         MockMachine.recordLiveRuntime(runtime);
         return runtime;

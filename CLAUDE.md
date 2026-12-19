@@ -55,6 +55,9 @@ holds only what is specific to this repository.
 - Integration tests: `./mvnw verify -Pintegration-tests`
 - Native binaries and their integration tests: `./mvnw verify -Pnative,integration-tests` with `GRAALVM_HOME` and
   `JAVA_HOME` set to a GraalVM 25 installation
+- Native-image job: `.github/workflows/native-image.yml` builds all three native binaries with GraalVM 25 and runs
+  `./mvnw verify -Pnative,integration-tests -Dpm.it.native.required=true`; with that property a missing native binary,
+  an empty `GRAALVM_HOME` or `JAVA_HOME`, or `-Dpm.it.jvm=true` fails instead of falling back to the JVM
 - Always build and test through Maven and JUnit; never run `javac` directly or write ad-hoc verifier classes.
 - The compiler runs with `failOnWarning`: fix deprecations and warnings, don't suppress them.
 - `.mvn/maven.config` passes `.mvn/settings.xml` (the organisation's package registry, no token) as global

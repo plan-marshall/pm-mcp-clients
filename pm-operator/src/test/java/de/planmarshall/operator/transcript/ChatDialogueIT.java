@@ -107,7 +107,7 @@ class ChatDialogueIT {
     @Test
     @DisplayName("s during streamed reply stops the reply and keeps the text so far")
     void streamedReplyStopKeepsPartialText() throws Exception {
-        Assumptions.assumeTrue(Files.isExecutable(Path.of(SCRIPT)), SCRIPT + " is not available");
+        NativeRequirements.requireScript();
         var question = "Slow-" + Generators.letterStrings(5, 8).next();
         var binary = BinaryUnderTest.locate("pm-operator", PmOperator.class, MachinePaths.class,
                             CommandLine.class, JsonFactory.class, Terminal.class, LineReader.class, QrCode.class);
