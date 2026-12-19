@@ -47,7 +47,9 @@ class ProjectsOverviewLevelTest {
         assertEquals(ProjectsOverviewLevel.EMPTY_ROW_ID, row.id());
         assertFalse(row.openable());
         assertFalse(row.needsOperator());
-        assertTrue(row.line().contains("Nothing runs"));
+        assertTrue(row.line().contains("Nothing needs you and nothing runs"), row.line());
+        assertTrue(row.line().contains("plan add --project"), row.line());
+        assertTrue(row.line().contains("projects"), row.line());
     }
 
     @Test

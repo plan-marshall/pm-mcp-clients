@@ -97,13 +97,27 @@ class ProjectsExplorerLevelTest {
     }
 
     @Test
-    @DisplayName("an empty machine shows the empty text alone")
+    @DisplayName("an empty machine shows the empty text naming its act")
     void emptyExplorer() {
         var rows = new ProjectsExplorerLevel(new ProjectExplorer(List.of(), List.of(), List.of(), List.of()), false)
                             .rows("en", CLOCK);
         assertEquals(1, rows.size());
         assertEquals(ProjectsExplorerLevel.EMPTY_ROW_ID, rows.getFirst().id());
         assertTrue(rows.getFirst().line().contains("No project is enrolled yet."));
+        assertTrue(rows.getFirst().line().contains("+ add"), rows.getFirst().line());
+    }
+
+    @Test
+    @DisplayName("a project whose setup still needs something never reads ready")
+    void readinessAgreesWithOverview() {
+        var setupPending = new EnrolledProject("plan-marshall", "plan-marshall", null,
+                            ProjectReadiness.READY, "setup needs you", 1, 0, 1, null, false, false);
+        var explorer = new ProjectExplorer(List.of(), List.of(), List.of(setupPending), List.of());
+        var rows = new ProjectsExplorerLevel(explorer, false).rows("en", CLOCK);
+        var line = rows.stream().filter(row -> row.line().contains("plan-marshall"))
+                            .map(TuiRow::line).findFirst().orElseThrow();
+        assertTrue(line.contains("setup needs"), line);
+        assertFalse(line.contains(" \u00b7 ready"), line);
     }
 
     @Test

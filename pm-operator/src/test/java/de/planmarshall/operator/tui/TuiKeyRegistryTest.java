@@ -419,4 +419,11 @@ class TuiKeyRegistryTest {
                             () -> assertFalse(seen.contains(TuiKeyAction.PAGE_UP))
         );
     }
+
+    @Test
+    @DisplayName("the explorer keeps its add key at 80 columns over the sort and filter keys")
+    void explorerKeepsAddAtEightyColumns() {
+        var footer = TuiKeyRegistry.footer(TuiLevel.Kind.PROJECTS, "en", 0, 79, false);
+        assertTrue(footer.contains("+ add"), footer);
+    }
 }
