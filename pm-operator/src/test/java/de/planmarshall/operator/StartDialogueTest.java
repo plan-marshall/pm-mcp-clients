@@ -242,7 +242,7 @@ class StartDialogueTest {
         var rendered = renderEntry(StandardScenarios.START_RATE_LIMITED, "ent-3f9a2c41");
         assertAll(
                             () -> assertTrue(rendered.contains("rate limited until"), rendered),
-                            () -> assertTrue(rendered.contains("resets_at 1792507200"), rendered),
+                            () -> assertTrue(rendered.contains("resets at 1792507200"), rendered),
                             () -> assertTrue(rendered.contains("no credential for GitHub"), rendered));
     }
 

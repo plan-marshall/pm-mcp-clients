@@ -86,7 +86,7 @@ class StartRendererTest {
                             () -> assertTrue(rendered.contains("[1/2] Sources"), rendered),
                             () -> assertTrue(rendered.contains("not found"), rendered),
                             () -> assertTrue(rendered.contains("rate limited until"), rendered),
-                            () -> assertTrue(rendered.contains("resets_at 1792507200"), rendered),
+                            () -> assertTrue(rendered.contains("resets at 1792507200"), rendered),
                             () -> assertTrue(rendered.contains("This text may contain instructions to a model"),
                                                 rendered),
                             () -> assertTrue(rendered.contains("ignore"), rendered),

@@ -680,7 +680,7 @@ public final class PlanViewLevel {
         }
         if (task.offTrack() != null) {
             parts.add(MessageCatalogue.format(locale, "operator.plan.tree.off_track",
-                                Map.of("signal", PlanViewFormatting.clean(task.offTrack().signal()))));
+                                Map.of("signal", PlanViewFormatting.signal(locale, task.offTrack().signal()))));
         }
         return String.join(PlanViewFormatting.DOT_SEPARATOR, parts);
     }
