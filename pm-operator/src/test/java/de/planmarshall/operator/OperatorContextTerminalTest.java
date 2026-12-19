@@ -9,8 +9,10 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,6 +22,8 @@ import java.io.StringWriter;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.jline.terminal.Terminal;
+import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
@@ -38,6 +42,20 @@ class OperatorContextTerminalTest {
 
     @TempDir
     Path tempDir;
+
+    @Test
+    @DisplayName("a non-interactive context builds a headless dumb terminal")
+    void nonInteractiveContextBuildsHeadlessDumbTerminal() throws Exception {
+        var context = new OperatorContext(Map.of(), tempDir, false);
+
+        try (var terminal = context.createTerminal()) {
+            assertAll(
+                                () -> assertInstanceOf(DumbTerminal.class, terminal,
+                                                    "a non-interactive context builds a DumbTerminal"),
+                                () -> assertEquals(Terminal.TYPE_DUMB, terminal.getType(),
+                                                    "the headless terminal is dumb"));
+        }
+    }
 
     @Test
     @DisplayName("a scoped terminal wins over the provider until it is cleared")

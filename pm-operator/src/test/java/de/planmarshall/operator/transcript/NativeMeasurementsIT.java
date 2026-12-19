@@ -15,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import io.nayuki.qrcodegen.QrCode;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -125,7 +127,8 @@ class NativeMeasurementsIT {
     @Test
     @DisplayName("the terminal the console reads from is built on the FFM provider, never the JNI one")
     void terminalProviderIsNotJni() throws Exception {
-        try (var terminal = TerminalBuilder.builder().system(false).ffm(true).dumb(true).build()) {
+        try (var terminal = TerminalBuilder.builder().system(false).ffm(true).dumb(true)
+                                 .streams(InputStream.nullInputStream(), OutputStream.nullOutputStream()).build()) {
             var name = terminal.getClass().getName();
             assertFalse(name.toLowerCase(Locale.ROOT).contains("jni"),
                                 "the console must not use the JNI provider (it unpacks a native library): " + name);
@@ -154,7 +157,8 @@ class NativeMeasurementsIT {
      * @return the provider the terminal is built on, as the console would build it
      */
     private static String providerName() {
-        try (var terminal = TerminalBuilder.builder().system(false).ffm(true).dumb(true).build()) {
+        try (var terminal = TerminalBuilder.builder().system(false).ffm(true).dumb(true)
+                                 .streams(InputStream.nullInputStream(), OutputStream.nullOutputStream()).build()) {
             return terminal.getClass().getSimpleName();
         }
         catch (IOException e) {
