@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -131,7 +132,7 @@ class HarnessDiscoveryTest {
         var canonical = """
                             {"client_id":"fixture","detection":{"precedence":60,"primary_signals":[],"secondary_signals":[]},"identity":{"version_pattern":null,"version_probe":null}}""";
         var digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                            .digest(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                            .digest(canonical.getBytes(StandardCharsets.UTF_8)));
         Files.createDirectories(profiles.resolve("verification"));
         Files.writeString(profiles.resolve("verification/fixture.json"),
                             "{\"profile_digest\":\"" + digest + "\"}");

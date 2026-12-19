@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -172,7 +173,7 @@ class OperatorGateTest {
             var canonical = """
                                 {"client_id":"fixture","detection":{"precedence":60,"primary_signals":[{"equals":null,"variable":"FIXTURE_HARNESS_SIGNAL"}],"secondary_signals":[]},"identity":{"version_pattern":null,"version_probe":null}}""";
             var digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                                .digest(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                                .digest(canonical.getBytes(StandardCharsets.UTF_8)));
             var verification = Files.createDirectories(profiles.resolve("verification"));
             Files.writeString(verification.resolve("fixture.json"),
                                 "{\"profile_digest\":\"" + digest + "\"}");
