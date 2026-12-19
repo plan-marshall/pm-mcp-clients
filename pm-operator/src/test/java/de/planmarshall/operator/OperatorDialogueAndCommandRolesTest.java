@@ -815,7 +815,9 @@ class OperatorDialogueAndCommandRolesTest {
             var out = new StringWriter();
             var termOut = new ByteArrayOutputStream();
             var env = env(fixture.environment(), noColor, dumb);
-            try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), termOut)) {
+            var type = dumb ? "dumb" : "xterm-256color";
+            try (var terminal = new DumbTerminal(type, type, new ByteArrayInputStream(new byte[0]), termOut,
+                                     StandardCharsets.UTF_8)) {
                 var ctx = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> terminal, null);
                 var console = new PmConsole(ctx);
                 var reader = LineReaderBuilder.builder().terminal(terminal).build();

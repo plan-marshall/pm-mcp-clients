@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import java.util.Locale;
 import lombok.experimental.UtilityClass;
+import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.operator.tui.Glyphs;
@@ -30,8 +31,19 @@ public class OperatorStyle {
      * @return the style the terminal and its environment allow
      */
     public static Style of(OperatorContext context) {
+        return of(context, null);
+    }
+
+    /**
+     * @param context  the operator context
+     * @param terminal the active terminal, or {@code null} to read a terminal scoped on the
+     *                 context
+     * @return the style the active terminal and its environment allow
+     */
+    public static Style of(OperatorContext context, @Nullable Terminal terminal) {
         return Style.forEnvironment(context.isInteractiveTerminal(),
-                            context.clientEnvironment().buildEnvironment());
+                            context.clientEnvironment().buildEnvironment(),
+                            terminal != null ? terminal.getType() : context.activeTerminalType());
     }
 
     /**

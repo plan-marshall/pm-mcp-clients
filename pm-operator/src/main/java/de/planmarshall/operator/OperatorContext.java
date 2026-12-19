@@ -373,6 +373,16 @@ public final class OperatorContext {
     }
 
     /**
+     * @return the terminal type of the innermost terminal lent to this context, or {@code null}
+     *         when no terminal is scoped
+     */
+    @Nullable
+    String activeTerminalType() {
+        var scoped = scopedTerminal();
+        return scoped != null ? scoped.getType() : null;
+    }
+
+    /**
      * Tells whether this context created the terminal and must close it, as opposed to one lent by
      * {@link #useTerminal(Terminal)}. Every {@code finally} that closes a terminal consults this
      * predicate, so a nested verb never closes the console's or a view's terminal.

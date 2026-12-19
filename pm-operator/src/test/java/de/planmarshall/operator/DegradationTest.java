@@ -24,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.MachinePaths;
@@ -63,6 +64,8 @@ class DegradationTest {
                 response.json(200, "[]");
             } else if ("/api/v1/reports".equals(target)) {
                 response.json(200, "{\"unread_count\":0,\"items\":[]}");
+            } else if ("/api/v1/web/pairings".equals(target)) {
+                response.json(201, "{\"code\":\"FRESH-CODE\",\"url\":\"http://127.0.0.1:7420/pair#code=FRESH-CODE\"}");
             } else {
                 response.send(404, null, "");
             }
@@ -187,7 +190,7 @@ class DegradationTest {
     }
 
     @Test
-    @DisplayName("a dumb terminal JLine built still disables OSC, bell and tab insertion when TERM names xterm")
+    @DisplayName("a dumb terminal JLine built still disables OSC, bell, SGR notices and tab insertion when TERM names xterm")
     void dumbTerminalTypeWinsOverEnvironment() throws Exception {
         try (var fixture = RuntimeFixture.create()) {
             var user = Generators.letterStrings(4, 12).next();
@@ -195,13 +198,29 @@ class DegradationTest {
             var output = runDumbConsole(fixture,
                                 Map.of("TERM", "xterm-256color", "USER", user, "HOSTNAME", host),
                                 "\u0007he\t\nweb copy ssh\nexit\n");
+            var label = Generators.letterStrings(4, 12).next();
+            var notices = new ByteArrayOutputStream();
+            try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), notices)) {
+                var reader = LineReaderBuilder.builder().terminal(terminal).build();
+                var environment = new HashMap<>(fixture.environment());
+                environment.put("TERM", "xterm-256color");
+                environment.put("LANG", "en_US.UTF-8");
+                var context = new OperatorContext(environment, tempDir, true,
+                                    ClientEnvironment.capture(environment), () -> terminal, null);
+                var console = new PmConsole(context);
+                console.applyConsoleEvent(null, Map.of("type", "paired", "label", label), reader);
+                console.applyConsoleEvent("device.paired", Map.of("type", "paired", "label", label), reader);
+            }
+            var noticeText = notices.toString(StandardCharsets.UTF_8);
 
             assertAll(
                                 () -> assertTrue(output.contains("Commands:"), output),
                                 () -> assertFalse(output.contains("\u0007"), output),
                                 () -> assertTrue(output.contains("ssh -L 7420:127.0.0.1:7420 " + user + "@" + host),
                                                     output),
-                                () -> assertFalse(output.contains("\u001b]52;c;"), output));
+                                () -> assertFalse(output.contains("\u001b]52;c;"), output),
+                                () -> assertTrue(noticeText.contains("Paired: " + label), noticeText),
+                                () -> assertFalse(noticeText.contains("\u001b["), noticeText));
         }
     }
 

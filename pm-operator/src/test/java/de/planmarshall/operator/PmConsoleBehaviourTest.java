@@ -162,7 +162,7 @@ class PmConsoleBehaviourTest {
     void notificationFromEnvelope() throws Exception {
         var rendered = new ByteArrayOutputStream();
         try (var terminal = new DumbTerminal("xterm", "xterm-256color",
-                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
+                                 new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var context = new OperatorContext(fixture.environment(), tempDir, true,
                                 ClientEnvironment.capture(fixture.environment()),
@@ -200,7 +200,7 @@ class PmConsoleBehaviourTest {
         });
         var rendered = new ByteArrayOutputStream();
         try (var terminal = new DumbTerminal("xterm", "xterm-256color",
-                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
+                                 new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var context = new OperatorContext(fixture.environment(), tempDir, true,
                                 ClientEnvironment.capture(fixture.environment()),
@@ -236,7 +236,7 @@ class PmConsoleBehaviourTest {
         });
         var rendered = new ByteArrayOutputStream();
         try (var terminal = new DumbTerminal("xterm", "xterm-256color",
-                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
+                                 new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var context = new OperatorContext(fixture.environment(), tempDir, true,
                                 ClientEnvironment.capture(fixture.environment()),
                                 () -> terminal, null);
@@ -296,7 +296,7 @@ class PmConsoleBehaviourTest {
                                                 new ByteArrayInputStream(new byte[0]), rendered,
                                                 StandardCharsets.UTF_8), null));
         try (var terminal = new DumbTerminal("xterm", "xterm-256color",
-                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
+                                 new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var thread = console.startEventListener(reader, terminal);
             try {
@@ -317,7 +317,7 @@ class PmConsoleBehaviourTest {
     void notificationPayload() throws Exception {
         var rendered = new ByteArrayOutputStream();
         try (var terminal = new DumbTerminal("xterm", "xterm-256color",
-                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
+                                 new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var context = new OperatorContext(fixture.environment(), tempDir, true,
                                 ClientEnvironment.capture(fixture.environment()),
@@ -934,7 +934,7 @@ class PmConsoleBehaviourTest {
         });
         var rendered = new ByteArrayOutputStream();
         try (var terminal = new DumbTerminal("xterm", "xterm-256color",
-                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
+                                 new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var context = new OperatorContext(fixture.environment(), tempDir, true,
                                 ClientEnvironment.capture(fixture.environment()),
                                 () -> terminal, null);

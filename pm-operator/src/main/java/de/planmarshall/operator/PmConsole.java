@@ -49,6 +49,7 @@ import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.OnboardingSource;
 import de.planmarshall.operator.dialogue.StateDialogue;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TerminalCapability;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiScreenDriver;
@@ -283,7 +284,7 @@ public final class PmConsole {
                                     .map(badge -> badge.replace("%", "%%"))
                                     .toList();
                 var line = reader.readLine(ascii(ConsolePrompt.format(locale, promptBadges, reconnecting.get(),
-                                    OperatorStyle.of(context))));
+                                    OperatorStyle.of(context, reader.getTerminal()))));
                 return line == null ? null : line.trim();
             } catch (UserInterruptException e) {
                 var partial = e.getPartialLine();
@@ -383,7 +384,7 @@ public final class PmConsole {
     private void continueOnboarding(PrintWriter out, LineReader reader, String locale, Terminal terminal) {
         try {
             var runtime = context.runtime(true);
-            var style = OperatorStyle.of(context);
+            var style = OperatorStyle.of(context, terminal);
             var dialogue = new StateDialogue(new OnboardingSource(runtime, context.gate(), entryFlow.aspects()), out,
                                 locale, stateId -> new ChoicePrompt(reader, out, locale, stateId).style(style))
                                 .style(style);
@@ -392,7 +393,7 @@ public final class PmConsole {
             // leaving the dialogue sends nothing; the runtime keeps the state it reports, and the
             // badge still follows whatever the dialogue left behind
         } catch (OperatorRefusedException e) {
-            RefusalRenderer.render(out, locale, e, OperatorStyle.of(context));
+            RefusalRenderer.render(out, locale, e, OperatorStyle.of(context, terminal));
             out.flush();
         } catch (IOException _) {
             out.println(MessageCatalogue.format(locale, "onboard.error.no_state", Map.of()));
@@ -839,7 +840,8 @@ public final class PmConsole {
      */
     void applyConsoleEvent(@Nullable String eventName, Map<String, Object> eventMap, LineReader reader) {
         var locale = locale();
-        var notices = noticesOf(locale, eventName, eventMap);
+        var style = OperatorStyle.of(context, reader.getTerminal());
+        var notices = noticesOf(locale, eventName, eventMap, style);
         for (var notice : notices) {
             var category = categoryOf(notice.kind());
             if (!noticeBuffer.hold(category, countOf(eventMap, category))) {
@@ -861,7 +863,7 @@ public final class PmConsole {
                 printAboveOrHold(reader, ConsoleNotice.formatPairedNotice(locale, label != null && !label.isBlank()
                                                         ? label
                                                         : MessageCatalogue.format(locale, "common.unknown", Map.of()),
-                                    OperatorStyle.of(context)));
+                                    style));
             }
             issueFreshCodeAbove(reader);
         } else if ("fresh_code".equals(type)) {
@@ -880,8 +882,7 @@ public final class PmConsole {
      * @return the notices, empty when the event raises none
      */
     private List<NeedsOperatorNotices.Notice> noticesOf(String locale, @Nullable String eventName,
-                        Map<String, Object> eventMap) {
-        var style = OperatorStyle.of(context);
+                        Map<String, Object> eventMap, Style style) {
         var notice = ConsoleNotice.fromEventMap(locale, eventName, eventMap, style);
         if (notice != null) {
             var kind = ConsoleNotice.noticeKindOf(eventName, eventMap);

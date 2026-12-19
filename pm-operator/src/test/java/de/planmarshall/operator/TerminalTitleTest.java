@@ -31,7 +31,7 @@ class TerminalTitleTest {
     void writesOsc() throws Exception {
         var rendered = new ByteArrayOutputStream();
         try (var terminal = new DumbTerminal("xterm", "xterm-256color", new ByteArrayInputStream(new byte[0]),
-                            rendered, StandardCharsets.UTF_8)) {
+                                 rendered, StandardCharsets.UTF_8)) {
             TerminalTitle.set(terminal, Map.of("TERM", "xterm-256color"), "pm-operator");
         }
         assertTrue(rendered.toString(StandardCharsets.UTF_8).contains("\u001B]0;pm-operator\u0007"));
@@ -42,7 +42,7 @@ class TerminalTitleTest {
     void neutralizes() throws Exception {
         var rendered = new ByteArrayOutputStream();
         try (var terminal = new DumbTerminal("xterm", "xterm-256color", new ByteArrayInputStream(new byte[0]),
-                            rendered, StandardCharsets.UTF_8)) {
+                                 rendered, StandardCharsets.UTF_8)) {
             TerminalTitle.set(terminal, Map.of("TERM", "xterm-256color"), "x\u001B]52;c;c2VjcmV0\u0007y\nz");
         }
         var text = rendered.toString(StandardCharsets.UTF_8);
