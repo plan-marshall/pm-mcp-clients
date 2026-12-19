@@ -229,6 +229,18 @@ class TuiLayoutTest {
         }
     }
 
+    @Test
+    @DisplayName("the view needs at least 20 rows and the too-small text exists in both languages")
+    void minimumHeightIsTwentyRows() {
+        assertAll(
+                            () -> assertEquals(20, TuiLayout.MIN_ROWS),
+                            () -> assertTrue(de.planmarshall.api.message.MessageCatalogue.hasKey("en",
+                                                "operator.tui.unavailable.too_small")),
+                            () -> assertTrue(de.planmarshall.api.message.MessageCatalogue.hasKey("de",
+                                                "operator.tui.unavailable.too_small"))
+        );
+    }
+
     @Nested
     @DisplayName("width thresholds")
     class Widths {

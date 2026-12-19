@@ -289,6 +289,44 @@ class TuiScreenDriverTest {
     }
 
     @Test
+    @DisplayName("a terminal below 20 rows does not open and prints the too-small text")
+    void tooSmallFallsBack() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(80, 19)) {
+            var stack = stack(3);
+            var result = new TuiScreenDriver(virtual.terminal(), "en")
+                                .run(() -> screen(stack, true), handler(stack));
+            assertAll(
+                                () -> assertEquals(TuiScreenDriver.Result.TOO_SMALL, result),
+                                () -> assertTrue(virtual.rawOutput().contains("too small"), virtual.rawOutput()),
+                                () -> assertFalse(virtual.alternateScreenActive()),
+                                () -> assertEquals(0, virtual.alternation().entries())
+            );
+        }
+    }
+
+    @Test
+    @DisplayName("a terminal of exactly 20 rows still draws")
+    void twentyRowsDraws() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(80, 20)) {
+            var stack = stack(3);
+            var thread = new Thread(() -> {
+                try {
+                    new TuiScreenDriver(virtual.terminal(), "en")
+                                        .run(() -> screen(stack, true), handler(stack));
+                } catch (IOException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            thread.start();
+            await(() -> virtual.alternateScreenActive()
+                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 0")));
+            virtual.type("q");
+            join(thread);
+            assertFalse(virtual.alternateScreenActive());
+        }
+    }
+
+    @Test
     @DisplayName("restores the terminal when the renderer throws")
     void restoresOnException() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {

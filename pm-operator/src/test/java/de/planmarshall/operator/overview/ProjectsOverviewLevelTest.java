@@ -9,27 +9,43 @@
  */
 package de.planmarshall.operator.overview;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import de.planmarshall.api.overview.ActivePlanSummary;
+import de.planmarshall.api.overview.EndedWorkItem;
+import de.planmarshall.api.overview.EndedWorkPage;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
+import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.api.overview.WorkLocation;
+import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.RowLayout;
+import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
+import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+@EnableGeneratorController
 @DisplayName("ProjectsOverviewLevel")
 class ProjectsOverviewLevelTest {
 
@@ -37,7 +53,7 @@ class ProjectsOverviewLevelTest {
     private final Clock clock = Clock.fixed(baseInstant, ZoneOffset.UTC);
 
     @Test
-    @DisplayName("empty projects list produces non-selectable empty placeholder row")
+    @DisplayName("empty overview produces the non-selectable empty placeholder row")
     void emptyProjects() {
         var level = new ProjectsOverviewLevel(List.of());
         var rows = level.rows("en", clock);
@@ -53,21 +69,42 @@ class ProjectsOverviewLevelTest {
     }
 
     @Test
-    @DisplayName("level metadata contains localized breadcrumb title")
+    @DisplayName("level metadata contains the agreed overview title")
     void levelMetadata() {
         var enLevel = ProjectsOverviewLevel.level("en");
         assertEquals(TuiLevel.Kind.OVERVIEW, enLevel.kind());
-        assertEquals("Running work \u00b7 projects", enLevel.title());
+        assertEquals("What needs you \u00b7 what runs", enLevel.title());
 
         var deLevel = ProjectsOverviewLevel.level("de");
-        assertEquals("Laufende Arbeit \u00b7 Projekte", deLevel.title());
+        assertEquals("Was dich braucht \u00b7 was l\u00e4uft", deLevel.title());
+    }
+
+    @Test
+    @DisplayName("every kind of NeedsOperatorKind belongs to exactly one group by its constant")
+    void everyKindIsGrouped() {
+        for (var kind : NeedsOperatorKind.values()) {
+            assertNotNull(ProjectsOverviewLevel.groupOf(kind), "no group for " + kind);
+        }
+        for (var kind : List.of(NeedsOperatorKind.DECISION, NeedsOperatorKind.WAIVER)) {
+            assertEquals(OverviewGroup.DECIDE, ProjectsOverviewLevel.groupOf(kind), kind.name());
+        }
+        for (var kind : List.of(NeedsOperatorKind.FINDINGS, NeedsOperatorKind.LANDING_FAILED)) {
+            assertEquals(OverviewGroup.REVIEW, ProjectsOverviewLevel.groupOf(kind), kind.name());
+        }
+        for (var kind : List.of(NeedsOperatorKind.HELD, NeedsOperatorKind.CONDITION,
+                            NeedsOperatorKind.STALLED, NeedsOperatorKind.INTEGRITY_HOLD,
+                            NeedsOperatorKind.WAITS_FOR_YOU, NeedsOperatorKind.OTHER)) {
+            assertEquals(OverviewGroup.UNBLOCK, ProjectsOverviewLevel.groupOf(kind), kind.name());
+        }
+        for (var kind : List.of(NeedsOperatorKind.SETUP, NeedsOperatorKind.CREDENTIAL,
+                            NeedsOperatorKind.CLEANUP_DUE)) {
+            assertEquals(OverviewGroup.MACHINE, ProjectsOverviewLevel.groupOf(kind), kind.name());
+        }
     }
 
     @Test
     @DisplayName("two items of one kind and one link that belong to different work get distinct row ids")
     void itemsOfOneKindAndLinkGetDistinctRowIds() {
-        // One kind, one link and one moment: only the plan the item belongs to tells the two apart,
-        // so a row id that drops the work location gives both the same id.
         var link = "/api/v1/plans/shared";
         var since = baseInstant.minusSeconds(60);
         var first = new NeedsOperatorItem(NeedsOperatorKind.CONDITION, link, null, null,
@@ -86,105 +123,268 @@ class ProjectsOverviewLevelTest {
     }
 
     @Test
-    @DisplayName("formats project rows with attention markers, summaries and relative times")
-    void projectRowsFormatting() {
-        var p1 = new ProjectSummary("proj-a", "Project Alpha", 2, 1, 0, null, false, baseInstant.minusSeconds(120));
-        var p2 = new ProjectSummary("proj-b", "Project Beta", 1, 0, 2, null, false, baseInstant.minusSeconds(600));
-        var p3 = new ProjectSummary("proj-c", "Project Setup", 0, 0, 0, null, true, null);
+    @DisplayName("the root shows the four bands, the folded groups below 120 columns and their heading counts")
+    void fourBandsBelow120() {
+        var item = decisionItem("Q-001", "Plan One", 60);
+        var level = level(needsPage(item), List.of(detail("proj-a", List.of(
+                            plan("plan-run", "Fix Relay", "execute", "running", 2, 3, null),
+                            plan("plan-wait", "Relay metrics", "execute", "paused", 0, 0, "paused")))),
+                            List.of(ended("proj-a", List.of(endedItem("plan-ship", "Relay ships", "merged", 1800, 211),
+                                                endedItem("plan-fail", "Relay fails", "aborted", 3600, null)))));
 
-        var level = new ProjectsOverviewLevel(List.of(p1, p2, p3));
-        var rows = level.rows("en", clock);
+        var rows = level.rows("en", clock, 80, 24, Set.of());
+        var lines = lines(rows);
 
-        assertEquals(3, rows.size());
-
-        // The runtime serves the order; the client keeps it (activity moves no row).
-        var first = rows.get(0);
-        assertEquals("proj-a", first.id());
-        assertFalse(first.needsOperator());
-        assertTrue(first.line().contains("Project Alpha"));
-        assertTrue(first.line().contains("2 plans"));
-        assertTrue(first.line().contains("1 epic"));
-        assertTrue(first.line().contains("2 min ago"));
-
-        var second = rows.get(1);
-        assertEquals("proj-b", second.id());
-        assertTrue(second.needsOperator());
-        assertTrue(second.line().contains("! 2"));
-        assertTrue(second.line().contains("Project Beta"));
-        assertTrue(second.line().contains("1 plan"));
-        assertTrue(second.line().contains("10 min ago"));
-
-        var third = rows.get(2);
-        assertEquals("proj-c", third.id());
-        assertTrue(third.needsOperator());
-        assertTrue(third.line().contains("! 1"));
-        assertTrue(third.line().contains("Project Setup"));
-        assertTrue(third.line().contains("setup needs you"));
+        assertAll(
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("! Needs you")), lines),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("Runs now")), lines),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains(Glyphs.PAUSED + " Waits")), lines),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("\u2713 Ended today")), lines),
+                            () -> assertTrue(rows.stream().anyMatch(row -> row.line().contains("Decide")
+                                                && row.line().contains("Plan One")), rows.toString()),
+                            () -> assertFalse(rows.stream().anyMatch(row -> row.id().equals(ProjectsOverviewLevel.rowIdOf(item))),
+                                                "below 120 a folded group shows no item row: " + rows),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("Fix Relay")
+                                                && line.contains("execute 2/3")), lines),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("Relay metrics")
+                                                && line.contains("paused at execute")), lines),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("Relay ships")
+                                                && line.contains("shipped 11:30 #211")), lines),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("Relay fails")
+                                                && line.contains("failed 11:00")), lines)
+        );
     }
 
     @Test
-    @DisplayName("localizes summaries and relative times in German")
-    void germanProjectRows() {
-        var p = new ProjectSummary("proj-a", "Projekt A", 1, 0, 0, null, false, baseInstant.minusSeconds(300));
-        var level = new ProjectsOverviewLevel(List.of(p));
-        var rows = level.rows("de", clock);
-
-        assertEquals(1, rows.size());
-        var row = rows.getFirst();
-        assertTrue(row.line().contains("1 Plan"));
-        assertTrue(row.line().contains("vor 5 min"));
+    @DisplayName("an unfolded group shows its need rows in place, with the command whole")
+    void unfoldedGroupShowsRowsInPlace() {
+        var item = decisionItem("Q-001", "Plan One", 60);
+        var level = level(needsPage(item), List.of(), List.of());
+        var rows = level.rows("en", clock, 80, 24, Set.of(OverviewGroup.DECIDE));
+        var needRow = rows.stream().filter(row -> row.id().equals(ProjectsOverviewLevel.rowIdOf(item)))
+                            .findFirst().orElseThrow();
+        var drawn = compose(needRow, 80 - 2);
+        assertAll(
+                            () -> assertTrue(rowIndex(rows, ProjectsOverviewLevel.groupRowId(OverviewGroup.DECIDE))
+                                                < rowIndex(rows, ProjectsOverviewLevel.rowIdOf(item))),
+                            () -> assertTrue(drawn.contains("Decide"), drawn),
+                            () -> assertFalse(drawn.contains("Q-001"), "decision id shown: " + drawn),
+                            () -> assertTrue(drawn.contains("Plan One"), drawn),
+                            () -> assertTrue(drawn.contains("answer Q-001"), drawn),
+                            () -> assertTrue(TuiLayout.displayWidth(drawn) <= 80 - 2, drawn)
+        );
     }
 
     @Test
-    @DisplayName("renders Needs you group above projects when items are present")
-    void needsYouGroupAboveProjects() {
-        var item1 = new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/Q-001",
+    @DisplayName("from 120 columns all needs are rows under a sub-heading per group, the first nine numbered")
+    void allNeedsAsNumberedRowsFrom120() {
+        var items = new ArrayList<NeedsOperatorItem>();
+        for (int index = 1; index <= 11; index++) {
+            items.add(decisionItem("Q-" + String.format("%03d", index), "Plan " + index, 60 + index));
+        }
+        var level = level(needsPage(items.toArray(NeedsOperatorItem[]::new)), List.of(), List.of());
+        var rows = level.rows("en", clock, 120, 40, Set.of());
+        var needRows = rows.stream().filter(row -> row.id().startsWith(ProjectsOverviewLevel.NEEDS_ITEM_PREFIX)).toList();
+        var lines = lines(rows);
+
+        assertAll(
+                            () -> assertTrue(lines.contains("Decide \u00b7 11"), lines),
+                            () -> assertEquals(11, needRows.size(), rows.toString()),
+                            () -> assertTrue(compose(needRows.getFirst(), 120 - 2).stripLeading().startsWith("1 "),
+                                                compose(needRows.getFirst(), 120 - 2)),
+                            () -> assertTrue(compose(needRows.get(8), 120 - 2).stripLeading().startsWith("9 "),
+                                                compose(needRows.get(8), 120 - 2)),
+                            () -> assertFalse(compose(needRows.get(9), 120 - 2).stripLeading().startsWith("10"),
+                                                "the tenth need is unnumbered: " + compose(needRows.get(9), 120 - 2)),
+                            () -> assertTrue(compose(needRows.getFirst(), 120 - 2).contains("answer Q-001"),
+                                                compose(needRows.getFirst(), 120 - 2)),
+                            () -> assertTrue(compose(needRows.getFirst(), 120 - 2).contains("Q-001"),
+                                                compose(needRows.getFirst(), 120 - 2))
+        );
+    }
+
+    @Test
+    @DisplayName("at 80 columns the longest German act and a long plan id keep the command whole and the title minimum")
+    void commandWholeAt80Columns() {
+        var longPlanId = "plan-sehr-langes-kennzeichen-1234567890";
+        var subject = "Ein langer Betreff der nicht verschwinden darf";
+        var item = new NeedsOperatorItem(NeedsOperatorKind.CONDITION, null, null, null,
+                            new WorkLocation(longPlanId, subject), baseInstant.minusSeconds(120), "plan");
+        var level = level(needsPage(item), List.of(), List.of());
+        var rows = level.rows("de", clock, 80, 24, Set.of(OverviewGroup.UNBLOCK));
+        var row = rows.stream().filter(candidate -> candidate.id().equals(ProjectsOverviewLevel.rowIdOf(item)))
+                            .findFirst().orElseThrow();
+        var layout = assertNotNullAndGet(row.layout());
+        var drawn = layout.compose(80 - 3, false).stream().map(TuiSegment::text)
+                            .collect(Collectors.joining()).stripTrailing();
+
+        assertAll(
+                            () -> assertTrue(drawn.contains("Korrigieren"), drawn),
+                            () -> assertTrue(drawn.contains("plan " + longPlanId), "the command stays whole: " + drawn),
+                            () -> assertTrue(drawn.contains(subject.substring(0, RowLayout.COMPACT_TITLE_MIN_COLUMNS)),
+                                                "the title keeps at least its minimum width: " + drawn),
+                            () -> assertTrue(TuiLayout.displayWidth(drawn) <= 80 - 3, drawn)
+        );
+    }
+
+    @Test
+    @DisplayName("a band longer than its budget keeps its heading, at least three rows and one N more row")
+    void bandBudgetAndOverflow() {
+        var plans = new ArrayList<ActivePlanSummary>();
+        for (int index = 1; index <= 20; index++) {
+            plans.add(plan("plan-" + index, "Running plan " + index, "execute", "running", 1, 2, null));
+        }
+        var level = level(needsPage(decisionItem("Q-1", "Plan One", 60)),
+                            List.of(detail("proj-a", plans)),
+                            List.of(ended("proj-a", List.of(endedItem("plan-ship", "Ships", "merged", 600, 7)))));
+
+        for (var size : List.of(new int[]{80, 24}, new int[]{120, 40}, new int[]{200, 50})) {
+            var rows = level.rows("en", clock, size[0], size[1], Set.of());
+            var lines = lines(rows);
+            var headingIndex = rowIndex(rows, ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_RUNS));
+            var nextBand = nextBandIndex(rows, headingIndex);
+            var runSlice = rows.subList(headingIndex, nextBand);
+            var itemRows = runSlice.stream().filter(row -> row.id().startsWith("plan-")).toList();
+            var moreRows = runSlice.stream().filter(row -> row.id().startsWith(ProjectsOverviewLevel.MORE_PREFIX)).toList();
+
+            assertAll(
+                                () -> assertTrue(runSlice.getFirst().line().contains("Runs now")
+                                                    && runSlice.getFirst().line().contains("20"),
+                                                    "heading and count stay: " + runSlice),
+                                () -> assertTrue(itemRows.size() >= 3, "at least three rows: " + runSlice),
+                                () -> assertEquals(1, moreRows.size(), "one N more row: " + runSlice),
+                                () -> assertTrue(moreRows.getFirst().line().matches(".*\\d+ more.*"),
+                                                    moreRows.getFirst().line()),
+                                () -> assertTrue(lines.size() <= size[1] - 4,
+                                                    "body fits " + size[0] + "x" + size[1] + ": " + rows.size()),
+                                () -> assertTrue(lines.stream().anyMatch(line -> line.contains("! Needs you")), lines),
+                                () -> assertTrue(lines.stream().anyMatch(line -> line.contains("\u2713 Ended today")), lines)
+            );
+        }
+    }
+
+    @Test
+    @DisplayName("when four bands plus the folded needs do not fit the needs fold and the bands keep three rows")
+    void compactRowBudgetAtTheLeastHeight() {
+        var plans = new ArrayList<ActivePlanSummary>();
+        for (int index = 1; index <= 20; index++) {
+            plans.add(plan("plan-" + index, "Running plan " + index, "execute", "running", 1, 2, null));
+        }
+        var items = List.of(decisionItem("Q-1", "One", 10), conditionItem("plan-c", "Two", 20),
+                            setupItem("proj-a", "Three", 30), cleanupItem(40));
+        var level = level(needsPage(items.toArray(NeedsOperatorItem[]::new)),
+                            List.of(detail("proj-a", plans)),
+                            List.of(ended("proj-a", List.of(endedItem("plan-ship", "Ships", "merged", 600, 7)))));
+
+        var rows = level.rows("en", clock, 80, 20, Set.of());
+        var lines = lines(rows);
+
+        assertAll(
+                            () -> assertTrue(lines.size() <= 20 - 4, "fits the 20-row terminal: " + rows.size()),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("! Needs you")
+                                                && line.contains("4")), lines),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("\u25b6 Runs now")
+                                                && line.contains("20")), lines),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("\u2713 Ended today")), lines)
+        );
+        for (var band : List.of(ProjectsOverviewLevel.BAND_NEEDS, ProjectsOverviewLevel.BAND_RUNS,
+                            ProjectsOverviewLevel.BAND_ENDED)) {
+            assertTrue(rows.stream().anyMatch(row -> row.id().equals(ProjectsOverviewLevel.bandRowId(band))),
+                                "band heading visible: " + band + " in " + rows);
+        }
+    }
+
+    @Test
+    @DisplayName("the paused glyph is the single-cell double bar, not the ambiguous pause sign")
+    void pausedGlyphIsDoubleBar() {
+        assertAll(
+                            () -> assertEquals("\u2016", OverviewFormatting.stateGlyph("paused")),
+                            () -> assertEquals("\u2016", OverviewFormatting.stateGlyph("pausing")),
+                            () -> assertEquals("\u2016", OverviewFormatting.stateGlyph("held")),
+                            () -> assertFalse(Glyphs.utf8Table().contains("\u23f8"), "the pause sign is gone from the table"),
+                            () -> assertTrue(TuiLayout.displayWidth(OverviewFormatting.stateGlyph("paused")) == 1)
+        );
+    }
+
+    private static int rowIndex(List<TuiRow> rows, String id) {
+        var index = rows.indexOf(rows.stream().filter(row -> row.id().equals(id)).findFirst().orElseThrow());
+        assertTrue(index >= 0);
+        return index;
+    }
+
+    private static int nextBandIndex(List<TuiRow> rows, int headingIndex) {
+        for (int index = headingIndex + 1; index < rows.size(); index++) {
+            if (rows.get(index).id().startsWith(ProjectsOverviewLevel.BAND_PREFIX)) {
+                return index;
+            }
+        }
+        return rows.size();
+    }
+
+    private static List<String> lines(List<TuiRow> rows) {
+        return rows.stream().map(row -> row.line().stripTrailing()).toList();
+    }
+
+    private static String compose(TuiRow row, int columns) {
+        var layout = assertNotNullAndGet(row.layout());
+        return layout.compose(columns, false, false).stream().map(TuiSegment::text)
+                            .collect(Collectors.joining()).stripTrailing();
+    }
+
+    private static RowLayout assertNotNullAndGet(RowLayout layout) {
+        assertNotNull(layout, "a need row carries a layout");
+        return layout;
+    }
+
+    private NeedsOperatorItem decisionItem(String id, String planTitle, long secondsAgo) {
+        return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + id,
                             new WorkLocation("proj-a", "Project Alpha"), null,
-                            new WorkLocation("plan-1", "Plan One"), baseInstant.minusSeconds(60), "plan");
-        var item2 = new NeedsOperatorItem(NeedsOperatorKind.CLEANUP_DUE, null, null, null, null,
-                            baseInstant.minusSeconds(3600), "nothing");
-        var page = new NeedsOperatorPage(1, 1, false, false, 2, List.of(item1, item2));
-
-        var p = new ProjectSummary("proj-a", "Project Alpha", 1, 0, 0, null, false, baseInstant);
-        var level = new ProjectsOverviewLevel(List.of(p), page);
-        var rows = level.rows("en", clock);
-
-        assertEquals(4, rows.size());
-        assertEquals(ProjectsOverviewLevel.GROUP_NEEDS_YOU_ID, rows.get(0).id());
-        assertTrue(rows.get(0).line().contains("Needs you · 2"));
-        assertFalse(rows.get(0).openable());
-
-        assertEquals(ProjectsOverviewLevel.rowIdOf(item1), rows.get(1).id(),
-                            "the row carries the item's kind and link: " + rows.get(1).id());
-        assertTrue(rows.get(1).line().contains("! decision"));
-        assertTrue(rows.get(1).line().contains("Plan One"));
-        assertTrue(rows.get(1).openable());
-        assertTrue(rows.get(1).needsOperator());
-
-        assertEquals(ProjectsOverviewLevel.rowIdOf(item2), rows.get(2).id());
-        assertTrue(rows.get(2).line().contains("! cleanup due"));
-        assertTrue(rows.get(2).openable());
-
-        assertEquals("proj-a", rows.get(3).id());
-        assertEquals(item1, level.needsItemOf(ProjectsOverviewLevel.rowIdOf(item1)));
-        assertEquals(item2, level.needsItemOf(ProjectsOverviewLevel.rowIdOf(item2)));
-        assertEquals(ProjectsOverviewLevel.rowIdOf(item1), ProjectsOverviewLevel.firstSelectableId(rows));
+                            new WorkLocation("plan-" + id.toLowerCase(), planTitle),
+                            baseInstant.minusSeconds(secondsAgo), "plan");
     }
 
-    @Test
-    @DisplayName("empty projects list with active needs items returns needs rows and handles invalid IDs")
-    void emptyProjectsWithNeeds() {
-        var item = new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/Q-001",
-                            new WorkLocation("proj-a", "Project Alpha"), null,
-                            new WorkLocation("plan-1", "Plan One"), baseInstant.minusSeconds(60), "plan");
-        var page = new NeedsOperatorPage(1, 1, false, false, 1, List.of(item));
-        var level = new ProjectsOverviewLevel(List.of(), page);
-        var rows = level.rows("en", clock);
-        assertEquals(2, rows.size());
-        assertEquals(ProjectsOverviewLevel.GROUP_NEEDS_YOU_ID, rows.get(0).id());
-        assertEquals(ProjectsOverviewLevel.rowIdOf(item), rows.get(1).id());
-        assertNull(level.needsItemOf("needs:invalid"));
-        assertNull(level.needsItemOf("needs:999"));
-        assertNull(level.needsItemOf("not-a-needs-id"));
+    private NeedsOperatorItem conditionItem(String planId, String planTitle, long secondsAgo) {
+        return new NeedsOperatorItem(NeedsOperatorKind.CONDITION, null, null, null,
+                            new WorkLocation(planId, planTitle), baseInstant.minusSeconds(secondsAgo), "plan");
+    }
+
+    private NeedsOperatorItem setupItem(String projectId, String title, long secondsAgo) {
+        return new NeedsOperatorItem(NeedsOperatorKind.SETUP, null,
+                            new WorkLocation(projectId, title), null, null,
+                            baseInstant.minusSeconds(secondsAgo), "nothing");
+    }
+
+    private NeedsOperatorItem cleanupItem(long secondsAgo) {
+        return new NeedsOperatorItem(NeedsOperatorKind.CLEANUP_DUE, "/api/v1/system/cleanup", null, null, null,
+                            baseInstant.minusSeconds(secondsAgo), "nothing");
+    }
+
+    private static NeedsOperatorPage needsPage(NeedsOperatorItem... items) {
+        return new NeedsOperatorPage(1, 1, false, false, items.length, List.of(items));
+    }
+
+    private static ProjectsOverviewLevel level(NeedsOperatorPage needs, List<ProjectDetailResponse> details,
+                        List<EndedWorkPage> ended) {
+        return new ProjectsOverviewLevel(List.of(), needs, null, null, details, ended);
+    }
+
+    private static ProjectDetailResponse detail(String projectId, List<ActivePlanSummary> plans) {
+        return new ProjectDetailResponse(projectId, projectId, plans, List.of(), List.of());
+    }
+
+    private static ActivePlanSummary plan(String id, String title, String phase, String state, int done,
+                        int total, String needsKind) {
+        return new ActivePlanSummary(id, title, phase, state, null, null, null, done, total, null, null,
+                            null, null, null, needsKind, needsKind == null ? null : 1, null, null);
+    }
+
+    private static EndedWorkPage ended(String projectId, List<EndedWorkItem> items) {
+        return new EndedWorkPage(projectId, items, 1, 1, false, false);
+    }
+
+    private static EndedWorkItem endedItem(String id, String title, String outcome, long secondsAgo,
+                        Integer prNumber) {
+        var instant = Instant.parse("2026-10-20T12:00:00Z").minusSeconds(secondsAgo);
+        return new EndedWorkItem(id, "plan", title, outcome, null, prNumber, null, null, instant);
     }
 }
