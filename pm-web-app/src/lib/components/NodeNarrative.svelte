@@ -394,7 +394,7 @@
 
   .child-task__glyph,
   .child-node__glyph {
-    font-family: monospace;
+    font-family: var(--font-mono);
     font-weight: bold;
     width: 1.2rem;
     text-align: center;

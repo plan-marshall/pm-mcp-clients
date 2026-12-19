@@ -837,7 +837,7 @@
   }
 
   .mono {
-    font-family: monospace;
+    font-family: var(--font-mono);
   }
 
   .text-muted {

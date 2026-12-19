@@ -856,6 +856,23 @@ describe('DecisionView component', () => {
     });
   });
 
+  it('draws "In my own words" as a button with its labels in sentence case', async () => {
+    const detail = await renderOpen();
+
+    expect(within(detail).getByRole('button', { name: 'In my own words' })).toBeInTheDocument();
+    for (const name of [
+      'In my own words',
+      'Decide',
+      'Later',
+      'Chat about it first',
+      'None fits: let the plan think again',
+    ]) {
+      const button = within(detail).getByRole('button', { name });
+      expect(button.textContent?.trim()).toMatch(/^[A-ZÄÖÜ]/);
+    }
+    expect(within(detail).getByText('Add a note')).toBeInTheDocument();
+  });
+
   describe('answering', () => {
     it('sends the chosen option with a client request id', async () => {
       const detail = await renderOpen();
@@ -919,7 +936,7 @@ describe('DecisionView component', () => {
 
     it('posts nothing on Enter inside the own-words text area', async () => {
       const detail = await renderOpen();
-      await fireEvent.click(within(detail).getByText('in my own words'));
+      await fireEvent.click(within(detail).getByText('In my own words'));
       const textarea = screen.getByTestId('own-words-dec-101-0');
       await fireEvent.input(textarea, { target: { value: 'Use rebase please' } });
 
@@ -1208,7 +1225,7 @@ describe('DecisionView component', () => {
     it("keeps another act's failure when a second act succeeds", async () => {
       vi.spyOn(apiClient, 'interpretDecision').mockRejectedValue(new ClientError('timeout'));
       const detail = await renderOpen();
-      await fireEvent.click(within(detail).getByText('in my own words'));
+      await fireEvent.click(within(detail).getByText('In my own words'));
       await fireEvent.input(screen.getByPlaceholderText('State your decision in your own words…'), {
         target: { value: 'Use rebase please' },
       });
@@ -1262,7 +1279,7 @@ describe('DecisionView component', () => {
     it('withdraws a decision with none fits', async () => {
       const detail = await renderOpen();
 
-      await fireEvent.click(within(detail).getByText(/none fits: let the plan think again/));
+      await fireEvent.click(within(detail).getByText(/None fits: let the plan think again/));
 
       expect(apiClient.withdrawDecision).toHaveBeenCalledWith('dec-101');
     });
@@ -1271,7 +1288,7 @@ describe('DecisionView component', () => {
       vi.spyOn(apiClient, 'withdrawDecision').mockRejectedValue(new ClientError('timeout'));
       const detail = await renderOpen();
 
-      await fireEvent.click(within(detail).getByText(/none fits: let the plan think again/));
+      await fireEvent.click(within(detail).getByText(/None fits: let the plan think again/));
 
       expect(
         await screen.findByText(
@@ -1379,7 +1396,7 @@ describe('DecisionView component', () => {
       );
 
       // Replacing the answer with own words changes it: the dependent part is reopened.
-      await fireEvent.click(within(detail).getAllByText('in my own words')[0]);
+      await fireEvent.click(within(detail).getAllByText('In my own words')[0]);
 
       // While part 1 has no answer the dependent part waits, and nothing says it was reopened.
       expect(within(detail).queryByTestId('options-dec-multipart-1')).toBeNull();
@@ -1586,7 +1603,7 @@ describe('DecisionView component', () => {
      */
     async function readBack(): Promise<HTMLElement> {
       const detail = await renderOpen();
-      await fireEvent.click(within(detail).getByText('in my own words'));
+      await fireEvent.click(within(detail).getByText('In my own words'));
       await fireEvent.input(screen.getByPlaceholderText('State your decision in your own words…'), {
         target: { value: 'Use rebase please' },
       });
@@ -1637,7 +1654,7 @@ describe('DecisionView component', () => {
     it('goes back to the words to edit them', async () => {
       const detail = await readBack();
 
-      await fireEvent.click(within(detail).getByText('edit my words'));
+      await fireEvent.click(within(detail).getByText('Edit my words'));
 
       expect(screen.getByPlaceholderText('State your decision in your own words…')).toHaveValue(
         'Use rebase please',
@@ -1648,7 +1665,7 @@ describe('DecisionView component', () => {
     it('goes back to the options instead', async () => {
       const detail = await readBack();
 
-      await fireEvent.click(within(detail).getByText('choose an option instead'));
+      await fireEvent.click(within(detail).getByText('Choose an option instead'));
 
       expect(within(detail).queryByText('I understood: Rebase onto main')).toBeNull();
       expect(screen.queryByPlaceholderText('State your decision in your own words…')).toBeNull();
@@ -1658,7 +1675,7 @@ describe('DecisionView component', () => {
     it('names the role at work while the words are read', async () => {
       vi.spyOn(apiClient, 'interpretDecision').mockReturnValue(new Promise(() => {}));
       const detail = await renderOpen();
-      await fireEvent.click(within(detail).getByText('in my own words'));
+      await fireEvent.click(within(detail).getByText('In my own words'));
       await fireEvent.input(screen.getByPlaceholderText('State your decision in your own words…'), {
         target: { value: 'Use rebase please' },
       });
@@ -2313,7 +2330,7 @@ describe('DecisionView component', () => {
         read_back_text: 'A file per plan',
       });
 
-      await fireEvent.click(within(detail).getAllByText('in my own words')[0]);
+      await fireEvent.click(within(detail).getAllByText('In my own words')[0]);
       await fireEvent.input(screen.getByTestId('own-words-dec-multipart-0'), {
         target: { value: 'Use a file per plan' },
       });
@@ -2347,7 +2364,7 @@ describe('DecisionView component', () => {
         read_back_text: 'Use a file per plan, and say why',
       });
 
-      await fireEvent.click(within(detail).getAllByText('in my own words')[0]);
+      await fireEvent.click(within(detail).getAllByText('In my own words')[0]);
       await fireEvent.input(screen.getByTestId('own-words-dec-multipart-0'), {
         target: { value: 'Use a file per plan, and say why' },
       });
@@ -2378,7 +2395,7 @@ describe('DecisionView component', () => {
         clarification_question: 'Which branch do you mean?',
       });
 
-      await fireEvent.click(within(detail).getByText('in my own words'));
+      await fireEvent.click(within(detail).getByText('In my own words'));
       await fireEvent.input(screen.getByTestId('own-words-dec-101-0'), {
         target: { value: 'do whatever the reviewer would do' },
       });
@@ -2451,7 +2468,7 @@ describe('DecisionView component', () => {
         }),
       );
       const detail = await renderOpen();
-      await fireEvent.click(within(detail).getByText('in my own words'));
+      await fireEvent.click(within(detail).getByText('In my own words'));
       await fireEvent.input(screen.getByPlaceholderText('State your decision in your own words…'), {
         target: { value: 'Use rebase please' },
       });
@@ -2465,7 +2482,7 @@ describe('DecisionView component', () => {
           read_back_text: 'Rebase onto main',
         }),
       );
-      await fireEvent.click(await within(detail).findByText('in my own words'));
+      await fireEvent.click(await within(detail).findByText('In my own words'));
 
       expect(within(detail).queryByText('I understood: Rebase onto main')).toBeNull();
       expect(
@@ -2691,7 +2708,7 @@ describe('DecisionView component', () => {
 
   describe('later', () => {
     it.each([
-      ['the decision', 'later', 'dec-101'],
+      ['the decision', 'Later', 'dec-101'],
       ['the waiver request', 'Later', 'WR-001'],
     ])('leaves %s open and in the list, and sends nothing', async (_kind, label, id) => {
       const detail = await renderOpen(id);
