@@ -202,6 +202,77 @@ class WorkerActivityLevelTest {
     }
 
     @Test
+    @DisplayName("a link event prints what the link does and the target's title, never the relation and id")
+    void linkEventUsesActionAndTargetTitle() throws Exception {
+        var json = """
+                            {
+                              "task_id": "TASK-003", "role": "implement", "harness": "claude", "model": "sonnet",
+                              "attempt": 1, "duration_seconds": 60, "tokens_so_far": 100,
+                              "entries": [
+                                {"timestamp": "14:03:40", "kind": "link", "tool_target": "submit:TASK-003",
+                                 "target_title": "Fix Relay Transport"}
+                              ]
+                            }
+                            """;
+        var level = new WorkerActivityLevel("fix-relay", "execute", TaskActivity.fromJson(json));
+        var en = text(level);
+        var de = level.rows("de").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
+        assertAll(
+                            () -> assertTrue(en.contains("submits Fix Relay Transport"), en),
+                            () -> assertFalse(en.contains("submit:TASK-003"), en),
+                            () -> assertTrue(de.contains("sendet Fix Relay Transport ab"), de),
+                            () -> assertFalse(de.contains("submit:TASK-003"), de));
+    }
+
+    @Test
+    @DisplayName("a link target sharing its title with another entry adds the id in brackets")
+    void linkEventSharedTitleAddsIdInBrackets() throws Exception {
+        var json = """
+                            {
+                              "task_id": "TASK-003", "role": "implement", "harness": "claude", "model": "sonnet",
+                              "attempt": 1, "duration_seconds": 60, "tokens_so_far": 100,
+                              "entries": [
+                                {"timestamp": "14:03:40", "kind": "link", "tool_target": "submit:TASK-003",
+                                 "target_title": "Fix Relay Transport"},
+                                {"timestamp": "14:03:41", "kind": "link", "tool_target": "submit:TASK-004",
+                                 "target_title": "Fix Relay Transport"}
+                              ]
+                            }
+                            """;
+        var text = text(new WorkerActivityLevel("fix-relay", "execute", TaskActivity.fromJson(json)));
+        assertAll(
+                            () -> assertTrue(text.contains("submits Fix Relay Transport [TASK-003]"), text),
+                            () -> assertTrue(text.contains("submits Fix Relay Transport [TASK-004]"), text));
+    }
+
+    @Test
+    @DisplayName("a link target without a title falls back to its id under the action phrase")
+    void linkEventWithoutTitleFallsBackToId() throws Exception {
+        var json = """
+                            {
+                              "task_id": "TASK-003", "role": "implement", "harness": "claude", "model": "sonnet",
+                              "attempt": 1, "duration_seconds": 60, "tokens_so_far": 100,
+                              "entries": [
+                                {"timestamp": "14:03:40", "kind": "link", "tool_target": "submit:TASK-003"}
+                              ]
+                            }
+                            """;
+        var text = text(new WorkerActivityLevel("fix-relay", "execute", TaskActivity.fromJson(json)));
+        assertAll(
+                            () -> assertTrue(text.contains("submits TASK-003"), text),
+                            () -> assertFalse(text.contains("submit:TASK-003"), text));
+    }
+
+    @Test
+    @DisplayName("the activity breadcrumb names the plan by its title")
+    void breadcrumbUsesPlanTitle() throws Exception {
+        var level = new WorkerActivityLevel("fix-relay", "Fix Relay Transport", "execute", level().activity());
+        assertAll(
+                            () -> assertTrue(level.breadcrumb().startsWith("Fix Relay Transport"), level.breadcrumb()),
+                            () -> assertFalse(level.breadcrumb().contains("fix-relay"), level.breadcrumb()));
+    }
+
+    @Test
     @EnabledOnOs({OS.MAC, OS.LINUX})
     @DisplayName("renders the mock's agent_started task with its catalogue word and restart action")
     void rendersMockAgentStartedTask() throws Exception {
