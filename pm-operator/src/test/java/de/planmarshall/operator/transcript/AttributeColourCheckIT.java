@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
 import org.jline.utils.WCWidth;
 
 import de.planmarshall.operator.tui.Glyphs;
@@ -100,7 +99,7 @@ class AttributeColourCheckIT {
 
     @Test
     @DisplayName("the allowlist names one screen per line with an owner plan and a justification")
-    void allowlistHasTheDocumentedFormat() throws IOException {
+    void allowlistHasTheDocumentedFormat() throws Exception {
         var errors = allowlistErrors(readResourceLines(ALLOWLIST));
         assertTrue(errors.isEmpty(), "the colour allowlist is malformed:\n" + String.join("\n", errors));
     }
@@ -198,7 +197,8 @@ class AttributeColourCheckIT {
                     digits++;
                 }
                 if (digits == index + 1) {
-                    violations.add("row " + row + " has a background-colour token without a number: " + style);
+                    violations.add("row " + row + " has a " + (flag == 'c' ? "colour" : "background-colour")
+                                        + " token without a number: " + style);
                     return;
                 }
                 int parsed = Integer.parseInt(style.substring(index + 1, digits));

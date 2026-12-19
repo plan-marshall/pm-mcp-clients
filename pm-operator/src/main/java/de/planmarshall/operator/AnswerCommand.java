@@ -261,14 +261,15 @@ public final class AnswerCommand implements Callable<Integer> {
         var blocksMsg = DecisionBlockWords.text(locale, envelope.blocks());
         var revMsg = getMessage(locale, "decision.reversibility." + envelope.reversibility().value());
 
-        var headerKey = envelope.askingPhase() != null && !envelope.askingPhase().isBlank()
+        var askingPhase = envelope.askingPhase();
+        var headerKey = askingPhase != null && !askingPhase.isBlank()
                             ? "operator.decision.header.question"
                             : "operator.decision.header.question_short";
         var params = new LinkedHashMap<String, Object>();
         params.put(ID_KEY, envelope.id());
         params.put(SCOPE_KEY, decisionSubject(envelope, locale));
-        if (envelope.askingPhase() != null && !envelope.askingPhase().isBlank()) {
-            params.put("phase", decisionPhase(envelope.askingPhase(), locale));
+        if (askingPhase != null && !askingPhase.isBlank()) {
+            params.put("phase", decisionPhase(askingPhase, locale));
         }
         params.put(BLOCKS_KEY, blocksMsg);
         params.put(REVERSIBILITY_KEY, revMsg);

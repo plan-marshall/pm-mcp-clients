@@ -745,6 +745,40 @@ class EntryFlowTest {
         }
 
         @Test
+        @DisplayName("on TERM=dumb the entry prompt reads the line through the terminal reader and q leaves")
+        void unonboardedPromptKeysOnDumbTerminal() throws Exception {
+            var onboardingRead = new AtomicInteger();
+            fixture.start((request, response) -> {
+                if ("/api/v1/status".equals(request.target())) {
+                    response.json(200, """
+                                        {"status":"onboarding","onboarded":false,"version":"0.9.0","onboard":{"step":0},"web":{"enabled":true,"port":7420}}
+                                        """);
+                } else if (request.target().startsWith("/api/v1/onboarding")
+                                    || request.target().startsWith("/api/v1/web")) {
+                    onboardingRead.incrementAndGet();
+                    response.send(404, null, "");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var input = Generators.letterStrings(8, 12).next();
+            var env = new HashMap<>(fixture.environment());
+            env.put("TERM", "dumb");
+            var context = new OperatorContext(env, tempDir, true);
+            var writer = new StringWriter();
+
+            var result = new EntryFlow(context).run(new PrintWriter(writer), createReader(input + "\n?\nq\n"));
+
+            var text = writer.toString();
+            assertAll(
+                                () -> assertTrue(text.contains(input + " is not offered here: w, h, q, ?"), text),
+                                () -> assertTrue(text.contains("Nothing more is explained here"), text),
+                                () -> assertEquals(0, onboardingRead.get(), "nothing is set up and no web access opened"),
+                                () -> assertEquals(List.of("setup 0/7"), result.initialBadges())
+            );
+        }
+
+        @Test
         @DisplayName("over SSH the entry prompt names here first, and w shows the ways in with this host")
         void unonboardedSshPromptAndWaysIn() throws Exception {
             var host = Generators.letterStrings(4, 12).next();

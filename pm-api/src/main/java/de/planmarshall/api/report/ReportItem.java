@@ -92,6 +92,8 @@ public record ReportItem(
     private static final String FIELD_READ_CHANNEL = "read_channel";
     private static final String FIELD_READ_DEVICE = "read_device";
     private static final String FIELD_DETAIL_LINK = "detail_link";
+    private static final String PARAM_LOCALE = "locale";
+    private static final String PARAM_CLOCK = "clock";
 
     public ReportItem {
         Objects.requireNonNull(id, FIELD_ID);
@@ -150,8 +152,8 @@ public record ReportItem(
      * @return formatted creation time
      */
     public String localizedCreated(String locale, Clock clock) {
-        Objects.requireNonNull(locale, "locale");
-        Objects.requireNonNull(clock, "clock");
+        Objects.requireNonNull(locale, PARAM_LOCALE);
+        Objects.requireNonNull(clock, PARAM_CLOCK);
         return rawCreated != null ? rawCreated : localizedFormatTime(locale, createdAt, clock);
     }
 
@@ -164,8 +166,8 @@ public record ReportItem(
      * @return formatted sent time
      */
     public String localizedSent(String locale, Clock clock) {
-        Objects.requireNonNull(locale, "locale");
-        Objects.requireNonNull(clock, "clock");
+        Objects.requireNonNull(locale, PARAM_LOCALE);
+        Objects.requireNonNull(clock, PARAM_CLOCK);
         if (rawSent != null) {
             return rawSent;
         }
@@ -181,7 +183,7 @@ public record ReportItem(
      * @return the localized subject
      */
     public String localizedSubject(String locale) {
-        Objects.requireNonNull(locale, "locale");
+        Objects.requireNonNull(locale, PARAM_LOCALE);
         var key = "report.subject." + kind.value().replace('.', '_');
         if (!MessageCatalogue.hasKey(locale, key)) {
             return subject;
@@ -237,16 +239,18 @@ public record ReportItem(
     }
 
     /** The spoken outcome phrases of the wire and the catalogue branch each selects. */
-    private static final Map<String, String> OUTCOME_SPOKEN = spokenTokens(
-                        Map.of("completed", "completed", "merged", "merged", "no change", "no_change",
-                                            "handed back", "handed_back", "returned", "returned",
-                                            "cancelled", "cancelled", "abandoned", "abandoned",
-                                            "released", "released", "aborted", "aborted"));
+    private static final Map<String, String> OUTCOME_SPOKEN = spokenTokens(Map.ofEntries(
+            same("completed"), same("merged"), Map.entry("no change", "no_change"),
+            Map.entry("handed back", "handed_back"), same("returned"),
+            same("cancelled"), same("abandoned"), same("released"), same("aborted")));
 
     /** The spoken end phrases of the wire and the catalogue branch each selects. */
-    private static final Map<String, String> END_SPOKEN = spokenTokens(
-                        Map.of("completed", "completed", "cancelled", "cancelled", "released", "released",
-                                            "aborted", "other"));
+    private static final Map<String, String> END_SPOKEN = spokenTokens(Map.ofEntries(
+            same("completed"), same("cancelled"), same("released"), Map.entry("aborted", "other")));
+
+    private static Map.Entry<String, String> same(String token) {
+        return Map.entry(token, token);
+    }
 
     private static Map<String, String> spokenTokens(Map<String, String> tokenByPhrase) {
         // longest phrases first, so "no change" wins over a shorter prefix of another phrase
