@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.jline.reader.LineReaderBuilder;
+import org.jline.terminal.Size;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.impl.DumbTerminal;
 
@@ -558,6 +559,34 @@ class ChoicePromptTest {
         assertTrue(bar.size() > 1, out.toString());
         bar.forEach(line -> assertTrue(line.length() <= 80, line));
         assertTrue(out.toString().contains("ask me again in some future days"), out.toString());
+    }
+
+    @Test
+    @DisplayName("rule 15: under LANG=C the keyed bar measures the ASCII fallback before wrapping")
+    void keyedBarRendersAsciiBeforeWrapping() throws Exception {
+        var out = new StringWriter();
+        var writer = AsciiOutput.of(new PrintWriter(out, true), Map.of("LANG", "C"));
+        try (var terminal = new DumbTerminal("dumb", "dumb",
+                                 new ByteArrayInputStream("x\n".getBytes(StandardCharsets.UTF_8)),
+                                 new ByteArrayOutputStream(), StandardCharsets.UTF_8)) {
+            terminal.setSize(Size.of(20, 24));
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var prompt = new ChoicePrompt(reader, writer, "de", STATE).keyed()
+                                .leaveKeyLabel("verlassen");
+            prompt.addChoice("x", "lass Eintr\u00e4ge aus");
+            prompt.addChoice("y", "bleib");
+
+            assertEquals("x", prompt.ask().key());
+
+            var output = out.toString();
+            var bar = output.lines().filter(line -> line.contains(") ")).toList();
+            assertAll(
+                                () -> assertTrue(output.contains("x) lass Eintraege"), output),
+                                () -> assertTrue(output.contains("aus"), output),
+                                () -> assertTrue(bar.stream().allMatch(line -> line.length() <= 20),
+                                                    bar.toString()),
+                                () -> assertFalse(output.contains("Eintr\u00e4ge"), output));
+        }
     }
 
     @Test

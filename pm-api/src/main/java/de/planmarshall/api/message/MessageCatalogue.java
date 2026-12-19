@@ -17,6 +17,7 @@ import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.ResourceBundle;
 import java.util.Set;
@@ -254,12 +255,46 @@ public final class MessageCatalogue {
         return evaluateTemplate(template, params != null ? params : Map.of());
     }
 
+    /**
+     * Formats a message template only when the template and every value its selected branches
+     * need are present. A missing plain argument, plural count or select selector makes the result
+     * empty, so a caller can fall back to its own wire text instead of showing a default such as
+     * {@code 0} for a count that was never supplied. Parameters of branches the selector did not
+     * choose are not needed.
+     *
+     * @param locale the locale
+     * @param key    the message key
+     * @param params parameter map (optional)
+     * @return the rendered message, or empty when the key is unknown or an input is missing
+     */
+    public static Optional<String> formatIfComplete(@Nullable String locale, String key,
+                                                    @Nullable Map<String, ?> params) {
+        String effectiveLocale = normalizeLocale(locale);
+        String template = getMessages(effectiveLocale, "all").get(key);
+        if (template == null) {
+            template = getMessages(DEFAULT_LOCALE, "all").get(key);
+        }
+        if (template == null) {
+            return Optional.empty();
+        }
+        if (template.indexOf('{') < 0) {
+            return Optional.of(template);
+        }
+        var incomplete = new boolean[1];
+        var rendered = evaluateTemplate(template, params != null ? params : Map.of(), incomplete);
+        return incomplete[0] ? Optional.empty() : Optional.of(rendered);
+    }
+
     private static String evaluateTemplate(String template, Map<String, ?> params) {
+        return evaluateTemplate(template, params, new boolean[1]);
+    }
+
+    private static String evaluateTemplate(String template, Map<String, ?> params, boolean[] incomplete) {
         var sb = new StringBuilder();
         int i = 0;
         int len = template.length();
         while (i < len) {
-            i = appendNextPart(template, i, params, sb);
+            i = appendNextPart(template, i, params, sb, incomplete);
         }
         return sb.toString();
     }
@@ -269,7 +304,8 @@ public final class MessageCatalogue {
      *
      * @return the index after the appended part, the template's length when nothing follows
      */
-    private static int appendNextPart(String template, int start, Map<String, ?> params, StringBuilder sb) {
+    private static int appendNextPart(String template, int start, Map<String, ?> params,
+                                      StringBuilder sb, boolean[] incomplete) {
         int openIdx = template.indexOf('{', start);
         if (openIdx < 0) {
             sb.append(template.substring(start));
@@ -278,41 +314,52 @@ public final class MessageCatalogue {
         sb.append(template, start, openIdx);
         int closeIdx = findMatchingBrace(template, openIdx);
         if (closeIdx < 0) {
+            incomplete[0] = true;
             sb.append(template.substring(openIdx));
             return template.length();
         }
-        sb.append(evaluateExpression(template.substring(openIdx + 1, closeIdx).trim(), params));
+        sb.append(evaluateExpression(template.substring(openIdx + 1, closeIdx).trim(), params, incomplete));
         return closeIdx + 1;
     }
 
     /** Evaluates one placeholder expression: {@code name}, {@code name, type} or {@code name, type, body}. */
-    private static String evaluateExpression(String expr, Map<String, ?> params) {
+    private static String evaluateExpression(String expr, Map<String, ?> params, boolean[] incomplete) {
         int firstComma = expr.indexOf(',');
         if (firstComma < 0) {
-            return valueOrPlaceholder(params.get(expr), expr);
+            return valueOrPlaceholder(params.get(expr), expr, incomplete);
         }
         String varName = expr.substring(0, firstComma).trim();
         int secondComma = expr.indexOf(',', firstComma + 1);
         if (secondComma < 0) {
-            return valueOrPlaceholder(params.get(varName), expr);
+            return valueOrPlaceholder(params.get(varName), expr, incomplete);
         }
         String type = expr.substring(firstComma + 1, secondComma).trim().toLowerCase();
         String body = expr.substring(secondComma + 1).trim();
         Object rawVal = params.get(varName);
         if ("select".equals(type)) {
+            if (rawVal == null) {
+                incomplete[0] = true;
+            }
             String selector = rawVal != null ? rawVal.toString() : "";
-            return evaluateTemplate(evaluateSelect(body, selector), params);
+            return evaluateTemplate(evaluateSelect(body, selector), params, incomplete);
         }
         if ("plural".equals(type)) {
+            if (rawVal == null) {
+                incomplete[0] = true;
+            }
             long count = parseCount(rawVal);
             String selected = evaluatePlural(body, count).replace("#", String.valueOf(count));
-            return evaluateTemplate(selected, params);
+            return evaluateTemplate(selected, params, incomplete);
         }
-        return valueOrPlaceholder(rawVal, expr);
+        return valueOrPlaceholder(rawVal, expr, incomplete);
     }
 
-    private static String valueOrPlaceholder(@Nullable Object val, String expr) {
-        return val != null ? String.valueOf(val) : "{" + expr + "}";
+    private static String valueOrPlaceholder(@Nullable Object val, String expr, boolean[] incomplete) {
+        if (val == null) {
+            incomplete[0] = true;
+            return "{" + expr + "}";
+        }
+        return String.valueOf(val);
     }
 
     private static int findMatchingBrace(String text, int start) {

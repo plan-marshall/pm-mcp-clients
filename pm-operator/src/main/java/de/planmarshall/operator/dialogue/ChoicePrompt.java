@@ -606,10 +606,10 @@ public final class ChoicePrompt {
     private void printKeyedBar() {
         var parts = new ArrayList<String>();
         for (var choice : choices) {
-            parts.add(choice.key() + ") " + choice.label());
+            parts.add(rendered(choice.key() + ") " + choice.label()));
         }
         if (leaveKeyLabel != null) {
-            parts.add(leaveKey() + ") " + leaveKeyLabel);
+            parts.add(rendered(leaveKey() + ") " + leaveKeyLabel));
         }
         var width = barWidth();
         var line = new StringBuilder();

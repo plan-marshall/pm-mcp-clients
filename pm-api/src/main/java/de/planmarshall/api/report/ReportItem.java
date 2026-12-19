@@ -25,6 +25,8 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.control.EpicTerminalReason;
+import de.planmarshall.api.control.PlanOutcome;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -189,8 +191,9 @@ public record ReportItem(
         var params = new LinkedHashMap<String, Object>(subjectParams);
         localizeOutcome(locale, params);
         localizeChannel(locale, params);
-        var rendered = MessageCatalogue.format(locale, key, params);
-        return rendered.indexOf('{') >= 0 || rendered.equals(key) ? subject : rendered;
+        return MessageCatalogue.formatIfComplete(locale, key, params)
+                .filter(rendered -> rendered.indexOf('{') < 0)
+                .orElse(subject);
     }
 
     private void localizeOutcome(String locale, Map<String, Object> params) {
@@ -237,17 +240,29 @@ public record ReportItem(
     }
 
     /** The spoken outcome phrases of the wire and the catalogue branch each selects. */
-    private static final Map<String, String> OUTCOME_SPOKEN = spokenTokens(Map.ofEntries(
-            same("completed"), same("merged"), Map.entry("no change", "no_change"),
-            Map.entry("handed back", "handed_back"), same("returned"),
-            same("cancelled"), same("abandoned"), same("released"), same("aborted")));
+    private static final Map<String, String> OUTCOME_SPOKEN = outcomeSpoken();
 
     /** The spoken end phrases of the wire and the catalogue branch each selects. */
-    private static final Map<String, String> END_SPOKEN = spokenTokens(Map.ofEntries(
-            same("completed"), same("cancelled"), same("released"), Map.entry("aborted", "other")));
+    private static final Map<String, String> END_SPOKEN = epicEndSpoken();
 
-    private static Map.Entry<String, String> same(String token) {
-        return Map.entry(token, token);
+    private static Map<String, String> outcomeSpoken() {
+        var tokenByPhrase = new LinkedHashMap<String, String>();
+        // The runtime still reports this legacy phrase for an ended plan.
+        tokenByPhrase.put("completed", "completed");
+        for (var outcome : PlanOutcome.values()) {
+            tokenByPhrase.put(outcome.value().replace('_', ' '), outcome.value());
+        }
+        return spokenTokens(tokenByPhrase);
+    }
+
+    private static Map<String, String> epicEndSpoken() {
+        var tokenByPhrase = new LinkedHashMap<String, String>();
+        for (var reason : EpicTerminalReason.values()) {
+            tokenByPhrase.put(reason.value().replace('_', ' '), reason.value());
+        }
+        // The wire names an integrity-lock abort; no catalogue branch of its own.
+        tokenByPhrase.put("aborted", "other");
+        return spokenTokens(tokenByPhrase);
     }
 
     private static Map<String, String> spokenTokens(Map<String, String> tokenByPhrase) {

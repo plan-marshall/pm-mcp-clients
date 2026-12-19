@@ -15,14 +15,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.Arrays;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import de.planmarshall.operator.AsciiOutput;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * The colour roles of {@link Style} and every switch-off rule of the design: each colour role's
@@ -35,8 +37,12 @@ class StyleTest {
 
     private static final String ESC = "\u001b[";
 
+    static Stream<Style.Role> colourRoles() {
+        return Arrays.stream(Style.Role.values()).filter(Style.Role::coloured);
+    }
+
     @ParameterizedTest(name = "{0}")
-    @EnumSource(value = Style.Role.class, names = {"ATTENTION", "RUNNING", "DONE", "DANGER"})
+    @MethodSource("colourRoles")
     @DisplayName("a colour role colours only a leading glyph and leaves its text in the default foreground")
     void aColourRoleColoursOnlyItsGlyph(Style.Role role) {
         var style = Style.forEnvironment(true, Map.of(), "xterm-256color");

@@ -290,6 +290,7 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
             System.arraycopy(bold, columns, bold, 0, columns * (rows - 1));
             System.arraycopy(dim, columns, dim, 0, columns * (rows - 1));
             System.arraycopy(colour, columns, colour, 0, columns * (rows - 1));
+            System.arraycopy(background, columns, background, 0, columns * (rows - 1));
             System.arraycopy(continuation, columns, continuation, 0, columns * (rows - 1));
             for (int cell = columns * (rows - 1); cell < columns * rows; cell++) {
                 cells[cell] = null;
@@ -297,6 +298,7 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
                 bold[cell] = false;
                 dim[cell] = false;
                 colour[cell] = -1;
+                background[cell] = -1;
                 continuation[cell] = false;
             }
             recomputeInvertedRows();

@@ -120,6 +120,19 @@ class AnsiScreenTest {
     }
 
     @Test
+    @DisplayName("moves a cell's background colour when the screen scrolls and clears the new row")
+    void movesBackgroundOnScroll() {
+        var screen = AnsiScreen.parse("A\r\n\u001b[41mB\u001b[0m\r\nC", 2, 2);
+
+        assertAll(
+                            () -> assertEquals("B", screen.lines().get(0)),
+                            () -> assertEquals(1, screen.cellStyles().get(0).get(0).background()),
+                            () -> assertEquals("C", screen.lines().get(1)),
+                            () -> assertEquals(-1, screen.cellStyles().get(1).get(0).background())
+        );
+    }
+
+    @Test
     @DisplayName("moves the cursor up, down, forward, back, and to an absolute column and row")
     void movesTheCursor() {
         var screen = AnsiScreen.parse("abcd\u001b[2D\u001b[s", 10, 2);

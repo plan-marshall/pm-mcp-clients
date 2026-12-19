@@ -600,6 +600,53 @@ class TuiLayoutTest {
                                 () -> assertFalse(cells.get(20).bold(), text)
             );
         }
+
+        @Test
+        @DisplayName("ASCII conversion keeps a colour role on the converted glyph only")
+        void asciiKeepsRoleOnConvertedGlyph() {
+            var ascii = new TuiLayout("en", true);
+            var row = new TuiRow("roles", List.of(TuiSegment.styled("\u2713 done", Style.Role.DONE)), null,
+                                false, false);
+            var laidOut = TuiRow.laidOut("laid", RowLayout.builder()
+                                .state("\u2713 done", Style.Role.DONE).title("row").build(), null);
+
+            var line = onlyRow(ascii, row, -1, 40);
+            var cells = AnsiScreen.parse(line.toAnsi(), 40, 1).cellStyles().getFirst();
+            var gridLine = onlyRow(ascii, laidOut, -1, 40);
+            var gridCells = AnsiScreen.parse(gridLine.toAnsi(), 40, 1).cellStyles().getFirst();
+            var plainWord = new TuiRow("word", List.of(TuiSegment.styled("+ word", Style.Role.DONE)),
+                                null, false, false);
+            var wordLine = onlyRow(ascii, plainWord, -1, 40);
+            var wordCells = AnsiScreen.parse(wordLine.toAnsi(), 40, 1).cellStyles().getFirst();
+
+            assertAll(
+                                () -> assertEquals("  + done", line.toString().stripTrailing()),
+                                () -> assertEquals(2, cells.get(2).colour(), line.toAnsi()),
+                                () -> assertEquals(-1, cells.get(4).colour(), line.toAnsi()),
+                                () -> assertEquals("  + done row", gridLine.toString().stripTrailing()),
+                                () -> assertEquals(2, gridCells.get(2).colour(), gridLine.toAnsi()),
+                                () -> assertEquals(-1, gridCells.get(4).colour(), gridLine.toAnsi()),
+                                () -> assertEquals("  + word", wordLine.toString().stripTrailing()),
+                                () -> assertTrue(wordCells.stream().allMatch(cell -> cell.colour() < 0),
+                                                    wordLine.toAnsi())
+            );
+        }
+
+        @Test
+        @DisplayName("under ASCII the connected header colours its converted glyph only")
+        void asciiHeaderColoursTheConvertedGlyph() {
+            var ascii = new TuiLayout("en", true);
+            var header = ascii.render(screen(0, 1), 120, 8).getFirst();
+            var text = header.toString();
+            int glyph = text.indexOf("* connected");
+            var cells = AnsiScreen.parse(header.toAnsi(), 119, 1).cellStyles().getFirst();
+
+            assertAll(
+                                () -> assertTrue(glyph >= 0, text),
+                                () -> assertEquals(6, cells.get(glyph).colour(), header.toAnsi()),
+                                () -> assertEquals(-1, cells.get(glyph + 2).colour(), header.toAnsi())
+            );
+        }
     }
 
     @Nested

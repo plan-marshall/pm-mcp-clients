@@ -109,19 +109,28 @@ class AttributeColourCheckIT {
     void validatorSeparatesGlyphColourFromTextColour() {
         var textCell = violations("  ! waits for you", "row 1: 0-1 - 2-2 c3 3-4 c3 5-17 -\n");
         var glyphCell = violations("  \u2713 done", "row 1: 0-1 - 2-2 c2 3-6 -\n");
+        var asciiGlyphCell = violations("  + done", "row 1: 0-1 - 2-2 c2 3-6 -\n");
         var word = violations("  \u2713 done", "row 1: 0-1 - 2-6 c2\n");
         var faintText = violations("abc", "row 1: 0-2 d\n");
         var faintRule = violations("\u2500\u2500\u2500", "row 1: 0-2 d\n");
         var reverseColour = violations("  \u2713 done", "row 1: 0-1 - 2-2 rc2 3-6 r\n");
+        var selectedBold = violations("abc", "row 1: 0-2 rb\n");
+        var selectedFaint = violations("abc", "row 1: 0-2 rd\n");
+        var boldHeader = violations("abc", "row 1: 0-2 b\n");
         var background = violations("abc", "row 1: 0-2 g4\n");
         var backgroundSelected = violations("abc", "row 1: 0-2 rg4\n");
 
         assertFalse(textCell.isEmpty(), "a role colour on a text cell is a violation");
         assertTrue(glyphCell.isEmpty(), "a role colour on a one-cell glyph is allowed: " + glyphCell);
+        assertTrue(asciiGlyphCell.isEmpty(), "a role colour on an ASCII fallback glyph is allowed: "
+                            + asciiGlyphCell);
         assertFalse(word.isEmpty(), "a coloured run carrying text is a violation");
         assertFalse(faintText.isEmpty(), "faint on text is a violation");
         assertTrue(faintRule.isEmpty(), "faint on the rule is allowed: " + faintRule);
         assertFalse(reverseColour.isEmpty(), "a role colour on a selected cell is a violation");
+        assertFalse(selectedBold.isEmpty(), "bold on a selected cell is a violation");
+        assertFalse(selectedFaint.isEmpty(), "faint on a selected cell is a violation");
+        assertTrue(boldHeader.isEmpty(), "an ordinary bold header is allowed: " + boldHeader);
         assertFalse(background.isEmpty(), "a background colour is a violation");
         assertFalse(backgroundSelected.isEmpty(), "a background colour on a selected cell is a violation");
     }
@@ -176,6 +185,7 @@ class AttributeColourCheckIT {
 
     private static void checkRun(int row, int start, int end, String style, String text,
                         List<String> violations) {
+        boolean bold = false;
         boolean dim = false;
         boolean reverse = false;
         int colour = -1;
@@ -183,7 +193,10 @@ class AttributeColourCheckIT {
         int index = 0;
         while (index < style.length()) {
             char flag = style.charAt(index);
-            if (flag == '-' || flag == 'b') {
+            if (flag == '-') {
+                index++;
+            } else if (flag == 'b') {
+                bold = true;
                 index++;
             } else if (flag == 'd') {
                 dim = true;
@@ -219,7 +232,14 @@ class AttributeColourCheckIT {
             violations.add("row " + row + " cols " + start + "-" + end
                                 + " carry a background colour g" + background);
         }
-        if (dim) {
+        if (reverse && bold) {
+            violations.add("row " + row + " cols " + start + "-" + end
+                                + " carry bold on a selected cell");
+        }
+        if (reverse && dim) {
+            violations.add("row " + row + " cols " + start + "-" + end
+                                + " carry faint on a selected cell");
+        } else if (dim) {
             for (int column = start; column <= end; column++) {
                 if (cells[column] != RULE && !(ruleLine && (cells[column] == '-' || cells[column] == ' '))) {
                     violations.add("row " + row + " cols " + start + "-" + end
@@ -272,6 +292,12 @@ class AttributeColourCheckIT {
     private static Set<Integer> glyphs() {
         var glyphs = Glyphs.utf8Table().codePoints().boxed().collect(Collectors.toSet());
         glyphs.add((int) '!');
+        for (var codePoint : Glyphs.utf8Table().codePoints().toArray()) {
+            var fallback = Glyphs.ascii(new String(Character.toChars(codePoint)));
+            if (fallback.length() == 1) {
+                glyphs.add((int) fallback.charAt(0));
+            }
+        }
         return Set.copyOf(glyphs);
     }
 
