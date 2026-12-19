@@ -864,7 +864,9 @@ describe('DecisionView component', () => {
     expect(ownWords).toHaveClass('btn--secondary');
     expect(ownWords).not.toHaveClass('btn--ghost');
     const sheet = stylesheetOf(path.resolve(__dirname, 'DecisionView.svelte'));
-    expect(ruleOf(sheet, '.own-words-toggle')).toContain('align-self: flex-start');
+    expect(ruleOf(sheet, '.own-words-section :global(.own-words-toggle)')).toContain(
+      'align-self: flex-start',
+    );
     for (const name of [
       'In my own words',
       'Decide',

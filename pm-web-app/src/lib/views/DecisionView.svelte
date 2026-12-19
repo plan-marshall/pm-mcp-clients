@@ -2580,7 +2580,7 @@
     gap: var(--space-2);
   }
 
-  .own-words-toggle {
+  .own-words-section :global(.own-words-toggle) {
     align-self: flex-start;
   }
 
