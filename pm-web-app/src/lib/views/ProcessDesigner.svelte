@@ -115,6 +115,8 @@
 
   /** The project the open units were loaded for, to restore on a cancelled change. */
   let loadedProjectId = $state<string | null>(null);
+  /** Whether the loaded scope has committed a read, so its units and editor are real. */
+  let scopeCommitted = false;
   let projects = $state<Array<{ project_id: string; display_name: string }>>([]);
   let units = $state<WorkflowUnit[]>([]);
   let catalogue = $state<WorkflowCatalogue | null>(null);
@@ -624,6 +626,18 @@
         projectSelectValue = appliedRouteProjectId ?? '';
       });
     }
+    if (returnedToAppliedProject && untrack(() => !scopeCommitted)) {
+      // The initial read for the displayed project never committed (it was superseded before it
+      // settled): start a fresh read for the returned address instead of treating it as shown.
+      untrack(() => {
+        if (pendingRouteKey !== null) {
+          pendingRouteKey = null;
+          pendingAction = null;
+        }
+        void loadAll();
+      });
+      return;
+    }
     if (!projectChanged && !unitChanged) {
       // History returning to the applied selection retires a route-owned prompt; a local action's
       // prompt stays.
@@ -824,27 +838,30 @@
   }
 
   /**
-   * Loads the open scope.
+   * Loads the open scope, or the explicit scope a refresh is for.
    *
+   * @param scopeOverride the scope to load instead of the live project, when a refresh is bound
+   *   to the scope it was started for
    * @returns whether the latest load produced the displayed units; on failure the screen keeps
    *   the notice and the caller restores the scope whose units are still displayed
    */
-  async function loadAll(): Promise<boolean> {
+  async function loadAll(scopeOverride?: string | null): Promise<boolean> {
     if (destroyed) return false;
     notice = '';
     const draft = readDraft();
     // A restored draft names the project it was written for; fetch that project's units so the
-    // panel and the blocks match the text the operator sees.
-    if (draft?.projectId) projectId = draft.projectId;
+    // panel and the blocks match the text the operator sees. An explicit scope reload keeps the
+    // scope it was asked for.
+    if (scopeOverride === undefined && draft?.projectId) projectId = draft.projectId;
     const generation = ++loadGeneration;
-    const requestedProject = projectId;
+    const requestedProject = scopeOverride === undefined ? projectId : scopeOverride;
     const editorSessionAtStart = editorSession;
     const textAtStart = text;
     const previousUnits = units;
     const previousCatalogue = catalogue;
     const previousProjects = projects;
     const previousSelectedBlock = selectedBlock;
-    projectSelectValue = projectId ?? '';
+    if (scopeOverride === undefined) projectSelectValue = projectId ?? '';
     try {
       const current = await fetchAllData(requestedProject, generation);
       if (!current) return false;
@@ -859,6 +876,7 @@
       }
       loadedProjectId = requestedProject;
       appliedRouteProjectId = requestedProject;
+      scopeCommitted = true;
 
       if (draft) {
         invalidateValidation();
@@ -871,12 +889,19 @@
         structure = null;
         dirty = true;
         touched = true;
-        copiedDraft = draft.copied === true;
         const existing = units.find((unit) => unit.name === unitName);
         openedLevel =
           draft.openedLevel !== undefined
             ? draft.openedLevel
             : (existing?.level_in_force ?? null);
+        // Drafts saved before the level was recorded cannot tell a compiled view from an editable
+        // copy; restore a default-level legacy draft as an editable copy instead of stranding it
+        // read-only while leaving the installed default itself unwritable.
+        copiedDraft =
+          draft.copied === true ||
+          (draft.openedLevel === undefined &&
+            openedLevel === 'default' &&
+            existing?.group !== 'compiled_only');
         appliedRouteUnitId = unitName || null;
         appliedRouteLevel =
           copiedDraft || !openedLevel ? null : designerLevelOfWireLevel(openedLevel);
@@ -981,6 +1006,7 @@
    * @param unit the unit whose compiled default is copied
    */
   function startFromCopy(unit: WorkflowUnit): void {
+    if (isPhone) return;
     const defaultLevel = unit.levels.find((entry) => entry.level === 'default');
     if (!defaultLevel) return;
     retireComparison();
@@ -1008,6 +1034,19 @@
   }
 
   /**
+   * Retires a pending project adoption so its late answer neither commits a scope nor rolls the
+   * route back over a newer request or prompt.
+   */
+  function retirePendingAdoption(): void {
+    projectAdoptionToken += 1;
+    loadGeneration += 1;
+    if ((projectId ?? null) !== loadedProjectId) {
+      projectId = loadedProjectId;
+      projectSelectValue = loadedProjectId ?? '';
+    }
+  }
+
+  /**
    * Runs a pending change after the operator chose to discard the draft, or asks first.
    *
    * @param action the change to run
@@ -1018,6 +1057,7 @@
       action();
       return;
     }
+    retirePendingAdoption();
     pendingAction = action;
   }
 
@@ -1034,6 +1074,7 @@
       action();
       return;
     }
+    retirePendingAdoption();
     pendingAction = action;
     pendingRouteKey = key;
   }
@@ -1320,9 +1361,10 @@
     }
     try {
       const content = await file.text();
+      if (destroyed) return;
       guardDraft(() => openIntakeText(content));
     } catch {
-      intakeError = $t('designer.input.read_failed');
+      if (!destroyed) intakeError = $t('designer.input.read_failed');
     } finally {
       input.value = '';
     }
@@ -1359,6 +1401,7 @@
 
   /** Starts a draft from an empty recipe template, at the top of the recipes group. */
   function startNewRecipe(): void {
+    if (isPhone) return;
     const name = 'new-recipe';
     const release = catalogue?.runtime_version ?? '';
     const modified = new Date().toISOString().slice(0, 10);
@@ -1531,6 +1574,11 @@
       event.preventDefault();
       event.stopPropagation();
       drawerOpen = false;
+      // Escape closes the drawer, so the focus returns to the control that opened it.
+      const opener = panelOpenButton;
+      void tick().then(() => {
+        if (opener?.isConnected) opener.focus();
+      });
       return;
     }
     if (isTextEntryTarget(event.target)) return;
@@ -1667,7 +1715,9 @@
         onclick: () => guardDraft(() => openUnit(unit)),
       },
     ];
-    if (unit.levels.some((entry) => entry.level === 'default')) {
+    // The phone view is read-only, so starting a draft there would only create a draft it cannot
+    // edit or place; a compiled copy stays copyable on wider screens.
+    if (!isPhone && unit.levels.some((entry) => entry.level === 'default')) {
       items.push({
         id: `unit-copy-${unit.name}`,
         label: $t('designer.installed.copy'),
@@ -2020,6 +2070,7 @@
   async function confirmRemoval(): Promise<void> {
     const asked = pendingRemoval;
     if (!asked) return;
+    const adoptionAtStart = projectAdoptionToken;
     isRemoving = true;
     try {
       await apiClient.removeWorkflowUnit(asked.projectId, asked.unit.name);
@@ -2030,8 +2081,18 @@
         activeBeforeClose !== null &&
         activeBeforeClose.isConnected &&
         !activeBeforeClose.closest('[role="dialog"]');
-      await loadAll();
-      if (destroyed) return;
+      // The refresh belongs to the scope the removal was confirmed in: a project switch started
+      // meanwhile owns the next load, so this removal neither starts a second one nor supersedes
+      // that adoption's rollback.
+      const sameScope =
+        scopeCommitted &&
+        projectId === asked.projectId &&
+        loadedProjectId === asked.projectId &&
+        projectAdoptionToken === adoptionAtStart;
+      if (sameScope) {
+        await loadAll(asked.projectId);
+        if (destroyed) return;
+      }
       pendingRemoval = null;
       await tick();
       // The act that opened the confirmation went with the removed row; the heading outlives the
@@ -2275,7 +2336,7 @@
                   {/if}
                   <span class="designer__unit-group-count">{group.units.length}</span>
                 </h3>
-                {#if group.group === 'recipe'}
+                {#if group.group === 'recipe' && !isPhone}
                   <Button
                     variant="ghost"
                     class="designer__new-recipe"
@@ -2458,9 +2519,10 @@
                     data-testid={`frontmatter-entry-${entry.id}${rowSuffix}`}
                   >
                     <code id={`frontmatter-entry-id-${index}`}>{entry.id}</code>
-                    <TextField
+                    <TextArea
                       inline
                       look="bare"
+                      rows={1}
                       class="frontmatter__description"
                       aria-labelledby={`frontmatter-entry-id-${index}`}
                       value={entry.description ?? ''}
@@ -2497,9 +2559,10 @@
                     data-testid={`frontmatter-exit-${entry.id}${rowSuffix}`}
                   >
                     <code id={`frontmatter-exit-id-${index}`}>{entry.id}</code>
-                    <TextField
+                    <TextArea
                       inline
                       look="bare"
+                      rows={1}
                       class="frontmatter__description"
                       aria-labelledby={`frontmatter-exit-id-${index}`}
                       value={entry.description ?? ''}
@@ -3339,11 +3402,14 @@
     flex: 1;
     min-inline-size: 8rem;
     padding: var(--space-1);
+    font-family: inherit;
     font-size: var(--text-xs);
+    line-height: 1.4;
     border: 1px solid var(--control-border);
     border-radius: var(--radius-sm);
     background-color: var(--color-bg-app);
     color: var(--color-text-primary);
+    resize: vertical;
   }
 
   .frontmatter__finding {
