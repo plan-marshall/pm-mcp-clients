@@ -29,10 +29,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
+import org.jline.keymap.KeyMap;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
+import org.jline.reader.Reference;
 import org.jline.reader.UserInterruptException;
+import org.jline.reader.Widget;
 import org.jline.reader.impl.completer.StringsCompleter;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
@@ -46,6 +49,7 @@ import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.OnboardingSource;
 import de.planmarshall.operator.dialogue.StateDialogue;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.TerminalCapability;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiScreenDriver;
 
@@ -172,11 +176,38 @@ public final class PmConsole {
         var completer = completer();
         installedCompleter = completer;
 
-        var reader = LineReaderBuilder.builder()
+        var capability = TerminalCapability.forEnvironment(context.isInteractiveTerminal(), context.environment());
+        var readerBuilder = LineReaderBuilder.builder()
                             .terminal(terminal)
                             .completer(completer)
-                            .variable(LineReader.HISTORY_FILE, historyFile)
-                            .build();
+                            .variable(LineReader.HISTORY_FILE, historyFile);
+        if (!capability.bellEnabled()) {
+            // A dumb terminal carries no audible or visible bell; JLine silences every beep.
+            readerBuilder.variable(LineReader.BELL_STYLE, "none");
+        }
+        if (!capability.attributesEnabled()) {
+            // A dumb terminal has no completion menu that draws a cursor: Tab completes the
+            // catalogue verbs in place instead of inserting a literal tab.
+            readerBuilder.option(LineReader.Option.INSERT_TAB, false);
+        }
+        var reader = readerBuilder.build();
+        if (!capability.attributesEnabled()) {
+            var widget = (Widget) () -> {
+                reader.printAbove(MessageCatalogue.format(locale(), "operator.console.dumb.history_search", Map.of()));
+                return true;
+            };
+            reader.getWidgets().put("pm-dumb-history-search", widget);
+            var keyMap = reader.getKeyMaps().get(LineReader.MAIN);
+            if (keyMap != null) {
+                // JLine's dumb keymap binds every control key to self-insert and has no history
+                // keys: bind completion, history and the search notice explicitly on the active map.
+                keyMap.bind(new Reference(LineReader.COMPLETE_WORD), "\t");
+                var esc = KeyMap.esc();
+                keyMap.bind(new Reference(LineReader.UP_HISTORY), esc + "[A", esc + "OA", KeyMap.ctrl('P'));
+                keyMap.bind(new Reference(LineReader.DOWN_HISTORY), esc + "[B", esc + "OB", KeyMap.ctrl('N'));
+                keyMap.bind(widget, "\u0012");
+            }
+        }
 
         var entryResult = entryFlow.run(out, reader);
 
@@ -625,10 +656,17 @@ public final class PmConsole {
     private void copySshCommand(PrintWriter out) {
         var user = context.environment().getOrDefault("USER", System.getProperty("user.name", "user"));
         var host = getHostname();
-        var sshCmd = String.format("ssh -L %d:127.0.0.1:%d %s@%s", webPort, webPort, user, host);
-        // ANSI OSC 52 clipboard escape sequence
-        var base64 = Base64.getEncoder().encodeToString(sshCmd.getBytes(StandardCharsets.UTF_8));
-        out.print("\033]52;c;" + base64 + "\007");
+        var sshCmd = MessageCatalogue.format(locale(), "operator.entry.ssh_command",
+                            Map.of("port", webPort, "user", user, "host", host)).strip();
+        if (TerminalCapability.forEnvironment(context.isInteractiveTerminal(), context.environment())
+                            .oscEnabled()) {
+            // ANSI OSC 52 clipboard escape sequence
+            var base64 = Base64.getEncoder().encodeToString(sshCmd.getBytes(StandardCharsets.UTF_8));
+            out.print("\033]52;c;" + base64 + "\007");
+        } else {
+            // The clipboard is unreachable on the degraded rule: print the command for copying.
+            out.println(sshCmd);
+        }
         out.flush();
         out.println(MessageCatalogue.format(locale(), "operator.console.copy_done", Map.of()));
     }
@@ -1002,7 +1040,9 @@ public final class PmConsole {
      */
     private void notifyOperator(Terminal terminal, @Nullable String kind, Map<String, Object> eventMap,
                         @Nullable String scope) {
-        if (!notify || kind == null || UNNOTIFIED_KINDS.contains(kind)) {
+        if (!notify || kind == null || UNNOTIFIED_KINDS.contains(kind)
+                            || !TerminalCapability.forEnvironment(context.isInteractiveTerminal(),
+                            context.environment()).oscEnabled()) {
             return;
         }
         var named = namedScope(scope, eventMap);
@@ -1049,7 +1089,7 @@ public final class PmConsole {
                                 .append(String.join(Glyphs.SEP, badges.get().stream().map(ConsoleBadge::text).toList()))
                                 .append(']');
         }
-        TerminalTitle.set(terminal, context.environment(), title.toString());
+        TerminalTitle.set(terminal, context.environment(), context.isInteractiveTerminal(), title.toString());
     }
 
     private static String namedScope(@Nullable String scope, Map<String, Object> eventMap) {

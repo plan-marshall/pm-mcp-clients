@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.jline.utils.AttributedString;
 
@@ -505,6 +506,10 @@ class TuiLayoutTest {
                                 () -> assertTrue(cells.get(7).reverse(), selected.toAnsi()),
                                 () -> assertTrue(cells.get(20).reverse(),
                                                     "the padding of the selection: " + selected.toAnsi()),
+                                () -> assertTrue(cells.stream().allMatch(cell -> cell.colour() < 0),
+                                                    "the selection takes no role colour: " + selected.toAnsi()),
+                                () -> assertTrue(cells.stream().noneMatch(AnsiScreen.CellStyle::dim),
+                                                    "the selection carries no faint: " + selected.toAnsi()),
                                 () -> assertFalse(deselected.toAnsi().contains("[7m"), deselected.toAnsi())
             );
         }
@@ -518,8 +523,50 @@ class TuiLayoutTest {
         }
 
         @Test
-        @DisplayName("a details line is drawn dim, the row line is not")
-        void detailsAreDim() {
+        @DisplayName("the rule is faint when attributes are on, no text is faint")
+        void ruleIsFaintNoTextIs() {
+            var lines = layout.render(oneRow(TuiRow.leaf("r", "row number 1"), -1), 120, 8);
+            var rule = AnsiScreen.parse(lines.get(1).toAnsi(), 119, 1).cellStyles().getFirst();
+            var textCells = AnsiScreen.parse(lines.get(2).toAnsi(), 119, 1).cellStyles().getFirst();
+
+            assertAll(
+                                () -> assertEquals("\u2500".repeat(119), lines.get(1).toString()),
+                                () -> assertTrue(rule.stream().allMatch(AnsiScreen.CellStyle::dim)),
+                                () -> assertTrue(textCells.stream().noneMatch(AnsiScreen.CellStyle::dim))
+            );
+        }
+
+        @Test
+        @DisplayName("NO_COLOR keeps the rule faint and drops all role colour")
+        void noColorKeepsRuleFaint() {
+            var noColor = new TuiLayout("en", false, Style.forEnvironment(true, Map.of("NO_COLOR", "1"), "xterm"));
+            var lines = noColor.render(screen(0, 3), 120, 8);
+            var rule = AnsiScreen.parse(lines.get(1).toAnsi(), 119, 1).cellStyles().getFirst();
+            var all = lines.stream()
+                                .flatMap(line -> AnsiScreen.parse(line.toAnsi(), 119, 1).cellStyles().getFirst().stream())
+                                .toList();
+
+            assertAll(
+                                () -> assertTrue(rule.stream().allMatch(AnsiScreen.CellStyle::dim)),
+                                () -> assertTrue(all.stream().allMatch(cell -> cell.colour() < 0)),
+                                () -> assertTrue(all.stream().anyMatch(AnsiScreen.CellStyle::reverse),
+                                                    "the selected row stays reverse video")
+            );
+        }
+
+        @Test
+        @DisplayName("a dumb terminal renders no SGR attribute at all")
+        void dumbRendersNoAttributes() {
+            var dumb = new TuiLayout("en", false, Style.forEnvironment(true, Map.of(), "dumb"));
+            var lines = dumb.render(screen(0, 3), 120, 8);
+
+            assertTrue(lines.stream().allMatch(line -> line.toAnsi().indexOf('\u001b') < 0),
+                                lines.stream().map(AttributedString::toAnsi).toList().toString());
+        }
+
+        @Test
+        @DisplayName("a details line is drawn in the default foreground, not dim")
+        void detailsAreNotDim() {
             var row = new TuiRow("d", List.of(TuiSegment.plain("the row")), "the details", false, false);
 
             var lines = layout.render(oneRow(row, -1), 120, 8);
@@ -530,14 +577,14 @@ class TuiLayoutTest {
             var cells = AnsiScreen.parse(detailsLine.toAnsi(), 119, 1).cellStyles().getFirst();
 
             assertAll(
-                                () -> assertTrue(cells.get(6).dim(), detailsLine.toAnsi()),
-                                () -> assertTrue(cells.get(0).dim(), "the indent is part of the details line: "
-                                                    + detailsLine.toAnsi())
+                                () -> assertFalse(cells.get(6).dim(), detailsLine.toAnsi()),
+                                () -> assertFalse(cells.get(0).dim(),
+                                                    "the indent is not dim either: " + detailsLine.toAnsi())
             );
         }
 
         @Test
-        @DisplayName("the role of a segment is drawn as an attribute, never as text")
+        @DisplayName("the role of a segment colours only a leading glyph, its text stays the default")
         void rolesAreAttributes() {
             var row = new TuiRow("roles", List.of(TuiSegment.styled("\u2713 done", Style.Role.DONE)), null,
                                 false, false);
@@ -549,7 +596,62 @@ class TuiLayoutTest {
             assertAll(
                                 () -> assertEquals("  \u2713 done", text),
                                 () -> assertEquals(2, cells.get(2).colour(), text),
+                                () -> assertEquals(-1, cells.get(4).colour(), "text is not coloured: " + text),
                                 () -> assertFalse(cells.get(20).bold(), text)
+            );
+        }
+
+        @Test
+        @DisplayName("ASCII conversion keeps a colour role on the converted glyph only")
+        void asciiKeepsRoleOnConvertedGlyph() {
+            var ascii = new TuiLayout("en", true);
+            var row = new TuiRow("roles", List.of(TuiSegment.styled("\u2713 done", Style.Role.DONE)), null,
+                                false, false);
+            var laidOut = TuiRow.laidOut("laid", RowLayout.builder()
+                                .state("\u2713 done", Style.Role.DONE).title("row").build(), null);
+
+            var line = onlyRow(ascii, row, -1, 40);
+            var cells = AnsiScreen.parse(line.toAnsi(), 40, 1).cellStyles().getFirst();
+            var gridLine = onlyRow(ascii, laidOut, -1, 40);
+            var gridCells = AnsiScreen.parse(gridLine.toAnsi(), 40, 1).cellStyles().getFirst();
+            var plainWord = new TuiRow("word", List.of(TuiSegment.styled("+ word", Style.Role.DONE)),
+                                null, false, false);
+            var preConverted = TuiRow.laidOut("pre", RowLayout.builder()
+                                .state("+ done", Style.Role.DONE).title("row").build(), null);
+            var wordLine = onlyRow(ascii, plainWord, -1, 40);
+            var wordCells = AnsiScreen.parse(wordLine.toAnsi(), 40, 1).cellStyles().getFirst();
+            var preLine = onlyRow(ascii, preConverted, -1, 40);
+            var preCells = AnsiScreen.parse(preLine.toAnsi(), 40, 1).cellStyles().getFirst();
+
+            assertAll(
+                                () -> assertEquals("  + done", line.toString().stripTrailing()),
+                                () -> assertEquals(2, cells.get(2).colour(), line.toAnsi()),
+                                () -> assertEquals(-1, cells.get(4).colour(), line.toAnsi()),
+                                () -> assertEquals("  + done row", gridLine.toString().stripTrailing()),
+                                () -> assertEquals(2, gridCells.get(2).colour(), gridLine.toAnsi()),
+                                () -> assertEquals(-1, gridCells.get(4).colour(), gridLine.toAnsi()),
+                                () -> assertEquals("  + done row", preLine.toString().stripTrailing()),
+                                () -> assertEquals(2, preCells.get(2).colour(), preLine.toAnsi()),
+                                () -> assertEquals(-1, preCells.get(4).colour(), preLine.toAnsi()),
+                                () -> assertEquals("  + word", wordLine.toString().stripTrailing()),
+                                () -> assertTrue(wordCells.stream().allMatch(cell -> cell.colour() < 0),
+                                                    wordLine.toAnsi())
+            );
+        }
+
+        @Test
+        @DisplayName("under ASCII the connected header colours its converted glyph only")
+        void asciiHeaderColoursTheConvertedGlyph() {
+            var ascii = new TuiLayout("en", true);
+            var header = ascii.render(screen(0, 1), 120, 8).getFirst();
+            var text = header.toString();
+            int glyph = text.indexOf("* connected");
+            var cells = AnsiScreen.parse(header.toAnsi(), 119, 1).cellStyles().getFirst();
+
+            assertAll(
+                                () -> assertTrue(glyph >= 0, text),
+                                () -> assertEquals(6, cells.get(glyph).colour(), header.toAnsi()),
+                                () -> assertEquals(-1, cells.get(glyph + 2).colour(), header.toAnsi())
             );
         }
     }

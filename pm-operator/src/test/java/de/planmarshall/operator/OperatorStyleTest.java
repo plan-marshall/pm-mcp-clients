@@ -24,21 +24,23 @@ class OperatorStyleTest {
     private final Style style = Style.forEnvironment(true, Map.of("TERM", "xterm-256color"));
 
     @Test
-    @DisplayName("paints the occurrence at or after the given index, not an earlier one")
-    void paintsFromTheGivenIndex() {
+    @DisplayName("leaves a text word in the default foreground and paints only a glyph")
+    void paintsOnlyAGlyph() {
         var line = "plan running work                      running·2 min";
 
         var painted = OperatorStyle.highlight(line, "running", Style.Role.RUNNING, style, 20);
+        var glyph = OperatorStyle.highlight("! waits for you", "!", Style.Role.ATTENTION, style, 0);
 
-        assertEquals("plan running work                      \u001b[36mrunning\u001b[0m·2 min", painted);
+        assertEquals(line, painted);
+        assertEquals("\u001b[33m!\u001b[0m waits for you", glyph);
     }
 
     @Test
     @DisplayName("keeps the line as it is when the style switches the role off")
     void keepsTheLineWhenOff() {
-        var line = "plan running";
+        var line = "plan ! running";
 
-        assertEquals(line, OperatorStyle.highlight(line, "running", Style.Role.RUNNING,
+        assertEquals(line, OperatorStyle.highlight(line, "!", Style.Role.ATTENTION,
                             Style.forEnvironment(false, Map.of()), 0));
     }
 }

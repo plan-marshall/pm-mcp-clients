@@ -49,6 +49,7 @@ import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TerminalCapability;
 
 /**
  * The chat with a plan's, an epic's, or a start entry's planning role ({@code chat.open},
@@ -930,8 +931,9 @@ final class WorkChatDialogue {
     }
 
     private boolean cursorControl() {
-        var term = context.environment().get("TERM");
-        return term != null && !"dumb".equalsIgnoreCase(term);
+        var capability = TerminalCapability.forEnvironment(context.isInteractiveTerminal(),
+                            context.environment());
+        return context.environment().get("TERM") != null && !capability.dumb();
     }
 
     private void showNoticeStatusLines(List<NarrativeLine> lines, ChatLoopState loop) {

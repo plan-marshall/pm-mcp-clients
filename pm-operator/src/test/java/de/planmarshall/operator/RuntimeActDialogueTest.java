@@ -160,20 +160,23 @@ class RuntimeActDialogueTest {
     }
 
     @Test
-    @DisplayName("stop dialogue renders its ATTENTION title once without empty bold lines and repeats it on re-prompt")
+    @DisplayName("stop dialogue renders its title plain without colour and repeats it on re-prompt")
     void stopTitleStaysYellowAndCleanAcrossReprompt() throws Exception {
         serve(200, snapshotJson(1, 0, 1, 0, 0, 1));
         var answer = ask("bad\n2\n", Act.STOP, null, false);
         var rendered = out.toString();
-        var styledTitle = "\u001b[33mStop the runtime?";
-        int first = rendered.indexOf(styledTitle);
-        int second = first >= 0 ? rendered.indexOf(styledTitle, first + styledTitle.length()) : -1;
+        var title = "Stop the runtime?";
+        int first = rendered.indexOf(title);
+        int second = first >= 0 ? rendered.indexOf(title, first + title.length()) : -1;
         assertAll(
                             () -> assertEquals(When.NOW, answer.when()),
                             () -> assertFalse(rendered.contains("\u001b[1m\u001b[0m"),
                                                 "must not print an empty bold line: " + rendered),
+                            () -> assertFalse(rendered.contains("\u001b[33m"),
+                                                "title text without a leading glyph stays default: " + rendered),
+                            () -> assertFalse(rendered.contains("\u001b[2m"), "no text is faint: " + rendered),
                             () -> assertTrue(first >= 0 && second > first,
-                                                "expected ATTENTION title initially and after invalid input: " + rendered)
+                                                "expected plain title initially and after invalid input: " + rendered)
         );
     }
 

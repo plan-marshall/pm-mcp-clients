@@ -29,7 +29,7 @@ import picocli.CommandLine.Spec;
 /**
  * {@code pm-operator recipe}: run project recipes.
  */
-@Command(name = "recipe", description = "Recipe operations.",
+@Command(name = "recipe", description = "Runs a recipe of the project.",
                     subcommands = {
                                         RecipeCommand.RunCommand.class
                     })

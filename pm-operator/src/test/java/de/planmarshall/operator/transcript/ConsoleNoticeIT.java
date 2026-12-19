@@ -21,6 +21,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.locks.LockSupport;
+import java.util.regex.Pattern;
 import org.jline.reader.LineReader;
 import org.jline.terminal.Terminal;
 
@@ -55,6 +56,7 @@ class ConsoleNoticeIT {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(20);
     private static final String SCRIPT = "/usr/bin/script";
+    private static final Pattern SGR = Pattern.compile("\u001b\\[[0-9;]*m");
 
     /** The badge of the showroom: the open project setup, then three decisions and one pause. */
     private static final String BADGE =
@@ -93,7 +95,7 @@ class ConsoleNoticeIT {
             // sampling whatever happens to be drawn.
             awaitAboveThePrompt(session, "◆ Question Q-042");
             assertTrue(session.awaitText("Recommended: 2) Rebase onto main", TIMEOUT), session.rawOutput());
-            assertEquals(1, DialogueHarness.times(session.rawOutput(), "◆ Question Q-042"),
+            assertEquals(1, noticeTimes(session.rawOutput(), "◆ Question Q-042"),
                                 "the notice is printed once, not once per redraw");
             // Enter takes the open project onboarding first; leaving it with q returns to the console
             // prompt with the newly redrawn badges.
@@ -117,7 +119,7 @@ class ConsoleNoticeIT {
 
             assertTrue(session.awaitText("– Q-007 was answered", TIMEOUT), session.rawOutput());
             awaitAboveThePrompt(session, "– Q-007 was answered");
-            assertEquals(1, DialogueHarness.times(session.rawOutput(), "– Q-007 was answered"),
+            assertEquals(1, noticeTimes(session.rawOutput(), "– Q-007 was answered"),
                                 "the notice is printed once, not once per redraw");
             // Enter takes the open project onboarding first; leaving it with q returns to the console
             // prompt with the newly redrawn badges.
@@ -203,7 +205,19 @@ class ConsoleNoticeIT {
         }
     }
 
-    private void leave(PtySession session) throws IOException, InterruptedException {
+    /**
+     * Counts a notice in the raw stream with the glyph's SGR toggles removed, so the colour on the
+     * leading glyph alone does not hide the printed text from the count.
+     *
+     * @param raw    the raw terminal output
+     * @param needle the text to count
+     * @return how often the text appears outside SGR toggles
+     */
+    private static int noticeTimes(String raw, String needle) {
+        return DialogueHarness.times(SGR.matcher(raw).replaceAll(""), needle);
+    }
+
+    private static void leave(PtySession session) throws IOException, InterruptedException {
         session.send("exit\n");
         assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
         assertEquals(0, session.exitCode(), session.rawOutput());

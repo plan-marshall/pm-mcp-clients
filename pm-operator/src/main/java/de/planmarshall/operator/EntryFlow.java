@@ -28,11 +28,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.UserInterruptException;
+import org.jline.utils.NonBlockingReader;
+import org.jline.utils.Signals;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.PmVersion;
@@ -51,6 +54,7 @@ import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.OnboardingSource;
 import de.planmarshall.operator.dialogue.StateDialogue;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.TerminalCapability;
 
 /**
  * Evaluates the runtime and machine onboarding status upon entering {@code pm-operator}
@@ -350,14 +354,14 @@ public final class EntryFlow {
      */
     private static @Nullable String readWhere(LineReader reader, OperatorContext context, PrintWriter out,
                         String locale, String prompt, boolean isSsh) {
+        var dumb = !TerminalCapability.forEnvironment(context.isInteractiveTerminal(), context.environment())
+                            .attributesEnabled();
         while (true) {
-            String line;
-            try {
-                line = reader.readLine(AsciiOutput.text(context, prompt));
-            } catch (EndOfFileException | UserInterruptException _) {
+            var line = readWhereLine(reader, context, out, prompt, dumb);
+            if (line == null) {
                 return null;
             }
-            var answer = line == null ? "" : line.trim().toLowerCase(Locale.ROOT);
+            var answer = line.trim().toLowerCase(Locale.ROOT);
             if (answer.isEmpty()) {
                 return preselectedWhere(isSsh);
             }
@@ -369,6 +373,83 @@ public final class EntryFlow {
             }
             out.println(notOfferedWhere(locale, answer, line, isSsh));
             out.flush();
+        }
+    }
+
+    /**
+     * Reads one line of the where prompt on the terminal's capability rule.
+     *
+     * @param reader the line reader whose terminal is read
+     * @param context the operator context
+     * @param out     where the prompt is printed
+     * @param prompt  the prompt text
+     * @param dumb    whether the dumb-terminal reader applies
+     * @return the typed line, or {@code null} when the operator left or the input ended
+     */
+    private static @Nullable String readWhereLine(LineReader reader, OperatorContext context, PrintWriter out,
+                        String prompt, boolean dumb) {
+        if (dumb) {
+            return readDumbLine(reader, context, out, prompt);
+        }
+        try {
+            return reader.readLine(AsciiOutput.text(context, prompt));
+        } catch (EndOfFileException | UserInterruptException _) {
+            return null;
+        }
+    }
+
+    /**
+     * Reads the where prompt on a dumb terminal (the shared dumb rule), where JLine's line reader
+     * would be killed by the line discipline's {@code Ctrl+C} signal: the terminal's interrupt
+     * handler turns it into the same {@code null} the line reader's interrupt answers, and a typed
+     * line is read through the terminal's non-blocking reader, so the console stays open.
+     *
+     * @param reader the line reader whose terminal is read
+     * @param context the operator context
+     * @param out     where the prompt is printed
+     * @param prompt  the prompt text
+     * @return the typed line, or {@code null} when the operator left or the input ended
+     */
+    private static @Nullable String readDumbLine(LineReader reader, OperatorContext context, PrintWriter out,
+                        String prompt) {
+        var terminal = reader.getTerminal();
+        var interrupted = new AtomicBoolean();
+        var previous = Signals.register("INT", () -> interrupted.set(true));
+        out.print(AsciiOutput.text(context, prompt));
+        out.flush();
+        try {
+            var input = terminal.reader();
+            var line = new StringBuilder();
+            while (true) {
+                if (interrupted.get()) {
+                    out.println();
+                    out.flush();
+                    return null;
+                }
+                int character = input.read(100L);
+                if (character == NonBlockingReader.READ_EXPIRED) {
+                    continue;
+                }
+                if (character < 0) {
+                    return null;
+                }
+                if (character == '\n' || character == '\r') {
+                    out.flush();
+                    return line.toString();
+                }
+                if (character == 3) {
+                    out.println();
+                    out.flush();
+                    return null;
+                }
+                if (character >= 32) {
+                    line.append((char) character);
+                }
+            }
+        } catch (IOException _) {
+            return null;
+        } finally {
+            Signals.unregister("INT", previous);
         }
     }
 

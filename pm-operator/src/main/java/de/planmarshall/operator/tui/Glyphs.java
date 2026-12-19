@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import lombok.experimental.UtilityClass;
+import org.jline.utils.WCWidth;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.process.NodeState;
@@ -111,6 +112,35 @@ public class Glyphs {
     public static final String TREE_LAST = "\u2514\u2500";
 
     /**
+     * @param codePoint a code point
+     * @return whether the code point is one of the design's glyphs, which alone carry a colour role
+     */
+    public static boolean isGlyph(int codePoint) {
+        return codePoint == '!' || FALLBACK.containsKey(codePoint);
+    }
+
+    /**
+     * @param text the visible text
+     * @return the end index of the one leading glyph of the design's one- or two-cell table, or
+     *         {@code -1} when the text does not start with such a glyph
+     */
+    public static int leadingGlyphEnd(String text) {
+        Objects.requireNonNull(text, "text");
+        if (text.isEmpty()) {
+            return -1;
+        }
+        int codePoint = text.codePointAt(0);
+        if (!isGlyph(codePoint)) {
+            return -1;
+        }
+        int width = WCWidth.wcwidth(codePoint);
+        if (width != 1 && width != 2) {
+            return -1;
+        }
+        return Character.charCount(codePoint);
+    }
+
+    /**
      * @param state the state of a process node
      * @return the state's glyph in the UTF-8 table
      */
@@ -140,13 +170,29 @@ public class Glyphs {
         }
         return switch (state) {
             case DONE -> "+";
-            case RUNNING -> ">";
+            case RUNNING -> "|";
             case WAITING_FOR_OPERATOR -> "!";
             case FAILED -> "x";
             case PLANNED -> "o";
             case NOT_TAKEN -> "-";
             case NOT_IN_PLAN -> ".";
         };
+    }
+
+    /**
+     * @param text the visible text of a state cell
+     * @return {@code true} when the text starts with the ASCII state glyph of any state, alone or
+     *         before a space
+     */
+    static boolean startsWithAsciiStateGlyph(String text) {
+        Objects.requireNonNull(text, "text");
+        for (var state : NodeState.values()) {
+            var glyph = stateGlyph(state, true);
+            if (text.equals(glyph) || text.startsWith(glyph + " ")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -194,11 +240,11 @@ public class Glyphs {
                         Map.entry((int) '\u2026', "..."),
                         Map.entry((int) '\u2713', "+"),
                         Map.entry((int) '\u2717', "x"),
-                        Map.entry((int) '\u25b8', ">"),
+                        Map.entry((int) '\u25b8', "+"),
                         Map.entry((int) '\u25be', "v"),
                         Map.entry((int) '\u25c7', "<>"),
                         Map.entry((int) '\u270e', "*"),
-                        Map.entry((int) '\u25b6', ">"),
+                        Map.entry((int) '\u25b6', "|"),
                         Map.entry((int) '\u25cb', "o"),
                         Map.entry((int) '\u2605', "*"),
                         Map.entry((int) '\u26a0', "!"),
@@ -231,10 +277,23 @@ public class Glyphs {
                         Map.entry((int) '\u2534', "+"),
                         Map.entry((int) '\u253c', "+"));
 
+    private static final Map<Integer, String> TRANSLITERATION = Map.ofEntries(
+                        Map.entry((int) '\u00e4', "ae"),
+                        Map.entry((int) '\u00f6', "oe"),
+                        Map.entry((int) '\u00fc', "ue"),
+                        Map.entry((int) '\u00c4', "Ae"),
+                        Map.entry((int) '\u00d6', "Oe"),
+                        Map.entry((int) '\u00dc', "Ue"),
+                        Map.entry((int) '\u00df', "ss"));
+
     private static String fallback(int codePoint) {
         var mapped = FALLBACK.get(codePoint);
         if (mapped != null) {
             return mapped;
+        }
+        var transliterated = TRANSLITERATION.get(codePoint);
+        if (transliterated != null) {
+            return transliterated;
         }
         return codePoint <= 0x7F ? new String(Character.toChars(codePoint)) : "?";
     }

@@ -151,7 +151,7 @@ class AsciiOutputTest {
                             () -> assertTrue(utf8.toString().contains("\u001b[31m" + Glyphs.CROSS),
                                                 utf8.toString()),
                             () -> assertFalse(hasHighByte(ascii.toString()), ascii.toString()),
-                            () -> assertTrue(ascii.toString().contains("x "), ascii.toString())
+                            () -> assertTrue(TestText.plain(ascii.toString()).contains("x "), ascii.toString())
         );
     }
 
@@ -260,7 +260,7 @@ class AsciiOutputTest {
         assertAll(
                             () -> assertEquals("ok", answer),
                             () -> assertFalse(hasHighByte(combined), combined),
-                            () -> assertTrue(combined.contains("> working +"), combined),
+                            () -> assertTrue(combined.contains("| working +"), combined),
                             () -> assertTrue(combined.contains("+ saved - ready"), combined),
                             () -> assertTrue(combined.contains("Choice  > "), combined));
     }
@@ -434,6 +434,18 @@ class AsciiOutputTest {
     @DisplayName("Glyphs maps the pencil note marker to '*' as documented in 03-dialogues.adoc")
     void glyphsFallbackMatchesPencilNoteMarkerInDesignDoc() {
         assertEquals("*", Glyphs.ascii("\u270e"));
+    }
+
+    @Test
+    @DisplayName("the ASCII locale transliterates German umlauts and the UTF-8 locale keeps them")
+    void umlautsFollowTheAsciiMode() {
+        assertAll(
+                            () -> assertEquals("Die Runtime laeuft nicht",
+                                                AsciiOutput.text(Map.of("LANG", "C"), "Die Runtime l\u00e4uft nicht")),
+                            () -> assertEquals("Die Runtime l\u00e4uft nicht",
+                                                AsciiOutput.text(Map.of("LANG", "de_DE.UTF-8"),
+                                                                    "Die Runtime l\u00e4uft nicht"))
+        );
     }
 
     private static OperatorContext mockLangCContext(MockRuntime runtime, Path tempDir, String input,

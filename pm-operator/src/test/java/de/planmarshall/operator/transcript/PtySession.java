@@ -311,9 +311,12 @@ public final class PtySession implements AutoCloseable {
     }
 
     private static List<String> onPseudoTerminal(List<String> command, Path statusFile, int columns, int rows) {
-        var inner = "stty rows " + rows + " cols " + columns + " 2>/dev/null; "
+        // The wrapper shell ignores Ctrl+C so the signal reaches the operator process alone; the
+        // command itself gets the default disposition before exec, and the status still reaches the
+        // side file even when the operator handles the interrupt and keeps running.
+        var inner = "stty rows " + rows + " cols " + columns + " 2>/dev/null; trap '' INT; ( trap - INT; exec "
                             + command.stream().map(PtySession::quote).collect(Collectors.joining(" "))
-                            + "; s=$?; printf %s \"$s\" > " + quote(statusFile.toString()) + "; exit \"$s\"";
+                            + " ); s=$?; printf %s \"$s\" > " + quote(statusFile.toString()) + "; exit \"$s\"";
         var wrapped = new ArrayList<String>();
         wrapped.add(SCRIPT);
         wrapped.add("-q");

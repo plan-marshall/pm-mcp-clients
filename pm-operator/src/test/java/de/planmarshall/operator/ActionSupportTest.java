@@ -248,7 +248,7 @@ class ActionSupportTest {
         var opts = terminationOptions("p-1", "the approach is replaced", false, false);
         var code = ActionSupport.endWork(context, spec, "plan", opts, ActionSupport.CANCEL);
         assertEquals(0, code);
-        assertTrue(out.toString().contains("✓ p-1 cancelled and archived"));
+        assertTrue(TestText.plain(out.toString()).contains("✓ p-1 cancelled and archived"), out.toString());
     }
 
     @Test
@@ -267,7 +267,7 @@ class ActionSupportTest {
         var opts = terminationOptions("e-1", "no longer relevant", true, false);
         var code = ActionSupport.endWork(context, spec, "epic", opts, "abandon");
         assertEquals(0, code);
-        assertTrue(out.toString().contains("✓ e-1 abandoned and archived"));
+        assertTrue(TestText.plain(out.toString()).contains("✓ e-1 abandoned and archived"), out.toString());
     }
 
     @Test

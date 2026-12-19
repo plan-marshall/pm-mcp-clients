@@ -720,9 +720,10 @@ class PlanCommandTest {
         });
 
         int code = execute("plan", "cancel", "p-001", "--reason", "Outdated approach");
+        var output = plain(out.toString());
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("✓ p-001 cancelled and archived"))
+                            () -> assertTrue(output.contains("✓ p-001 cancelled and archived"), output)
         );
     }
 
@@ -738,9 +739,10 @@ class PlanCommandTest {
         });
 
         int code = execute("plan", "abandon", "p-001", "--reason", "No longer required");
+        var output = plain(out.toString());
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("✓ p-001 abandoned and archived"))
+                            () -> assertTrue(output.contains("✓ p-001 abandoned and archived"), output)
         );
     }
 

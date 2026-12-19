@@ -13,32 +13,61 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.util.Arrays;
 import java.util.Map;
+import java.util.stream.Stream;
+
+import de.planmarshall.operator.AsciiOutput;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * The colour roles of {@link Style} and every switch-off rule of the design: each role's SGR, the
- * rules that keep the colour off without a TTY, with {@code NO_COLOR} and with {@code TERM=dumb},
- * and the attribute weights that survive a disabled colour.
+ * The colour roles of {@link Style} and every switch-off rule of the design: each colour role's
+ * glyph-only SGR, the rules that switch colour and SGR off without a TTY, with
+ * {@code TERM=dumb}/dumb-color, on a pipe and with {@code NO_COLOR}, and the weights that survive
+ * {@code NO_COLOR}.
  */
 @DisplayName("colour roles and switch-off rules")
 class StyleTest {
 
     private static final String ESC = "\u001b[";
 
+    static Stream<Style.Role> colourRoles() {
+        return Arrays.stream(Style.Role.values()).filter(Style.Role::coloured);
+    }
+
     @ParameterizedTest(name = "{0}")
-    @EnumSource(Style.Role.class)
-    @DisplayName("each role wraps its text in its SGR and resets it")
-    void eachRoleWrapsItsText(Style.Role role) {
+    @MethodSource("colourRoles")
+    @DisplayName("a colour role colours only a leading glyph and leaves its text in the default foreground")
+    void aColourRoleColoursOnlyItsGlyph(Style.Role role) {
         var style = Style.forEnvironment(true, Map.of(), "xterm-256color");
 
-        var painted = style.paint(role, "text");
+        assertEquals(ESC + sgr(role) + "m\u2713" + ESC + "0m text", style.paint(role, "\u2713 text"));
+        assertEquals("text", style.paint(role, "text"));
+        assertEquals(ESC + sgr(role) + "m!" + ESC + "0m waits", style.paint(role, "! waits"));
+    }
 
-        assertEquals(ESC + sgr(role) + "mtext" + ESC + "0m", painted);
+    @Test
+    @DisplayName("the muted role draws no faint text")
+    void mutedDrawsNoFaintText() {
+        var style = Style.forEnvironment(true, Map.of(), "xterm-256color");
+
+        assertEquals("text", style.paint(Style.Role.MUTED, "text"));
+        assertEquals("\u2500\u2500", style.paint(Style.Role.MUTED, "\u2500\u2500"));
+    }
+
+    @Test
+    @DisplayName("the place role bolds its whole text and the selection inverts its whole text")
+    void theWeightRolesWrapTheirWholeText() {
+        var style = Style.forEnvironment(true, Map.of(), "xterm-256color");
+
+        assertEquals(ESC + "1mtext" + ESC + "0m", style.paint(Style.Role.PLACE, "text"));
+        assertEquals(ESC + "7mtext" + ESC + "0m", style.paint(Style.Role.SELECTION, "text"));
     }
 
     /**
@@ -58,14 +87,15 @@ class StyleTest {
     }
 
     @Test
-    @DisplayName("no TTY switches the colours off but keeps the attribute weights")
-    void noTtyKeepsAttributes() {
+    @DisplayName("no TTY violates the dumb rule: no colour and no attribute weight is drawn")
+    void noTtySwitchesAllOff() {
         var style = Style.forEnvironment(false, Map.of(), "xterm-256color");
 
         assertFalse(style.colourEnabled(), "no colour without a TTY");
-        assertTrue(style.attributesEnabled(), "bold, dim and reverse stay without a TTY");
+        assertFalse(style.attributesEnabled(), "no SGR attribute without a TTY");
         assertEquals("text", style.paint(Style.Role.DANGER, "text"));
-        assertEquals(ESC + "1mtext" + ESC + "0m", style.paint(Style.Role.PLACE, "text"));
+        assertEquals("! text", style.paint(Style.Role.ATTENTION, "! text"));
+        assertEquals("text", style.paint(Style.Role.PLACE, "text"));
     }
 
     @Test
@@ -76,7 +106,7 @@ class StyleTest {
         assertFalse(style.colourEnabled());
         assertTrue(style.attributesEnabled(), "NO_COLOR switches colour off, not the weights");
         assertEquals("text", style.paint(Style.Role.ATTENTION, "text"));
-        assertEquals(ESC + "2mtext" + ESC + "0m", style.paint(Style.Role.MUTED, "text"));
+        assertEquals("text", style.paint(Style.Role.MUTED, "text"));
     }
 
     @Test
@@ -99,12 +129,27 @@ class StyleTest {
     }
 
     @Test
-    @DisplayName("TERM=dumb-color keeps the colours and the weights")
-    void dumbColorKeepsColourAndAttributes() {
+    @DisplayName("TERM=dumb-color obeys the dumb rule: no colour and no attribute weight")
+    void dumbColorSwitchesAllOff() {
         var style = Style.forEnvironment(true, Map.of(), "dumb-color");
 
-        assertTrue(style.colourEnabled());
-        assertTrue(style.attributesEnabled());
+        assertFalse(style.colourEnabled());
+        assertFalse(style.attributesEnabled());
+        assertEquals("text", style.paint(Style.Role.PLACE, "text"));
+        assertEquals("! text", style.paint(Style.Role.ATTENTION, "! text"));
+    }
+
+    @Test
+    @DisplayName("in a non-UTF-8 locale the SGR sequences stay unchanged while the glyph becomes ASCII")
+    void sgrUnchangedInNonUtf8Locale() {
+        var style = Style.forEnvironment(true, Map.of(), "xterm-256color");
+        var buffer = new StringWriter();
+        var out = AsciiOutput.of(new PrintWriter(buffer), Map.of("LANG", "C"));
+
+        out.print(style.paint(Style.Role.ATTENTION, "\u2713 text"));
+        out.flush();
+
+        assertEquals(ESC + "33m+" + ESC + "0m text", buffer.toString());
     }
 
     @Test

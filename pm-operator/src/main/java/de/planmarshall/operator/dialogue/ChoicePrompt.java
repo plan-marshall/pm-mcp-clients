@@ -606,10 +606,10 @@ public final class ChoicePrompt {
     private void printKeyedBar() {
         var parts = new ArrayList<String>();
         for (var choice : choices) {
-            parts.add(choice.key() + ") " + choice.label());
+            parts.add(rendered(choice.key() + ") " + choice.label()));
         }
         if (leaveKeyLabel != null) {
-            parts.add(leaveKey() + ") " + leaveKeyLabel);
+            parts.add(rendered(leaveKey() + ") " + leaveKeyLabel));
         }
         var width = barWidth();
         var line = new StringBuilder();
@@ -687,7 +687,7 @@ public final class ChoicePrompt {
         }
         var width = 0;
         for (var i = 0; i < choices.size(); i++) {
-            width = Math.max(width, optionLine(i).length());
+            width = Math.max(width, rendered(optionLine(i)).length());
         }
         return Math.max(width + 2, 30);
     }
@@ -715,11 +715,20 @@ public final class ChoicePrompt {
      * @param labelWidth  the width of the first column
      */
     private void printTwoColumn(String left, String consequence, int labelWidth) {
-        var lines = wrap(consequence, Math.max(MAX_ROW - labelWidth, MIN_CONSEQUENCE_COLUMN));
-        out.println(pad(left, labelWidth) + lines.getFirst());
+        var renderedLeft = rendered(left);
+        var lines = wrap(rendered(consequence), Math.max(MAX_ROW - labelWidth, MIN_CONSEQUENCE_COLUMN));
+        out.println(pad(renderedLeft, labelWidth) + lines.getFirst());
         for (var line : lines.subList(1, lines.size())) {
             out.println(pad("", labelWidth) + line);
         }
+    }
+
+    /**
+     * @param text the text about to be written
+     * @return the text as the writer will render it, so the column widths count the ASCII fallbacks
+     */
+    private String rendered(String text) {
+        return AsciiOutput.isConverting(out) ? Glyphs.ascii(text) : text;
     }
 
     private static String pad(String text, int width) {
@@ -1194,6 +1203,9 @@ public final class ChoicePrompt {
      *         UTF-8, so a prompt JLine writes itself carries no byte above {@code 0x7F}
      */
     private String ascii(String text) {
+        if (AsciiOutput.isConverting(out)) {
+            return Glyphs.ascii(text);
+        }
         if (startPrompt != null) {
             return startPrompt.ascii(text);
         }

@@ -25,6 +25,7 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.function.UnaryOperator;
 import org.jline.terminal.impl.DumbTerminal;
@@ -432,6 +433,39 @@ class AnswerMultipartTest {
                               }]
                             }
                             """.formatted(ownWords, note);
+    }
+
+    @Test
+    @DisplayName("under LANG=C the marked option's <- keeps the support column aligned")
+    void asciiOptionsKeepTheSupportColumn() throws Exception {
+        serve("Q-012", threePartEnvelope(), false);
+
+        var code = runAscii("", "answer", "Q-012", "--no-input");
+
+        assertEquals(3, code);
+        var lines = out.toString().lines()
+                            .filter(line -> line.contains("1) A file per plan")
+                                                || line.contains("2) One database for the machine"))
+                            .toList();
+        var marked = lines.stream().filter(line -> line.contains("<-")).findFirst().orElseThrow();
+        var unmarked = lines.stream().filter(line -> !line.contains("<-")).findFirst().orElseThrow();
+        assertEquals(marked.indexOf("recommended by outline"), unmarked.indexOf("not voted on"),
+                            out.toString());
+    }
+
+    private int runAscii(String input, String... args) {
+        var env = new HashMap<>(fixture.environment());
+        env.remove("LC_ALL");
+        env.remove("LC_CTYPE");
+        env.put("LANG", "C");
+        var terminalBytes = new ByteArrayOutputStream();
+        InputStream inStream = new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8));
+        var termProvider = (OperatorContext.TerminalProvider) () -> new DumbTerminal(inStream, terminalBytes);
+        var context = new OperatorContext(env, tempDir, true,
+                            ClientEnvironment.capture(env), termProvider, null);
+        var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+        terminalText.write(terminalBytes.toString(StandardCharsets.UTF_8));
+        return code;
     }
 
     private int run(String input, String... args) {

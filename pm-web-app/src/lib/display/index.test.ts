@@ -224,7 +224,7 @@ describe('displaySettingAspect', () => {
     expect(displaySettingAspect('')).toBe('unknown');
 
     useCatalogue('de');
-    expect(displaySettingAspect('landing')).toBe('Landung');
+    expect(displaySettingAspect('landing')).toBe('Abschluss');
     expect(displaySettingAspect('role.implement')).toBe('Rolle implement');
     expect(displaySettingAspect('no.such')).toBe('unbekannt');
   });
