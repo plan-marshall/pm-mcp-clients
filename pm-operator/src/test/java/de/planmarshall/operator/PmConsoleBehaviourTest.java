@@ -357,7 +357,7 @@ class PmConsoleBehaviourTest {
 
     @Test
     @DisplayName("question notifications name an epic, setup, start or plan subject from every spelling")
-    void questionNotificationSubjects() throws Exception {
+    void questionNotificationSubjects() {
         var subject = Generators.letterStrings(4, 12).next();
         var question = Map.<String, Object>of("type", "question", "id", "Q-1");
         var fromBlocks = Map.<String, Object>of(
@@ -422,7 +422,7 @@ class PmConsoleBehaviourTest {
 
     @Test
     @DisplayName("waiver notifications name the plan or the setup's project")
-    void waiverNotificationSubjects() throws Exception {
+    void waiverNotificationSubjects() {
         var subject = Generators.letterStrings(4, 12).next();
         assertAll(
                             () -> assertEquals("plan " + subject + " asks for a waiver",
@@ -436,7 +436,7 @@ class PmConsoleBehaviourTest {
 
     @Test
     @DisplayName("hold and needs notifications name their selector and localized kind")
-    void needsNotificationScopeAndKind() throws Exception {
+    void needsNotificationScopeAndKind() {
         var subject = Generators.letterStrings(4, 12).next();
         assertAll(
                             () -> assertEquals("plan " + subject + " needs you: waits for you",
@@ -481,7 +481,7 @@ class PmConsoleBehaviourTest {
 
     @Test
     @DisplayName("needs notifications resolve a declared project or workspace scope")
-    void needsNotificationDeclaredScopes() throws Exception {
+    void needsNotificationDeclaredScopes() {
         var subject = Generators.letterStrings(4, 12).next();
         assertAll(
                             () -> assertEquals("project " + subject + " needs you: stalled",

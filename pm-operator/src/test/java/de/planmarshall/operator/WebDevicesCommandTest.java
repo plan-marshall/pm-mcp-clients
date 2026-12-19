@@ -198,10 +198,10 @@ class WebDevicesCommandTest {
     @CsvSource(delimiter = '|', value = {
                         "200|{\"listeners\":[{\"listener\":\"loopback\",\"state\":\"open\"},{\"listener\":\"lan\",\"state\":\"closed\"}]}|off",
                         "200|{\"listeners\":[{\"listener\":\"lan\",\"state\":\"open\",\"port\":7421}]}|on",
-                        "500|{\"error\":\"internal\"}|off",
-                        "200|not json|off",
-                        "200|{\"listeners\":[]}|off"})
-    @DisplayName("the network listener's state is read from the status's listeners, and an unreadable one reads off, never on")
+                        "500|{\"error\":\"internal\"}|unknown",
+                        "200|not json|unknown",
+                        "200|{\"listeners\":[]}|unknown"})
+    @DisplayName("the network listener's state is read from the status's listeners, and an unreadable one reads unknown, never on")
     void listenerStateFollowsTheStatus(int status, String body, String state) throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
         fixture.start((request, response) -> {

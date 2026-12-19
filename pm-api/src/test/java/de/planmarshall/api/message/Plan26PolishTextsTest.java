@@ -118,9 +118,9 @@ class Plan26PolishTextsTest {
     @DisplayName("not answering follows the design in both languages")
     void notAnsweringFollowsDesign() {
         assertAll(
-                () -> assertEquals("The runtime does not answer. pm-operator drain stops it by a signal.",
+                () -> assertEquals("The runtime does not answer. pm-operator drain sends it a signal.",
                         format("en", "operator.system.not_answering", Map.of())),
-                () -> assertEquals("Die Runtime antwortet nicht. pm-operator drain stoppt sie durch ein Signal.",
+                () -> assertEquals("Die Runtime antwortet nicht. pm-operator drain sendet ihr ein Signal.",
                         format("de", "operator.system.not_answering", Map.of()))
         );
     }
@@ -222,11 +222,11 @@ class Plan26PolishTextsTest {
                 () -> assertEquals("The console needs no pairing and is not listed. Network listener: on.",
                         format("en", "operator.devices.console_not_listed",
                                 Map.of("state", "on"))),
-                () -> assertEquals("The console needs no pairing and is not listed. Network listener: off.",
+                () -> assertEquals("The console needs no pairing and is not listed. Network listener: unknown.",
                         format("en", "operator.devices.console_not_listed",
                                 Map.of("state", "unknown"))),
                 () -> assertEquals("Die Konsole braucht keine Kopplung und steht nicht in der Liste."
-                        + " Netzwerk-Listener: aus.",
+                        + " Netzwerk-Listener: unbekannt.",
                         format("de", "operator.devices.console_not_listed",
                                 Map.of("state", "unknown")))
         );
@@ -240,9 +240,9 @@ class Plan26PolishTextsTest {
                         format("en", "operator.cleanup.ask_days", Map.of("min", 7))),
                 () -> assertEquals("days, at least 7",
                         format("en", "operator.cleanup.ask_days.remind", Map.of("min", 7))),
-                () -> assertEquals("--now cannot be combined with --when-done.",
+                () -> assertEquals("--now cannot be combined with --drain or --when-done.",
                         format("en", "operator.system.timing_conflict", Map.of())),
-                () -> assertEquals("--now ist mit --when-done nicht kombinierbar.",
+                () -> assertEquals("--now ist mit --drain oder --when-done nicht kombinierbar.",
                         format("de", "operator.system.timing_conflict", Map.of())),
                 () -> assertFalse(MessageCatalogue.getMessages("en", "system")
                                 .containsKey("operator.cleanup.leave_out"),

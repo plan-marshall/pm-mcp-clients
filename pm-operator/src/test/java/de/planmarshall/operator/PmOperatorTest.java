@@ -893,7 +893,7 @@ class PmOperatorTest {
             var server = runtime((request, response) -> response.send(202, null, ""));
 
             assertEquals(2, run("runtime", "stop", "--now", "--when-done"));
-            assertTrue(err.toString().contains("--now cannot be combined with --when-done."),
+            assertTrue(err.toString().contains("--now cannot be combined with --drain or --when-done."),
                                 err.toString());
             assertTrue(server.requests().isEmpty(), "no request before the usage error");
         }

@@ -343,8 +343,8 @@ The texts of the view and of the acts are those of link:../shared/system-texts.a
 |Die Leerung wurde durch ein Signal gestartet; sie kann nicht zurückgenommen werden.
 
 |`operator.system.not_answering`
-|The runtime does not answer. pm-operator drain stops it by a signal.
-|Die Runtime antwortet nicht. pm-operator drain stoppt sie durch ein Signal.
+|The runtime does not answer. pm-operator drain sends it a signal.
+|Die Runtime antwortet nicht. pm-operator drain sendet ihr ein Signal.
 
 |`operator.drain.not_running`
 |The runtime is not running; there is nothing to drain.
@@ -399,6 +399,6 @@ The texts of the view and of the acts are those of link:../shared/system-texts.a
 |runtime {act} braucht die Wahl des Zeitpunkts; antworte mit --when-done oder --now.
 
 |`operator.system.timing_conflict`
-|--now cannot be combined with --when-done.
-|--now ist mit --when-done nicht kombinierbar.
+|--now cannot be combined with --drain or --when-done.
+|--now ist mit --drain oder --when-done nicht kombinierbar.
 |===

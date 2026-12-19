@@ -171,8 +171,8 @@ The terminal's lines of `web devices`, `config`, `config consents`, `config docu
 |die Vorgabe; wähle zuerst eine andere Vorgabe
 
 |`operator.devices.console_not_listed`
-|The console needs no pairing and is not listed. Network listener: {state, select, on {on} other {off}}.
-|Die Konsole braucht keine Kopplung und steht nicht in der Liste. Netzwerk-Listener: {state, select, on {an} other {aus}}.
+|The console needs no pairing and is not listed. Network listener: {state, select, on {on} unknown {unknown} other {off}}.
+|Die Konsole braucht keine Kopplung und steht nicht in der Liste. Netzwerk-Listener: {state, select, on {an} unknown {unbekannt} other {aus}}.
 
 |`operator.devices.act_prompt`
 |Act on a device: {range}
