@@ -112,7 +112,7 @@ Every kind of the closed list of `needs_operator` (link:../shared/plan-overview.
 |`plans`
 |===
 
-The command in the last column is one derivation: `needs` prints it beside each item, and `!` in the overview runs exactly the command the row prints, never a second reading of the item. The runtime's `needs_operator` summaries name the waiver by the contract's kind `waiver`; the specification's spelling `waiver_request` is read as `waiver` where a runtime still sends it, and no client renders it under a name of its own.
+The command in the last column is one derivation: `needs` prints it beside each item, and `!` in the overview runs exactly the command the row prints, never a second reading of the item. `needs` prints every item as a numbered row fitted to 80 columns: the number in reserved width, the act verb, the decision or waiver id where it has one, the subject, the scope, the age and the command; `--all` prints every page of the list (`operator.needs.option.all`). `status` and the printed epic carry the same rows and commands for the needs they show. The runtime's `needs_operator` summaries name the waiver by the contract's kind `waiver`; the specification's spelling `waiver_request` is read as `waiver` where a runtime still sends it, and no client renders it under a name of its own.
 
 A notice is raised for an item a change adds. What the console's status read at start already showed was badged before and is no addition; an item beyond it — the first credential that arrives after a start whose status read showed none — raises its notice like any later one.
 
