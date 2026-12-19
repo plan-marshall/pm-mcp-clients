@@ -65,7 +65,7 @@ class RelayTest {
     private RuntimeFixture fixture;
     private LineSink out;
     private LineSink err;
-    private PipedOutputStream host;
+    private PipedOutputStream harness;
     private Thread relayThread;
     private final AtomicInteger exit = new AtomicInteger(-1);
 
@@ -79,8 +79,8 @@ class RelayTest {
 
     @AfterEach
     void tearDown() throws Exception {
-        if (host != null) {
-            host.close();
+        if (harness != null) {
+            harness.close();
         }
         if (relayThread != null) {
             relayThread.join(WAIT.toMillis());
@@ -94,15 +94,15 @@ class RelayTest {
     }
 
     private void startRelay(RuntimeClient client, RelayMode mode) throws IOException {
-        host = new PipedOutputStream();
-        var in = new PipedInputStream(host, 65536);
+        harness = new PipedOutputStream();
+        var in = new PipedInputStream(harness, 65536);
         var relay = new Relay(client, mode, in, out.writer(), err.writer());
         relayThread = Thread.ofPlatform().start(() -> exit.set(relay.run()));
     }
 
     private void send(String json) throws IOException {
-        host.write((json + "\n").getBytes(StandardCharsets.UTF_8));
-        host.flush();
+        harness.write((json + "\n").getBytes(StandardCharsets.UTF_8));
+        harness.flush();
     }
 
     @Nested
@@ -232,7 +232,7 @@ class RelayTest {
         }
 
         @Test
-        @DisplayName("never answers a notification and forwards a host response")
+        @DisplayName("never answers a notification and forwards a harness response")
         void notifications() throws Exception {
             startCapturing((request, response) -> response.json(200,
                     "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32601,\"message\":\"x\"}}"));
@@ -355,7 +355,7 @@ class RelayTest {
         void endsOnEof() throws Exception {
             startCapturing((request, response) -> response.send(202, null, ""));
 
-            host.close();
+            harness.close();
             relayThread.join(WAIT.toMillis());
 
             assertEquals(0, exit.get());

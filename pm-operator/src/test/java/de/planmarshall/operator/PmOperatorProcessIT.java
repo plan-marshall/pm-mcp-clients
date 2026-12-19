@@ -171,14 +171,14 @@ class PmOperatorProcessIT {
     }
 
     @Test
-    @DisplayName("refuses a coding-agent host signal of every host with exit code 4 (PM-SEC-3)")
-    void refusesCodingAgentHostSignals() throws Exception {
-        // one representative marker per host; the exhaustive marker set is the unit-level OperatorGateTest
+    @DisplayName("refuses a coding-agent harness signal of every harness with exit code 4 (PM-SEC-3)")
+    void refusesCodingAgentHarnessSignals() throws Exception {
+        // one representative marker per harness; the exhaustive marker set is the unit-level OperatorGateTest
         for (var signal : HARNESS_SIGNALS) {
-            assertHostRefusal(signal, "runtime", "stop");
-            assertHostRefusal(signal, "plan", "pause", "fix-relay");
-            assertHostRefusal(signal, "enrol-harness", "claude");
-            assertHostRefusal(signal, "cleanup");
+            assertHarnessRefusal(signal, "runtime", "stop");
+            assertHarnessRefusal(signal, "plan", "pause", "fix-relay");
+            assertHarnessRefusal(signal, "enrol-harness", "claude");
+            assertHarnessRefusal(signal, "cleanup");
         }
     }
 
@@ -203,7 +203,7 @@ class PmOperatorProcessIT {
                             Map.of(OperatorGate.MARKER_PARAM, marker));
     }
 
-    private void assertHostRefusal(String signal, String... verb) throws Exception {
+    private void assertHarnessRefusal(String signal, String... verb) throws Exception {
         var environment = environment();
         environment.put(signal, "1");
         try (var process = operator(environment, verb)) {

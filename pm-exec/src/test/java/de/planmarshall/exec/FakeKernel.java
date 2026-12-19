@@ -109,11 +109,6 @@ class FakeKernel implements Kernel {
         return permitted(path, 2L);
     }
 
-    @Override
-    public boolean attemptRead(Path path) {
-        return permitted(path, 4L);
-    }
-
     private boolean permitted(Path path, long bit) {
         if (rules.stream()
                 .anyMatch(rule -> path.startsWith(rule.path()) && (rule.access() & bit) != 0)) {

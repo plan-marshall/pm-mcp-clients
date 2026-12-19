@@ -49,6 +49,11 @@ class BinaryUnderTestTest {
         }
     }
 
+    private static void properties(String required, String jvm) {
+        restore("pm.it.native.required", required);
+        restore("pm.it.jvm", jvm);
+    }
+
     private static String missingBinaryName() {
         return "missing-" + Generators.letterStrings(6, 12).next();
     }
@@ -56,7 +61,7 @@ class BinaryUnderTestTest {
     @Test
     @DisplayName("a missing binary under pm.it.native.required fails")
     void missingBinaryUnderRequiredFails() {
-        System.setProperty("pm.it.native.required", "true");
+        properties("true", null);
         var name = missingBinaryName();
 
         var thrown = assertThrows(AssertionFailedError.class,
@@ -68,8 +73,7 @@ class BinaryUnderTestTest {
     @Test
     @DisplayName("pm.it.jvm together with pm.it.native.required is refused")
     void jvmAndRequiredRefused() {
-        System.setProperty("pm.it.native.required", "true");
-        System.setProperty("pm.it.jvm", "true");
+        properties("true", "true");
 
         var thrown = assertThrows(AssertionFailedError.class,
                 () -> BinaryUnderTest.locate(missingBinaryName(), BinaryUnderTestTest.class));
@@ -80,6 +84,7 @@ class BinaryUnderTestTest {
     @Test
     @DisplayName("without the properties a missing binary falls back to the JVM")
     void fallsBackToJvmWithoutProperties() {
+        properties(null, null);
         var binary = BinaryUnderTest.locate(missingBinaryName(), BinaryUnderTestTest.class);
 
         assertFalse(binary.nativeImage(), "the fallback is the JVM command");

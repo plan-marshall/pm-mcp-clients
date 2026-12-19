@@ -37,7 +37,6 @@ import de.planmarshall.api.MachinePaths;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.BinaryUnderTest;
 import de.planmarshall.api.testsupport.CliProcess;
-import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.api.testsupport.VerificationResults;
 import de.planmarshall.mock.MockRuntime;
@@ -53,9 +52,9 @@ import picocli.CommandLine;
 /**
  * {@code pm-mcp serve} as a real process (the native image when built, else the packaged JAR) against
  * the fake runtime on a Unix socket: stdout hygiene and newline framing, termination on stdin EOF,
- * the start-up time to the first forwarded request (PM-TECH-3: 50 ms for the native binary), and the
- * detached on-demand start (gate 8). With {@code -Dpm.it.native.required=true} a missing native
- * image fails the test instead of falling back to the JVM.
+ * the start-up time to the first forwarded request (PM-TECH-3: 50 ms for the native binary). With
+ * {@code -Dpm.it.native.required=true} a missing native image fails the test instead of falling
+ * back to the JVM.
  */
 @DisplayName("pm-mcp serve as a process")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -63,11 +62,8 @@ import picocli.CommandLine;
 class PmMcpProcessIT {
 
     private static final Duration WAIT = Duration.ofSeconds(10);
-    /** How long a kill of the relay's group is given to reach a daemon that had stayed in it. */
-    private static final Duration KILL_PROPAGATION = Duration.ofMillis(200);
     private static final String INITIALIZE = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":"
             + "{\"protocolVersion\":\"2025-11-25\",\"clientInfo\":{\"name\":\"it\",\"version\":\"1\"},\"capabilities\":{}}}";
-    private static final String INITIALIZE_RESULT = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-11-25\"}}";
     private static final String DAEMON_ERROR = "{\"jsonrpc\":\"2.0\",\"id\":2,\"error\":{\"code\":-32601,\"message\":"
             + "\"Method not found\"}}";
     private static final int STARTUP_RUNS = 15;
@@ -124,25 +120,6 @@ class PmMcpProcessIT {
         return CliProcess.start(binary.with("serve", "--job", "--socket", socket.toString()), environment, parent);
     }
 
-    private static FakeRuntimeServer.Handler mcp() {
-        return (request, response) -> {
-            switch (String.valueOf(request.header("Mcp-Method"))) {
-                case "initialize" -> response.json(200, INITIALIZE_RESULT);
-                case "tools/list" -> {
-                    try (var events = response.events(200)) {
-                        events.send(null, "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{\"progress\":1}}");
-                        events.send("message", """
-                                {"jsonrpc":"2.0",
-                                 "id":2,
-                                 "result":{"tools":[{"name":"pm_wait",\
-                                "inputSchema":{"type":"object","properties":{"role":{}}}}]}}""");
-                    }
-                }
-                default -> response.json(200, "{\"jsonrpc\":\"2.0\",\"id\":null,\"result\":{}}");
-            }
-        };
-    }
-
     @Test
     @DisplayName("writes only newline-framed JSON-RPC to stdout and ends on stdin EOF")
     void hygieneAndTermination() throws Exception {
@@ -189,7 +166,7 @@ class PmMcpProcessIT {
     }
 
     @Test
-    @DisplayName("forwards the host's initialize within the start budget (PM-TECH-3)")
+    @DisplayName("forwards the harness's initialize within the start budget (PM-TECH-3)")
     void startupToFirstForward() throws Exception {
         var server = startMock();
         var samples = new ArrayList<Long>();
@@ -274,7 +251,7 @@ class PmMcpProcessIT {
             assertEquals(-32603, JsonTree.integer(faultError, "code"));
             assertEquals("runtime_error: HTTP 500", JsonTree.string(faultError, "message"));
 
-            // the daemon's error, message and all, reaches the host verbatim
+            // the daemon's error, message and all, reaches the harness verbatim
             assertEquals(DAEMON_ERROR, unknown.text());
         }
     }
@@ -343,10 +320,10 @@ class PmMcpProcessIT {
             assertEquals("parse_error", JsonTree.string(errorObject, "message"));
 
             // the malformed line stayed local: the daemon saw only the valid initialize, and its own
-            // distinctive result reached the host, so a synthesized answer cannot pass this
+            // distinctive result reached the harness, so a synthesized answer cannot pass this
             assertEquals(1, server.requests().size(), "only the valid request was forwarded");
             assertTrue(server.requests().getFirst().bodyText().contains("\"method\":\"initialize\""),
-                    "the forwarded request is the host's initialize");
+                    "the forwarded request is the harness's initialize");
             var answer = JsonTree.asObject(JsonTree.parse(answered.text()));
             assertEquals(1, JsonTree.integer(answer, "id"));
             assertEquals("2025-11-25",

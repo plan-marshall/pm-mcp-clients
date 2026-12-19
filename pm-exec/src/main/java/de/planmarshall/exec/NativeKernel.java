@@ -153,16 +153,6 @@ final class NativeKernel implements Kernel {
     }
 
     @Override
-    public boolean attemptRead(Path path) {
-        try {
-            Files.readString(path);
-            return true;
-        } catch (IOException _) {
-            return false;
-        }
-    }
-
-    @Override
     public int execve(List<String> argv) {
         try (var arena = Arena.ofConfined()) {
             var handle = handle(Fn.EXECVE);

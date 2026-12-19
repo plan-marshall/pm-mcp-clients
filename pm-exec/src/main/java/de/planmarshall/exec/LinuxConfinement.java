@@ -41,11 +41,16 @@ record LinuxConfinement(Kernel kernel, Path root) {
      */
     Confinement apply(Command.Launch launch) throws UsageException, NativeCallException {
         var deniedPaths = launch.deniedPaths();
-        if (deniedPaths.isEmpty()) {
+        if (!launch.listedRead() && deniedPaths.isEmpty()) {
             throw new UsageException(Command.DENY_READ + " is mandatory on Linux");
         }
-        var readSet = new ArrayList<>(ReadSet.enumerate(root, deniedPaths));
-        readSet.addAll(launch.readPaths());
+        var readSet = new ArrayList<Path>();
+        if (launch.listedRead()) {
+            readSet.addAll(launch.readPaths());
+        } else {
+            readSet.addAll(ReadSet.enumerate(root, deniedPaths));
+            readSet.addAll(launch.readPaths());
+        }
 
         kernel.setNoNewPrivs();
         var confinement = Confinement.forAbi(kernel.landlockAbi(), true);

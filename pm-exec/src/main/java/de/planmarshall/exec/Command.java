@@ -77,10 +77,11 @@ sealed interface Command {
      * @param writePaths  the write set
      * @param readPaths   the read paths beyond the enumerated read set
      * @param deniedPaths the paths excluded from the read set, in the order given, when any
+     * @param listedRead  whether the read set is the listed set only
      * @param argv        the program (absolute path) followed by its arguments
      */
-    record Launch(List<Path> writePaths, List<Path> readPaths, List<Path> deniedPaths, List<String> argv)
-            implements Command {
+    record Launch(List<Path> writePaths, List<Path> readPaths, List<Path> deniedPaths, boolean listedRead,
+            List<String> argv) implements Command {
 
         /**
          * Copies the lists.
@@ -88,6 +89,7 @@ sealed interface Command {
          * @param writePaths  the write set
          * @param readPaths   the extra read paths
          * @param deniedPaths the paths excluded from the read set
+         * @param listedRead  whether the read set is listed only
          * @param argv        program and arguments
          */
         public Launch {
@@ -95,6 +97,16 @@ sealed interface Command {
             readPaths = List.copyOf(readPaths);
             deniedPaths = List.copyOf(deniedPaths);
             argv = List.copyOf(argv);
+        }
+
+        /**
+         * @param writePaths  the write set
+         * @param readPaths   the extra read paths
+         * @param deniedPaths the paths excluded from the read set
+         * @param argv        program and arguments
+         */
+        public Launch(List<Path> writePaths, List<Path> readPaths, List<Path> deniedPaths, List<String> argv) {
+            this(writePaths, readPaths, deniedPaths, false, argv);
         }
 
         /** @return the absolute path of the program */
@@ -164,7 +176,10 @@ sealed interface Command {
         }
         var argv = args.subList(i + 1, args.size());
         absolute("program", argv.getFirst());
-        return new Launch(writes, reads, denied, argv);
+        if (listedRead && !denied.isEmpty()) {
+            throw new UsageException(LISTED_READ + " cannot be combined with " + DENY_READ);
+        }
+        return new Launch(writes, reads, denied, listedRead, argv);
     }
 
     private static Path absolute(String what, String value) throws UsageException {

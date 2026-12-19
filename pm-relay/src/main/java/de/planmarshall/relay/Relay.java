@@ -257,7 +257,7 @@ final class Relay {
     }
 
     private void forwardSilently(HttpRequest request) {
-        // rule 2: whatever the runtime returns for a notification or a host response is discarded
+        // rule 2: whatever the runtime returns for a notification or a harness response is discarded
         try (var exchange = runtime.open(request)) {
             exchange.readBody();
         } catch (UnauthorizedException _) {
