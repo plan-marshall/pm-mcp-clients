@@ -523,11 +523,11 @@ class ExitCodesTest {
     private void prepareHarness() throws IOException {
         var bin = Files.createDirectories(tempDir.resolve("bin"));
         for (var candidate : HostDetection.clientIds()) {
-            var host = HostDetection.host(candidate).orElse(null);
-            if (host == null) {
+            var harness = HostDetection.harness(candidate).orElse(null);
+            if (harness == null) {
                 continue;
             }
-            var probe = host.versionProbe();
+            var probe = harness.versionProbe();
             var executable = probe.isEmpty() ? candidate : probe.getFirst();
             var script = bin.resolve(executable);
             Files.writeString(script, "#!/bin/sh\necho '1.0.0'\n");

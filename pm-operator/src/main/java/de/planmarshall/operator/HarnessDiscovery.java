@@ -30,6 +30,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.host.HostDetection;
+import de.planmarshall.api.host.ProfileDocumentReader;
 
 /**
  * Discovers and probes the headless CLI of one of the client profiles the terminal client knows
@@ -122,10 +123,11 @@ final class HarnessDiscovery {
     static Harness discover(String client, Map<String, String> environment) throws IOException {
         Objects.requireNonNull(client, "client");
         Objects.requireNonNull(environment, "environment");
-        if (!isSupported(client)) {
-            throw new IllegalArgumentException("Unknown harness client: " + client);
-        }
-        var probe = HostDetection.host(client).map(HostDetection.Host::versionProbe).orElse(List.of());
+        var profiles = ProfileDocumentReader.readEffectiveProfiles(environment);
+        var profile = profiles.stream().filter(candidate -> candidate.clientId().equals(client)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Unknown harness client: " + client));
+        var declaredProbe = profile.identity().versionProbe();
+        List<String> probe = declaredProbe == null ? List.of() : declaredProbe;
         if (probe.size() <= 1) {
             // the profile declares no version probe; record the path and digest only
             var executable = resolveExecutable(client, environment);

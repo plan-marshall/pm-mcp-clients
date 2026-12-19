@@ -18,7 +18,7 @@ import de.planmarshall.api.json.JsonTree;
 /**
  * Relay rule 5, hide identity arguments: the closed identity set ({@code generation_id},
  * {@code role}, {@code worker}, {@code job_token}) is removed from the {@code inputSchema} of every
- * tool of a {@code tools/list} result and from the arguments of a host's {@code tools/call}, so a
+ * tool of a {@code tools/list} result and from the arguments of a harness's {@code tools/call}, so a
  * model never sees, passes, or invents an identity. Scope arguments such as {@code plan_id} are no
  * identity and pass unchanged.
  */

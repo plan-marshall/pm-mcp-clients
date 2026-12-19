@@ -41,13 +41,13 @@ This table is a rendered view of the shipped harness profiles, not a second sour
 |`AGENTS.md`, `CLAUDE.md` where no `AGENTS.md` exists _(provisional)_
 
 |`antigravity`
-|`ANTIGRAVITY_AGENT` present, visible to the commands the harness runs only (`detection.reaches: ["command"]`; <<antigravity-environment>>)
+|`ANTIGRAVITY_AGENT` present, visible to the commands the harness runs only (`detection.reaches: ["command", "serve"]`; <<antigravity-environment>>)
 |`~/.gemini/config/plugins/plan-marshall-mcp/skills` _(provisional)_ / `.agents/skills/`
 |`.agents/**` _(provisional)_
 |`GEMINI.md`, `AGENTS.md` _(provisional)_
 
 |`codex`
-|`CODEX_THREAD_ID`, `CODEX_CI=1`, or `CODEX_SANDBOX` (`seatbelt` when sandboxed) present, visible to the commands the harness runs only (`detection.reaches: ["command"]`; <<codex-environment>>) _(provisional)_
+|`CODEX_THREAD_ID`, `CODEX_CI=1`, or `CODEX_SANDBOX` (`seatbelt` when sandboxed) present, visible to the commands the harness runs only (`detection.reaches: ["command", "serve"]`; <<codex-environment>>) _(provisional)_
 |Skills, invoked as `$<name>`: `~/.agents/skills/` / `.agents/skills/` _(provisional)_
 |`.codex/**`, `.agents/**` _(provisional)_
 |`AGENTS.md`, `AGENTS.override.md` _(provisional)_

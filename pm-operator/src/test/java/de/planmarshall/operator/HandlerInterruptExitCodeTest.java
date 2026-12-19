@@ -281,11 +281,11 @@ class HandlerInterruptExitCodeTest {
 
     private String supportedClientWithProbe() throws IOException {
         for (var client : HostDetection.clientIds()) {
-            var host = HostDetection.host(client).orElse(null);
-            if (host == null) {
+            var harness = HostDetection.harness(client).orElse(null);
+            if (harness == null) {
                 continue;
             }
-            var probe = host.versionProbe();
+            var probe = harness.versionProbe();
             var executable = probe.isEmpty() ? client : probe.getFirst();
             var script = tempDir.resolve(executable);
             Files.writeString(script, "#!/bin/sh\necho '1.0.0'\n");

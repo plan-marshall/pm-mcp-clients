@@ -76,7 +76,7 @@ class HarnessIsolationArchTest {
         try (var documents = Files.list(codeSourceOf(HostDetection.class).resolve("profiles"))) {
             return documents.map(path -> path.getFileName().toString()).filter(name -> name.endsWith(".json"))
                     .map(name -> name.substring(0, name.length() - ".json".length()))
-                    .filter(id -> !HostDetection.NEUTRAL.equals(id)).collect(Collectors.toUnmodifiableSet());
+                    .collect(Collectors.toUnmodifiableSet());
         }
     }
 

@@ -72,14 +72,6 @@ class PmMcpTest {
         return run(fixture.environment(), new ByteArrayInputStream(new byte[0]), args);
     }
 
-    /**
-     * Any host client {@code serve --client} accepts: the tool takes no free-text client name, so the
-     * generated value comes from the accepted set.
-     */
-    private static String anyClient() {
-        return Generators.fixedValues(String.class, HostDetection.clientIds().toArray(String[]::new)).next();
-    }
-
     @Test
     @DisplayName("--version prints the release version")
     void version() throws Exception {
@@ -87,77 +79,46 @@ class PmMcpTest {
         assertEquals("pm-mcp " + PmVersion.current(), out.next(1));
     }
 
+    @Test
+    @DisplayName("--help names the harness and the job relay")
+    void help() {
+        assertEquals(0, run("--help"));
+        assertTrue(out.text().contains("Harness-facing command line of PM-MCP."), out.text());
+        assertTrue(out.text().contains("serve"), out.text());
+    }
+
     @Nested
     @DisplayName("serve refuses")
     class Refusals {
 
-        @ParameterizedTest
-        @ValueSource(strings = {"", "bogus", "--job"})
-        @DisplayName("a session without a known client and a worker without its arguments")
-        void usage(String argument) {
-            var args = argument.isEmpty() ? new String[]{"serve"} : argument.startsWith("--")
-                    ? new String[]{"serve", argument} : new String[]{"serve", "--client", argument};
-
-            assertEquals(ServeCommand.EXIT_REFUSED, run(args));
+        @Test
+        @DisplayName("serve without --job is refused")
+        void usage() {
+            assertEquals(ServeCommand.EXIT_REFUSED, run("serve"));
             assertTrue(err.text().startsWith("pm-mcp serve: "));
+            assertTrue(err.text().contains("--job"));
             assertEquals("", out.text());
         }
 
         @Test
-        @DisplayName("a session relay inside a worker (PM_MCP_JOB_ID set without --job)")
-        void insideWorker() {
-            var environment = new HashMap<>(fixture.environment());
-            environment.put("PM_MCP_JOB_ID", "job-" + Generators.letterStrings(4, 10).next());
-
-            assertEquals(ServeCommand.EXIT_REFUSED,
-                    run(environment, new ByteArrayInputStream(new byte[0]), "serve", "--client", "claude"));
-            assertTrue(err.text().contains("PM_MCP_JOB_ID is set"));
+        @DisplayName("serve --client is an unknown option")
+        void clientOptionRemoved() {
+            assertEquals(2, run("serve", "--client", "claude"));
+            assertTrue(err.text().contains("Unknown option"), err.text());
             assertEquals("", out.text());
         }
 
         @Test
-        @DisplayName("a session relay with a socket argument and a worker relay without a token")
-        void mixed() {
-            assertEquals(ServeCommand.EXIT_REFUSED, run("serve", "--client", "claude", "--socket", "/s"));
+        @DisplayName("a worker relay without its token or socket is refused")
+        void missingWorkerArguments() {
+            assertEquals(ServeCommand.EXIT_REFUSED, run("serve", "--job"));
             assertEquals(ServeCommand.EXIT_REFUSED, run("serve", "--job", "--socket", "/s"));
-        }
-
-        @Test
-        @DisplayName("fails when the working directory does not exist")
-        void missingWorkingDirectory() {
-            var context = new CliContext(fixture.environment(), new ByteArrayInputStream(new byte[0]),
-                    Path.of("/nonexistent/dir"), fixture.base().getParent());
-
-            assertEquals(ServeCommand.EXIT_FAILURE, PmMcp.execute(context, out.writer(), err.writer(), "serve",
-                    "--client", "claude"));
         }
     }
 
     @Nested
     @DisplayName("serve relays")
     class Relays {
-
-        @Test
-        @DisplayName("a session through the runtime token until stdin closes")
-        void session() throws Exception {
-            var client = anyClient();
-            var server = fixture.start((request, response) -> response.json(200, "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"));
-            var host = new PipedOutputStream();
-            var stdin = new PipedInputStream(host);
-            var exit = new AtomicInteger(-1);
-            var relay = Thread.ofPlatform().start(() -> exit.set(run(fixture.environment(), stdin, "serve", "--client", client)));
-
-            host.write("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}\n".getBytes(StandardCharsets.UTF_8));
-            host.flush();
-            assertEquals("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}", out.next(5));
-            host.close();
-            relay.join(5000);
-
-            assertEquals(0, exit.get());
-            var request = server.awaitRequest(Duration.ofSeconds(1));
-            assertEquals(client, request.header("PM-MCP-Client"));
-            assertEquals(Workspace.resolve(Path.of("").toAbsolutePath()).toString(), request.header("PM-MCP-Workspace"));
-        }
 
         @Test
         @DisplayName("a worker through its job token, reading no file of PM_MCP_BASE")
@@ -183,26 +144,6 @@ class PmMcpTest {
             assertEquals(0, exit.get());
             assertEquals(jobId, request.header("PM-MCP-Generation"));
             assertEquals(jobToken, request.header("PM-MCP-Job-Token"));
-        }
-    }
-
-    @Nested
-    @DisplayName("Workspace")
-    class WorkspaceResolution {
-
-        @Test
-        @DisplayName("is the nearest directory with a .git entry, else the working directory")
-        void gitTopLevel() throws Exception {
-            var root = fixture.base().getParent().toRealPath();
-            var repository = Files.createDirectories(root.resolve(Generators.letterStrings(4, 10).next()));
-            Files.writeString(repository.resolve(".git"), "gitdir: elsewhere");
-            var nested = Files.createDirectories(repository.resolve("a/b"));
-            var outside = Files.createDirectories(root.resolve("plain-" + Generators.letterStrings(4, 10).next()));
-
-            assertEquals(repository, Workspace.resolve(nested));
-            assertEquals(repository, Workspace.resolve(repository));
-            var resolvedOutside = Workspace.resolve(outside);
-            assertTrue(resolvedOutside.equals(outside) || Files.exists(resolvedOutside.resolve(".git")));
         }
     }
 }

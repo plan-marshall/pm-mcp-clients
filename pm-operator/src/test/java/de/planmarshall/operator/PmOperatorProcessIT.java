@@ -79,8 +79,8 @@ class PmOperatorProcessIT {
     private static final int STARTUP_RUNS = 15;
     private static final long BUDGET_MS = 50;
 
-    /** One representative environment marker per coding-agent host of the Host Integration Table (PM-SEC-3). */
-    private static final List<String> HOST_SIGNALS = List.of(
+    /** One representative environment marker per coding-agent harness of the Harness Integration Table (PM-SEC-3). */
+    private static final List<String> HARNESS_SIGNALS = List.of(
                         "ANTIGRAVITY_AGENT", "CLAUDE_CODE", "OPENCODE_CLIENT", "CODEX_HOME");
 
     private final BinaryUnderTest binary = BinaryUnderTest.locate("pm-operator", PmOperator.class,
@@ -174,7 +174,7 @@ class PmOperatorProcessIT {
     @DisplayName("refuses a coding-agent host signal of every host with exit code 4 (PM-SEC-3)")
     void refusesCodingAgentHostSignals() throws Exception {
         // one representative marker per host; the exhaustive marker set is the unit-level OperatorGateTest
-        for (var signal : HOST_SIGNALS) {
+        for (var signal : HARNESS_SIGNALS) {
             assertHostRefusal(signal, "runtime", "stop");
             assertHostRefusal(signal, "plan", "pause", "fix-relay");
             assertHostRefusal(signal, "enrol-harness", "claude");

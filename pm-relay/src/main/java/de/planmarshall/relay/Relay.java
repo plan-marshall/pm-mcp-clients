@@ -68,11 +68,10 @@ final class Relay {
     private final CompletableFuture<Integer> termination = new CompletableFuture<>();
 
     /**
-     * @param runtime the runtime client (session: runtime token and on-demand start; worker: job
-     *                token, never a start)
+     * @param runtime the runtime client of a worker (job token, never a start)
      * @param mode    the identity the relay carries
-     * @param in      the host's {@code stdin}
-     * @param out     the host's {@code stdout}, JSON-RPC only
+     * @param in      the harness's {@code stdin}
+     * @param out     the harness's {@code stdout}, JSON-RPC only
      * @param err     the diagnostics stream
      */
     Relay(RuntimeClient runtime, RelayMode mode, InputStream in, PrintWriter out, PrintWriter err) {
@@ -169,10 +168,6 @@ final class Relay {
         putSafe(headers, "PM-MCP-Protocol-Version", snapshot.protocolVersion());
         putSafe(headers, "PM-MCP-Client-Info", snapshot.clientInfo());
         putSafe(headers, "PM-MCP-Client-Capabilities", snapshot.capabilities());
-        if (!mode.job()) {
-            headers.put("PM-MCP-Client", mode.client());
-            headers.put("PM-MCP-Workspace", mode.workspace());
-        }
         putSafe(headers, "PM-MCP-Generation", mode.generation());
         return headers;
     }
@@ -273,12 +268,8 @@ final class Relay {
     }
 
     private void refused(UnauthorizedException e) {
-        if (mode.job()) {
-            diagnostic("the runtime refused the job token (401); the worker relay ends");
-            termination.complete(1);
-        } else {
-            diagnostic(e.getMessage());
-        }
+        diagnostic("the runtime refused the job token (401); the worker relay ends");
+        termination.complete(1);
     }
 
     static Map<String, Object> error(Object id, int code, String message) {

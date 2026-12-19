@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,13 +37,11 @@ import org.junit.jupiter.api.condition.OS;
 import com.fasterxml.jackson.core.JsonFactory;
 
 import de.planmarshall.api.MachinePaths;
-import de.planmarshall.api.host.HostDetection;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.BinaryUnderTest;
 import de.planmarshall.api.testsupport.CliProcess;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
-import de.planmarshall.api.testsupport.StagedDaemon;
 import de.planmarshall.api.testsupport.VerificationResults;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.MockRuntimeConfig;
@@ -77,8 +76,8 @@ class PmMcpProcessIT {
     private static final int STARTUP_RUNS = 15;
     private static final long BUDGET_MS = 50;
 
-    private final String clientName = Generators.fixedValues(String.class,
-            HostDetection.clientIds().toArray(String[]::new)).next();
+    private final String jobToken = "job-" + Generators.letterStrings(8, 16).next();
+    private final String jobId = "job-" + Generators.letterStrings(4, 10).next();
     private final BinaryUnderTest binary = BinaryUnderTest.locate("pm-mcp", PmMcp.class, MachinePaths.class,
             CommandLine.class, JsonFactory.class);
     private RuntimeFixture fixture;
@@ -113,12 +112,19 @@ class PmMcpProcessIT {
     private Map<String, String> environment() {
         var environment = new HashMap<>(mock != null ? mock.environment() : fixture.environment());
         environment.put("PATH", "/usr/bin:/bin");
+        environment.put("PM_MCP_JOB_TOKEN", jobToken);
+        environment.put("PM_MCP_JOB_ID", jobId);
+        if (mock == null) {
+            fixture.acceptJobToken(jobToken);
+        }
         return environment;
     }
 
     private CliProcess relay(Map<String, String> environment) throws IOException {
         var parent = mock != null ? mock.base().getParent() : fixture.base().getParent();
-        return CliProcess.start(binary.with("serve", "--client", clientName), environment, parent);
+        var socket = MachinePaths.resolve(environment, Path.of(System.getProperty("user.home")),
+                MachinePaths.Os.current()).socket();
+        return CliProcess.start(binary.with("serve", "--job", "--socket", socket.toString()), environment, parent);
     }
 
     private static FakeRuntimeServer.Handler mcp() {
@@ -218,55 +224,23 @@ class PmMcpProcessIT {
     }
 
     @Test
-    @DisplayName("starts pm-mcpd detached on demand; killing the relay does not reach it (gate 8)")
-    void detachedStart() throws Exception {
-        var staged = StagedDaemon.stage(fixture.base().getParent());
-        var environment = environment();
-        environment.putAll(staged.environment());
-        try (var process = relay(environment)) {
-            process.send(INITIALIZE);
-            var started = staged.awaitStart(WAIT);
-            assertNotNull(started, "pm-mcpd was not started; stderr: " + process.stderr());
-            var startedNanos = System.nanoTime();
-            fixture.start(mcp());
-            var line = process.nextLine(WAIT);
-            assertNotNull(line, "no response; stderr: " + process.stderr());
-            var roundTripMs = (line.arrivalNanos() - startedNanos) / 1_000_000;
-            var relayPgid = processGroup(process.process().pid());
-
-            process.process().destroyForcibly();
-            process.awaitExit(WAIT);
-            // A kill that reached the daemon would end it: wait on that exit, bounded, not a fixed pause.
-            ProcessHandle.of(started[0]).ifPresent(daemon -> daemon.onExit()
-                    .completeOnTimeout(daemon, KILL_PROPAGATION.toMillis(), TimeUnit.MILLISECONDS).join());
-
-            try {
-                assertEquals(started[0], started[1], "pm-mcpd leads its own process group (setsid)");
-                assertNotEquals(relayPgid, started[1]);
-                assertTrue(staged.alive(), "pm-mcpd survived the relay's termination");
-                var values = new LinkedHashMap<String, Object>();
-                values.put("mode", binary.mode());
-                values.put("daemon_pid", started[0]);
-                values.put("daemon_pgid", started[1]);
-                values.put("relay_pgid", relayPgid);
-                values.put("survived_relay_kill", staged.alive());
-                values.put("response_after_runtime_up_ms", roundTripMs);
-                VerificationResults.write("gate8-detached-start-pm-mcp-" + binary.mode(), values, true);
-            } finally {
-                staged.kill();
-            }
+    @DisplayName("serve without --job is refused with nothing on stdout")
+    void refusesServeWithoutJob() throws Exception {
+        try (var process = CliProcess.start(binary.with("serve"), environment(), fixture.base().getParent())) {
+            assertEquals(ServeCommand.EXIT_REFUSED, process.awaitExit(WAIT));
+            assertEquals(0, process.stdout().length);
+            assertTrue(process.stderr().contains("--job"), process.stderr());
         }
     }
 
     @Test
-    @DisplayName("refuses a session relay inside a worker with nothing on stdout")
-    void refusesInsideWorker() throws Exception {
-        var environment = environment();
-        environment.put("PM_MCP_JOB_ID", "job-" + Generators.letterStrings(4, 10).next());
-        try (var process = relay(environment)) {
+    @DisplayName("serve --client is refused as an unknown option")
+    void refusesClientOption() throws Exception {
+        try (var process = CliProcess.start(binary.with("serve", "--client", "claude"), environment(),
+                fixture.base().getParent())) {
             assertEquals(ServeCommand.EXIT_REFUSED, process.awaitExit(WAIT));
             assertEquals(0, process.stdout().length);
-            assertTrue(process.stderr().contains("PM_MCP_JOB_ID is set"));
+            assertTrue(process.stderr().contains("Unknown option"), process.stderr());
         }
     }
 
@@ -388,10 +362,4 @@ class PmMcpProcessIT {
         }
     }
 
-    private static long processGroup(long pid) throws IOException, InterruptedException {
-        var ps = new ProcessBuilder(List.of("ps", "-o", "pgid=", "-p", Long.toString(pid))).start();
-        var text = new String(ps.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
-        ps.waitFor();
-        return Long.parseLong(text);
-    }
 }

@@ -59,8 +59,6 @@ class RelayTest {
     private static final Duration WAIT = Duration.ofSeconds(5);
 
     private final String token = "token-" + Generators.letterStrings(4, 10).next();
-    private final String clientName = Generators.letterStrings(4, 10).next();
-    private final String workspace = "/" + Generators.letterStrings(4, 10).next();
     private final String jobToken = "job-" + Generators.letterStrings(8, 16).next();
     private final String generation = "generation-" + Generators.letterStrings(4, 10).next();
 
@@ -108,15 +106,15 @@ class RelayTest {
     }
 
     @Nested
-    @DisplayName("Session relay")
-    class Session {
+    @DisplayName("Worker relay over the runtime token in the protocol tests")
+    class WorkerIdentity {
 
         @Test
-        @DisplayName("relays a real initialize and tools/list against the mock runtime")
+        @DisplayName("relays a real initialize against the mock runtime")
         void againstMockRuntime() throws Exception {
             try (var mock = MockRuntime.start(
                          StandardScenarios.STATUS_ONLY)) {
-                startRelay(mock.client(), RelayMode.session(clientName, workspace));
+                startRelay(mock.client(), RelayMode.worker(generation));
 
                 send("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":"
                         + "\"2025-11-25\",\"clientInfo\":{\"name\":\"relay-test\",\"version\":\"1\"},\"capabilities\":{}}}");
@@ -154,9 +152,9 @@ class RelayTest {
             assertEquals("2025-11-25", request.header("PM-MCP-Protocol-Version"));
             assertEquals("{\"name\":\"opencode\",\"version\":\"1.0\"}", request.header("PM-MCP-Client-Info"));
             assertEquals("{\"elicitation\":{}}", request.header("PM-MCP-Client-Capabilities"));
-            assertEquals(clientName, request.header("PM-MCP-Client"));
-            assertEquals(workspace, request.header("PM-MCP-Workspace"));
-            assertNull(request.header("PM-MCP-Generation"));
+            assertNull(request.header("PM-MCP-Client"));
+            assertNull(request.header("PM-MCP-Workspace"));
+            assertEquals(generation, request.header("PM-MCP-Generation"));
             assertTrue(request.bodyText().contains("\"method\":\"initialize\""));
         }
 
@@ -177,7 +175,7 @@ class RelayTest {
 
         private void startCapturing(FakeRuntimeServer.Handler handler) throws IOException {
             server = fixture.start(handler);
-            startRelay(sessionClient(null), RelayMode.session(clientName, workspace));
+            startRelay(sessionClient(null), RelayMode.worker(generation));
         }
 
         @Test
@@ -376,7 +374,7 @@ class RelayTest {
             startRelay(sessionClient(() -> {
                 starts.incrementAndGet();
                 throw new RuntimeUnavailableException("did not answer within 5000 ms");
-            }), RelayMode.session(clientName, workspace));
+            }), RelayMode.worker(generation));
 
             send("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}");
             assertEquals("{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32000,\"message\":\"runtime_unavailable\"}}",
@@ -392,7 +390,7 @@ class RelayTest {
         @Test
         @DisplayName("diagnoses a refused notification without writing to stdout")
         void notificationWithoutRuntime() throws Exception {
-            startRelay(sessionClient(null), RelayMode.session(clientName, workspace));
+            startRelay(sessionClient(null), RelayMode.worker(generation));
 
             send("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
 

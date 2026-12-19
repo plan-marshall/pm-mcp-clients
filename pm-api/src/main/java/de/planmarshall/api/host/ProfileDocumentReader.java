@@ -14,13 +14,21 @@ import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.core.StreamReadFeature;
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -28,11 +36,14 @@ import java.util.TreeSet;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.MachinePaths;
+
 /**
- * The generic reader of the shipped client profile documents below {@code classpath:/profiles}: it
- * extracts the {@code client_id}, the {@code detection} object, and the {@code identity} object of
- * every document with the streaming API of {@code jackson-core}, and skips every other section
- * (tools, configuration, prompt extensions) by jumping over its tokens.
+ * The generic reader of the harness profile documents below {@code classpath:/profiles} and the
+ * verified machine profiles under {@code <PM_MCP_BASE>/profiles}: it extracts the {@code client_id},
+ * the {@code detection} object, and the {@code identity} object of every document with the streaming
+ * API of {@code jackson-core}, and skips every other section (tools, configuration, prompt
+ * extensions) by jumping over its tokens.
  * <p>
  * The reader names no harness. Which documents are shipped is data, the catalog
  * {@code classpath:/META-INF/pm-api/profiles.index} of client ids: discovery never enumerates a
@@ -59,11 +70,11 @@ public class ProfileDocumentReader {
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
 
     /**
-     * One detection object: how a host is recognised in an environment.
+     * One detection object: how a harness is recognised in an environment.
      *
      * @param precedence       the position in the fixed detection order, lower wins
      * @param primarySignals   the signals that establish the detection, any one matches
-     * @param secondarySignals the signals consulted only when no primary signal of any host matched
+     * @param secondarySignals the signals consulted only when no primary signal of any harness matched
      */
     public record Detection(int precedence, List<HostDetection.Signal> primarySignals,
                             List<HostDetection.Signal> secondarySignals) {
@@ -82,12 +93,12 @@ public class ProfileDocumentReader {
     }
 
     /**
-     * One identity object: the version probe of the host. The fields after {@code versionPattern} are the legacy
+     * One identity object: the version probe of the harness. The fields after {@code versionPattern} are the legacy
      * members of the earlier profile schema; a document of the current schema omits them, and the reader then reports
-     * a host without a session-id variable, the model source {@code declared}, and no provisional marker.
+     * a harness without a session-id variable, the model source {@code declared}, and no provisional marker.
      *
-     * @param sessionIdVariable the variable holding the host session identifier, {@code null} if none
-     * @param versionProbe      the argument vector printing the host build, {@code null} if none
+     * @param sessionIdVariable the variable holding the harness session identifier, {@code null} if none
+     * @param versionProbe      the argument vector printing the harness build, {@code null} if none
      * @param versionPattern    the pattern over the probe's output, {@code null} without a probe
      * @param modelSource       where the model identity comes from
      * @param provisional       {@code true} if a value is provisional
@@ -111,13 +122,129 @@ public class ProfileDocumentReader {
     }
 
     /**
-     * One profile document reduced to its two host-detection objects.
+     * One profile document reduced to its two harness-detection objects.
      *
      * @param clientId  the client id, equal to the file name of the document
      * @param detection the detection object
      * @param identity  the identity object
      */
     public record Profile(String clientId, Detection detection, Identity identity) {
+    }
+
+    /**
+     * Reads the effective machine profile set for a machine root: the shipped profiles, each
+     * replaced by its verified machine profile ({@code <base>/profiles/<client_id>.json} with a
+     * matching {@code profile_digest} in {@code <base>/profiles/verification/<client_id>.json}),
+     * plus the verified machine profiles of added harnesses. A machine profile of a shipped harness
+     * adds its signals to the shipped ones and never removes a shipped signal.
+     *
+     * @param base the machine root {@code <PM_MCP_BASE>}
+     * @return the profiles in ascending detection precedence
+     */
+    public static List<Profile> readEffectiveProfiles(Path base) {
+        var byId = new LinkedHashMap<String, Profile>();
+        for (var profile : readShippedProfiles()) {
+            byId.put(profile.clientId(), profile);
+        }
+        var machineDir = base.resolve(PROFILES);
+        if (Files.isDirectory(machineDir)) {
+            List<Path> files;
+            try (var listing = Files.list(machineDir)) {
+                files = listing.filter(Files::isRegularFile)
+                        .filter(path -> path.getFileName().toString().endsWith(DOCUMENT_SUFFIX)).sorted().toList();
+            } catch (IOException _) {
+                files = List.of();
+            }
+            for (var file : files) {
+                var name = file.getFileName().toString();
+                var clientId = name.substring(0, name.length() - DOCUMENT_SUFFIX.length());
+                try {
+                    var bytes = Files.readAllBytes(file);
+                    if (!verified(base, clientId, bytes)) {
+                        continue;
+                    }
+                    var machine = parseDocument(new ByteArrayInputStream(bytes));
+                    if (!clientId.equals(machine.clientId())) {
+                        continue;
+                    }
+                    var shipped = byId.get(clientId);
+                    byId.put(clientId, shipped == null ? machine : merge(shipped, machine));
+                } catch (IOException | IllegalStateException _) {
+                    // an unreadable, malformed or unverified machine profile leaves the lower set in force
+                }
+            }
+        }
+        var profiles = List.copyOf(byId.values());
+        requireDistinctPrecedence(profiles);
+        return profiles.stream().sorted(Comparator.comparingInt(profile -> profile.detection().precedence())).toList();
+    }
+
+    /**
+     * Reads the effective machine profile set for an environment.
+     *
+     * @param environment the process environment carrying {@code PM_MCP_BASE}
+     * @return the profiles in ascending detection precedence
+     */
+    public static List<Profile> readEffectiveProfiles(java.util.Map<String, String> environment) {
+        var paths = MachinePaths.resolve(environment, Path.of(System.getProperty("user.home")),
+                MachinePaths.Os.current());
+        return readEffectiveProfiles(paths.base());
+    }
+
+    private static Profile merge(Profile shipped, Profile machine) {
+        var shippedSignals = shipped.detection();
+        var machineSignals = machine.detection();
+        var primary = new LinkedHashSet<>(shippedSignals.primarySignals());
+        primary.addAll(machineSignals.primarySignals());
+        var secondary = new LinkedHashSet<>(shippedSignals.secondarySignals());
+        secondary.addAll(machineSignals.secondarySignals());
+        return new Profile(shipped.clientId(),
+                new Detection(machineSignals.precedence(), List.copyOf(primary), List.copyOf(secondary)),
+                machine.identity());
+    }
+
+    private static boolean verified(Path base, String clientId, byte[] document) {
+        var verification = base.resolve(PROFILES).resolve("verification").resolve(clientId + DOCUMENT_SUFFIX);
+        if (!Files.isRegularFile(verification)) {
+            return false;
+        }
+        try (var input = Files.newInputStream(verification)) {
+            var expected = readProfileDigest(input);
+            if (expected == null) {
+                return false;
+            }
+            return expected.strip().equalsIgnoreCase(sha256(document));
+        } catch (IOException | IllegalStateException _) {
+            return false;
+        }
+    }
+
+    private static @Nullable String readProfileDigest(InputStream input) {
+        try (var parser = FACTORY.createParser(input)) {
+            if (parser.nextToken() != JsonToken.START_OBJECT) {
+                return null;
+            }
+            while (parser.nextToken() == JsonToken.FIELD_NAME) {
+                var field = parser.currentName();
+                parser.nextToken();
+                if ("profile_digest".equals(field) && parser.currentToken() == JsonToken.VALUE_STRING) {
+                    var digest = parser.getText();
+                    return digest.startsWith("sha256:") ? digest.substring("sha256:".length()) : digest;
+                }
+                parser.skipChildren();
+            }
+            return null;
+        } catch (IOException _) {
+            return null;
+        }
+    }
+
+    private static String sha256(byte[] document) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(document));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
     }
 
     /**

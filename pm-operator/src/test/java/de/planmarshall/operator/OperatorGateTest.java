@@ -138,16 +138,47 @@ class OperatorGateTest {
         @DisplayName("applies fixed normative precedence: antigravity -> opencode -> claude -> codex")
         void appliesPrecedence() {
             assertAll(
-                                () -> assertEquals("antigravity", OperatorGate.detectHost(Map.of(
+                                () -> assertEquals("antigravity", OperatorGate.detectHarness(Map.of(
                                                     "ANTIGRAVITY_AGENT", "1", "OPENCODE", "1", "CLAUDE_CODE", "1")).orElseThrow()),
-                                () -> assertEquals("opencode", OperatorGate.detectHost(Map.of(
+                                () -> assertEquals("opencode", OperatorGate.detectHarness(Map.of(
                                                     "OPENCODE", "1", "CLAUDE_CODE", "1")).orElseThrow()),
-                                () -> assertEquals("claude", OperatorGate.detectHost(Map.of(
+                                () -> assertEquals("claude", OperatorGate.detectHarness(Map.of(
                                                     "CLAUDE_CODE", "1", "CODEX_CI", "1")).orElseThrow()),
-                                () -> assertEquals("codex", OperatorGate.detectHost(Map.of(
+                                () -> assertEquals("codex", OperatorGate.detectHarness(Map.of(
                                                     "CODEX_CI", "1")).orElseThrow()),
-                                () -> assertFalse(OperatorGate.detectHost(Map.of("SAFE_VAR", "1")).isPresent())
+                                () -> assertFalse(OperatorGate.detectHarness(Map.of("SAFE_VAR", "1")).isPresent())
             );
+        }
+    }
+
+    @Nested
+    @DisplayName("machine profile set (PM-WATCH-CLIENT-24)")
+    class MachineProfileSet {
+
+        @Test
+        @DisplayName("a verified machine profile adds a signal; without it the environment is accepted")
+        void machineProfileSignal(@org.junit.jupiter.api.io.TempDir Path temp) throws Exception {
+            var profiles = java.nio.file.Files.createDirectories(temp.resolve("profiles"));
+            var document = java.nio.file.Files.writeString(profiles.resolve("fixture.json"), """
+                    {"client_id":"fixture","detection":{"precedence":60,
+                     "primary_signals":[{"variable":"FIXTURE_HARNESS_SIGNAL","equals":null}],
+                     "secondary_signals":[]},
+                     "identity":{"version_probe":null,"version_pattern":null}}
+                    """);
+            var digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(java.nio.file.Files.readAllBytes(document)));
+            var verification = java.nio.file.Files.createDirectories(profiles.resolve("verification"));
+            java.nio.file.Files.writeString(verification.resolve("fixture.json"),
+                    "{\"profile_digest\":\"" + digest + "\"}");
+
+            var refused = new OperatorGate(new OperatorContext(
+                    Map.of("PM_MCP_BASE", temp.toString(), "FIXTURE_HARNESS_SIGNAL", "1"), home, true));
+            var accepted = new OperatorGate(new OperatorContext(
+                    Map.of("FIXTURE_HARNESS_SIGNAL", "1"), home, true));
+
+            var ex = assertThrows(OperatorSecurityException.class, refused::verify);
+            assertTrue(ex.getMessage().contains("FIXTURE_HARNESS_SIGNAL"), ex.getMessage());
+            accepted.verify();
         }
     }
 

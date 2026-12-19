@@ -9,7 +9,6 @@
  */
 package de.planmarshall.api.host;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -19,22 +18,21 @@ import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The host-detection table (Client Profiles Specification, Host-Detection Table): per host its
- * environment signals in detection precedence, its session ID variable, and its version probe. The
- * table holds no host by name; it is read from the {@code detection} and {@code identity} objects of
- * the shipped profile documents ({@link ProfileDocumentReader}), which are the single source of
- * these values. Profile overrides never touch it.
+ * The harness-detection table (Harness Integration Specification, Harness Integration Table): per
+ * harness its environment signals in detection precedence, its session ID variable, and its version
+ * probe. The table holds no harness by name; it is read from the {@code detection} and
+ * {@code identity} objects of the shipped profile documents ({@link ProfileDocumentReader}). The
+ * operator checks read the effective machine profile set, shipped profiles plus verified machine
+ * profiles, through {@link ProfileDocumentReader#readEffectiveProfiles(java.nio.file.Path)} and
+ * {@link #fromProfiles(java.util.List)}. Profile overrides never touch it.
  * <p>
- * Most values are <em>provisional</em> until they are verified against a live host (verification gate
- * 14); each row records whether it carries a provisional value.
+ * Most values are <em>provisional</em> until they are verified against a live harness (verification
+ * gate 14); each row records whether it carries a provisional value.
  */
 @UtilityClass
 public class HostDetection {
 
-    /** The client id of the neutral fallback profile, not a host of the table. */
-    public static final String NEUTRAL = "neutral";
-
-    /** The detected client when no signal matched. */
+    /** The detected harness when no signal matched. */
     public static final String UNKNOWN = "unknown";
 
     /**
@@ -72,21 +70,21 @@ public class HostDetection {
     }
 
     /**
-     * One host of the table.
+     * One harness of the table.
      *
      * @param client            the client id
      * @param primarySignals    the primary detection signals, any one matches
-     * @param secondarySignals  signals consulted only when no primary signal of any host matched
-     * @param sessionIdVariable the variable holding the host session identifier, {@code null} if none
-     * @param versionProbe      the argument vector printing the host build, empty if none
+     * @param secondarySignals  signals consulted only when no primary signal of any harness matched
+     * @param sessionIdVariable the variable holding the harness session identifier, {@code null} if none
+     * @param versionProbe      the argument vector printing the harness build, empty if none
      * @param versionPattern    the pattern over the probe's output, {@code null} without a probe
      * @param modelSource       where the model identity comes from
      * @param provisional       {@code true} if any value of the row is provisional
      */
-    public record Host(String client, List<Signal> primarySignals, List<Signal> secondarySignals,
-                       @Nullable String sessionIdVariable, List<String> versionProbe,
-                       @Nullable String versionPattern, String modelSource,
-                       boolean provisional) {
+    public record Harness(String client, List<Signal> primarySignals, List<Signal> secondarySignals,
+                          @Nullable String sessionIdVariable, List<String> versionProbe,
+                          @Nullable String versionPattern, String modelSource,
+                          boolean provisional) {
 
         /**
          * Copies the lists.
@@ -100,10 +98,10 @@ public class HostDetection {
          * @param modelSource       the model source
          * @param provisional       whether a value is provisional
          */
-        public Host(String client, List<Signal> primarySignals, List<Signal> secondarySignals,
-                    @Nullable String sessionIdVariable, @Nullable List<String> versionProbe,
-                    @Nullable String versionPattern, String modelSource,
-                    boolean provisional) {
+        public Harness(String client, List<Signal> primarySignals, List<Signal> secondarySignals,
+                       @Nullable String sessionIdVariable, @Nullable List<String> versionProbe,
+                       @Nullable String versionPattern, String modelSource,
+                       boolean provisional) {
             this.client = Objects.requireNonNull(client, "client");
             this.primarySignals = List.copyOf(primarySignals);
             this.secondarySignals = List.copyOf(secondarySignals);
@@ -116,7 +114,7 @@ public class HostDetection {
 
         /**
          * @param environment an environment
-         * @return the host session identifier, if the host provides one
+         * @return the harness session identifier, if the harness provides one
          */
         public Optional<String> sessionId(Map<String, String> environment) {
             return sessionIdVariable == null ? Optional.empty()
@@ -125,33 +123,53 @@ public class HostDetection {
     }
 
     /**
-     * The hosts in detection precedence, read from the shipped profile documents. The neutral
-     * fallback profile is not a host: it carries no signal and is never detected.
+     * The harnesses in detection precedence, read from the shipped profile documents.
      */
-    public static final List<Host> HOSTS = Collections.unmodifiableList(loadHosts());
+    public static final List<Harness> HARNESSES = Collections.unmodifiableList(loadHarnesses());
 
     /**
-     * Secondary agent signals not yet mapped to a host (provisional; the mapping is a host fact
-     * still to verify). They mark a coding-agent environment but name no client.
+     * Secondary agent signals not yet mapped to a harness (provisional; the mapping is a harness
+     * fact still to verify). They mark a coding-agent environment but name no client.
      */
     public static final List<Signal> UNMAPPED_AGENT_SIGNALS = List.of(Signal.present("AI_AGENT"));
 
     /**
-     * Detects the host from an environment: primary signals in the fixed precedence, then the
+     * Converts profile documents (the effective machine profile set) to table rows.
+     *
+     * @param profiles the profiles in detection precedence
+     * @return the table rows
+     */
+    public static List<Harness> fromProfiles(List<ProfileDocumentReader.Profile> profiles) {
+        return profiles.stream().map(HostDetection::toHarness).toList();
+    }
+
+    /**
+     * Detects the harness from an environment: primary signals in the fixed precedence, then the
      * secondary signals; the first match wins.
      *
      * @param environment the environment
      * @return the detected client id, or {@link #UNKNOWN}
      */
     public static String detect(Map<String, String> environment) {
-        for (var host : HOSTS) {
-            if (host.primarySignals().stream().anyMatch(signal -> signal.matches(environment))) {
-                return host.client();
+        return detect(environment, HARNESSES);
+    }
+
+    /**
+     * Detects the harness from an environment against a given harness table.
+     *
+     * @param environment the environment
+     * @param harnesses   the harnesses in precedence order
+     * @return the detected client id, or {@link #UNKNOWN}
+     */
+    public static String detect(Map<String, String> environment, List<Harness> harnesses) {
+        for (var harness : harnesses) {
+            if (harness.primarySignals().stream().anyMatch(signal -> signal.matches(environment))) {
+                return harness.client();
             }
         }
-        for (var host : HOSTS) {
-            if (host.secondarySignals().stream().anyMatch(signal -> signal.matches(environment))) {
-                return host.client();
+        for (var harness : harnesses) {
+            if (harness.secondarySignals().stream().anyMatch(signal -> signal.matches(environment))) {
+                return harness.client();
             }
         }
         return UNKNOWN;
@@ -162,35 +180,57 @@ public class HostDetection {
      * @return {@code true} if any coding-agent signal, mapped or not, is present
      */
     public static boolean agentSignalPresent(Map<String, String> environment) {
-        return !UNKNOWN.equals(detect(environment))
+        return agentSignalPresent(environment, HARNESSES);
+    }
+
+    /**
+     * @param environment the environment
+     * @param harnesses   the harnesses in precedence order
+     * @return {@code true} if any coding-agent signal, mapped or not, is present
+     */
+    public static boolean agentSignalPresent(Map<String, String> environment, List<Harness> harnesses) {
+        return !UNKNOWN.equals(detect(environment, harnesses))
                 || UNMAPPED_AGENT_SIGNALS.stream().anyMatch(signal -> signal.matches(environment));
     }
 
     /**
      * @param client a client id
-     * @return its table row; empty for {@link #NEUTRAL} and unknown ids
+     * @return its table row; empty for unknown ids
      */
-    public static Optional<Host> host(String client) {
-        return HOSTS.stream().filter(host -> host.client().equals(client)).findFirst();
+    public static Optional<Harness> harness(String client) {
+        return harness(client, HARNESSES);
     }
 
-    /** @return every client id a relay may declare, {@link #NEUTRAL} last */
+    /**
+     * @param client   a client id
+     * @param harnesses the harness table
+     * @return its row; empty for unknown ids
+     */
+    public static Optional<Harness> harness(String client, List<Harness> harnesses) {
+        return harnesses.stream().filter(harness -> harness.client().equals(client)).findFirst();
+    }
+
+    /** @return every shipped harness client id in detection precedence */
     public static List<String> clientIds() {
-        var ids = new ArrayList<String>();
-        HOSTS.forEach(host -> ids.add(host.client()));
-        ids.add(NEUTRAL);
-        return List.copyOf(ids);
+        return clientIds(HARNESSES);
     }
 
-    private static List<Host> loadHosts() {
-        return ProfileDocumentReader.readShippedProfiles().stream().filter(profile -> !NEUTRAL.equals(profile.clientId()))
-                .map(HostDetection::toHost).toList();
+    /**
+     * @param harnesses the harness table
+     * @return every client id of the table in detection precedence
+     */
+    public static List<String> clientIds(List<Harness> harnesses) {
+        return harnesses.stream().map(Harness::client).toList();
     }
 
-    private static Host toHost(ProfileDocumentReader.Profile profile) {
+    private static List<Harness> loadHarnesses() {
+        return fromProfiles(ProfileDocumentReader.readShippedProfiles());
+    }
+
+    private static Harness toHarness(ProfileDocumentReader.Profile profile) {
         var identity = profile.identity();
-        return new Host(profile.clientId(), profile.detection().primarySignals(), profile.detection().secondarySignals(),
-                identity.sessionIdVariable(), identity.versionProbe(),
+        return new Harness(profile.clientId(), profile.detection().primarySignals(),
+                profile.detection().secondarySignals(), identity.sessionIdVariable(), identity.versionProbe(),
                 identity.versionPattern(), identity.modelSource(), identity.provisional());
     }
 }

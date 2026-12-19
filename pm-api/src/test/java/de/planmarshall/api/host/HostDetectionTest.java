@@ -71,18 +71,18 @@ class HostDetectionTest {
     void noSessionIdVariable() {
         var environment = env("CLAUDE_CODE_SESSION_ID", "abc", "ANTIGRAVITY_CONVERSATION_ID", "c-1");
 
-        assertTrue(HostDetection.clientIds().stream().filter(client -> !HostDetection.NEUTRAL.equals(client))
-                .map(client -> HostDetection.host(client).orElseThrow().sessionId(environment))
+        assertTrue(HostDetection.clientIds().stream()
+                .map(client -> HostDetection.harness(client).orElseThrow().sessionId(environment))
                 .allMatch(Optional::isEmpty));
     }
 
     @Test
-    @DisplayName("carries the version probes and the client ids")
+    @DisplayName("carries the version probes and the client ids without neutral")
     void probes() {
-        assertEquals(List.of("claude", "--version"), HostDetection.host("claude").orElseThrow().versionProbe());
-        assertEquals(List.of("agy", "--version"), HostDetection.host("antigravity").orElseThrow().versionProbe());
-        assertFalse(HostDetection.host("codex").orElseThrow().provisional());
-        assertEquals(Optional.empty(), HostDetection.host(HostDetection.NEUTRAL));
-        assertEquals(List.of("antigravity", "opencode", "claude", "codex", "neutral"), HostDetection.clientIds());
+        assertEquals(List.of("claude", "--version"), HostDetection.harness("claude").orElseThrow().versionProbe());
+        assertEquals(List.of("agy", "--version"), HostDetection.harness("antigravity").orElseThrow().versionProbe());
+        assertFalse(HostDetection.harness("codex").orElseThrow().provisional());
+        assertEquals(Optional.empty(), HostDetection.harness("neutral"));
+        assertEquals(List.of("antigravity", "opencode", "claude", "codex"), HostDetection.clientIds());
     }
 }

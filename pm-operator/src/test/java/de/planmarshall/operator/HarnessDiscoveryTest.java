@@ -120,14 +120,26 @@ class HarnessDiscoveryTest {
     }
 
     @Test
-    @DisplayName("records an unreported version for a profile without a version probe")
+    @DisplayName("records an unreported version for a machine profile without a version probe")
     void profileWithoutVersionProbe() throws Exception {
-        var marker = root.resolve("neutral-ran");
-        Files.writeString(bin.resolve("neutral"),
-                            "#!/bin/sh\ntouch '" + marker + "'\nprintf 'neutral preview\\n'\n");
-        Files.setPosixFilePermissions(bin.resolve("neutral"), PosixFilePermissions.fromString("rwx------"));
+        var base = Files.createDirectories(root.resolve("machine"));
+        var profiles = Files.createDirectories(base.resolve("profiles"));
+        var document = Files.writeString(profiles.resolve("fixture.json"), """
+                {"client_id":"fixture","detection":{"precedence":60,"primary_signals":[],"secondary_signals":[]},
+                 "identity":{"version_probe":null,"version_pattern":null}}
+                """);
+        var digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                            .digest(Files.readAllBytes(document)));
+        Files.createDirectories(profiles.resolve("verification"));
+        Files.writeString(profiles.resolve("verification/fixture.json"),
+                            "{\"profile_digest\":\"" + digest + "\"}");
+        var marker = root.resolve("fixture-ran");
+        Files.writeString(bin.resolve("fixture"),
+                            "#!/bin/sh\ntouch '" + marker + "'\nprintf 'fixture preview\\n'\n");
+        Files.setPosixFilePermissions(bin.resolve("fixture"), PosixFilePermissions.fromString("rwx------"));
 
-        var harness = HarnessDiscovery.discover("neutral", Map.of("PATH", bin.toString()));
+        var harness = HarnessDiscovery.discover("fixture",
+                            Map.of("PATH", bin.toString(), "PM_MCP_BASE", base.toString()));
 
         assertEquals(HarnessDiscovery.UNREPORTED_VERSION, harness.version());
         assertFalse(Files.exists(marker), "a profile without a version probe never runs the executable");

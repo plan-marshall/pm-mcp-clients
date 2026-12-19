@@ -491,18 +491,18 @@ Verified by: link:../pm-mock-runtime/src/test/java/de/planmarshall/mock/[the tes
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-CLIENT-1[PM-CLIENT-1]
 
-Implementation: link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`] (the harness profiles and their detection and identity objects)
+Implementation: link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`] (the harness profiles and their detection and identity objects, without the neutral profile), link:../pm-relay/src/main/java/de/planmarshall/relay/[`pm-relay`] (the worker relay `serve --job` only)
 
-Verified by: link:../pm-api/src/test/java/de/planmarshall/api/[the tests of `pm-api`]
+Verified by: link:../pm-api/src/test/java/de/planmarshall/api/[the tests of `pm-api`], link:../pm-relay/src/test/java/de/planmarshall/relay/[the tests of `pm-relay`]
 
 [#PM-CLIENT-3]
 === PM-CLIENT-3: Harness Environment Detection
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-CLIENT-3[PM-CLIENT-3]
 
-Implementation: link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`] (the detection objects of the shipped profiles and their reader), link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the operator checks)
+Implementation: link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`] (the detection objects of the shipped profiles and their reader, and the effective machine profile set under `<PM_MCP_BASE>/profiles`), link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the operator checks)
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/ClientEnvironmentTest.java[`ClientEnvironmentTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/ClientEnvironmentTest.java[`ClientEnvironmentTest`], link:../pm-api/src/test/java/de/planmarshall/api/host/HarnessIntegrationTableTest.java[`HarnessIntegrationTableTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
 
 == link:../../plan-marshall-documentation/doc/requirements/14-implementation.adoc[Implementation]
 
