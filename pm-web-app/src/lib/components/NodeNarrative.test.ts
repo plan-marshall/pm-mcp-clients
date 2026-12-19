@@ -176,6 +176,25 @@ describe('NodeNarrative component', () => {
     expect(screen.getByTestId('node-child-task-TASK-002')).not.toHaveTextContent('hyperdrive');
   });
 
+  it('uses the app’s state label on task rows and no undefined badge class', () => {
+    render(NodeNarrative, {
+      props: { node: execute, plan, onSelectTask: vi.fn(), onSelectNode: vi.fn() },
+    });
+
+    const undefinedBadge =
+      /^(badge|badge--state|badge--state-.*|badge--warning|badge--danger)$/;
+    for (const row of Array.from(document.querySelectorAll('.child-task'))) {
+      const classes = Array.from(row.querySelectorAll('*')).flatMap((element) =>
+        Array.from(element.classList),
+      );
+      expect(classes.filter((name) => undefinedBadge.test(name))).toEqual([]);
+    }
+    const status = screen
+      .getByTestId('node-child-task-TASK-001')
+      .querySelector('.child-task__status');
+    expect(status?.querySelector('.status-label')).not.toBeNull();
+  });
+
   it('says one run in the singular', () => {
     render(NodeNarrative, {
       props: { node: donePhase, plan, onSelectTask: vi.fn(), onSelectNode: vi.fn() },

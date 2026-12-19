@@ -8,6 +8,7 @@
   import NumberField from '../components/NumberField.svelte';
   import SecretField from '../components/SecretField.svelte';
   import TextField from '../components/TextField.svelte';
+  import Marker from '../components/Marker.svelte';
   import FormStatus from '../components/FormStatus.svelte';
   import ActionBar from '../components/ActionBar.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
@@ -1369,8 +1370,8 @@
                       {:else}
                         <strong class="device-label">{device.label}</strong>
                         {#if isThisBrowser(device)}
-                          <span class="badge-current" data-testid="this-browser-badge">
-                            {$t('devices.list.this_one')}
+                          <span class="this-one-marker" data-testid="this-browser-badge">
+                            <Marker kind="this_one" />
                           </span>
                         {/if}
                       {/if}
@@ -1955,15 +1956,9 @@
     color: var(--color-text-secondary);
   }
 
-  .badge-current {
-    display: inline-block;
-    padding: 2px 6px;
-    font-size: var(--text-xs);
-    background-color: var(--color-brand-subtle);
-    color: var(--color-brand);
-    border-radius: var(--radius-sm);
+  .this-one-marker {
+    display: inline-flex;
     margin-left: var(--space-2);
-    font-weight: 500;
   }
 
   .rename-inline {

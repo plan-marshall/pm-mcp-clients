@@ -161,6 +161,18 @@ describe('SettingsView component', () => {
     expect(screen.getByTestId('devices-section-acts')).toBeInTheDocument();
   });
 
+  it('draws the access marker as the neutral marker, never a brand pill', async () => {
+    render(SettingsView);
+
+    const badge = await screen.findByTestId('this-browser-badge');
+    expect(badge.querySelector('.marker')).not.toBeNull();
+    const settingsSheet = stylesheetOf(path.resolve(__dirname, 'SettingsView.svelte'));
+    expect(settingsSheet).not.toMatch(/\.badge-current[^{]*\{[^}]*--color-brand/);
+    const markerSheet = stylesheetOf(path.resolve(__dirname, '../components/Marker.svelte'));
+    expect(markerSheet).toContain('var(--color-text-secondary)');
+    expect(markerSheet).not.toContain('--color-brand');
+  });
+
   it('allows renaming a device inline and saves the new label', async () => {
     const renameSpy = vi.spyOn(apiClient, 'renameDevice').mockResolvedValue({
       ...mockDevices[1],

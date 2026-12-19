@@ -485,6 +485,13 @@ describe('ReportsView component', () => {
     expect(screen.getByText('Unread report 1')).toBeInTheDocument();
   });
 
+  it('draws the unread count without the brand colour', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ReportsView.svelte'));
+    const rule = ruleOf(sheet, '.unread-count');
+    expect(rule).toMatch(/color:\s*var\(--color-text-/);
+    expect(rule).not.toContain('--color-brand');
+  });
+
   it('renders empty state when there are no unread reports', async () => {
     vi.spyOn(apiClient, 'getReports').mockResolvedValue({
       items: [],

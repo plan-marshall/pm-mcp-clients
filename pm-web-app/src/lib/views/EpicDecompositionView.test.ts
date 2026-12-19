@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import path from 'node:path';
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import EpicDecompositionView from './EpicDecompositionView.svelte';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { apiClient, type EpicDecomposition, type EpicResource } from '../api/client';
 import { ClientError } from '../api/errors';
 import { runtimeStore } from '../stores/runtime';
@@ -1149,6 +1151,22 @@ describe('EpicDecompositionView', () => {
       'check failed: plans relay-cursor-order and relay-auth-v2 form a cycle',
     );
     expect(card.querySelector('[data-icon="state.error"]')).toBeInTheDocument();
+  });
+
+  it('puts a failed check’s danger colour on its icon only, never on the card edge or the sentence', async () => {
+    vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+
+    render(EpicDecompositionView);
+    const card = await screen.findByTestId('plan-relay-cursor-order');
+
+    expect(card).not.toHaveClass('plan--error');
+    const icon = card.querySelector('.plan__status-icon');
+    expect(icon).not.toBeNull();
+    expect(icon).toHaveClass('plan__status-icon--danger');
+    const sheet = stylesheetOf(path.resolve(__dirname, 'EpicDecompositionView.svelte'));
+    expect(ruleOf(sheet, '.plan__status-icon--danger')).toContain('var(--color-danger)');
+    expect(sheet).not.toMatch(/\.plan--error[^{]*\{[^}]*--color-danger/);
+    expect(sheet).not.toMatch(/\.plan__conflict[^{]*\{[^}]*--color-danger/);
   });
 
   it('does not render an in-page back button (D3)', async () => {
