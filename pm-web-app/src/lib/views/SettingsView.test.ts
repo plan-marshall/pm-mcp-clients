@@ -2,13 +2,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import path from 'node:path';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/svelte';
 import SettingsView from './SettingsView.svelte';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { runtimeStore, navigateTo } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type MachineSettingsRecord } from '../api/client';
 import { ClientError } from '../api/errors';
+import { currentLocale, messagesStore } from '../i18n';
+import { loadMessages } from '../../test/catalogue-fixture';
 
 /** The machine settings a test reads back: every aspect, the consents, the tokens, the durations. */
 const settings: MachineSettingsRecord = {
@@ -653,6 +655,27 @@ describe('the machine settings panels of the one settings view', () => {
     }
     expect(screen.getByText('macOS Keychain')).toBeInTheDocument();
     expect(screen.getByText(/token expires in 9 days/)).toBeInTheDocument();
+  });
+
+  it('labels an aspect’s setup summary as the runtime’s own text, in English and German', async () => {
+    const summary = 'Deutsch, models English';
+    try {
+      render(SettingsView);
+      await waitFor(() => expect(screen.getByTestId('aspect-list')).toBeInTheDocument());
+      const language = screen.getByTestId('aspect-list').querySelector('[data-aspect="language"]');
+      expect(language).toHaveTextContent(`From the runtime: ${summary}`);
+
+      cleanup();
+      currentLocale.set('de');
+      messagesStore.set(loadMessages('de'));
+      render(SettingsView);
+      await waitFor(() => expect(screen.getByTestId('aspect-list')).toBeInTheDocument());
+      const languageDe = screen.getByTestId('aspect-list').querySelector('[data-aspect="language"]');
+      expect(languageDe).toHaveTextContent(`Von der Runtime: ${summary}`);
+    } finally {
+      currentLocale.set('en');
+      messagesStore.set(loadMessages('en'));
+    }
   });
 
   it('names each aspect without its number on both tabs (D5)', async () => {

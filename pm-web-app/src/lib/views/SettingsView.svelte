@@ -1179,7 +1179,12 @@
                 <span class="aspect-row__name">
                   {stepName(aspect.aspect)}
                 </span>
-                <span class="aspect-row__value">{aspect.summary}</span>
+                <span class="aspect-row__value">
+                  <span class="aspect-row__runtime"
+                    >{$t('web.settings.aspects.runtime_label')}</span
+                  >{' '}
+                  <span class="aspect-row__summary">{aspect.summary}</span>
+                </span>
                 <Button
                   variant="ghost"
                   on:click={() => openOnboardingStep(aspect.step)}
@@ -1460,7 +1465,12 @@
                 <span class="aspect-row__name">
                   {stepName(aspect.aspect)}
                 </span>
-                <span class="aspect-row__value">{aspect.summary}</span>
+                <span class="aspect-row__value">
+                  <span class="aspect-row__runtime"
+                    >{$t('web.settings.aspects.runtime_label')}</span
+                  >{' '}
+                  <span class="aspect-row__summary">{aspect.summary}</span>
+                </span>
               </li>
             {/each}
           </ul>
@@ -1908,6 +1918,10 @@
     flex: 1 1 14rem;
     color: var(--color-text-secondary);
     font-size: var(--text-sm);
+  }
+
+  .aspect-row__runtime {
+    color: var(--color-text-muted);
   }
 
   .credential-row__expiry {
