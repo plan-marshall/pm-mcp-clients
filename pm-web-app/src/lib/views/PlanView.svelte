@@ -1608,6 +1608,21 @@
     return list.filter((node) => node.state !== 'not_in_plan');
   });
 
+  /**
+   * The node of the rail's drawn level that carries the selection: the node itself when this level
+   * draws it, otherwise the closest ancestor that leads to it, so a nested default selection is
+   * never unmarked.
+   */
+  const railSelectedId = $derived.by<string | null>(() => {
+    if (!selectedNodeId) return null;
+    if (railLevelNodes.some((node) => node.node_id === selectedNodeId)) return selectedNodeId;
+    const ancestors = plan ? (ancestorIdsOf(plan.nodes, selectedNodeId) ?? []) : [];
+    for (const id of [...ancestors].reverse()) {
+      if (railLevelNodes.some((node) => node.node_id === id)) return id;
+    }
+    return null;
+  });
+
   // A refresh can drop an intermediate drilled node: the path stops at the last node still in the
   // tree, and the stored path follows it, so Back removes the last visible step and its opener is
   // always a node of the level it returns to.
@@ -2165,7 +2180,7 @@
           bind:this={railComponent}
           nodes={railNodes}
           label={$t('designer.flow.name', { unit: current.title })}
-          selectedId={selectedNodeId}
+          selectedId={railSelectedId}
           path={railPath}
           back={railBack}
           onSelect={(node) => selectNode(node.id)}

@@ -300,7 +300,18 @@ const GUARD_JOURNEYS = [
       await expect(page.getByTestId('process-designer')).toBeVisible();
       await expect(page.getByTestId('designer-title')).toBeVisible();
       await expect(page.getByTestId('workflow-text')).not.toHaveValue('', { timeout: 15000 });
+      const paletteOpen = page.getByTestId('panel-open');
+      if (await paletteOpen.isVisible()) {
+        await paletteOpen.click();
+      }
+      // All three tabs of the panel are audited under the one view, each in its own state.
+      await expect(page.getByTestId('panel-units')).toBeVisible();
+      await record('ProcessDesigner');
+      await page.locator('#designer-tab-blocks').click();
       await expect(page.getByTestId('block-palette')).toBeVisible();
+      await record('ProcessDesigner');
+      await page.locator('#designer-tab-about').click();
+      await expect(page.getByTestId('panel-about')).toBeVisible();
       await record('ProcessDesigner');
     },
   },
@@ -1161,7 +1172,7 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
             const located = {};
             await journey.walk(page, async (view) => {
               const found = await collectTextGuardViolations(page, { locale });
-              located[view] = found;
+              located[view] = [...(located[view] ?? []), ...found];
               const listed =
                 found.map((violation) => formatViolation(violation)).join(', ') || 'none';
               console.log(`[text-guard] ${view} (${locale}): ${found.length} - ${listed}`);
@@ -1191,7 +1202,7 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
               console.log(`[a11y] ${formatA11yViolation(view, violation)}`);
             }
           }
-          audited[view] = failing;
+          audited[view] = [...(audited[view] ?? []), ...failing];
         });
 
         expect(Object.keys(audited).sort()).toEqual(journey.views.slice().sort());

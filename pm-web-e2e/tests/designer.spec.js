@@ -20,7 +20,7 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
     await expect(page.getByTestId('settings-view')).toBeVisible();
     await page.getByTestId('open-designer-btn').click();
     await expect(page.getByTestId('process-designer')).toBeVisible();
-    await expect(page).toHaveURL(/\/designer$/);
+    await expect(page).toHaveURL(/\/designer(\?.*)?$/);
   });
 
   test.afterAll(async ({ request }) => {
@@ -39,16 +39,18 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
       "checked against this machine's projects",
     );
 
-    // A machine unit is opened and its text is in the editor
+    // A machine unit is opened and its text is in the editor.
     await expect(page.getByTestId('workflow-text')).toHaveValue(/workflow landing\.pull-request/);
+    await expect(page.getByRole('tab')).toHaveText(['Units', 'Building blocks', 'About']);
 
-    // The palette groups the blocks of the machine catalogue
+    // The compiled-only unit is marked in the units list.
+    await expect(page.getByTestId('unit-compiled-epic')).toBeVisible();
+
+    // The palette groups the blocks of the machine catalogue.
+    await page.getByRole('tab', { name: 'Building blocks' }).click();
     await expect(page.getByTestId('block-palette')).toBeVisible();
     await expect(page.getByTestId('block-group-primitive')).toBeVisible();
     await expect(page.getByTestId('block-select-git.commit_and_push')).toBeVisible();
-
-    // The compiled-only unit is marked and offers no removal
-    await expect(page.getByTestId('unit-compiled-epic')).toBeVisible();
   });
 
   test('validates the unit and shows the composed process', async ({ page }) => {
@@ -77,6 +79,7 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
   });
 
   test('inserts a building block into the text', async ({ page }) => {
+    await page.getByRole('tab', { name: 'Building blocks' }).click();
     await page.getByTestId('block-insert-git.commit_and_push').click();
 
     await expect(page.getByTestId('workflow-text')).toHaveValue(
@@ -118,6 +121,87 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
     await expect(page.getByTestId('designer-place-done')).toContainText('Placed:', {
       timeout: 15000,
     });
+  });
+
+  test('tests the rail and the outline through the designer at 1440 and 390 px', async ({
+    page,
+  }) => {
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/designer');
+      await page.evaluate(() => localStorage.removeItem('pm_flow_view'));
+      await page.reload();
+      await expect(page.getByTestId('workflow-text')).toHaveValue(/workflow landing\.pull-request/);
+
+      await page.getByTestId('validate-button').click();
+      const rail = page.getByRole('group', { name: /The flow of / });
+      const tree = page.getByRole('tree', { name: 'Structure' });
+      if (width >= 768) {
+        await expect(rail).toBeVisible();
+        await page.getByTestId('rail-select-landing.open').focus();
+        await page.keyboard.press('Alt+O');
+        await expect(tree).toBeVisible();
+        await page.keyboard.press('Alt+O');
+        await expect(rail).toBeVisible();
+      } else {
+        await expect(tree).toBeVisible();
+        await page.getByTestId('outline-state-landing.open').focus();
+        await page.keyboard.press('Alt+O');
+        await expect(rail).toBeVisible();
+        await page.keyboard.press('Alt+O');
+        await expect(tree).toBeVisible();
+      }
+
+      const focused =
+        width >= 768
+          ? page.getByTestId('rail-select-landing.open')
+          : page.getByTestId('outline-state-landing.open');
+      await focused.focus();
+      const clipped = await page.evaluate(() => {
+        const active = document.activeElement;
+        if (!active) return ['no active element'];
+        // The ring is drawn on the row of an outline item (its children sit below it), or on the
+        // rail's select button itself.
+        const ringed = active.matches('.outline-tree__item')
+          ? (active.querySelector(':scope > .outline-tree__row') ?? active)
+          : active;
+        const rect = ringed.getBoundingClientRect();
+        const failures = [];
+        for (let element = ringed.parentElement; element; element = element.parentElement) {
+          const style = getComputedStyle(element);
+          const scrolls =
+            /(auto|scroll)/.test(style.overflowY) || /(auto|scroll)/.test(style.overflowX);
+          if (!scrolls) continue;
+          const box = element.getBoundingClientRect();
+          if (
+            rect.left < box.left - 1 ||
+            rect.right > box.right + 1 ||
+            rect.top < box.top - 1 ||
+            rect.bottom > box.bottom + 1
+          ) {
+            failures.push(
+              `${element.className}: ${JSON.stringify({ rect: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }, box: { left: box.left, right: box.right, top: box.top, bottom: box.bottom } })}`,
+            );
+          }
+        }
+        return failures;
+      });
+      expect(clipped).toEqual([]);
+
+      if (width >= 768) {
+        await page.getByTestId('rail-select-landing.open').focus();
+        await page.keyboard.press('Alt+O');
+        await expect(tree).toBeVisible();
+      }
+      const call = page.getByTestId('outline-call-landing.open-git.commit_and_push');
+      await call.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('workflow-text')).toHaveValue(
+        /workflow git\.commit_and_push/,
+      );
+      await expect(page).toHaveURL(/unit=git\.commit_and_push/);
+      await expect(page).toHaveURL(/level=machine/);
+    }
   });
 });
 
@@ -168,6 +252,7 @@ test.describe('Process Designer: intake, draft, frontmatter, and phone width (UC
   });
 
   test('writes a frontmatter change from the panel into the text', async ({ page }) => {
+    await page.getByRole('tab', { name: 'About' }).click();
     await page.getByTestId('frontmatter-name').fill('Renamed');
     await expect(page.getByTestId('workflow-text')).toHaveValue(/name: Renamed/);
     await expect(page.getByTestId('workflow-text')).toHaveValue(/modified: \d{4}-\d{2}-\d{2}/);
@@ -216,7 +301,8 @@ test.describe('Process Designer: intake, draft, frontmatter, and phone width (UC
 
   test('asks before discarding a changed draft', async ({ page }) => {
     await page.getByTestId('workflow-text').fill('workflow changed version 1 format 1\n');
-    await page.getByTestId('unit-open-epic').click();
+    await page.getByTestId('unit-menu-epic').click();
+    await page.getByTestId('action-unit-read-epic').click();
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Discard the draft?');
@@ -262,7 +348,8 @@ test.describe('Process Designer: intake, draft, frontmatter, and phone width (UC
   });
 
   test('asks before it removes a unit and removes it only on confirm', async ({ page }) => {
-    const remove = page.getByTestId('unit-remove-landing.pull-request');
+    await page.getByTestId('unit-menu-landing.pull-request').click();
+    const remove = page.getByTestId('action-unit-remove-landing.pull-request');
     await expect(remove).toBeVisible();
 
     await remove.click();
@@ -273,11 +360,11 @@ test.describe('Process Designer: intake, draft, frontmatter, and phone width (UC
     await expect(dialog).toContainText('No copy is in force afterwards.');
 
     // Nothing is removed before the confirmation.
-    await expect(remove).toBeVisible();
+    await expect(page.getByTestId('unit-row-landing.pull-request')).toBeVisible();
     await page.getByTestId('confirm-dialog-confirm').click();
 
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByTestId('unit-remove-landing.pull-request')).toHaveCount(0);
+    await expect(page.getByTestId('unit-row-landing.pull-request')).toHaveCount(0);
   });
 
   test('keeps the page inside the viewport at tablet and desktop widths (VD-V-08)', async ({

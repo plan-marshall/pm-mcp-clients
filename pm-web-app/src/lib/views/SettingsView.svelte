@@ -21,6 +21,7 @@
     type MachineCredentialStatus,
     type MachineSettingsRecord,
     type PairedDevice,
+    type WorkflowUnit,
   } from '../api/client';
   import { isClientError, errorCodeOf } from '../api/errors';
   import { isLoopbackSession } from '../utils/loopback';
@@ -37,7 +38,7 @@
     storeCredential,
     openOnboardingStep,
   } from '../stores/runtime';
-  import { SETTINGS_TABS, type SettingsTab } from '../routes';
+  import { SETTINGS_TABS, designerLevelOfWireLevel, type SettingsTab } from '../routes';
 
   /**
    * The one settings view (UX-S-12): a tab per part of what the machine holds.
@@ -137,6 +138,11 @@
 
   /** The paired devices of the machine. */
   let devices: PairedDevice[] = [];
+  /** The workflow units of this machine, listed in the setup tab. */
+  let machineUnits: WorkflowUnit[] = [];
+  let machineUnitsLoading = true;
+  let machineUnitsError: string | null = null;
+  let machineUnitsAttempts = 0;
   let isLoadingDevices = false;
   let loadError: string | null = null;
   /** Whether the devices read has been served at least once, so a later failure is an arrival. */
@@ -181,7 +187,26 @@
     }, 30_000);
     void loadData();
     void loadSettings();
+    void loadMachineWorkflows();
   });
+
+  /** Reads the workflow units of this machine for the setup tab's list. */
+  async function loadMachineWorkflows() {
+    machineUnitsLoading = true;
+    machineUnitsAttempts += 1;
+    machineUnitsError = null;
+    try {
+      const loaded = await apiClient.getWorkflows(null);
+      if (!isMounted) return;
+      machineUnits = Array.isArray(loaded) ? loaded : [];
+    } catch (err: unknown) {
+      if (!isMounted) return;
+      machineUnits = [];
+      machineUnitsError = errorCodeOf(err);
+    } finally {
+      if (isMounted) machineUnitsLoading = false;
+    }
+  }
 
   onDestroy(() => {
     isMounted = false;
@@ -1212,6 +1237,54 @@
           </div>
         </section>
       {/if}
+
+      <section class="settings-section" data-testid="settings-machine-units">
+        <h2 class="settings-section__title">{$t('designer.machine.title')}</h2>
+        {#if machineUnitsLoading}
+          <Skeleton shape="card" rows={1} label={$t('web.settings.loading')} />
+        {:else if machineUnitsError !== null}
+          <ErrorState
+            code={machineUnitsError}
+            actionLabel={$t('common.action.retry')}
+            onAct={() => void loadMachineWorkflows()}
+            titleLevel={3}
+            announce={machineUnitsAttempts > 1}
+          />
+        {:else if machineUnits.length === 0}
+          <p class="empty-text">{$t('designer.machine.empty')}</p>
+        {:else}
+          <ul class="aspect-list list-rows" data-testid="machine-units-list">
+            {#each machineUnits as unit (unit.name)}
+              <li class="aspect-row list-row" data-testid={`machine-unit-${unit.name}`}>
+                <span class="aspect-row__name">
+                  {unit.frontmatter?.display_name || unit.name}
+                </span>
+                <code class="text-xs text-muted">{unit.name}</code>
+                <Button
+                  variant="ghost"
+                  on:click={() =>
+                    navigateTo('designer', {
+                      unit: unit.name,
+                      level: designerLevelOfWireLevel(unit.level_in_force),
+                    })}
+                  data-testid={`machine-unit-open-${unit.name}`}
+                >
+                  {$t('designer.machine.open')}
+                </Button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <div class="form-footer">
+          <Button
+            variant="secondary"
+            on:click={() => navigateTo('designer')}
+            data-testid="machine-design-unit"
+          >
+            {$t('designer.machine.design')}
+          </Button>
+        </div>
+      </section>
     </div>
   {:else if activeTab === 'access'}
     <div

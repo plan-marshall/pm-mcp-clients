@@ -531,6 +531,82 @@ describe('the machine settings panels of the one settings view', () => {
       status: 'ready',
       web: { enabled: true, lan: true, port: 7420 },
     });
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([
+      {
+        name: 'landing.pull-request',
+        group: 'axis_variant',
+        level_in_force: 'machine',
+        frontmatter: {
+          display_name: 'Landing Pull Request',
+          description: 'Lands the plan.',
+          type: 'subworkflow',
+          icon: 'axis.landing.pr',
+          entries: ['start'],
+          exits: ['merged'],
+          author: 'Oliver Wolff',
+          release: '0.9.0',
+          signed: false,
+        },
+        levels: [
+          {
+            level: 'machine',
+            text: 'workflow landing.pull-request version 1 format 1',
+            revision: 1,
+            digest: 'sha256:lp-m1',
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('lists the workflow units of this machine with Open in the designer', async () => {
+    render(SettingsView);
+
+    const list = await screen.findByTestId('settings-machine-units');
+    expect(list).toHaveTextContent('Workflow units of this machine');
+    const row = await screen.findByTestId('machine-unit-landing.pull-request');
+    expect(row).toHaveTextContent('Landing Pull Request');
+    expect(within(row).getByRole('button', { name: 'Open in the designer' })).toBeInTheDocument();
+  });
+
+  it('shows a machine workflow read failure apart from the empty list and retries', async () => {
+    const workflows = vi.mocked(apiClient.getWorkflows);
+    workflows.mockReset();
+    workflows
+      .mockRejectedValueOnce(new ClientError('timeout'))
+      .mockResolvedValueOnce([
+        {
+          name: 'landing.pull-request',
+          group: 'axis_variant',
+          level_in_force: 'machine',
+          levels: [
+            {
+              level: 'machine',
+              text: 'workflow landing.pull-request version 1 format 1',
+              revision: 1,
+              digest: 'sha256:lp-m1',
+            },
+          ],
+        },
+      ]);
+
+    render(SettingsView);
+
+    const section = await screen.findByTestId('settings-machine-units');
+    const error = await within(section).findByTestId('error-state');
+    expect(section).not.toHaveTextContent('No workflow units are installed on this machine.');
+    await fireEvent.click(within(error).getByRole('button', { name: /try again/i }));
+    expect(await within(section).findByTestId('machine-unit-landing.pull-request')).toBeInTheDocument();
+    expect(section).not.toContainElement(error);
+  });
+
+  it('shows the workflow units even when the machine settings read fails', async () => {
+    vi.spyOn(apiClient, 'getMachineSettings').mockRejectedValue(new ClientError('timeout'));
+    render(SettingsView);
+
+    expect(
+      await screen.findByTestId('machine-unit-landing.pull-request'),
+    ).toBeInTheDocument();
   });
 
   it('shows the aspects of the setup and the documents mode on the setup tab', async () => {

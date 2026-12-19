@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { t } from '../i18n';
   import Button from './Button.svelte';
   import EmptyState from './EmptyState.svelte';
@@ -10,6 +11,11 @@
   export let onSelect: (block: BuildingBlock) => void = () => {};
 
   let query = '';
+  /** The block that holds each group's single Tab stop. */
+  let activeName: Record<string, string> = {};
+  /** Groups the operator closed by hand; the search still opens groups that match. */
+  let closedGroups: Record<string, boolean> = {};
+  let paletteElement: HTMLDivElement | null = null;
 
   const groupOrder: BlockKind[] = [
     'keyword',
@@ -25,8 +31,20 @@
   $: blocks = catalogue?.blocks ?? [];
   $: filtered = blocks.filter((block) => matches(block, query));
   $: groups = groupOrder
-    .map((kind) => ({ kind, items: filtered.filter((block) => block.kind === kind) }))
-    .filter((group) => group.items.length > 0);
+    .map((kind) => ({
+      kind,
+      items: filtered.filter((block) => block.kind === kind),
+      total: blocks.filter((block) => block.kind === kind).length,
+    }))
+    .filter((group) => group.total > 0);
+  $: visibleGroups = groups.map((group) => ({
+    ...group,
+    open: query ? group.items.length > 0 : !closedGroups[group.kind],
+    active:
+      activeName[group.kind] && group.items.some((block) => block.name === activeName[group.kind])
+        ? activeName[group.kind]
+        : (group.items[0]?.name ?? null),
+  }));
 
   function matches(block: BuildingBlock, needle: string): boolean {
     if (!needle) return true;
@@ -41,9 +59,108 @@
   function groupLabel(kind: BlockKind): string {
     return $t('designer.blocks.group', { group: kind });
   }
+
+  /**
+   * @param kind the group's kind
+   * @param open whether the group was open
+   */
+  function toggleGroup(kind: BlockKind, open: boolean): void {
+    closedGroups = { ...closedGroups, [kind]: open };
+  }
+
+  /**
+   * @param kind the group's kind
+   * @param name the block's name
+   * @returns its select button in the group, when it is drawn
+   */
+  function selectButton(kind: BlockKind, name: string): HTMLButtonElement | null {
+    if (!paletteElement) return null;
+    const group = paletteElement.querySelector<HTMLElement>(`[data-testid="block-group-${kind}"]`);
+    if (!group) return null;
+    return (
+      Array.from(group.querySelectorAll<HTMLButtonElement>('[data-block-select]')).find(
+        (element) => element.dataset.blockSelect === name,
+      ) ?? null
+    );
+  }
+
+  /**
+   * @param kind the group's kind
+   * @returns the group's toggle button, when it is drawn
+   */
+  function toggleButton(kind: BlockKind): HTMLButtonElement | null {
+    if (!paletteElement) return null;
+    return (
+      Array.from(paletteElement.querySelectorAll<HTMLButtonElement>('[data-group-toggle]')).find(
+        (element) => element.dataset.groupToggle === kind,
+      ) ?? null
+    );
+  }
+
+  /**
+   * Lets the keyboard open and close a group when its toggle has the focus.
+   *
+   * @param event the key press on the group's toggle
+   * @param kind the group's kind
+   * @param open whether the group is open
+   */
+  function onGroupToggleKeydown(event: KeyboardEvent, kind: BlockKind, open: boolean): void {
+    if (event.key === 'ArrowRight' && !open) {
+      event.preventDefault();
+      toggleGroup(kind, false);
+      void tick().then(() => {
+        toggleButton(kind)
+          ?.closest('section')
+          ?.querySelector<HTMLButtonElement>('[data-block-select]')
+          ?.focus();
+      });
+    } else if (event.key === 'ArrowLeft' && open) {
+      event.preventDefault();
+      toggleGroup(kind, true);
+    }
+  }
+
+  /**
+   * Moves the group's Tab stop with the arrow keys, Home and End, and leaves the list with
+   * `ArrowLeft` to its group's toggle.
+   *
+   * @param event the key press inside one list
+   * @param kind the list's kind
+   * @param items the list's blocks
+   */
+  function onListKeydown(event: KeyboardEvent, kind: BlockKind, items: BuildingBlock[]): void {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      toggleGroup(kind, true);
+      void tick().then(() => toggleButton(kind)?.focus());
+      return;
+    }
+    if (
+      !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) ||
+      items.length === 0
+    ) {
+      return;
+    }
+    event.preventDefault();
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-block-row]');
+    const current = row?.dataset.blockRow ?? items[0]?.name;
+    const index = Math.max(
+      0,
+      items.findIndex((block) => block.name === current),
+    );
+    let next = index;
+    if (event.key === 'ArrowDown') next = Math.min(index + 1, items.length - 1);
+    else if (event.key === 'ArrowUp') next = Math.max(index - 1, 0);
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    const target = items[next];
+    if (!target) return;
+    activeName = { ...activeName, [kind]: target.name };
+    void tick().then(() => selectButton(kind, target.name)?.focus());
+  }
 </script>
 
-<div class="palette" data-testid="block-palette">
+<div class="palette" data-testid="block-palette" bind:this={paletteElement}>
   <div class="palette__head">
     <h2 class="palette__title">{$t('designer.blocks.title')}</h2>
     {#if catalogue}
@@ -76,45 +193,70 @@
       data-testid="blocks-search"
     />
 
-    {#if groups.length === 0}
+    {#if query && filtered.length === 0}
       <p class="palette__empty" data-testid="blocks-no-match">
         {$t('designer.blocks.no_match', { query })}
       </p>
     {:else}
       <div class="palette__groups">
-        {#each groups as group (group.kind)}
-          <section class="palette__group" data-testid={`block-group-${group.kind}`}>
+        {#each visibleGroups as group (group.kind)}
+          <section
+            class="palette__group"
+            data-testid={`block-group-${group.kind}`}
+            data-expanded={group.open ? 'true' : 'false'}
+          >
             <h3 class="palette__group-title">
-              {groupLabel(group.kind)}
-              <span class="palette__count">{group.items.length}</span>
+              <button
+                type="button"
+                class="palette__group-toggle"
+                aria-expanded={group.open}
+                tabindex={group.open ? -1 : 0}
+                data-group-toggle={group.kind}
+                data-testid={`block-group-toggle-${group.kind}`}
+                on:click={() => toggleGroup(group.kind, group.open)}
+                on:keydown={(event) => onGroupToggleKeydown(event, group.kind, group.open)}
+              >
+                {groupLabel(group.kind)}
+                <span class="palette__count">{group.items.length}</span>
+              </button>
             </h3>
-            <ul class="palette__list">
-              {#each group.items as block (block.name)}
-                <li
-                  class="palette__item"
-                  class:palette__item--selected={selected?.name === block.name}
-                >
-                  <button
-                    type="button"
-                    class="palette__name"
-                    on:click={() => onSelect(block)}
-                    aria-pressed={selected?.name === block.name ? 'true' : 'false'}
-                    data-testid={`block-select-${block.name}`}
+            {#if group.open}
+              <ul
+                class="palette__list list-rows"
+                on:keydown={(event) => onListKeydown(event, group.kind, group.items)}
+              >
+                {#each group.items as block (block.name)}
+                  <li
+                    class="palette__item list-row"
+                    class:palette__item--selected={selected?.name === block.name}
+                    data-block-row={block.name}
                   >
-                    <code>{block.name}</code>
-                  </button>
-                  <Button
-                    variant="ghost"
-                    on:click={() => onInsert(block)}
-                    aria-label={$t('designer.blocks.insert_named', { block: block.name })}
-                    data-dsl-token="true"
-                    data-testid={`block-insert-${block.name}`}
-                  >
-                    {$t('designer.blocks.insert')}
-                  </Button>
-                </li>
-              {/each}
-            </ul>
+                    <button
+                      type="button"
+                      class="palette__name"
+                      on:click={() => onSelect(block)}
+                      on:focus={() => (activeName = { ...activeName, [group.kind]: block.name })}
+                      aria-pressed={selected?.name === block.name ? 'true' : 'false'}
+                      tabindex={group.active === block.name ? 0 : -1}
+                      data-block-select={block.name}
+                      data-testid={`block-select-${block.name}`}
+                    >
+                      <code>{block.name}</code>
+                    </button>
+                    <Button
+                      variant="ghost"
+                      tabindex="-1"
+                      on:click={() => onInsert(block)}
+                      aria-label={$t('designer.blocks.insert_named', { block: block.name })}
+                      data-dsl-token="true"
+                      data-testid={`block-insert-${block.name}`}
+                    >
+                      {$t('designer.blocks.insert')}
+                    </Button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
           </section>
         {/each}
       </div>
@@ -160,7 +302,7 @@
       <h4 class="palette__detail-heading">{$t('designer.blocks.detail.inserts')}</h4>
       <pre class="palette__template" data-testid="block-template">{selected.template}</pre>
       <Button
-        variant="primary"
+        variant="secondary"
         on:click={() => onInsert(selected)}
         aria-label={$t('designer.blocks.insert_named', { block: selected.name })}
         data-dsl-token="true"
@@ -229,13 +371,28 @@
   }
 
   .palette__group-title {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     font-size: var(--text-xs);
     font-weight: 700;
     color: var(--color-text-secondary);
     margin: 0 0 var(--space-1) 0;
+  }
+
+  .palette__group-toggle {
+    display: flex;
+    inline-size: 100%;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .palette__group-toggle:focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: var(--focus-ring);
   }
 
   .palette__count {
@@ -249,7 +406,7 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 0;
   }
 
   .palette__item {
@@ -257,7 +414,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
-    border-radius: var(--radius-sm);
+    padding-block: var(--space-2);
   }
 
   .palette__item--selected {

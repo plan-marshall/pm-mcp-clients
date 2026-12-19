@@ -217,7 +217,12 @@ test.describe('Fully onboarded showroom', () => {
     await page.goto('/designer');
     await expect(page.getByTestId('process-designer')).toBeVisible();
     await expect(page.getByTestId('designer-title')).toBeVisible();
-    await expect(page.getByTestId('unit-open-landing.pull-request')).toBeVisible();
+    const panelOpen = page.getByTestId('panel-open');
+    if (await panelOpen.isVisible()) {
+      await panelOpen.click();
+    }
+    await expect(page.getByTestId('unit-row-landing.pull-request')).toBeVisible();
+    await expect(page.getByTestId('unit-menu-landing.pull-request')).toBeVisible();
     await expect(page.getByTestId('structure-pane')).toBeVisible();
   });
 });

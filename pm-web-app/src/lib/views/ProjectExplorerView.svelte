@@ -5,7 +5,7 @@
   import { displayState } from '../display';
   import { epicPlans, runningPlanCount } from '../display/projectCounts';
   import { writeAddress } from '../navigation/history';
-  import { pathForRoute } from '../routes';
+  import { pathForRoute, designerLevelOfWireLevel } from '../routes';
   import {
     navigateTo,
     openProjectOnboarding,
@@ -48,6 +48,7 @@
     type ProjectDetailResponse,
     type EndedWorkPage,
     type ProjectOnboardingState,
+    type WorkflowUnit,
   } from '../api/client';
 
   /**
@@ -146,9 +147,15 @@
   let onboarding = $state<ProjectOnboardingState | null>(null);
   let isLoadingOnboarding = $state(false);
   let onboardingError = $state<string | null>(null);
+  /** The project's installed workflow units, listed in its Process section. */
+  let processUnits = $state<WorkflowUnit[]>([]);
+  let processError = $state<string | null>(null);
+  let processLoading = $state(true);
 
   /** The project the setup tab's reads belong to, so a page that is opened anew reads them again. */
   let setupProjectId = $state<string | null>(null);
+  /** The generation of the setup tab's reads, independent of the page detail's own refreshes. */
+  let setupGeneration = 0;
 
   /** The project the page's own reads belong to, so a re-render does not read them again. */
   let pageProjectId = $state<string | null>(null);
@@ -258,7 +265,11 @@
     settingsNotice = '';
     settingsRefreshError = null;
     onboarding = null;
+    processUnits = [];
+    processError = null;
+    processLoading = true;
     setupProjectId = null;
+    setupGeneration += 1;
     if (projectId) {
       void loadProjectPage(projectId);
       if (wantedEnded) void loadEndedWork(projectId, 1);
@@ -294,22 +305,23 @@
   }
 
   /**
-   * Loads the setup tab: the project's own values and the steps of its setup.
+   * Loads the setup tab: the project's own values, the steps of its setup and its workflow units.
    *
    * @param projectId the project
    */
   async function loadSetup(projectId: string): Promise<void> {
     setupProjectId = projectId;
-    const generation = pageGeneration;
+    const generation = ++setupGeneration;
     settingsLoading = true;
     settingsLoadError = null;
     settingsError = '';
     settingsRefreshError = null;
     onboardingError = null;
     isLoadingOnboarding = true;
+    processLoading = true;
     try {
       const loaded = await apiClient.getProjectSettings(projectId);
-      if (generation !== pageGeneration) return;
+      if (generation !== setupGeneration) return;
       settings = loaded;
       const drafts: Record<string, string> = {};
       for (const value of loaded.values) {
@@ -317,22 +329,34 @@
       }
       settingsDrafts = drafts;
     } catch (err: unknown) {
-      if (generation !== pageGeneration) return;
+      if (generation !== setupGeneration) return;
       settings = null;
       settingsLoadError = errorCodeOf(err);
     } finally {
-      if (generation === pageGeneration) settingsLoading = false;
+      if (generation === setupGeneration) settingsLoading = false;
     }
     try {
       const loaded = await apiClient.getProjectOnboarding(projectId);
-      if (generation !== pageGeneration) return;
+      if (generation !== setupGeneration) return;
       onboarding = loaded;
     } catch (err: unknown) {
-      if (generation !== pageGeneration) return;
+      if (generation !== setupGeneration) return;
       onboarding = null;
       onboardingError = errorCodeOf(err);
     } finally {
-      if (generation === pageGeneration) isLoadingOnboarding = false;
+      if (generation === setupGeneration) isLoadingOnboarding = false;
+    }
+    try {
+      const loadedUnits = await apiClient.getWorkflows(projectId);
+      if (generation !== setupGeneration) return;
+      processUnits = Array.isArray(loadedUnits) ? loadedUnits : [];
+      processError = null;
+    } catch (err: unknown) {
+      if (generation !== setupGeneration) return;
+      processUnits = [];
+      processError = errorCodeOf(err);
+    } finally {
+      if (generation === setupGeneration) processLoading = false;
     }
   }
 
@@ -1615,6 +1639,54 @@
                 </ul>
               {/if}
             {/if}
+
+            <section class="settings-section" data-testid="project-process-section">
+              <h2 class="section-title">{$t('project.process.title')}</h2>
+              {#if processLoading}
+                <Skeleton shape="card" rows={1} label={$t('project.settings.loading')} />
+              {:else if processError !== null}
+                <p class="text-muted">{$t('project.process.error')}</p>
+              {:else if processUnits.length === 0}
+                <p class="text-muted">{$t('project.process.empty')}</p>
+              {:else}
+                <ul class="setting-list list-rows" data-testid="project-process-units">
+                  {#each processUnits as unit (unit.name)}
+                    <li
+                      class="setting-row list-row"
+                      data-testid={`project-process-unit-${unit.name}`}
+                    >
+                      <span>{unit.frontmatter?.display_name || unit.name}</span>
+                      <code class="text-xs text-muted">{unit.name}</code>
+                      <span class="text-xs text-muted">
+                        {$t(`designer.level.${unit.level_in_force}`)}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        on:click={() =>
+                          navigateTo('designer', {
+                            projectId: requestedProjectId ?? undefined,
+                            unit: unit.name,
+                            level: designerLevelOfWireLevel(unit.level_in_force),
+                          })}
+                        data-testid={`project-process-open-${unit.name}`}
+                      >
+                        {$t('project.process.open')}
+                      </Button>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+              <div class="project-page__acts">
+                <Button
+                  variant="secondary"
+                  on:click={() =>
+                    navigateTo('designer', { projectId: requestedProjectId ?? undefined })}
+                  data-testid="project-design-unit"
+                >
+                  {$t('project.process.design')}
+                </Button>
+              </div>
+            </section>
 
             <h2 class="section-title">{$t('project.onboarding.steps')}</h2>
             {#if isLoadingOnboarding}

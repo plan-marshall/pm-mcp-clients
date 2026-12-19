@@ -179,8 +179,8 @@
    * @param node the node chosen
    */
   function choose(node: FlowRailNode): void {
-    focusNode(node.id);
     onSelect?.(node);
+    focusNode(node.id);
   }
 
   /**

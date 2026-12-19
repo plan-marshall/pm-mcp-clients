@@ -6,7 +6,7 @@ import ProjectExplorerView from './ProjectExplorerView.svelte';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
-import { apiClient, type ProjectExplorer } from '../api/client';
+import { apiClient, type ProjectExplorer, type WorkflowUnit } from '../api/client';
 import { ClientError } from '../api/errors';
 
 /**
@@ -622,6 +622,32 @@ describe('the one project page', () => {
       project_id: 'pm-mcp-clients',
       steps: [{ step: 4, summary: 'Build environment', status: 'current' }],
     });
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([
+      {
+        name: 'phase-6-finalize',
+        group: 'project_owned',
+        level_in_force: 'project',
+        frontmatter: {
+          display_name: 'Finalize',
+          description: 'Settles the plan.',
+          type: 'subworkflow',
+          icon: 'phase.finalize',
+          entries: ['start'],
+          exits: ['merged'],
+          author: 'Oliver Wolff',
+          release: '0.9.0',
+          signed: false,
+        },
+        levels: [
+          {
+            level: 'project',
+            text: 'workflow phase-6-finalize version 1 format 1',
+            revision: 1,
+            digest: 'sha256:pf6',
+          },
+        ],
+      },
+    ]);
   });
 
   afterEach(() => {
@@ -700,6 +726,75 @@ describe('the one project page', () => {
     expect(await screen.findByTestId('project-setup-steps')).toHaveTextContent('Build environment');
     expect(screen.getByTestId('setup-release-btn')).toBeInTheDocument();
     expect(screen.getByTestId('setup-unenrol-btn')).toBeInTheDocument();
+  });
+
+  it('shows the project’s Process section with Open in the designer', async () => {
+    runtimeStore.set(
+      state({
+        currentRoute: 'project',
+        selectedProjectId: 'pm-mcp-clients',
+        objectTab: 'setup',
+      }),
+    );
+
+    render(ProjectExplorerView);
+
+    const section = await screen.findByTestId('project-process-section');
+    expect(section).toHaveTextContent('Process');
+    const row = await screen.findByTestId('project-process-unit-phase-6-finalize');
+    expect(row).toHaveTextContent('Finalize');
+    expect(row).toHaveTextContent("the project's copy");
+    expect(within(row).getByRole('button', { name: 'Open in the designer' })).toBeInTheDocument();
+  });
+
+  it('keeps the setup Process reads when a project refresh runs meanwhile', async () => {
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    let resolveUnits: (units: WorkflowUnit[]) => void = () => {};
+    const workflows = vi.mocked(apiClient.getWorkflows);
+    workflows.mockReset();
+    workflows.mockImplementationOnce(
+      () =>
+        new Promise<WorkflowUnit[]>((resolve) => {
+          resolveUnits = resolve;
+        }),
+    );
+    runtimeStore.set(
+      state({
+        currentRoute: 'project',
+        selectedProjectId: 'pm-mcp-clients',
+        objectTab: 'setup',
+      }),
+    );
+
+    render(ProjectExplorerView);
+
+    await waitFor(() => expect(workflows).toHaveBeenCalledWith('pm-mcp-clients'));
+    onEvent?.('project.changed');
+    await screen.findByTestId('project-process-section');
+    expect(screen.queryByText(/No workflow units are installed/)).toBeNull();
+    resolveUnits([
+      {
+        name: 'phase-6-finalize',
+        group: 'project_owned',
+        level_in_force: 'project',
+        levels: [
+          {
+            level: 'project',
+            text: 'workflow phase-6-finalize version 1 format 1',
+            revision: 1,
+            digest: 'sha256:pf6',
+          },
+        ],
+      },
+    ]);
+
+    expect(
+      await screen.findByTestId('project-process-unit-phase-6-finalize'),
+    ).toBeInTheDocument();
   });
 
   it('gives the aspect select the accessible name the row label carries, origin included', async () => {
