@@ -356,19 +356,7 @@ public final class EntryFlow {
         var dumb = !TerminalCapability.forEnvironment(context.isInteractiveTerminal(), context.environment())
                             .attributesEnabled();
         while (true) {
-            String line;
-            if (dumb) {
-                line = readDumbLine(reader, context, out, prompt);
-                if (line == null) {
-                    return null;
-                }
-            } else {
-                try {
-                    line = reader.readLine(AsciiOutput.text(context, prompt));
-                } catch (EndOfFileException | UserInterruptException _) {
-                    return null;
-                }
-            }
+            var line = readWhereLine(reader, context, out, prompt, dumb);
             if (line == null) {
                 return null;
             }
@@ -384,6 +372,28 @@ public final class EntryFlow {
             }
             out.println(notOfferedWhere(locale, answer, line, isSsh));
             out.flush();
+        }
+    }
+
+    /**
+     * Reads one line of the where prompt on the terminal's capability rule.
+     *
+     * @param reader the line reader whose terminal is read
+     * @param context the operator context
+     * @param out     where the prompt is printed
+     * @param prompt  the prompt text
+     * @param dumb    whether the dumb-terminal reader applies
+     * @return the typed line, or {@code null} when the operator left or the input ended
+     */
+    private static @Nullable String readWhereLine(LineReader reader, OperatorContext context, PrintWriter out,
+                        String prompt, boolean dumb) {
+        if (dumb) {
+            return readDumbLine(reader, context, out, prompt);
+        }
+        try {
+            return reader.readLine(AsciiOutput.text(context, prompt));
+        } catch (EndOfFileException | UserInterruptException _) {
+            return null;
         }
     }
 

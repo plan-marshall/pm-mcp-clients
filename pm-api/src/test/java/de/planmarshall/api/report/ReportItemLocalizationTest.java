@@ -1,0 +1,130 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.api.report;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+
+/**
+ * The catalogue-rendered times, subjects and channels of {@link ReportItem} (UC-PLN-6).
+ */
+@EnableGeneratorController
+@DisplayName("ReportItem localization")
+class ReportItemLocalizationTest {
+
+    private static final Instant NOW = Instant.parse("2026-10-19T10:00:00Z");
+    private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+
+    @Test
+    @DisplayName("localizedCreated formats recent and older creation times and keeps raw text")
+    void localizedCreatedFormatsThroughCatalogue() {
+        var project = "project-" + Generators.letterStrings(4, 8).next();
+        var recent = item(project, ReportKind.PLAN_HOLD_RELEASED, "fallback", Map.of(),
+                NOW.minus(Duration.ofHours(1)), null, null, null);
+        var older = item(project, ReportKind.PLAN_HOLD_RELEASED, "fallback", Map.of(),
+                NOW.minus(Duration.ofDays(3)), null, null, null);
+        var raw = item(project, ReportKind.PLAN_HOLD_RELEASED, "fallback", Map.of(),
+                NOW.minus(Duration.ofDays(3)), null, "today 07:05", null);
+
+        assertAll(
+                () -> assertEquals("today 09:00", recent.localizedCreated("en", CLOCK)),
+                () -> assertEquals("heute 09:00", recent.localizedCreated("de", CLOCK)),
+                () -> assertEquals("3 d ago", older.localizedCreated("en", CLOCK)),
+                () -> assertEquals("vor 3 T", older.localizedCreated("de", CLOCK)),
+                () -> assertEquals("today 07:05", raw.localizedCreated("en", CLOCK)));
+    }
+
+    @Test
+    @DisplayName("localizedSent keeps raw sent text, formats a sent instant, or falls back to creation")
+    void localizedSentFormatsThroughCatalogue() {
+        var project = "project-" + Generators.letterStrings(4, 8).next();
+        var sentAt = NOW.minus(Duration.ofHours(2));
+        var sent = item(project, ReportKind.PLAN_HOLD_RELEASED, "fallback", Map.of(),
+                NOW.minus(Duration.ofDays(2)), sentAt, null, null);
+        var raw = item(project, ReportKind.PLAN_HOLD_RELEASED, "fallback", Map.of(),
+                NOW.minus(Duration.ofDays(2)), null, null, "today 07:05");
+        var fallback = item(project, ReportKind.PLAN_HOLD_RELEASED, "fallback", Map.of(),
+                NOW.minus(Duration.ofDays(2)), null, null, null);
+
+        assertAll(
+                () -> assertEquals("08:00", sent.localizedSent("en", CLOCK)),
+                () -> assertEquals("today 07:05", raw.localizedSent("en", CLOCK)),
+                () -> assertEquals("2 d ago", fallback.localizedSent("en", CLOCK)));
+    }
+
+    @Test
+    @DisplayName("localizedSubject renders the plan ended outcome, the epic end and the channel")
+    void localizedSubjectRendersCatalogueTemplates() {
+        var project = "project-" + Generators.letterStrings(4, 8).next();
+        var plan = "plan-" + Generators.letterStrings(4, 8).next();
+        var fallback = "subject-" + Generators.letterStrings(4, 8).next();
+        var completed = item(project, ReportKind.PLAN_ENDED, fallback,
+                Map.of("outcome", "completed", "channel", "web"),
+                NOW.minus(Duration.ofDays(3)), null, null, null);
+        var prefixed = item(project, ReportKind.PLAN_ENDED, fallback,
+                Map.of("outcome", "handed back to the epic"),
+                NOW.minus(Duration.ofDays(3)), null, null, null);
+        var epicEnded = item(project, ReportKind.EPIC_ENDED, fallback,
+                Map.of("end", "completed"), NOW.minus(Duration.ofDays(3)), null, null, null);
+        var epicAborted = item(project, ReportKind.EPIC_ENDED, fallback,
+                Map.of("end", "aborted"), NOW.minus(Duration.ofDays(3)), null, null, null);
+        var hold = item(project, ReportKind.PLAN_HOLD_RELEASED, fallback,
+                Map.of("plan", plan, "cause", "hold cleared"),
+                NOW.minus(Duration.ofDays(3)), null, null, null);
+        var decision = item(project, ReportKind.DECISION_CLOSED_ELSEWHERE, fallback,
+                Map.of("id", "Q-1", "item", plan, "how", "answered", "channel", "web",
+                        "device", "iPad"),
+                NOW.minus(Duration.ofDays(3)), null, null, null);
+        var unknownChannel = item(project, ReportKind.DECISION_CLOSED_ELSEWHERE, fallback,
+                Map.of("id", "Q-1", "item", plan, "how", "answered", "channel", "carrier",
+                        "device", "iPad"),
+                NOW.minus(Duration.ofDays(3)), null, null, null);
+        var missingOutcome = item(project, ReportKind.PLAN_ENDED, fallback, Map.of(),
+                NOW.minus(Duration.ofDays(3)), null, null, null);
+        var unknownOutcome = item(project, ReportKind.PLAN_ENDED, fallback,
+                Map.of("outcome", "mystery"), NOW.minus(Duration.ofDays(3)), null, null, null);
+
+        assertAll(
+                () -> assertEquals("ended: mystery", unknownOutcome.localizedSubject("en")),
+                () -> assertEquals("ended: completed", completed.localizedSubject("en")),
+                () -> assertEquals("ist beendet: abgeschlossen", completed.localizedSubject("de")),
+                () -> assertEquals("ended: handed back to the epic",
+                        prefixed.localizedSubject("en")),
+                () -> assertEquals("ended: completed", epicEnded.localizedSubject("en")),
+                () -> assertEquals("ist beendet: abgeschlossen", epicEnded.localizedSubject("de")),
+                () -> assertEquals("ended: ended", epicAborted.localizedSubject("en")),
+                () -> assertEquals(plan + " goes on: hold cleared", hold.localizedSubject("en")),
+                () -> assertEquals(plan + " läuft weiter: hold cleared", hold.localizedSubject("de")),
+                () -> assertEquals("Q-1 of " + plan + " was answered in the web app (iPad)",
+                        decision.localizedSubject("en")),
+                () -> assertEquals("Q-1 of " + plan + " was answered in carrier (iPad)",
+                        unknownChannel.localizedSubject("en")),
+                () -> assertEquals(fallback, missingOutcome.localizedSubject("en")));
+    }
+
+    private static ReportItem item(String project, ReportKind kind, String subject,
+                                   Map<String, Object> subjectParams, Instant createdAt, Instant sentAt,
+                                   String rawCreated, String rawSent) {
+        return new ReportItem("rep-" + Generators.letterStrings(4, 8).next(),
+                new ReportFrom(project, null, null), kind, subject, subjectParams, null,
+                createdAt, sentAt, null, null, null, null, rawCreated, rawSent);
+    }
+}
