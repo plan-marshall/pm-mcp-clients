@@ -84,6 +84,21 @@ class GermanHelpTest {
     }
 
     @Test
+    @DisplayName("the catalogue verb's help names it in German")
+    void catalogueHelpIsGerman() {
+        var out = new StringWriter();
+        var commandLine = PmOperator.rootCommandLine(context(), new PrintWriter(out, true),
+                            new PrintWriter(new StringWriter(), true));
+
+        commandLine.getSubcommands().get("catalogue").usage(new PrintWriter(out, true));
+
+        var help = flat(out.toString());
+        assertAll(
+                            () -> assertTrue(help.contains("Ändert Katalog-Einträge"), help),
+                            () -> assertFalse(help.contains("Changes catalogue records"), help));
+    }
+
+    @Test
     @DisplayName("no English text of the catalogue's own contract reaches the German help outside the glossary")
     void noEnglishTextOutsideTheGlossary() {
         var out = new StringWriter();

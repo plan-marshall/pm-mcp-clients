@@ -119,6 +119,7 @@ final class OperatorActs {
             case "plan" -> planAct(rest);
             case "epic" -> epicAct(rest);
             case "config" -> !rest.isEmpty() && !CONFIG_READ_SUBCOMMANDS.contains(rest.get(0));
+            case "catalogue" -> rest.size() >= 2 && !"show".equals(rest.get(1));
             case "credentials" -> !rest.isEmpty() && !"status".equals(rest.get(0));
             case "roles" -> !rest.isEmpty() && "qualify".equals(rest.get(0));
             case "runtime" -> runtimeAct(rest);

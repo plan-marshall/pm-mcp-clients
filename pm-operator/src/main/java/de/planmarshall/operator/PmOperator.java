@@ -66,7 +66,8 @@ import picocli.CommandLine.Option;
                                         RolesCommand.class,
                                         AcceptEditCommand.class,
                                         NeedsCommand.class,
-                                        FindCommand.class
+                                        FindCommand.class,
+                                        CatalogueCommand.class
                     })
 @OperatorVerb
 public final class PmOperator implements Callable<Integer> {

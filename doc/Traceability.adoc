@@ -549,9 +549,9 @@ Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/ConfigCo
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-EXT-9[PM-EXT-9]
 
-Implementation: none in this repository (the `catalogue` acts of `pm-operator` and the reading of the operator checks' detection signals from the machine profile set are specified and not implemented)
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/CatalogueCommand.java[`CatalogueCommand`] (`catalogue <catalogue> show|set|unset|enable|disable`, candidate wire contract against the mock), link:../pm-mock-runtime/src/main/java/de/planmarshall/mock/http/MockCatalogueRoutes.java[`MockCatalogueRoutes`] (the mock's catalogue acts and scenario), link:../pm-operator/src/main/java/de/planmarshall/operator/OperatorGate.java[`OperatorGate`] and link:../pm-api/src/main/java/de/planmarshall/api/host/ProfileDocumentReader.java[`ProfileDocumentReader`] (the operator checks' detection signals from the effective machine profile set)
 
-Verified by: none in this repository
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/CatalogueCommandTest.java[`CatalogueCommandTest`], link:../pm-mock-runtime/src/test/java/de/planmarshall/mock/http/MockCatalogueRoutesTest.java[`MockCatalogueRoutesTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/OperatorGateScopeTest.java[`OperatorGateScopeTest`], link:../pm-api/src/test/java/de/planmarshall/api/host/HostDetectionTest.java[`HostDetectionTest`]
 
 == link:../../plan-marshall-documentation/doc/requirements/16-model-work.adoc[Model Work]
 

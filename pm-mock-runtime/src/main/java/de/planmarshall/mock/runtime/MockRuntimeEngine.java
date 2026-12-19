@@ -223,6 +223,7 @@ import de.planmarshall.api.system.WorkerMetric;
 import de.planmarshall.api.system.WorkerState;
 import de.planmarshall.api.web.PairedDevice;
 import de.planmarshall.mock.StandardScenarios;
+import de.planmarshall.mock.http.MockCatalogueRoutes;
 import de.planmarshall.mock.http.MockConfigRoutes;
 import de.planmarshall.mock.http.MockEventStream;
 import de.planmarshall.mock.http.MockHttpRequest;
@@ -975,6 +976,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /** The configuration values written through {@code PUT}/{@code DELETE /api/v1/config/{level}/{key}}. */
     private final MockConfigRoutes configRoutes = new MockConfigRoutes();
+    private final MockCatalogueRoutes catalogueRoutes = new MockCatalogueRoutes();
 
     private final Object controlLock = new Object();
     /** Serializes plan-end progress recording with internal activity delivery so no stale activity lands after end. */
@@ -1724,6 +1726,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         offeredOperatorLinks.clear();
         operatorActs.clear();
         configRoutes.clear();
+        catalogueRoutes.clear();
         seedStateFixtures();
         // The reset goes first: it clears every ring buffer, and under ordered timing the start state
         // plays its events inline, so a reset after them would throw them away. The previous state's
@@ -1741,6 +1744,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         offeredOperatorLinks.clear();
         operatorActs.clear();
         configRoutes.clear();
+        catalogueRoutes.clear();
         this.currentPairingCode = currentScenario.get().pairingCode();
         this.pairingCounter = 0;
         this.fixtureStateId.set(currentScenario.get().start());
@@ -3099,7 +3103,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             PATH_CREDENTIALS,
             "/api/v1/machine/decisions",
             "/api/v1/machine/settings",
-            MockConfigRoutes.PATH);
+            MockConfigRoutes.PATH,
+            MockCatalogueRoutes.PATH);
 
     private boolean handleDynamicRoutes(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
             throws IOException {
@@ -3111,6 +3116,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 || handleMachineSettingsRoutes(request, response)
                 || handleConfigCheckRoute(request, response)
                 || handleConfigRoutes(request, response)
+                || catalogueRoutes.handle(request, response)
                 || handleEnrolmentRoutes(request, response)
                 || refuseTamperedEnrolment(request, response)
                 || chatRegistry.handle(request, response)
