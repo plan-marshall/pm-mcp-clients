@@ -46,10 +46,10 @@ class HarnessIntegrationTableTest {
             """);
 
     private static final Map<String, String[]> IDENTITY_ROWS = Map.of(
-            "claude", new String[] {"[\"claude\",\"--version\"]", "(\\d+(?:\\.\\d+)+)"},
-            "opencode", new String[] {"[\"opencode\",\"--version\"]", "(\\d+(?:\\.\\d+)+)"},
-            "antigravity", new String[] {"[\"agy\",\"--version\"]", "(\\d+(?:\\.\\d+)+)"},
-            "codex", new String[] {"[\"codex\",\"--version\"]", "(\\d+(?:\\.\\d+)+)"});
+            "claude", new String[]{"[\"claude\",\"--version\"]", "(\\d+(?:\\.\\d+)+)"},
+            "opencode", new String[]{"[\"opencode\",\"--version\"]", "(\\d+(?:\\.\\d+)+)"},
+            "antigravity", new String[]{"[\"agy\",\"--version\"]", "(\\d+(?:\\.\\d+)+)"},
+            "codex", new String[]{"[\"codex\",\"--version\"]", "(\\d+(?:\\.\\d+)+)"});
 
     private static Map<String, String> rowsOf(String table) {
         var rows = new LinkedHashMap<String, String>();

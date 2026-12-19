@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,8 +47,8 @@ class ProfileWorkerDeadlineTest {
     @DisplayName("claude 15, opencode 270, every other shipped profile null")
     void deadlines() throws Exception {
         var ids = ProfileDocumentReader.readShippedProfiles().stream()
-                            .map(ProfileDocumentReader.Profile::clientId).toList();
-        assertTrue(ids.containsAll(java.util.List.of("claude", "opencode", "antigravity", "codex")), ids.toString());
+                .map(ProfileDocumentReader.Profile::clientId).toList();
+        assertTrue(ids.containsAll(List.of("claude", "opencode", "antigravity", "codex")), ids.toString());
         for (var id : ids) {
             if ("claude".equals(id)) {
                 assertInstanceOf(JsonNumber.class, ackDeadline(id));
