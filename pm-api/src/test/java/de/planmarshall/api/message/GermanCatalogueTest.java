@@ -11,7 +11,6 @@ package de.planmarshall.api.message;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -76,45 +75,45 @@ class GermanCatalogueTest {
     void headingsAreStatements() {
         Map<String, String[]> expected = Map.ofEntries(
                 Map.entry("project.checkout.title",
-                        new String[] {"The project's checkout", "Der Checkout des Projekts"}),
+                        new String[]{"The project's checkout", "Der Checkout des Projekts"}),
                 Map.entry("project.identity.title",
-                        new String[] {"The project's name", "Der Name des Projekts"}),
+                        new String[]{"The project's name", "Der Name des Projekts"}),
                 Map.entry("start.choose.title",
-                        new String[] {"The plan to start", "Der Plan, der gestartet wird"}),
+                        new String[]{"The plan to start", "Der Plan, der gestartet wird"}),
                 Map.entry("start.recipe.choose.title",
-                        new String[] {"The recipe", "Das Rezept"}),
+                        new String[]{"The recipe", "Das Rezept"}),
                 Map.entry("start.sources.title",
-                        new String[] {"What the {kind, select, plan {plan} other {epic}} starts from",
+                        new String[]{"What the {kind, select, plan {plan} other {epic}} starts from",
                                 "Wovon {kind, select, plan {der Plan} other {das Epic}} ausgeht"}),
                 Map.entry("web.settings.cleanup.title",
-                        new String[] {"Retention of ended work", "Aufbewahrung beendeter Arbeit"}),
+                        new String[]{"Retention of ended work", "Aufbewahrung beendeter Arbeit"}),
                 Map.entry("onboard.store.choose.title",
-                        new String[] {"Where this machine keeps its tokens",
+                        new String[]{"Where this machine keeps its tokens",
                                 "Wo diese Maschine ihre Tokens aufbewahrt"}),
                 Map.entry("onboard.store.check.title",
-                        new String[] {"Where this machine keeps its tokens",
+                        new String[]{"Where this machine keeps its tokens",
                                 "Wo diese Maschine ihre Tokens aufbewahrt"}),
                 Map.entry("onboard.store.unavailable.title",
-                        new String[] {"Where this machine keeps its tokens",
+                        new String[]{"Where this machine keeps its tokens",
                                 "Wo diese Maschine ihre Tokens aufbewahrt"}),
                 Map.entry("onboard.defaults.review.title",
-                        new String[] {"How plans run on this machine",
+                        new String[]{"How plans run on this machine",
                                 "Wie Pläne auf dieser Maschine laufen"}),
                 Map.entry("onboard.defaults.validate.title",
-                        new String[] {"How plans run on this machine",
+                        new String[]{"How plans run on this machine",
                                 "Wie Pläne auf dieser Maschine laufen"}),
                 Map.entry("onboard.settings.documents.title",
-                        new String[] {"How documents are taken into a plan",
+                        new String[]{"How documents are taken into a plan",
                                 "Wie Dokumente in einen Plan übernommen werden"}),
                 Map.entry("onboard.settings.documents-mode.title",
-                        new String[] {"How documents are taken into a plan",
+                        new String[]{"How documents are taken into a plan",
                                 "Wie Dokumente in einen Plan gelangen"}),
                 Map.entry("onboard.settings.plan-defaults.title",
-                        new String[] {"How plans run", "Wie Pläne laufen"}),
+                        new String[]{"How plans run", "Wie Pläne laufen"}),
                 Map.entry("onboard.settings.cleanup-durations.title",
-                        new String[] {"How long work is kept", "Wie lange Arbeit aufbewahrt wird"}),
+                        new String[]{"How long work is kept", "Wie lange Arbeit aufbewahrt wird"}),
                 Map.entry("lesson_source.choose.title",
-                        new String[] {"The lesson the plan starts from",
+                        new String[]{"The lesson the plan starts from",
                                 "Die Lesson, von der der Plan ausgeht"}));
         var failures = new ArrayList<String>();
         for (var entry : expected.entrySet()) {
