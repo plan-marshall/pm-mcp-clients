@@ -53,6 +53,11 @@ workstream: WS-04
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
    - Done when: in the explorer, `ready` agrees with the overview and every empty state names its act (TE-67, TE-68, TE-94) (evidence order: `test-first`).
+7. A plan is shown by its title, and a link event says what the link does
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core
+   - Persona: plan-marshall:persona-implementer
+
+Done when: (Provenance: carried from the operator's decision of 2026-12-15 at handle-open, finding F5a and F5d of the old epic's terminal verification (OD 26), recorded in the epic's Open Defects as decided with its one deliverable not staged; the orchestrator re-read the code at dd782ddc on 2026-12-19: WorkerActivityLevel.entryLine renders a link event as the catalogue word plan.activity.kind.link, the key separator and entry.toolTarget(), so the line prints the relation word and the raw target id; re-read at this plan's head, and a point that no longer holds is recorded, not built.) One rule for both: a plan is shown by its title in every plan line of the activity screen and the plan view, and the id is added in brackets only where two entries in the same view share a title. A link event prints what the link does and the target's title, never the relation word followed by the id. The old design lines conflicted and texts-and-languages.adoc is gone, so the outline re-reads doc/specification/cli-and-security/04-console.adoc and the plan-view design page 16-plan-view.adoc and fixes the wording of both to this rule before the code changes. Tests: WorkerActivityLevelTest renders a link event whose target has a title, a link event whose target shares its title with another entry, and a link event whose target has no title, in English and German, and each assertion fails when the old relation-word-and-id form is restored; PlanViewFormattingTest covers the title-only and the title-with-id forms.
 
 ## Standing Constraints
 
@@ -72,17 +77,17 @@ workstream: WS-04
 ## Claim Labels
 
 - OBSERVED: the findings of this cluster, with their evidence lines, are in `doc/claude_review/ux/terminal-assessment-2026-12.adoc`, walked at `65b6a045` (before PLAN-6 and PLAN-7 landed) and written on `5391324c`; the captures are on the operator's machine and not in the repository
-  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: terminal-assessment-2026-12.adoc exists at HEAD (merged in PR #847 as 5d42fb7c); commits 65b6a045 and 5391324c exist; adoc:22 walked at 65b6a045, written on 5391324c; adoc:46-48 captures stay on the operator's machine
+  - verdict: corroborated | checked_at: dd782ddc7d4a412ad38f92042360220cbe03aa5d | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: terminal-assessment-2026-12.adoc:22,47,51 read at dd782ddc; the captures themselves are not checkable by reading
 - OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held; the defects found are named below where they touch this plan
-  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment adoc:263,301 give 245 design sections; adoc:652,678 give 293 findings (1/62/184/46); the 'about 22 of 25 re-read held' figure is not checkable by reading
+  - verdict: corroborated | checked_at: dd782ddc7d4a412ad38f92042360220cbe03aa5d | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment counts at :263,301 (245 sections) and :652,678 (293 findings); the held-share figure is not checkable by reading
 - OBSERVED (read at `65b6a045`): `NeedsOperatorKind` has 13 values (`NeedsOperatorKind.java:21-39`). The assessment's TE-72 (now in PLAN-29) and TE-227 say "18 kinds": 18 is the number of need ROWS in the capture, not of kinds; read "13 kinds" wherever they say it
-  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: NeedsOperatorKind.java:21-39 declares 13 values; the assessment's 'of 18 kinds' (TE-72 adoc:756) and 'lists 18' (TE-227 adoc:911) count capture rows, not kinds
+  - verdict: corroborated | checked_at: dd782ddc7d4a412ad38f92042360220cbe03aa5d | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: NeedsOperatorKind.java:21-39 still has 12 named kinds plus OTHER, 13 values; TE-72 and TE-227 still say 18 kinds
 - OBSERVED (read at `65b6a045`): `NeedsCommand` has `--json` (`:46`) and `--page` (`:50`) and no `--all`; the agreed `operator.needs.more_numbered` text (`{count} more: needs --all · answer <n> acts on line n`) names an option that does not exist: Deliverable 5 adds `--all` to `NeedsCommand`, with its option description in the catalogue, and the assessment's "What Is New" omits it
-  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: re-read: NeedsCommand.java has no --all (zero occurrences); adoc:1702 operator.needs.more_numbered names needs --all; adoc:1719-1724 'What Is New' lists only the completion script and the CI job
+  - verdict: corroborated | checked_at: dd782ddc7d4a412ad38f92042360220cbe03aa5d | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: NeedsCommand.java:46 and :50 are the only options (--json, --page); operator.needs.more_numbered exists only in the assessment
 - OBSERVED (the assessment, TE-81, decided 2026-12-15): TE-81 files `⏸` (U+23F8) as width-ambiguous; `OverviewFormatting.java:298` maps PAUSED/PAUSING/HELD to `Glyphs.PAUSED_BARS` (`⏸`, `Glyphs.java:85`), `Glyphs.PAUSED` is `‖` (`Glyphs.java:83`), and `15-overview.adoc:77` already names `‖ paused`. The decision: the paused glyph is `‖`, one cell, with no width table; Deliverable 1 amends the design and tests the row alignment
-  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: re-read: OverviewFormatting.java:298 case KIND_PAUSED, PAUSING, HELD -> Glyphs.PAUSED_BARS; Glyphs.java PAUSED = U+2016, PAUSED_BARS = U+23F8; the 2026-12-15 decision itself is not in the tree
+  - verdict: corroborated | checked_at: dd782ddc7d4a412ad38f92042360220cbe03aa5d | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: substance holds; line numbers drifted: PAUSED mapping is now OverviewFormatting.java:312, Glyphs.PAUSED_BARS Glyphs.java:85, 15-overview.adoc:78; the lane re-reads them
 - Verify-first clause: before each deliverable, re-read the findings it names at HEAD (their cited `file:line`); a finding the code no longer shows is recorded, not built.
-  - verdict: unverifiable | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause
+  - verdict: unverifiable | checked_at: dd782ddc7d4a412ad38f92042360220cbe03aa5d | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: a procedural verify-first instruction for the lane, not a state of the code
 
 ## Expected Surface
 
@@ -120,6 +125,8 @@ workstream: WS-04
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiLayout.java`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiScreen.java`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiViewStack.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/planview/WorkerActivityLevelTest.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/planview/PlanViewFormattingTest.java`
 
 ## Dependencies and Sequencing
 
