@@ -81,7 +81,7 @@ sealed interface Command {
      * @param argv        the program (absolute path) followed by its arguments
      */
     record Launch(List<Path> writePaths, List<Path> readPaths, List<Path> deniedPaths, boolean listedRead,
-            List<String> argv) implements Command {
+                  List<String> argv) implements Command {
 
         /**
          * Copies the lists.

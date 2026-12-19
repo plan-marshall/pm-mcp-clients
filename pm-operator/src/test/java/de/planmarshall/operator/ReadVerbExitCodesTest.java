@@ -18,6 +18,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
@@ -156,7 +157,7 @@ class ReadVerbExitCodesTest {
                             () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]),
                                                 new ByteArrayOutputStream()),
                             null);
-        var clean = java.nio.file.Files.createDirectories(tempDir.resolve("clean"));
+        var clean = Files.createDirectories(tempDir.resolve("clean"));
 
         int valid = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
                             new String[]{"config", "check", clean.toString()});
