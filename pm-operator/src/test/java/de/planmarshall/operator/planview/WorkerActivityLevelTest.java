@@ -264,6 +264,37 @@ class WorkerActivityLevelTest {
     }
 
     @Test
+    @DisplayName("the activity pads the kind into a column and the head names the state word")
+    void kindColumnAndHeadState() throws Exception {
+        var json = """
+                            {
+                              "task_id": "TASK-9", "role": "implement", "harness": "claude", "model": "sonnet",
+                              "attempt": 1, "duration_seconds": 360, "tokens_so_far": 48000,
+                              "entries": [
+                                {"timestamp": "14:02:11", "kind": "text", "content": "Reading the code"},
+                                {"timestamp": "14:02:14", "kind": "tool_call", "tool_name": "read",
+                                 "tool_target": "A.java"},
+                                {"timestamp": "14:02:20", "kind": "file_changed", "files": ["A.java"]},
+                                {"timestamp": "14:02:21", "kind": "question", "content": "Why?"}
+                              ]
+                            }
+                            """;
+        var level = new WorkerActivityLevel("fix-relay", "Fix Relay Transport", "execute", TaskActivity.fromJson(json));
+        var en = level.rows("en").stream().map(TuiRow::line).toList();
+        var de = level.rows("de").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
+        var kindColumn = en.stream().filter(line -> line.contains("wrote") || line.contains("tool")
+                            || line.contains("changed") || line.contains("asked"))
+                            .map(line -> line.indexOf(line.replaceAll(".*?(wrote|tool|changed|asked).*", "$1")))
+                            .distinct().toList();
+        assertAll(
+                            () -> assertTrue(en.get(0).contains("running 6 min"), en.get(0)),
+                            () -> assertEquals(1, kindColumn.size(), "kinds share one column: " + en),
+                            () -> assertTrue(de.contains("l\u00e4uft"), de),
+                            () -> assertTrue(de.contains("Tokens"), de)
+        );
+    }
+
+    @Test
     @DisplayName("the activity breadcrumb names the plan by its title")
     void breadcrumbUsesPlanTitle() throws Exception {
         var level = new WorkerActivityLevel("fix-relay", "Fix Relay Transport", "execute", level().activity());

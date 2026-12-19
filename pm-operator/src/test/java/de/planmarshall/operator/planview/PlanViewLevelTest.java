@@ -683,4 +683,37 @@ class PlanViewLevelTest {
         assertTrue(ids(view).contains("task:TASK-001"));
         assertTrue(ids(view).contains("node:remediation"));
     }
+
+    @Test
+    @DisplayName("the plan line names what a waiting plan waits for, once, and selects the waiting phase")
+    void waitingPlanLineAndSelection() throws Exception {
+        var tree = """
+                            {"plan_id":"drop-legacy-api","title":"Drop the legacy endpoints",
+                              "project":{"project_id":"pm-mcp-clients"},
+                              "current_phase":"finalize","phase_state":"waiting_for_you",
+                              "needs_operator":true,
+                              "nodes":[
+                                {"node_id":"init","title":"phase init","kind":"phase","state":"done"},
+                                {"node_id":"finalize","title":"phase finalize","kind":"phase",
+                                 "state":"waiting_for_operator","waits_for":"decision Q-009"}],
+                              "current_position_path":[]}
+                            """;
+        var view = new PlanViewLevel(ProcessTree.fromJson(tree), "decision Q-009", null);
+        var line = view.rows("en").stream().filter(row -> PlanViewLevel.SUMMARY_ROW_ID.equals(row.id()))
+                            .map(TuiRow::line).findFirst().orElse("");
+        assertAll(
+                            () -> assertTrue(line.contains("waits for decision Q-009"), line),
+                            () -> assertFalse(line.contains("waiting for you \u00b7 waits for you"), line),
+                            () -> assertEquals("node:finalize", view.initialRowId()));
+    }
+
+    @Test
+    @DisplayName("the plan line of a held plan names its hold")
+    void heldPlanLineNamesHold() throws Exception {
+        var tree = TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"held\"");
+        var view = new PlanViewLevel(ProcessTree.fromJson(tree), null, "holds: a condition since 14:02");
+        var line = view.rows("en").stream().filter(row -> PlanViewLevel.SUMMARY_ROW_ID.equals(row.id()))
+                            .map(TuiRow::line).findFirst().orElse("");
+        assertTrue(line.contains("holds: a condition since 14:02"), line);
+    }
 }
