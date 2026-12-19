@@ -1138,7 +1138,7 @@ public final class PmConsole {
         var selector = parts.selector();
         var name = parts.name();
         var project = parts.project();
-        if (!EPIC.equals(selector) && !SETUP.equals(selector)) {
+        if (!EPIC.equals(selector) && !SETUP.equals(selector) && !ENTRY.equals(selector)) {
             project = "";
         }
         if (name.isBlank() && !SETUP.equals(selector) && !ENTRY.equals(selector)) {

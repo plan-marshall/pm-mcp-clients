@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -333,6 +334,172 @@ class PmConsoleBehaviourTest {
         assertTrue(notification.contains("asks a question"), notification);
         assertFalse(notification.contains("a secret summary"), notification);
         assertFalse(notification.contains("the text of the question"), notification);
+    }
+
+    private String notificationText(String eventName, Map<String, Object> eventMap) throws Exception {
+        var rendered = new ByteArrayOutputStream();
+        try (var terminal = new DumbTerminal("xterm", "xterm-256color",
+                                 new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var context = new OperatorContext(fixture.environment(), tempDir, true,
+                                ClientEnvironment.capture(fixture.environment()), () -> terminal, null);
+            new PmConsole(context).applyConsoleEvent(eventName, eventMap, reader);
+        }
+        var text = rendered.toString(StandardCharsets.UTF_8);
+        var start = text.indexOf("\u001B]9;");
+        if (start < 0) {
+            return "";
+        }
+        var begin = start + "\u001B]9;".length();
+        var end = text.indexOf('\u0007', begin);
+        return end < 0 ? text.substring(begin) : text.substring(begin, end);
+    }
+
+    @Test
+    @DisplayName("question notifications name an epic, setup, start or plan subject from every spelling")
+    void questionNotificationSubjects() throws Exception {
+        var subject = Generators.letterStrings(4, 12).next();
+        var question = Map.<String, Object>of("type", "question", "id", "Q-1");
+        var fromBlocks = Map.<String, Object>of(
+                            "scope", "plan " + subject,
+                            "data", Map.of("id", "Q-1", "question", Map.of("id", "Q-1", "blocks", "setup")));
+        var fromEmptyBlocks = Map.<String, Object>of(
+                            "scope", "plan " + subject,
+                            "data", Map.of("id", "Q-1", "question", Map.of("id", "Q-1")));
+        var fromPayloadKind = Map.<String, Object>of(
+                            "scope", subject,
+                            "data", Map.of("type", "question", "id", "Q-2", "subject_kind", "epic"));
+        var fromEventKind = Map.<String, Object>of(
+                            "scope", subject, "subject_kind", "epic",
+                            "data", Map.of("type", "question", "id", "Q-3"));
+
+        assertAll(
+                            () -> assertEquals("epic " + subject + " asks a question",
+                                                notificationText("question", with(question, "scope", "epic " + subject))),
+                            () -> assertEquals("the setup of " + subject + " asks a question",
+                                                notificationText("question", with(question, "scope", "setup of " + subject))),
+                            () -> assertEquals("the start in " + subject + " asks a question",
+                                                notificationText("question", with(question, "scope", "start in " + subject))),
+                            () -> assertEquals("the start in " + subject + " asks a question",
+                                                notificationText("question", with(question, "scope", "start " + subject))),
+                            () -> assertEquals("the start in " + subject + " asks a question",
+                                                notificationText("question", with(question, "scope", "entry " + subject))),
+                            () -> assertEquals("plan " + subject + " asks a question",
+                                                notificationText("question", with(question, "scope", "plan " + subject))),
+                            () -> assertEquals("plan " + subject + " asks a question",
+                                                notificationText("question", with(question, "scope", subject))),
+                            () -> assertEquals("epic " + subject + " asks a question",
+                                                notificationText("question", with(question, "scope",
+                                                                    Map.of("kind", "epic", "id", subject)))),
+                            () -> assertEquals("the start in " + subject + " asks a question",
+                                                notificationText("question", with(question, "scope",
+                                                                    Map.of("kind", "entry", "project_id", subject)))),
+                            () -> assertEquals("the setup of " + subject + " asks a question",
+                                                notificationText("question", with(question, "scope",
+                                                                    Map.of("kind", "setup", "project_id", subject)))),
+                            () -> assertEquals("the setup of " + subject + " asks a question",
+                                                notificationText("question", with(question, "scope",
+                                                                    Map.of("kind", "workspace", "project_id", subject)))),
+                            () -> assertEquals("the setup of " + subject + " asks a question",
+                                                notificationText("question", Map.of("type", "question", "id", "Q-1",
+                                                                    "project", subject, "scope", Map.of("kind", "setup")))),
+                            () -> assertEquals("the setup of " + subject + " asks a question",
+                                                notificationText("decision.opened", fromBlocks)),
+                            () -> assertEquals("plan " + subject + " asks a question",
+                                                notificationText("decision.opened", fromEmptyBlocks)),
+                            () -> assertEquals("epic " + subject + " asks a question",
+                                                notificationText("question", fromPayloadKind)),
+                            () -> assertEquals("epic " + subject + " asks a question",
+                                                notificationText("question", fromEventKind))
+        );
+    }
+
+    private static Map<String, Object> with(Map<String, Object> base, String key, Object value) {
+        var map = new HashMap<>(base);
+        map.put(key, value);
+        return map;
+    }
+
+    @Test
+    @DisplayName("waiver notifications name the plan or the setup's project")
+    void waiverNotificationSubjects() throws Exception {
+        var subject = Generators.letterStrings(4, 12).next();
+        assertAll(
+                            () -> assertEquals("plan " + subject + " asks for a waiver",
+                                                notificationText("question", Map.of("type", "question", "id", "WR-2",
+                                                                    "scope", "plan " + subject, "is_waiver", true))),
+                            () -> assertEquals("plan " + subject + " asks for a waiver",
+                                                notificationText("question", Map.of("type", "question", "id", "WR-3",
+                                                                    "scope", "setup of " + subject, "is_waiver", true)))
+        );
+    }
+
+    @Test
+    @DisplayName("hold and needs notifications name their selector and localized kind")
+    void needsNotificationScopeAndKind() throws Exception {
+        var subject = Generators.letterStrings(4, 12).next();
+        assertAll(
+                            () -> assertEquals("plan " + subject + " needs you: waits for you",
+                                                notificationText("hold.opened", Map.of("kind", "operator_wait",
+                                                                    "plan", subject, "detail", "the decomposition"))),
+                            () -> assertEquals("epic " + subject + " needs you: held",
+                                                notificationText("hold.opened", Map.of("kind", "held",
+                                                                    "epic", subject, "detail", "2"))),
+                            () -> assertEquals("epic " + subject + " needs you: new findings",
+                                                notificationText("hold.opened", Map.of("kind", "findings",
+                                                                    "epic", subject, "detail", "3 new"))),
+                            () -> assertEquals("epic " + subject + " needs you: landing failed",
+                                                notificationText("hold.opened", Map.of("kind", "landing_failed",
+                                                                    "scope", "epic " + subject, "detail", "git conflict"))),
+                            () -> assertEquals("project " + subject + " needs you: setup",
+                                                notificationText("hold.opened", Map.of("kind", "setup",
+                                                                    "project", subject, "detail", "token"))),
+                            () -> assertEquals("project " + subject + " needs you: stalled",
+                                                notificationText("hold.opened", Map.of("kind", "stalled",
+                                                                    "scope", "project " + subject, "detail", "worker died"))),
+                            () -> assertEquals("project " + subject + " needs you: stalled",
+                                                notificationText("hold.opened", Map.of("kind", "stalled",
+                                                                    "scope", "setup of " + subject, "detail", "worker died"))),
+                            () -> assertEquals("project " + subject + " needs you: stalled",
+                                                notificationText("hold.opened", Map.of("kind", "stalled",
+                                                                    "plan", subject, "project_id", subject,
+                                                                    "detail", "worker died"))),
+                            () -> assertEquals("plan " + subject + " needs you: stalled",
+                                                notificationText("hold.opened", Map.of("kind", "stalled",
+                                                                    "plan", subject, "project_id", subject,
+                                                                    "plan_id", subject, "detail", "worker died"))),
+                            () -> assertEquals("project " + subject + " needs you: stalled",
+                                                notificationText("hold.opened", Map.of("data",
+                                                                    Map.of("kind", "stalled", "plan", subject,
+                                                                                        "reason", "worker died"),
+                                                                    "project_id", subject))),
+                            () -> assertEquals("plan " + subject + " needs you: needs a fix",
+                                                notificationText("hold.opened", Map.of("kind", "condition",
+                                                                    "scope", "plan " + subject, "detail", "conflict")))
+        );
+    }
+
+    @Test
+    @DisplayName("needs notifications resolve a declared project or workspace scope")
+    void needsNotificationDeclaredScopes() throws Exception {
+        var subject = Generators.letterStrings(4, 12).next();
+        assertAll(
+                            () -> assertEquals("project " + subject + " needs you: stalled",
+                                                notificationText("hold.opened", Map.of("kind", "stalled",
+                                                                    "scope", Map.of("kind", "project",
+                                                                                        "project_id", subject),
+                                                                    "detail", "worker died"))),
+                            () -> assertEquals("project " + subject + " needs you: stalled",
+                                                notificationText("hold.opened", Map.of("kind", "stalled",
+                                                                    "scope", Map.of("kind", "workspace",
+                                                                                        "project_id", subject),
+                                                                    "detail", "worker died"))),
+                            () -> assertEquals("plan " + subject + " needs you: stalled",
+                                                notificationText("hold.opened", Map.of("kind", "stalled",
+                                                                    "scope", Map.of("kind", "",
+                                                                                        "project_id", subject),
+                                                                    "detail", "worker died")))
+        );
     }
 
     @Test

@@ -337,6 +337,20 @@ class PlanViewLevelTest {
         );
     }
 
+    @Test
+    @DisplayName("a task off track carries its localized signal in the task facts")
+    void taskOffTrackFact() throws Exception {
+        var tree = TREE.replace("\"tokens_so_far\": 48000",
+                            "\"tokens_so_far\": 48000, \"off_track\": {\"signal\": \"repeating\"}");
+        var en = row(new PlanViewLevel(ProcessTree.fromJson(tree)).rows("en"), "task:TASK-003");
+        var de = row(new PlanViewLevel(ProcessTree.fromJson(tree)).rows("de"), "task:TASK-003");
+
+        assertAll(
+                            () -> assertTrue(en.line().contains("off track: repeating"), en.line()),
+                            () -> assertTrue(de.line().contains("vom Weg ab: wiederholend"), de.line())
+        );
+    }
+
     @ParameterizedTest(name = "a task {0} carries {1}")
     @CsvSource({"running, RUNNING", "executing, RUNNING", "done, DONE", "submitted, DONE"})
     @DisplayName("a task of a leaf carries the glyph of its status; one at work, executing, is running")
