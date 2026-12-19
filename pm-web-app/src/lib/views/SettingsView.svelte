@@ -28,7 +28,7 @@
   import { isLoopbackSession } from '../utils/loopback';
   import ErrorState from '../components/ErrorState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { formatDay, formatTime } from '../display/format';
+  import { dayOf, formatDay, formatLastUsed, formatTime } from '../display/format';
   import {
     runtimeStore,
     navigateTo,
@@ -471,11 +471,25 @@
 
   /**
    * @param rawDate an ISO timestamp
-   * @returns its age in the unit that age has (`9 d ago`), or `since 14:02` for a moment of
-   *   today, measured at the list's own clock
+   * @returns its clock for a moment of today (`12:13`), or its age in the unit that age has
+   *   (`9 d ago`), measured at the list's own clock
    */
-  function formatRelative(rawDate?: string): string {
-    return formatTime(rawDate, 'relative', $currentLocale, new Date(clock));
+  function formatLastUsedAt(rawDate?: string): string {
+    return formatLastUsed(rawDate, $currentLocale, new Date(clock));
+  }
+
+  /**
+   * @param rawDate an ISO timestamp
+   * @returns the catalogue key of its last-used line: `at {clock}` for a moment of today, the
+   *   generic age form otherwise
+   */
+  function lastUsedKey(rawDate?: string): string {
+    const now = new Date(clock);
+    const day = dayOf(rawDate, now);
+    const today = dayOf(now.toISOString(), now);
+    return day !== null && today !== null && day.getTime() === today.getTime()
+      ? 'devices.list.last_used_at'
+      : 'devices.list.last_used';
   }
 
   /**
@@ -1389,7 +1403,9 @@
                     </td>
                     <td class="text-secondary" title={formatDateTime(device.last_used_at)}>
                       <span class="visually-hidden">{formatDateTime(device.last_used_at)}</span>
-                      {$t('devices.list.last_used', { time: formatRelative(device.last_used_at) })}
+                      {$t(lastUsedKey(device.last_used_at), {
+                        time: formatLastUsedAt(device.last_used_at),
+                      })}
                     </td>
                     <td>
                       <ActionBar

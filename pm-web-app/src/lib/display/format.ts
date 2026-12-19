@@ -216,6 +216,29 @@ function shortText(date: Date, locale: Locale, distance: number): string {
 }
 
 /**
+ * Renders when a device was last used: today's moment as its clock (`12:13`), an older moment as
+ * its age (`9 d ago`). The catalogue puts the word before it ("last used at 12:13").
+ *
+ * @param iso the instant the runtime sends
+ * @param locale the interface locale
+ * @param now the instant "now" means, so a test can pin it
+ * @returns the clock or the age, or an empty string when the value is not an instant
+ */
+export function formatLastUsed(
+  iso: string | null | undefined,
+  locale: Locale = 'en',
+  now: Date = new Date(),
+): string {
+  const date = parseInstant(iso);
+  if (!date) return '';
+  const distance = dayDistance(now, date);
+  if (distance === 0 && date.getTime() <= now.getTime()) {
+    return clockText(date, locale);
+  }
+  return ageText(Math.max(0, now.getTime() - date.getTime()), locale);
+}
+
+/**
  * The calendar day a runtime timestamp belongs to, for the header of a group of rows.
  *
  * A row may carry a bare clock instead of an instant (`14:02:11`): a clock is read from the live

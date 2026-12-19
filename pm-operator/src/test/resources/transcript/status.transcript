@@ -8,7 +8,7 @@ Runtime pm-mcpd 0.9.1, running since <time> · 2 workers · 1 of 2 build slots i
                             pull request #214 https://github.com/plan-marshall/pm-mcp-clients/pull/214
                 plan  Relay metrics                    execute · paused · <duration>
                             in epic Relay Hardening · 8 of 8 tasks
-     alongside
+     Alongside
      ! landing failed    landing CI failure · failed
                          removing 2 moved documents from git · running
 ! 1  plan-marshall · setup needs you

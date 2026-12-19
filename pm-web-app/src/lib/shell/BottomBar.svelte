@@ -282,7 +282,7 @@
       max-inline-size: 100%;
       text-align: center;
       line-height: 1.2;
-      hyphens: auto;
+      hyphens: none;
       overflow-wrap: break-word;
     }
 

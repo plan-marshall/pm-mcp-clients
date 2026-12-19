@@ -135,6 +135,19 @@ class GermanCatalogueTest {
     }
 
     @Test
+    @DisplayName("the alongside heading is sentence case and the last-used note reads last used at")
+    void sentenceCaseAndLastUsedAt() {
+        assertAll(
+                () -> assertEquals("Alongside", en("overview.group.alongside")),
+                () -> assertEquals("Nebenher", de("overview.group.alongside")),
+                () -> assertEquals("last used at {time}", en("devices.list.last_used_at")),
+                () -> assertEquals("zuletzt verwendet um {time}", de("devices.list.last_used_at")),
+                () -> assertEquals("last used {time}", en("devices.list.last_used")),
+                () -> assertEquals("zuletzt verwendet {time}", de("devices.list.last_used"))
+        );
+    }
+
+    @Test
     @DisplayName("Closed List C: the pinned German glossary values are literal")
     void pinnedGermanValues() {
         var failures = new ArrayList<String>();
