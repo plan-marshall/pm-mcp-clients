@@ -32,6 +32,11 @@ const ALLOWLISTED_LOCAL_TOKENS = new Set([
   '--wizard-inset', // Component-local page inset the wizard measures and binds
   '--side-width', // Component-local width the side column template computes and binds
   '--toggle-size', // Component-local width the tree's toggle hands its leaf spacer
+  '--identity-fill', // Component-local identity fill token ProjectMark and EpicMark bind inline
+  '--identity-ink', // Component-local letters colour token the identity marks bind inline
+  '--identity-back-fill', // Component-local back-tile colour token EpicMark binds inline
+  '--identity-size', // Component-local tile size ProjectMark and EpicMark bind inline
+  '--identity-glyph-url', // Component-local mask-image URL bound inline by the identity marks
 ]);
 
 /**
@@ -60,6 +65,31 @@ const LAYER_TOKENS: Record<string, number> = {
   '--layer-toast': 90,
   '--layer-dialog': 100,
 };
+
+/** The ten identity hues of components-identity.adoc, Identity Colours. */
+const IDENTITY_HUES = [
+  'indigo',
+  'ocean',
+  'lagoon',
+  'pine',
+  'moss',
+  'ochre',
+  'rust',
+  'brick',
+  'plum',
+  'slate',
+] as const;
+
+/** The six epic tones of every identity hue. */
+const IDENTITY_TONES = [1, 2, 3, 4, 5, 6] as const;
+
+/** The identity fills, epic tones and their letter tokens, declared in every theme block. */
+const IDENTITY_TOKENS = [
+  ...IDENTITY_HUES.map((hue) => `--color-id-${hue}`),
+  ...IDENTITY_HUES.flatMap((hue) => IDENTITY_TONES.map((tone) => `--color-id-${hue}-tone-${tone}`)),
+  '--color-on-id',
+  ...IDENTITY_TONES.map((tone) => `--color-on-id-tone-${tone}`),
+];
 
 /** The colour palette of VD-P-02, with the two tuned brand values and the two tokens the proposal does not name documented in `theme-readability.adoc`. */
 const COLOUR_TOKENS: Record<string, { dark: string; light: string }> = {
@@ -337,8 +367,24 @@ describe('tokens.css: the design system v2 contract', () => {
       expect(repeated, 'a dark colour token repeats its light value').toEqual([]);
     });
 
+    it('repeats every identity token unchanged in :root and the light block, and in the system-dark and dark blocks', () => {
+      for (const token of IDENTITY_TOKENS) {
+        expect(themes.root[token]?.toLowerCase(), `${token} in :root`).toBe(
+          themes.light[token]?.toLowerCase(),
+        );
+        expect(themes.mediaDark[token]?.toLowerCase(), `${token} in the system-dark block`).toBe(
+          themes.dark[token]?.toLowerCase(),
+        );
+      }
+    });
+
     it('keeps the set of theme-varying tokens identical in light, dark and the system-dark block', () => {
-      const themed = new Set([...Object.keys(COLOUR_TOKENS), '--focus-ring', ...ELEVATION_TOKENS]);
+      const themed = new Set([
+        ...Object.keys(COLOUR_TOKENS),
+        '--focus-ring',
+        ...ELEVATION_TOKENS,
+        ...IDENTITY_TOKENS,
+      ]);
       const isThemedName = (name: string): boolean =>
         name.startsWith('--color-') || name.startsWith('--shadow-') || name === '--focus-ring';
       const stylesheet = withoutComments(css);
