@@ -436,7 +436,8 @@ class PlanViewFullScreenTest {
             assertTrue(screen.contains("failed \u00b7 4 KiB"), screen);
             assertTrue(screen.contains("off track"), screen);
             assertTrue(screen.contains("repeating (5 of 5): shown"), screen);
-            assertFalse(virtual.rawOutput().contains("\u001B[31m"), "the stream must not carry the harness's control sequence");
+            assertFalse(virtual.rawOutput().contains("\u001B[31mInjected"),
+                                "the stream must not carry the harness's control sequence");
 
             await(() -> activeStream.get() != null);
             var stream = activeStream.get();

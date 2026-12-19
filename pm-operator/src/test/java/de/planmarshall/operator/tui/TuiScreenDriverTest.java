@@ -142,7 +142,7 @@ class TuiScreenDriverTest {
 
             assertAll(
                                 () -> assertTrue(active.alternateScreenActive()),
-                                () -> assertTrue(active.lines().getFirst().contains("\u25cf connected"),
+                                () -> assertFalse(active.lines().getFirst().contains("connected"),
                                                     active.lines().getFirst()),
                                 () -> assertTrue(text.contains("row number 1"), text),
                                 () -> assertTrue(text.contains("details of row 1"), text),

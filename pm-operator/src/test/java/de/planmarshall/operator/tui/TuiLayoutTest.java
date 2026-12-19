@@ -82,7 +82,7 @@ class TuiLayoutTest {
     @Test
     @DisplayName("the counts are drawn right-aligned when they fit and left out when the place wins")
     void countsWhenTheyFit() {
-        var fitted = layout.render(withCounts(18, 3, 2, true), 120, 10).getFirst().toString();
+        var fitted = layout.render(withCounts(18, 3, 2, true), 120, 10).getFirst().toString().stripTrailing();
         var narrow = layout.render(withCounts(18, 3, 2, true), 40, 10).getFirst().toString();
         assertAll(
                             () -> assertTrue(fitted.endsWith("!18 \u25b63 \u20162"), fitted),
@@ -96,9 +96,10 @@ class TuiLayoutTest {
     void breadcrumbCutFromTheLeft() {
         var screen = new TuiScreen("pm-mcp-clients \u203a relay-hardening \u203a fix-relay \u203a execute",
                             TuiLevel.Kind.PLAN, List.of(TuiRow.leaf("a", "alpha")), 0, "", false, true, 0);
-        var header = layout.render(screen, 50, 10).getFirst().toString();
+        var header = layout.render(screen, 50, 10).getFirst().toString().stripTrailing();
         assertAll(
-                            () -> assertTrue(header.contains("\u2026 \u203a execute"), header),
+                            () -> assertTrue(header.contains("\u2026 \u203a "), header),
+                            () -> assertTrue(header.endsWith(" \u203a execute"), header),
                             () -> assertFalse(header.contains("pm-mcp-clients"), header)
         );
     }
@@ -121,7 +122,7 @@ class TuiLayoutTest {
     void disconnectedBadge() {
         var disconnected = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW,
                             List.of(TuiRow.leaf("a", "alpha")), 0, "", false, false, 0);
-        var header = layout.render(disconnected, 120, 10).getFirst().toString();
+        var header = layout.render(disconnected, 120, 10).getFirst().toString().stripTrailing();
         assertAll(
                             () -> assertTrue(header.endsWith("\u2717 reconnecting"), header),
                             () -> assertFalse(header.contains("\u25cb"), header)
@@ -684,15 +685,18 @@ class TuiLayoutTest {
         @DisplayName("under ASCII the connected header colours its converted glyph only")
         void asciiHeaderColoursTheConvertedGlyph() {
             var ascii = new TuiLayout("en", true);
-            var header = ascii.render(screen(0, 1), 120, 8).getFirst();
+            var header = ascii.render(withCounts(18, 3, 2, true), 120, 8).getFirst();
             var text = header.toString();
-            int glyph = text.indexOf("* connected");
+            int needs = text.indexOf("!18");
+            int runs = text.indexOf("|3");
             var cells = AnsiScreen.parse(header.toAnsi(), 119, 1).cellStyles().getFirst();
 
             assertAll(
-                                () -> assertTrue(glyph >= 0, text),
-                                () -> assertEquals(6, cells.get(glyph).colour(), header.toAnsi()),
-                                () -> assertEquals(-1, cells.get(glyph + 2).colour(), header.toAnsi())
+                                () -> assertTrue(needs >= 0, text),
+                                () -> assertTrue(runs >= 0, text),
+                                () -> assertEquals(3, cells.get(needs).colour(), header.toAnsi()),
+                                () -> assertEquals(-1, cells.get(needs + 1).colour(), header.toAnsi()),
+                                () -> assertEquals(6, cells.get(runs).colour(), header.toAnsi())
             );
         }
     }

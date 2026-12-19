@@ -42,6 +42,8 @@ public class Glyphs {
     public static final String ELLIPSIS = "\u2026";
     /** The prompt symbol ({@code ›}). */
     public static final String CHEVRON = "\u203a";
+    /** The needs-you glyph ({@code !}). */
+    public static final String NEEDS = "!";
     /** A collapsed tree node ({@code ▸}). */
     public static final String PLAN = "\u25b8";
     /** An expanded tree node ({@code ▾}). */
