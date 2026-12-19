@@ -674,7 +674,7 @@ class PmConsoleTest {
                                                 && "/api/v1/web/devices/dev-1".equals(recorded.target()))
                             .toList();
         assertAll(
-                            () -> assertTrue(output.contains("✓ Renamed: " + label), output),
+                            () -> assertTrue(output.contains("Renamed: " + label), output),
                             () -> assertEquals(1, renamed.size(), server.requests().toString()),
                             () -> assertTrue(renamed.getFirst().bodyText().contains("\"label\":\"" + label + "\""),
                                                 renamed.getFirst().bodyText()));

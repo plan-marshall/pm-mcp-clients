@@ -108,12 +108,14 @@ class PlanViewFormattingTest {
     void offTrack() {
         var measured = PlanViewFormatting.offTrack("en", "repeating", "show", 5, 5);
         var unmeasured = PlanViewFormatting.offTrack("en", "no_progress", "yield", null, null);
+        var defaultAction = PlanViewFormatting.offTrack("en", "repeating", null, 1, 2);
         assertAll(
                             () -> assertTrue(measured.contains("repeating"), measured),
                             () -> assertTrue(measured.contains("5 of 5"), measured),
                             () -> assertTrue(measured.contains("shown"), measured),
                             () -> assertTrue(unmeasured.contains("no progress"), unmeasured),
-                            () -> assertTrue(unmeasured.contains("yielded"), unmeasured)
+                            () -> assertTrue(unmeasured.contains("yielded"), unmeasured),
+                            () -> assertTrue(defaultAction.contains("shown"), defaultAction)
         );
     }
 
@@ -127,7 +129,8 @@ class PlanViewFormattingTest {
                             () -> assertEquals("failing again", PlanViewFormatting.signal("en", "failing_again")),
                             () -> assertEquals("agent started", PlanViewFormatting.signal("en", "agent_started")),
                             () -> assertEquals("custom", PlanViewFormatting.signal("en", "custom")),
-                            () -> assertEquals("", PlanViewFormatting.signal("en", null))
+                            () -> assertEquals("", PlanViewFormatting.signal("en", null)),
+                            () -> assertEquals("", PlanViewFormatting.action("en", null))
         );
     }
 

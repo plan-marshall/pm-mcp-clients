@@ -166,8 +166,10 @@ public final class TuiScreenDriver {
      * <p>It opens only on an interactive terminal whose type is not {@code dumb}, when
      * {@code console.full_screen} of {@code machine-config.json} is not {@code false} (the default
      * is {@code true}), and when the terminal is at least {@code minColumns} wide. {@code NO_COLOR}
-     * does not keep the view from opening: the view uses no colour, only the inverse video of the
-     * selected row, which every terminal that can address a cursor shows.
+     * does not keep the view from opening: it switches only the role colours off, leaving bold and
+     * reverse video to the rows and the faint rule. A role colour is drawn only on a one- or
+     * two-cell glyph, every text runs in the default foreground, and the selected row is plain
+     * reverse video.
      *
      * <p>The reasons are checked in the order the operator can act on them: the process's terminal
      * attachment, the terminal's type, the machine configuration, and its width. The same verdict

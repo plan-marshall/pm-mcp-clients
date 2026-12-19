@@ -73,7 +73,7 @@ What the actions are, per state, is link:../shared/work-actions.adoc[Actions on 
 ----
 
 * *The menu is modal*: while it is open, only its mnemonics, `↑` `↓` with `Enter`, and `a` or `Esc` (which close it) act; the keys of the view wait until it is closed.
-* *Its mnemonics* are texts of the catalogue, `operator.actions.key.*` (xref:22-texts-actions.adoc#actions-keys[Keys]), in the language of the client; none is `a`, which closes the menu in every language.
+* *Its mnemonics* are texts of the catalogue, `operator.actions.key.*` (xref:22-texts-actions-keys.adoc#actions-keys[Keys]), in the language of the client; none is `a`, which closes the menu in every language.
 * *What it offers* follows the state, from the runtime (link:../shared/work-actions.adoc#plan-actions[A Plan's Actions], link:../shared/work-actions.adoc#epic-actions[An Epic's Actions]): a running plan, and one waiting for you, _Pause…_, _End the plan…_, _Chat…_, _Plan settings…_, the waiting one with the decision first (`!`); a pausing plan _Start_, _End the plan…_, _Chat…_, _Plan settings…_; a paused plan _Start_, _Abandon…_, _Chat…_, _Plan settings…_; a held plan those of a running one below the acts of its hold (<<holds>>), whose _end the plan_ is the menu's _End the plan…_ (on an integrity hold _Abort…_); an epic its actions by its state, _End the epic…_ among them, _Archive…_ shown disabled while it lands (`A  Archive… (the ledger is landing)`); an ended plan or epic _Chat…_ alone (`fix-relay has ended: its view, and a chat about it`; <<chat-ended>>).
 * An action with `…` leaves the view for its dialogue and returns to it afterwards; _Start_ and _Next plan_ act in place and the row follows. _Plan settings…_ asks which aspect (`plan-defaults`, `roles`, `integrations`, `providers`; <<settings>>) and runs `config <aspect> --plan <plan_id>`.
 * A plan's own pull request is shown by its number (`#214`), a terminal hyperlink (OSC 8) where the terminal shows one; the dialogues print its URL.
@@ -319,7 +319,7 @@ The acts of a hold are those of the shared design (link:../shared/work-actions.a
 |===
 
 * *After the act* (`hold.apply`): released (`hold.released`), the line `✓ <subject> goes on` (`control.hold.released`), `<subject>` the plan, the epic, or the landing that was held; still held, `hold.show` prints the hold again with `Still held: <cause>` (`control.hold.still_held`) and its prompt.
-* The labels are the shared keys `control.hold.act.<act>`, the kind of the hold the shared `control.hold.kind.<kind>`; the mnemonics are `operator.actions.key.<act>` (xref:22-texts-actions.adoc#actions-keys[Keys]).
+* The labels are the shared keys `control.hold.act.<act>`, the kind of the hold the shared `control.hold.kind.<kind>`; the mnemonics are `operator.actions.key.<act>` (xref:22-texts-actions-keys.adoc#actions-keys[Keys]).
 * The holds are exactly these six; a paused plan is none and offers its actions only.
 * An act that cannot be undone (_accept the change_, _cancel the CI run_, _end the plan_, _abort the plan_, _end the epic_, _give up the removal_) confirms first and names what follows; _abort the plan_ is the dialogue `Abort fix-relay?` of `plan cancel`. _Give up the removal_ keeps the moved files tracked in git: the removal's branch is dropped, and the source keeps its copy.
 * *What happened before* a hold is `plan timeline <plan_id>`, which prints the plan's timeline with the hold at its `since` (link:../shared/plan-view.adoc#timeline[Plan View, The Timeline]).

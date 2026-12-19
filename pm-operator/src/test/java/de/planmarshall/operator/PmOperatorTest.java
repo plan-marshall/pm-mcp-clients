@@ -691,7 +691,7 @@ class PmOperatorTest {
             });
 
             assertEquals(0, run("web", "devices", "rename", "dev-123", "New Desktop"));
-            assertTrue(out.toString().contains("✓ Renamed: New Desktop"));
+            assertTrue(out.toString().contains("Renamed: New Desktop"));
             var req = server.awaitRequest(Duration.ofSeconds(1));
             assertTrue(req.bodyText().contains("\"label\":\"New Desktop\""));
         }
@@ -717,18 +717,18 @@ class PmOperatorTest {
             });
 
             assertEquals(0, run("web", "devices", "revoke", "dev-1", "--yes"));
-            assertTrue(out.toString().contains("✓ Revoked: dev-1"));
+            assertTrue(out.toString().contains("Revoked: dev-1"));
             assertEquals("/api/v1/web/devices", server.awaitRequest(Duration.ofSeconds(1)).target());
             assertEquals("/api/v1/web/devices/dev-1", server.awaitRequest(Duration.ofSeconds(1)).target());
 
             out.getBuffer().setLength(0);
             assertEquals(0, run("web", "devices", "revoke", "--others", "--yes"));
-            assertTrue(out.toString().contains("✓ Revoked 1 device. No browser is paired"));
+            assertTrue(out.toString().contains("Revoked 1 device. No browser is paired"));
             assertEquals("/api/v1/web/devices?scope=others", server.awaitRequest(Duration.ofSeconds(1)).target());
 
             out.getBuffer().setLength(0);
             assertEquals(0, run("web", "devices", "revoke", "--all", "--yes"));
-            assertTrue(out.toString().contains("✓ Revoked 1 device. No browser is paired"));
+            assertTrue(out.toString().contains("Revoked 1 device. No browser is paired"));
             assertEquals("/api/v1/web/devices?scope=all", server.awaitRequest(Duration.ofSeconds(1)).target());
         }
 

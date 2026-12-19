@@ -176,6 +176,10 @@ class ConsoleNoticeTest {
                                                     ConsoleNotice.formatHoldNotice("condition", "fix-relay", "broken symlink")),
                                 () -> assertEquals("◆ Epic storage-v2: 1 held for you",
                                                     ConsoleNotice.formatHoldNotice("held", "storage-v2", "1 held for you")),
+                                () -> assertEquals("◆ Epic storage-v2: 42 held for you",
+                                                    ConsoleNotice.formatHoldNotice("held", "storage-v2", "  42 held for you")),
+                                () -> assertEquals("◆ Epic storage-v2: 1 held for you",
+                                                    ConsoleNotice.formatHoldNotice("held", "storage-v2", "999999999999999999999")),
                                 () -> assertEquals("◆ Epic storage-v2: the landing failed: git conflict",
                                                     ConsoleNotice.formatHoldNotice("landing_failed", "storage-v2", "git conflict")),
                                 () -> assertEquals("◆ Epic storage-v2: 3 new findings",
@@ -452,10 +456,36 @@ class ConsoleNoticeTest {
         @DisplayName("maps landing.failed to the landing-failed notice")
         void landingFailed() {
             var event = Map.<String, Object>of("epic", "storage-v2", "reason", "git conflict");
+            var removal = Map.<String, Object>of("epic", "storage-v2", "reason", "git conflict",
+                                "what", "removal");
+            var eventWhat = Map.<String, Object>of("epic", "storage-v2", "what", "removal",
+                                "data", Map.of("reason", "git conflict"));
+            var payloadLanding = Map.<String, Object>of("epic", "storage-v2",
+                                "data", Map.of("reason", "git conflict", "subject_kind", "landing"));
+            var eventLanding = Map.<String, Object>of("epic", "storage-v2", "subject_kind", "landing",
+                                "data", Map.of("reason", "git conflict"));
+            var actsRemoval = Map.<String, Object>of("epic", "storage-v2", "reason", "git conflict",
+                                "acts", List.of("give_up_removal"));
 
             var notice = ConsoleNotice.fromEventMap("en", "landing.failed", event);
+            var removalNotice = ConsoleNotice.fromEventMap("en", "landing.failed", removal);
+            var eventWhatNotice = ConsoleNotice.fromEventMap("en", "landing.failed", eventWhat);
+            var payloadLandingNotice = ConsoleNotice.fromEventMap("en", "landing.failed", payloadLanding);
+            var eventLandingNotice = ConsoleNotice.fromEventMap("en", "landing.failed", eventLanding);
+            var actsNotice = ConsoleNotice.fromEventMap("en", "landing.failed", actsRemoval);
 
-            assertEquals("◆ Epic storage-v2: the landing failed: git conflict", notice);
+            assertAll(
+                                () -> assertEquals("◆ Epic storage-v2: the landing failed: git conflict", notice),
+                                () -> assertEquals("◆ Epic storage-v2: the removal from git failed: git conflict",
+                                                    removalNotice),
+                                () -> assertEquals("◆ Epic storage-v2: the removal from git failed: git conflict",
+                                                    eventWhatNotice),
+                                () -> assertEquals("◆ Epic storage-v2: the removal from git failed: git conflict",
+                                                    payloadLandingNotice),
+                                () -> assertEquals("◆ Epic storage-v2: the removal from git failed: git conflict",
+                                                    eventLandingNotice),
+                                () -> assertEquals("◆ Epic storage-v2: the removal from git failed: git conflict",
+                                                    actsNotice));
         }
 
         @Test
