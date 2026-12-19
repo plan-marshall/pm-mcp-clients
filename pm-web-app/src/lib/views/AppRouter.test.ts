@@ -144,11 +144,11 @@ describe('AppRouter', () => {
     runtimeStore.set(makeRuntimeState({ currentRoute: 'designer', designerProjectId: 'core' }));
     const { unmount } = render(AppRouter);
     expect(shownView()).toBe('ProcessDesigner');
-    expect(shownProps()).toEqual({ projectId: 'core' });
+    expect(shownProps()).toEqual({ projectId: 'core', unitId: null, level: null });
     unmount();
 
     runtimeStore.set(makeRuntimeState({ currentRoute: 'designer' }));
     render(AppRouter);
-    expect(shownProps()).toEqual({ projectId: null });
+    expect(shownProps()).toEqual({ projectId: null, unitId: null, level: null });
   });
 });

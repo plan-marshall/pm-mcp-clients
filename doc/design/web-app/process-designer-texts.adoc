@@ -179,8 +179,8 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |{scope, select, machine {Bausteine dieser Maschine} other {Bausteine von {project}}}
 
 |`designer.blocks.group`
-|{group, select, keyword {keywords and clauses} primitive {primitives} guard {guards} link {links} condition {conditions} sub_workflow {sub-workflows} role {roles} other {parameters}}
-|{group, select, keyword {Schlüsselwörter und Klauseln} primitive {Primitive} guard {Guards} link {Links} condition {Bedingungen} sub_workflow {Sub-Workflows} role {Rollen} other {Parameter}}
+|{group, select, keyword {keywords and clauses} primitive {primitives} guard {guards} link_relation {links} condition {conditions} sub_workflow {sub-workflows} role {roles} other {parameters}}
+|{group, select, keyword {Schlüsselwörter und Klauseln} primitive {Primitive} guard {Guards} link_relation {Links} condition {Bedingungen} sub_workflow {Sub-Workflows} role {Rollen} other {Parameter}}
 
 |`designer.blocks.no_match`
 |Nothing matches "{query}".
@@ -600,5 +600,97 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |`plan.process.view.outline`
 |Outline
 |Gliederung
+
+|`designer.panel.label`
+|Units, building blocks and about
+|Einheiten, Bausteine und Über
+
+|`designer.panel.units`
+|Units
+|Einheiten
+
+|`designer.panel.about`
+|About
+|Über
+
+|`designer.panel.open`
+|Units
+|Einheiten
+
+|`designer.scope.machine`
+|this machine's projects
+|die Projekte dieser Maschine
+
+|`designer.about.written_at`
+|Changed in the text, lines {from}–{to}.
+|Geändert im Text, Zeilen {from}–{to}.
+
+|`designer.place.disabled_reason`
+|Validate first.
+|Prüfe zuerst.
+
+|`designer.installed.read`
+|Read
+|Lies
+
+|`designer.level.read_only`
+|read only
+|nur lesbar
+
+|`designer.units.actions`
+|Actions for {unit}
+|Aktionen für {unit}
+
+|`designer.units.group.project_owned`
+|phases and project-owned
+|Phasen und projekteigene Einheiten
+
+|`designer.units.group.axis_variant`
+|axis variants
+|Achsenvarianten
+
+|`designer.units.group.recipe`
+|recipes
+|Rezepte
+
+|`designer.units.group.compiled_only`
+|compiled only
+|nur eingebaut
+
+|`designer.machine.title`
+|Workflow units of this machine
+|Workflow-Einheiten dieser Maschine
+
+|`designer.machine.open`
+|Open in the designer
+|Im Designer öffnen
+
+|`designer.machine.design`
+|Design a unit
+|Entwirf eine Einheit
+
+|`designer.machine.empty`
+|No workflow units are installed on this machine.
+|Auf dieser Maschine sind keine Workflow-Einheiten installiert.
+
+|`project.process.title`
+|Process
+|Prozess
+
+|`project.process.open`
+|Open in the designer
+|Im Designer öffnen
+
+|`project.process.design`
+|Design a unit
+|Entwirf eine Einheit
+
+|`project.process.empty`
+|No workflow units are installed for this project.
+|Für dieses Projekt sind keine Workflow-Einheiten installiert.
+
+|`project.process.error`
+|The workflow units could not be read.
+|Die Workflow-Einheiten konnten nicht gelesen werden.
 
 |===

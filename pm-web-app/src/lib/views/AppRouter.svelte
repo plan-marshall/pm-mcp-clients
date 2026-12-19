@@ -59,7 +59,11 @@
 {:else if $runtimeStore.currentRoute === 'cleanup'}
   <CleanupView />
 {:else if $runtimeStore.currentRoute === 'designer'}
-  <ProcessDesigner projectId={$runtimeStore.designerProjectId ?? null} />
+  <ProcessDesigner
+    projectId={$runtimeStore.designerProjectId ?? null}
+    unitId={$runtimeStore.designerUnitId ?? null}
+    level={$runtimeStore.designerLevel ?? null}
+  />
 {:else if $runtimeStore.currentRoute === 'plan' || $runtimeStore.currentRoute === 'task'}
   <PlanView />
 {:else if $runtimeStore.currentRoute === 'epic'}

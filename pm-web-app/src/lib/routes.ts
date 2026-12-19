@@ -51,6 +51,34 @@ export type AppRoute =
   | 'revoked'
   | 'listener-off';
 
+/** The levels the designer route may open a unit at (`compiled` is the wire's `default`). */
+export const DESIGNER_LEVELS = ['project', 'machine', 'compiled'] as const;
+
+/** Every level the designer route accepts, derived from the tuple the parser checks against. */
+export type DesignerLevel = (typeof DESIGNER_LEVELS)[number];
+
+/**
+ * The wire level a route level names: `compiled` is the compiled `default` level of a unit.
+ *
+ * @param level the route's level
+ * @returns the level name the workflow wire uses
+ */
+export function wireLevelOfDesignerLevel(level: DesignerLevel): string {
+  return level === 'compiled' ? 'default' : level;
+}
+
+/**
+ * The route level that names a wire level.
+ *
+ * @param level a unit's wire level
+ * @returns the route's level: `compiled` for `default`, else the same name
+ */
+export function designerLevelOfWireLevel(level: string): DesignerLevel {
+  if (level === 'default') return 'compiled';
+  if (level === 'machine') return 'machine';
+  return 'project';
+}
+
 /** The identifiers a parameterized path carries. */
 export interface RouteParams {
   projectId?: string;
@@ -70,6 +98,10 @@ export interface RouteParams {
   onboardingStep?: number;
   /** One project onboarding run, by its onboarding id or checkout path. */
   onboardingId?: string;
+  /** The unit the designer route opens, carried in `?unit=`. */
+  unit?: string;
+  /** The level the designer route opens the unit at, carried in `?level=`. */
+  level?: DesignerLevel;
 }
 
 /** The project and the entry a start path names. */
@@ -507,9 +539,15 @@ export function pathForRoute(route: AppRoute, params: RouteParams = {}): string 
       return withId(params.explorerProjectId, (id) => `/projects?project=${id}`, fixedPath(route));
     case 'decisions':
       return withId(params.decisionId, (id) => `/decisions?decision=${id}`, fixedPath(route));
-    case 'designer':
-      // The selected project travels in the query, so a reload and a bookmark keep it.
-      return withId(params.projectId, (id) => `/designer?project=${id}`, '/designer');
+    case 'designer': {
+      // The selected project, unit and level travel in the query, so a reload and a bookmark keep
+      // them. The order is the one canonical spelling.
+      const query: string[] = [];
+      if (params.projectId) query.push(`project=${encodeURIComponent(params.projectId)}`);
+      if (params.unit) query.push(`unit=${encodeURIComponent(params.unit)}`);
+      if (params.level) query.push(`level=${params.level}`);
+      return query.length > 0 ? `/designer?${query.join('&')}` : '/designer';
+    }
     case 'onboarding':
       // The step travels in the query, so a reload and the browser's back keep it.
       return params.onboardingStep ? `/onboarding?step=${params.onboardingStep}` : fixedPath(route);
@@ -659,10 +697,22 @@ function applyChat(address: Address, query: URLSearchParams): void {
   if (turn) address.turn = turn;
 }
 
+/** Reads the designer's unit and level from the query, leaving them unset on other routes. */
+function applyDesignerKeys(address: Address, query: URLSearchParams): void {
+  if (address.route !== 'designer') return;
+  const unit = valueOf(query, 'unit');
+  if (unit) address.unit = unit;
+  const level = valueOf(query, 'level');
+  if (level && (DESIGNER_LEVELS as ReadonlyArray<string>).includes(level)) {
+    address.level = level as DesignerLevel;
+  }
+}
+
 /** Reads every query key the scheme knows onto the address, dropping the rest. */
 function applyQuery(address: Address, query: URLSearchParams): void {
   const project = valueOf(query, 'project');
   if (project) address.project = project;
+  applyDesignerKeys(address, query);
   if (query.get('mode') === 'ended') address.mode = 'ended';
   if (query.get('group') === 'epic') address.group = 'epic';
   if (query.get('follow') === 'on') address.follow = true;
@@ -721,7 +771,10 @@ export function formatAddress(address: Address): string | null {
     address.route === null
       ? '/'
       : pathForRoute(address.route, {
-          projectId: address.projectId,
+          projectId:
+            address.route === 'designer'
+              ? (address.projectId ?? address.project)
+              : address.projectId,
           entryId: address.entryId,
           planId: address.planId,
           epicId: address.epicId,
@@ -731,10 +784,13 @@ export function formatAddress(address: Address): string | null {
           onboardingId: address.onboardingId,
           // A list route's decision travels in the path of its own route, never in the old query.
           decisionId: address.route === 'decision' ? address.decisionId : undefined,
+          unit: address.route === 'designer' ? address.unit : undefined,
+          level: address.route === 'designer' ? address.level : undefined,
         });
   if (!path) return null;
   const parts = queryParts(address);
-  return parts.length > 0 ? `${path}?${parts.join('&')}` : path;
+  const joiner = path.includes('?') ? '&' : '?';
+  return parts.length > 0 ? `${path}${joiner}${parts.join('&')}` : path;
 }
 
 /** The query of an address, in the scheme's one fixed order. */
@@ -744,7 +800,9 @@ function queryParts(address: Address): string[] {
     if (value) parts.push(`${key}=${encodeValue(value)}`);
   };
 
-  const lens = address.route === 'overview' || address.route === 'designer';
+  // The designer's project, unit and level are written by its own path builder; the overview lens
+  // keeps its scope in the query like the other lens routes.
+  const lens = address.route === 'overview';
   const lensRoute =
     address.route === 'overview' ||
     address.route === 'plan' ||
