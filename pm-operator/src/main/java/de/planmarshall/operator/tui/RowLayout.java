@@ -35,13 +35,14 @@ import org.jspecify.annotations.Nullable;
  * with the cut suffix only when it alone exceeds the room the title has, which is what a reserved
  * facts width can make happen. Each cell keeps its role when it is cut.
  *
- * <p>Every cell carries a colour role, never an escape sequence: the state glyph takes its state's
- * role, the need the attention role, the id the place weight, and the facts the muted weight unless
- * a view gives them the role its subject takes — the explorer gives a project that needs the operator
- * the attention role on the facts that name the need alone, the readiness the role the printed list
- * paints it with, and the counts and the age the muted weight.
- * {@link TuiLayout} maps the roles to the terminal's attributes, so a screen under {@code NO_COLOR}
- * keeps the same visible text.
+ * <p>Every cell carries a colour role or weight, never an escape sequence: the state glyph takes its
+ * state's role, the need the attention role, the id the place weight, and the facts the muted role
+ * (plain, no faint text) unless a view gives them the role its subject takes — the explorer gives a
+ * project that needs the operator the attention role on the facts that name the need alone, the
+ * readiness the role the printed list paints it with, and the counts and the age the muted role.
+ * {@link TuiLayout} maps the roles to the terminal's attributes, drawing a colour role only on the
+ * leading one- or two-cell glyph and leaving the text in the default foreground; a screen under
+ * {@code NO_COLOR} keeps the same visible text.
  */
 public final class RowLayout {
 

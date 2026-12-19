@@ -76,21 +76,25 @@ class Plan26TextsTest {
     @DisplayName("the English help descriptions name what the verbs do, and the German role word is Rolle")
     void helpDescriptionsAreNotPlaceholders() {
         assertAll(
-                            () -> assertEquals("Runs a recipe of the project.", en("recipe.description")),
-                            () -> assertEquals("Runs a recipe of the project.",
-                                                en("pm-operator.recipe.usage.description")),
-                            () -> assertEquals("Lists, reads, or opens unread reports.", en("reports.description")),
-                            () -> assertEquals("Lists, reads, or opens unread reports.",
-                                                en("pm-operator.reports.usage.description")),
-                            () -> assertEquals("Opens the full-screen overview directly.",
-                                                en("pm-operator.--tui.description")),
-                            () -> assertEquals("Opens the full-screen overview directly.",
-                                                en("pm-operator.option.tui")),
-                            () -> assertEquals("Opens the full-screen overview directly.", en("--tui.description")),
-                            () -> assertEquals("Liest das wirksame Rollenset und qualifiziert eine Rolle.",
-                                                de("roles.description")),
-                            () -> assertEquals("Liest das wirksame Rollenset und qualifiziert eine Rolle.",
-                                                de("pm-operator.roles.usage.description"))
+                () -> assertEquals("Runs a recipe of the project.", en("recipe.description")),
+                () -> assertEquals("Runs a recipe of the project.",
+                        en("pm-operator.recipe.usage.description")),
+                () -> assertEquals("Lists, reads, or opens unread reports.", en("reports.description")),
+                () -> assertEquals("Lists, reads, or opens unread reports.",
+                        en("pm-operator.reports.usage.description")),
+                () -> assertEquals("Cleans up: views open jobs, deletes, reminds, ignores, or manages kept items.",
+                        en("cleanup.description")),
+                () -> assertEquals("Cleans up: views open jobs, deletes, reminds, ignores, or manages kept items.",
+                        en("pm-operator.cleanup.usage.description")),
+                () -> assertEquals("Opens the full-screen overview directly.",
+                        en("pm-operator.--tui.description")),
+                () -> assertEquals("Opens the full-screen overview directly.",
+                        en("pm-operator.option.tui")),
+                () -> assertEquals("Opens the full-screen overview directly.", en("--tui.description")),
+                () -> assertEquals("Liest das wirksame Rollenset und qualifiziert eine Rolle.",
+                        de("roles.description")),
+                () -> assertEquals("Liest das wirksame Rollenset und qualifiziert eine Rolle.",
+                        de("pm-operator.roles.usage.description"))
         );
     }
 }

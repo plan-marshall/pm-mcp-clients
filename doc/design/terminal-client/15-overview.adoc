@@ -83,7 +83,7 @@ Every row of the overview, the plan view, the reports, the system view, the epic
 
 |facts
 |rest
-|`execute · 2 of 3 tasks · 25 min · #214`, dim except the number that matters
+|`execute · 2 of 3 tasks · 25 min · #214`, in the default foreground without faint text; the number that matters keeps bold
 |===
 
 * *Task rows* use the same state column as phase rows, so a phase's and its task's state start in
