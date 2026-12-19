@@ -37,7 +37,7 @@ public final class SystemFormatting {
      * @return the size with its largest unit
      */
     public static String bytes(String locale, long bytes) {
-        var language = locale != null && locale.toLowerCase(Locale.ROOT).startsWith("de")
+        var language = locale.toLowerCase(Locale.ROOT).startsWith("de")
                             ? Locale.GERMAN
                             : Locale.ROOT;
         if (bytes < 1024L) {

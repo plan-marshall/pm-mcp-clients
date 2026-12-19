@@ -372,9 +372,9 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
                     case "39" -> colourIndex = -1;
                     case "49" -> backgroundIndex = -1;
                     default -> {
-                        var background = backgroundOf(part);
-                        if (background != null) {
-                            backgroundIndex = background;
+                        var backgroundCode = backgroundOf(part);
+                        if (backgroundCode != null) {
+                            backgroundIndex = backgroundCode;
                         } else {
                             colourIndex = colourOf(part, colourIndex);
                         }

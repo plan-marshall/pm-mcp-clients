@@ -68,11 +68,37 @@ public final class PmConsole {
 
     private static final String PLANS = "plans";
 
-    /** The verbs that draw their full-screen view on the terminal the console already owns. */
-    private static final Set<String> FULL_SCREEN_VERBS = Set.of(PLANS, "plan", "projects", "system");
-
     /** The notice kind of a question, named once for the switch labels and the badge-text scan. */
     private static final String KIND_QUESTION = "question";
+    private static final String KIND_WAIVER = "waiver";
+    private static final String PROJECT = "project";
+    private static final String SETUP = "setup";
+    private static final String EPIC = "epic";
+    private static final String ENTRY = "entry";
+    private static final String WORKSPACE = "workspace";
+    private static final String PLAN = "plan";
+    private static final String OTHER = "other";
+    private static final String PARAM_SCOPE = "scope";
+    private static final String PARAM_NAME = "name";
+    private static final String PARAM_EPIC_ID = "epic_id";
+    private static final String PARAM_PLAN_ID = "plan_id";
+    private static final String PARAM_PROJECT_ID = "project_id";
+    private static final String SUBJECT_KIND = "subject_kind";
+    private static final String DECISION = "decision";
+    private static final String BLOCKS = "blocks";
+    private static final String FINDINGS = "findings";
+    private static final String HELD = "held";
+    private static final String LANDING_FAILED = "landing_failed";
+    private static final String EPIC_PREFIX = "epic ";
+    private static final String SETUP_OF_PREFIX = "setup of ";
+    private static final String START_PREFIX = "start ";
+    private static final String ENTRY_PREFIX = "entry ";
+    private static final String PROJECT_PREFIX = "project ";
+    private static final String PLAN_PREFIX = "plan ";
+    private static final String IN_PREFIX = "in ";
+
+    /** The verbs that draw their full-screen view on the terminal the console already owns. */
+    private static final Set<String> FULL_SCREEN_VERBS = Set.of(PLANS, PLAN, "projects", "system");
 
     /** The columns a help line keeps clear, so a terminal of 80 columns never cuts a word. */
     private static final int HELP_WIDTH = 78;
@@ -349,7 +375,7 @@ public final class PmConsole {
             // The address travels as an argument, never through a command line the console would
             // have to quote and parse back: an id with a quote or a backslash reaches the verb as it is.
             // Passing -- ensures that an entry id starting with -- is never read as an option or project selector.
-            runOperatorVerb(List.of("project", "setup", "--entry", "--", address), out, reader, terminal);
+            runOperatorVerb(List.of(PROJECT, SETUP, "--entry", "--", address), out, reader, terminal);
         } finally {
             try {
                 context.clearTerminal(terminal);
@@ -982,7 +1008,7 @@ public final class PmConsole {
 
     private static ConsoleNoticeBuffer.Category categoryOf(@Nullable String kind) {
         return switch (kind != null ? kind : "") {
-            case KIND_QUESTION, "decision", "waiver", "answered_elsewhere" -> ConsoleNoticeBuffer.Category.DECISION;
+            case KIND_QUESTION, DECISION, KIND_WAIVER, "answered_elsewhere" -> ConsoleNoticeBuffer.Category.DECISION;
             case "report" -> ConsoleNoticeBuffer.Category.REPORT;
             default -> ConsoleNoticeBuffer.Category.NEED;
         };
@@ -1061,17 +1087,22 @@ public final class PmConsole {
             return MessageCatalogue.format(locale(), "operator.console.notification.question",
                                 notificationSubject(eventMap, payload, named));
         }
-        if ("waiver".equals(kind)) {
+        if (KIND_WAIVER.equals(kind)) {
             var subject = notificationSubject(eventMap, payload, named);
-            var plan = subject.get("name").isBlank() ? subject.get("project") : subject.get("name");
+            var subjectName = subject.get(PARAM_NAME);
+            var plan = subjectName.isBlank() ? subject.get(PROJECT) : subjectName;
             return MessageCatalogue.format(locale(), "operator.console.notification.waiver",
-                                Map.of("plan", plan));
+                                Map.of(PLAN, plan));
         }
         var label = MessageCatalogue.format(locale(), notificationLabelKey(kind), Map.of());
         var scope = notificationScope(kind, eventMap, payload, named);
         return MessageCatalogue.format(locale(), "operator.console.notification.needs",
-                            Map.of("scope", scope.get("scope"), "name", scope.get("name"),
+                            Map.of(PARAM_SCOPE, scope.get(PARAM_SCOPE), PARAM_NAME, scope.get(PARAM_NAME),
                                                 "kind", TerminalSanitizer.sanitizeLine(label)));
+    }
+
+    /** The selector and the name and project parts a notification subject resolves to. */
+    private record SubjectParts(String selector, String name, String project) {
     }
 
     /**
@@ -1086,50 +1117,54 @@ public final class PmConsole {
      */
     private static Map<String, String> notificationSubject(Map<String, Object> eventMap,
                         Map<String, Object> payload, String named) {
-        var declared = scopeKind(eventMap, payload);
-        var selector = "other";
-        var name = "";
-        var project = "";
-        if (named.startsWith("epic ")) {
-            selector = "epic";
-            name = named.substring("epic ".length());
-        } else if (named.startsWith("setup of ")) {
-            selector = "setup";
-            project = named.substring("setup of ".length());
-        } else if (named.startsWith("start ")) {
-            selector = "entry";
-            project = named.substring("start ".length());
-            if (project.startsWith("in ")) {
-                project = project.substring("in ".length());
-            }
-        } else if (named.startsWith("entry ")) {
-            selector = "entry";
-            project = named.substring("entry ".length());
-        } else if ("epic".equals(declared)) {
-            selector = "epic";
-            name = scopeValue(eventMap, payload, "id");
-        } else if ("entry".equals(declared)) {
-            selector = "entry";
-            project = firstNonBlank(scopeProject(eventMap, payload), named);
-        } else if ("setup".equals(declared) || "workspace".equals(declared)
-                            || "setup".equals(blocksOf(eventMap, payload))) {
-            selector = "setup";
-            project = firstNonBlank(scopeProject(eventMap, payload), stripPrefix(named, "plan "));
-        } else {
-            name = stripPrefix(named, "plan ");
-        }
-        if (!"epic".equals(selector) && !"setup".equals(selector)) {
+        var parts = subjectParts(named, scopeKind(eventMap, payload), eventMap, payload);
+        var selector = parts.selector();
+        var name = parts.name();
+        var project = parts.project();
+        if (!EPIC.equals(selector) && !SETUP.equals(selector)) {
             project = "";
         }
-        if (name.isBlank() && !"setup".equals(selector) && !"entry".equals(selector)) {
+        if (name.isBlank() && !SETUP.equals(selector) && !ENTRY.equals(selector)) {
             name = firstNonBlank(scopeValue(eventMap, payload, "id"), named);
         }
-        if (project.isBlank() && ("setup".equals(selector) || "entry".equals(selector))) {
+        if (project.isBlank() && (SETUP.equals(selector) || ENTRY.equals(selector))) {
             project = firstNonBlank(scopeProject(eventMap, payload), named);
         }
-        return Map.of("scope", selector,
-                            "name", TerminalSanitizer.sanitizeLine(name),
-                            "project", TerminalSanitizer.sanitizeLine(project));
+        return Map.of(PARAM_SCOPE, selector,
+                            PARAM_NAME, TerminalSanitizer.sanitizeLine(name),
+                            PROJECT, TerminalSanitizer.sanitizeLine(project));
+    }
+
+    private static SubjectParts subjectParts(String named, @Nullable String declared,
+                        Map<String, Object> eventMap, Map<String, Object> payload) {
+        if (named.startsWith(EPIC_PREFIX)) {
+            return new SubjectParts(EPIC, named.substring(EPIC_PREFIX.length()), "");
+        }
+        if (named.startsWith(SETUP_OF_PREFIX)) {
+            return new SubjectParts(SETUP, "", named.substring(SETUP_OF_PREFIX.length()));
+        }
+        if (named.startsWith(START_PREFIX)) {
+            var project = named.substring(START_PREFIX.length());
+            if (project.startsWith(IN_PREFIX)) {
+                project = project.substring(IN_PREFIX.length());
+            }
+            return new SubjectParts(ENTRY, "", project);
+        }
+        if (named.startsWith(ENTRY_PREFIX)) {
+            return new SubjectParts(ENTRY, "", named.substring(ENTRY_PREFIX.length()));
+        }
+        if (EPIC.equals(declared)) {
+            return new SubjectParts(EPIC, scopeValue(eventMap, payload, "id"), "");
+        }
+        if (ENTRY.equals(declared)) {
+            return new SubjectParts(ENTRY, "", firstNonBlank(scopeProject(eventMap, payload), named));
+        }
+        if (SETUP.equals(declared) || WORKSPACE.equals(declared)
+                            || SETUP.equals(blocksOf(eventMap, payload))) {
+            return new SubjectParts(SETUP, "",
+                                firstNonBlank(scopeProject(eventMap, payload), stripPrefix(named, PLAN_PREFIX)));
+        }
+        return new SubjectParts(OTHER, stripPrefix(named, PLAN_PREFIX), "");
     }
 
     /**
@@ -1145,26 +1180,36 @@ public final class PmConsole {
     private static Map<String, String> notificationScope(String kind, Map<String, Object> eventMap,
                         Map<String, Object> payload, String named) {
         var declared = scopeKind(eventMap, payload);
-        var epicId = firstNonBlank(field(eventMap, payload, "epic_id"), "");
-        var planId = firstNonBlank(field(eventMap, payload, "plan_id"), "");
-        var projectId = firstNonBlank(field(eventMap, payload, "project_id"), "");
-        var epic = named.startsWith("epic ") || "epic".equals(declared) || !epicId.isBlank()
-                            || "findings".equals(kind) || "held".equals(kind) || "landing_failed".equals(kind);
-        var project = !epic && (named.startsWith("setup of ") || named.startsWith("project ")
-                            || "setup".equals(kind) || "workspace".equals(declared) || "project".equals(declared)
+        var epicId = firstNonBlank(field(eventMap, payload, PARAM_EPIC_ID), "");
+        var planId = firstNonBlank(field(eventMap, payload, PARAM_PLAN_ID), "");
+        var projectId = firstNonBlank(field(eventMap, payload, PARAM_PROJECT_ID), "");
+        var epic = named.startsWith(EPIC_PREFIX) || EPIC.equals(declared) || !epicId.isBlank()
+                            || FINDINGS.equals(kind) || HELD.equals(kind) || LANDING_FAILED.equals(kind);
+        var project = !epic && (named.startsWith(SETUP_OF_PREFIX) || named.startsWith(PROJECT_PREFIX)
+                            || SETUP.equals(kind) || WORKSPACE.equals(declared) || PROJECT.equals(declared)
                             || (!projectId.isBlank() && planId.isBlank()));
-        var selector = epic ? "epic" : project ? "project" : "other";
-        var name = epic
-                            ? firstNonBlank(stripPrefix(named, "epic "), epicId)
-                            : project
-                            ? firstNonBlank(stripPrefix(stripPrefix(named, "setup of "), "project "), projectId)
-                            : firstNonBlank(stripPrefix(named, "plan "), planId);
-        return Map.of("scope", selector, "name", TerminalSanitizer.sanitizeLine(firstNonBlank(name, named)));
+        String selector;
+        if (epic) {
+            selector = EPIC;
+        } else if (project) {
+            selector = PROJECT;
+        } else {
+            selector = OTHER;
+        }
+        String name;
+        if (epic) {
+            name = firstNonBlank(stripPrefix(named, EPIC_PREFIX), epicId);
+        } else if (project) {
+            name = firstNonBlank(stripPrefix(stripPrefix(named, SETUP_OF_PREFIX), PROJECT_PREFIX), projectId);
+        } else {
+            name = firstNonBlank(stripPrefix(named, PLAN_PREFIX), planId);
+        }
+        return Map.of(PARAM_SCOPE, selector, PARAM_NAME, TerminalSanitizer.sanitizeLine(firstNonBlank(name, named)));
     }
 
     private static @Nullable String scopeKind(Map<String, Object> eventMap, Map<String, Object> payload) {
         for (var map : List.of(eventMap, payload)) {
-            var scope = JsonTree.object(map, "scope");
+            var scope = JsonTree.object(map, PARAM_SCOPE);
             if (scope != null) {
                 var kind = JsonTree.string(scope, "kind");
                 if (kind != null && !kind.isBlank()) {
@@ -1172,30 +1217,30 @@ public final class PmConsole {
                 }
             }
         }
-        return JsonTree.string(payload, "subject_kind") != null
-                            ? JsonTree.string(payload, "subject_kind") : JsonTree.string(eventMap, "subject_kind");
+        var payloadKind = JsonTree.string(payload, SUBJECT_KIND);
+        return payloadKind != null ? payloadKind : JsonTree.string(eventMap, SUBJECT_KIND);
     }
 
     private static @Nullable String blocksOf(Map<String, Object> eventMap, Map<String, Object> payload) {
         for (var map : List.of(payload, eventMap)) {
-            var source = JsonTree.object(map, "decision");
+            var source = JsonTree.object(map, DECISION);
             if (source == null) {
-                source = JsonTree.object(map, "question");
+                source = JsonTree.object(map, KIND_QUESTION);
             }
             if (source != null) {
-                var blocks = JsonTree.string(source, "blocks");
+                var blocks = JsonTree.string(source, BLOCKS);
                 if (blocks != null) {
                     return blocks;
                 }
             }
         }
-        var blocks = JsonTree.string(payload, "blocks");
-        return blocks != null ? blocks : JsonTree.string(eventMap, "blocks");
+        var blocks = JsonTree.string(payload, BLOCKS);
+        return blocks != null ? blocks : JsonTree.string(eventMap, BLOCKS);
     }
 
     private static String scopeValue(Map<String, Object> eventMap, Map<String, Object> payload, String key) {
         for (var map : List.of(eventMap, payload)) {
-            var scope = JsonTree.object(map, "scope");
+            var scope = JsonTree.object(map, PARAM_SCOPE);
             if (scope != null) {
                 var value = JsonTree.string(scope, key);
                 if (value != null && !value.isBlank()) {
@@ -1207,8 +1252,9 @@ public final class PmConsole {
     }
 
     private static String scopeProject(Map<String, Object> eventMap, Map<String, Object> payload) {
-        return firstNonBlank(scopeValue(eventMap, payload, "project_id"),
-                            firstNonBlank(field(eventMap, payload, "project_id"), field(eventMap, payload, "project")));
+        return firstNonBlank(scopeValue(eventMap, payload, PARAM_PROJECT_ID),
+                            firstNonBlank(field(eventMap, payload, PARAM_PROJECT_ID),
+                                                field(eventMap, payload, PROJECT)));
     }
 
     private static @Nullable String field(Map<String, Object> eventMap, Map<String, Object> payload, String key) {
@@ -1220,8 +1266,11 @@ public final class PmConsole {
         return text.startsWith(prefix) ? text.substring(prefix.length()) : text;
     }
 
-    private static String firstNonBlank(String first, String second) {
-        return first != null && !first.isBlank() ? first : second != null ? second : "";
+    private static String firstNonBlank(@Nullable String first, @Nullable String second) {
+        if (first != null && !first.isBlank()) {
+            return first;
+        }
+        return second != null ? second : "";
     }
 
     /**
