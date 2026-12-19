@@ -163,11 +163,11 @@ Not here (PLAN-26): every key with the prefix `operator.` (`operator.de.properti
 ## Claim Labels
 
 - HYPOTHESIS (read by PLAN-1's session at `1d1e0295`; verify-at-outline): cluster CL-7, findings VA-38 to VA-43 and VA-55 (colour and face at rest; VA-41 to VA-43 are polish); cluster CL-8, findings VA-44 to VA-47 (German and wording; VA-44 is the major one, VA-47 polish); which VA number belongs to which sentence is in the assessment document
-  - verdict: corroborated | checked_at: dd782ddc7d4a412ad38f92042360220cbe03aa5d | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: visual-assessment-2026-12.adoc:792-793 gives CL-7 and CL-8 with the stated membership; severities match; the visual state after PLAN-6, 9 and 10 was not re-observed
+  - verdict: corroborated | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment doc and CL-7/CL-8 membership unchanged: doc/claude_review not in diff dd782ddc..96cf3be9
 - OBSERVED: the assessment document is in PLAN-1's pull request #829; the screenshot names are in inbox messages `claude-ui-visual-assessment-007` and `-008`; the German message keys are named with file and line in the second one
-  - verdict: corroborated | checked_at: dd782ddc7d4a412ad38f92042360220cbe03aa5d | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment added by commit 7741bacd (#829); archived inbox -007 and -008 name screenshots and the German keys with file:line
+  - verdict: corroborated | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: PR #829 assessment and inbox -007/-008 are history; doc/claude_review unchanged since dd782ddc
 - HYPOTHESIS: the English catalogue files named in `-008` change only where the English text itself must change; the register's `OD 30` (`L3-12`, German texts of the TERMINAL client) is a different client and is not merged here
-  - verdict: corroborated | checked_at: dd782ddc7d4a412ad38f92042360220cbe03aa5d | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: -008 lists the English files; L3-12 and OD 30 are the terminal German option texts, a different client; the change-only-where-needed half is a plan intention
+  - verdict: corroborated | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: L3-12/OD 30 still terminal German; PLAN-26 already edited shared German files (common.de unit.landing.*, onboarding.de, start.de, system.de, overview.de, control.de, epic_view.de, decisions.de) so PLAN-11's German edits overlap and must re-read them
 
 ## Expected Surface
 
