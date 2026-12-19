@@ -568,7 +568,8 @@ class TuiCapabilityIT {
             assertTrue(session.awaitText("Running work", TIMEOUT), session.rawOutput());
             var overview = session.screen();
             assertBoldCell(overview, 0);
-            assertColour(overview, "!", 3);
+            assertSelectionPlain(overview);
+            assertColourOutsideSelection(overview, "!", 3);
 
             session.send("q");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
@@ -585,7 +586,7 @@ class TuiCapabilityIT {
         try (var session = start(List.of("status"), Map.of(), 120, 30)) {
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
-            assertColour(session.screen(), "\u2717", 1);
+            assertColourInRowContaining(session.screen(), "landing failed", "!", 1);
         }
         startScenario(StandardScenarios.REPORTS_AND_SYSTEM);
         try (var session = start(List.of(), Map.of(), 120, 30)) {
@@ -661,6 +662,75 @@ class TuiCapabilityIT {
     }
 
     /**
+     * Asserts that every selected row is plain reverse video: no role colour, bold, faint or
+     * background colour beyond the reverse attribute itself.
+     *
+     * @param screen the captured screen
+     */
+    static void assertSelectionPlain(AnsiScreen screen) {
+        assertFalse(screen.invertedRows().isEmpty(), "no selected row was drawn");
+        for (int row : screen.invertedRows()) {
+            for (var cell : screen.cellStyles().get(row)) {
+                assertTrue(cell.reverse() && cell.colour() < 0 && cell.background() < 0 && !cell.bold()
+                                    && !cell.dim(),
+                                    "selected row " + (row + 1) + " carries an attribute beyond reverse: "
+                                                        + screen.lines().get(row));
+            }
+        }
+    }
+
+    /**
+     * @param screen the captured screen
+     * @param needle the text whose cell is read
+     * @param colour the foreground colour index the cell must carry
+     */
+    static void assertColourOutsideSelection(AnsiScreen screen, String needle, int colour) {
+        for (int row = 0; row < screen.lines().size(); row++) {
+            if (screen.invertedRows().contains(row)) {
+                continue;
+            }
+            var line = screen.lines().get(row);
+            int column = line.indexOf(needle);
+            if (column < 0) {
+                continue;
+            }
+            var cell = screen.cellStyles().get(row).get(column);
+            assertEquals(colour, cell.colour(),
+                                needle + " is not colour " + colour + " at row " + (row + 1) + ": " + line
+                                                    + " / " + cell.text());
+            return;
+        }
+        throw new AssertionError("no unselected row holds " + needle + ":\n" + String.join("\n",
+                            screen.lines()));
+    }
+
+    /**
+     * @param screen  the captured screen
+     * @param rowText text a row must contain to be inspected
+     * @param needle  the text whose cell is read
+     * @param colour  the foreground colour index the cell must carry
+     */
+    static void assertColourInRowContaining(AnsiScreen screen, String rowText, String needle, int colour) {
+        for (int row = 0; row < screen.lines().size(); row++) {
+            var line = screen.lines().get(row);
+            if (!line.contains(rowText)) {
+                continue;
+            }
+            int column = line.indexOf(needle);
+            if (column < 0) {
+                continue;
+            }
+            var cell = screen.cellStyles().get(row).get(column);
+            assertEquals(colour, cell.colour(),
+                                needle + " is not colour " + colour + " at row " + (row + 1) + ": " + line
+                                                    + " / " + cell.text());
+            return;
+        }
+        throw new AssertionError("no row with " + rowText + " holds " + needle + ":\n" + String.join("\n",
+                            screen.lines()));
+    }
+
+    /**
      * @param screen the captured screen
      * @param needle the text whose cell is read
      * @param colour the foreground colour index the cell must carry
@@ -707,8 +777,15 @@ class TuiCapabilityIT {
         assertTrue(ruleRow.chars().allMatch(ch -> ch == 0x2500), "second row is no rule: " + ruleRow);
         assertTrue(screen.cellStyles().get(1).stream().allMatch(AnsiScreen.CellStyle::dim),
                             "the rule is not faint:\n" + String.join("\n", screen.lines()));
-        assertTrue(screen.cellStyles().stream().skip(2).flatMap(List::stream).noneMatch(AnsiScreen.CellStyle::dim),
-                            "text is faint:\n" + String.join("\n", screen.lines()));
+        for (int row = 0; row < screen.lines().size(); row++) {
+            var line = screen.lines().get(row);
+            var cells = screen.cellStyles().get(row);
+            if (cells.stream().anyMatch(AnsiScreen.CellStyle::dim)) {
+                assertTrue(!line.isEmpty() && line.chars().allMatch(ch -> ch == 0x2500),
+                                    "text is faint at row " + (row + 1) + ":\n"
+                                                        + String.join("\n", screen.lines()));
+            }
+        }
     }
 
     /**
