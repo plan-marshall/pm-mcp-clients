@@ -25,9 +25,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * The colour roles of {@link Style} and every switch-off rule of the design: each role's SGR, the
- * rules that keep the colour off without a TTY, with {@code NO_COLOR} and with {@code TERM=dumb},
- * and the attribute weights that survive a disabled colour.
+ * The colour roles of {@link Style} and every switch-off rule of the design: each colour role's
+ * glyph-only SGR, the rules that switch colour and SGR off without a TTY, with
+ * {@code TERM=dumb}/dumb-color, on a pipe and with {@code NO_COLOR}, and the weights that survive
+ * {@code NO_COLOR}.
  */
 @DisplayName("colour roles and switch-off rules")
 class StyleTest {

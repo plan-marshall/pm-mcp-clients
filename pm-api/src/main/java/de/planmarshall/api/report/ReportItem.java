@@ -154,8 +154,8 @@ public record ReportItem(
     }
 
     /**
-     * Display-formatted sent time in the interface language, through the catalogue's time words
-     * and the given clock; falls back to the creation time when no sent time was recorded.
+     * Display-formatted sent time for the operator's clock, through the shared event time display;
+     * falls back to the creation time when no sent time was recorded.
      *
      * @param locale the interface locale
      * @param clock  the clock "now" means

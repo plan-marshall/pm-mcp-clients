@@ -2058,12 +2058,13 @@ public final class AnswerCommand implements Callable<Integer> {
         if (subject.startsWith("epic ")) {
             return MessageCatalogue.format(locale, "common.kind.epic", Map.of()) + subject.substring(4);
         }
-        var german = locale.toLowerCase(Locale.ROOT).startsWith("de");
         if (subject.startsWith("setup of ")) {
-            return (german ? "Setup von " : "setup of ") + subject.substring("setup of ".length());
+            return MessageCatalogue.format(locale, "operator.decision.subject.setup",
+                                Map.of("name", subject.substring("setup of ".length())));
         }
         if (subject.startsWith("start in ")) {
-            return (german ? "Start in " : "start in ") + subject.substring("start in ".length());
+            return MessageCatalogue.format(locale, "operator.decision.subject.entry",
+                                Map.of("name", subject.substring("start in ".length())));
         }
         return subject;
     }

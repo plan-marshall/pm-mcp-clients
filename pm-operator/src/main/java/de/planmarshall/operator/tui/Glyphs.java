@@ -170,7 +170,7 @@ public class Glyphs {
         }
         return switch (state) {
             case DONE -> "+";
-            case RUNNING -> ">";
+            case RUNNING -> "|";
             case WAITING_FOR_OPERATOR -> "!";
             case FAILED -> "x";
             case PLANNED -> "o";

@@ -287,23 +287,23 @@ A refused request is printed as a `✗` line with the text of its error code fro
 
 |`attention`
 |yellow (33)
-|`!` marker and its kind; `waiting for you`; the badges of the prompt; `⚠ off track`
+|the leading glyph `!` and its kind; `waiting for you`; the badges of the prompt; `⚠ off track` — the colour is on the glyph, the text stays in the default foreground
 
 |`running`
 |cyan (36)
-|`▶ running`; the connection dot `● connected`; the selected-row marker `▶`
+|the leading glyph `▶` of `▶ running`; the connection dot `● connected`; the selected-row marker `▶`
 
 |`done`
 |green (32)
-|`✓`, `merged`, `completed`, `ready`
+|the leading glyph `✓` of `merged`, `completed`, `ready`
 
 |`danger`
 |red (31)
-|`✗`, `failed`, `landing failed`, the line of an act that cannot be undone
+|the leading glyph `✗` of `failed`, `landing failed`, the line of an act that cannot be undone
 
 |`muted`
-|dim (2)
-|details lines, ages, ids next to titles, the footer keys' descriptions
+|none
+|details lines, ages, ids next to titles, the footer keys' descriptions, in the default foreground without faint text
 
 |`place`
 |bold (1)
@@ -316,10 +316,11 @@ A refused request is printed as a `✗` line with the text of its error code fro
 
 * *Rules for colour*:
 ** *Meaning never by colour alone*: every coloured thing also has a word or a glyph (the design rule of <<dialogue>>).
+** *Colour on the glyph only*: a colour role is drawn on a leading one- or two-cell glyph; every text run stays in the default foreground and no text is faint (faint is the rule `─` alone).
 ** *No background colours*, except the reverse of the selection.
-** *Switching colour off*: no colour without a TTY, with `NO_COLOR` set (not empty), or with `TERM=dumb`. Bold and reverse stay unless `TERM=dumb`.
+** *Switching colour off*: no colour or SGR without a TTY, on a pipe, with `TERM=dumb` or `TERM=dumb-color`; `NO_COLOR` drops the colours and keeps bold, reverse and the faint rule.
 ** *One place*: one `Style` class (role → SGR) used by the views, the printed trees, and the dialogues.
-* *Characters and the ASCII fallback*: if the locale is not UTF-8 (`LC_ALL`, `LC_CTYPE`, `LANG`), the client writes ASCII only — no byte above `0x7F` — across every view, printed command, rendered prompt, `printAbove` line, find field, and terminal title or notification (excluding raw keyboard characters echoed by the line editor before submission and every machine-readable `--json` document with its error stream, in the standalone CLI and in the console, where both streams are one writer). Every glyph of the table becomes its fallback (a line is drawn with `-`, `|` and `+`) and any other character above `0x7F` becomes `?`, while SGR escape sequences stay unchanged. A `Glyphs` class holds both tables and the converter; `TuiLayout` applies it on the full-screen path and `AsciiOutput` on the printed, prompt, and console paths:
+* *Characters and the ASCII fallback*: if the locale is not UTF-8 (`LC_ALL`, `LC_CTYPE`, `LANG`), the client writes ASCII only — no byte above `0x7F` — across every view, printed command, rendered prompt, `printAbove` line, find field, and terminal title or notification (excluding raw keyboard characters echoed by the line editor before submission and every machine-readable `--json` document with its error stream, in the standalone CLI and in the console, where both streams are one writer). Every glyph of the table becomes its fallback (a line is drawn with `-`, `|` and `+`), umlauts and `ß` are transliterated, and any other character above `0x7F` becomes `?`, while SGR escape sequences stay unchanged. A `Glyphs` class holds both tables and the converter; `TuiLayout` applies it on the full-screen path and `AsciiOutput` on the printed, prompt, and console paths:
 
 [cols="1,1,2",options="header"]
 |===

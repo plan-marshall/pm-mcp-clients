@@ -30,6 +30,7 @@ import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.MockRuntimeConfig;
 import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.runtime.MockTiming;
+import de.planmarshall.operator.tui.TerminalCapability;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -71,6 +72,25 @@ class DegradationTest {
                                 () -> assertFalse(err.toString().contains(fallback), err.toString())
             );
         }
+    }
+
+    @Test
+    @DisplayName("the one dumb rule switches OSC, the bell and SGR off on dumb, dumb-color and pipes")
+    void dumbRuleCoversOscAndBell() {
+        var dumb = TerminalCapability.forEnvironment(true, Map.of("TERM", "dumb"));
+        var dumbColor = TerminalCapability.forEnvironment(true, Map.of("TERM", "dumb-color"));
+        var piped = TerminalCapability.forEnvironment(false, Map.of("TERM", "xterm-256color"));
+        assertAll(
+                            () -> assertFalse(dumb.attributesEnabled(), dumb.toString()),
+                            () -> assertFalse(dumb.oscEnabled(), dumb.toString()),
+                            () -> assertFalse(dumb.bellEnabled(), dumb.toString()),
+                            () -> assertFalse(dumbColor.attributesEnabled(), dumbColor.toString()),
+                            () -> assertFalse(dumbColor.oscEnabled(), dumbColor.toString()),
+                            () -> assertFalse(dumbColor.bellEnabled(), dumbColor.toString()),
+                            () -> assertFalse(piped.attributesEnabled(), piped.toString()),
+                            () -> assertFalse(piped.oscEnabled(), piped.toString()),
+                            () -> assertFalse(piped.bellEnabled(), piped.toString())
+        );
     }
 
     @Test
