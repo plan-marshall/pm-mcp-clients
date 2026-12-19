@@ -116,7 +116,11 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
                 return rows;
             }
             if (projectsRefusal == null) {
-                var emptyText = MessageCatalogue.format(locale, "overview.projects.empty", Map.of());
+                var emptyText = MessageCatalogue.format(locale, "operator.overview.empty", Map.of())
+                                    + " " + MessageCatalogue.format(locale, "operator.overview.empty.fix",
+                                                        Map.of("command", "plan add --project <name>",
+                                                                            "projects", "projects",
+                                                                            "count", projects.size()));
                 return List.of(TuiRow.leaf(EMPTY_ROW_ID, emptyText));
             }
             return rows;

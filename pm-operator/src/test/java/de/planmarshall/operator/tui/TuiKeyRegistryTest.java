@@ -309,7 +309,7 @@ class TuiKeyRegistryTest {
                         TuiLevel.Kind.REPORTS, List.of("m read", "M read all shown"),
                         TuiLevel.Kind.SYSTEM, List.of("p per project"),
                         TuiLevel.Kind.EPIC, List.of(Glyphs.ARROW_LEFT + " close"),
-                        TuiLevel.Kind.PROJECTS, List.of("+ add"),
+                        TuiLevel.Kind.PROJECTS, List.of("/ filter"),
                         TuiLevel.Kind.ENDED, List.of());
 
     @ParameterizedTest(name = "{0} {1} at {2} columns")

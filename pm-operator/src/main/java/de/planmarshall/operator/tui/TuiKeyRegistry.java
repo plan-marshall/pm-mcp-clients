@@ -441,7 +441,7 @@ public final class TuiKeyRegistry {
             case MOVE_UP, MOVE_DOWN -> 10;
             case OPEN -> 20;
             case BACK -> 30;
-            case ACTIONS -> 40;
+            case ACTIONS, ADD_PROJECT -> 40;
             case HELP -> 50;
             case LEAVE -> 60;
             // The level's own acts on its row are kept before the generic tree keys.
