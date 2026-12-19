@@ -12,6 +12,8 @@ package de.planmarshall.operator;
 import java.awt.Desktop;
 import java.awt.GraphicsEnvironment;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -24,6 +26,7 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
+import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.MachinePaths;
@@ -406,8 +409,14 @@ public final class OperatorContext {
     }
 
     private static Terminal defaultTerminal(boolean interactive) throws IOException {
+        if (!interactive) {
+            // JLine 4.7 short-circuits provider loading and does not retry a non-system terminal
+            // without streams; build the headless dumb terminal directly.
+            return new DumbTerminal("pm-operator", Terminal.TYPE_DUMB, InputStream.nullInputStream(),
+                                OutputStream.nullOutputStream(), StandardCharsets.UTF_8);
+        }
         return TerminalBuilder.builder()
-                            .system(interactive)
+                            .system(true)
                             .ffm(true)
                             .dumb(true)
                             .encoding(StandardCharsets.UTF_8)
