@@ -71,15 +71,15 @@ workstream: WS-04
 ## Claim Labels
 
 - OBSERVED: the findings of this cluster, with their evidence lines, are in `doc/claude_review/ux/terminal-assessment-2026-12.adoc`, walked at `65b6a045` (before PLAN-6 and PLAN-7 landed) and written on `5391324c`; the captures are on the operator's machine and not in the repository
-  - verdict: corroborated | checked_at: dd782ddc7d4a412ad38f92042360220cbe03aa5d | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: terminal-assessment-2026-12.adoc exists and is unchanged since 3473c98f; scope section says walked at 65b6a045
+  - verdict: corroborated | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment doc unchanged since dd782ddc
 - OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held
-  - verdict: corroborated | checked_at: dd782ddc7d4a412ad38f92042360220cbe03aa5d | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment counts at :263,301 (245 sections) and :652 (293 findings) hold; the held-share figure is not checkable by reading
+  - verdict: corroborated | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment counts unchanged
 - OBSERVED (read at `ca03f751`): `OverviewFullScreenApp.buildScreen` appends the status message as a `TuiRow.leaf(STATUS_ROW_ID, ...)` to the visible rows (`OverviewFullScreenApp.java` around `:1018-1031`), `OverviewFormatting.shortNeedsItemKind` is at `:355`, `Glyphs.RUNNING` is `▶` (`Glyphs.java:51`), and `operator.overview.more_above` and `operator.overview.more_below` both read `{count} more` (`overview.en.properties:120-121`)
-  - verdict: corroborated | checked_at: dd782ddc7d4a412ad38f92042360220cbe03aa5d | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: OverviewFullScreenApp.java:1018-1031 buildScreen adds the status row at :1029; shortNeedsItemKind now OverviewFormatting.java:369; Glyphs.RUNNING Glyphs.java:51; more_above/more_below overview.en.properties:130-131
+  - verdict: corroborated | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: OverviewFullScreenApp.java:1029 adds TuiRow.leaf(STATUS_ROW_ID) (PLAN-26 only changed level.rows(locale, clock)); OverviewFormatting.shortNeedsItemKind :369; Glyphs.RUNNING now :52 (was :51); more_above/more_below overview.en.properties:130-131 (was :120-121) still {count} more
 - OBSERVED (read at `65b6a045`): `NeedsOperatorKind` has 13 values (`NeedsOperatorKind.java:21-39`); the assessment's "18 kinds" in TE-72 counts need ROWS of the capture
-  - verdict: corroborated | checked_at: dd782ddc7d4a412ad38f92042360220cbe03aa5d | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: NeedsOperatorKind.java:21-39 lists 12 named kinds plus OTHER, 13 values
+  - verdict: corroborated | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: NeedsOperatorKind.java unchanged since dd782ddc (13 values)
 - Verify-first clause: before each deliverable, re-read the findings it names at HEAD (their cited `file:line`); a finding the code no longer shows, or that PLAN-21 already removed, is recorded, not built.
-  - verdict: unverifiable | checked_at: dd782ddc7d4a412ad38f92042360220cbe03aa5d | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause; whether PLAN-21 removed a finding cannot be settled by reading
+  - verdict: unverifiable | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause; PLAN-21 removal is not readable
 
 ## Expected Surface
 
