@@ -82,4 +82,4 @@ While the chat is open it follows its subject's stream (the plan's, the epic's, 
 [#texts]
 == Texts
 
-The shared keys are link:../shared/work-actions-chat-texts.adoc#texts[Chatting with the Planning Role, Texts]; the terminal's own are in its catalogue of the actions, xref:22-texts-actions.adoc#actions-texts[Texts: Actions] (`operator.actions.chat.*`) and xref:22-texts-actions.adoc#actions-keys[Keys of the Actions] (`operator.actions.key.open`).
+The shared keys are link:../shared/work-actions-chat-texts.adoc#texts[Chatting with the Planning Role, Texts]; the terminal's own are in its catalogue of the actions, xref:22-texts-actions.adoc#actions-texts[Texts: Actions] (`operator.actions.chat.*`) and xref:22-texts-actions-keys.adoc#actions-keys[Keys of the Actions] (`operator.actions.key.open`).

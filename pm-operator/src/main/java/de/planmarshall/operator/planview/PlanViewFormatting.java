@@ -28,7 +28,7 @@ import de.planmarshall.operator.tui.TuiLayout;
  * Pure formatting helpers of the full-screen plan view: every value the runtime supplies is
  * stripped of control sequences and collapsed to one line before it becomes a cell.
  */
-final class PlanViewFormatting {
+public final class PlanViewFormatting {
 
     static final String DOT_SEPARATOR = Glyphs.SEP;
     static final String PATH_SEPARATOR = " " + Glyphs.CHEVRON + " ";
@@ -192,14 +192,8 @@ final class PlanViewFormatting {
      */
     static String offTrack(String locale, String signal, @Nullable String action,
                         @Nullable Integer value, @Nullable Integer threshold) {
-        var signalKey = "plan.signal." + signal;
-        var signalText = MessageCatalogue.hasKey(signalKey)
-                            ? MessageCatalogue.format(locale, signalKey, Map.of())
-                            : clean(signal);
-        var actionKey = "plan.signal.action." + (action != null ? action : OffTrackAction.SHOW.value());
-        var actionText = MessageCatalogue.hasKey(actionKey)
-                            ? MessageCatalogue.format(locale, actionKey, Map.of())
-                            : clean(action);
+        var signalText = signal(locale, signal);
+        var actionText = action(locale, action != null ? action : OffTrackAction.SHOW.value());
         var params = new LinkedHashMap<String, Object>();
         params.put("signal", signalText);
         params.put("action", actionText);
@@ -215,7 +209,7 @@ final class PlanViewFormatting {
      * @param signal the signal value
      * @return its localized name, or the cleaned value when the closed list has no key
      */
-    static String signal(String locale, @Nullable String signal) {
+    public static String signal(String locale, @Nullable String signal) {
         if (signal == null) {
             return "";
         }
@@ -223,5 +217,20 @@ final class PlanViewFormatting {
         return MessageCatalogue.hasKey(key)
                             ? MessageCatalogue.format(locale, key, Map.of())
                             : clean(signal);
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param action the action value
+     * @return its localized name, or the cleaned value when the closed list has no key
+     */
+    public static String action(String locale, @Nullable String action) {
+        if (action == null) {
+            return "";
+        }
+        var key = "plan.signal.action." + action;
+        return MessageCatalogue.hasKey(key)
+                            ? MessageCatalogue.format(locale, key, Map.of())
+                            : clean(action);
     }
 }

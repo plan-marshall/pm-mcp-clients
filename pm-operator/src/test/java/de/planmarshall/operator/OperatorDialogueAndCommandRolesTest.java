@@ -469,7 +469,7 @@ class OperatorDialogueAndCommandRolesTest {
             assertAll(
                                 () -> assertTrue(plain.contains("aborted-retry"),
                                                     "location title stays visible: " + coloured),
-                                () -> assertTrue(plain.contains("ended · aborted"),
+                                () -> assertTrue(plain.contains("ended · aborted by an integrity hold"),
                                                     "outcome token stays visible: " + coloured),
                                 () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
                                                     "location title and outcome token without a leading glyph stay default: "
