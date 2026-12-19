@@ -14,10 +14,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
@@ -40,11 +43,49 @@ import org.junit.jupiter.api.io.TempDir;
  * The dumb and piped degradation of the terminal client (PLAN-26 D2): an unknown plan is refused
  * on stderr without first announcing a full-screen fallback, and a piped output carries no SGR.
  */
+@EnableGeneratorController
 @DisplayName("dumb and piped terminal degradation")
 class DegradationTest {
 
     @TempDir
     Path tempDir;
+
+    private String runDumbConsole(RuntimeFixture fixture, Map<String, String> overrides, String input)
+                        throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            var target = request.target();
+            if ("/api/v1/status".equals(target)) {
+                response.json(200, """
+                                    {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":true,"port":7420}}
+                                    """);
+            } else if ("/api/v1/web/devices".equals(target)) {
+                response.json(200, "[]");
+            } else if ("/api/v1/reports".equals(target)) {
+                response.json(200, "{\"unread_count\":0,\"items\":[]}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("TERM", "dumb");
+        environment.put("LANG", "en_US.UTF-8");
+        environment.putAll(overrides);
+        var rendered = new ByteArrayOutputStream();
+        var inputStream = new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8));
+        var context = new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment),
+                            () -> new DumbTerminal(inputStream, rendered), null);
+        assertEquals(0, new PmConsole(context).run());
+        return rendered.toString(StandardCharsets.UTF_8);
+    }
+
+    private static long occurrences(String text, String part) {
+        long count = 0;
+        for (var at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + part.length())) {
+            count++;
+        }
+        return count;
+    }
 
     @Test
     @DisplayName("an unknown plan on a dumb terminal is refused without first announcing the fallback")
@@ -91,6 +132,58 @@ class DegradationTest {
                             () -> assertFalse(piped.oscEnabled(), piped.toString()),
                             () -> assertFalse(piped.bellEnabled(), piped.toString())
         );
+    }
+
+    @Test
+    @DisplayName("on TERM=dumb Tab completes a partial verb and an empty prompt inserts no tab")
+    void dumbConsoleTabCompletes() throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            var output = runDumbConsole(fixture, Map.of(), "\the\t\nexit\n");
+
+            assertAll(
+                                () -> assertTrue(output.contains("Commands:"), output),
+                                () -> assertFalse(output.contains("is not a command here"), output));
+        }
+    }
+
+    @Test
+    @DisplayName("on TERM=dumb Up and Down walk the command history")
+    void dumbConsoleHistoryUsesUpAndDown() throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            var output = runDumbConsole(fixture, Map.of(),
+                                "help\nstatus\n\u001b[A\u001b[A\nexit\n");
+
+            assertEquals(2, occurrences(output, "Commands:"), output);
+        }
+    }
+
+    @Test
+    @DisplayName("on TERM=dumb web copy ssh prints the command instead of an OSC clipboard sequence")
+    void dumbConsoleCopySshPrintsTheCommand() throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            var user = Generators.letterStrings(4, 12).next();
+            var host = Generators.letterStrings(4, 12).next();
+            var output = runDumbConsole(fixture, Map.of("USER", user, "HOSTNAME", host),
+                                "web copy ssh\nexit\n");
+
+            assertAll(
+                                () -> assertTrue(output.contains("ssh -L 7420:127.0.0.1:7420 " + user + "@" + host),
+                                                    output),
+                                () -> assertFalse(output.contains("\u001b]52;c;"), output),
+                                () -> assertTrue(output.contains(
+                                                                        "\u2713 Copied, if your terminal allows it; the text is above."),
+                                                    output));
+        }
+    }
+
+    @Test
+    @DisplayName("on TERM=dumb the console reader silences JLine's audible bell")
+    void dumbConsoleHasNoBell() throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            var output = runDumbConsole(fixture, Map.of(), "\u0007exit\n");
+
+            assertFalse(output.contains("\u0007"), output);
+        }
     }
 
     @Test

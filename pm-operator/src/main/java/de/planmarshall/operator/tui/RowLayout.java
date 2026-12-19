@@ -194,6 +194,25 @@ public final class RowLayout {
      * @return the row's segments, each cell in its role
      */
     public List<TuiSegment> compose(int columns, boolean grid, boolean ascii) {
+        var pieces = composePieces(columns, grid, ascii);
+        var segments = new ArrayList<TuiSegment>(pieces.size());
+        for (var piece : pieces) {
+            segments.add(piece.segment());
+        }
+        return List.copyOf(segments);
+    }
+
+    /**
+     * Draws the row for the renderer, keeping the character length of a leading colour glyph so
+     * the renderer can colour a glyph that the ASCII table replaced.
+     *
+     * @param columns the columns the row's cells may use, the marker's two columns excluded
+     * @param grid    whether the terminal is wide enough for the grid
+     * @param ascii   whether the locale is not UTF-8, so the cells and their cut suffix come from
+     *                the ASCII table
+     * @return the row's rendered runs, each cell in its role
+     */
+    List<Piece> composePieces(int columns, boolean grid, boolean ascii) {
         if (columns <= 0) {
             return List.of();
         }
@@ -207,13 +226,66 @@ public final class RowLayout {
                             : plainLine(id, title, head, facts, columns, suffix, ascii);
     }
 
+    /**
+     * One rendered run of a row: its visible text, its role, and the character index after a
+     * leading colour glyph when the original text began with one (0 otherwise).
+     *
+     * @param text     the visible text
+     * @param role     the role, or {@code null}
+     * @param glyphEnd the character index after a leading colour glyph, or 0
+     */
+    record Piece(String text, Style.@Nullable Role role, int glyphEnd) {
+
+        Piece {
+            Objects.requireNonNull(text, "text");
+        }
+
+        TuiSegment segment() {
+            return role == null ? TuiSegment.plain(text) : TuiSegment.styled(text, role);
+        }
+    }
+
+    /**
+     * Identifies a leading colour glyph in raw text and remembers its character length.
+     *
+     * @param text the visible text
+     * @param role the role, or {@code null}
+     * @return the run with its leading glyph marked
+     */
+    static Piece textPiece(String text, Style.@Nullable Role role) {
+        if (role == null || !role.coloured()) {
+            return new Piece(text, role, 0);
+        }
+        return new Piece(text, role, Math.max(0, Glyphs.leadingGlyphEnd(text)));
+    }
+
+    /**
+     * Renders a run through the ASCII table, preserving the length of a converted leading glyph.
+     *
+     * @param piece the run in the UTF-8 table
+     * @return the run in the ASCII table
+     */
+    static Piece asciiPiece(Piece piece) {
+        var converted = Glyphs.ascii(piece.text());
+        if (piece.glyphEnd() == 0 || piece.text().isEmpty()) {
+            return new Piece(converted, piece.role(), 0);
+        }
+        var first = new String(Character.toChars(piece.text().codePointAt(0)));
+        return new Piece(converted, piece.role(), Glyphs.ascii(first).length());
+    }
+
+    /** A run with no role and no leading glyph. */
+    private static Piece plainPiece(String text) {
+        return new Piece(text, null, 0);
+    }
+
     /** The cells a row draws, grouped so the line helpers stay within a readable parameter list. */
-    private record Content(List<TuiSegment> id, List<TuiSegment> title, List<TuiSegment> facts,
+    private record Content(List<Piece> id, List<Piece> title, List<Piece> facts,
     List<Cell> fixed) {
     }
 
-    private List<TuiSegment> gridLine(List<TuiSegment> id, List<TuiSegment> title, List<TuiSegment> head,
-                        List<TuiSegment> facts, int columns, String suffix, boolean ascii) {
+    private List<Piece> gridLine(List<Piece> id, List<Piece> title, List<Piece> head,
+                        List<Piece> facts, int columns, String suffix, boolean ascii) {
         var content = new Content(id, title, facts, orderedFixedCells());
         int room = gridRoom(columns, content, head);
         int titleWidth = Math.min(gridTitleWidth(head, facts, room), titleRoom(room));
@@ -221,8 +293,8 @@ public final class RowLayout {
         return emit(content, titleWidth, factsWidth, suffix, ascii, true);
     }
 
-    private List<TuiSegment> plainLine(List<TuiSegment> id, List<TuiSegment> title, List<TuiSegment> head,
-                        List<TuiSegment> facts, int columns, String suffix, boolean ascii) {
+    private List<Piece> plainLine(List<Piece> id, List<Piece> title, List<Piece> head,
+                        List<Piece> facts, int columns, String suffix, boolean ascii) {
         var content = new Content(id, title, facts, orderedFixedCells());
         int room = plainRoom(columns, content, head, ascii);
         int titleWidth = head.isEmpty() ? 0 : Math.clamp(width(head), 0, titleRoom(room));
@@ -230,7 +302,7 @@ public final class RowLayout {
         return emit(content, titleWidth, factsWidth, suffix, ascii, false);
     }
 
-    private int gridRoom(int columns, Content content, List<TuiSegment> head) {
+    private int gridRoom(int columns, Content content, List<Piece> head) {
         int fixedWidth = 0;
         for (var cell : content.fixed()) {
             fixedWidth += cell.declaredWidth();
@@ -239,7 +311,7 @@ public final class RowLayout {
         return Math.max(0, columns - fixedWidth - Math.max(0, chunks - 1));
     }
 
-    private int plainRoom(int columns, Content content, List<TuiSegment> head, boolean ascii) {
+    private int plainRoom(int columns, Content content, List<Piece> head, boolean ascii) {
         int fixedWidth = 0;
         int presentFixed = 0;
         for (var cell : content.fixed()) {
@@ -253,7 +325,7 @@ public final class RowLayout {
         return Math.max(0, columns - fixedWidth - Math.max(0, chunks - 1));
     }
 
-    private static int presence(List<TuiSegment> segments) {
+    private static int presence(List<Piece> segments) {
         return segments.isEmpty() ? 0 : 1;
     }
 
@@ -266,7 +338,7 @@ public final class RowLayout {
         return available > 0 ? (int) available : 0;
     }
 
-    private int gridTitleWidth(List<TuiSegment> head, List<TuiSegment> facts, int room) {
+    private int gridTitleWidth(List<Piece> head, List<Piece> facts, int room) {
         if (head.isEmpty()) {
             return 0;
         }
@@ -279,16 +351,16 @@ public final class RowLayout {
         return facts.isEmpty() ? room : Math.clamp(width(head), Math.min(TITLE_MIN_COLUMNS, room), room);
     }
 
-    private static int factsWidth(List<TuiSegment> head, List<TuiSegment> facts, int room, int titleWidth) {
+    private static int factsWidth(List<Piece> head, List<Piece> facts, int room, int titleWidth) {
         if (facts.isEmpty()) {
             return 0;
         }
         return head.isEmpty() ? room : Math.clamp(width(facts), 0, Math.max(0, room - titleWidth));
     }
 
-    private List<TuiSegment> emit(Content content, int titleWidth, int factsWidth, String suffix,
+    private List<Piece> emit(Content content, int titleWidth, int factsWidth, String suffix,
                         boolean ascii, boolean grid) {
-        var line = new ArrayList<TuiSegment>();
+        var line = new ArrayList<Piece>();
         boolean headEmitted = false;
         for (var kind : order) {
             if ((kind == Kind.ID || kind == Kind.TITLE) && headEmitted) {
@@ -301,7 +373,7 @@ public final class RowLayout {
                 }
                 case FACTS -> factsWidth > 0
                                     ? truncate(content.facts(), factsWidth, suffix, factsReserve)
-                                    : List.<TuiSegment>of();
+                                    : List.<Piece>of();
                 default -> fixedRendered(cellOf(content.fixed(), kind), suffix, ascii, grid);
             };
             append(line, rendered);
@@ -309,7 +381,7 @@ public final class RowLayout {
         return List.copyOf(line);
     }
 
-    private static List<TuiSegment> fixedRendered(@Nullable Cell cell, String suffix, boolean ascii,
+    private static List<Piece> fixedRendered(@Nullable Cell cell, String suffix, boolean ascii,
                         boolean grid) {
         if (cell == null) {
             return List.of();
@@ -317,8 +389,8 @@ public final class RowLayout {
         if (grid) {
             return fixedSegments(cell, suffix, ascii);
         }
-        var text = cellText(cell, ascii);
-        return text.isEmpty() ? List.of() : List.of(segment(text, roleOf(cell)));
+        var piece = cellPiece(cell, ascii);
+        return piece.text().isEmpty() ? List.of() : List.of(piece);
     }
 
     private boolean fixedAfterHead() {
@@ -333,7 +405,7 @@ public final class RowLayout {
         return false;
     }
 
-    private List<TuiSegment> headCells(List<TuiSegment> id, List<TuiSegment> title, int titleWidth,
+    private List<Piece> headCells(List<Piece> id, List<Piece> title, int titleWidth,
                         String suffix) {
         if (titleWidth <= 0) {
             return List.of();
@@ -343,30 +415,31 @@ public final class RowLayout {
         if (written >= titleWidth) {
             return head;
         }
-        var padded = new ArrayList<TuiSegment>(head.size() + 1);
+        var padded = new ArrayList<Piece>(head.size() + 1);
         padded.addAll(head);
-        padded.add(TuiSegment.plain(SEPARATOR.repeat(titleWidth - written)));
+        padded.add(plainPiece(SEPARATOR.repeat(titleWidth - written)));
         return List.copyOf(padded);
     }
 
-    private static List<TuiSegment> fixedSegments(Cell cell, String suffix, boolean ascii) {
+    private static List<Piece> fixedSegments(Cell cell, String suffix, boolean ascii) {
         int width = cell.declaredWidth();
-        var fitted = truncateText(cellText(cell, ascii), width, suffix);
-        var segments = new ArrayList<TuiSegment>(2);
-        segments.add(segment(fitted, roleOf(cell)));
+        var piece = cellPiece(cell, ascii);
+        var fitted = truncateText(piece.text(), width, suffix);
+        var segments = new ArrayList<Piece>(2);
+        segments.add(fittedPiece(piece, fitted));
         int written = TuiLayout.displayWidth(fitted);
         if (written < width) {
-            segments.add(TuiSegment.plain(SEPARATOR.repeat(width - written)));
+            segments.add(plainPiece(SEPARATOR.repeat(width - written)));
         }
         return segments;
     }
 
-    private static void append(List<TuiSegment> line, List<TuiSegment> rendered) {
+    private static void append(List<Piece> line, List<Piece> rendered) {
         if (rendered.isEmpty()) {
             return;
         }
         if (!line.isEmpty()) {
-            line.add(TuiSegment.plain(SEPARATOR));
+            line.add(plainPiece(SEPARATOR));
         }
         line.addAll(rendered);
     }
@@ -416,14 +489,15 @@ public final class RowLayout {
      * @param ascii whether the locale is not UTF-8
      * @return the cells' segments, one space between two cells, each keeping its role
      */
-    private static List<TuiSegment> group(List<Cell> cells, boolean ascii) {
-        var segments = new ArrayList<TuiSegment>();
+    private static List<Piece> group(List<Cell> cells, boolean ascii) {
+        var segments = new ArrayList<Piece>();
         for (var cell : cells) {
             if (!segments.isEmpty()) {
-                segments.add(TuiSegment.plain(SEPARATOR));
+                segments.add(plainPiece(SEPARATOR));
             }
             for (var segment : cell.segments()) {
-                segments.add(ascii ? segment(Glyphs.ascii(segment.text()), segment.role()) : segment);
+                var run = textPiece(segment.text(), segment.role());
+                segments.add(ascii ? asciiPiece(run) : run);
             }
         }
         return List.copyOf(segments);
@@ -431,6 +505,44 @@ public final class RowLayout {
 
     private static TuiSegment segment(String text, Style.@Nullable Role role) {
         return role == null ? TuiSegment.plain(text) : TuiSegment.styled(text, role);
+    }
+
+    /**
+     * A cell's text as one run, with its leading glyph marked. The state cell carries the glyph
+     * its state selects, including its ASCII fallback supplied by the view under a non-UTF-8
+     * locale, so the run keeps that glyph's identity for the colour role.
+     *
+     * @param cell  the cell
+     * @param ascii whether the locale is not UTF-8
+     * @return the cell's run
+     */
+    private static Piece cellPiece(Cell cell, boolean ascii) {
+        var role = roleOf(cell);
+        var raw = cell.text();
+        var rendered = ascii ? Glyphs.ascii(raw) : raw;
+        if (role == null || !role.coloured()) {
+            return new Piece(rendered, role, 0);
+        }
+        int rawEnd = Math.max(0, Glyphs.leadingGlyphEnd(raw));
+        if (rawEnd > 0) {
+            int glyphEnd = ascii ? Glyphs.ascii(raw.substring(0, rawEnd)).length() : rawEnd;
+            return new Piece(rendered, role, glyphEnd);
+        }
+        if (cell.kind() == Kind.STATE && !rendered.isEmpty()
+                            && (rendered.length() == 1 || rendered.charAt(1) == ' ')
+                            && "+|!xo-.".indexOf(rendered.charAt(0)) >= 0) {
+            return new Piece(rendered, role, 1);
+        }
+        return new Piece(rendered, role, 0);
+    }
+
+    private static Piece fittedPiece(Piece original, String fitted) {
+        int glyphEnd = 0;
+        if (original.glyphEnd() > 0 && fitted.length() >= original.glyphEnd()
+                            && fitted.startsWith(original.text().substring(0, original.glyphEnd()))) {
+            glyphEnd = original.glyphEnd();
+        }
+        return new Piece(fitted, original.role(), glyphEnd);
     }
 
     private static String cellText(Cell cell, boolean ascii) {
@@ -463,16 +575,16 @@ public final class RowLayout {
      * @param title the title's segments
      * @return the id followed by the title, one space between them, or the one that exists
      */
-    private static List<TuiSegment> concat(List<TuiSegment> id, List<TuiSegment> title) {
+    private static List<Piece> concat(List<Piece> id, List<Piece> title) {
         if (id.isEmpty()) {
             return title;
         }
         if (title.isEmpty()) {
             return id;
         }
-        var all = new ArrayList<TuiSegment>(id.size() + title.size() + 1);
+        var all = new ArrayList<Piece>(id.size() + title.size() + 1);
         all.addAll(id);
-        all.add(TuiSegment.plain(SEPARATOR));
+        all.add(plainPiece(SEPARATOR));
         all.addAll(title);
         return List.copyOf(all);
     }
@@ -485,7 +597,7 @@ public final class RowLayout {
      * @return the id and, when the title still fits beside it, the title; the separator is emitted
      *         only when the title renders
      */
-    private static List<TuiSegment> headWithin(List<TuiSegment> id, List<TuiSegment> title, int width,
+    private static List<Piece> headWithin(List<Piece> id, List<Piece> title, int width,
                         String suffix) {
         if (id.isEmpty()) {
             return truncate(title, width, suffix);
@@ -505,7 +617,7 @@ public final class RowLayout {
      * @param suffix   the cut suffix
      * @return the segments cut to {@code width}, each keeping its role, the suffix ending the cut
      */
-    private static List<TuiSegment> truncate(List<TuiSegment> segments, int width, String suffix) {
+    private static List<Piece> truncate(List<Piece> segments, int width, String suffix) {
         return cut(segments, width, suffix);
     }
 
@@ -516,7 +628,7 @@ public final class RowLayout {
      * @param keep     the leading columns that are never cut; the tail is cut instead
      * @return the segments cut to {@code width}, the leading {@code keep} columns whole
      */
-    private static List<TuiSegment> truncate(List<TuiSegment> segments, int width, String suffix, int keep) {
+    private static List<Piece> truncate(List<Piece> segments, int width, String suffix, int keep) {
         if (keep <= 0) {
             return cut(segments, width, suffix);
         }
@@ -537,13 +649,13 @@ public final class RowLayout {
             return cut(segments, width, suffix);
         }
         var tail = cut(segments.subList(index, segments.size()), width - kept, suffix);
-        var fitted = new ArrayList<TuiSegment>(index + tail.size());
+        var fitted = new ArrayList<Piece>(index + tail.size());
         fitted.addAll(segments.subList(0, index));
         fitted.addAll(tail);
         return List.copyOf(fitted);
     }
 
-    private static List<TuiSegment> cut(List<TuiSegment> segments, int width, String suffix) {
+    private static List<Piece> cut(List<Piece> segments, int width, String suffix) {
         if (width <= 0) {
             return List.of();
         }
@@ -554,10 +666,10 @@ public final class RowLayout {
         if (width <= suffixWidth) {
             // A cut suffix wider than the room left over would push the row past its columns: the
             // bound is the row's own width, so the suffix is dropped rather than overflowing.
-            return width >= suffixWidth ? List.of(segment(suffix, null)) : List.of();
+            return width >= suffixWidth ? List.of(plainPiece(suffix)) : List.of();
         }
         int budget = width - suffixWidth;
-        var fitted = new ArrayList<TuiSegment>(segments.size() + 1);
+        var fitted = new ArrayList<Piece>(segments.size() + 1);
         int used = 0;
         for (var segment : segments) {
             int room = budget - used;
@@ -566,19 +678,19 @@ public final class RowLayout {
             }
             var head = headToWidth(segment.text(), room);
             if (!head.isEmpty()) {
-                fitted.add(segment(head, segment.role()));
+                fitted.add(fittedPiece(segment, head));
                 used += TuiLayout.displayWidth(head);
             }
             if (TuiLayout.displayWidth(segment.text()) > TuiLayout.displayWidth(head)) {
-                fitted.add(segment(suffix, null));
+                fitted.add(plainPiece(suffix));
                 return List.copyOf(fitted);
             }
         }
-        fitted.add(segment(suffix, null));
+        fitted.add(plainPiece(suffix));
         return List.copyOf(fitted);
     }
 
-    private static int width(TuiSegment segment) {
+    private static int width(Piece segment) {
         return TuiLayout.displayWidth(segment.text());
     }
 
@@ -599,7 +711,7 @@ public final class RowLayout {
         return text.substring(0, end);
     }
 
-    private static int width(List<TuiSegment> segments) {
+    private static int width(List<Piece> segments) {
         int width = 0;
         for (var segment : segments) {
             width += TuiLayout.displayWidth(segment.text());

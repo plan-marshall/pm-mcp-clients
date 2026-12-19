@@ -120,6 +120,48 @@ class ReportItemLocalizationTest {
                 () -> assertEquals(fallback, missingOutcome.localizedSubject("en")));
     }
 
+    @Test
+    @DisplayName("localizedSubject keeps the wire subject when an argument, count or selector is missing")
+    void localizedSubjectRequiresCompleteArguments() {
+        var project = "project-" + Generators.letterStrings(4, 8).next();
+        var plan = "plan-" + Generators.letterStrings(4, 8).next();
+        var wireRelease = project + " was released: 4 plans and 2 epics ended";
+        var missingCounts = item(project, ReportKind.PROJECT_RELEASED, wireRelease,
+                Map.of("project", project), NOW.minus(Duration.ofDays(3)), null, null, null);
+        var completeRelease = item(project, ReportKind.PROJECT_RELEASED, "ignored",
+                Map.of("project", project, "plans", 4, "epics", 2),
+                NOW.minus(Duration.ofDays(3)), null, null, null);
+        var missingProject = item(project, ReportKind.PROJECT_RELEASED, "project fallback",
+                Map.of("plans", 4, "epics", 2), NOW.minus(Duration.ofDays(3)), null, null, null);
+        var revisedWire = plan + " was revised: in a chat";
+        var missingSelector = item(project, ReportKind.PLAN_REVISED, revisedWire,
+                Map.of("plan", plan), NOW.minus(Duration.ofDays(3)), null, null, null);
+        var completeSelector = item(project, ReportKind.PLAN_REVISED, "ignored",
+                Map.of("plan", plan, "how", "replan", "trigger", "review"),
+                NOW.minus(Duration.ofDays(3)), null, null, null);
+        var completeBranch = item(project, ReportKind.PLAN_STARTED, "ignored",
+                Map.of("plan", plan, "by", "operator"), NOW.minus(Duration.ofDays(3)), null, null, null);
+        var missingBranchArg = item(project, ReportKind.PLAN_STARTED, "started fallback",
+                Map.of("plan", plan, "by", "epic"), NOW.minus(Duration.ofDays(3)), null, null, null);
+        var noChange = item(project, ReportKind.PLAN_ENDED, "ended: no change",
+                Map.of("outcome", "no change"), NOW.minus(Duration.ofDays(3)), null, null, null);
+
+        assertAll(
+                () -> assertEquals(wireRelease, missingCounts.localizedSubject("en")),
+                () -> assertEquals(wireRelease, missingCounts.localizedSubject("de")),
+                () -> assertEquals(project + " was released: 4 plans and 2 epics ended",
+                        completeRelease.localizedSubject("en")),
+                () -> assertEquals(project + " wurde abgegeben: 4 Pl\u00e4ne und 2 Epics beendet",
+                        completeRelease.localizedSubject("de")),
+                () -> assertEquals("project fallback", missingProject.localizedSubject("en")),
+                () -> assertEquals(revisedWire, missingSelector.localizedSubject("en")),
+                () -> assertEquals(plan + " was revised: re-planned after review",
+                        completeSelector.localizedSubject("en")),
+                () -> assertEquals(plan + " started by you", completeBranch.localizedSubject("en")),
+                () -> assertEquals("started fallback", missingBranchArg.localizedSubject("en")),
+                () -> assertEquals("ist beendet: ohne \u00c4nderung", noChange.localizedSubject("de")));
+    }
+
     private static ReportItem item(String project, ReportKind kind, String subject,
                                    Map<String, Object> subjectParams, Instant createdAt, Instant sentAt,
                                    String rawCreated, String rawSent) {
