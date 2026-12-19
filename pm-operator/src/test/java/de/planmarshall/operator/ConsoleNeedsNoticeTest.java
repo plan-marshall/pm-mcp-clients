@@ -74,7 +74,8 @@ class ConsoleNeedsNoticeTest {
             }
         });
         rendered = new ByteArrayOutputStream();
-        terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered);
+        terminal = new DumbTerminal("xterm", "xterm-256color",
+                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8);
         reader = LineReaderBuilder.builder().terminal(terminal).build();
     }
 

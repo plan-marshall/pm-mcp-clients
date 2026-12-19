@@ -571,7 +571,8 @@ class AsciiOutputPromptsTest {
             }
         });
         var rendered = new ByteArrayOutputStream();
-        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
+        try (var terminal = new DumbTerminal("xterm", "xterm-256color",
+                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var context = langCContext("", rendered);
             var console = new PmConsole(context);

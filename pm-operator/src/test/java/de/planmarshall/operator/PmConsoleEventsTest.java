@@ -220,7 +220,8 @@ class PmConsoleEventsTest {
         var rendered = new ByteArrayOutputStream();
         var input = new ByteArrayInputStream("web copy ssh\nexit\n".getBytes(StandardCharsets.UTF_8));
         var context = new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment),
-                            () -> new DumbTerminal(input, rendered), null);
+                            () -> new DumbTerminal("xterm", "xterm-256color", input, rendered,
+                                                StandardCharsets.UTF_8), null);
 
         assertEquals(0, new PmConsole(context).run());
 

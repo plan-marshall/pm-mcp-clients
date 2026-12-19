@@ -355,8 +355,11 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
             for (int index = 0; index < parts.length; index++) {
                 var part = parts[index];
                 if ("38".equals(part) || "48".equals(part)) {
-                    if ("48".equals(part)) {
-                        backgroundIndex = 8;
+                    int extended = extendedColour(parts, index);
+                    if ("38".equals(part)) {
+                        colourIndex = extended >= 0 ? extended : colourIndex;
+                    } else {
+                        backgroundIndex = extended >= 0 ? extended : 8;
                     }
                     index += extendedColourOperands(parts, index);
                     continue;
@@ -406,6 +409,31 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
                 // A parameter the screen text does not carry.
             }
             return null;
+        }
+
+        /**
+         * @param parts the SGR parameters
+         * @param index the position of the {@code 38} or {@code 48} introducer
+         * @return the colour index of an indexed (5;n) or packed RGB (2;r;g;b) colour, or -1 when
+         *         the sequence is malformed
+         */
+        private static int extendedColour(String[] parts, int index) {
+            if (index + 1 >= parts.length) {
+                return -1;
+            }
+            if ("5".equals(parts[index + 1]) && index + 2 < parts.length) {
+                return Math.clamp(parseInt(parts[index + 2], -1), -1, 255);
+            }
+            if ("2".equals(parts[index + 1]) && index + 4 < parts.length) {
+                int red = parseInt(parts[index + 2], -1);
+                int green = parseInt(parts[index + 3], -1);
+                int blue = parseInt(parts[index + 4], -1);
+                if (red < 0 || red > 255 || green < 0 || green > 255 || blue < 0 || blue > 255) {
+                    return -1;
+                }
+                return 0x1000000 | red << 16 | green << 8 | blue;
+            }
+            return -1;
         }
 
         /**

@@ -161,11 +161,12 @@ class PmConsoleBehaviourTest {
     @DisplayName("an envelope decision notifies with the scope the envelope declares")
     void notificationFromEnvelope() throws Exception {
         var rendered = new ByteArrayOutputStream();
-        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
+        try (var terminal = new DumbTerminal("xterm", "xterm-256color",
+                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var context = new OperatorContext(fixture.environment(), tempDir, true,
                                 ClientEnvironment.capture(fixture.environment()),
-                                () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered), null);
+                                () -> terminal, null);
             new PmConsole(context).applyConsoleEvent("decision.opened", Map.of(
                                                     "event", "decision.opened",
                                                     "id", 7,
@@ -198,11 +199,12 @@ class PmConsoleBehaviourTest {
             }
         });
         var rendered = new ByteArrayOutputStream();
-        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
+        try (var terminal = new DumbTerminal("xterm", "xterm-256color",
+                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var context = new OperatorContext(fixture.environment(), tempDir, true,
                                 ClientEnvironment.capture(fixture.environment()),
-                                () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered), null);
+                                () -> terminal, null);
             var console = new PmConsole(context);
             var decision = Map.<String, Object>of("event", "decision.opened",
                                 "data", Map.of("decision", Map.of(
@@ -233,10 +235,11 @@ class PmConsoleBehaviourTest {
             }
         });
         var rendered = new ByteArrayOutputStream();
-        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
+        try (var terminal = new DumbTerminal("xterm", "xterm-256color",
+                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var context = new OperatorContext(fixture.environment(), tempDir, true,
                                 ClientEnvironment.capture(fixture.environment()),
-                                () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered), null);
+                                () -> terminal, null);
             new PmConsole(context).refreshSetupBadge("en", terminal);
         }
         assertTrue(rendered.toString(StandardCharsets.UTF_8).contains("pm-operator [setup 3/7]"),
@@ -289,8 +292,11 @@ class PmConsoleBehaviourTest {
         };
         var console = new PmConsole(new OperatorContext(fixture.environment(), tempDir, true,
                             ClientEnvironment.capture(fixture.environment()),
-                            () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered), null));
-        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
+                            () -> new DumbTerminal("xterm", "xterm-256color",
+                                                new ByteArrayInputStream(new byte[0]), rendered,
+                                                StandardCharsets.UTF_8), null));
+        try (var terminal = new DumbTerminal("xterm", "xterm-256color",
+                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var thread = console.startEventListener(reader, terminal);
             try {
@@ -310,11 +316,12 @@ class PmConsoleBehaviourTest {
     @DisplayName("the notification payload names the scope and the kind, never the question text")
     void notificationPayload() throws Exception {
         var rendered = new ByteArrayOutputStream();
-        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
+        try (var terminal = new DumbTerminal("xterm", "xterm-256color",
+                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var context = new OperatorContext(fixture.environment(), tempDir, true,
                                 ClientEnvironment.capture(fixture.environment()),
-                                () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered), null);
+                                () -> terminal, null);
             new PmConsole(context).applyConsoleEvent("question", Map.of(
                                 "type", "question", "id", "Q-1", "scope", "plan fix-relay",
                                 "summary", "a secret summary", "text", "the text of the question"), reader);
@@ -926,10 +933,11 @@ class PmConsoleBehaviourTest {
             }
         });
         var rendered = new ByteArrayOutputStream();
-        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
+        try (var terminal = new DumbTerminal("xterm", "xterm-256color",
+                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var context = new OperatorContext(fixture.environment(), tempDir, true,
                                 ClientEnvironment.capture(fixture.environment()),
-                                () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered), null);
+                                () -> terminal, null);
             var console = new PmConsole(context);
             console.refreshBadges(terminal);
             assertEquals(List.of("setup demo-proj 1/4"), console.currentBadges());

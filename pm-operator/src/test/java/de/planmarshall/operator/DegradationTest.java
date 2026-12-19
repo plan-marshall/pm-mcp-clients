@@ -187,6 +187,25 @@ class DegradationTest {
     }
 
     @Test
+    @DisplayName("a dumb terminal JLine built still disables OSC, bell and tab insertion when TERM names xterm")
+    void dumbTerminalTypeWinsOverEnvironment() throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            var user = Generators.letterStrings(4, 12).next();
+            var host = Generators.letterStrings(4, 12).next();
+            var output = runDumbConsole(fixture,
+                                Map.of("TERM", "xterm-256color", "USER", user, "HOSTNAME", host),
+                                "\u0007he\t\nweb copy ssh\nexit\n");
+
+            assertAll(
+                                () -> assertTrue(output.contains("Commands:"), output),
+                                () -> assertFalse(output.contains("\u0007"), output),
+                                () -> assertTrue(output.contains("ssh -L 7420:127.0.0.1:7420 " + user + "@" + host),
+                                                    output),
+                                () -> assertFalse(output.contains("\u001b]52;c;"), output));
+        }
+    }
+
+    @Test
     @DisplayName("piped output without a terminal carries no SGR sequence")
     void pipedOutputCarriesNoSgr() throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()

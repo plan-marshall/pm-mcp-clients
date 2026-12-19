@@ -176,7 +176,8 @@ public final class PmConsole {
         var completer = completer();
         installedCompleter = completer;
 
-        var capability = TerminalCapability.forEnvironment(context.isInteractiveTerminal(), context.environment());
+        var capability = TerminalCapability.forEnvironment(context.isInteractiveTerminal(), context.environment(),
+                            terminal.getType());
         var readerBuilder = LineReaderBuilder.builder()
                             .terminal(terminal)
                             .completer(completer)
@@ -621,7 +622,7 @@ public final class PmConsole {
             return;
         }
         if (parts.length >= 3 && "copy".equals(parts[1]) && "ssh".equals(parts[2])) {
-            copySshCommand(out);
+            copySshCommand(out, terminal);
             return;
         }
         if (parts.length >= 2 && "pair".equals(parts[1])) {
@@ -653,13 +654,13 @@ public final class PmConsole {
         return Glyphs.asciiMode(context.clientEnvironment().buildEnvironment()) ? Glyphs.ascii(text) : text;
     }
 
-    private void copySshCommand(PrintWriter out) {
+    private void copySshCommand(PrintWriter out, Terminal terminal) {
         var user = context.environment().getOrDefault("USER", System.getProperty("user.name", "user"));
         var host = getHostname();
         var sshCmd = MessageCatalogue.format(locale(), "operator.entry.ssh_command",
                             Map.of("port", webPort, "user", user, "host", host)).strip();
-        if (TerminalCapability.forEnvironment(context.isInteractiveTerminal(), context.environment())
-                            .oscEnabled()) {
+        if (TerminalCapability.forEnvironment(context.isInteractiveTerminal(), context.environment(),
+                            terminal.getType()).oscEnabled()) {
             // ANSI OSC 52 clipboard escape sequence
             var base64 = Base64.getEncoder().encodeToString(sshCmd.getBytes(StandardCharsets.UTF_8));
             out.print("\033]52;c;" + base64 + "\007");
@@ -1042,7 +1043,7 @@ public final class PmConsole {
                         @Nullable String scope) {
         if (!notify || kind == null || UNNOTIFIED_KINDS.contains(kind)
                             || !TerminalCapability.forEnvironment(context.isInteractiveTerminal(),
-                            context.environment()).oscEnabled()) {
+                            context.environment(), terminal.getType()).oscEnabled()) {
             return;
         }
         var named = namedScope(scope, eventMap);

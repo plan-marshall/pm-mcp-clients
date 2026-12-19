@@ -67,7 +67,7 @@ public final class TerminalTitle {
                         @Nullable String title) {
         Objects.requireNonNull(terminal, "terminal");
         Objects.requireNonNull(environment, "environment");
-        if (!TerminalCapability.forEnvironment(tty, environment).oscEnabled()) {
+        if (!TerminalCapability.forEnvironment(tty, environment, terminal.getType()).oscEnabled()) {
             return;
         }
         terminal.writer().write(OSC_SET_TITLE
