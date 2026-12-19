@@ -616,8 +616,12 @@ class TuiLayoutTest {
             var gridCells = AnsiScreen.parse(gridLine.toAnsi(), 40, 1).cellStyles().getFirst();
             var plainWord = new TuiRow("word", List.of(TuiSegment.styled("+ word", Style.Role.DONE)),
                                 null, false, false);
+            var preConverted = TuiRow.laidOut("pre", RowLayout.builder()
+                                .state("+ done", Style.Role.DONE).title("row").build(), null);
             var wordLine = onlyRow(ascii, plainWord, -1, 40);
             var wordCells = AnsiScreen.parse(wordLine.toAnsi(), 40, 1).cellStyles().getFirst();
+            var preLine = onlyRow(ascii, preConverted, -1, 40);
+            var preCells = AnsiScreen.parse(preLine.toAnsi(), 40, 1).cellStyles().getFirst();
 
             assertAll(
                                 () -> assertEquals("  + done", line.toString().stripTrailing()),
@@ -626,6 +630,9 @@ class TuiLayoutTest {
                                 () -> assertEquals("  + done row", gridLine.toString().stripTrailing()),
                                 () -> assertEquals(2, gridCells.get(2).colour(), gridLine.toAnsi()),
                                 () -> assertEquals(-1, gridCells.get(4).colour(), gridLine.toAnsi()),
+                                () -> assertEquals("  + done row", preLine.toString().stripTrailing()),
+                                () -> assertEquals(2, preCells.get(2).colour(), preLine.toAnsi()),
+                                () -> assertEquals(-1, preCells.get(4).colour(), preLine.toAnsi()),
                                 () -> assertEquals("  + word", wordLine.toString().stripTrailing()),
                                 () -> assertTrue(wordCells.stream().allMatch(cell -> cell.colour() < 0),
                                                     wordLine.toAnsi())

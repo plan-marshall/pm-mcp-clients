@@ -180,6 +180,22 @@ public class Glyphs {
     }
 
     /**
+     * @param text the visible text of a state cell
+     * @return {@code true} when the text starts with the ASCII state glyph of any state, alone or
+     *         before a space
+     */
+    static boolean startsWithAsciiStateGlyph(String text) {
+        Objects.requireNonNull(text, "text");
+        for (var state : NodeState.values()) {
+            var glyph = stateGlyph(state, true);
+            if (text.equals(glyph) || text.startsWith(glyph + " ")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * @param environment the process environment
      * @return {@code true} when the locale is not UTF-8, so the client renders the ASCII table
      */

@@ -528,10 +528,9 @@ public final class RowLayout {
             int glyphEnd = ascii ? Glyphs.ascii(raw.substring(0, rawEnd)).length() : rawEnd;
             return new Piece(rendered, role, glyphEnd);
         }
-        if (cell.kind() == Kind.STATE && !rendered.isEmpty()
-                            && (rendered.length() == 1 || rendered.charAt(1) == ' ')
-                            && "+|!xo-.".indexOf(rendered.charAt(0)) >= 0) {
-            return new Piece(rendered, role, 1);
+        if (cell.kind() == Kind.STATE && Glyphs.startsWithAsciiStateGlyph(rendered)) {
+            int glyphEnd = rendered.indexOf(' ');
+            return new Piece(rendered, role, glyphEnd < 0 ? rendered.length() : glyphEnd);
         }
         return new Piece(rendered, role, 0);
     }
