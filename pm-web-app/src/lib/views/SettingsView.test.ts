@@ -917,6 +917,48 @@ describe('the machine settings panels of the one settings view', () => {
     expect(screen.getByText(/GitHub · Fine-grained/)).toBeInTheDocument();
   });
 
+  it('offers the add act at the empty credential list and posts the credential', async () => {
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({
+      ...settings,
+      credentials: [],
+    });
+    const setCredentialSpy = vi.spyOn(apiClient, 'setCredential').mockResolvedValue();
+    render(SettingsView);
+    await openTab('Credentials');
+
+    await waitFor(() => expect(screen.getByTestId('credentials-section')).toBeInTheDocument());
+    expect(screen.getByTestId('credentials-section')).toHaveTextContent(
+      'No token is kept on this machine.',
+    );
+    const entry = screen.getByTestId('credential-entry');
+    expect(entry).toBeInTheDocument();
+    expect(entry).toHaveTextContent('GitHub');
+    expect(screen.getByTestId('credentials-section').querySelector('.credential-list')).toBeNull();
+
+    await fireEvent.input(screen.getByTestId('credential-secret-input'), {
+      target: { value: 'ghp_secret' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: /store the secret/i }));
+
+    await waitFor(() => expect(setCredentialSpy).toHaveBeenCalledWith('github', 'ghp_secret'));
+  });
+
+  it('offers no second credential entry for the stored credential’s key', async () => {
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({
+      ...settings,
+      credentials: [settings.credentials[0]],
+    });
+    render(SettingsView);
+    await openTab('Credentials');
+
+    await waitFor(() => expect(screen.getByTestId('rotate-github')).toBeInTheDocument());
+    const panel = screen.getByTestId('settings-panel-credentials');
+    expect(screen.queryByTestId('credential-entry')).toBeNull();
+    expect(panel.querySelectorAll('[data-testid="rotate-github"]')).toHaveLength(1);
+    expect(panel.querySelectorAll('[data-testid="replace-github"]')).toHaveLength(1);
+    expect(panel.querySelectorAll('[data-testid="credential-secret-input"]')).toHaveLength(0);
+  });
+
   it('offers the credential acts only at the credential row', async () => {
     render(SettingsView);
     await openTab('Credentials');

@@ -9,6 +9,7 @@
   import SecretField from '../components/SecretField.svelte';
   import TextField from '../components/TextField.svelte';
   import Marker from '../components/Marker.svelte';
+  import CredentialEntry from '../components/CredentialEntry.svelte';
   import FormStatus from '../components/FormStatus.svelte';
   import ActionBar from '../components/ActionBar.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
@@ -1497,6 +1498,10 @@
           <h2 class="settings-section__title">{$t('web.settings.credentials.title')}</h2>
           {#if settings.credentials.length === 0}
             <p class="empty-text">{$t('web.settings.credentials.none')}</p>
+            <CredentialEntry
+              credentialKey="github"
+              label={$t('web.settings.credentials.provider.github')}
+            />
           {:else}
             <ul class="credential-list list-rows">
               {#each settings.credentials as credential}
@@ -1875,6 +1880,7 @@
    */
   .settings-section :global(.field),
   .settings-section :global(.radio-group),
+  .settings-section :global(.credential-entry),
   .settings-section .field-row {
     max-width: 480px;
   }
