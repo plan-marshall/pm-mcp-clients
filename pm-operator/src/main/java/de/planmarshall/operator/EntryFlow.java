@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 import org.jline.reader.EndOfFileException;
@@ -402,7 +403,7 @@ public final class EntryFlow {
     private static @Nullable String readDumbLine(LineReader reader, OperatorContext context, PrintWriter out,
                         String prompt) {
         var terminal = reader.getTerminal();
-        var interrupted = new java.util.concurrent.atomic.AtomicBoolean();
+        var interrupted = new AtomicBoolean();
         var previous = Signals.register("INT", () -> interrupted.set(true));
         out.print(AsciiOutput.text(context, prompt));
         out.flush();

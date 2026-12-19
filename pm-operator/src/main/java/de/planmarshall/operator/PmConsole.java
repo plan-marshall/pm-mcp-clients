@@ -33,6 +33,7 @@ import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.reader.UserInterruptException;
+import org.jline.reader.Widget;
 import org.jline.reader.impl.completer.StringsCompleter;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
@@ -186,7 +187,7 @@ public final class PmConsole {
         var reader = readerBuilder.build();
         if (!TerminalCapability.forEnvironment(context.isInteractiveTerminal(), context.environment())
                             .attributesEnabled()) {
-            var widget = (org.jline.reader.Widget) () -> {
+            var widget = (Widget) () -> {
                 reader.printAbove(MessageCatalogue.format(locale(), "operator.console.dumb.history_search", Map.of()));
                 return true;
             };
@@ -1030,7 +1031,7 @@ public final class PmConsole {
                         @Nullable String scope) {
         if (!notify || kind == null || UNNOTIFIED_KINDS.contains(kind)
                             || !TerminalCapability.forEnvironment(context.isInteractiveTerminal(),
-                                                context.environment()).oscEnabled()) {
+                            context.environment()).oscEnabled()) {
             return;
         }
         var named = TerminalSanitizer.sanitizeLine(namedScope(scope, eventMap));
@@ -1156,8 +1157,8 @@ public final class PmConsole {
         var name = epic
                             ? firstNonBlank(stripPrefix(named, "epic "), epicId)
                             : project
-                                ? firstNonBlank(stripPrefix(stripPrefix(named, "setup of "), "project "), projectId)
-                                : firstNonBlank(stripPrefix(named, "plan "), planId);
+                            ? firstNonBlank(stripPrefix(stripPrefix(named, "setup of "), "project "), projectId)
+                            : firstNonBlank(stripPrefix(named, "plan "), planId);
         return Map.of("scope", selector, "name", TerminalSanitizer.sanitizeLine(firstNonBlank(name, named)));
     }
 

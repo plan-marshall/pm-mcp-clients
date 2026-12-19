@@ -518,7 +518,7 @@ public final class TuiLayout {
             if (index == menu.selectedIndex()) {
                 lines.add(new BodyLine(new AttributedString(padLine(rendered, width),
                                     style.attributesEnabled() ? AttributedStyle.DEFAULT.inverse()
-                                                                : AttributedStyle.DEFAULT), rowIndex));
+                                                        : AttributedStyle.DEFAULT), rowIndex));
             } else {
                 lines.add(new BodyLine(new AttributedString(padLine(rendered, width)), rowIndex));
             }

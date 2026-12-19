@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -37,29 +36,29 @@ class Plan26TextsTest {
     @DisplayName("the German landing axis is Abschluss in onboarding, settings, units and needs")
     void germanLandingAxisIsAbschluss() {
         assertAll(
-                            () -> assertEquals("Abschluss", de("onboard.defaults.review.landing")),
-                            () -> assertEquals("Abschluss", de("onboard.field.landing")),
-                            () -> assertEquals("Abschluss", de("unit.axis.landing")),
-                            () -> assertEquals("Abschluss", de("control.aspect.landing")),
-                            () -> assertEquals("Abschluss fehlgeschlagen", de("overview.needs.landing_failed")),
-                            () -> assertEquals("Abschluss", de("overview.needs.short.landing_failed")),
-                            () -> assertEquals("Abschluss CI-Fehler \u00b7 l\u00e4uft",
-                                                MessageCatalogue.format("de", "overview.landing.unit",
-                                                                    Map.of("unit", "CI-Fehler", "state", "l\u00e4uft"))),
-                            () -> assertEquals("landing CI failure \u00b7 running",
-                                                MessageCatalogue.format("en", "overview.landing.unit",
-                                                                    Map.of("unit", "CI failure", "state", "running"))),
-                            () -> assertEquals("1 Abschluss fehlgeschlagen",
-                                                MessageCatalogue.format("de", "operator.console.badge.landing_failed",
-                                                                    Map.of("count", 1))),
-                            () -> assertEquals("2 Abschl\u00fcsse fehlgeschlagen",
-                                                MessageCatalogue.format("de", "operator.console.badge.landing_failed",
-                                                                    Map.of("count", 2))),
-                            () -> assertTrue(MessageCatalogue.format("de", "operator.console.notice.landing_failed",
-                                                Map.of("epic", "relay", "reason", "conflict")).contains("der Abschluss")),
-                            () -> assertTrue(MessageCatalogue.format("de", "overview.landing.removal",
-                                                Map.of("count", 2, "state", "l\u00e4uft"))
-                                                .startsWith("Entfernen von 2 verschobenen Dokumenten aus git"))
+                () -> assertEquals("Abschluss", de("onboard.defaults.review.landing")),
+                () -> assertEquals("Abschluss", de("onboard.field.landing")),
+                () -> assertEquals("Abschluss", de("unit.axis.landing")),
+                () -> assertEquals("Abschluss", de("control.aspect.landing")),
+                () -> assertEquals("Abschluss fehlgeschlagen", de("overview.needs.landing_failed")),
+                () -> assertEquals("Abschluss", de("overview.needs.short.landing_failed")),
+                () -> assertEquals("Abschluss CI-Fehler \u00b7 l\u00e4uft",
+                        MessageCatalogue.format("de", "overview.landing.unit",
+                                Map.of("unit", "CI-Fehler", "state", "l\u00e4uft"))),
+                () -> assertEquals("landing CI failure \u00b7 running",
+                        MessageCatalogue.format("en", "overview.landing.unit",
+                                Map.of("unit", "CI failure", "state", "running"))),
+                () -> assertEquals("1 Abschluss fehlgeschlagen",
+                        MessageCatalogue.format("de", "operator.console.badge.landing_failed",
+                                Map.of("count", 1))),
+                () -> assertEquals("2 Abschl\u00fcsse fehlgeschlagen",
+                        MessageCatalogue.format("de", "operator.console.badge.landing_failed",
+                                Map.of("count", 2))),
+                () -> assertTrue(MessageCatalogue.format("de", "operator.console.notice.landing_failed",
+                        Map.of("epic", "relay", "reason", "conflict")).contains("der Abschluss")),
+                () -> assertTrue(MessageCatalogue.format("de", "overview.landing.removal",
+                        Map.of("count", 2, "state", "l\u00e4uft"))
+                        .startsWith("Entfernen von 2 verschobenen Dokumenten aus git"))
         );
     }
 
@@ -67,8 +66,8 @@ class Plan26TextsTest {
     @DisplayName("the German chat key names its noun with a capital letter")
     void chatKeyNounIsCapitalised() {
         assertAll(
-                            () -> assertEquals("h) chat", en("operator.decision.prompt.chat")),
-                            () -> assertEquals("t) Chat", de("operator.decision.prompt.chat"))
+                () -> assertEquals("h) chat", en("operator.decision.prompt.chat")),
+                () -> assertEquals("t) Chat", de("operator.decision.prompt.chat"))
         );
     }
 
@@ -76,21 +75,21 @@ class Plan26TextsTest {
     @DisplayName("the English help descriptions name what the verbs do, and the German role word is Rolle")
     void helpDescriptionsAreNotPlaceholders() {
         assertAll(
-                            () -> assertEquals("Runs a recipe of the project.", en("recipe.description")),
-                            () -> assertEquals("Runs a recipe of the project.",
-                                                en("pm-operator.recipe.usage.description")),
-                            () -> assertEquals("Lists, reads, or opens unread reports.", en("reports.description")),
-                            () -> assertEquals("Lists, reads, or opens unread reports.",
-                                                en("pm-operator.reports.usage.description")),
-                            () -> assertEquals("Opens the full-screen overview directly.",
-                                                en("pm-operator.--tui.description")),
-                            () -> assertEquals("Opens the full-screen overview directly.",
-                                                en("pm-operator.option.tui")),
-                            () -> assertEquals("Opens the full-screen overview directly.", en("--tui.description")),
-                            () -> assertEquals("Liest das wirksame Rollenset und qualifiziert eine Rolle.",
-                                                de("roles.description")),
-                            () -> assertEquals("Liest das wirksame Rollenset und qualifiziert eine Rolle.",
-                                                de("pm-operator.roles.usage.description"))
+                () -> assertEquals("Runs a recipe of the project.", en("recipe.description")),
+                () -> assertEquals("Runs a recipe of the project.",
+                        en("pm-operator.recipe.usage.description")),
+                () -> assertEquals("Lists, reads, or opens unread reports.", en("reports.description")),
+                () -> assertEquals("Lists, reads, or opens unread reports.",
+                        en("pm-operator.reports.usage.description")),
+                () -> assertEquals("Opens the full-screen overview directly.",
+                        en("pm-operator.--tui.description")),
+                () -> assertEquals("Opens the full-screen overview directly.",
+                        en("pm-operator.option.tui")),
+                () -> assertEquals("Opens the full-screen overview directly.", en("--tui.description")),
+                () -> assertEquals("Liest das wirksame Rollenset und qualifiziert eine Rolle.",
+                        de("roles.description")),
+                () -> assertEquals("Liest das wirksame Rollenset und qualifiziert eine Rolle.",
+                        de("pm-operator.roles.usage.description"))
         );
     }
 }

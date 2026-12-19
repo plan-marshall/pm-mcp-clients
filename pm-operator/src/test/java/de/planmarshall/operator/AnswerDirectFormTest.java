@@ -368,7 +368,7 @@ class AnswerDirectFormTest {
 
         assertEquals(0, code, err.toString());
         assertTrue(out.toString().contains(
-                            "Frage Q-31 \u00b7 Plan fix-relay \u00b7 execute \u00b7 blockiert den Plan \u00b7 l\u00e4sst sich r\u00fcckg\u00e4ngig machen"),
+                                                "Frage Q-31 \u00b7 Plan fix-relay \u00b7 execute \u00b7 blockiert den Plan \u00b7 l\u00e4sst sich r\u00fcckg\u00e4ngig machen"),
                             out.toString());
     }
 

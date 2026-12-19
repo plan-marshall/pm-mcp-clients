@@ -16,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 import org.jline.terminal.impl.DumbTerminal;
 
 import org.junit.jupiter.api.DisplayName;
@@ -50,10 +52,10 @@ class TerminalTitleTest {
     @Test
     @DisplayName("writes no OSC title on TERM=dumb or TERM=dumb-color")
     void writesNoOscOnDumbTerminals() throws Exception {
-        for (var type : java.util.List.of("dumb", "dumb-color")) {
+        for (var type : List.of("dumb", "dumb-color")) {
             var rendered = new ByteArrayOutputStream();
             try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
-                TerminalTitle.set(terminal, java.util.Map.of("TERM", type), "pm-operator");
+                TerminalTitle.set(terminal, Map.of("TERM", type), "pm-operator");
             }
             assertEquals("", rendered.toString(StandardCharsets.UTF_8), type);
         }
