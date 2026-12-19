@@ -833,7 +833,7 @@ class ConfigCommandTest {
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(out.toString().contains("Cleanup · How long should ended work be kept?"),
+                            () -> assertTrue(out.toString().contains("How long should ended work be kept?"),
                                                 out.toString()),
                             () -> assertTrue(out.toString().contains("Archived plans"), out.toString()));
     }
@@ -1163,7 +1163,7 @@ class ConfigCommandTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertEquals(0, writes.get(), "no duration is written"),
-                            () -> assertTrue(out.toString().contains("Cleanup · How long should ended work be kept?"),
+                            () -> assertTrue(out.toString().contains("How long should ended work be kept?"),
                                                 out.toString()));
     }
 

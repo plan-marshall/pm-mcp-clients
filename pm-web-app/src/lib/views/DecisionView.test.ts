@@ -859,7 +859,12 @@ describe('DecisionView component', () => {
   it('draws "In my own words" as a button with its labels in sentence case', async () => {
     const detail = await renderOpen();
 
-    expect(within(detail).getByRole('button', { name: 'In my own words' })).toBeInTheDocument();
+    const ownWords = within(detail).getByRole('button', { name: 'In my own words' });
+    expect(ownWords).toHaveClass('own-words-toggle');
+    expect(ownWords).toHaveClass('btn--secondary');
+    expect(ownWords).not.toHaveClass('btn--ghost');
+    const sheet = stylesheetOf(path.resolve(__dirname, 'DecisionView.svelte'));
+    expect(ruleOf(sheet, '.own-words-toggle')).toContain('align-self: flex-start');
     for (const name of [
       'In my own words',
       'Decide',

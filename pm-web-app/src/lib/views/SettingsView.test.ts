@@ -169,7 +169,8 @@ describe('SettingsView component', () => {
     const badge = await screen.findByTestId('this-browser-badge');
     expect(badge.querySelector('.marker')).not.toBeNull();
     const settingsSheet = stylesheetOf(path.resolve(__dirname, 'SettingsView.svelte'));
-    expect(settingsSheet).not.toMatch(/\.badge-current[^{]*\{[^}]*--color-brand/);
+    expect(settingsSheet).not.toMatch(/\.badge-current[^{]*\{/);
+    expect(ruleOf(settingsSheet, '.this-one-marker')).not.toContain('--color-brand');
     const markerSheet = stylesheetOf(path.resolve(__dirname, '../components/Marker.svelte'));
     expect(markerSheet).toContain('var(--color-text-secondary)');
     expect(markerSheet).not.toContain('--color-brand');

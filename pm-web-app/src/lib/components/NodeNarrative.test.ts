@@ -184,9 +184,10 @@ describe('NodeNarrative component', () => {
     const undefinedBadge =
       /^(badge|badge--state|badge--state-.*|badge--warning|badge--danger)$/;
     for (const row of Array.from(document.querySelectorAll('.child-task'))) {
-      const classes = Array.from(row.querySelectorAll('*')).flatMap((element) =>
-        Array.from(element.classList),
-      );
+      const classes = [
+        ...Array.from(row.classList),
+        ...Array.from(row.querySelectorAll('*')).flatMap((element) => Array.from(element.classList)),
+      ];
       expect(classes.filter((name) => undefinedBadge.test(name))).toEqual([]);
     }
     const status = screen
