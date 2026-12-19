@@ -561,7 +561,7 @@ class TuiLayoutTest {
             var lines = dumb.render(screen(0, 3), 120, 8);
 
             assertTrue(lines.stream().allMatch(line -> line.toAnsi().indexOf('\u001b') < 0),
-                                lines.stream().map(org.jline.utils.AttributedString::toAnsi).toList().toString());
+                                lines.stream().map(AttributedString::toAnsi).toList().toString());
         }
 
         @Test

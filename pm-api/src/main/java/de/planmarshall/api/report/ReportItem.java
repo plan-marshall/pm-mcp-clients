@@ -10,7 +10,6 @@
 package de.planmarshall.api.report;
 
 import java.io.IOException;
-import java.io.BufferedReader;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -22,7 +21,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -204,7 +202,7 @@ public record ReportItem(
     }
 
     private static void localizeBranched(String locale, Map<String, Object> params, String param,
-                        String key, Map<String, String> spokenTokens) {
+                                         String key, Map<String, String> spokenTokens) {
         if (!(params.get(param) instanceof String raw)) {
             return;
         }
@@ -256,7 +254,7 @@ public record ReportItem(
         // longest phrases first, so "no change" wins over a shorter prefix of another phrase
         var sorted = new LinkedHashMap<String, String>();
         tokenByPhrase.keySet().stream().sorted((left, right) -> Integer.compare(right.length(), left.length()))
-                            .forEach(phrase -> sorted.put(phrase, tokenByPhrase.get(phrase)));
+                .forEach(phrase -> sorted.put(phrase, tokenByPhrase.get(phrase)));
         return Collections.unmodifiableMap(sorted);
     }
 

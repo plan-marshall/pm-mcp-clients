@@ -13,6 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.util.Map;
 
 import de.planmarshall.operator.AsciiOutput;
@@ -135,8 +137,8 @@ class StyleTest {
     @DisplayName("in a non-UTF-8 locale the SGR sequences stay unchanged while the glyph becomes ASCII")
     void sgrUnchangedInNonUtf8Locale() {
         var style = Style.forEnvironment(true, Map.of(), "xterm-256color");
-        var buffer = new java.io.StringWriter();
-        var out = AsciiOutput.of(new java.io.PrintWriter(buffer), Map.of("LANG", "C"));
+        var buffer = new StringWriter();
+        var out = AsciiOutput.of(new PrintWriter(buffer), Map.of("LANG", "C"));
 
         out.print(style.paint(Style.Role.ATTENTION, "\u2713 text"));
         out.flush();

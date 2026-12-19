@@ -14,7 +14,6 @@ import java.util.Objects;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.tui.TerminalCapability;
 
 /**

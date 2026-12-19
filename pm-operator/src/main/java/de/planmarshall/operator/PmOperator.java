@@ -328,8 +328,8 @@ public final class PmOperator implements Callable<Integer> {
         if (capability.attributesEnabled()) {
             return;
         }
-        applyColorScheme(commandLine, picocli.CommandLine.Help.defaultColorScheme(
-                            picocli.CommandLine.Help.Ansi.OFF));
+        applyColorScheme(commandLine, CommandLine.Help.defaultColorScheme(
+                            CommandLine.Help.Ansi.OFF));
     }
 
     private static void applyColorScheme(CommandLine commandLine, CommandLine.Help.ColorScheme scheme) {

@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
  * @param bellEnabled       whether the terminal bell may ring
  */
 public record TerminalCapability(boolean tty, boolean dumb, boolean colourEnabled, boolean attributesEnabled,
-        boolean oscEnabled, boolean bellEnabled) {
+boolean oscEnabled, boolean bellEnabled) {
 
     /**
      * @param tty          whether a terminal is attached

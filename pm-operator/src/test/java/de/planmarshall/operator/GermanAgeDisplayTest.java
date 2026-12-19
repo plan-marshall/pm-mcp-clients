@@ -88,7 +88,7 @@ class GermanAgeDisplayTest {
         assertTrue(de.toString().contains("     ! Abschluss fehlgeschlagen Abschluss CI-Fehler \u00b7 fehlgeschlagen"),
                             "the marker and its text are separated by one space: " + de);
         assertTrue(de.toString().contains(" ".repeat(32) + "Entfernen von " + count
-                            + " verschobenen Dokumenten aus git \u00b7 l\u00e4uft"),
+                                                + " verschobenen Dokumenten aus git \u00b7 l\u00e4uft"),
                             "the removal row starts under the marker text: " + de);
         assertFalse(de.toString().contains("remediation."), de.toString());
     }
