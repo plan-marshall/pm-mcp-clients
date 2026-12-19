@@ -89,17 +89,17 @@ The version probe of each harness is carried by its profile in `identity` (Norma
 
 |`claude`
 |`["claude", "--version"]`
-|`^(\d+\.\d+\.\d+) \(Claude Code\)$`
+|`(\d+(?:\.\d+)+)`
 
 |`opencode`
 |`["opencode", "--version"]`
-|`^(\d+\.\d+\.\d+)\s*$`
+|`(\d+(?:\.\d+)+)`
 
 |`antigravity`
 |`["agy", "--version"]`
-|`^(\d+\.\d+\.\d+)\s*$`
+|`(\d+(?:\.\d+)+)`
 
 |`codex`
 |`["codex", "--version"]` _(provisional)_
-|`^codex-cli (\S+)\s*$` _(provisional)_
+|`(\d+(?:\.\d+)+)` _(provisional)_
 |===

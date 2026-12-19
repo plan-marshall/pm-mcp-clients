@@ -170,6 +170,14 @@ class CommandTest {
         }
 
         @Test
+        @DisplayName("--listed-read combined with --deny-read on a launch")
+        void listedReadWithDenyRead() {
+            var e = assertThrows(UsageException.class,
+                    () -> Command.parse(List.of("--listed-read", "--deny-read", "/base", "--", "/bin/true")));
+            assertTrue(e.getMessage().contains("--listed-read"));
+        }
+
+        @Test
         @DisplayName("a relative --deny-read path")
         void relativeDeniedPath() {
             assertThrows(UsageException.class,

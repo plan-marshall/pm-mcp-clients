@@ -50,7 +50,7 @@ final class HarnessDiscovery {
 
     private static final String PATH_VARIABLE = "PATH";
 
-    /** The client ids the terminal client knows how to discover, from the shipped profiles. */
+    /** The shipped client ids; a verified machine profile may add another. */
     static final List<String> SUPPORTED_CLIENTS = List.copyOf(HostDetection.clientIds());
 
     private static final Duration PROBE_TIMEOUT = Duration.ofSeconds(10);
@@ -123,8 +123,8 @@ final class HarnessDiscovery {
      * Resolves and probes one client's executable. The digest is read before and after the probe, so
      * a version and a digest that describe different binaries are never combined.
      *
-     * @param client      the client id, one of {@link #SUPPORTED_CLIENTS}
-     * @param environment the process environment, read for {@code PATH} and the probe allowlist only
+     * @param client      the client id, one of the shipped or verified machine profiles
+     * @param environment the process environment, read for {@code PM_MCP_BASE}, {@code PATH} and the probe allowlist
      * @return the discovered harness
      * @throws HarnessNotFoundException if no absolute {@code PATH} entry holds the executable
      * @throws HarnessProbeException    if the version probe fails, reports no version, or the binary changes

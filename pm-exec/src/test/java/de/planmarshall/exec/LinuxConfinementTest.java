@@ -89,6 +89,20 @@ class LinuxConfinementTest {
     }
 
     @Test
+    @DisplayName("a listed read set grants only the listed read paths and needs no --deny-read")
+    void listedReadSet() throws Exception {
+        var kernel = new FakeKernel(3);
+        var launch = new Command.Launch(List.of(project), List.of(jobDir), List.of(), true, List.of("/usr/bin/true"));
+
+        var confinement = new LinuxConfinement(kernel, root).apply(launch);
+
+        assertEquals(new Confinement("confined", 3, true), confinement);
+        assertEquals(0x7fffL, kernel.accessOf(project));
+        assertEquals(0xdL, kernel.accessOf(jobDir));
+        assertEquals(-1L, kernel.accessOf(root.resolve("usr")));
+    }
+
+    @Test
     @DisplayName("several denied paths: each hole gets no rule, the siblings of the way stay readable")
     void severalDeniedPaths() throws Exception {
         var kernel = new FakeKernel(3);

@@ -21,8 +21,8 @@
  *
  * <pre>
  * pm-exec --probe
- * pm-exec --self-check [--listed-read] [--write &lt;path&gt;]... [--read &lt;path&gt;]... [--read-only &lt;path&gt;]... [--deny-read &lt;path&gt;]... [--socket &lt;path&gt;]...
- * pm-exec [--listed-read] [--write &lt;path&gt;]... [--read &lt;path&gt;]... [--read-only &lt;path&gt;]... [--deny-read &lt;path&gt;]... [--socket &lt;path&gt;]... -- &lt;program&gt; [&lt;arg&gt;...]
+ * pm-exec --self-check [--listed-read] [--write &lt;path&gt;]... [--read &lt;path&gt;]... [--read-only &lt;path&gt;]... [--socket &lt;path&gt;]... [--deny-read &lt;path&gt;]...
+ * pm-exec [--listed-read] [--write &lt;path&gt;]... [--read &lt;path&gt;]... [--read-only &lt;path&gt;]... [--socket &lt;path&gt;]... [--deny-read &lt;path&gt;]... -- &lt;program&gt; [&lt;arg&gt;...]
  * </pre>
  * <ul>
  * <li>{@code --probe} prints one JSON object to {@code stdout},
@@ -60,9 +60,10 @@
  * ({@code /run/user/<uid>/bus}) and the container engine's sockets ({@code /var/run/docker.sock},
  * {@code /run/docker.sock}, {@code $XDG_RUNTIME_DIR/docker.sock}, and the path of a {@code unix:}
  * {@code DOCKER_HOST}). The read set is everything except them, built by enumerating the siblings of
- * every denied path ({@link de.planmarshall.exec.ReadSet}). At least one is mandatory on Linux. A launcher
- * older than the repeatable flag refuses a second {@code --deny-read}, so the runtime and this binary ship
- * as one release.</li>
+ * every denied path ({@link de.planmarshall.exec.ReadSet}). At least one is mandatory on Linux unless
+ * {@code --listed-read} is given; {@code --listed-read} makes the read set the listed
+ * {@code --read} paths only and forbids {@code --deny-read}. A launcher older than the repeatable
+ * flag refuses a second {@code --deny-read}, so the runtime and this binary ship as one release.</li>
  * <li>{@code --} ends the options; the next argument is the absolute path of the program, never
  * searched in {@code PATH}, and the rest is its argument vector.</li>
  * </ul>

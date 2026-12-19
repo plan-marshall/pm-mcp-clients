@@ -45,6 +45,12 @@ class HarnessIntegrationTableTest {
             |`CODEX_THREAD_ID`, `CODEX_CI=1`, or `CODEX_SANDBOX` (`seatbelt` when sandboxed) present, visible to the commands the harness runs only (`detection.reaches: ["command", "serve"]`; <<codex-environment>>) _(provisional)_
             """);
 
+    private static final Map<String, String[]> IDENTITY_ROWS = Map.of(
+            "claude", new String[] {"[\"claude\",\"--version\"]", "(\\d+(?:\\.\\d+)+)"},
+            "opencode", new String[] {"[\"opencode\",\"--version\"]", "(\\d+(?:\\.\\d+)+)"},
+            "antigravity", new String[] {"[\"agy\",\"--version\"]", "(\\d+(?:\\.\\d+)+)"},
+            "codex", new String[] {"[\"codex\",\"--version\"]", "(\\d+(?:\\.\\d+)+)"});
+
     private static Map<String, String> rowsOf(String table) {
         var rows = new LinkedHashMap<String, String>();
         var lines = table.lines().toList();
@@ -55,6 +61,26 @@ class HarnessIntegrationTableTest {
             rows.put(id, detection.substring(1));
         }
         return rows;
+    }
+
+    private static List<String> identityMismatches() {
+        var mismatches = new ArrayList<String>();
+        for (var profile : ProfileDocumentReader.readShippedProfiles()) {
+            var row = IDENTITY_ROWS.get(profile.clientId());
+            if (row == null) {
+                mismatches.add("no identity row for " + profile.clientId());
+                continue;
+            }
+            var expectedProbe = JsonTree.write(profile.identity().versionProbe());
+            if (!row[0].equals(expectedProbe)) {
+                mismatches.add(profile.clientId() + " version_probe mismatch: " + expectedProbe);
+            }
+            if (!row[1].equals(profile.identity().versionPattern())) {
+                mismatches.add(profile.clientId() + " version_pattern mismatch: "
+                        + profile.identity().versionPattern());
+            }
+        }
+        return mismatches;
     }
 
     private static List<String> mismatches(Map<String, String> rows) {
@@ -128,7 +154,8 @@ class HarnessIntegrationTableTest {
     @Test
     @DisplayName("the table matches the shipped profiles cell for cell")
     void matchesShippedProfiles() {
-        var mismatches = mismatches(SPECIFICATION_ROWS);
+        var mismatches = new ArrayList<>(mismatches(SPECIFICATION_ROWS));
+        mismatches.addAll(identityMismatches());
 
         assertTrue(mismatches.isEmpty(), () -> "table drift: " + mismatches);
         assertEquals(4, SPECIFICATION_ROWS.size());

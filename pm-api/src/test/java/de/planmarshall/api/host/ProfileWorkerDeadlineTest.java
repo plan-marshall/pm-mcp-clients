@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.util.Map;
@@ -42,13 +43,21 @@ class ProfileWorkerDeadlineTest {
     }
 
     @Test
-    @DisplayName("claude 15, opencode 270, antigravity and codex null")
+    @DisplayName("claude 15, opencode 270, every other shipped profile null")
     void deadlines() throws Exception {
-        assertInstanceOf(JsonNumber.class, ackDeadline("claude"));
-        assertEquals(15L, ((JsonNumber) ackDeadline("claude")).longValue());
-        assertInstanceOf(JsonNumber.class, ackDeadline("opencode"));
-        assertEquals(270L, ((JsonNumber) ackDeadline("opencode")).longValue());
-        assertNull(ackDeadline("antigravity"));
-        assertNull(ackDeadline("codex"));
+        var ids = ProfileDocumentReader.readShippedProfiles().stream()
+                            .map(ProfileDocumentReader.Profile::clientId).toList();
+        assertTrue(ids.containsAll(java.util.List.of("claude", "opencode", "antigravity", "codex")), ids.toString());
+        for (var id : ids) {
+            if ("claude".equals(id)) {
+                assertInstanceOf(JsonNumber.class, ackDeadline(id));
+                assertEquals(15L, ((JsonNumber) ackDeadline(id)).longValue());
+            } else if ("opencode".equals(id)) {
+                assertInstanceOf(JsonNumber.class, ackDeadline(id));
+                assertEquals(270L, ((JsonNumber) ackDeadline(id)).longValue());
+            } else {
+                assertNull(ackDeadline(id), id);
+            }
+        }
     }
 }

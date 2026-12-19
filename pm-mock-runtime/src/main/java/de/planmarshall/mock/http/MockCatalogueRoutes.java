@@ -147,18 +147,18 @@ public final class MockCatalogueRoutes {
         }
         var method = request.method();
         if ("GET".equals(method) && segments.size() == 1) {
-            show(response, catalogue, scopeOf(scopeOf(request, catalogue)));
+            show(response, catalogue, scopeOf(scopeOf(request)));
             return true;
         }
         if (segments.size() >= 5 && "records".equals(segments.get(1)) && "members".equals(segments.get(3))) {
             var key = segments.get(2);
             var member = segments.get(4);
             if ("PUT".equals(method)) {
-                setMember(request, response, catalogue, key, member, scopeOf(request, catalogue));
+                setMember(request, response, catalogue, key, member, scopeOf(request));
                 return true;
             }
             if ("DELETE".equals(method)) {
-                unsetMember(request, response, catalogue, key, member, scopeOf(request, catalogue));
+                unsetMember(request, response, catalogue, key, member, scopeOf(request));
                 return true;
             }
         }
@@ -167,7 +167,7 @@ public final class MockCatalogueRoutes {
             var key = segments.get(2);
             var action = segments.get(4);
             if ("enable".equals(action) || "disable".equals(action)) {
-                switchRecord(request, response, catalogue, key, "enable".equals(action), scopeOf(request, catalogue));
+                switchRecord(request, response, catalogue, key, "enable".equals(action), scopeOf(request));
                 return true;
             }
         }
@@ -187,7 +187,7 @@ public final class MockCatalogueRoutes {
         return segments;
     }
 
-    private @Nullable String scopeOf(MockHttpRequest request, String catalogue) {
+    private @Nullable String scopeOf(MockHttpRequest request) {
         var query = request.query();
         if (query == null) {
             return null;
