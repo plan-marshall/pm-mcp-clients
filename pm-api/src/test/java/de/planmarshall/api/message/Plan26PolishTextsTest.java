@@ -105,10 +105,10 @@ class Plan26PolishTextsTest {
                         format("en", "onboard.roles.consent.title", Map.of())),
                 () -> assertEquals("Den Steward bitten, die Vorgaben zu verfeinern?",
                         format("de", "onboard.roles.consent.title", Map.of())),
-                () -> assertEquals("Linux Secret Service is not available now",
+                () -> assertEquals("Where this machine keeps its tokens",
                         format("en", "onboard.store.unavailable.title",
                                 Map.of("store", "Linux Secret Service"))),
-                () -> assertEquals("Linux Secret Service ist gerade nicht verf\u00fcgbar",
+                () -> assertEquals("Wo diese Maschine ihre Tokens aufbewahrt",
                         format("de", "onboard.store.unavailable.title",
                                 Map.of("store", "Linux Secret Service")))
         );

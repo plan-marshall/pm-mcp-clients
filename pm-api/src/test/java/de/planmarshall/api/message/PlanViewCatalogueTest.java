@@ -237,7 +237,7 @@ class PlanViewCatalogueTest {
         assertEquals("2 of 5 tasks done", tasksDoneEn);
 
         var tasksDoneDe = MessageCatalogue.format("de", "plan.leaf.tasks_done", Map.of("done", 2, "total", 5));
-        assertEquals("2 von 5 Tasks fertig", tasksDoneDe);
+        assertEquals("2 von 5 Aufgaben fertig", tasksDoneDe);
 
         var offTrackEn = MessageCatalogue.format("en", "plan.activity.off_track", Map.of(
                 "signal", "repeating",

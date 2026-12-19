@@ -235,7 +235,7 @@ class AsciiOutputTest {
         var rendered = buffer.toString();
         assertAll(
                             () -> assertFalse(hasHighByte(rendered), rendered),
-                            () -> assertTrue(rendered.contains("[1/2] Sources - What does the plan start from?"),
+                            () -> assertTrue(rendered.contains("[1/2] Sources - What the plan starts from"),
                                                 rendered),
                             () -> assertTrue(rendered.contains("+  Documents"), rendered));
     }
@@ -281,7 +281,7 @@ class AsciiOutputTest {
             var combined = out.toString() + termOut.toString(StandardCharsets.UTF_8);
             assertAll(
                                 () -> assertFalse(hasHighByte(combined), combined),
-                                () -> assertTrue(combined.contains("[1/2] Sources - What does the plan start from?"),
+                                () -> assertTrue(combined.contains("[1/2] Sources - What the plan starts from"),
                                                     combined),
                                 () -> assertTrue(combined.contains("?  > "), combined));
         }
@@ -403,7 +403,7 @@ class AsciiOutputTest {
             var combined = out.toString() + termOut.toString(StandardCharsets.UTF_8);
             assertAll(
                                 () -> assertFalse(hasHighByte(combined), combined),
-                                () -> assertTrue(combined.contains("[2/10] Identity - How should the project be named?"),
+                                () -> assertTrue(combined.contains("[2/10] Identity - The project's name"),
                                                     combined),
                                 () -> assertTrue(combined.contains("Record this choice? [Enter]"), combined),
                                 () -> assertTrue(combined.contains("  > "), combined));

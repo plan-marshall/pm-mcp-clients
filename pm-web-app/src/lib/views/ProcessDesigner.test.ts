@@ -523,7 +523,11 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
         'name: Drafted',
       ),
     );
-    expect(screen.getByTestId('designer-notice')).toHaveTextContent('Your draft from');
+    const notice = screen.getByTestId('designer-notice');
+    expect(notice).toHaveTextContent('Your draft from');
+    expect(notice).toHaveClass('designer__note--neutral');
+    expect(notice).toHaveAttribute('role', 'status');
+    expect(notice).not.toHaveClass('designer__notice');
   });
 
   it('keeps the frontmatter panel in step with the text and sets date and release on edit', async () => {
@@ -2772,8 +2776,10 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
 
     await chooseUnitAct('epic', 'read');
     const leave = await screen.findByTestId('designer-leave-dialog');
-    // A discard is a destructive act: the dialog names what it costs in the danger colour.
+    // A discard is a destructive act: the dialog names what it costs in the danger colour, with
+    // its question as a plain title rather than in the danger tone.
     expect(leave).toHaveClass('dialog--danger');
+    expect(leave).toHaveClass('dialog--plain-title');
     expect(leave).toHaveTextContent('The draft is thrown away; nothing is saved.');
 
     await fireEvent.keyDown(window, { key: 'Escape' });

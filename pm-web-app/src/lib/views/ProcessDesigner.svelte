@@ -153,6 +153,8 @@
   let isValidating = $state(false);
   let isPlacing = $state(false);
   let notice = $state('');
+  /** Whether the notice is a neutral status message rather than a danger alert. */
+  let noticeNeutral = $state(false);
   let placeMessage = $state('');
   let previewOpen = $state(false);
 
@@ -848,6 +850,7 @@
   async function loadAll(scopeOverride?: string | null): Promise<boolean> {
     if (destroyed) return false;
     notice = '';
+    noticeNeutral = false;
     const draft = readDraft();
     // A restored draft names the project it was written for; fetch that project's units so the
     // panel and the blocks match the text the operator sees. An explicit scope reload keeps the
@@ -907,6 +910,7 @@
           copiedDraft || !openedLevel ? null : designerLevelOfWireLevel(openedLevel);
         replaceDesignerRoute(requestedProject, appliedRouteUnitId, appliedRouteLevel, 'replace');
         notice = $t('designer.draft.restored', { time: formatDraftTime(draft.savedAt) });
+        noticeNeutral = true;
         return true;
       }
       const requested = routeUnitId
@@ -923,6 +927,7 @@
     } catch {
       if (generation !== loadGeneration || requestedProject !== projectId) return false;
       notice = $t('designer.draft.restored_loading_failed');
+      noticeNeutral = false;
       return false;
     }
   }
@@ -1338,6 +1343,7 @@
     dirty = true;
     signatureDropped = false;
     notice = '';
+    noticeNeutral = false;
     openedLevel = null;
     copiedDraft = false;
     appliedRouteUnitId = name;
@@ -1758,6 +1764,7 @@
     const submittedCopied = copiedDraft;
     isValidating = true;
     notice = '';
+    noticeNeutral = false;
     try {
       const validated = await apiClient.validateWorkflow({
         text: submittedText,
@@ -1785,7 +1792,10 @@
         projectId === submittedProjectId &&
         openedLevel === submittedOpenedLevel &&
         copiedDraft === submittedCopied;
-      if (stillCurrent) notice = $t('designer.validate.failed');
+      if (stillCurrent) {
+        notice = $t('designer.validate.failed');
+        noticeNeutral = false;
+      }
     } finally {
       if (token === validationToken) isValidating = false;
     }
@@ -1914,6 +1924,7 @@
     if (!result?.valid || outdated) {
       placeStage = 'idle';
       notice = $t('designer.validate.outdated');
+      noticeNeutral = false;
       return;
     }
     const submittedTarget = placeComparedTarget;
@@ -2047,6 +2058,7 @@
    */
   function askToRemove(unit: WorkflowUnit): void {
     notice = '';
+    noticeNeutral = false;
     pendingRemoval = { unit, projectId };
   }
 
@@ -2106,6 +2118,7 @@
     } catch {
       pendingRemoval = null;
       notice = $t('designer.remove.failed');
+      noticeNeutral = false;
     } finally {
       isRemoving = false;
     }
@@ -2216,7 +2229,13 @@
   </header>
 
   {#if notice}
-    <p class="designer__notice" role="alert" data-testid="designer-notice">{notice}</p>
+    <p
+      class={noticeNeutral
+        ? 'designer__note designer__note--neutral'
+        : 'designer__notice'}
+      role={noticeNeutral ? 'status' : 'alert'}
+      data-testid="designer-notice">{notice}</p
+    >
   {/if}
   {#if placeMessage}
     <p class="designer__placed" data-testid="designer-placed">{placeMessage}</p>
@@ -2808,6 +2827,7 @@
   consequences={[$t('designer.leave.consequence')]}
   actionLabel={$t('designer.leave.discard')}
   cancelLabel={$t('designer.leave.stay')}
+  plainTitle
   testid="designer-leave-dialog"
   onConfirm={discardDraft}
   onClose={stayInDesigner}
@@ -3053,6 +3073,11 @@
   .designer__note {
     background-color: var(--color-attention-subtle);
     color: var(--color-attention-text);
+  }
+
+  .designer__note--neutral {
+    background-color: var(--color-bg-subtle);
+    color: var(--color-text-secondary);
   }
 
   .designer__intake {

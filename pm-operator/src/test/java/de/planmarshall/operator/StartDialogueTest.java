@@ -402,7 +402,7 @@ class StartDialogueTest {
         var rendered = run(StandardScenarios.START_EPIC_ADOPT, "n\nq\n",
                             "epic", "add", "--project", PROJECT);
         assertAll(
-                            () -> assertTrue(rendered.contains("What does the epic start from?"), rendered),
+                            () -> assertTrue(rendered.contains("What the epic starts from"), rendered),
                             () -> assertTrue(rendered.contains("Left the start"), rendered));
     }
 

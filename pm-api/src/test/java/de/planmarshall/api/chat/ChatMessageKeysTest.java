@@ -139,7 +139,7 @@ class ChatMessageKeysTest {
                 () -> assertEquals("control.chat.knows.item", rendered.key()),
                 () -> assertEquals(Map.of("count", count, ChatMessageKeys.ARG_ITEM, "tasks"), rendered.args()),
                 () -> assertEquals(count + " tasks", MessageCatalogue.format("en", rendered.key(), rendered.args())),
-                () -> assertEquals(count + " Tasks", MessageCatalogue.format("de", rendered.key(), rendered.args())));
+                () -> assertEquals(count + " Aufgaben", MessageCatalogue.format("de", rendered.key(), rendered.args())));
     }
 
     @ParameterizedTest(name = "{0}")

@@ -21,6 +21,7 @@
     StartStateResource,
   } from '../api/client';
   import { navigateTo, runtimeStore } from '../stores/runtime';
+  import { projectStepKeyOfNumber, projectStepLabelOfNumber } from './projectSteps';
 
   /**
    * A project's onboarding (UC-PRJ-1): its ten steps, the build environment the terminal client
@@ -320,7 +321,7 @@
    * @returns the catalogue key of its name
    */
   function stepKey(step: number): string {
-    return `project.step.${STEPS[step - 1]?.key ?? 'checkout'}`;
+    return projectStepKeyOfNumber(step);
   }
 
   /**
@@ -650,7 +651,7 @@
             {$t('project.adding.step', {
               step: currentStep,
               total: run.total_steps ?? STEPS.length,
-              name: $t(stepKey(currentStep)),
+              name: projectStepLabelOfNumber(currentStep, $t),
             })}
           </p>
         {/if}
