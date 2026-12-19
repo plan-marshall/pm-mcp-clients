@@ -125,9 +125,9 @@ class HarnessDiscoveryTest {
         var base = Files.createDirectories(root.resolve("machine"));
         var profiles = Files.createDirectories(base.resolve("profiles"));
         var document = Files.writeString(profiles.resolve("fixture.json"), """
-                {"client_id":"fixture","detection":{"precedence":60,"primary_signals":[],"secondary_signals":[]},
-                 "identity":{"version_probe":null,"version_pattern":null}}
-                """);
+                            {"client_id":"fixture","detection":{"precedence":60,"primary_signals":[],"secondary_signals":[]},
+                             "identity":{"version_probe":null,"version_pattern":null}}
+                            """);
         var digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                             .digest(Files.readAllBytes(document)));
         Files.createDirectories(profiles.resolve("verification"));

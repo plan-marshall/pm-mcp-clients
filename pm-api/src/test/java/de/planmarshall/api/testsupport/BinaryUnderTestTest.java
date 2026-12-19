@@ -9,6 +9,7 @@
  */
 package de.planmarshall.api.testsupport;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -63,7 +64,7 @@ class BinaryUnderTestTest {
     void fallsBackToJvmWithoutProperties() {
         var binary = BinaryUnderTest.locate(missingBinaryName(), BinaryUnderTestTest.class);
 
-        assertTrue(!binary.nativeImage(), "the fallback is the JVM command");
+        assertFalse(binary.nativeImage(), "the fallback is the JVM command");
         assertTrue(binary.command().size() > 1, "the JVM command has its arguments");
     }
 }

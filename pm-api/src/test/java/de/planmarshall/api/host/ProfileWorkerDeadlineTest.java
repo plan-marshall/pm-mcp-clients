@@ -12,10 +12,10 @@ package de.planmarshall.api.host;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.IOException;
 import java.util.Map;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -43,12 +43,12 @@ class ProfileWorkerDeadlineTest {
 
     @Test
     @DisplayName("claude 15, opencode 270, antigravity and codex null")
-    void deadlines() throws IOException {
+    void deadlines() throws Exception {
         assertInstanceOf(JsonNumber.class, ackDeadline("claude"));
         assertEquals(15L, ((JsonNumber) ackDeadline("claude")).longValue());
         assertInstanceOf(JsonNumber.class, ackDeadline("opencode"));
         assertEquals(270L, ((JsonNumber) ackDeadline("opencode")).longValue());
-        assertEquals(null, ackDeadline("antigravity"));
-        assertEquals(null, ackDeadline("codex"));
+        assertNull(ackDeadline("antigravity"));
+        assertNull(ackDeadline("codex"));
     }
 }

@@ -11,7 +11,6 @@ package de.planmarshall.relay;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,9 +22,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -237,7 +234,7 @@ class PmMcpProcessIT {
     @DisplayName("serve --client is refused as an unknown option")
     void refusesClientOption() throws Exception {
         try (var process = CliProcess.start(binary.with("serve", "--client", "claude"), environment(),
-                fixture.base().getParent())) {
+                     fixture.base().getParent())) {
             assertEquals(ServeCommand.EXIT_REFUSED, process.awaitExit(WAIT));
             assertEquals(0, process.stdout().length);
             assertTrue(process.stderr().contains("Unknown option"), process.stderr());

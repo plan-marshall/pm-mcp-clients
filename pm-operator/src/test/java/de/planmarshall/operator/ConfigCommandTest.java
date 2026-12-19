@@ -1621,10 +1621,10 @@ class ConfigCommandTest {
                                 () -> assertTrue(lines.get(0).contains("team/marshall.yaml:12  unknown lifecycle  refuse_lifecycle"),
                                                     lines.get(0)),
                                 () -> assertTrue(lines.get(1).contains(
-                                                    "team/marshall.yaml:/providers/0  provider unavailable  refuse_use"),
+                                                                        "team/marshall.yaml:/providers/0  provider unavailable  refuse_use"),
                                                     lines.get(1)),
                                 () -> assertTrue(lines.get(2).contains(
-                                                    "team/marshall.yaml:/roles/0/model  unknown model  degrade"),
+                                                                        "team/marshall.yaml:/roles/0/model  unknown model  degrade"),
                                                     lines.get(2)),
                                 () -> assertTrue(lines.get(3).contains("1 refuse_lifecycle, 1 refuse_use, 1 degrade"),
                                                     lines.get(3)));

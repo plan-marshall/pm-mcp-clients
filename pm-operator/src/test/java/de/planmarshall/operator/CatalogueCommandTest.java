@@ -13,6 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -20,11 +22,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-
 import org.jline.terminal.impl.DumbTerminal;
-
-import de.cuioss.test.generator.Generators;
-import de.cuioss.test.generator.junit.EnableGeneratorController;
 
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.ErrorTexts;
@@ -84,10 +82,10 @@ class CatalogueCommandTest {
 
         var text = out.toString();
         assertAll(
-                () -> assertEquals(0, code, text + err),
-                () -> assertTrue(text.contains("Catalogue domains"), text),
-                () -> assertTrue(text.contains("java  enabled"), text),
-                () -> assertTrue(text.contains("implementation  maven  shipped  host-deciding"), text));
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("Catalogue domains"), text),
+                            () -> assertTrue(text.contains("java  enabled"), text),
+                            () -> assertTrue(text.contains("implementation  maven  shipped  host-deciding"), text));
     }
 
     @Test
@@ -100,9 +98,9 @@ class CatalogueCommandTest {
         int show = execute("catalogue", "domains", "show");
 
         assertAll(
-                () -> assertEquals(0, set, out + err.toString()),
-                () -> assertEquals(0, show, err.toString()),
-                () -> assertTrue(out.toString().contains("implementation  " + value + "  machine"), out.toString()));
+                            () -> assertEquals(0, set, out + err.toString()),
+                            () -> assertEquals(0, show, err.toString()),
+                            () -> assertTrue(out.toString().contains("implementation  " + value + "  machine"), out.toString()));
     }
 
     @Test
@@ -114,11 +112,11 @@ class CatalogueCommandTest {
         int show = execute("catalogue", "domains", "show");
 
         assertAll(
-                () -> assertEquals(1, refused, prompt + err.toString()),
-                () -> assertTrue(prompt.contains("implementation"), prompt),
-                () -> assertTrue(prompt.contains("gradle"), prompt),
-                () -> assertTrue(err.toString().contains("Nothing was written"), err.toString()),
-                () -> assertTrue(out.toString().contains("implementation  maven  shipped"), out.toString()));
+                            () -> assertEquals(1, refused, prompt + err.toString()),
+                            () -> assertTrue(prompt.contains("implementation"), prompt),
+                            () -> assertTrue(prompt.contains("gradle"), prompt),
+                            () -> assertTrue(err.toString().contains("Nothing was written"), err.toString()),
+                            () -> assertTrue(out.toString().contains("implementation  maven  shipped"), out.toString()));
     }
 
     @Test
@@ -130,9 +128,9 @@ class CatalogueCommandTest {
         int show = execute("catalogue", "review-bots", "show");
 
         assertAll(
-                () -> assertEquals(0, code, out + err.toString()),
-                () -> assertEquals(0, show, err.toString()),
-                () -> assertTrue(out.toString().contains("author_login  " + login + "  machine"), out.toString()));
+                            () -> assertEquals(0, code, out + err.toString()),
+                            () -> assertEquals(0, show, err.toString()),
+                            () -> assertTrue(out.toString().contains("author_login  " + login + "  machine"), out.toString()));
     }
 
     @Test
@@ -141,9 +139,9 @@ class CatalogueCommandTest {
         int code = execute("catalogue", "domains", "set", "java", "ecosystem", "rust", "--yes");
 
         assertAll(
-                () -> assertEquals(1, code, out + err.toString()),
-                () -> assertTrue(err.toString().contains("unknown_ecosystem"), err.toString()),
-                () -> assertTrue(err.toString().contains("/records/java/ecosystem"), err.toString()));
+                            () -> assertEquals(1, code, out + err.toString()),
+                            () -> assertTrue(err.toString().contains("unknown_ecosystem"), err.toString()),
+                            () -> assertTrue(err.toString().contains("/records/java/ecosystem"), err.toString()));
     }
 
     @Test
@@ -154,10 +152,10 @@ class CatalogueCommandTest {
         int unknownMember = execute("catalogue", "domains", "set", "java", "no-such", "x", "--yes");
 
         assertAll(
-                () -> assertEquals(1, unknownCatalogue, out + err.toString()),
-                () -> assertEquals(1, unknownMember, out + err.toString()),
-                () -> assertTrue(err.toString().contains(ErrorTexts.title("en", ApiErrorCode.TARGET_NOT_FOUND)),
-                                    err.toString()));
+                            () -> assertEquals(1, unknownCatalogue, out + err.toString()),
+                            () -> assertEquals(1, unknownMember, out + err.toString()),
+                            () -> assertTrue(err.toString().contains(ErrorTexts.title("en", ApiErrorCode.TARGET_NOT_FOUND)),
+                                                err.toString()));
     }
 
     @Test
@@ -167,9 +165,9 @@ class CatalogueCommandTest {
             fixture.start((request, response) -> {
                 if ("GET".equals(request.method())) {
                     response.json(200, """
-                            {"catalogue":"domains","records":[{"key":"java","enabled":true,"revision":1,
-                             "members":[{"name":"ecosystem","value":"java","level":"shipped","host_deciding":false}]}]}
-                            """);
+                                        {"catalogue":"domains","records":[{"key":"java","enabled":true,"revision":1,
+                                         "members":[{"name":"ecosystem","value":"java","level":"shipped","host_deciding":false}]}]}
+                                        """);
                 } else {
                     response.json(409, "{\"error\":\"conflict\"}");
                 }
@@ -184,9 +182,9 @@ class CatalogueCommandTest {
                                 "catalogue", "domains", "set", "java", "ecosystem", "python", "--yes");
 
             assertAll(
-                    () -> assertEquals(1, code, out + err.toString()),
-                    () -> assertTrue(err.toString().contains(ErrorTexts.title("en", ApiErrorCode.CONFLICT)),
-                                        err.toString()));
+                                () -> assertEquals(1, code, out + err.toString()),
+                                () -> assertTrue(err.toString().contains(ErrorTexts.title("en", ApiErrorCode.CONFLICT)),
+                                                    err.toString()));
         }
     }
 
@@ -211,14 +209,14 @@ class CatalogueCommandTest {
         var enableText = out.toString();
 
         assertAll(
-                () -> assertEquals(0, set, err.toString()),
-                () -> assertTrue(afterSet == 0 && setText.contains("ecosystem  python  machine"), setText),
-                () -> assertEquals(0, unset, err.toString()),
-                () -> assertTrue(afterUnset == 0 && unsetText.contains("ecosystem  java  shipped"), unsetText),
-                () -> assertEquals(0, disable, err.toString()),
-                () -> assertTrue(afterDisable == 0 && disableText.contains("java  disabled"), disableText),
-                () -> assertEquals(0, enable, err.toString()),
-                () -> assertTrue(afterEnable == 0 && enableText.contains("java  enabled"), enableText));
+                            () -> assertEquals(0, set, err.toString()),
+                            () -> assertTrue(afterSet == 0 && setText.contains("ecosystem  python  machine"), setText),
+                            () -> assertEquals(0, unset, err.toString()),
+                            () -> assertTrue(afterUnset == 0 && unsetText.contains("ecosystem  java  shipped"), unsetText),
+                            () -> assertEquals(0, disable, err.toString()),
+                            () -> assertTrue(afterDisable == 0 && disableText.contains("java  disabled"), disableText),
+                            () -> assertEquals(0, enable, err.toString()),
+                            () -> assertTrue(afterEnable == 0 && enableText.contains("java  enabled"), enableText));
     }
 
     @Test
@@ -233,10 +231,10 @@ class CatalogueCommandTest {
         var machineText = out.toString();
 
         assertAll(
-                () -> assertEquals(0, set, err.toString()),
-                () -> assertEquals(0, projectShow, err.toString()),
-                () -> assertTrue(projectText.contains("ecosystem  python  project"), projectText),
-                () -> assertEquals(0, machineShow, err.toString()),
-                () -> assertTrue(machineText.contains("ecosystem  java  shipped"), machineText));
+                            () -> assertEquals(0, set, err.toString()),
+                            () -> assertEquals(0, projectShow, err.toString()),
+                            () -> assertTrue(projectText.contains("ecosystem  python  project"), projectText),
+                            () -> assertEquals(0, machineShow, err.toString()),
+                            () -> assertTrue(machineText.contains("ecosystem  java  shipped"), machineText));
     }
 }

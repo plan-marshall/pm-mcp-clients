@@ -16,7 +16,6 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import java.time.Duration;
 import java.util.concurrent.locks.LockSupport;
-import java.util.regex.Pattern;
 
 import de.planmarshall.mock.StandardScenarios;
 

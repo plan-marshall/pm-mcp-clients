@@ -30,6 +30,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -185,7 +186,7 @@ public class ProfileDocumentReader {
      * @param environment the process environment carrying {@code PM_MCP_BASE}
      * @return the profiles in ascending detection precedence
      */
-    public static List<Profile> readEffectiveProfiles(java.util.Map<String, String> environment) {
+    public static List<Profile> readEffectiveProfiles(Map<String, String> environment) {
         var paths = MachinePaths.resolve(environment, Path.of(System.getProperty("user.home")),
                 MachinePaths.Os.current());
         return readEffectiveProfiles(paths.base());

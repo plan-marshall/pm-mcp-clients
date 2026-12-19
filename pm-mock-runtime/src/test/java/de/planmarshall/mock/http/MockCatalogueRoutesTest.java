@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -41,7 +42,7 @@ class MockCatalogueRoutesTest {
             throws IOException {
         var out = new ByteArrayOutputStream();
         var served = routes.handle(new MockHttpRequest(method, target, Map.of(),
-                body == null ? new byte[0] : body.getBytes(StandardCharsets.UTF_8), System.nanoTime()),
+                        body == null ? new byte[0] : body.getBytes(StandardCharsets.UTF_8), System.nanoTime()),
                 new MockHttpResponse(out));
         assertTrue(served, method + " " + target + " is one of the catalogue routes");
         var raw = out.toString(StandardCharsets.UTF_8);
@@ -55,7 +56,7 @@ class MockCatalogueRoutesTest {
 
     @Test
     @DisplayName("show returns the scenario catalogue with its host-deciding member")
-    void showReturnsScenario() throws IOException {
+    void showReturnsScenario() throws Exception {
         var routes = new MockCatalogueRoutes();
 
         var answer = show(routes);
@@ -70,7 +71,7 @@ class MockCatalogueRoutesTest {
 
     @Test
     @DisplayName("a host-deciding member without confirmation writes nothing")
-    void hostDecidingNeedsConfirmation() throws IOException {
+    void hostDecidingNeedsConfirmation() throws Exception {
         var routes = new MockCatalogueRoutes();
 
         var refused = query(routes, "PUT", BASE + "/" + DOMAIN + "/records/" + JAVA
@@ -87,7 +88,7 @@ class MockCatalogueRoutesTest {
 
     @Test
     @DisplayName("a confirmed host-deciding member is written and the revision advances")
-    void confirmedHostDecidingIsWritten() throws IOException {
+    void confirmedHostDecidingIsWritten() throws Exception {
         var routes = new MockCatalogueRoutes();
         var value = Generators.letterStrings(3, 8).next();
 
@@ -105,7 +106,7 @@ class MockCatalogueRoutesTest {
 
     @Test
     @DisplayName("an invalid effective record is refused invalid_arguments with its finding")
-    void invalidEffectiveRecord() throws IOException {
+    void invalidEffectiveRecord() throws Exception {
         var routes = new MockCatalogueRoutes();
 
         var refused = query(routes, "PUT", BASE + "/" + DOMAIN + "/records/" + JAVA + "/members/ecosystem",
@@ -119,7 +120,7 @@ class MockCatalogueRoutesTest {
 
     @Test
     @DisplayName("an unknown catalogue, record or member answers target_not_found")
-    void unknownTargets() throws IOException {
+    void unknownTargets() throws Exception {
         var routes = new MockCatalogueRoutes();
 
         var unknownCatalogue = query(routes, "GET", BASE + "/no-such", null);
@@ -139,7 +140,7 @@ class MockCatalogueRoutesTest {
 
     @Test
     @DisplayName("a stale write answers conflict and a fresh one succeeds")
-    void staleWriteConflict() throws IOException {
+    void staleWriteConflict() throws Exception {
         var routes = new MockCatalogueRoutes();
         query(routes, "PUT", BASE + "/" + DOMAIN + "/records/" + JAVA + "/members/ecosystem",
                 "{\"value\":\"python\",\"revision\":1}");
@@ -160,7 +161,7 @@ class MockCatalogueRoutesTest {
 
         @Test
         @DisplayName("unset removes the level's override and restores the shipped value")
-        void unsetRestoresShipped() throws IOException {
+        void unsetRestoresShipped() throws Exception {
             var routes = new MockCatalogueRoutes();
             query(routes, "PUT", BASE + "/" + DOMAIN + "/records/" + JAVA + "/members/ecosystem",
                     "{\"value\":\"python\",\"revision\":1}");
@@ -180,7 +181,7 @@ class MockCatalogueRoutesTest {
 
         @Test
         @DisplayName("disable and enable switch the record")
-        void enableAndDisable() throws IOException {
+        void enableAndDisable() throws Exception {
             var routes = new MockCatalogueRoutes();
             var disabled = query(routes, "POST", BASE + "/" + DOMAIN + "/records/" + JAVA + "/actions/disable",
                     "{\"revision\":1}");
@@ -198,7 +199,7 @@ class MockCatalogueRoutesTest {
 
         @Test
         @DisplayName("a project-scoped write stays in the project scope")
-        void projectScope() throws IOException {
+        void projectScope() throws Exception {
             var routes = new MockCatalogueRoutes();
             var written = query(routes, "PUT",
                     BASE + "/" + DOMAIN + "/records/" + JAVA + "/members/ecosystem?project=pm",

@@ -29,7 +29,6 @@ import org.jline.reader.LineReaderBuilder;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.config.AspectOwnedKeys;
-import de.planmarshall.api.config.ConfigCheckFinding;
 import de.planmarshall.api.config.ConfigCheckRequest;
 import de.planmarshall.api.config.ConfigCheckResult;
 import de.planmarshall.api.config.ConfigFindingClass;
@@ -1063,7 +1062,7 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable
         String root;
 
-        @Option(names = "--json", descriptionKey = "operator.json.option.config_check")
+        @Option(names = "--json", descriptionKey = "operator.json.option.check")
         boolean json;
 
         CheckCommand(OperatorContext context) {
@@ -1078,7 +1077,7 @@ public final class ConfigCommand implements Callable<Integer> {
             Path resolved;
             try {
                 resolved = root == null || root.isBlank() ? context.workingDirectory()
-                        : Path.of(root).toAbsolutePath().normalize();
+                                    : Path.of(root).toAbsolutePath().normalize();
             } catch (InvalidPathException e) {
                 return cannotRun(err, locale, MessageCatalogue.format(locale,
                                     "operator.config.check.root_unreadable", Map.of("root", root)));
@@ -1113,13 +1112,16 @@ public final class ConfigCommand implements Callable<Integer> {
             return result.findings().isEmpty() ? 0 : 1;
         }
 
-        private de.planmarshall.api.http.HttpResponse send(Path resolved, String locale, PrintWriter err) {
+        private HttpResponse send(Path resolved, String locale, PrintWriter err) {
             try {
                 return context.runtime(true).send(HttpRequest.json("POST", CHECK_PATH,
                                     new ConfigCheckRequest(resolved.toString()).toJson()));
             } catch (IOException e) {
                 err.println(MessageCatalogue.format(locale, "operator.config.check.unreadable",
-                                    Map.of("reason", Objects.toString(e.getMessage(), "runtime unreachable"))));
+                                    Map.of("reason", Objects.toString(e.getMessage(),
+                                                        MessageCatalogue.format(locale,
+                                                                            "operator.config.check.runtime_unreachable",
+                                                                            Map.of())))));
                 err.flush();
                 return null;
             }
@@ -1141,7 +1143,7 @@ public final class ConfigCommand implements Callable<Integer> {
             sorted.sort(Comparator.comparingInt(finding -> rank(finding.classification())));
             for (var finding : sorted) {
                 var locator = finding.pointer() != null ? finding.pointer()
-                        : finding.line() != null ? finding.line().toString() : "";
+                                    : finding.line() != null ? finding.line().toString() : "";
                 out.println(MessageCatalogue.format(locale, "operator.config.check.row", Map.of(
                                     "file", finding.file(),
                                     "locator", locator,

@@ -125,7 +125,7 @@ final class HarnessDiscovery {
         Objects.requireNonNull(environment, "environment");
         var profiles = ProfileDocumentReader.readEffectiveProfiles(environment);
         var profile = profiles.stream().filter(candidate -> candidate.clientId().equals(client)).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Unknown harness client: " + client));
+                            .orElseThrow(() -> new IllegalArgumentException("Unknown harness client: " + client));
         var declaredProbe = profile.identity().versionProbe();
         List<String> probe = declaredProbe == null ? List.of() : declaredProbe;
         if (probe.size() <= 1) {

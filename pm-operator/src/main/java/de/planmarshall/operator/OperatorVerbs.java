@@ -24,7 +24,7 @@ import picocli.CommandLine.Command;
  * in one place and nowhere else.
  * <p>
  * The design's command tree ({@code doc/design/terminal-client/01-commands.adoc}) documents the
- * verbs; the test keeps its own literal set of the 24 registered ones (ADR 002), so no test reads
+ * verbs; the test keeps its own literal set of the 25 registered ones (ADR 002), so no test reads
  * that document. A verb registered here without a place in the design is a documentation gap, not
  * a test failure.
  */

@@ -30,7 +30,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param classification the consequence class
  */
 public record ConfigCheckFinding(String file, @Nullable String pointer, @Nullable Integer line, String reason,
-        ConfigFindingClass classification) {
+                                 ConfigFindingClass classification) {
 
     public static final String FIELD_FILE = "file";
     public static final String FIELD_POINTER = "pointer";

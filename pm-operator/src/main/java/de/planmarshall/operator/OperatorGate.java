@@ -150,7 +150,7 @@ public final class OperatorGate {
     }
 
     private static @Nullable Marker detectMarker(Map<String, String> environment,
-            List<HostDetection.Harness> harnesses) {
+                        List<HostDetection.Harness> harnesses) {
         for (var harness : harnesses) {
             var variable = matchedSignal(harness.client(), environment, harnesses);
             if (variable != null) {
@@ -176,7 +176,7 @@ public final class OperatorGate {
      * @return the variable of the first matching signal of that harness, or {@code null}
      */
     private static @Nullable String matchedSignal(String harnessId, Map<String, String> environment,
-            List<HostDetection.Harness> harnesses) {
+                        List<HostDetection.Harness> harnesses) {
         for (var signal : signalsOf(harnessId, harnesses)) {
             if (signal.matches(environment)) {
                 return signal.variable();

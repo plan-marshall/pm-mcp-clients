@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonTree;
@@ -65,7 +66,8 @@ public final class MockCatalogueRoutes {
     private static final class MemberState {
         Object value;
         String level;
-        @Nullable String overrides;
+        @Nullable
+        String overrides;
         final boolean hostDeciding;
 
         MemberState(Object value, String level, @Nullable String overrides, boolean hostDeciding) {
@@ -130,7 +132,7 @@ public final class MockCatalogueRoutes {
      * @throws IOException on write failure
      */
     public synchronized boolean handle(MockHttpRequest request, MockHttpResponse response) throws IOException {
-        if (!request.path().equals(PATH) && !request.path().startsWith(PATH + "/")) {
+        if (!PATH.equals(request.path()) && !request.path().startsWith(PATH + "/")) {
             return false;
         }
         var segments = segments(request.path());

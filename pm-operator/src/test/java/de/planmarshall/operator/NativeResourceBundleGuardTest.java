@@ -87,7 +87,7 @@ class NativeResourceBundleGuardTest {
 
     @Test
     @DisplayName("the negative control with an unregistered bundle is refused (proves the guard can fail)")
-    void negativeControlUnregisteredBundleFails() throws IOException {
+    void negativeControlUnregisteredBundleFails() throws Exception {
         var root = repositoryRoot();
         var fixture = root.resolve("pm-operator/src/test/resources/guard-controls/UnregisteredBundle.java");
         var indexedRoots = List.of(API_SOURCE_ROOT, "pm-operator/src/main/java");

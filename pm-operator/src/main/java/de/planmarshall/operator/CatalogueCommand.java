@@ -108,7 +108,7 @@ public final class CatalogueCommand implements Callable<Integer> {
     }
 
     record MemberView(String name, @Nullable Object value, String level, @Nullable String overrides,
-                      boolean hostDeciding) {
+    boolean hostDeciding) {
     }
 
     record RecordView(String key, boolean enabled, long revision, List<MemberView> members) {
@@ -162,11 +162,11 @@ public final class CatalogueCommand implements Callable<Integer> {
                             continue;
                         }
                         members.add(new MemberView(
-                                Objects.toString(JsonTree.string(member, KEY_NAME), ""),
-                                member.get(KEY_VALUE),
-                                Objects.toString(JsonTree.string(member, KEY_LEVEL), ""),
-                                JsonTree.string(member, KEY_OVERRIDES),
-                                Boolean.TRUE.equals(member.get(KEY_HOST_DECIDING))));
+                                            Objects.toString(JsonTree.string(member, KEY_NAME), ""),
+                                            member.get(KEY_VALUE),
+                                            Objects.toString(JsonTree.string(member, KEY_LEVEL), ""),
+                                            JsonTree.string(member, KEY_OVERRIDES),
+                                            Boolean.TRUE.equals(member.get(KEY_HOST_DECIDING))));
                     }
                 }
                 records.add(new RecordView(key, enabled, revision, List.copyOf(members)));
@@ -219,7 +219,7 @@ public final class CatalogueCommand implements Callable<Integer> {
         var current = fetchShow(catalogue, project);
         var record = current.record(key).orElse(null);
         var memberView = record == null ? null
-                : record.members().stream().filter(m -> m.name().equals(member)).findFirst().orElse(null);
+                            : record.members().stream().filter(m -> m.name().equals(member)).findFirst().orElse(null);
         var parsed = parseValue(value);
         var shown = display(parsed);
         if (memberView != null && memberView.hostDeciding() && !yes) {
@@ -235,7 +235,7 @@ public final class CatalogueCommand implements Callable<Integer> {
         body.put(KEY_CONFIRMED, true);
         var response = context.runtime(true).send(HttpRequest.json("PUT",
                             OperatorUrlUtil.appendScope(actPath(key) + "/members/"
-                                    + OperatorUrlUtil.encodePathSegment(member), project, null),
+                                                + OperatorUrlUtil.encodePathSegment(member), project, null),
                             JsonTree.write(body)));
         if (response.status() != 200) {
             refuse("catalogue set", response, err, locale);
@@ -258,7 +258,7 @@ public final class CatalogueCommand implements Callable<Integer> {
         var revision = current.record(key).map(RecordView::revision).orElse(0L);
         var response = context.runtime(true).send(HttpRequest.json("DELETE",
                             OperatorUrlUtil.appendScope(actPath(key) + "/members/"
-                                    + OperatorUrlUtil.encodePathSegment(member), project, null),
+                                                + OperatorUrlUtil.encodePathSegment(member), project, null),
                             JsonTree.write(Map.of(KEY_REVISION, revision))));
         if (response.status() != 200) {
             refuse("catalogue unset", response, err, locale);
@@ -280,7 +280,7 @@ public final class CatalogueCommand implements Callable<Integer> {
         var revision = current.record(key).map(RecordView::revision).orElse(0L);
         var response = context.runtime(true).send(HttpRequest.json("POST",
                             OperatorUrlUtil.appendScope(actPath(key) + "/actions/"
-                                    + (enabled ? ENABLE : DISABLE), project, null),
+                                                + (enabled ? ENABLE : DISABLE), project, null),
                             JsonTree.write(Map.of(KEY_REVISION, revision))));
         if (response.status() != 200) {
             refuse(enabled ? "catalogue enable" : "catalogue disable", response, err, locale);
@@ -294,11 +294,11 @@ public final class CatalogueCommand implements Callable<Integer> {
 
     private String actPath(String key) {
         return PATH + "/" + OperatorUrlUtil.encodePathSegment(catalogue)
-                        + "/records/" + OperatorUrlUtil.encodePathSegment(key);
+                            + "/records/" + OperatorUrlUtil.encodePathSegment(key);
     }
 
     private boolean confirm(PrintWriter out, String locale, String key, String member, String value)
-            throws IOException {
+                        throws IOException {
         var prompt = MessageCatalogue.format(locale, "operator.catalogue.confirm", Map.of(
                             "catalogue", catalogue, KEY_KEY, key, "member", member, KEY_VALUE, value));
         out.print(AsciiOutput.text(context, prompt));
@@ -347,9 +347,9 @@ public final class CatalogueCommand implements Callable<Integer> {
 
     private static Object parseValue(String raw) {
         var trimmed = raw.trim();
-        if (trimmed.equals("true") || trimmed.equals("false") || trimmed.equals("null")
-                || trimmed.startsWith("[") || trimmed.startsWith("{")
-                || trimmed.matches("-?\\d+(\\.\\d+)?")) {
+        if ("true".equals(trimmed) || "false".equals(trimmed) || "null".equals(trimmed)
+                            || trimmed.startsWith("[") || trimmed.startsWith("{")
+                            || trimmed.matches("-?\\d+(\\.\\d+)?")) {
             try {
                 return JsonTree.parse(trimmed);
             } catch (IOException _) {

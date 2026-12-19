@@ -15,10 +15,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -59,8 +59,8 @@ class HarnessIntegrationTableTest {
 
     private static List<String> mismatches(Map<String, String> rows) {
         var profiles = ProfileDocumentReader.readShippedProfiles();
-        var expectedIds = new java.util.HashSet<>(profiles.stream().map(ProfileDocumentReader.Profile::clientId).toList());
-        var actualIds = new java.util.HashSet<>(rows.keySet());
+        var expectedIds = new HashSet<>(profiles.stream().map(ProfileDocumentReader.Profile::clientId).toList());
+        var actualIds = new HashSet<>(rows.keySet());
         var mismatches = new ArrayList<String>();
         if (!expectedIds.equals(actualIds)) {
             mismatches.add("rows " + actualIds + " != profiles " + expectedIds);
@@ -115,7 +115,7 @@ class HarnessIntegrationTableTest {
     @SuppressWarnings("unchecked")
     private static List<String> rawDetection(String clientId, String member) {
         try (var input = HarnessIntegrationTableTest.class.getClassLoader()
-                .getResourceAsStream("profiles/" + clientId + ".json")) {
+                     .getResourceAsStream("profiles/" + clientId + ".json")) {
             var document = (Map<String, Object>) JsonTree.parse(input.readAllBytes());
             var detection = (Map<String, Object>) document.get("detection");
             var values = (List<String>) detection.get(member);

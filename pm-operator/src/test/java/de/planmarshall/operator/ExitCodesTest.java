@@ -277,6 +277,10 @@ class ExitCodesTest {
                                                 .success(ExitCodesTest::serveReadsAndLeave)
                                                 .refusal()
                                                 .refusal("show"),
+                            new Cases("catalogue")
+                                                .usage("domains", "show", UNKNOWN_OPTION_TOKEN)
+                                                .success(ExitCodesTest::serveReads, "domains", "show")
+                                                .refusal("domains", "show"),
                             new Cases("credentials")
                                                 .success(ExitCodesTest::noRuntime)
                                                 .refusal(ExitCodesTest::refuseEverything,

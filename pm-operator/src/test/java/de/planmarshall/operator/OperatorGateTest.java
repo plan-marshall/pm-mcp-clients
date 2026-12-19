@@ -17,7 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.Map;
 
 import de.planmarshall.api.message.MessageCatalogue;
@@ -25,6 +28,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -157,24 +161,24 @@ class OperatorGateTest {
 
         @Test
         @DisplayName("a verified machine profile adds a signal; without it the environment is accepted")
-        void machineProfileSignal(@org.junit.jupiter.api.io.TempDir Path temp) throws Exception {
-            var profiles = java.nio.file.Files.createDirectories(temp.resolve("profiles"));
-            var document = java.nio.file.Files.writeString(profiles.resolve("fixture.json"), """
-                    {"client_id":"fixture","detection":{"precedence":60,
-                     "primary_signals":[{"variable":"FIXTURE_HARNESS_SIGNAL","equals":null}],
-                     "secondary_signals":[]},
-                     "identity":{"version_probe":null,"version_pattern":null}}
-                    """);
-            var digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
-                    .digest(java.nio.file.Files.readAllBytes(document)));
-            var verification = java.nio.file.Files.createDirectories(profiles.resolve("verification"));
-            java.nio.file.Files.writeString(verification.resolve("fixture.json"),
-                    "{\"profile_digest\":\"" + digest + "\"}");
+        void machineProfileSignal(@TempDir Path temp) throws Exception {
+            var profiles = Files.createDirectories(temp.resolve("profiles"));
+            var document = Files.writeString(profiles.resolve("fixture.json"), """
+                                {"client_id":"fixture","detection":{"precedence":60,
+                                 "primary_signals":[{"variable":"FIXTURE_HARNESS_SIGNAL","equals":null}],
+                                 "secondary_signals":[]},
+                                 "identity":{"version_probe":null,"version_pattern":null}}
+                                """);
+            var digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                                .digest(Files.readAllBytes(document)));
+            var verification = Files.createDirectories(profiles.resolve("verification"));
+            Files.writeString(verification.resolve("fixture.json"),
+                                "{\"profile_digest\":\"" + digest + "\"}");
 
             var refused = new OperatorGate(new OperatorContext(
-                    Map.of("PM_MCP_BASE", temp.toString(), "FIXTURE_HARNESS_SIGNAL", "1"), home, true));
+                                Map.of("PM_MCP_BASE", temp.toString(), "FIXTURE_HARNESS_SIGNAL", "1"), home, true));
             var accepted = new OperatorGate(new OperatorContext(
-                    Map.of("FIXTURE_HARNESS_SIGNAL", "1"), home, true));
+                                Map.of("FIXTURE_HARNESS_SIGNAL", "1"), home, true));
 
             var ex = assertThrows(OperatorSecurityException.class, refused::verify);
             assertTrue(ex.getMessage().contains("FIXTURE_HARNESS_SIGNAL"), ex.getMessage());

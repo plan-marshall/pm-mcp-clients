@@ -11,11 +11,8 @@ package de.planmarshall.api.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.IOException;
 import java.util.List;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,7 +28,7 @@ class ConfigCheckCodecTest {
     @ParameterizedTest
     @EnumSource(ConfigFindingClass.class)
     @DisplayName("round-trips a finding of every class")
-    void roundTripsEveryClass(ConfigFindingClass classification) throws IOException {
+    void roundTripsEveryClass(ConfigFindingClass classification) throws Exception {
         var file = Generators.letterStrings(3, 8).next() + ".yaml";
         var pointer = "/" + Generators.letterStrings(2, 6).next();
         var reason = Generators.letterStrings(4, 12).next();
@@ -44,7 +41,7 @@ class ConfigCheckCodecTest {
 
     @Test
     @DisplayName("round-trips the result with the refusing classes reported")
-    void resultRoundTrip() throws IOException {
+    void resultRoundTrip() throws Exception {
         var result = new ConfigCheckResult(List.of(
                 new ConfigCheckFinding("team.yaml", "/lifecycle", null, "missing", ConfigFindingClass.REFUSE_LIFECYCLE),
                 new ConfigCheckFinding("team.yaml", null, 4, "unknown", ConfigFindingClass.REFUSE_USE),
@@ -53,7 +50,7 @@ class ConfigCheckCodecTest {
         var decoded = ConfigCheckResult.fromJson(result.toJson());
 
         assertEquals(result, decoded);
-        assertTrue(decoded.findings().stream().filter(f -> f.classification().refusing()).count() == 2);
+        assertEquals(2, decoded.findings().stream().filter(f -> f.classification().refusing()).count());
         assertFalse(decoded.findings().getLast().classification().refusing());
         assertEquals("{\"root\":\"/a\"}", new ConfigCheckRequest("/a").toJson());
     }
