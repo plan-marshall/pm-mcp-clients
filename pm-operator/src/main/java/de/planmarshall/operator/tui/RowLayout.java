@@ -503,10 +503,6 @@ public final class RowLayout {
         return List.copyOf(segments);
     }
 
-    private static TuiSegment segment(String text, Style.@Nullable Role role) {
-        return role == null ? TuiSegment.plain(text) : TuiSegment.styled(text, role);
-    }
-
     /**
      * A cell's text as one run, with its leading glyph marked. The state cell carries the glyph
      * its state selects, including its ASCII fallback supplied by the view under a non-UTF-8
@@ -895,6 +891,10 @@ public final class RowLayout {
         private static boolean isFixed(Kind kind) {
             return kind == Kind.NEED || kind == Kind.STATE || kind == Kind.LABEL
                                 || kind == Kind.SUB_LABEL;
+        }
+
+        private static TuiSegment segment(String text, Style.@Nullable Role role) {
+            return role == null ? TuiSegment.plain(text) : TuiSegment.styled(text, role);
         }
 
         /**
