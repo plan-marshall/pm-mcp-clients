@@ -184,7 +184,7 @@ class LocalRefusalStreamTest {
     void stopOfARuntimeThatDoesNotAnswer() {
         int code = execute("runtime", "stop", "--now");
 
-        assertRefusedOnStderr(code, "The runtime is not answering.");
+        assertRefusedOnStderr(code, "The runtime does not answer.");
     }
 
     @Test

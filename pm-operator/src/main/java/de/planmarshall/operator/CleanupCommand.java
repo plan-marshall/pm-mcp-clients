@@ -726,7 +726,7 @@ public final class CleanupCommand implements Callable<Integer> {
         var parts = new ArrayList<String>();
         var keptCount = JsonTree.integer(state, "kept_count");
         if (keptCount != null) {
-            parts.add(MessageCatalogue.format(locale, "operator.cleanup.kept_for_good", Map.of(COUNT_PARAM, keptCount)));
+            parts.add(MessageCatalogue.format(locale, "operator.cleanup.kept_hint", Map.of(COUNT_PARAM, keptCount)));
         }
         if (durations != null) {
             parts.add(MessageCatalogue.format(locale, "operator.cleanup.durations_in_force",
@@ -860,7 +860,7 @@ public final class CleanupCommand implements Callable<Integer> {
                                                     Map.of("step", OutputSafety.stripControlSequences(residue.step()))),
                                 residue.count()));
             if (residue.bytes() > 0) {
-                line.append(Glyphs.SEP).append(SystemCommand.formatBytes(residue.bytes()));
+                line.append(Glyphs.SEP).append(SystemCommand.formatBytes(locale, residue.bytes()));
             }
             if (common == null) {
                 line.append(Glyphs.SEP).append(lastSweepText(locale, residue.lastSweep()));
@@ -986,7 +986,7 @@ public final class CleanupCommand implements Callable<Integer> {
                             Map.of(KIND_PLANS, s.plansCount(), KIND_EPICS, s.epicsCount(), KIND_LOGS, s.logsCount(),
                                                 KIND_REPORTS, s.reportsCount(), KIND_PROJECTS, s.projectsCount()))));
         out.println(wrapToWidth(MessageCatalogue.format(locale, "operator.cleanup.summary_frees",
-                            Map.of("size", SystemCommand.formatBytes(s.freedBytes())))));
+                            Map.of("size", SystemCommand.formatBytes(locale, s.freedBytes())))));
         printWholeJobActionNote(out);
 
         int itemIndex = 1;
@@ -1009,7 +1009,7 @@ public final class CleanupCommand implements Callable<Integer> {
             }
         }
 
-        var footer = new StringBuilder(MessageCatalogue.format(locale, "operator.cleanup.kept_for_good",
+        var footer = new StringBuilder(MessageCatalogue.format(locale, "operator.cleanup.kept_hint",
                             Map.of(COUNT_PARAM, s.keptForGoodCount())));
         if (durations != null) {
             footer.append(Glyphs.SEP).append(MessageCatalogue.format(locale, "operator.cleanup.durations_in_force",
@@ -1081,7 +1081,7 @@ public final class CleanupCommand implements Callable<Integer> {
         var outcome = item.outcome() != null ? OutputSafety.stripControlSequences(item.outcome()) : "";
         var endedAt = item.endedAt();
         var ended = endedAt != null ? endedText(locale, endedAt) : "";
-        var size = item.sizeBytes() > 0 ? SystemCommand.formatBytes(item.sizeBytes()) : "";
+        var size = item.sizeBytes() > 0 ? SystemCommand.formatBytes(locale, item.sizeBytes()) : "";
         var logs = item.logsCount() > 0
                             ? MessageCatalogue.format(locale, "system.cleanup.details.logs",
                             Map.of(COUNT_PARAM, item.logsCount()))
@@ -1243,7 +1243,8 @@ public final class CleanupCommand implements Callable<Integer> {
             out.println(MessageCatalogue.format(context.clientEnvironment().locale(), "operator.cleanup.deleted_summary",
                                 Map.of(KIND_PLANS, preview.plans(), KIND_EPICS, preview.epics(), KIND_LOGS, preview.logs(),
                                                     KIND_REPORTS, preview.reports(), KIND_PROJECTS, preview.projects(),
-                                                    "size", SystemCommand.formatBytes(preview.freedBytes()))));
+                                                    "size", SystemCommand.formatBytes(context.clientEnvironment().locale(),
+                                                                        preview.freedBytes()))));
             out.flush();
             return 0;
         }
@@ -1338,7 +1339,7 @@ public final class CleanupCommand implements Callable<Integer> {
                             KIND_PLANS, preview.plans(), KIND_EPICS, preview.epics(), KIND_LOGS, preview.logs(),
                             KIND_REPORTS, preview.reports(), KIND_PROJECTS, preview.projects()))).append('\n');
         text.append(MessageCatalogue.format(locale, "operator.cleanup.delete_preview_frees",
-                            Map.of("size", SystemCommand.formatBytes(preview.freedBytes())))).append('\n');
+                            Map.of("size", SystemCommand.formatBytes(locale, preview.freedBytes())))).append('\n');
         text.append(MessageCatalogue.format(locale, "operator.cleanup.delete_preview_keep", Map.of()));
         if (unchecked > 0) {
             text.append('\n').append(MessageCatalogue.format(locale,

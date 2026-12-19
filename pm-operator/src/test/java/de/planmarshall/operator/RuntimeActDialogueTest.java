@@ -229,9 +229,9 @@ class RuntimeActDialogueTest {
                                 () -> assertFalse(hung, "stop hung on a runtime that never answers"),
                                 () -> assertEquals(1, answer.get() != null ? answer.get().exitCode() : Integer.MIN_VALUE,
                                                     err.toString()),
-                                () -> assertTrue(err.toString().contains("The runtime is not answering"),
+                                () -> assertTrue(err.toString().contains("The runtime does not answer"),
                                                     err.toString()),
-                                () -> assertFalse(out.toString().contains("The runtime is not answering"),
+                                () -> assertFalse(out.toString().contains("The runtime does not answer"),
                                                     out.toString())
             );
         }
@@ -338,8 +338,8 @@ class RuntimeActDialogueTest {
         assertAll(
                             () -> assertNull(answer.when()),
                             () -> assertEquals(1, answer.exitCode()),
-                            () -> assertTrue(err.toString().contains("The runtime is not answering."), err.toString()),
-                            () -> assertFalse(out.toString().contains("The runtime is not answering."), out.toString())
+                            () -> assertTrue(err.toString().contains("The runtime does not answer."), err.toString()),
+                            () -> assertFalse(out.toString().contains("The runtime does not answer."), out.toString())
         );
     }
 

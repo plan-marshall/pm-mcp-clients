@@ -55,10 +55,10 @@ class ProjectsOverviewLevelTest {
     void levelMetadata() {
         var enLevel = ProjectsOverviewLevel.level("en");
         assertEquals(TuiLevel.Kind.OVERVIEW, enLevel.kind());
-        assertTrue(enLevel.title().contains("Running work"));
+        assertEquals("Running work \u00b7 projects", enLevel.title());
 
         var deLevel = ProjectsOverviewLevel.level("de");
-        assertTrue(deLevel.title().contains("Laufende Arbeit"));
+        assertEquals("Laufende Arbeit \u00b7 Projekte", deLevel.title());
     }
 
     @Test

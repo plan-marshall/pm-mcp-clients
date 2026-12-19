@@ -1130,7 +1130,7 @@ class ConfigCommandTest {
 
         int code = executeWithTyped("remind\n\n\n", "config", "cleanup");
 
-        var dayPrompts = out.toString().lines().filter(line -> line.contains("Days, at least")).toList();
+        var dayPrompts = out.toString().lines().filter(line -> line.contains("days, at least")).toList();
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertFalse(dayPrompts.isEmpty(), out.toString()),

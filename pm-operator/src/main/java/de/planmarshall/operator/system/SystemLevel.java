@@ -405,7 +405,7 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
         rows.add(TuiRow.leaf("sys:cleanup:due", SystemView.cleanupLine(locale, cleanup)));
         rows.add(TuiRow.leaf("sys:cleanup:freed",
                             MessageCatalogue.format(locale, "system.cleanup.summary.frees",
-                                                Map.of("size", SystemFormatting.bytes(cleanup.freedBytes())))));
+                                                Map.of("size", SystemFormatting.bytes(locale, cleanup.freedBytes())))));
         rows.add(TuiRow.leaf("sys:cleanup:kept", SystemView.keptLine(locale, cleanup)));
         rows.add(TuiRow.leaf("sys:cleanup:next",
                             MessageCatalogue.format(locale, "operator.system.cleanup.next",

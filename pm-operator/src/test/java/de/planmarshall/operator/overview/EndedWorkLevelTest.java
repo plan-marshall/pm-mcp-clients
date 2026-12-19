@@ -210,7 +210,7 @@ class EndedWorkLevelTest {
 
         assertEquals(2, rows.size());
         assertTrue(rows.get(0).line().contains("gleich"));
-        assertTrue(rows.get(1).line().contains("storniert"));
+        assertTrue(rows.get(1).line().contains("abgebrochen"));
         for (var row : rows) {
             var state = row.layout().compose(100, true).getFirst().text();
             assertFalse(state.contains("\u2026"), "the German state word fits the column: " + state);

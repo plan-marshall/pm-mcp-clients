@@ -137,7 +137,7 @@ class ConsolePromptTest {
         void holdBadges() {
             assertAll(
                                 () -> assertEquals("1 stalled", ConsolePrompt.formatBadge("stalled", 1)),
-                                () -> assertEquals("2 needs a fix", ConsolePrompt.formatBadge("condition", 2)),
+                                () -> assertEquals("2 need a fix", ConsolePrompt.formatBadge("condition", 2)),
                                 () -> assertEquals("1 held", ConsolePrompt.formatBadge("held", 1)),
                                 () -> assertEquals("1 landing failed", ConsolePrompt.formatBadge("landing_failed", 1)),
                                 () -> assertEquals("3 new findings", ConsolePrompt.formatBadge("findings", 3)),

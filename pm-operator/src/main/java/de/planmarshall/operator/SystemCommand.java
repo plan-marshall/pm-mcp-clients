@@ -415,4 +415,13 @@ public final class SystemCommand implements Callable<Integer> {
     public static String formatBytes(long bytes) {
         return SystemFormatting.bytes(bytes);
     }
+
+    /**
+     * @param locale the interface locale
+     * @param bytes  a size in bytes
+     * @return the size with its largest unit in the locale's decimal mark
+     */
+    public static String formatBytes(String locale, long bytes) {
+        return SystemFormatting.bytes(locale, bytes);
+    }
 }
