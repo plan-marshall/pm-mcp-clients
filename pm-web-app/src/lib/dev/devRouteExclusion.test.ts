@@ -119,7 +119,7 @@ export const dictionary = {
   });
 
   it('rewrites the development page import of a generated node, and only that', () => {
-    const plugin = devRouteExclusion() as {
+    const plugin = devRouteExclusion() as unknown as {
       transform: (code: string, id: string) => { code: string } | null;
     };
     const nodePath = '/repo/pm-web-app/.svelte-kit/generated/build/client-optimized/nodes/5.js';
@@ -186,7 +186,7 @@ export const dictionary = {
   });
 
   it('leaves a generated node that names no development page alone', () => {
-    const plugin = devRouteExclusion() as {
+    const plugin = devRouteExclusion() as unknown as {
       transform: (code: string, id: string) => { code: string } | null;
     };
     const nodePath = '/repo/pm-web-app/.svelte-kit/generated/build/client-optimized/nodes/2.js';
