@@ -411,6 +411,9 @@ public record StartStateResource(
                 .forEach(id -> links.add(link(id, OperatorLinkRelation.ABORT, base(entry) + id, false)));
         links.add(new OperatorLink(LINK_START, OperatorLinkRelation.NEXT, OperatorLink.METHOD_POST,
                 base(entry) + LINK_START, Map.of(), entry.canContinue(), null));
+        if (entry.sourceCount() == 0) {
+            links.add(backLink(entry));
+        }
         links.add(abandonLink(entry));
         return links;
     }
@@ -436,7 +439,7 @@ public record StartStateResource(
         var links = new ArrayList<OperatorLink>();
         recipes.stream().map(recipe -> "choose:" + recipe.key())
                 .forEach(id -> links.add(link(id, OperatorLinkRelation.NEXT, base(entry) + id, false)));
-        links.add(link(LINK_SOURCES, OperatorLinkRelation.ALT, base(entry) + LINK_SOURCES, false));
+        links.add(backLink(entry));
         return links;
     }
 

@@ -236,6 +236,7 @@ final class StartRegistry {
         private @Nullable RecipeRef recipe;
         private List<RecipeParameter> parameters = List.of();
         private final List<SourceResource> sources = new ArrayList<>();
+        private boolean throughSources;
         private final List<SourceKindOffer> offers = new ArrayList<>();
         private boolean documentsModeAsked;
         private boolean canContinue;
@@ -484,6 +485,7 @@ final class StartRegistry {
         }
         var entryId = JsonTree.string(fixture, KEY_ENTRY_ID);
         var entry = new StartEntry(entryId != null ? entryId : nextEntryId(), kind, projectId, state);
+        entry.throughSources = STATE_SOURCES.equals(state);
         entry.title = JsonTree.string(fixture, KEY_TITLE);
         entry.objective = JsonTree.string(fixture, KEY_OBJECTIVE);
         entry.landing = projectLandings.getOrDefault(projectId, LANDING_PULL_REQUEST);
@@ -554,7 +556,9 @@ final class StartRegistry {
         if (!projectLandings.containsKey(projectId)) {
             return null;
         }
-        var entry = new StartEntry(nextEntryId(), request.kind(), projectId, openingState(request));
+        var opening = openingState(request);
+        var entry = new StartEntry(nextEntryId(), request.kind(), projectId, opening);
+        entry.throughSources = STATE_SOURCES.equals(opening);
         entry.title = request.title();
         entry.objective = request.objective();
         entry.landing = projectLandings.get(projectId);
@@ -626,13 +630,15 @@ final class StartRegistry {
             addSourceAct(entry, linkId.substring(ADD_PREFIX.length()), body);
         } else {
             switch (linkId) {
-                case StartStateResource.LINK_SOURCES -> leaveRecipe(entry);
+                case StartStateResource.LINK_SOURCES -> enterSources(entry);
                 case StartStateResource.LINK_PICK -> {
                     requireOffered(entry, SourceKind.DOCUMENTS);
                     addDocuments(entry, body);
                 }
-                case StartStateResource.LINK_RECIPE ->
+                case StartStateResource.LINK_RECIPE -> {
+                    entry.throughSources = entry.recipes.isEmpty();
                     entry.state = entry.recipes.isEmpty() ? STATE_SOURCES : STATE_RECIPE;
+                }
                 case StartStateResource.LINK_START -> continueToReady(entry);
                 case "back" -> back(entry);
                 case "create" -> create(entry, body, events);
@@ -711,6 +717,7 @@ final class StartRegistry {
             description = (description + " follows " + subjectId).strip();
         }
         var entry = new StartEntry(nextEntryId(), EntryKind.PLAN, projectId, STATE_SOURCES);
+        entry.throughSources = true;
         entry.landing = projectLandings.get(projectId);
         entry.lessonsAvailable = true;
         entry.localChanges = true;
@@ -1056,15 +1063,41 @@ final class StartRegistry {
         if (!canContinue(entry)) {
             throw new ActRefused("act_not_available", "Continue waits for a stored and screened source");
         }
+        entry.throughSources = true;
         entry.state = STATE_READY;
     }
 
+    private static void enterSources(StartEntry entry) {
+        entry.throughSources = true;
+        entry.state = STATE_SOURCES;
+    }
+
     /**
-     * <em>Back</em> to ①: from a recipe's steps it leaves the recipe, and from
-     * {@code start-epic.adopt-failed} it leaves the failed adoption, whose cause is no longer shown.
+     * <em>Back</em>: from {@code start.sources} to {@code start.choose}, from a recipe's steps it
+     * leaves the recipe to {@code start.choose}, from the ready step it returns to the sources where
+     * the entry came through that step and to {@code start.choose} for a recipe without the sources
+     * of a request (dropping the binding), and from {@code start-epic.adopt-failed} it leaves the
+     * failed adoption.
      */
     private static void back(StartEntry entry) {
         entry.adoptionFailure = null;
+        if (STATE_READY.equals(entry.state)) {
+            if (entry.recipe != null && !entry.recipe.takesRequest()) {
+                leaveRecipe(entry);
+            } else {
+                enterSources(entry);
+            }
+            return;
+        }
+        if (STATE_SOURCES.equals(entry.state)) {
+            entry.state = STATE_CHOOSE;
+            entry.throughSources = false;
+            return;
+        }
+        if (STATE_EPIC_ADOPT_FAILED.equals(entry.state)) {
+            enterSources(entry);
+            return;
+        }
         leaveRecipe(entry);
     }
 
@@ -1073,7 +1106,8 @@ final class StartRegistry {
         entry.recipeKey = null;
         entry.planId = null;
         entry.parameters = List.of();
-        entry.state = STATE_SOURCES;
+        entry.throughSources = false;
+        entry.state = STATE_CHOOSE;
     }
 
     private void chooseRecipe(StartEntry entry, String recipeKey) throws ActRefused {

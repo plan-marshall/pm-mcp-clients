@@ -80,6 +80,7 @@
     | 'decomposition';
 
   let state: StartState | null = null;
+  let operatorLinks: unknown = null;
   let loading = true;
   let busy = false;
   /** The code of the failed load, which `ErrorState` resolves to its words. */
@@ -359,11 +360,21 @@
 
   $: trailSteps = trailStepsOf(step, epic);
 
-  /** Whether the step offers the contract's own Back; `recipe-create` offers only `create`. */
-  $: backShown =
-    (step === 'ready' && entry?.state !== 'start.recipe-create') ||
-    step === 'recipe' ||
-    step === 'parameters';
+  /** Whether the contract offers the Back link for this state. */
+  function hasBackLink(links: unknown): boolean {
+    return (
+      Array.isArray(links) &&
+      links.some(
+        (link) =>
+          typeof link === 'object' &&
+          link !== null &&
+          (link as { id?: unknown }).id === 'back',
+      )
+    );
+  }
+
+  /** Whether the step offers the contract's own Back link; `recipe-create` offers only `create`. */
+  $: backShown = hasBackLink(operatorLinks);
 
   /**
    * @param id the entry the start opened
@@ -612,6 +623,7 @@
 
   function apply(resource: StartStateResource): void {
     state = resource.start;
+    operatorLinks = resource.links ?? null;
     const id = resource.start.entry?.state ?? '';
     if (id !== lastState) {
       lastState = id;
@@ -745,11 +757,9 @@
     await act('start');
   }
 
-  /** Goes back one step: the server owns the steps, so Back is its own act. */
+  /** Goes back one step: the server owns the steps, so Back follows the offered `back` link. */
   async function goBack(): Promise<void> {
-    // The contract offers `sources` in the recipe choice, and `back` everywhere else it offers a
-    // way back at all.
-    await act(step === 'recipe' ? 'sources' : 'back');
+    await act('back');
   }
 
   async function addDocuments(paths: string[], byOthers: boolean): Promise<void> {
