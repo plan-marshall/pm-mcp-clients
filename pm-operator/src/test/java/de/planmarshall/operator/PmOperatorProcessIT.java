@@ -414,7 +414,8 @@ class PmOperatorProcessIT {
             assertEquals(0, process.awaitExit(WAIT), process.stderr());
             var stdout = new String(process.stdout(), StandardCharsets.UTF_8);
             var plain = stdout.replaceAll("\u001b\\[[0-9;]*m", "");
-            assertTrue(stdout.contains("\u001b[1mSystem\u001b[0m"), "expected bold header; got: " + stdout);
+            assertTrue(plain.startsWith("System"), "expected plain header without a TTY; got: " + stdout);
+            assertFalse(stdout.contains("\u001b["), "expected no SGR without a TTY; got: " + stdout);
             assertTrue(plain.contains("Runtime   pm-mcpd 0.9.1"), "expected runtime; got: " + stdout);
             assertTrue(plain.contains("Work      plans"), "expected work; got: " + stdout);
             assertTrue(plain.contains("Workers   2 · 1 busy · 1 idle"), "expected workers; got: " + stdout);
