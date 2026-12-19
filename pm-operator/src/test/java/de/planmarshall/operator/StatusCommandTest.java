@@ -239,6 +239,54 @@ class StatusCommandTest {
     }
 
     @Test
+    @DisplayName("status names every need with its command, fits 80 columns and keeps the needs list on TERM=dumb")
+    void statusNamesEveryNeedWithItsCommand() throws Exception {
+        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 2, "decision", false, Instant.now());
+        var overview = new ProjectOverviewResponse(List.of(project));
+        var plan = new ActivePlanSummary("plan-1", "A plan with a very long title that would overflow a wide row",
+                            "execute", "waiting_for_you", null, Instant.now(), Instant.now(), 1, 2,
+                            null, null, null, null, null, "decision", 1, null, null);
+        var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of());
+        var needs = "{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,\"total\":4,\"items\":["
+                            + "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-7\","
+                            + "\"project\":{\"id\":\"prj-1\",\"title\":\"Project One\"},"
+                            + "\"plan\":{\"id\":\"plan-1\",\"title\":\"A plan with a very long title that would overflow a wide row\"},"
+                            + "\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"},"
+                            + "{\"kind\":\"cleanup_due\",\"since\":\"2026-10-20T10:00:00Z\",\"blocks\":\"nothing\"},"
+                            + "{\"kind\":\"credential\",\"since\":\"2026-10-20T09:00:00Z\",\"blocks\":\"nothing\"},"
+                            + "{\"kind\":\"held\",\"plan\":{\"id\":\"plan-1\",\"title\":\"A plan with a very long title that would overflow a wide row\"},"
+                            + "\"since\":\"2026-10-20T08:00:00Z\",\"blocks\":\"plan\"}]}";
+        fixture.start((request, response) -> {
+            if ("/api/v1/projects".equals(request.target())) {
+                response.json(200, overview.toJson());
+            } else if ("/api/v1/projects/prj-1".equals(request.target())) {
+                response.json(200, detail.toJson());
+            } else if ("/api/v1/machine/needs-operator".equals(request.target())) {
+                response.json(200, needs);
+            } else if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"version\":\"0.1.0\",\"running_since\":\"2026-11-14T10:00:00Z\",\"workers_count\":1,\"build_slots_used\":0,\"build_slots_total\":4}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int exitCode = executeWithEnv(Map.of("TERM", "dumb"), "status");
+        var output = out.toString();
+        var lines = output.lines().toList();
+
+        assertAll(
+                            () -> assertEquals(0, exitCode, err.toString()),
+                            () -> assertTrue(output.contains("answer Q-7"), output),
+                            () -> assertTrue(output.contains("cleanup"), output),
+                            () -> assertTrue(output.contains("credentials"), output),
+                            () -> assertTrue(output.contains("plan plan-1"), output),
+                            () -> assertEquals(0, lines.stream().filter(line -> de.planmarshall.operator.tui.TuiLayout
+                                                .displayWidth(line) > 80).count(),
+                                                "a status line passed 80 columns:\n" + output)
+        );
+    }
+
+    @Test
     @DisplayName("status --by-epic derives epic running count strictly from its own rows, ignoring served count")
     void statusByEpicDerivesStrictRunningCount() throws Exception {
         var projectId = "prj-" + Generators.letterStrings(4, 8).next();

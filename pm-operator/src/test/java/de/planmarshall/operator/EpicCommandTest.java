@@ -148,6 +148,45 @@ class EpicCommandTest {
     }
 
     @Test
+    @DisplayName("the printed epic fits 80 columns and names every need of the epic with its command")
+    void printedEpicNamesNeedsWithCommands() throws Exception {
+        var epicId = "epic-" + Generators.letterStrings(4, 8).next().toLowerCase();
+        var body = "{\"epic_id\":\"" + epicId + "\",\"title\":\"A very long epic title that fills the row\","
+                            + "\"project\":\"pm-mcp-clients\",\"state\":\"running\","
+                            + "\"running_plans\":[{\"plan_id\":\"plan-1\",\"title\":"
+                            + "\"A very long running plan title that would overflow an eighty column row\","
+                            + "\"current_phase\":\"execute\",\"phase_state\":\"running\"}],"
+                            + "\"staged_plans\":[],\"review_ready\":false,\"alongside_landings\":[]}";
+        var needs = "{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,\"total\":2,\"items\":["
+                            + "{\"kind\":\"findings\",\"epic\":{\"id\":\"" + epicId + "\",\"title\":\"Long epic\"},"
+                            + "\"since\":\"2026-10-20T10:00:00Z\",\"blocks\":\"epic\"},"
+                            + "{\"kind\":\"held\",\"plan\":{\"id\":\"plan-1\",\"title\":\"Long plan\"},"
+                            + "\"since\":\"2026-10-20T09:00:00Z\",\"blocks\":\"plan\"}]}";
+        fixture.start((request, response) -> {
+            if (("/api/v1/epics/" + epicId + "/process").equals(request.target())) {
+                response.json(200, body);
+            } else if ("/api/v1/machine/needs-operator".equals(request.target())) {
+                response.json(200, needs);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = execute("epic", epicId);
+        var output = out.toString();
+        var lines = output.lines().toList();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(output.contains("epic findings " + epicId), output),
+                            () -> assertTrue(output.contains("plan plan-1"), output),
+                            () -> assertEquals(0, lines.stream().filter(line ->
+                                                de.planmarshall.operator.tui.TuiLayout.displayWidth(line) > 80).count(),
+                                                "an epic line passed 80 columns:\n" + output)
+        );
+    }
+
+    @Test
     @DisplayName("epic <id> prints a malformed process body as it came")
     void malformedProcessBodyFallsBack() throws Exception {
         var epicId = Generators.letterStrings(6, 12).next();

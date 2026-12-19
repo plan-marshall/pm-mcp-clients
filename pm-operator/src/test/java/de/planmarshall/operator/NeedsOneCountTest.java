@@ -284,8 +284,10 @@ class NeedsOneCountTest {
     private static TreeMap<String, Integer> kindCountsInList(String output, NeedsOperatorPage page) {
         var counts = new TreeMap<String, Integer>();
         for (var kind : page.items().stream().map(item -> item.kind()).distinct().toList()) {
-            var label = "! " + OverviewFormatting.formatNeedsItemKind(kind, "en");
-            var rows = output.lines().filter(line -> line.stripLeading().startsWith(label)).count();
+            var act = de.planmarshall.api.message.MessageCatalogue.format("en",
+                                "operator.overview.act." + kind.value(), Map.of());
+            var rows = output.lines().filter(line -> line.stripLeading()
+                                .matches("^\\d+\\s+" + java.util.regex.Pattern.quote(act) + "\\b.*")).count();
             counts.put(kind.value(), (int) rows);
         }
         return counts;

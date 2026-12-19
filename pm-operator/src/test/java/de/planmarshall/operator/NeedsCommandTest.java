@@ -80,18 +80,18 @@ class NeedsCommandTest {
                                 () -> assertEquals(0, exitCode, "needs should exit 0, err: " + error),
                                 () -> assertTrue(output.contains(MessageCatalogue.format("en", "operator.needs.title",
                                                     Map.of("total", 18))), "expected header with 18 items: " + output),
-                                () -> assertTrue(output.contains("! new findings"), "should contain findings item: " + output),
-                                () -> assertTrue(output.contains("! landing failed"), "should contain landing failed item"),
-                                () -> assertTrue(output.contains("! held"), "should contain held item"),
-                                () -> assertTrue(output.contains("! needs a fix"), "should contain condition/needs a fix item"),
-                                () -> assertTrue(output.contains("! stalled"), "should contain stalled item"),
-                                () -> assertTrue(output.contains("! integrity hold"), "should contain integrity hold item"),
-                                () -> assertTrue(output.contains("! waits for you"), "should contain waits for you item"),
-                                () -> assertTrue(output.contains("! waiver"), "should contain waiver item"),
-                                () -> assertTrue(output.contains("! decision"), "should contain decision item"),
-                                () -> assertTrue(output.contains("! cleanup due"), "should contain cleanup due machine item"),
-                                () -> assertTrue(output.contains("! credential"), "should contain credential machine item"),
-                                () -> assertTrue(output.contains("! setup"), "should contain setup item"),
+                                () -> assertTrue(output.contains("Review"), "should contain findings act: " + output),
+                                () -> assertTrue(output.contains("Retry"), "should contain landing failed act"),
+                                () -> assertTrue(output.contains("Release"), "should contain held act"),
+                                () -> assertTrue(output.contains("Fix"), "should contain condition act"),
+                                () -> assertTrue(output.contains("Restart"), "should contain stalled act"),
+                                () -> assertTrue(output.contains("Accept"), "should contain integrity hold act"),
+                                () -> assertTrue(output.contains("Answer"), "should contain waits for you act"),
+                                () -> assertTrue(output.contains("Waive"), "should contain waiver act"),
+                                () -> assertTrue(output.contains("Decide"), "should contain decision act"),
+                                () -> assertTrue(output.contains("Clean up"), "should contain cleanup due act"),
+                                () -> assertTrue(output.contains("Renew"), "should contain credential act"),
+                                () -> assertTrue(output.contains("Set up"), "should contain setup act"),
                                 () -> assertTrue(output.contains("cleanup"), "should contain command cleanup"),
                                 () -> assertTrue(output.contains("credentials"), "should contain command credentials"),
                                 () -> assertTrue(output.contains("project setup"), "should contain command project setup")
@@ -122,7 +122,7 @@ class NeedsCommandTest {
      * @return the start of the row as the list prints it: the mark and the catalogue's label
      */
     private static String rowLabel(NeedsOperatorKind kind) {
-        return "! " + OverviewFormatting.formatNeedsItemKind(kind, "en");
+        return MessageCatalogue.format("en", "operator.overview.act." + kind.value(), Map.of());
     }
 
     @Test
@@ -264,7 +264,8 @@ class NeedsCommandTest {
 
         var text = out.toString();
         assertAll(
-                            () -> assertTrue(text.contains("unknown"), text),
+                            () -> assertTrue(text.contains("Decide"), text),
+                            () -> assertTrue(text.contains("answer " + decisionId), text),
                             () -> assertFalse(text.contains("blocks the plan"), text));
     }
 
@@ -352,5 +353,78 @@ class NeedsCommandTest {
         assertTrue(german.toString().contains(MessageCatalogue.format("de", "operator.needs.title",
                             Map.of("total", 1))), german.toString());
         assertFalse(german.toString().contains("Needs you"), german.toString());
+    }
+
+    @Test
+    @DisplayName("needs --all prints every page of the list and has its option description in both languages")
+    void needsAllPrintsEveryPage() throws Exception {
+        var context = new OperatorContext(
+                            Map.of(),
+                            tempDir,
+                            true,
+                            ClientEnvironment.capture(Map.of()),
+                            () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream()),
+                            null
+        );
+        var pageOne = "{\"page\":1,\"total_pages\":2,\"has_newer\":false,\"has_older\":true,\"total\":2,"
+                            + "\"items\":[{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-1\",\"blocks\":\"plan\"}]}";
+        var pageTwo = "{\"page\":2,\"total_pages\":2,\"has_newer\":true,\"has_older\":false,\"total\":2,"
+                            + "\"items\":[{\"kind\":\"cleanup_due\",\"blocks\":\"nothing\"}]}";
+        var requested = new java.util.ArrayList<String>();
+        NeedsCommand.RuntimeSender sender = request -> {
+            requested.add(request.target());
+            return new HttpResponse(200, "application/json",
+                                (request.target().contains("page=2") ? pageTwo : pageOne).getBytes(StandardCharsets.UTF_8));
+        };
+        var command = new NeedsCommand(context);
+        command.all = true;
+        var output = new StringWriter();
+
+        assertEquals(0, command.executeNeeds(sender, new PrintWriter(output), "en"));
+
+        assertAll(
+                            () -> assertTrue(output.toString().contains("answer Q-1"), output.toString()),
+                            () -> assertTrue(output.toString().contains("cleanup"), output.toString()),
+                            () -> assertTrue(requested.stream().anyMatch(target -> target.contains("page=2")), requested.toString()),
+                            () -> assertTrue(MessageCatalogue.hasKey("en", "operator.needs.option.all")),
+                            () -> assertTrue(MessageCatalogue.hasKey("de", "operator.needs.option.all"))
+        );
+    }
+
+    @Test
+    @DisplayName("each printed needs row fits 80 columns without wrapping, carries a reserved number and names its command")
+    void needsRowsFit80Columns() throws Exception {
+        var context = new OperatorContext(
+                            Map.of(),
+                            tempDir,
+                            true,
+                            ClientEnvironment.capture(Map.of()),
+                            () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream()),
+                            null
+        );
+        var longPlan = "plan-ein-sehr-langes-kennzeichen-das-die-zeile-ausfuellt-123456";
+        var json = ("{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,\"total\":3,\"items\":["
+                            + "{\"kind\":\"condition\",\"plan\":{\"id\":\"" + longPlan + "\",\"title\":\"Ein langer Titel des Plans\"},"
+                            + "\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"},"
+                            + "{\"kind\":\"cleanup_due\",\"since\":\"2026-10-20T10:00:00Z\",\"blocks\":\"nothing\"},"
+                            + "{\"kind\":\"credential\",\"since\":\"2026-10-20T09:00:00Z\",\"blocks\":\"nothing\"}]}")
+                            .getBytes(StandardCharsets.UTF_8);
+        NeedsCommand.RuntimeSender sender = request -> new HttpResponse(200, "application/json", json);
+        var output = new StringWriter();
+
+        assertEquals(0, new NeedsCommand(context).executeNeeds(sender, new PrintWriter(output), "de"));
+
+        var lines = output.toString().lines().toList();
+        assertAll(
+                            () -> assertEquals(0, lines.stream().filter(line ->
+                                                de.planmarshall.operator.tui.TuiLayout.displayWidth(line) > 80).count(),
+                                                "a line passed 80 columns: " + output),
+                            () -> assertTrue(output.toString().contains("plan " + longPlan), output.toString()),
+                            () -> assertTrue(output.toString().contains("cleanup"), output.toString()),
+                            () -> assertTrue(output.toString().contains("credentials"), output.toString()),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.matches("^\\s*1\\s+.*"))),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.matches("^\\s*2\\s+.*"))),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.matches("^\\s*3\\s+.*")))
+        );
     }
 }
