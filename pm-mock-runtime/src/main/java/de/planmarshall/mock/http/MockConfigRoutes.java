@@ -148,6 +148,21 @@ public final class MockConfigRoutes {
     }
 
     private static void check(MockHttpRequest request, MockHttpResponse response) throws IOException {
+        if (validateCheck(request, response)) {
+            response.json(200, new ConfigCheckResult(CHECK_FINDINGS).toJson());
+        }
+    }
+
+    /**
+     * Validates the body of {@code POST /api/v1/config/check}; an invalid body is answered with
+     * {@code 400 invalid_arguments}.
+     *
+     * @param request  the request
+     * @param response the response to write on an invalid body
+     * @return whether the body names an absolute root
+     * @throws IOException on write failure
+     */
+    public static boolean validateCheck(MockHttpRequest request, MockHttpResponse response) throws IOException {
         Map<String, Object> body;
         try {
             body = JsonTree.asObject(JsonTree.parse(request.bodyText()));
@@ -164,9 +179,8 @@ public final class MockConfigRoutes {
         if (!absolute) {
             response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(),
                     KEY_MESSAGE, "A configuration check names an absolute root"));
-            return;
         }
-        response.json(200, new ConfigCheckResult(CHECK_FINDINGS).toJson());
+        return absolute;
     }
 
     /**

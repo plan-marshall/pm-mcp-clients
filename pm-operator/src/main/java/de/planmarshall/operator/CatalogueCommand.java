@@ -42,6 +42,7 @@ import picocli.CommandLine.Spec;
 @Command(name = "catalogue",
                     description = "Changes catalogue records at the machine's or a project's operator level.")
 @OperatorVerb
+@SuppressWarnings("java:S1075")
 public final class CatalogueCommand implements Callable<Integer> {
 
     static final String PATH = "/api/v1/catalogues";

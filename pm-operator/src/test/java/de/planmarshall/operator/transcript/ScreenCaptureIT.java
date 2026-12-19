@@ -64,7 +64,6 @@ import picocli.CommandLine;
 @EnabledIfSystemProperty(named = "pm.screens", matches = "(?s).*\\P{javaWhitespace}.*")
 class ScreenCaptureIT {
 
-    private static final String SCRIPT = "/usr/bin/script";
     private static final String PROPERTY = "pm.screens";
     private static final String OUTPUT_PROPERTY = "pm.screens.out";
     private static final String RESOURCE_DIR = "screen-captures";

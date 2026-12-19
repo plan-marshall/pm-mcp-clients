@@ -35,13 +35,13 @@ record Confinement(String state, int landlockAbi, boolean noNewPrivs) {
      * @return the confinement a launch applies with it
      */
     static Confinement forAbi(int abi, boolean noNewPrivs) {
+        if (abi < Landlock.MIN_RULESET_ABI) {
+            return new Confinement(UNAVAILABLE, 0, noNewPrivs);
+        }
         if (abi >= Landlock.MIN_CONFINING_ABI) {
             return new Confinement(CONFINED, abi, noNewPrivs);
         }
-        if (abi == 2) {
-            return new Confinement(PARTIAL_ABI2, 2, noNewPrivs);
-        }
-        return new Confinement(UNAVAILABLE, 0, noNewPrivs);
+        return new Confinement(PARTIAL_ABI2, 2, noNewPrivs);
     }
 
     /** @return whether the launcher applies a Landlock ruleset with this ABI */

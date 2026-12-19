@@ -71,7 +71,6 @@ import picocli.CommandLine;
 class TuiCapabilityIT {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(20);
-    private static final String SCRIPT = "/usr/bin/script";
     private static final String TERM = "TERM";
     private static final String TERM_PROGRAM = "TERM_PROGRAM";
     private static final String PATH = "PATH";

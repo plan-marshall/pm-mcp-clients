@@ -75,6 +75,20 @@ jobs:
           unset MAVEN_GITHUB_TOKEN
           ./mvnw verify -Pnative,integration-tests -Dpm.it.native.required=true
 
+      - name: Count skipped native tests
+        if: always()
+        run: |
+          reports=$(find . -type f -path '*/target/*reports/TEST-*.xml' -print)
+          skipped=0
+          if [ -n "$reports" ]; then
+            skipped=$(printf '%s\n' "$reports" | xargs grep -ho 'skipped="[0-9]*"' | awk -F'"' '{sum += $2} END {print sum + 0}')
+          fi
+          echo "Skipped tests under -Dpm.it.native.required=true: $skipped"
+          if [ "$skipped" -gt 0 ]; then
+            echo "::warning::$skipped test(s) were skipped by platform or environment conditions under -Dpm.it.native.required=true"
+            printf '%s\n' "$reports" | xargs grep -l 'skipped="[1-9]' | sed 's#^#  #'
+          fi
+
       - name: Upload native test output
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

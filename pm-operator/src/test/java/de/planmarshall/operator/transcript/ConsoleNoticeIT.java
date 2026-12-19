@@ -52,7 +52,6 @@ import picocli.CommandLine;
 class ConsoleNoticeIT {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(20);
-    private static final String SCRIPT = "/usr/bin/script";
 
     /** The badge of the showroom: the open project setup, then three decisions and one pause. */
     private static final String BADGE =

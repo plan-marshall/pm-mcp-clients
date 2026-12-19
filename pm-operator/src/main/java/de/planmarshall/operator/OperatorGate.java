@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+
 import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -45,9 +46,6 @@ public final class OperatorGate {
     public static final String MARKER_PARAM = "marker";
 
     private static final String CODEX = "codex";
-
-    /** The harnesses in the normative detection precedence. */
-    private static final List<String> HARNESS_PRECEDENCE = List.of("antigravity", "opencode", "claude", CODEX);
 
     /** The marker of a coding-agent environment that names no harness. */
     private static final String UNMAPPED_MARKER = "AI_AGENT";

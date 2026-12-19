@@ -110,6 +110,16 @@ final class HarnessDiscovery {
     }
 
     /**
+     * @param client      the client id
+     * @param environment the process environment carrying {@code PM_MCP_BASE}
+     * @return whether the effective machine profile set holds that client
+     */
+    static boolean isSupported(String client, Map<String, String> environment) {
+        return ProfileDocumentReader.readEffectiveProfiles(environment).stream()
+                            .anyMatch(profile -> profile.clientId().equals(client));
+    }
+
+    /**
      * Resolves and probes one client's executable. The digest is read before and after the probe, so
      * a version and a digest that describe different binaries are never combined.
      *

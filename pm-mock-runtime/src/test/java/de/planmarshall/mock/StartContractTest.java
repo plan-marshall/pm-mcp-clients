@@ -433,7 +433,11 @@ class StartContractTest {
                         JsonTree.write(Map.of("parameters", Map.of("modules", "all 9"))))
                         .withHeader("Authorization", "Bearer " + runtime.token()));
                 assertEquals(200, ready.status(), ready.bodyText());
-                assertEquals(StartState.SOURCES, linkState(runtime, "back").state());
+                var sources = linkState(runtime, "back");
+                assertEquals(StartState.SOURCES, sources.state());
+                var choose = linkState(runtime, "back");
+                assertEquals(StartState.CHOOSE, choose.state());
+                assertNull(choose.entry().recipe(), "Back at the sources drops the recipe binding");
             }
             try (var runtime = MockRuntime.start(state("start.recipe"))) {
                 linkState(runtime, "choose:code-review");

@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.opentest4j.AssertionFailedError;
@@ -25,10 +26,27 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 @EnableGeneratorController
 class BinaryUnderTestTest {
 
+    private String previousRequired;
+    private String previousJvm;
+
+    @BeforeEach
+    void rememberProperties() {
+        previousRequired = System.getProperty("pm.it.native.required");
+        previousJvm = System.getProperty("pm.it.jvm");
+    }
+
     @AfterEach
-    void clearProperties() {
-        System.clearProperty("pm.it.native.required");
-        System.clearProperty("pm.it.jvm");
+    void restoreProperties() {
+        restore("pm.it.native.required", previousRequired);
+        restore("pm.it.jvm", previousJvm);
+    }
+
+    private static void restore(String name, String value) {
+        if (value == null) {
+            System.clearProperty(name);
+        } else {
+            System.setProperty(name, value);
+        }
     }
 
     private static String missingBinaryName() {

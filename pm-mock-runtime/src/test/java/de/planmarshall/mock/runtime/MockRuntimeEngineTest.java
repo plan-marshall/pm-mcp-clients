@@ -654,6 +654,27 @@ class MockRuntimeEngineTest {
     }
 
     @Test
+    @DisplayName("a scenario config check route still validates the absolute root before serving")
+    void configCheckScenarioRouteValidatesRoot() throws Exception {
+        var scenarioName = Generators.letterStrings(4, 10).next().toLowerCase();
+        var state = new StateDefinition(Map.of("message", "start"), Map.of(), List.of(), null);
+        var testScenario = new Scenario(1, scenarioName, "Check route", "start", null,
+                Map.of("POST /api/v1/config/check", new RouteDefinition(
+                        Map.of("findings", List.of()), 200)),
+                Map.of("start", state));
+        registry.register(testScenario);
+        engine.switchScenario(scenarioName);
+
+        var invalid = send("POST", "/api/v1/config/check", auth,
+                "{\"root\":\"relative\"}".getBytes(StandardCharsets.UTF_8), false);
+        var valid = send("POST", "/api/v1/config/check", auth,
+                "{\"root\":\"/tmp/checkout\"}".getBytes(StandardCharsets.UTF_8), false);
+        assertEquals(400, invalid.status(), invalid.body());
+        assertEquals("invalid_arguments", invalid.json().get("error"));
+        assertEquals(200, valid.status(), valid.body());
+    }
+
+    @Test
     @DisplayName("matches state link, advances state, and returns next representation")
     void stateLinkTransition() throws Exception {
         engine.switchScenario(StandardScenarios.ONBOARDING_HAPPY);

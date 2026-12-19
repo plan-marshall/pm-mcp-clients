@@ -57,7 +57,6 @@ class ChatDialogueIT {
     private static final String PLAN_SEEDED = "fix-relay";
     private static final String PLAN_UNSEEDED = "relay-auth-v2";
     private static final String PLAN_ENDED = "docs-typo";
-    private static final String SCRIPT = "/usr/bin/script";
 
     @Test
     @DisplayName("opens unseeded plan chat, streams reply, confirms new, and leaves on q")

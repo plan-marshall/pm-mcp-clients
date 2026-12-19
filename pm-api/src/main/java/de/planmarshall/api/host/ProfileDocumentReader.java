@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,6 +39,8 @@ import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.MachinePaths;
+import de.planmarshall.api.json.JsonNumber;
+import de.planmarshall.api.json.JsonTree;
 
 /**
  * The generic reader of the harness profile documents below {@code classpath:/profiles} and the
@@ -214,10 +217,45 @@ public class ProfileDocumentReader {
             if (expected == null) {
                 return false;
             }
-            return expected.strip().equalsIgnoreCase(sha256(document));
-        } catch (IOException | IllegalStateException _) {
+            return expected.strip().equalsIgnoreCase(canonicalSha256(document));
+        } catch (IOException | IllegalStateException | IllegalArgumentException _) {
             return false;
         }
+    }
+
+    /**
+     * The digest a profile verification entry binds: SHA-256 of the canonical JSON form (RFC 8785)
+     * of the document, not of its raw file bytes.
+     *
+     * @param document the UTF-8 JSON document
+     * @return the lowercase-hex SHA-256 digest
+     * @throws IOException on malformed JSON
+     */
+    private static String canonicalSha256(byte[] document) throws IOException {
+        var canonical = canonicalize(JsonTree.parse(document));
+        return sha256(JsonTree.write(canonical).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static @Nullable Object canonicalize(@Nullable Object value) {
+        if (value instanceof Map<?, ?> map) {
+            var sorted = new TreeMap<String, Object>();
+            for (var entry : map.entrySet()) {
+                sorted.put(String.valueOf(entry.getKey()), canonicalize(entry.getValue()));
+            }
+            return sorted;
+        }
+        if (value instanceof List<?> list) {
+            return list.stream().map(ProfileDocumentReader::canonicalize).toList();
+        }
+        if (value instanceof JsonNumber(String text)) {
+            try {
+                var number = new BigDecimal(text).stripTrailingZeros();
+                return new JsonNumber(number.scale() <= 0 ? number.toBigInteger().toString() : number.toPlainString());
+            } catch (NumberFormatException _) {
+                return new JsonNumber(text);
+            }
+        }
+        return value;
     }
 
     private static @Nullable String readProfileDigest(InputStream input) {

@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 /**
@@ -47,7 +48,7 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
         try {
             return switch (Command.parse(args)) {
                 case Command.Probe _ -> probe();
-                case Command.SelfCheck _ -> selfCheck();
+                case Command.SelfCheck selfCheck -> selfCheck(selfCheck);
                 case Command.Launch launch -> launch(launch);
             };
         } catch (UsageException e) {
@@ -76,7 +77,7 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
         return 0;
     }
 
-    private int selfCheck() {
+    private int selfCheck(Command.SelfCheck check) throws UsageException {
         try {
             int abi = 0;
             boolean noNewPrivs = false;
@@ -90,60 +91,84 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
                 abi = kernel.landlockAbi();
             }
             var confinement = Confinement.forAbi(abi, noNewPrivs);
-            if (!confinement.appliesRuleset()) {
-                out.println("{\"pm_exec\":\"self-check\",\"os\":" + Json.quote(os.jsonName()) + ",\"confinement\":"
-                        + Json.quote(confinement.state()) + ",\"landlock_abi\":" + abi
-                        + ",\"checks\":[],\"result\":\"unavailable\"}");
-                out.flush();
-                return 0;
-            }
-            var probe = Files.createTempDirectory("pm-exec-self-check-");
-            var allowed = Files.createDirectories(probe.resolve("allowed"));
-            var denied = Files.createDirectories(probe.resolve("denied"));
-            Files.writeString(denied.resolve("read-probe"), "denied");
-            Files.writeString(allowed.resolve("read-probe"), "allowed");
-            int ruleset = kernel.createRuleset(Landlock.handledAccess(abi));
-            try {
-                var fd = kernel.openPath(allowed);
-                if (fd.isPresent()) {
-                    try {
-                        kernel.addPathBeneath(ruleset, fd.getAsInt(), Landlock.writeAccess(abi, true));
-                    } finally {
-                        kernel.close(fd.getAsInt());
-                    }
+            var filesystem = Outcome.NOT_APPLICABLE;
+            Path probeRoot = null;
+            if (confinement.appliesRuleset()) {
+                Path allowed;
+                Path inside;
+                Path outside;
+                if (!check.writePaths().isEmpty()) {
+                    allowed = check.writePaths().getFirst();
+                    Files.createDirectories(allowed);
+                    inside = allowed.resolve("pm-exec-self-check-write");
+                    outside = Path.of("").toAbsolutePath().resolve("pm-exec-self-check-outside");
+                } else {
+                    probeRoot = Files.createTempDirectory("pm-exec-self-check-");
+                    allowed = Files.createDirectories(probeRoot.resolve("allowed"));
+                    inside = allowed.resolve("write-probe");
+                    outside = probeRoot.resolve("write-outside-probe");
                 }
-                kernel.restrictSelf(ruleset);
-            } finally {
-                kernel.close(ruleset);
+                int ruleset = kernel.createRuleset(Landlock.handledAccess(abi));
+                try {
+                    if (check.writePaths().isEmpty()) {
+                        addRule(ruleset, allowed, abi, true);
+                    } else {
+                        for (var path : check.writePaths()) {
+                            addRule(ruleset, path, abi, true);
+                        }
+                        var readSet = new ArrayList<Path>();
+                        if (check.listedRead()) {
+                            readSet.addAll(check.readPaths());
+                        } else {
+                            if (!check.deniedPaths().isEmpty()) {
+                                readSet.addAll(ReadSet.enumerate(root, check.deniedPaths()));
+                            }
+                            readSet.addAll(check.readPaths());
+                        }
+                        for (var path : readSet) {
+                            if (check.listedRead() || !ReadSet.reopensDenied(path, check.deniedPaths())) {
+                                addRule(ruleset, path, abi, false);
+                            }
+                        }
+                    }
+                    kernel.restrictSelf(ruleset);
+                } finally {
+                    kernel.close(ruleset);
+                }
+                boolean insideOk = kernel.attemptWrite(inside);
+                boolean outsideRefused = !kernel.attemptWrite(outside);
+                if (!insideOk) {
+                    filesystem = Outcome.CONTROL_FAILED;
+                } else if (!outsideRefused) {
+                    filesystem = Outcome.NOT_REFUSING;
+                } else {
+                    filesystem = Outcome.ENFORCED;
+                }
+                deleteQuietly(inside);
+                deleteQuietly(outside);
+                if (probeRoot != null) {
+                    deleteQuietly(probeRoot);
+                }
             }
-            var checks = new ArrayList<Check>();
-            checks.add(new Check("write_outside_refused",
-                    !kernel.attemptWrite(denied.resolve("write-probe"))));
-            checks.add(new Check("write_inside_allowed",
-                    kernel.attemptWrite(allowed.resolve("write-probe"))));
-            checks.add(new Check("read_denied_refused",
-                    !kernel.attemptRead(denied.resolve("read-probe"))));
-            checks.add(new Check("read_allowed_allowed",
-                    kernel.attemptRead(allowed.resolve("read-probe"))));
-            boolean allPassed = checks.stream().allMatch(Check::passed);
-            // Remove the writable tree; the denied probe stays behind on a real kernel, since the
-            // launcher cannot touch it after the ruleset is enforced.
-            deleteQuietly(allowed.resolve("write-probe"));
-            var json = new StringBuilder();
-            json.append("{\"pm_exec\":\"self-check\",\"os\":").append(Json.quote(os.jsonName()))
-                    .append(",\"confinement\":").append(Json.quote(confinement.state()))
-                    .append(",\"landlock_abi\":").append(abi).append(",\"checks\":[");
-            for (int i = 0; i < checks.size(); i++) {
-                if (i > 0) {
+            var checks = new LinkedHashMap<String, Outcome>();
+            checks.put("filesystem", filesystem);
+            checks.put("egress", Outcome.NOT_APPLICABLE);
+            checks.put("resolver", Outcome.NOT_APPLICABLE);
+            checks.put("seccomp", Outcome.NOT_APPLICABLE);
+            checks.put("signal", Outcome.NOT_APPLICABLE);
+            var json = new StringBuilder("{\"pm_exec\":\"self_check\",\"checks\":{");
+            boolean first = true;
+            for (var entry : checks.entrySet()) {
+                if (!first) {
                     json.append(',');
                 }
-                json.append("{\"name\":").append(Json.quote(checks.get(i).name())).append(",\"status\":")
-                        .append(Json.quote(checks.get(i).passed() ? "passed" : "failed")).append('}');
+                first = false;
+                json.append(Json.quote(entry.getKey())).append(':').append(Json.quote(entry.getValue().wire()));
             }
-            json.append("],\"result\":").append(Json.quote(allPassed ? "passed" : "failed")).append('}');
+            json.append("}}");
             out.println(json);
             out.flush();
-            return allPassed ? 0 : 1;
+            return 0;
         } catch (NativeCallException e) {
             return error(e.stage(), e.errno(), e.getMessage(), EXIT_SETUP);
         } catch (IOException e) {
@@ -151,10 +176,39 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
         }
     }
 
-    private record Check(String name, boolean passed) {
+    private void addRule(int ruleset, Path path, int abi, boolean write) throws NativeCallException {
+        var fd = kernel.openPath(path);
+        if (fd.isEmpty()) {
+            return;
+        }
+        try {
+            boolean directory = Files.isDirectory(path);
+            long access = write ? Landlock.writeAccess(abi, directory) : Landlock.readAccess(abi, directory);
+            kernel.addPathBeneath(ruleset, fd.getAsInt(), access);
+        } finally {
+            kernel.close(fd.getAsInt());
+        }
+    }
+
+    private enum Outcome {
+        ENFORCED("enforced"), NOT_REFUSING("not_refusing"), CONTROL_FAILED("control_failed"),
+        NOT_APPLICABLE("not_applicable");
+
+        private final String wire;
+
+        Outcome(String wire) {
+            this.wire = wire;
+        }
+
+        String wire() {
+            return wire;
+        }
     }
 
     private static void deleteQuietly(Path path) {
+        if (path == null || !Files.exists(path)) {
+            return;
+        }
         try (var walk = Files.walk(path)) {
             walk.sorted(Comparator.reverseOrder()).forEach(entry -> {
                 try {
@@ -176,15 +230,11 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
         var started = self.info().startInstant().map(Instant::toString).map(Json::quote).orElse("null");
         err.println("{\"pm_exec\":\"launched\",\"pid\":" + self.pid() + ",\"process_started_at\":" + started
                 + ",\"confinement\":" + Json.quote(confinement.state()) + ",\"landlock_abi\":"
-                + confinement.abiJson() + ",\"no_new_privs\":" + confinement.noNewPrivs() + ",\"seccomp\":"
-                + Json.quote(seccomp()) + ",\"egress\":\"not_enforced\",\"git_metadata\":\"not_enforced\"}");
+                + confinement.abiJson() + ",\"no_new_privs\":" + confinement.noNewPrivs()
+                + ",\"seccomp\":\"unavailable\",\"egress\":\"unenforced\",\"git_metadata\":\"unenforced\"}");
         err.flush();
         int errno = kernel.execve(launch.argv());
         return error("execve", errno, "cannot execute " + launch.program(), EXIT_EXEC);
-    }
-
-    private String seccomp() {
-        return os == Os.LINUX ? "not_enforced" : "unavailable";
     }
 
     private int error(String stage, int errno, String message, int exitCode) {

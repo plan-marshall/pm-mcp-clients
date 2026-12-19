@@ -1082,16 +1082,15 @@ final class StartRegistry {
     private static void back(StartEntry entry) {
         entry.adoptionFailure = null;
         if (STATE_READY.equals(entry.state)) {
-            if (entry.recipe != null && !entry.recipe.takesRequest()) {
-                leaveRecipe(entry);
-            } else {
+            if (entry.throughSources || entry.recipe != null && entry.recipe.takesRequest()) {
                 enterSources(entry);
+            } else {
+                leaveRecipe(entry);
             }
             return;
         }
         if (STATE_SOURCES.equals(entry.state)) {
-            entry.state = STATE_CHOOSE;
-            entry.throughSources = false;
+            leaveRecipe(entry);
             return;
         }
         if (STATE_EPIC_ADOPT_FAILED.equals(entry.state)) {

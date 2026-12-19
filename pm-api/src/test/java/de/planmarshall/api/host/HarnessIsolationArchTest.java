@@ -45,7 +45,7 @@ import org.junit.jupiter.api.Test;
 class HarnessIsolationArchTest {
 
     /** The package whose production classes the guard covers. */
-    private static final String HOST_PACKAGE = "de/planmarshall/api/host";
+    private static final String HARNESS_PACKAGE = "de/planmarshall/api/host";
 
     @Test
     @DisplayName("no production class of the host package names a harness")
@@ -81,7 +81,7 @@ class HarnessIsolationArchTest {
     }
 
     private static List<Path> productionClassFiles() throws IOException {
-        try (var files = Files.walk(codeSourceOf(HostDetection.class).resolve(HOST_PACKAGE))) {
+        try (var files = Files.walk(codeSourceOf(HostDetection.class).resolve(HARNESS_PACKAGE))) {
             return files.filter(path -> path.toString().endsWith(".class")).toList();
         }
     }

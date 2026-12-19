@@ -163,14 +163,16 @@ class OperatorGateTest {
         @DisplayName("a verified machine profile adds a signal; without it the environment is accepted")
         void machineProfileSignal(@TempDir Path temp) throws Exception {
             var profiles = Files.createDirectories(temp.resolve("profiles"));
-            var document = Files.writeString(profiles.resolve("fixture.json"), """
+            Files.writeString(profiles.resolve("fixture.json"), """
                                 {"client_id":"fixture","detection":{"precedence":60,
                                  "primary_signals":[{"variable":"FIXTURE_HARNESS_SIGNAL","equals":null}],
                                  "secondary_signals":[]},
                                  "identity":{"version_probe":null,"version_pattern":null}}
                                 """);
+            var canonical = """
+                                {"client_id":"fixture","detection":{"precedence":60,"primary_signals":[{"equals":null,"variable":"FIXTURE_HARNESS_SIGNAL"}],"secondary_signals":[]},"identity":{"version_pattern":null,"version_probe":null}}""";
             var digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                                .digest(Files.readAllBytes(document)));
+                                .digest(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
             var verification = Files.createDirectories(profiles.resolve("verification"));
             Files.writeString(verification.resolve("fixture.json"),
                                 "{\"profile_digest\":\"" + digest + "\"}");
@@ -183,6 +185,26 @@ class OperatorGateTest {
             var ex = assertThrows(OperatorSecurityException.class, refused::verify);
             assertTrue(ex.getMessage().contains("FIXTURE_HARNESS_SIGNAL"), ex.getMessage());
             accepted.verify();
+        }
+
+        @Test
+        @DisplayName("a machine profile with a changed digest is ignored")
+        void changedDigestIgnored(@TempDir Path temp) throws Exception {
+            var profiles = Files.createDirectories(temp.resolve("profiles"));
+            Files.writeString(profiles.resolve("fixture.json"), """
+                                {"client_id":"fixture","detection":{"precedence":60,
+                                 "primary_signals":[{"variable":"FIXTURE_HARNESS_SIGNAL","equals":null}],
+                                 "secondary_signals":[]},
+                                 "identity":{"version_probe":null,"version_pattern":null}}
+                                """);
+            var verification = Files.createDirectories(profiles.resolve("verification"));
+            Files.writeString(verification.resolve("fixture.json"),
+                                "{\"profile_digest\":\"sha256:" + "0".repeat(64) + "\"}");
+
+            var gate = new OperatorGate(new OperatorContext(
+                                Map.of("PM_MCP_BASE", temp.toString(), "FIXTURE_HARNESS_SIGNAL", "1"), home, true));
+
+            gate.verify();
         }
     }
 

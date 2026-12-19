@@ -46,7 +46,6 @@ final class DialogueHarness implements AutoCloseable {
     /** The wait every dialogue case allows its process to reach the next state. */
     static final Duration TIMEOUT = Duration.ofSeconds(20);
 
-    private static final String SCRIPT = "/usr/bin/script";
 
     private final MockRuntime runtime;
     private final BinaryUnderTest binary = BinaryUnderTest.locate("pm-operator", PmOperator.class,

@@ -124,12 +124,14 @@ class HarnessDiscoveryTest {
     void profileWithoutVersionProbe() throws Exception {
         var base = Files.createDirectories(root.resolve("machine"));
         var profiles = Files.createDirectories(base.resolve("profiles"));
-        var document = Files.writeString(profiles.resolve("fixture.json"), """
+        Files.writeString(profiles.resolve("fixture.json"), """
                             {"client_id":"fixture","detection":{"precedence":60,"primary_signals":[],"secondary_signals":[]},
                              "identity":{"version_probe":null,"version_pattern":null}}
                             """);
+        var canonical = """
+                            {"client_id":"fixture","detection":{"precedence":60,"primary_signals":[],"secondary_signals":[]},"identity":{"version_pattern":null,"version_probe":null}}""";
         var digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                            .digest(Files.readAllBytes(document)));
+                            .digest(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         Files.createDirectories(profiles.resolve("verification"));
         Files.writeString(profiles.resolve("verification/fixture.json"),
                             "{\"profile_digest\":\"" + digest + "\"}");
@@ -138,8 +140,12 @@ class HarnessDiscoveryTest {
                             "#!/bin/sh\ntouch '" + marker + "'\nprintf 'fixture preview\\n'\n");
         Files.setPosixFilePermissions(bin.resolve("fixture"), PosixFilePermissions.fromString("rwx------"));
 
-        var harness = HarnessDiscovery.discover("fixture",
-                            Map.of("PATH", bin.toString(), "PM_MCP_BASE", base.toString()));
+        var machineEnvironment = Map.of("PATH", bin.toString(), "PM_MCP_BASE", base.toString());
+        assertTrue(HarnessDiscovery.isSupported("fixture", machineEnvironment),
+                            "a verified added machine profile is supported");
+        assertFalse(HarnessDiscovery.isSupported("fixture", Map.of("PATH", bin.toString())),
+                            "a machine-only profile is absent without PM_MCP_BASE");
+        var harness = HarnessDiscovery.discover("fixture", machineEnvironment);
 
         assertEquals(HarnessDiscovery.UNREPORTED_VERSION, harness.version());
         assertFalse(Files.exists(marker), "a profile without a version probe never runs the executable");

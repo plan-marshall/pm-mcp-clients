@@ -188,8 +188,8 @@ final class Relay {
                 emit(error(id, INTERNAL_ERROR, "runtime_error: HTTP " + exchange.status()));
                 responded.set(true);
             }
-        } catch (UnauthorizedException e) {
-            refused(e);
+        } catch (UnauthorizedException _) {
+            refused();
         } catch (IOException e) {
             diagnostic(e.getMessage());
         } finally {
@@ -260,14 +260,14 @@ final class Relay {
         // rule 2: whatever the runtime returns for a notification or a host response is discarded
         try (var exchange = runtime.open(request)) {
             exchange.readBody();
-        } catch (UnauthorizedException e) {
-            refused(e);
+        } catch (UnauthorizedException _) {
+            refused();
         } catch (IOException e) {
             diagnostic(e.getMessage());
         }
     }
 
-    private void refused(UnauthorizedException e) {
+    private void refused() {
         diagnostic("the runtime refused the job token (401); the worker relay ends");
         termination.complete(1);
     }

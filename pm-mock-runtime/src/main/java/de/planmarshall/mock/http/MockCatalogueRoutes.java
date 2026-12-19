@@ -37,6 +37,7 @@ import de.planmarshall.api.resource.ApiErrorCode;
  * answers {@code 400 invalid_arguments} with its finding detail; an unknown catalogue, record or
  * member answers {@code 404 target_not_found}; a stale revision answers {@code 409 conflict}.
  */
+@SuppressWarnings("java:S1075")
 public final class MockCatalogueRoutes {
 
     /** The path prefix of the catalogue routes. */

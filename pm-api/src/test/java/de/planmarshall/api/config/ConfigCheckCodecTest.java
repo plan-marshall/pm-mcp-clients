@@ -42,10 +42,15 @@ class ConfigCheckCodecTest {
     @Test
     @DisplayName("round-trips the result with the refusing classes reported")
     void resultRoundTrip() throws Exception {
+        var file = Generators.letterStrings(3, 8).next() + ".yaml";
         var result = new ConfigCheckResult(List.of(
-                new ConfigCheckFinding("team.yaml", "/lifecycle", null, "missing", ConfigFindingClass.REFUSE_LIFECYCLE),
-                new ConfigCheckFinding("team.yaml", null, 4, "unknown", ConfigFindingClass.REFUSE_USE),
-                new ConfigCheckFinding("team.yaml", "/roles/0/provider", 9, "fallback", ConfigFindingClass.DEGRADE)));
+                new ConfigCheckFinding(file, "/" + Generators.letterStrings(2, 6).next(), null,
+                        Generators.letterStrings(4, 12).next(), ConfigFindingClass.REFUSE_LIFECYCLE),
+                new ConfigCheckFinding(file, null, Generators.integers(1, 40).next(),
+                        Generators.letterStrings(4, 12).next(), ConfigFindingClass.REFUSE_USE),
+                new ConfigCheckFinding(file, "/" + Generators.letterStrings(2, 6).next(),
+                        Generators.integers(1, 40).next(), Generators.letterStrings(4, 12).next(),
+                        ConfigFindingClass.DEGRADE)));
 
         var decoded = ConfigCheckResult.fromJson(result.toJson());
 

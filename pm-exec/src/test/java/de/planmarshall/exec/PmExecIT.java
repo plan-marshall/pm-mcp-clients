@@ -175,18 +175,20 @@ class PmExecIT {
         if (Os.of(System.getProperty("os.name")) == Os.LINUX) {
             var probe = run(List.of("--probe"));
             var abiMatcher = PROBE_ABI.matcher(probe.out());
-            int abi = abiMatcher.find() ? Integer.parseInt(abiMatcher.group(1)) : 0;
+            assertTrue(abiMatcher.find(), "the probe did not report landlock_abi: " + probe.out());
+            int abi = Integer.parseInt(abiMatcher.group(1));
+            measured("self_check_abi", abi, true);
             if (abi >= 2) {
                 assertEquals(0, result.exit(), result.out() + result.err());
-                assertTrue(result.out().contains("\"result\":\"passed\""), result.out());
-                measured("self_check_abi", abi, true);
+                assertTrue(result.out().contains("\"filesystem\":\"enforced\""), result.out());
+                assertTrue(result.out().contains("\"pm_exec\":\"self_check\""), result.out());
             } else {
                 assertEquals(0, result.exit(), result.out() + result.err());
-                assertTrue(result.out().contains("\"result\":\"unavailable\""), result.out());
+                assertTrue(result.out().contains("\"filesystem\":\"not_applicable\""), result.out());
             }
         } else {
             assertEquals(0, result.exit(), result.out() + result.err());
-            assertTrue(result.out().contains("\"result\":\"unavailable\""), result.out());
+            assertTrue(result.out().contains("\"filesystem\":\"not_applicable\""), result.out());
         }
     }
 

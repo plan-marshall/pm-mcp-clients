@@ -21,8 +21,8 @@
  *
  * <pre>
  * pm-exec --probe
- * pm-exec --self-check
- * pm-exec [--write &lt;path&gt;]... [--read &lt;path&gt;]... [--deny-read &lt;path&gt;]... -- &lt;program&gt; [&lt;arg&gt;...]
+ * pm-exec --self-check [--listed-read] [--write &lt;path&gt;]... [--read &lt;path&gt;]... [--read-only &lt;path&gt;]... [--deny-read &lt;path&gt;]... [--socket &lt;path&gt;]...
+ * pm-exec [--listed-read] [--write &lt;path&gt;]... [--read &lt;path&gt;]... [--read-only &lt;path&gt;]... [--deny-read &lt;path&gt;]... [--socket &lt;path&gt;]... -- &lt;program&gt; [&lt;arg&gt;...]
  * </pre>
  * <ul>
  * <li>{@code --probe} prints one JSON object to {@code stdout},
@@ -30,13 +30,22 @@
  * {@code 0}; {@code landlock_abi} is {@code 0} where Landlock is unavailable. The confinement
  * states follow the ABI floor: ABI 0 and ABI 1 {@code unavailable}, ABI 2 {@code partial(abi=2)},
  * ABI 3 and above {@code confined}.</li>
- * <li>{@code --self-check} runs the confinement checks with their positive controls and prints one
- * JSON object to {@code stdout}. On a kernel with Landlock ABI 2 or higher it applies a probe
- * ruleset, checks that a write and a read outside the granted set are refused and that the
- * positive controls inside it succeed, and reports each check; a failed refusal makes the
- * process exit {@code 1}. A platform or kernel without Landlock reports the result
- * {@code unavailable} and exits {@code 0}. {@code --self-check} cannot be combined with a
- * launch argument.</li>
+ * <li>{@code --self-check} runs the confinement checks under the confinement options supplied
+ * before {@code --} and prints exactly one JSON line to {@code stdout}:
+ * {@code {"pm_exec":"self_check","checks":{"filesystem":"<outcome>","egress":"<outcome>",
+ * "resolver":"<outcome>","seccomp":"<outcome>","signal":"<outcome>"}}}, where an outcome is
+ * {@code enforced}, {@code not_refusing}, {@code control_failed} or {@code not_applicable}. It
+ * writes a probe inside the write set and one outside it; the filesystem check is
+ * {@code enforced} when the outside write is refused and the inside write succeeds,
+ * {@code not_refusing} when the outside write succeeds, {@code control_failed} when the inside
+ * write fails and {@code not_applicable} without a Landlock ruleset. The checks for the
+ * mechanisms the launcher does not yet install report {@code not_applicable}. The run exits
+ * {@code 0} after writing the line; only a usage or setup failure exits non-zero. A launch
+ * argument after {@code --} is refused beside {@code --self-check}, while the confinement
+ * options before {@code --} are accepted.</li>
+ * <li>{@code --read-only} names a path in the read set that is not writable; {@code --listed-read}
+ * makes the read set the listed {@code --read} paths only; {@code --socket} adds a pathname
+ * socket or a directory of sockets to the socket list.</li>
  * <li>{@code --write} adds a path to the Landlock write set (all rights the applied ABI handles).</li>
  * <li>{@code --read} adds a path to the read set beyond the enumerated one: the job-private directory
  * of a worker below {@code <PM_MCP_BASE>/run/jobs/}, or the runtime socket {@code <PM_MCP_BASE>/run/runtime.sock}
@@ -67,9 +76,9 @@
  * after {@code setpgid}, so {@code pid} is also the process-group id. {@code stderr} rather than an
  * extra descriptor, because {@code ProcessBuilder} hands a child only {@code stdin}, {@code stdout}
  * and {@code stderr}. Every member states what the launcher established: {@code seccomp} is
- * {@code unavailable} on macOS and {@code not_enforced} on Linux, where the launcher installs no
- * filter; {@code egress} and {@code git_metadata} are {@code not_enforced}, since the launcher
- * creates no network namespace or other isolation for them.
+ * {@code unavailable}, the launcher installing no filter on either platform; {@code egress} and
+ * {@code git_metadata} are {@code unenforced}, since the launcher creates no network namespace or
+ * other isolation for them.
  * A failure writes one line {@code {"pm_exec":"error","stage":"<s>","errno":<n>,"message":"<m>"}}
  * and exits {@code 64} (usage), {@code 126} (confinement or process group could not be applied; the
  * program is never started unconfined where Landlock is available) or {@code 127} ({@code execve}

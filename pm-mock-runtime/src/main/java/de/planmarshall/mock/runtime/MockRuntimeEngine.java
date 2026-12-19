@@ -10030,6 +10030,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (route == null) {
             return false;
         }
+        if (!MockConfigRoutes.validateCheck(request, response)) {
+            return true;
+        }
         handleRouteWithDynamicStatus(route, request.path(), response);
         return true;
     }

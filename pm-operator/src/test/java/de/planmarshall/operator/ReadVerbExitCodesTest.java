@@ -136,7 +136,7 @@ class ReadVerbExitCodesTest {
     }
 
     @Test
-    @DisplayName("config check is a read whose three exit codes are 0, 1 and 2; a refused read is 2")
+    @DisplayName("config check is a read whose exit code 2 covers a refused read and an unreadable root")
     void configCheckExitCodes() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
         fixture.start((request, response) -> response.send(500, null,

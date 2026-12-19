@@ -50,7 +50,6 @@ import picocli.CommandLine;
 class SummaryLineIT {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(20);
-    private static final String SCRIPT = "/usr/bin/script";
     private static final String OVERVIEW_PREFIX = "While the overview was open: ";
 
     private final BinaryUnderTest binary = BinaryUnderTest.locate("pm-operator", PmOperator.class,
