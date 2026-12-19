@@ -97,8 +97,13 @@ class ReportItemLocalizationTest {
                 Map.of("id", "Q-1", "item", plan, "how", "answered", "channel", "carrier",
                         "device", "iPad"),
                 NOW.minus(Duration.ofDays(3)), null, null, null);
+        var missingOutcome = item(project, ReportKind.PLAN_ENDED, fallback, Map.of(),
+                NOW.minus(Duration.ofDays(3)), null, null, null);
+        var unknownOutcome = item(project, ReportKind.PLAN_ENDED, fallback,
+                Map.of("outcome", "mystery"), NOW.minus(Duration.ofDays(3)), null, null, null);
 
         assertAll(
+                () -> assertEquals("ended: mystery", unknownOutcome.localizedSubject("en")),
                 () -> assertEquals("ended: completed", completed.localizedSubject("en")),
                 () -> assertEquals("ist beendet: abgeschlossen", completed.localizedSubject("de")),
                 () -> assertEquals("ended: handed back to the epic",
@@ -111,7 +116,8 @@ class ReportItemLocalizationTest {
                 () -> assertEquals("Q-1 of " + plan + " was answered in the web app (iPad)",
                         decision.localizedSubject("en")),
                 () -> assertEquals("Q-1 of " + plan + " was answered in carrier (iPad)",
-                        unknownChannel.localizedSubject("en")));
+                        unknownChannel.localizedSubject("en")),
+                () -> assertEquals(fallback, missingOutcome.localizedSubject("en")));
     }
 
     private static ReportItem item(String project, ReportKind kind, String subject,
