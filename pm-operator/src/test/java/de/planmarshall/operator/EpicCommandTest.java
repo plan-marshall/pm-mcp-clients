@@ -181,7 +181,8 @@ class EpicCommandTest {
                             () -> assertTrue(output.contains("epic findings " + epicId), output),
                             () -> assertTrue(output.contains("plan plan-1"), output),
                             () -> assertEquals(0, lines.stream().filter(line ->
-                                                de.planmarshall.operator.tui.TuiLayout.displayWidth(line) > 80).count(),
+                                                de.planmarshall.operator.tui.TuiLayout.displayWidth(
+                                                                    TestText.plain(line)) > 80).count(),
                                                 "an epic line passed 80 columns:\n" + output)
         );
     }

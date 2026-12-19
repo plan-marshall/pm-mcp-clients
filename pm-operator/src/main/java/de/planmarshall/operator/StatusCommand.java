@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -21,6 +22,7 @@ import java.util.Objects;
 import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.MachineApiPaths;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
@@ -30,6 +32,7 @@ import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.AlongsideLanding;
 import de.planmarshall.api.overview.EndedWorkItem;
 import de.planmarshall.api.overview.EndedWorkPage;
+import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.overview.ProjectOverviewResponse;
 import de.planmarshall.api.overview.ProjectSummary;
@@ -151,8 +154,53 @@ final class StatusCommand implements Callable<Integer> {
             return 0;
         }
 
-        renderStatus(out, status);
+        var buffer = new StringWriter();
+        renderStatus(new PrintWriter(buffer), status);
+        printFitted(out, buffer.toString());
         return 0;
+    }
+
+    /**
+     * Prints the rendered status lines fitted to 80 columns, so a long title or URL never wraps
+     * inside a printed line ({@code 15-overview.adoc#status-tree}).
+     *
+     * @param out  the command's writer
+     * @param text the rendered text
+     */
+    private static void printFitted(PrintWriter out, String text) {
+        for (var line : text.lines().toList()) {
+            out.println(OverviewFormatting.fitPrintedLine(line, 80));
+        }
+        out.flush();
+    }
+
+    /**
+     * Prints the scrollback needs list: every need of the runtime's list, one numbered row each,
+     * with its command ({@code 04-console.adoc#pushed}).
+     *
+     * @param out    the writer of the tree
+     * @param locale the interface locale
+     */
+    private void renderNeedsList(PrintWriter out, String locale) {
+        try {
+            var response = context.runtime(false).send(HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR));
+            if (response.status() != 200) {
+                return;
+            }
+            var page = NeedsOperatorPage.fromJson(response.bodyText());
+            if (page.items().isEmpty()) {
+                return;
+            }
+            out.println(MessageCatalogue.format(locale, "operator.needs.title",
+                                Map.of("total", page.total())));
+            int number = 1;
+            for (var item : page.items()) {
+                out.println(OverviewFormatting.printedNeedsRow(number++, item, locale, context.clock()));
+            }
+            out.println();
+        } catch (IOException | IllegalArgumentException _) {
+            // A runtime without the needs list prints the tree alone.
+        }
     }
 
     /**
@@ -431,6 +479,7 @@ final class StatusCommand implements Callable<Integer> {
         ));
         out.println(header);
         out.println();
+        renderNeedsList(out, locale);
 
         var filteredProjects = projects.stream()
                             .filter(p -> project == null || ".".equals(project) || project.equals(p.projectId()))

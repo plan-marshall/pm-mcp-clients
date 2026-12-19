@@ -87,6 +87,13 @@ public record Style(boolean colourEnabled, boolean attributesEnabled) {
     }
 
     /**
+     * @return the SGR reset sequence
+     */
+    public static String reset() {
+        return RESET;
+    }
+
+    /**
      * @return the style of a caller that passes no terminal conditions: colour and attributes on
      */
     public static Style enabled() {

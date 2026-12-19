@@ -726,7 +726,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                 return "";
             }
             var link = item.link();
-            if (link == null || link.isBlank()) {
+            if (link == null || link.isBlank() || !link.contains("/decisions/") && !link.contains("/waivers/")) {
                 return "";
             }
             var slash = link.lastIndexOf('/');

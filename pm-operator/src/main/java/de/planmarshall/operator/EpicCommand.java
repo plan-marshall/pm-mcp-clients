@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -24,19 +25,24 @@ import java.util.ResourceBundle;
 import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.MachineApiPaths;
 import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.process.EpicProcess;
 import de.planmarshall.api.process.EpicProcessPlan;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.operator.epicview.EpicViewFormatting;
+import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
@@ -108,9 +114,60 @@ public final class EpicCommand implements Callable<Integer> {
             return epicId != null && !epicId.isBlank() ? showEpicJson(out, runtime) : listJson(out, runtime);
         }
         if (epicId != null && !epicId.isBlank()) {
-            return showEpic(out, runtime);
+            var buffer = new StringWriter();
+            var code = showEpic(new PrintWriter(buffer), runtime);
+            printFitted(out, buffer.toString());
+            return code;
         }
         return listRunning(out, runtime);
+    }
+
+    /**
+     * Prints the epic's rendered lines fitted to 80 columns, so a long title never wraps inside a
+     * printed line ({@code 15-overview.adoc#status-tree}).
+     *
+     * @param out  the command's writer
+     * @param text the rendered text
+     */
+    private static void printFitted(PrintWriter out, String text) {
+        for (var line : text.lines().toList()) {
+            out.println(OverviewFormatting.fitPrintedLine(line, 80));
+        }
+        out.flush();
+    }
+
+    /**
+     * Prints the needs of the epic (items that name the epic or one of its plans), each with its
+     * command, fitted to the 78 columns that leave room for the two-cell indent.
+     *
+     * @param out     the writer of the tree
+     * @param locale  the interface locale
+     * @param epicId  the epic
+     * @param planIds the epic's plan ids
+     */
+    private void printNeeds(PrintWriter out, String locale, String epicId, HashSet<String> planIds) {
+        try {
+            var response = context.runtime(false).send(HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR));
+            if (response.status() != 200) {
+                return;
+            }
+            var page = NeedsOperatorPage.fromJson(response.bodyText());
+            var matched = new ArrayList<NeedsOperatorItem>();
+            for (var item : page.items()) {
+                boolean belongs = item.epic() != null && epicId.equals(item.epic().id())
+                                    || item.plan() != null && planIds.contains(item.plan().id());
+                if (belongs) {
+                    matched.add(item);
+                }
+            }
+            int number = 1;
+            for (var item : matched) {
+                out.println("  " + OverviewFormatting.printedNeedsRow(number++, item, locale,
+                                    context.clock(), 78));
+            }
+        } catch (IOException | IllegalArgumentException _) {
+            // A runtime without the needs list prints the epic alone.
+        }
     }
 
     /**
@@ -267,12 +324,19 @@ public final class EpicCommand implements Callable<Integer> {
         ctxLine = OperatorStyle.highlight(ctxLine, ctxLabel, Style.Role.MUTED, style, 0);
         out.println(OperatorStyle.highlight(ctxLine, hintLabel, Style.Role.MUTED, style,
                             ctxLine.lastIndexOf(hintLabel)));
+        var planIds = new HashSet<String>();
+        for (var workstream : epic.workstreams()) {
+            for (var row : workstream.rows()) {
+                planIds.add(row.planId());
+            }
+        }
+        printNeeds(out, locale, epic.epicId(), planIds);
         printWorkstreams(out, locale, epic, style);
         printSources(out, locale, epic, style);
         printLandings(out, locale, epic, style);
         printRegisters(out, locale, epic, style);
         var tokensLabel = MessageCatalogue.format(locale, KEY_TOKENS, Map.of());
-        var tokensRow = String.format(FMT_LABEL_ROW, tokensLabel,
+        var tokensRow = String.format("  %s %s%n", tokensLabel,
                             EpicViewFormatting.tokensText(locale, epic.tokens(), planCount(epic)));
         out.print(OperatorStyle.highlight(tokensRow, tokensLabel, Style.Role.PLACE, style, 0));
         printEvents(out, locale, epic, style);
@@ -382,11 +446,9 @@ public final class EpicCommand implements Callable<Integer> {
         out.println("  " + style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, KEY_TOKENS, Map.of())));
         for (var plan : epic.tokens().plans()) {
             var planWord = MessageCatalogue.format(locale, "common.kind.plan", Map.of());
-            out.printf("    %-34s %-28s %s %s%n",
+            out.printf("    %s %s  %s%n", planWord,
                                 OutputSafety.stripControlSequences(plan.planId()),
-                                EpicViewFormatting.tokenFigure(locale, plan.figure()),
-                                planWord,
-                                OutputSafety.stripControlSequences(plan.planId()));
+                                EpicViewFormatting.tokenFigure(locale, plan.figure()));
         }
         out.printf("    %-34s %s%n", MessageCatalogue.format(locale, "overview.epic.tokens_own", Map.of()),
                             EpicViewFormatting.tokenFigure(locale, epic.tokens().own()));
@@ -428,6 +490,14 @@ public final class EpicCommand implements Callable<Integer> {
         out.println(OperatorStyle.highlight(ctxLine, hintLabel, Style.Role.MUTED, style,
                             ctxLine.lastIndexOf(hintLabel)));
 
+        var planIds = new HashSet<String>();
+        for (var plan : epic.runningPlans()) {
+            planIds.add(plan.planId());
+        }
+        for (var plan : epic.stagedPlans()) {
+            planIds.add(plan.planId());
+        }
+        printNeeds(out, locale, cleanEpicId, planIds);
         printPlanGroup(out, locale, style, epic.runningPlans(), true);
         printPlanGroup(out, locale, style, epic.stagedPlans(), false);
 
