@@ -59,7 +59,7 @@ class StateDialogueRolesTest {
                                                 "colour roles on text without a leading glyph stay default: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
                             () -> assertTrue(coloured.contains("\u001b[1m[3/10] Identity · \u001b[0m"
-                                                + "How should the project be named?"),
+                                                                    + "How should the project be named?"),
                                                 "step header keeps PLACE weight and the title stays default: " + coloured),
                             () -> assertTrue(TestText.plain(coloured).contains("Probe failed"),
                                                 "visible text stays: " + coloured),
