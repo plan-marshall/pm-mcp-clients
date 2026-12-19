@@ -2453,12 +2453,14 @@ public final class OverviewFullScreenApp {
                     stack.move(-1);
                     skipExplorerHeaders(-1);
                     skipReportHeadings(-1);
+                    skipOverviewHeadings(-1);
                     checkEndedPagination();
                 }
                 case MOVE_DOWN -> {
                     stack.move(1);
                     skipExplorerHeaders(1);
                     skipReportHeadings(1);
+                    skipOverviewHeadings(1);
                     if (isActivityLevel()) {
                         activityFollow.set(true);
                     }
@@ -2471,12 +2473,14 @@ public final class OverviewFullScreenApp {
                     stack.page(-1);
                     skipExplorerHeaders(-1);
                     skipReportHeadings(-1);
+                    skipOverviewHeadings(-1);
                     checkEndedPagination();
                 }
                 case PAGE_DOWN -> {
                     stack.page(1);
                     skipExplorerHeaders(1);
                     skipReportHeadings(1);
+                    skipOverviewHeadings(1);
                     if (isActivityLevel()) {
                         activityFollow.set(true);
                     }
@@ -2486,11 +2490,13 @@ public final class OverviewFullScreenApp {
                     stack.first();
                     skipExplorerHeaders(1);
                     skipReportHeadings(1);
+                    skipOverviewHeadings(1);
                 }
                 case LAST -> {
                     stack.last();
                     skipExplorerHeaders(-1);
                     skipReportHeadings(-1);
+                    skipOverviewHeadings(-1);
                     if (isActivityLevel()) {
                         activityFollow.set(true);
                     }
@@ -2505,6 +2511,18 @@ public final class OverviewFullScreenApp {
                 case OPEN -> {
                     return openSelected();
                 }
+                case OPEN_OBJECT -> openObjectSelected();
+                case TOGGLE_FOLD -> toggleFoldSelected();
+                case DIGIT_1 -> handleDigit(1);
+                case DIGIT_2 -> handleDigit(2);
+                case DIGIT_3 -> handleDigit(3);
+                case DIGIT_4 -> handleDigit(4);
+                case DIGIT_5 -> handleDigit(5);
+                case DIGIT_6 -> handleDigit(6);
+                case DIGIT_7 -> handleDigit(7);
+                case DIGIT_8 -> handleDigit(8);
+                case DIGIT_9 -> handleDigit(9);
+                case NEXT_BAND -> nextBand();
                 case CLOSE -> closeSelected();
                 case ENDED -> openEndedLevel();
                 case RELOAD -> refreshActiveLevels();
@@ -2851,8 +2869,242 @@ public final class OverviewFullScreenApp {
                 systemOpenSelected();
                 return true;
             }
+            if (kind == TuiLevel.Kind.BAND) {
+                openBandRow(selectedId);
+                return true;
+            }
             openUnopenedRow(selected, kind, selectedId);
             return true;
+        }
+
+        private void skipOverviewHeadings(int delta) {
+            var kind = level().kind();
+            if (kind != TuiLevel.Kind.OVERVIEW && kind != TuiLevel.Kind.BAND) {
+                return;
+            }
+            skipHeadings(delta, ProjectsOverviewLevel::isHeading);
+        }
+
+        private void refreshOverviewRows() {
+            var overview = currentOverviewLevel.get();
+            if (overview == null) {
+                return;
+            }
+            var selected = stack.selected();
+            var selectedId = selected != null ? selected.id() : null;
+            stack.refresh(overview.rows(locale, clock, viewColumns(), viewRows(), unfoldedGroups));
+            if (selectedId != null) {
+                stack.select(selectedId);
+            }
+        }
+
+        private void unfoldGroup(OverviewGroup group) {
+            if (unfoldedGroups.add(group)) {
+                refreshOverviewRows();
+            }
+        }
+
+        private void toggleFoldSelected() {
+            if (level().kind() != TuiLevel.Kind.OVERVIEW) {
+                return;
+            }
+            var selected = stack.selected();
+            var overview = currentOverviewLevel.get();
+            if (selected == null || overview == null) {
+                return;
+            }
+            var group = ProjectsOverviewLevel.groupOfRowId(selected.id());
+            if (group == null) {
+                var item = overview.needsItemOf(selected.id());
+                if (item != null) {
+                    group = ProjectsOverviewLevel.groupOf(item.kind());
+                }
+            }
+            if (group == null) {
+                return;
+            }
+            if (unfoldedGroups.remove(group)) {
+                refreshOverviewRows();
+                stack.select(ProjectsOverviewLevel.groupRowId(group));
+            } else {
+                unfoldedGroups.add(group);
+                refreshOverviewRows();
+            }
+        }
+
+        private void handleDigit(int digit) {
+            if (level().kind() != TuiLevel.Kind.OVERVIEW) {
+                return;
+            }
+            var overview = currentOverviewLevel.get();
+            if (overview == null) {
+                return;
+            }
+            var rows = stack.visibleRows();
+            if (viewColumns() >= 120) {
+                var needRows = rows.stream().filter(row -> row.id().startsWith(ProjectsOverviewLevel.NEEDS_ITEM_PREFIX))
+                                    .toList();
+                if (digit >= 1 && digit <= needRows.size()) {
+                    var rowId = needRows.get(digit - 1).id();
+                    stack.select(rowId);
+                    var item = overview.needsItemOf(rowId);
+                    if (item != null) {
+                        openNeedsItemAct(item);
+                    }
+                }
+                return;
+            }
+            var groups = rows.stream().map(TuiRow::id)
+                                .filter(id -> ProjectsOverviewLevel.groupOfRowId(id) != null).toList();
+            if (digit >= 1 && digit <= groups.size()) {
+                stack.select(groups.get(digit - 1));
+            }
+        }
+
+        private void nextBand() {
+            if (level().kind() != TuiLevel.Kind.OVERVIEW) {
+                return;
+            }
+            var rows = stack.visibleRows();
+            if (rows.isEmpty()) {
+                return;
+            }
+            int current = stack.selectedIndex();
+            int heading = -1;
+            for (int index = current + 1; index < rows.size(); index++) {
+                if (rows.get(index).id().startsWith(ProjectsOverviewLevel.BAND_PREFIX)) {
+                    heading = index;
+                    break;
+                }
+            }
+            if (heading < 0) {
+                for (int index = 0; index < rows.size(); index++) {
+                    if (rows.get(index).id().startsWith(ProjectsOverviewLevel.BAND_PREFIX)) {
+                        heading = index;
+                        break;
+                    }
+                }
+            }
+            if (heading < 0) {
+                return;
+            }
+            int target = heading;
+            for (int index = heading + 1; index < rows.size(); index++) {
+                var candidate = rows.get(index);
+                if (candidate.id().startsWith(ProjectsOverviewLevel.BAND_PREFIX)) {
+                    break;
+                }
+                if (!ProjectsOverviewLevel.isHeading(candidate.id())) {
+                    target = index;
+                    break;
+                }
+            }
+            stack.select(rows.get(target).id());
+        }
+
+        private void openObjectSelected() {
+            var selected = stack.selected();
+            if (selected == null) {
+                return;
+            }
+            var kind = level().kind();
+            if (kind != TuiLevel.Kind.OVERVIEW && kind != TuiLevel.Kind.BAND) {
+                return;
+            }
+            var overview = currentOverviewLevel.get();
+            if (overview == null || ProjectsOverviewLevel.isHeading(selected.id())) {
+                return;
+            }
+            var group = ProjectsOverviewLevel.groupOfRowId(selected.id());
+            if (group != null) {
+                var oldest = overview.oldestItem(group);
+                if (oldest != null) {
+                    openObjectOfNeedsItem(oldest);
+                }
+                return;
+            }
+            var item = overview.needsItemOf(selected.id());
+            if (item != null) {
+                openObjectOfNeedsItem(item);
+                return;
+            }
+            var selectedId = selected.id();
+            if (selectedId.startsWith(ProjectsOverviewLevel.ENDED_PREFIX)) {
+                var planId = endedPlanId(selectedId.substring(ProjectsOverviewLevel.ENDED_PREFIX.length()));
+                if (planId != null) {
+                    openEndedPlanById(planId);
+                }
+                return;
+            }
+            if (planKnown(selectedId)) {
+                try {
+                    var refusal = readPlan(context.runtime(true), selectedId, null);
+                    if (refusal != null) {
+                        statusMessage = refusal.line();
+                    }
+                } catch (IOException _) {
+                    statusMessage = LoadRefusal.unreachable(locale, PLAN_LEVEL).line();
+                }
+                return;
+            }
+            var cached = cachedProjects.get();
+            if (cached != null && cached.projects().stream()
+                                .anyMatch(project -> project.projectId().equals(selectedId))) {
+                try {
+                    openProject(context.runtime(true), selectedId, false, null);
+                } catch (IOException refused) {
+                    statusMessage = OutputSafety.stripControlSequences(
+                                        OperatorRefusedException.screenText(refused, locale));
+                }
+            }
+        }
+
+        private void openObjectOfNeedsItem(NeedsOperatorItem item) {
+            try {
+                if (item.plan() != null && !item.plan().id().isBlank()) {
+                    var refusal = readPlan(context.runtime(true), item.plan().id(), null);
+                    if (refusal != null) {
+                        statusMessage = refusal.line();
+                    }
+                    return;
+                }
+                if (item.epic() != null && !item.epic().id().isBlank()) {
+                    openEpicView(item.epic().id());
+                    return;
+                }
+                if (item.project() != null && !item.project().id().isBlank()) {
+                    openProject(context.runtime(true), item.project().id(), false, null);
+                }
+            } catch (IOException refused) {
+                statusMessage = OutputSafety.stripControlSequences(
+                                    OperatorRefusedException.screenText(refused, locale));
+            }
+        }
+
+        private void openBandRow(String selectedId) {
+            var overview = currentOverviewLevel.get();
+            var needsItem = overview != null ? overview.needsItemOf(selectedId) : null;
+            if (needsItem != null) {
+                openNeedsItemAct(needsItem);
+                return;
+            }
+            if (selectedId.startsWith(ProjectsOverviewLevel.ENDED_PREFIX)) {
+                var planId = endedPlanId(selectedId.substring(ProjectsOverviewLevel.ENDED_PREFIX.length()));
+                if (planId != null) {
+                    openEndedPlanById(planId);
+                }
+                return;
+            }
+            if (planKnown(selectedId)) {
+                try {
+                    var refusal = readPlan(context.runtime(true), selectedId, null);
+                    if (refusal != null) {
+                        statusMessage = refusal.line();
+                    }
+                } catch (IOException _) {
+                    statusMessage = LoadRefusal.unreachable(locale, PLAN_LEVEL).line();
+                }
+            }
         }
 
         /**
@@ -2882,6 +3134,14 @@ public final class OverviewFullScreenApp {
          * @param selectedId the selected row's id
          */
         private void openOverviewRow(String selectedId) {
+            if (ProjectsOverviewLevel.isHeading(selectedId)) {
+                return;
+            }
+            var group = ProjectsOverviewLevel.groupOfRowId(selectedId);
+            if (group != null) {
+                unfoldGroup(group);
+                return;
+            }
             var band = ProjectsOverviewLevel.bandOfMoreRow(selectedId);
             if (band != null) {
                 openBandLevel(band);
@@ -3414,6 +3674,10 @@ public final class OverviewFullScreenApp {
         }
 
         private void drillDownWorkItem(String itemId) {
+            if (itemId.startsWith("setup:")) {
+                runVerb(PROJECT_VERB, VERB_SETUP, itemId.substring("setup:".length()));
+                return;
+            }
             var detail = currentProjectDetail.get();
             var isEpic = detail != null && detail.epics().stream().anyMatch(e -> e.epicId().equals(itemId));
             if (isEpic) {
@@ -4263,16 +4527,8 @@ public final class OverviewFullScreenApp {
                 return true;
             }
             var lvl = level();
-            if (lvl.kind() == TuiLevel.Kind.OVERVIEW) {
-                // Esc on the plans root leads to the projects root; Esc there stays
-                // (15-overview.adoc#full-screen-levels).
-                try {
-                    showExplorerRoot(context.runtime(true));
-                } catch (IOException refused) {
-                    statusMessage = OutputSafety.stripControlSequences(OperatorRefusedException.screenText(refused, locale));
-                }
-                return true;
-            }
+            // Esc on a root stays there: the overview root and the projects root never pop or
+            // turn into another root (15-overview.adoc#full-screen-levels); q leaves the view.
             // A plan opened by name is the whole view; there is no caller to return to.
             return lvl.kind() != TuiLevel.Kind.PLAN;
         }

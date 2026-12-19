@@ -406,7 +406,7 @@ class OverviewWaitsKeysTest {
     class Roots {
 
         @Test
-        @DisplayName("Esc on the plans root opens the projects root, and Esc there stays")
+        @DisplayName("Esc on the plans root stays on the overview")
         void plansRootLeadsToProjects() throws Exception {
             bodyOf.put("/api/v1/projects", "{\"favourites\":[],\"recent\":[],\"all_projects\":[{\"project_id\":\""
                                 + project + "\",\"display_name\":\"" + project + "\",\"readiness\":\"ready\"}],"
@@ -419,6 +419,24 @@ class OverviewWaitsKeysTest {
 
             assertTrue(keys.handle(TuiKeyAction.BACK));
 
+            assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
+            assertEquals(1, app.stack().depth());
+            assertNotNull(app.stack().selected());
+        }
+
+        @Test
+        @DisplayName("Esc on the projects root stays on the explorer")
+        void projectsRootStaysThere() throws Exception {
+            bodyOf.put("/api/v1/projects", "{\"favourites\":[],\"recent\":[],\"all_projects\":[{\"project_id\":\""
+                                + project + "\",\"display_name\":\"" + project + "\",\"readiness\":\"ready\"}],"
+                                + "\"being_added\":[],\"projects\":[{\"project_id\":\"" + project + "\",\"display_name\":\""
+                                + project + "\",\"active_plans_count\":0,\"active_epics_count\":0,"
+                                + "\"needs_operator_count\":0,\"setup_needs_operator\":false}]}");
+            needs();
+            open(OverviewFullScreenApp.InitialSelection.explorerRoot());
+
+            assertTrue(keys.handle(TuiKeyAction.BACK));
+
             assertEquals(TuiLevel.Kind.PROJECTS, app.stack().level().kind());
             assertEquals(1, app.stack().depth());
             assertNotNull(app.stack().selected());
@@ -428,7 +446,7 @@ class OverviewWaitsKeysTest {
         }
 
         @Test
-        @DisplayName("Esc on the plans root with the projects unreadable shows the explorer with the refusal")
+        @DisplayName("Esc on the plans root stays there even when the projects are unreadable")
         void refusedExplorer() throws Exception {
             needs();
             open();
@@ -436,7 +454,7 @@ class OverviewWaitsKeysTest {
 
             assertTrue(keys.handle(TuiKeyAction.BACK));
 
-            assertEquals(TuiLevel.Kind.PROJECTS, app.stack().level().kind());
+            assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
             assertFalse(app.stack().rows().isEmpty());
         }
 

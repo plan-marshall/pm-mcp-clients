@@ -30,6 +30,30 @@ public enum TuiKeyAction {
     LAST("last"),
     /** Open the selected row as a level. */
     OPEN("open"),
+    /** Open the selected row's object: its plan, epic or project. */
+    OPEN_OBJECT("open_object"),
+    /** Fold or unfold the selected need group. */
+    TOGGLE_FOLD("fold"),
+    /** Run the act of the first numbered need row or select the first group. */
+    DIGIT_1("act_row"),
+    /** Run the act of the second numbered need row or select the second group. */
+    DIGIT_2("act_row"),
+    /** Run the act of the third numbered need row or select the third group. */
+    DIGIT_3("act_row"),
+    /** Run the act of the fourth numbered need row or select the fourth group. */
+    DIGIT_4("act_row"),
+    /** Run the act of the fifth numbered need row. */
+    DIGIT_5("act_row"),
+    /** Run the act of the sixth numbered need row. */
+    DIGIT_6("act_row"),
+    /** Run the act of the seventh numbered need row. */
+    DIGIT_7("act_row"),
+    /** Run the act of the eighth numbered need row. */
+    DIGIT_8("act_row"),
+    /** Run the act of the ninth numbered need row. */
+    DIGIT_9("act_row"),
+    /** Move to the first row of the next band. */
+    NEXT_BAND("next_band"),
     /** Close the selected node, or move to its parent. */
     CLOSE("close"),
     /** Back one level, or clear the filter or the help overlay. */

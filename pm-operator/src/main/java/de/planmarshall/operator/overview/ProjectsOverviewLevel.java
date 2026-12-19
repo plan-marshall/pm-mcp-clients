@@ -309,6 +309,23 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
     }
 
     /**
+     * @param group a need group
+     * @return the oldest item of that group, or {@code null} when the group is empty
+     */
+    public @Nullable NeedsOperatorItem oldestItem(OverviewGroup group) {
+        if (needsOperator == null) {
+            return null;
+        }
+        var items = new ArrayList<NeedsOperatorItem>();
+        for (var item : needsOperator.items()) {
+            if (OverviewGroup.of(item.kind()) == group) {
+                items.add(item);
+            }
+        }
+        return items.isEmpty() ? null : NeedsBand.oldest(items);
+    }
+
+    /**
      * @param band   a band identifier
      * @param locale the target locale
      * @return the localized name of the band
