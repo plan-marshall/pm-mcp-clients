@@ -197,7 +197,8 @@ class AttributeColourCheckIT {
                     digits++;
                 }
                 if (digits == index + 1) {
-                    violations.add("row " + row + " has a background-colour token without a number: " + style);
+                    violations.add("row " + row + " has a " + (flag == 'c' ? "colour" : "background-colour")
+                                        + " token without a number: " + style);
                     return;
                 }
                 int parsed = Integer.parseInt(style.substring(index + 1, digits));

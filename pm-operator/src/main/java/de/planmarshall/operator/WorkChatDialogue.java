@@ -933,7 +933,7 @@ final class WorkChatDialogue {
     private boolean cursorControl() {
         var capability = TerminalCapability.forEnvironment(context.isInteractiveTerminal(),
                             context.environment());
-        return context.environment().get("TERM") != null && !capability.dumb();
+        return !capability.dumb();
     }
 
     private void showNoticeStatusLines(List<NarrativeLine> lines, ChatLoopState loop) {
