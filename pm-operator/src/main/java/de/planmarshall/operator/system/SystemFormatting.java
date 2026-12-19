@@ -25,9 +25,21 @@ public final class SystemFormatting {
 
     /**
      * @param bytes a size in bytes
-     * @return the size with its largest unit, rounded as the printed view rounds it
+     * @return the size with its largest unit, in English
      */
     public static String bytes(long bytes) {
+        return bytes("en", bytes);
+    }
+
+    /**
+     * @param locale the interface locale, whose decimal mark the one-decimal gigabyte figure uses
+     * @param bytes  a size in bytes
+     * @return the size with its largest unit
+     */
+    public static String bytes(String locale, long bytes) {
+        var language = locale.toLowerCase(Locale.ROOT).startsWith("de")
+                            ? Locale.GERMAN
+                            : Locale.ROOT;
         if (bytes < 1024L) {
             return bytes + " B";
         }
@@ -47,6 +59,6 @@ public final class SystemFormatting {
         if (rounded == Math.floor(rounded)) {
             return (long) rounded + " GB";
         }
-        return String.format(Locale.ROOT, "%.1f GB", rounded);
+        return String.format(language, "%.1f GB", rounded);
     }
 }

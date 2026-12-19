@@ -185,7 +185,7 @@ One rule for every recorded value the operator changes: a machine setting (link:
 * *The revision travels with the change*: the dialogue of a value keeps the revision of the settings it was opened with, and the change is sent against it. The client never compares values itself.
 * *The first change wins*: a change against an older revision is refused with `conflict` (`409`), and nothing of it is applied. The dialogue stays open with the current value and the operator's own choice beside it, still selected.
 * *Apply yours again* sends the same choice against the current revision, through the same checks (a refused value, too late); *Keep the current value* closes the dialogue. Nothing is merged, nothing is overwritten unseen, and the runtime never retries by itself.
-* *In the terminal* the line is printed above the question again, `Apply yours again? [Enter]   k) keep the current value` (`operator.actions.key.keep_current`, link:../terminal-client/22-texts-actions.adoc#actions-keys[Terminal Client, Keys of the Actions]); with `--no-input` the verb stops there with `common.conflict.no_input`.
+* *In the terminal* the line is printed above the question again, `Apply yours again? [Enter]   k) keep the current value` (`operator.actions.key.keep_current`, link:../terminal-client/22-texts-actions-keys.adoc#actions-keys[Terminal Client, Keys of the Actions]); with `--no-input` the verb stops there with `common.conflict.no_input`.
 * Texts: `common.conflict.*` (link:work-actions-texts.adoc#texts-conflict[Texts, Changed Meanwhile]).
 
 [#epic-actions]

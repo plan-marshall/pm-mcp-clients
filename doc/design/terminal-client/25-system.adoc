@@ -308,7 +308,7 @@ The texts of the view and of the acts are those of link:../shared/system-texts.a
 
 |`operator.system.keys.by`
 |{by, select, role {by role} other {by model}}
-|{by, select, role {pro Role} other {pro Modell}}
+|{by, select, role {pro Rolle} other {pro Modell}}
 
 |`operator.system.keys.per_project`
 |per project
