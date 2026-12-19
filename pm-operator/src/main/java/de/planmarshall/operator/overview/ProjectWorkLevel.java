@@ -25,6 +25,7 @@ import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.AlongsideLanding;
 import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.operator.ChatRevisionText;
+import de.planmarshall.operator.planview.PlanViewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
@@ -270,7 +271,7 @@ public final class ProjectWorkLevel {
         }
         if (plan.offTrackSignal() != null && !plan.offTrackSignal().isBlank()) {
             detailParts.add(MessageCatalogue.format(locale, "overview.plan.off_track",
-                                Map.of("signal", OverviewFormatting.clean(plan.offTrackSignal()))));
+                                Map.of("signal", PlanViewFormatting.signal(locale, plan.offTrackSignal()))));
         }
         var queuedRevision = plan.queuedRevision();
         if (queuedRevision != null) {

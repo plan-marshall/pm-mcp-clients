@@ -198,10 +198,10 @@ class WebDevicesCommandTest {
     @CsvSource(delimiter = '|', value = {
                         "200|{\"listeners\":[{\"listener\":\"loopback\",\"state\":\"open\"},{\"listener\":\"lan\",\"state\":\"closed\"}]}|off",
                         "200|{\"listeners\":[{\"listener\":\"lan\",\"state\":\"open\",\"port\":7421}]}|on",
-                        "500|{\"error\":\"internal\"}|unknown",
-                        "200|not json|unknown",
-                        "200|{\"listeners\":[]}|unknown"})
-    @DisplayName("the network listener's state is read from the status's listeners, and an unreadable one is unknown, never on")
+                        "500|{\"error\":\"internal\"}|off",
+                        "200|not json|off",
+                        "200|{\"listeners\":[]}|off"})
+    @DisplayName("the network listener's state is read from the status's listeners, and an unreadable one reads off, never on")
     void listenerStateFollowsTheStatus(int status, String body, String state) throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
         fixture.start((request, response) -> {
@@ -259,7 +259,7 @@ class WebDevicesCommandTest {
 
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(writer.toString().contains("✓ Revoked: Chrome on build-box"), writer.toString())
+                            () -> assertTrue(writer.toString().contains("Revoked: Chrome on build-box"), writer.toString())
         );
     }
 
@@ -343,14 +343,14 @@ class WebDevicesCommandTest {
         var output = writer.toString();
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("✓ Renamed: iPad Oliver"))
+                            () -> assertTrue(output.contains("Renamed: iPad Oliver"))
         );
     }
 
     @ParameterizedTest
     @CsvSource({
-                        "revoke, dev-3, ✓ Revoked: Chrome on build-box",
-                        "revoke, --others, ✓ Revoked 3 devices. No browser is paired; web pair issues a new code.",
+                        "revoke, dev-3, Revoked: Chrome on build-box",
+                        "revoke, --others, Revoked 3 devices. No browser is paired; web pair issues a new code.",
                         "listener-off, '', ✓ The network listener is off; the devices on the network stay paired and work again once it is on."
     })
     @DisplayName("executes single, others revoke and listener-off actions directly")

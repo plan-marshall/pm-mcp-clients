@@ -89,6 +89,53 @@ class EpicCommandTest {
         return PmOperator.execute(context, console, new PrintWriter(err), args);
     }
 
+    private int executeInLocale(String locale, String... args) {
+        var env = new HashMap<>(fixture.environment());
+        env.put("LANG", locale);
+        var context = new OperatorContext(env, tempDir, true,
+                            new ClientEnvironment(locale, false, List.of(), env), null, null);
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
+    @Test
+    @DisplayName("the German printed epic keeps the plan id column aligned after the paused status")
+    void germanPrintedEpicAlignsThePlanIdColumn() throws Exception {
+        var body = """
+                            {"epic_id":"relay-hardening","project_id":"pm-mcp-clients",
+                             "display_name":"pm-mcp-clients","state":"running","auto_start":true,
+                             "overlap_max_files":0,"scope":3,"running":1,
+                             "workstreams":[{"id":"WS-1","name":"Reconnect","open":true,"rows":[
+                               {"plan_id":"paused-plan","title":"Paused","status":"paused"},
+                               {"plan_id":"running-plan","title":"Running","status":"running"}]}],
+                             "sources":[],"landings":0,
+                             "findings":{"new":0,"open":0,"kept":0},"watches":{"new":0,"open":0,"kept":0},
+                             "tokens":{"total":{"total":0,"input":0,"output":0,"measured":false,"floor":false,
+                                               "measured_tasks":0,"not_measured_tasks":0},
+                                       "own":{"total":0,"input":0,"output":0,"measured":false,"floor":false,
+                                              "measured_tasks":0,"not_measured_tasks":0},"plans":[]},
+                             "events":[]}
+                            """;
+        fixture.start((request, response) -> {
+            if ("/api/v1/epics/relay-hardening".equals(request.target())) {
+                response.json(200, body);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = executeInLocale("de", "epic", "relay-hardening");
+
+        var lines = out.toString().lines().toList();
+        var paused = lines.stream().filter(line -> line.contains("paused-plan")).findFirst().orElseThrow();
+        var running = lines.stream().filter(line -> line.contains("running-plan")).findFirst().orElseThrow();
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(paused.contains("von dir angehalten"), paused),
+                            () -> assertEquals(running.indexOf("running-plan"), paused.indexOf("paused-plan"),
+                                                "plan ids align: " + out)
+        );
+    }
+
     private void serveEpicProcess(String epicId, String body) throws IOException {
         var processPath = "/api/v1/epics/" + epicId + "/process";
         fixture.start((request, response) -> {

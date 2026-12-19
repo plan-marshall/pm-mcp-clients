@@ -37,6 +37,7 @@ import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.runtime.RuntimeRecord;
 import de.planmarshall.api.runtime.RuntimeUnavailableException;
 import de.planmarshall.operator.overview.OverviewFormatting;
+import de.planmarshall.operator.planview.PlanViewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
@@ -567,7 +568,7 @@ final class StatusCommand implements Callable<Integer> {
         }
         if (plan.offTrackSignal() != null) {
             details.add(MessageCatalogue.format(locale, "overview.plan.off_track",
-                                Map.of("signal", OutputSafety.stripControlSequences(plan.offTrackSignal()))));
+                                Map.of("signal", PlanViewFormatting.signal(locale, plan.offTrackSignal()))));
         }
         if (!details.isEmpty()) {
             out.printf("%s                       %s%n", baseIndent, String.join(Glyphs.SEP, details));

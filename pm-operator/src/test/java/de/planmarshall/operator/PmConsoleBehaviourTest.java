@@ -180,7 +180,7 @@ class PmConsoleBehaviourTest {
         final var notification = text.substring(start, text.indexOf('\u0007', start));
         assertAll(
                             () -> assertTrue(notification.contains("plan fix-relay"), notification),
-                            () -> assertTrue(notification.contains("decision"), notification),
+                            () -> assertTrue(notification.contains("asks a question"), notification),
                             () -> assertFalse(notification.contains("Q-007"), notification)
         );
     }
@@ -330,7 +330,7 @@ class PmConsoleBehaviourTest {
         var notification = text.substring(text.indexOf("\u001B]9;"));
         notification = notification.substring(0, notification.indexOf('\u0007'));
         assertTrue(notification.contains("plan fix-relay"), notification);
-        assertTrue(notification.contains("decision"), notification);
+        assertTrue(notification.contains("asks a question"), notification);
         assertFalse(notification.contains("a secret summary"), notification);
         assertFalse(notification.contains("the text of the question"), notification);
     }
