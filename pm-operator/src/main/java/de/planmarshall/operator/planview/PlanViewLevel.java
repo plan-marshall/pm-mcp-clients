@@ -99,8 +99,8 @@ public final class PlanViewLevel {
     private ProcessTree tree;
     private final @Nullable EndedInfo ended;
     private final boolean ascii;
-    private final @Nullable String waitsFor;
-    private final @Nullable String holdText;
+    private @Nullable String waitsFor;
+    private @Nullable String holdText;
     private final Set<String> expandedNodes = new HashSet<>();
     private final Map<String, ProcessNode> nodesById = new LinkedHashMap<>();
     private final Map<String, LeafTask> tasksById = new LinkedHashMap<>();
@@ -211,9 +211,31 @@ public final class PlanViewLevel {
      * @param fresh the fresh process
      */
     public void update(ProcessTree fresh) {
+        update(fresh, waitsFor, holdText);
+    }
+
+    /**
+     * Replaces the process and its summary wait and hold details after a live update.
+     *
+     * @param fresh    the fresh process
+     * @param waitsFor what the plan currently waits for, or {@code null}
+     * @param holdText the rendered hold currently in force, or {@code null}
+     */
+    public void update(ProcessTree fresh, @Nullable String waitsFor, @Nullable String holdText) {
         this.tree = Objects.requireNonNull(fresh, "fresh");
+        this.waitsFor = waitsFor;
+        this.holdText = holdText;
         indexTree();
         expandCurrentPath();
+    }
+
+    /**
+     * @param taskId the leaf task id
+     * @return the task's wire status, or {@code null} when the tree holds no such task
+     */
+    public @Nullable String taskStatusOf(String taskId) {
+        var task = tasksById.get(taskId);
+        return task != null ? task.status() : null;
     }
 
     /**
@@ -470,18 +492,35 @@ public final class PlanViewLevel {
                 }
             }
         }
-        if (!path.isEmpty()) {
-            return;
-        }
-        for (var node : tree.nodes()) {
-            if (NodeState.fromValue(node.state()) == NodeState.WAITING_FOR_OPERATOR) {
-                expandedNodes.add(node.nodeId());
+        if (path.isEmpty()) {
+            for (var node : tree.nodes()) {
+                if (NodeState.fromValue(node.state()) == NodeState.WAITING_FOR_OPERATOR) {
+                    expandedNodes.add(node.nodeId());
+                }
+            }
+            for (var node : tree.nodes()) {
+                if (NodeState.fromValue(node.state()) == NodeState.RUNNING) {
+                    expandedNodes.add(node.nodeId());
+                }
             }
         }
-        for (var node : tree.nodes()) {
-            if (NodeState.fromValue(node.state()) == NodeState.RUNNING) {
-                expandedNodes.add(node.nodeId());
+        var target = activeRowId();
+        if (target.startsWith(NODE_PREFIX)) {
+            expandAncestors(target.substring(NODE_PREFIX.length()));
+        } else if (target.startsWith(TASK_PREFIX)) {
+            var owner = ownerNodeByTask.get(target.substring(TASK_PREFIX.length()));
+            if (owner != null) {
+                expandedNodes.add(owner);
+                expandAncestors(owner);
             }
+        }
+    }
+
+    private void expandAncestors(String nodeId) {
+        var parent = parentNodeByNode.get(nodeId);
+        while (parent != null) {
+            expandedNodes.add(parent);
+            parent = parentNodeByNode.get(parent);
         }
     }
 

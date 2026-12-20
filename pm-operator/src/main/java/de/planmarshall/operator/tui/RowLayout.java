@@ -80,10 +80,7 @@ public final class RowLayout {
      * The order the shared grid draws the cells in when the row does not declare one: the need, the
      * state, the label and sub-label of the system view, the id and the title, and the facts.
      */
-    private static final List<Kind> DEFAULT_ORDER =
-                        List.of(Kind.NEED, Kind.STATE, Kind.LABEL, Kind.SUB_LABEL, Kind.NUMBER, Kind.ID_FIELD,
-                                            Kind.SCOPE, Kind.AGE, Kind.ID, Kind.TITLE, Kind.FACTS,
-                                            Kind.COMMAND);
+    private static final List<Kind> DEFAULT_ORDER = List.of(Kind.values());
 
     private static final String ASCII_SUFFIX = "...";
     private static final String SEPARATOR = " ";
@@ -758,13 +755,17 @@ public final class RowLayout {
     }
 
     private static String truncateText(String text, int width, String suffix) {
+        if (width <= 0) {
+            return "";
+        }
         if (TuiLayout.displayWidth(text) <= width) {
             return text;
         }
-        if (width <= TuiLayout.displayWidth(suffix)) {
-            return suffix;
+        int suffixWidth = TuiLayout.displayWidth(suffix);
+        if (width <= suffixWidth) {
+            return width >= suffixWidth ? suffix : "";
         }
-        int budget = width - TuiLayout.displayWidth(suffix);
+        int budget = width - suffixWidth;
         return headToWidth(text, budget) + suffix;
     }
 

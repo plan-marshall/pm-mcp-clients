@@ -428,8 +428,11 @@ class ActionsFullScreenTest {
                 if (selected.contains("Fix Relay Transport") && selected.contains("execute")) {
                     break;
                 }
+                var before = selected;
                 virtual.type("j");
-                ControlFixture.delay(20L);
+                ControlFixture.await(() -> virtual.screen().lines().stream()
+                                    .filter(line -> line.startsWith("\u25b6")).findFirst()
+                                    .map(line -> !line.equals(before)).orElse(false));
             }
             ControlFixture.await(() -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u25b6")

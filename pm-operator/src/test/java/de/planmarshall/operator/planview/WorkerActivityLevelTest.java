@@ -133,6 +133,25 @@ class WorkerActivityLevelTest {
     }
 
     @Test
+    @DisplayName("the head shows the selected task's state and refreshes it with the task")
+    void headUsesTaskState() throws Exception {
+        var done = new WorkerActivityLevel("fix-relay", "Fix Relay Transport", "execute.envelope",
+                            TaskActivity.fromJson(ACTIVITY), "done");
+        var initial = text(done);
+        done.update(TaskActivity.fromJson(ACTIVITY), "failed");
+        var failed = text(done);
+        done.update(TaskActivity.fromJson(ACTIVITY), null);
+        var unchanged = text(done);
+
+        assertAll(
+                            () -> assertTrue(initial.contains("done 6 min"), initial),
+                            () -> assertFalse(initial.contains("running 6 min"), initial),
+                            () -> assertTrue(failed.contains("failed 6 min"), failed),
+                            () -> assertTrue(unchanged.contains("failed 6 min"), unchanged)
+        );
+    }
+
+    @Test
     @DisplayName("the gap and the server-only note are named, and the rich kinds render")
     void gapServerOnlyAndKinds() throws Exception {
         var json = """

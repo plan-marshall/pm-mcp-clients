@@ -537,6 +537,10 @@ checked in this order, and the first applicable one is named (`FullScreenAvailab
 |`TOO_NARROW`
 |The terminal is narrower than the view's minimum (60 columns)
 |`operator.tui.unavailable.too_narrow`
+
+|`TOO_SMALL`
+|The terminal is shorter than the view's minimum (20 rows)
+|`operator.tui.unavailable.too_small`
 |===
 
 * A requested `plans`, `plan`, `projects`, or `system` prints one catalogue line naming the reason

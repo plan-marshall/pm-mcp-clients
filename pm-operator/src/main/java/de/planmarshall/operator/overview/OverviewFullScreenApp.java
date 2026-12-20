@@ -38,7 +38,6 @@ import de.planmarshall.api.changes.PlanChangesAnswer;
 import de.planmarshall.api.changes.PlanChangesRoutes;
 import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.api.control.HoldRecord;
-import de.planmarshall.api.display.Display;
 import de.planmarshall.api.event.EventKind;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
@@ -963,12 +962,7 @@ public final class OverviewFullScreenApp {
             var kind = hold.kind() != null && MessageCatalogue.hasKey(locale, kindKey)
                                 ? MessageCatalogue.format(locale, kindKey, Map.of())
                                 : OverviewFormatting.clean(hold.kind());
-            var time = hold.lastTriedAt() != null
-                                ? Display.time(locale, hold.lastTriedAt(),
-                                Display.TimeStyle.SHORT, clock)
-                                : "";
-            return MessageCatalogue.format(locale, "operator.plan.header.holds",
-                                Map.of("kind", kind, "time", time));
+            return MessageCatalogue.format(locale, "plan.view.holds", Map.of("kind", kind));
         } catch (IOException _) {
             return null;
         }
@@ -1109,13 +1103,16 @@ public final class OverviewFullScreenApp {
         var selectedId = selected != null ? selected.id() : null;
         var breadcrumb = levelBreadcrumb(lvl, selectedId);
         var footer = levelFooter(lvl);
+        var overviewModel = currentOverviewLevel.get();
         if (kind == TuiLevel.Kind.OVERVIEW) {
-            var overviewModel = currentOverviewLevel.get();
             if (overviewModel != null) {
                 stack.refresh(overviewModel.rows(locale, clock, viewColumns(), viewRows(),
                                     unfoldedGroups));
             }
+        } else if (kind == TuiLevel.Kind.BAND && overviewModel != null && lvl.id() != null) {
+            stack.refresh(overviewModel.bandRows(lvl.id(), locale, clock, viewColumns()));
         }
+        var counts = overviewHeaderCounts(overviewModel);
         var rows = stack.visibleRows();
         if (statusMessage != null && !statusMessage.isBlank()) {
             var withStatus = new ArrayList<TuiRow>(rows.size() + 1);
@@ -1142,8 +1139,31 @@ public final class OverviewFullScreenApp {
                             unreadReports.get(),
                             footer,
                             menu,
-                            kind == TuiLevel.Kind.SYSTEM ? systemBanner : null
+                            kind == TuiLevel.Kind.SYSTEM ? systemBanner : null,
+                            counts[0],
+                            counts[1],
+                            counts[2]
         );
+    }
+
+    static int[] overviewHeaderCounts(@Nullable ProjectsOverviewLevel overview) {
+        if (overview == null) {
+            return new int[]{0, 0, 0};
+        }
+        int needs = overview.needsOperator() != null ? overview.needsOperator().total() : 0;
+        int runs = 0;
+        int paused = 0;
+        for (var detail : overview.details()) {
+            for (var plan : detail.plans()) {
+                var state = plan.phaseState();
+                if ("running".equalsIgnoreCase(state) || "pausing".equalsIgnoreCase(state)) {
+                    runs++;
+                } else if ("paused".equalsIgnoreCase(state)) {
+                    paused++;
+                }
+            }
+        }
+        return new int[]{needs, runs, paused};
     }
 
     /** The dialogue surface a suspended view hands its action to. */
@@ -1729,17 +1749,12 @@ public final class OverviewFullScreenApp {
                 return;
             }
             fetchProjects(runtime);
-            if (targetKind == TuiLevel.Kind.OVERVIEW) {
-                fetchOverviewExtras(runtime);
-            }
             fetchUnreadReports(runtime);
 
             ProjectDetailResponse fetchedDetail = fetchTargetDetail(runtime, targetKind, targetProjectId);
             EndedWorkPage fetchedEnded = fetchTargetEnded(runtime, targetKind, targetProjectId);
 
-            synchronized (this) {
-                applyRefreshedData(targetKind, targetProjectId, fetchedDetail, fetchedEnded);
-            }
+            applyRefreshedData(targetKind, targetProjectId, fetchedDetail, fetchedEnded);
             terminal.raise(Terminal.Signal.WINCH);
         } catch (IOException _) {
             // best-effort refresh
@@ -1774,7 +1789,7 @@ public final class OverviewFullScreenApp {
             return;
         }
 
-        if (targetKind == TuiLevel.Kind.OVERVIEW) {
+        if (targetKind == TuiLevel.Kind.OVERVIEW || targetKind == TuiLevel.Kind.BAND) {
             try {
                 var runtime = context.runtime(false);
                 fetchNeedsOperator(runtime);
@@ -1785,20 +1800,35 @@ public final class OverviewFullScreenApp {
             var cached = cachedProjects.get();
             var projects = cached != null ? cached.projects() : List.<ProjectSummary>of();
             var levelModel = overviewLevel(projects);
-            currentOverviewLevel.set(levelModel);
-            stack.refresh(levelModel.rows(locale, clock, viewColumns(), viewRows(), unfoldedGroups));
+            synchronized (this) {
+                var top = stack.level();
+                if (top == null || top.kind() != targetKind || !Objects.equals(top.id(), targetProjectId)) {
+                    return;
+                }
+                currentOverviewLevel.set(levelModel);
+                if (targetKind == TuiLevel.Kind.OVERVIEW) {
+                    stack.refresh(levelModel.rows(locale, clock, viewColumns(), viewRows(), unfoldedGroups));
+                } else if (top.id() != null) {
+                    stack.refresh(levelModel.bandRows(top.id(), locale, clock, viewColumns()));
+                }
+            }
         } else if (targetKind == TuiLevel.Kind.PROJECT_BY_PLAN || targetKind == TuiLevel.Kind.PROJECT_BY_EPIC) {
             if (fetchedDetail != null) {
-                currentProjectDetail.set(fetchedDetail);
-                projectDetails.put(fetchedDetail.projectId(), fetchedDetail);
-                var levelModel = new ProjectWorkLevel(fetchedDetail, currentByEpic.get(), isCurrentProjectSetupNeedingOperator());
-                stack.refresh(levelModel.rows(locale, clock, stack.helpVisible()));
+                synchronized (this) {
+                    currentProjectDetail.set(fetchedDetail);
+                    projectDetails.put(fetchedDetail.projectId(), fetchedDetail);
+                    var levelModel = new ProjectWorkLevel(fetchedDetail, currentByEpic.get(),
+                                        isCurrentProjectSetupNeedingOperator());
+                    stack.refresh(levelModel.rows(locale, clock, stack.helpVisible()));
+                }
             }
         } else if (targetKind == TuiLevel.Kind.ENDED && fetchedEnded != null) {
-            var ended = currentEndedLevel.get();
-            if (ended != null) {
-                ended.refreshFirstPage(fetchedEnded);
-                stack.refresh(ended.rows(locale, clock, stack.helpVisible()));
+            synchronized (this) {
+                var ended = currentEndedLevel.get();
+                if (ended != null) {
+                    ended.refreshFirstPage(fetchedEnded);
+                    stack.refresh(ended.rows(locale, clock, stack.helpVisible()));
+                }
             }
         }
     }
@@ -1846,8 +1876,10 @@ public final class OverviewFullScreenApp {
                 return;
             }
             var fresh = ProcessTree.fromJson(response.bodyText());
+            var waitsFor = waitsForOf(planId);
+            var holdText = holdTextOf(planId, fresh);
             synchronized (this) {
-                view.update(fresh);
+                view.update(fresh, waitsFor, holdText);
                 // A level the operator opened meanwhile keeps its own rows: only the plan's frame is
                 // published to (plan-view.adoc § Live).
                 var top = stack.level();
@@ -1891,9 +1923,23 @@ public final class OverviewFullScreenApp {
             if (response.status() != 200) {
                 return;
             }
+            var planView = planViews.get(view.planId());
+            if (planView != null) {
+                var planResponse = runtime.send(HttpRequest.get(PLANS_API_PREFIX
+                                    + OperatorUrlUtil.encodePathSegment(view.planId()) + "/process"));
+                if (planResponse.status() == 200) {
+                    var freshPlan = ProcessTree.fromJson(planResponse.bodyText());
+                    var waitsFor = waitsForOf(view.planId());
+                    var holdText = holdTextOf(view.planId(), freshPlan);
+                    synchronized (this) {
+                        planView.update(freshPlan, waitsFor, holdText);
+                    }
+                }
+            }
             var fresh = TaskActivity.fromJson(response.bodyText());
+            var taskState = planView != null ? planView.taskStatusOf(view.taskId()) : null;
             synchronized (this) {
-                view.update(fresh);
+                view.update(fresh, taskState);
                 var rows = view.rows(locale);
                 boolean follow = activityFollow.get();
                 stack.refresh(rows);
@@ -2946,22 +2992,22 @@ public final class OverviewFullScreenApp {
             }
             var rows = stack.visibleRows();
             if (viewColumns() >= 120) {
-                var needRows = rows.stream().filter(row -> row.id().startsWith(ProjectsOverviewLevel.NEEDS_ITEM_PREFIX))
-                                    .toList();
-                if (digit >= 1 && digit <= needRows.size()) {
-                    var rowId = needRows.get(digit - 1).id();
-                    stack.select(rowId);
-                    var item = overview.needsItemOf(rowId);
-                    if (item != null) {
+                var item = overview.needsItemByNumber(digit);
+                if (item != null) {
+                    var rowId = ProjectsOverviewLevel.rowIdOf(item);
+                    if (rows.stream().anyMatch(row -> row.id().equals(rowId))) {
+                        stack.select(rowId);
                         openNeedsItemAct(item);
                     }
                 }
                 return;
             }
-            var groups = rows.stream().map(TuiRow::id)
-                                .filter(id -> ProjectsOverviewLevel.groupOfRowId(id) != null).toList();
-            if (digit >= 1 && digit <= groups.size()) {
-                stack.select(groups.get(digit - 1));
+            var group = overview.groupAtNumber(digit);
+            if (group != null) {
+                var rowId = ProjectsOverviewLevel.groupRowId(group);
+                if (rows.stream().anyMatch(row -> row.id().equals(rowId))) {
+                    stack.select(rowId);
+                }
             }
         }
 
@@ -3152,6 +3198,11 @@ public final class OverviewFullScreenApp {
          * @param selectedId the selected row's id
          */
         private void openOverviewRow(String selectedId) {
+            var bandId = ProjectsOverviewLevel.bandOfRowId(selectedId);
+            if (bandId != null) {
+                openBandLevel(bandId);
+                return;
+            }
             if (ProjectsOverviewLevel.isHeading(selectedId)) {
                 return;
             }
@@ -3414,7 +3465,7 @@ public final class OverviewFullScreenApp {
                     return false;
                 }
                 var activity = new WorkerActivityLevel(planId, view.planTitle(), view.nodeIdOfTask(taskId),
-                                    TaskActivity.fromJson(response.bodyText()));
+                                    TaskActivity.fromJson(response.bodyText()), view.taskStatusOf(taskId));
                 var levelId = planId + "/" + taskId;
                 currentActivity.set(activity);
                 activities.put(levelId, activity);
@@ -3773,19 +3824,57 @@ public final class OverviewFullScreenApp {
             var overview = currentOverviewLevel.get();
             var needsItem = sel != null && overview != null ? overview.needsItemOf(sel.id()) : null;
             if (needsItem != null) {
-                return needsItem.project() != null ? needsItem.project().id() : null;
+                if (needsItem.project() != null) {
+                    return needsItem.project().id();
+                }
+                return needsItem.plan() != null ? projectOfPlan(needsItem.plan().id()) : null;
+            }
+            var selectedId = sel != null ? sel.id() : null;
+            if (selectedId != null && selectedId.startsWith(ProjectsOverviewLevel.ENDED_PREFIX)) {
+                var project = projectOfEnded(selectedId.substring(ProjectsOverviewLevel.ENDED_PREFIX.length()));
+                if (project != null) {
+                    return project;
+                }
+            }
+            if (selectedId != null) {
+                var project = projectOfPlan(selectedId);
+                if (project != null) {
+                    return project;
+                }
             }
             var cached = cachedProjects.get();
             if (cached != null) {
-                if (sel != null && cached.projects().stream()
-                                    .anyMatch(project -> project.projectId().equals(sel.id()))) {
-                    return sel.id();
+                if (selectedId != null && cached.projects().stream()
+                                    .anyMatch(project -> project.projectId().equals(selectedId))) {
+                    return selectedId;
                 }
                 if (!cached.projects().isEmpty()) {
                     return cached.projects().getFirst().projectId();
                 }
             }
-            return sel != null ? sel.id() : null;
+            return selectedId;
+        }
+
+        private @Nullable String projectOfPlan(String planId) {
+            for (var detail : cachedDetails.get()) {
+                for (var plan : detail.plans()) {
+                    if (plan.planId().equals(planId)) {
+                        return detail.projectId();
+                    }
+                }
+            }
+            return null;
+        }
+
+        private @Nullable String projectOfEnded(String itemId) {
+            for (var page : cachedEndedPages.get()) {
+                for (var item : page.items()) {
+                    if (item.id().equals(itemId)) {
+                        return page.projectId();
+                    }
+                }
+            }
+            return null;
         }
 
         private boolean isReportsLevel() {
@@ -4358,7 +4447,7 @@ public final class OverviewFullScreenApp {
             if (project == null || isReleased(project)) {
                 return;
             }
-            if (project.readiness() == ProjectReadiness.SETUP_NEEDS) {
+            if (ProjectsExplorerLevel.setupNeeds(project)) {
                 statusMessage = ProjectsExplorerActions.notReadyReason(locale, project);
                 return;
             }
@@ -4412,7 +4501,7 @@ public final class OverviewFullScreenApp {
             if (project == null || isReleased(project)) {
                 return;
             }
-            if (project.readiness() == ProjectReadiness.SETUP_NEEDS) {
+            if (ProjectsExplorerLevel.setupNeeds(project)) {
                 runProjectSetup(project);
                 return;
             }

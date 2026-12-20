@@ -25,6 +25,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.operator.overview.OverviewFormatting;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
 import picocli.CommandLine.Command;
@@ -140,8 +141,9 @@ public final class NeedsCommand implements Callable<Integer> {
                             MessageCatalogue.format(locale, "operator.needs.title", Map.of("total", list.total()))));
 
         int number = startNumber;
+        var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
         for (var item : items) {
-            out.println(OverviewFormatting.printedNeedsRow(number++, item, locale, context.clock()));
+            out.println(OverviewFormatting.printedNeedsRow(number++, item, locale, context.clock(), 80, ascii));
         }
         if (!all) {
             printShowMore(out, list, locale, style);

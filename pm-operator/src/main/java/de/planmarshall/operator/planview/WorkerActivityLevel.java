@@ -49,6 +49,7 @@ public final class WorkerActivityLevel {
     private final String planId;
     private final @Nullable String planTitle;
     private final String nodeId;
+    private String taskState;
 
     /**
      * @param planId   the plan id
@@ -67,10 +68,23 @@ public final class WorkerActivityLevel {
      */
     public WorkerActivityLevel(String planId, @Nullable String planTitle, @Nullable String nodeId,
                         TaskActivity activity) {
+        this(planId, planTitle, nodeId, activity, "running");
+    }
+
+    /**
+     * @param planId    the plan id
+     * @param planTitle the plan's title, or {@code null} to fall back to the id
+     * @param nodeId    the leaf's node id
+     * @param activity  the task's activity
+     * @param taskState the leaf task's wire status, or {@code null} when the caller has none
+     */
+    public WorkerActivityLevel(String planId, @Nullable String planTitle, @Nullable String nodeId,
+                        TaskActivity activity, @Nullable String taskState) {
         this.planId = Objects.requireNonNull(planId, "planId");
         this.planTitle = planTitle;
         this.nodeId = nodeId != null ? nodeId : "";
         this.activity = Objects.requireNonNull(activity, "activity");
+        this.taskState = taskState != null && !taskState.isBlank() ? taskState : "running";
     }
 
     /** @return the task's activity as last read */
@@ -100,6 +114,19 @@ public final class WorkerActivityLevel {
      */
     public void update(TaskActivity fresh) {
         this.activity = Objects.requireNonNull(fresh, "fresh");
+    }
+
+    /**
+     * Replaces the activity and refreshes the selected task's state.
+     *
+     * @param fresh     the fresh activity
+     * @param taskState the leaf task's wire status, or {@code null} when unavailable
+     */
+    public void update(TaskActivity fresh, @Nullable String taskState) {
+        this.activity = Objects.requireNonNull(fresh, "fresh");
+        if (taskState != null && !taskState.isBlank()) {
+            this.taskState = taskState;
+        }
     }
 
     /**
@@ -183,7 +210,7 @@ public final class WorkerActivityLevel {
                             "harness", PlanViewFormatting.clean(activity.harness()),
                             "model", PlanViewFormatting.clean(activity.model()),
                             "attempt", activity.attempt(),
-                            "state", MessageCatalogue.format(locale, "overview.state.running", Map.of()),
+                            "state", PlanViewFormatting.shortTaskState(locale, taskState),
                             "duration", duration,
                             "tokens", tokens));
     }

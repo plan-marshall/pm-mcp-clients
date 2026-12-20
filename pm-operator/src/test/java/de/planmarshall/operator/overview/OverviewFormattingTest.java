@@ -33,6 +33,7 @@ import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.api.overview.WorkLocation;
+import de.planmarshall.operator.tui.TuiLayout;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -542,6 +543,37 @@ class OverviewFormattingTest {
         assertAll(
                             () -> assertEquals("abc\u001b", OverviewFormatting.fitPrintedLine("abc\u001b", 4)),
                             () -> assertEquals("a\u2026", OverviewFormatting.fitPrintedLine("abc\u001b", 2))
+        );
+    }
+
+    @Test
+    @DisplayName("the ASCII output table is measured before cutting and uses the three-dot suffix")
+    void asciiFittingConvertsBeforeMeasuring() {
+        var line = "\u2713 check \u00e4" + "x".repeat(40);
+        var fitted = OverviewFormatting.fitPrintedLine(line, 18, true);
+
+        assertAll(
+                            () -> assertTrue(fitted.codePoints().noneMatch(codePoint -> codePoint > 0x7F), fitted),
+                            () -> assertTrue(fitted.endsWith("..."), fitted),
+                            () -> assertTrue(TuiLayout.displayWidth(fitted) <= 18, fitted),
+                            () -> assertEquals("", OverviewFormatting.fitPrintedLine("abcdef", 2, true)),
+                            () -> assertEquals("...", OverviewFormatting.fitPrintedLine("abcdef", 3, true)),
+                            () -> assertEquals("", OverviewFormatting.fitPrintedLine("abcdef", 1, true))
+        );
+    }
+
+    @Test
+    @DisplayName("the ASCII need row converts every field and keeps the command whole within the width")
+    void asciiNeedsRowFitsTheWidth() {
+        var item = new NeedsOperatorItem(NeedsOperatorKind.CONDITION, null, null, null,
+                            new WorkLocation("plan-\u00e4", "\u00dcbersicht der \u00c4nderungen"),
+                            baseInstant.minusSeconds(120), "plan");
+        var row = OverviewFormatting.printedNeedsRow(1, item, "de", clock, 70, true);
+
+        assertAll(
+                            () -> assertTrue(row.codePoints().noneMatch(codePoint -> codePoint > 0x7F), row),
+                            () -> assertTrue(TuiLayout.displayWidth(row) <= 70, row),
+                            () -> assertTrue(row.endsWith("plan plan-ae"), row)
         );
     }
 }

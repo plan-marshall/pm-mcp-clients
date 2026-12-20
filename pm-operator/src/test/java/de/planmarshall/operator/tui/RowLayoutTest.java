@@ -202,6 +202,28 @@ class RowLayoutTest {
     }
 
     @Test
+    @DisplayName("the ASCII cut suffix never exceeds a tiny act or title allocation beside a whole command")
+    void asciiCommandSuffixStaysWithinTheRow() {
+        var command = "plan " + "p".repeat(64);
+        var layout = RowLayout.builder()
+                            .number("1")
+                            .need("Review", Style.Role.PLACE)
+                            .idField("WR-1")
+                            .scope("plan")
+                            .age("2 d")
+                            .title("A title that yields to the whole command")
+                            .command(command)
+                            .build();
+        var drawn = text(layout.compose(80, true, true));
+
+        assertAll(
+                            () -> assertTrue(TuiLayout.displayWidth(drawn) <= 80, drawn),
+                            () -> assertTrue(drawn.endsWith(command), drawn),
+                            () -> assertTrue(drawn.codePoints().noneMatch(codePoint -> codePoint > 0x7F), drawn)
+        );
+    }
+
+    @Test
     @DisplayName("every cell carries its role")
     void rolesPerCell() {
         var need = "! " + word();

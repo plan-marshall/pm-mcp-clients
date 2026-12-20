@@ -559,6 +559,24 @@ class SystemFullScreenTest {
     }
 
     @Test
+    @DisplayName("80x19 is too short for system: names the reason and prints the snapshot")
+    void fallsBackBelowTwentyRows() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(80, 19)) {
+            var context = createContext(virtual);
+            context.setConsoleActive(true);
+            var out = new StringWriter();
+            var err = new StringWriter();
+
+            var exit = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "system");
+
+            assertEquals(0, exit);
+            assertTrue(err.toString().contains("too small"), err.toString());
+            assertTrue(out.toString().contains("Runtime"), out.toString());
+            assertTrue(out.toString().contains("System"), out.toString());
+        }
+    }
+
+    @Test
     @DisplayName("system --project in the console opens the view of that project")
     void keepsTheProjectOfTheConsoleOption() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {

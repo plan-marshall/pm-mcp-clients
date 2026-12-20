@@ -370,7 +370,11 @@ public record ProjectsExplorerLevel(ProjectExplorer explorer, boolean byMostUsed
         return setupNeeds(project) ? Style.Role.ATTENTION : Style.Role.DONE;
     }
 
-    private static boolean setupNeeds(EnrolledProject project) {
+    /**
+     * @param project the project
+     * @return whether the project's setup needs the operator
+     */
+    public static boolean setupNeeds(EnrolledProject project) {
         return project.readiness() == ProjectReadiness.SETUP_NEEDS
                             || (project.setupNeedsSummary() != null && !project.setupNeedsSummary().isBlank());
     }

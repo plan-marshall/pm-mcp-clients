@@ -636,6 +636,21 @@ class OverviewFullScreenTest {
     }
 
     @Test
+    @DisplayName("80x19 is too short for plans: names the reason and prints the status tree")
+    void shouldFallBackToStatusTreeWhenTooShort() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(80, 19)) {
+            var context = createContext(virtual);
+            var out = new StringWriter();
+            var err = new StringWriter();
+            int exitCode = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "plans");
+
+            assertEquals(0, exitCode);
+            assertTrue(err.toString().contains("too small"), "expected the too-small reason; err=" + err);
+            assertTrue(out.toString().contains("pm-mcp-clients"), "expected status tree output; out=" + out);
+        }
+    }
+
+    @Test
     @DisplayName("live SSE update preserves selection by plan ID")
     void shouldPreserveSelectionOnLiveSseUpdate() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {

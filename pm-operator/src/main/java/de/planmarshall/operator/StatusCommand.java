@@ -32,6 +32,7 @@ import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.AlongsideLanding;
 import de.planmarshall.api.overview.EndedWorkItem;
 import de.planmarshall.api.overview.EndedWorkPage;
+import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.overview.ProjectOverviewResponse;
@@ -168,9 +169,10 @@ final class StatusCommand implements Callable<Integer> {
      * @param out  the command's writer
      * @param text the rendered text
      */
-    private static void printFitted(PrintWriter out, String text) {
+    private void printFitted(PrintWriter out, String text) {
+        var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
         for (var line : text.lines().toList()) {
-            out.println(OverviewFormatting.fitPrintedLine(line, 80));
+            out.println(OverviewFormatting.fitPrintedLine(line, 80, ascii));
         }
         out.flush();
     }
@@ -184,19 +186,43 @@ final class StatusCommand implements Callable<Integer> {
      */
     private void renderNeedsList(PrintWriter out, String locale) {
         try {
-            var response = context.runtime(false).send(HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR));
-            if (response.status() != 200) {
-                return;
+            var all = new ArrayList<NeedsOperatorItem>();
+            int total = 0;
+            int pageNumber = 1;
+            var path = MachineApiPaths.NEEDS_OPERATOR;
+            while (true) {
+                var response = context.runtime(false).send(HttpRequest.get(path));
+                if (response.status() != 200) {
+                    return;
+                }
+                var page = NeedsOperatorPage.fromJson(response.bodyText());
+                if (pageNumber == 1) {
+                    total = page.total();
+                }
+                all.addAll(page.items());
+                if (!page.hasOlder() || page.items().isEmpty() || pageNumber >= page.totalPages()) {
+                    break;
+                }
+                pageNumber++;
+                path = MachineApiPaths.NEEDS_OPERATOR + "?page=" + pageNumber;
             }
-            var page = NeedsOperatorPage.fromJson(response.bodyText());
-            if (page.items().isEmpty()) {
+            boolean scoped = project != null && !project.isBlank() && !".".equals(project);
+            var items = scoped
+                                ? all.stream()
+                                .filter(item -> item.project() != null
+                                                    && project.equals(item.project().id()))
+                                .toList()
+                                : all;
+            if (items.isEmpty()) {
                 return;
             }
             out.println(MessageCatalogue.format(locale, "operator.needs.title",
-                                Map.of(TOTAL, page.total())));
+                                Map.of(TOTAL, scoped ? items.size() : total)));
+            var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
             int number = 1;
-            for (var item : page.items()) {
-                out.println(OverviewFormatting.printedNeedsRow(number++, item, locale, context.clock()));
+            for (var item : items) {
+                out.println(OverviewFormatting.printedNeedsRow(number++, item, locale, context.clock(), 80,
+                                    ascii));
             }
             out.println();
         } catch (IOException | IllegalArgumentException _) {
@@ -576,33 +602,41 @@ final class StatusCommand implements Callable<Integer> {
         boolean needs = plan.needsOperatorCount() != null && plan.needsOperatorCount() > 0;
         var marker = needs ? needsMarker(locale, plan.needsOperatorKind()) : "           ";
 
-        var phase = OutputSafety.stripControlSequences(plan.currentPhase());
+        var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
+        var phase = printed(locale, ascii, OutputSafety.stripControlSequences(plan.currentPhase()));
         var rawState = plan.phaseState();
         var stateKey = "waiting_for_you".equals(rawState) ? "waiting" : rawState;
         var timeInPhase = Display.duration(locale, plan.phaseEnteredAt(), context.clock());
-        var timePart = timeInPhase.isEmpty() ? "" : Glyphs.SEP + timeInPhase;
-
-        var planWord = MessageCatalogue.format(locale, "common.kind.plan", Map.of());
-        var prefix = String.format("%s%s%s  %-30s   %s" + Glyphs.SEP, baseIndent, marker, planWord,
-                            OutputSafety.stripControlSequences(plan.title()), phase);
-        var paintedPrefix = needs ? OperatorStyle.highlight(prefix, marker, Style.Role.ATTENTION, style, 0) : prefix;
-        out.printf("%s%s%s%n", paintedPrefix, paintedState(locale, stateKey, style), timePart);
+        var timePart = timeInPhase.isEmpty() ? "" : printed(locale, ascii, Glyphs.SEP + timeInPhase);
+        var state = printed(locale, ascii,
+                            OverviewFormatting.formatPhaseState(locale, rawState, plan.pausingPoint()));
+        var role = stateRole(stateKey);
+        var paintedState = role == null ? state : style.paint(role, state);
+        var planWord = printed(locale, ascii, MessageCatalogue.format(locale, "common.kind.plan", Map.of()));
+        var printedMarker = printed(locale, ascii, marker);
+        var indent = printed(locale, ascii, baseIndent);
+        int fixed = TuiLayout.displayWidth(indent) + TuiLayout.displayWidth(printedMarker)
+                            + TuiLayout.displayWidth(planWord) + 2 + 3 + TuiLayout.displayWidth(phase)
+                            + TuiLayout.displayWidth(Glyphs.SEP) + TuiLayout.displayWidth(state);
+        int titleWidth = Math.max(1, 80 - fixed);
+        var title = OverviewFormatting.fitPrintedLine(
+                            OutputSafety.stripControlSequences(plan.title()), titleWidth, ascii);
+        int fieldWidth = Math.min(30, titleWidth);
+        var titleField = title + " ".repeat(Math.max(0, fieldWidth - TuiLayout.displayWidth(title)));
+        var prefix = String.format("%s%s%s  %s   %s" + Glyphs.SEP, indent, printedMarker, planWord, titleField,
+                            phase);
+        var paintedPrefix = needs
+                            ? OperatorStyle.highlight(prefix, printedMarker, Style.Role.ATTENTION, style, 0)
+                            : prefix;
+        var fittedTime = TuiLayout.displayWidth(prefix) + TuiLayout.displayWidth(state)
+                            + TuiLayout.displayWidth(timePart) <= 80 ? timePart : "";
+        out.printf("%s%s%s%n", paintedPrefix, paintedState, fittedTime);
 
         renderPlanDetails(out, plan, baseIndent, locale);
     }
 
-    /**
-     * @param locale   the interface locale
-     * @param stateKey the raw phase state, or {@code null}
-     * @param style    the roles the terminal allows
-     * @return the state word, in the role the design gives it
-     */
-    private static String paintedState(String locale, @Nullable String stateKey, Style style) {
-        var state = stateKey != null
-                            ? MessageCatalogue.format(locale, "overview.state." + stateKey, Map.of())
-                            : RUNNING;
-        var role = stateRole(stateKey);
-        return role == null ? state : style.paint(role, state);
+    private static String printed(String locale, boolean ascii, String text) {
+        return ascii ? Glyphs.ascii(text) : text;
     }
 
     private void renderPlanDetails(PrintWriter out, ActivePlanSummary plan, String baseIndent, String locale) {
@@ -624,11 +658,19 @@ final class StatusCommand implements Callable<Integer> {
             out.printf("%s                       %s%n", baseIndent, String.join(Glyphs.SEP, details));
         }
         if (plan.pullRequestNumber() != null) {
-            var prText = MessageCatalogue.format(locale, "operator.status.pull_request", Map.of(
-                                "number", plan.pullRequestNumber(),
-                                "url", OutputSafety.stripControlSequences(Objects.toString(plan.pullRequestUrl(), ""))
-            ));
-            out.printf("%s                       %s%n", baseIndent, prText);
+            printPullRequest(out, baseIndent + "                       ", baseIndent + "        ",
+                                plan.pullRequestNumber(), plan.pullRequestUrl(), locale);
+        }
+    }
+
+    private static void printPullRequest(PrintWriter out, String labelIndent, String urlIndent, int number,
+                        @Nullable String url, String locale) {
+        out.printf("%s%s%n", labelIndent,
+                            MessageCatalogue.format(locale, "operator.plan.tree.pull_request",
+                                                Map.of("number", number)));
+        var clean = OutputSafety.stripControlSequences(Objects.toString(url, ""));
+        if (!clean.isBlank()) {
+            out.printf("%s%s%n", urlIndent, clean);
         }
     }
 

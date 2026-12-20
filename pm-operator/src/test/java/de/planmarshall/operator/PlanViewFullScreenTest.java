@@ -500,8 +500,11 @@ class PlanViewFullScreenTest {
                 if (selected.contains("Fix Relay Transport")) {
                     break;
                 }
+                var before = selected;
                 virtual.type("j");
-                delay(20L);
+                await(() -> virtual.screen().lines().stream()
+                                    .filter(line -> line.startsWith("\u25b6")).findFirst()
+                                    .map(line -> !line.equals(before)).orElse(false));
             }
             await(() -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u25b6") && line.contains("Fix Relay Transport")));

@@ -37,7 +37,9 @@ public record FullScreenAvailability(boolean available, @Nullable Reason reason)
         /** {@code console.full_screen} of {@code machine-config.json} is {@code false}. */
         CONFIGURED_OFF,
         /** The terminal is narrower than the view's minimum. */
-        TOO_NARROW
+        TOO_NARROW,
+        /** The terminal is shorter than the view's minimum. */
+        TOO_SMALL
     }
 
     /**

@@ -500,6 +500,18 @@ class TuiScreenDriverTest {
         }
 
         @Test
+        @DisplayName("does not open below the minimum height")
+        void refusesShortTerminal() throws Exception {
+            try (var virtual = VirtualScreenTerminal.create(80, 19)) {
+                assertFalse(TuiScreenDriver.canOpenFullScreen(context(true, Map.of()), virtual.terminal(),
+                                    TuiLayout.MIN_COLUMNS));
+                assertEquals(FullScreenAvailability.Reason.TOO_SMALL,
+                                    TuiScreenDriver.availability(context(true, Map.of()), virtual.terminal(),
+                                                        TuiLayout.MIN_COLUMNS).reason());
+            }
+        }
+
+        @Test
         @DisplayName("does not open on a non-interactive process")
         void refusesNonInteractive() throws Exception {
             try (var virtual = VirtualScreenTerminal.create(120, 30)) {
@@ -548,6 +560,7 @@ class TuiScreenDriverTest {
         void namesTheReason() throws Exception {
             try (var wide = VirtualScreenTerminal.create(120, 30);
                  var narrow = VirtualScreenTerminal.create(50, 20);
+                 var shortTerminal = VirtualScreenTerminal.create(80, 19);
                  var dumb = new DumbTerminal(new ByteArrayInputStream(new byte[0]),
                                      new ByteArrayOutputStream())) {
                 writeMachineConfig("{\"format_version\":1,\"console\":{\"full_screen\":true}}");
@@ -570,7 +583,11 @@ class TuiScreenDriverTest {
                                     () -> assertEquals(FullScreenAvailability.Reason.TOO_NARROW,
                                                         TuiScreenDriver.availability(context(true, Map.of()),
                                                                             narrow.terminal(), TuiLayout.MIN_COLUMNS)
-                                                                            .reason())
+                                                                            .reason()),
+                                    () -> assertEquals(FullScreenAvailability.Reason.TOO_SMALL,
+                                                        TuiScreenDriver.availability(context(true, Map.of()),
+                                                                            shortTerminal.terminal(),
+                                                                            TuiLayout.MIN_COLUMNS).reason())
                 );
 
                 writeMachineConfig("{\"format_version\":1,\"console\":{\"full_screen\":false}}");

@@ -201,6 +201,9 @@ public final class TuiScreenDriver {
         if (terminal.getColumns() < minColumns) {
             return FullScreenAvailability.refused(FullScreenAvailability.Reason.TOO_NARROW);
         }
+        if (terminal.getRows() < TuiLayout.MIN_ROWS) {
+            return FullScreenAvailability.refused(FullScreenAvailability.Reason.TOO_SMALL);
+        }
         return FullScreenAvailability.open();
     }
 

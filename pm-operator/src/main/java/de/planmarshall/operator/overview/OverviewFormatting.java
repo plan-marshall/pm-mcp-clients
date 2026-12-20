@@ -590,31 +590,51 @@ public final class OverviewFormatting {
      */
     public static String printedNeedsRow(int number, NeedsOperatorItem item, String locale, Clock clock,
                         int width) {
-        var act = MessageCatalogue.format(locale, "operator.overview.act." + item.kind().value(), Map.of());
-        var id = printedId(item);
-        var subject = formatNeedsItemSubject(item, locale);
-        var scope = printedScope(item, locale);
-        var age = item.since() == null ? "" : Display.duration(locale, item.since(), clock);
-        var command = formatNeedsItemCommand(item);
+        return printedNeedsRow(number, item, locale, clock, width, false);
+    }
+
+    /**
+     * Formats a printed need row for the final output alphabet. Under the ASCII table the fields
+     * are converted before their visible width is measured, so an ellipsis that becomes three dots
+     * or a transliterated umlaut never pushes the row past {@code width}.
+     *
+     * @param number the item's number, from 1
+     * @param item   the item
+     * @param locale the interface locale
+     * @param clock  the reference clock
+     * @param width  the maximum columns the line may occupy
+     * @param ascii  whether the output alphabet is ASCII
+     * @return the printed row
+     */
+    public static String printedNeedsRow(int number, NeedsOperatorItem item, String locale, Clock clock,
+                        int width, boolean ascii) {
+        var act = printedText(
+                            MessageCatalogue.format(locale, "operator.overview.act." + item.kind().value(), Map.of()),
+                            ascii);
+        var id = printedText(printedId(item), ascii);
+        var subject = printedText(formatNeedsItemSubject(item, locale), ascii);
+        var scope = printedText(printedScope(item, locale), ascii);
+        var age = printedText(item.since() == null ? "" : Display.duration(locale, item.since(), clock), ascii);
+        var command = printedText(formatNeedsItemCommand(item), ascii);
         var target = Math.max(20, width);
         var numberPart = String.format("%2d ", number);
         var reserve = command.isEmpty() ? 0 : TuiLayout.displayWidth(command) + 1;
         var available = Math.max(2, target - numberPart.length() - reserve);
         var subjectMin = subject.isBlank() ? 0 : 6;
         var actMax = Math.clamp((long) available - 1 - subjectMin, 1, 12);
-        var actShown = TuiLayout.truncate(act, actMax);
+        var actShown = truncatePrinted(act, actMax, ascii);
         var used = numberPart.length() + TuiLayout.displayWidth(actShown) + 1;
         var remaining = Math.max(0, target - reserve - used);
         var fields = fitPrintedFields(id, scope, age, remaining, subjectMin);
         var line = new StringBuilder(numberPart).append(actShown);
         if (fields.id()) {
-            appendPrintedField(line, id, 6);
+            appendPrintedField(line, id, 6, ascii);
         }
         if (fields.scope()) {
-            appendPrintedField(line, scope, 8);
+            appendPrintedField(line, scope, 8, ascii);
         }
         if (fields.remaining() > 0) {
-            var shown = TuiLayout.truncate(subject, fields.remaining());
+            var shown = truncatePrinted(subject, fields.remaining(), ascii);
             line.append(' ').append(shown);
             var padding = fields.remaining() - TuiLayout.displayWidth(shown);
             if (padding > 0) {
@@ -622,7 +642,7 @@ public final class OverviewFormatting {
             }
         }
         if (fields.age()) {
-            line.append(' ').append(String.format("%6s", TuiLayout.truncate(age, 6)));
+            line.append(' ').append(String.format("%6s", truncatePrinted(age, 6, ascii)));
         }
         if (!command.isEmpty()) {
             line.append(' ').append(command);
@@ -650,8 +670,44 @@ public final class OverviewFormatting {
         return new PrintedFields(includeId, includeScope, includeAge, remaining);
     }
 
-    private static void appendPrintedField(StringBuilder line, String value, int width) {
-        line.append(' ').append(TuiLayout.pad(TuiLayout.truncate(value, width), width));
+    private static void appendPrintedField(StringBuilder line, String value, int width, boolean ascii) {
+        line.append(' ').append(padPrinted(value, width, ascii));
+    }
+
+    private static String printedText(String text, boolean ascii) {
+        return ascii ? Glyphs.ascii(text) : text;
+    }
+
+    private static String truncatePrinted(String text, int maxColumns, boolean ascii) {
+        if (TuiLayout.displayWidth(text) <= maxColumns) {
+            return text;
+        }
+        var suffix = ascii ? "..." : Glyphs.ELLIPSIS;
+        int suffixWidth = TuiLayout.displayWidth(suffix);
+        if (maxColumns <= suffixWidth) {
+            return maxColumns >= suffixWidth ? suffix : "";
+        }
+        int budget = maxColumns - suffixWidth;
+        var head = new StringBuilder();
+        int used = 0;
+        int index = 0;
+        while (index < text.length()) {
+            int codePoint = text.codePointAt(index);
+            int cells = Math.max(0, WCWidth.wcwidth(codePoint));
+            if (used + cells > budget) {
+                break;
+            }
+            head.appendCodePoint(codePoint);
+            used += cells;
+            index += Character.charCount(codePoint);
+        }
+        return head.append(suffix).toString();
+    }
+
+    private static String padPrinted(String text, int width, boolean ascii) {
+        var safe = truncatePrinted(text, width, ascii);
+        int padding = width - TuiLayout.displayWidth(safe);
+        return padding <= 0 ? safe : safe + " ".repeat(padding);
     }
 
     /**
@@ -661,7 +717,7 @@ public final class OverviewFormatting {
      * @return the printed row fitted to 80 columns
      */
     public static String printedNeedsRow(int number, NeedsOperatorItem item, String locale, Clock clock) {
-        return printedNeedsRow(number, item, locale, clock, 80);
+        return printedNeedsRow(number, item, locale, clock, 80, false);
     }
 
     /**
@@ -673,13 +729,28 @@ public final class OverviewFormatting {
      * @return the line, whole when it fits
      */
     public static String fitPrintedLine(String line, int maxColumns) {
+        return fitPrintedLine(line, maxColumns, false);
+    }
+
+    /**
+     * Fits a rendered line into the final output alphabet. Under the ASCII table the line is
+     * converted before its visible width is measured and the cut suffix is the three ASCII dots,
+     * so neither transliteration nor the ellipsis expansion pushes the line past its columns.
+     *
+     * @param line       the rendered line
+     * @param maxColumns the columns it may occupy
+     * @param ascii      whether the output alphabet is ASCII
+     * @return the line, whole when it fits
+     */
+    public static String fitPrintedLine(String line, int maxColumns, boolean ascii) {
+        var source = ascii ? Glyphs.ascii(line) : line;
         if (maxColumns <= 0) {
             return "";
         }
-        if (visibleWidth(line) <= maxColumns) {
-            return line;
+        if (visibleWidth(source) <= maxColumns) {
+            return source;
         }
-        var suffix = Glyphs.ELLIPSIS;
+        var suffix = ascii ? "..." : Glyphs.ELLIPSIS;
         var budget = maxColumns - TuiLayout.displayWidth(suffix);
         if (budget <= 0) {
             return TuiLayout.displayWidth(suffix) <= maxColumns ? suffix : "";
@@ -688,15 +759,15 @@ public final class OverviewFormatting {
         int used = 0;
         int index = 0;
         boolean hadEscape = false;
-        while (index < line.length()) {
-            char ch = line.charAt(index);
+        while (index < source.length()) {
+            char ch = source.charAt(index);
             if (ch == '\u001b') {
                 hadEscape = true;
-                int end = escapeEnd(line, index);
-                out.append(line, index, end);
+                int end = escapeEnd(source, index);
+                out.append(source, index, end);
                 index = end;
             } else {
-                int codePoint = line.codePointAt(index);
+                int codePoint = source.codePointAt(index);
                 int cells = Math.max(0, WCWidth.wcwidth(codePoint));
                 if (used + cells > budget) {
                     break;

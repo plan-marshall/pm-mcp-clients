@@ -11,6 +11,8 @@ package de.planmarshall.operator.transcript;
 
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -27,6 +29,9 @@ import de.planmarshall.operator.TranscriptVerbRunner;
  * recorded transcript.
  */
 final class TranscriptDialogues {
+
+    private static final Clock FIXED_CLOCK =
+                        Clock.fixed(Instant.parse("2026-12-19T23:00:00Z"), ZoneOffset.UTC);
 
     private TranscriptDialogues() {
     }
@@ -64,7 +69,7 @@ final class TranscriptDialogues {
                                  .scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build());
              var driver = TerminalTestDriver.create()) {
             MockMachine.recordLiveRuntime(runtime);
-            driver.project(environment(runtime), runtime.base().getParent());
+            driver.project(environment(runtime), runtime.base().getParent(), FIXED_CLOCK);
             driver.endOfInput();
 
             var exitCode = TranscriptVerbRunner.run(driver.context(),
@@ -128,7 +133,7 @@ final class TranscriptDialogues {
                                  .scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build());
              var driver = TerminalTestDriver.create()) {
             MockMachine.recordLiveRuntime(runtime);
-            driver.project(environment(runtime), runtime.base().getParent());
+            driver.project(environment(runtime), runtime.base().getParent(), FIXED_CLOCK);
             driver.endOfInput();
 
             var exitCode = TranscriptVerbRunner.run(driver.context(), driver.writer(), driver.writer(),

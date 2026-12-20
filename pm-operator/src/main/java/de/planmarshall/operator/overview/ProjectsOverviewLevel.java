@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -188,6 +189,57 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
     }
 
     /**
+     * @param rowId a row id that may be a band heading
+     * @return the band identifier, or {@code null} when the row is no band heading
+     */
+    public static @Nullable String bandOfRowId(@Nullable String rowId) {
+        if (rowId == null || !rowId.startsWith(BAND_PREFIX) || !rowId.endsWith("__")) {
+            return null;
+        }
+        return rowId.substring(BAND_PREFIX.length(), rowId.length() - 2);
+    }
+
+    /**
+     * @param number the displayed need number, from 1
+     * @return the numbered need in the stable group order, or {@code null} when there is none
+     */
+    public @Nullable NeedsOperatorItem needsItemByNumber(int number) {
+        if (needsOperator == null || number < 1) {
+            return null;
+        }
+        int index = 1;
+        var grouped = NeedsBand.groupItems(needsOperator.items());
+        for (var group : OverviewGroup.ordered()) {
+            for (var item : grouped.get(group)) {
+                if (index++ == number) {
+                    return item;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param number the displayed group number, from 1
+     * @return the non-empty group at that stable number, or {@code null} when there is none
+     */
+    public @Nullable OverviewGroup groupAtNumber(int number) {
+        if (needsOperator == null || number < 1) {
+            return null;
+        }
+        int index = 1;
+        var grouped = NeedsBand.groupItems(needsOperator.items());
+        for (var group : OverviewGroup.ordered()) {
+            if (!grouped.get(group).isEmpty()) {
+                if (index++ == number) {
+                    return group;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
      * @param group a group
      * @return the folded group row's id
      */
@@ -341,83 +393,80 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
 
     private List<TuiRow> layoutBands(List<Band> bands, String locale, int columns, int height) {
         int bodyHeight = Math.max(4, height - 4);
-        int available = Math.max(0, bodyHeight - bands.size());
-        int maxItems = Math.max(3, available / bands.size());
-        if (columns < 120) {
-            compactUntilFits(bands, bodyHeight, maxItems);
-        }
-        // Recompute the budget after a possible needs compaction.
+        int[] limits = bandLimits(bands, bodyHeight, columns);
         var result = new ArrayList<TuiRow>();
-        int remainingHeight = bodyHeight;
-        int totalHeadings = bands.size();
-        int contentRoom = Math.max(0, remainingHeight - totalHeadings);
-        int budget = Math.max(1, contentRoom / bands.size());
-        if (budget < 3) {
-            budget = Math.max(1, budget);
-        } else {
-            budget = maxItems;
-        }
-        // Reserve one line per overflowing band before splitting the budget.
-        while (budget > 1 && totalLines(bands, budget) > bodyHeight) {
-            budget--;
-        }
-        if (totalLines(bands, budget) > bodyHeight) {
-            // Extreme narrow body: keep headings and the first row of each band.
-            budget = 1;
-        }
-        for (var band : bands) {
+        for (int index = 0; index < bands.size(); index++) {
+            var band = bands.get(index);
             result.add(bandHeading(band, locale));
-            int total = band.rows.size();
-            int shown = Math.min(total, budget);
-            for (int index = 0; index < shown; index++) {
-                result.add(band.rows.get(index));
+            int limit = limits[index];
+            if (limit <= 0) {
+                continue;
             }
-            if (total > shown) {
-                result.add(moreRow(band, locale, total - shown));
+            int shown = Math.min(band.rows.size(), limit);
+            result.addAll(band.rows.subList(0, shown));
+            int hidden = hiddenCount(band, shown);
+            if (hidden > 0) {
+                result.add(moreRow(band, locale, hidden));
             }
         }
         return result;
     }
 
-    private void compactUntilFits(List<Band> bands, int bodyHeight, int maxItems) {
-        while (totalLines(bands, maxItems) > bodyHeight) {
-            var needs = bands.stream().filter(band -> BAND_NEEDS.equals(band.id())).findFirst().orElse(null);
-            if (needs != null && needs.rows().size() > 1) {
-                var compact = new ArrayList<>(needs.rows());
-                var first = compact.getFirst();
-                compact.clear();
-                compact.add(first);
-                bands.set(bands.indexOf(needs), new Band(needs.id(), needs.glyph(), needs.glyphRole(),
-                                    needs.nameKey(), needs.count(), compact));
-            } else if (maxItems > 1) {
-                maxItems--;
-            } else {
-                // Last resort: keep the heading of the last band and trim one row from the biggest.
-                var biggest = bands.stream().filter(band -> !band.rows().isEmpty())
-                                    .max((left, right) -> Integer.compare(left.rows().size(), right.rows().size()))
-                                    .orElse(null);
-                if (biggest == null) {
-                    return;
-                }
-                var trimmed = new ArrayList<>(biggest.rows());
-                trimmed.removeLast();
-                bands.set(bands.indexOf(biggest), new Band(biggest.id(), biggest.glyph(), biggest.glyphRole(),
-                                    biggest.nameKey(), biggest.count(), trimmed));
+    private static int[] bandLimits(List<Band> bands, int bodyHeight, int columns) {
+        int count = bands.size();
+        int maxItems = Math.max(3, Math.max(0, bodyHeight - count) / count);
+        var limits = new int[count];
+        Arrays.fill(limits, maxItems);
+        int needsIndex = -1;
+        for (int index = 0; index < count; index++) {
+            if (BAND_NEEDS.equals(bands.get(index).id())) {
+                needsIndex = index;
+                break;
             }
         }
+        if (columns < 120 && needsIndex >= 0 && totalLines(bands, limits) > bodyHeight) {
+            limits[needsIndex] = 0;
+        }
+        int budget = maxItems;
+        while (totalLines(bands, limits) > bodyHeight && budget > 1) {
+            budget--;
+            for (int index = 0; index < count; index++) {
+                if (limits[index] > budget) {
+                    limits[index] = budget;
+                }
+            }
+        }
+        if (totalLines(bands, limits) > bodyHeight) {
+            Arrays.fill(limits, 0);
+        }
+        return limits;
     }
 
-    private static int totalLines(List<Band> bands, int budget) {
+    private static int totalLines(List<Band> bands, int[] limits) {
         int total = 0;
-        for (var band : bands) {
+        for (int index = 0; index < bands.size(); index++) {
             total++;
-            int shown = Math.min(band.rows().size(), budget);
+            int limit = limits[index];
+            if (limit <= 0) {
+                continue;
+            }
+            int shown = Math.min(bands.get(index).rows().size(), limit);
             total += shown;
-            if (band.rows().size() > shown) {
+            if (hiddenCount(bands.get(index), shown) > 0) {
                 total++;
             }
         }
         return total;
+    }
+
+    private static int hiddenCount(Band band, int shown) {
+        int hidden = 0;
+        for (int index = shown; index < band.rows().size(); index++) {
+            if (!isHeading(band.rows().get(index).id())) {
+                hidden++;
+            }
+        }
+        return hidden;
     }
 
     private TuiRow bandHeading(Band band, String locale) {
@@ -426,7 +475,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                             List.of(TuiSegment.styled(band.glyph() + " ", band.glyphRole()),
                                                 TuiSegment.styled(name, Style.Role.PLACE),
                                                 TuiSegment.plain(" " + band.count())),
-                            null, false, false);
+                            null, false, true);
     }
 
     private TuiRow moreRow(Band band, String locale, int count) {

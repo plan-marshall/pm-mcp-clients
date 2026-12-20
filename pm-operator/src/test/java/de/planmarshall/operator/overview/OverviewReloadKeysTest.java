@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.overview;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -161,6 +162,29 @@ class OverviewReloadKeysTest {
 
             assertTrue(text().contains(after), text());
             assertFalse(text().contains(before), text());
+        }
+
+        @Test
+        @DisplayName("a held plan names the hold kind, never the last attempt as its start, and clears it on resume")
+        void heldPlanNamesHoldKindAndClearsItOnReload() throws Exception {
+            bodyOf.put(processPath, process("phase execute").replaceFirst(
+                                "\"phase_state\":\"running\"", "\"phase_state\":\"held\""));
+            bodyOf.put("/api/v1/plans/" + plan + "/holds", "[{\"hold_id\":\"hold-1\",\"subject_id\":\""
+                                + plan + "\",\"subject_kind\":\"plan\",\"kind\":\"condition\",\"cause\":\"why\","
+                                + "\"attempts\":2,\"last_tried_at\":\"2026-10-20T11:55:00Z\",\"acts\":[\"retry\"]}]");
+            openPlan();
+            var held = text();
+            assertAll(
+                                () -> assertTrue(held.contains("holds: a condition"), held),
+                                () -> assertFalse(held.contains("11:55"), held),
+                                () -> assertFalse(held.contains("since"), held)
+            );
+
+            bodyOf.put(processPath, process("phase execute"));
+            bodyOf.put("/api/v1/plans/" + plan + "/holds", "[]");
+            assertTrue(keys.handle(TuiKeyAction.RELOAD));
+
+            assertFalse(text().contains("holds:"), text());
         }
 
         @Test

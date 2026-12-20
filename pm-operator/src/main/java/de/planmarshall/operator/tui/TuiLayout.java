@@ -239,14 +239,15 @@ public final class TuiLayout {
 
     private AttributedString header(TuiScreen screen, int width) {
         var brand = text(MessageCatalogue.format(locale, "operator.overview.brand", Map.of())) + "  ";
-        var place = text(screen.breadcrumb());
+        var rawPlace = screen.breadcrumb();
+        var place = text(rawPlace);
         var right = headerRight(screen, brand, place, width);
         var rightWidth = rightWidth(right);
         var gap = right.isEmpty() ? 0 : 3;
         var room = Math.max(0, width - rightWidth - gap);
         var prefix = displayWidth(brand) + 1 <= room ? brand : "";
         var placeRoom = Math.max(0, room - displayWidth(prefix));
-        var left = prefix + fitBreadcrumb(place, placeRoom);
+        var left = prefix + fitBreadcrumb(rawPlace, placeRoom);
         if (displayWidth(left) > room) {
             left = fitLine(left, room);
         }
@@ -326,25 +327,31 @@ public final class TuiLayout {
      * @param room  the columns it may use
      * @return the place that fits, with {@code … › } before a shortened breadcrumb
      */
-    private String fitBreadcrumb(String place, int room) {
+    private String fitBreadcrumb(String rawPlace, int room) {
         if (room <= 0) {
             return "";
         }
+        var place = text(rawPlace);
         if (displayWidth(place) <= room) {
             return place;
         }
         var separator = "\\s*(?:" + Pattern.quote(Glyphs.CHEVRON) + "|" + Pattern.quote(Glyphs.DOT) + ")\\s*";
-        var segments = List.of(place.split(separator));
-        if (segments.size() <= 1) {
+        var rawSegments = List.of(rawPlace.strip().split(separator));
+        if (rawSegments.size() <= 1) {
             return fitLine(place, room);
+        }
+        var segments = new ArrayList<String>(rawSegments.size());
+        for (var segment : rawSegments) {
+            segments.add(text(segment));
         }
         var cut = text(BREADCRUMB_CUT);
         var kept = new ArrayList<String>();
+        var chevron = " " + text(Glyphs.CHEVRON) + " ";
         for (int index = segments.size() - 1; index >= 0; index--) {
             var candidate = new ArrayList<String>();
             candidate.add(segments.get(index));
             candidate.addAll(kept);
-            var joined = String.join(" " + text(Glyphs.CHEVRON) + " ", candidate);
+            var joined = String.join(chevron, candidate);
             if (displayWidth(cut + joined) <= room) {
                 kept = candidate;
             } else if (kept.isEmpty()) {
@@ -353,7 +360,7 @@ public final class TuiLayout {
                 break;
             }
         }
-        return cut + String.join(" " + text(Glyphs.CHEVRON) + " ", kept);
+        return cut + String.join(chevron, kept);
     }
 
     private AttributedString rule(int width) {

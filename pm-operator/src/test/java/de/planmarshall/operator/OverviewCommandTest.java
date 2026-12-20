@@ -569,7 +569,7 @@ class OverviewCommandTest {
         assertTrue(output.contains("├─"));
         assertTrue(output.contains("Overview resource of the runtime"));
         assertTrue(output.contains("└─"));
-        assertTrue(output.contains("Message catalogue"));
+        assertTrue(output.contains("Message catalog"), output);
         assertTrue(output.contains("without epic"));
         assertTrue(output.contains("Console history of answers"));
     }

@@ -45,7 +45,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 @DisplayName("The needs label of a row of the status tree")
 class StatusPlanRowKindTest {
 
-    private static final String PLAN_TITLE = "Console history of answers";
+    private static final String PLAN_TITLE = "Console history";
     private static final String EPIC_TITLE = "client work";
     private static final String OTHER_REASON = "another reason";
 

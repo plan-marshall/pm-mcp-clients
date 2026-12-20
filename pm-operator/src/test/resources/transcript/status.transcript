@@ -21,20 +21,22 @@ Needs you · 18
 18 Decide Q-016  machine  machine                            <duration> … answer Q-016
 
 ! 2  pm-mcp-clients · 3 plans · 1 epic
-     ! decision plan  Drop the legacy endpoints        finalize · waiting for y…
+     ! decision plan  Drop the legacy endpoints       finalize · waiting for you
                             4 of 4 tasks
-                plan  Fix Relay Transport              execute · running · <duration>…
+                plan  Fix Relay Transport              execute · running
                             in epic Relay Hardening · 2 of 3 tasks · off track:…
-                            pull request #214 https://github.com/plan-marshall/…
-                plan  Relay metrics                    execute · paused · <duration> …
+                            pull request #214
+             https://github.com/plan-marshall/pm-mcp-clients/pull/214
+                plan  Relay metrics                    execute · paused
                             in epic Relay Hardening · 8 of 8 tasks
      alongside
      ! landing failed    landing CI failure · failed
                          removing 2 moved documents from git · running
 ! 1  plan-marshall · setup needs you
      pm-mcp-core · 2 plans
-                plan  Session log and generations      execute · running · <duration>…
+                plan  Session log and generations      execute · running
                             3 of 5 tasks
-                            pull request #198 https://github.com/plan-marshall/…
-                plan  Profile loader                   finalize · paused · <duration>…
+                            pull request #198
+             https://github.com/plan-marshall/pm-mcp-core/pull/198
+                plan  Profile loader                   finalize · paused
                             8 of 8 tasks

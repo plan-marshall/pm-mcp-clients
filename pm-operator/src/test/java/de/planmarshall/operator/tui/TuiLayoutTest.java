@@ -107,6 +107,22 @@ class TuiLayoutTest {
     }
 
     @Test
+    @DisplayName("under ASCII the breadcrumb is split before conversion and keeps hyphenated names whole")
+    void asciiBreadcrumbKeepsMostSpecificSegments() {
+        var screen = new TuiScreen("pm-mcp-clients \u203a relay-hardening \u203a fix-relay \u203a execute",
+                            TuiLevel.Kind.PLAN, List.of(TuiRow.leaf("a", "alpha")), 0, "", false, true, 0);
+        var ascii = new TuiLayout("en", true);
+        var header = ascii.render(screen, 60, 10).getFirst().toString().stripTrailing();
+
+        assertAll(
+                            () -> assertTrue(header.codePoints().noneMatch(codePoint -> codePoint > 0x7F), header),
+                            () -> assertTrue(header.endsWith("relay-hardening > fix-relay > execute"), header),
+                            () -> assertTrue(header.contains("... > "), header),
+                            () -> assertTrue(TuiLayout.displayWidth(header) <= 60, header)
+        );
+    }
+
+    @Test
     @DisplayName("the header never runs past a width narrower than its badge")
     void headerFitsATinyWidth() {
         var disconnected = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW,

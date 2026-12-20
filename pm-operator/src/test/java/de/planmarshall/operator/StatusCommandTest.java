@@ -240,6 +240,65 @@ class StatusCommandTest {
     }
 
     @Test
+    @DisplayName("status walks every needs page, filters them to the selection, and keeps a complete pull-request URL")
+    void statusProjectFilterDrivesNeedsPagesAndKeepsPullRequestUrlsWhole() throws Exception {
+        var first = new ProjectSummary("prj-1", "Project One", 1, 0, 2, "decision", false, Instant.now());
+        var second = new ProjectSummary("prj-2", "Project Two", 1, 0, 1, "decision", false, Instant.now());
+        var url = "https://github.com/plan-marshall/pm-mcp-clients/pull/214";
+        var plan = new ActivePlanSummary("plan-1",
+                            "A plan title long enough to leave no room for the state when it is not cut",
+                            "execute", "waiting_for_you", null, Instant.now(), Instant.now(), 1, 2,
+                            null, null, 214, url, null, "decision", 1, null, null);
+        var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of());
+        var pageOne = "{\"page\":1,\"total_pages\":2,\"has_newer\":false,\"has_older\":true,\"total\":3,\"items\":["
+                            + "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-1\","
+                            + "\"project\":{\"id\":\"prj-1\",\"title\":\"Project One\"},"
+                            + "\"plan\":{\"id\":\"plan-1\",\"title\":\"Plan One\"},"
+                            + "\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"},"
+                            + "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-2\","
+                            + "\"project\":{\"id\":\"prj-2\",\"title\":\"Project Two\"},"
+                            + "\"since\":\"2026-10-20T10:00:00Z\",\"blocks\":\"nothing\"}]}";
+        var pageTwo = "{\"page\":2,\"total_pages\":2,\"has_newer\":true,\"has_older\":false,\"total\":3,\"items\":["
+                            + "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-3\","
+                            + "\"project\":{\"id\":\"prj-1\",\"title\":\"Project One\"},"
+                            + "\"since\":\"2026-10-20T09:00:00Z\",\"blocks\":\"plan\"}]}";
+        fixture.start((request, response) -> {
+            var path = request.target();
+            if ("/api/v1/projects".equals(path)) {
+                response.json(200, new ProjectOverviewResponse(List.of(first, second)).toJson());
+            } else if ("/api/v1/projects/prj-1".equals(path)) {
+                response.json(200, detail.toJson());
+            } else if ("/api/v1/machine/needs-operator".equals(path)) {
+                response.json(200, pageOne);
+            } else if ("/api/v1/machine/needs-operator?page=2".equals(path)) {
+                response.json(200, pageTwo);
+            } else if ("/api/v1/status".equals(path) || path.startsWith("/api/v1/status?")) {
+                response.json(200, "{\"version\":\"0.1.0\",\"running_since\":\"2026-11-14T10:00:00Z\",\"workers_count\":1,\"build_slots_used\":0,\"build_slots_total\":4}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int exitCode = execute("status", "--project", "prj-1");
+        var output = out.toString();
+        var lines = output.lines().toList();
+
+        assertAll(
+                            () -> assertEquals(0, exitCode, err.toString()),
+                            () -> assertTrue(output.contains("Needs you \u00b7 2"), output),
+                            () -> assertTrue(output.contains("answer Q-1"), output),
+                            () -> assertTrue(output.contains("answer Q-3"), output),
+                            () -> assertFalse(output.contains("Q-2"), output),
+                            () -> assertFalse(output.contains("Project Two"), output),
+                            () -> assertTrue(output.contains("waiting for you"), output),
+                            () -> assertTrue(output.contains("pull request #214"), output),
+                            () -> assertTrue(output.contains(url), output),
+                            () -> assertTrue(lines.stream().noneMatch(line -> line.contains("pull request #214 " + url)),
+                                                output)
+        );
+    }
+
+    @Test
     @DisplayName("status names every need with its command, fits 80 columns and keeps the needs list on TERM=dumb")
     void statusNamesEveryNeedWithItsCommand() throws Exception {
         var project = new ProjectSummary("prj-1", "Project One", 1, 0, 2, "decision", false, Instant.now());

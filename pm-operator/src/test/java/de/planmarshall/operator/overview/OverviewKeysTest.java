@@ -12,6 +12,7 @@ package de.planmarshall.operator.overview;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -309,6 +310,67 @@ class OverviewKeysTest {
             expected.add(List.of("answer", "Q-" + digit));
         }
         assertEquals(expected, ran, ran.toString());
+    }
+
+    @Test
+    @DisplayName("a filter keeps digits bound to the displayed need number, not the filtered row index")
+    void filteredDigitsKeepTheDisplayedNumber() throws Exception {
+        var second = "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-2\","
+                            + "\"project\":{\"id\":\"" + PROJECT + "\",\"title\":\"Project One\"},"
+                            + "\"plan\":{\"id\":\"plan-2\",\"title\":\"Plan Two\"},"
+                            + "\"since\":\"2026-10-20T10:00:00Z\",\"blocks\":\"plan\"}";
+        bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-1"), second));
+        open(120, 30);
+        keys.filter("Q-2");
+        var ran = captureVerbs();
+
+        assertTrue(keys.handle(TuiKeyAction.DIGIT_1));
+        assertEquals(List.of(), ran, ran.toString());
+        assertTrue(keys.handle(TuiKeyAction.DIGIT_2));
+        assertEquals(List.of(List.of("answer", "Q-2")), ran, ran.toString());
+    }
+
+    @Test
+    @DisplayName("below 120 columns a filter keeps digits bound to the displayed group number")
+    void filteredDigitsKeepTheDisplayedGroupNumber() throws Exception {
+        bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-1"), setupItem()));
+        open(80, 24);
+        keys.filter("Project One");
+        var decideRow = ProjectsOverviewLevel.groupRowId(OverviewGroup.DECIDE);
+        var machineRow = ProjectsOverviewLevel.groupRowId(OverviewGroup.MACHINE);
+        assertFalse(app.stack().visibleRows().stream().anyMatch(row -> row.id().equals(decideRow)));
+        assertTrue(app.stack().visibleRows().stream().anyMatch(row -> row.id().equals(machineRow)));
+
+        assertTrue(keys.handle(TuiKeyAction.DIGIT_1));
+        assertNotEquals(decideRow, app.stack().selected().id());
+        assertTrue(keys.handle(TuiKeyAction.DIGIT_2));
+        assertEquals(machineRow, app.stack().selected().id());
+    }
+
+    @Test
+    @DisplayName("Enter on a band heading opens the band and reload refreshes its rows preserving filter")
+    void bandHeadingOpensAndReloads() throws Exception {
+        open(120, 30);
+        app.stack().select(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_RUNS));
+        assertTrue(keys.handle(TuiKeyAction.OPEN));
+        assertEquals(TuiLevel.Kind.BAND, app.stack().level().kind());
+        assertEquals(ProjectsOverviewLevel.BAND_RUNS, app.stack().level().id());
+        assertTrue(rowIds().contains(PLAN), rowIds().toString());
+
+        keys.filter("Plan");
+        var second = "{\"plan_id\":\"plan-2\",\"title\":\"Plan Two\",\"current_phase\":\"execute\","
+                            + "\"phase_state\":\"running\"}";
+        bodyOf.put("/api/v1/projects/" + PROJECT, detail().replace("\"plans\":[",
+                            "\"plans\":[" + second + ","));
+        assertTrue(keys.handle(TuiKeyAction.RELOAD));
+
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.BAND, app.stack().level().kind()),
+                            () -> assertEquals(ProjectsOverviewLevel.BAND_RUNS, app.stack().level().id()),
+                            () -> assertEquals("Plan", app.stack().filter()),
+                            () -> assertTrue(rowIds().contains(PLAN), rowIds().toString()),
+                            () -> assertTrue(rowIds().contains("plan-2"), rowIds().toString())
+        );
     }
 
     @Test

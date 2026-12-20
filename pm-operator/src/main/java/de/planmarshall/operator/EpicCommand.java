@@ -42,6 +42,7 @@ import de.planmarshall.operator.epicview.EpicViewFormatting;
 import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
@@ -128,9 +129,10 @@ public final class EpicCommand implements Callable<Integer> {
      * @param out  the command's writer
      * @param text the rendered text
      */
-    private static void printFitted(PrintWriter out, String text) {
+    private void printFitted(PrintWriter out, String text) {
+        var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
         for (var line : text.lines().toList()) {
-            out.println(OverviewFormatting.fitPrintedLine(line, 80));
+            out.println(OverviewFormatting.fitPrintedLine(line, 80, ascii));
         }
         out.flush();
     }
@@ -146,23 +148,33 @@ public final class EpicCommand implements Callable<Integer> {
      */
     private void printNeeds(PrintWriter out, String locale, String epicId, HashSet<String> planIds) {
         try {
-            var response = context.runtime(false).send(HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR));
-            if (response.status() != 200) {
-                return;
-            }
-            var page = NeedsOperatorPage.fromJson(response.bodyText());
             var matched = new ArrayList<NeedsOperatorItem>();
-            for (var item : page.items()) {
-                boolean belongs = item.epic() != null && epicId.equals(item.epic().id())
-                                    || item.plan() != null && planIds.contains(item.plan().id());
-                if (belongs) {
-                    matched.add(item);
+            int pageNumber = 1;
+            var path = MachineApiPaths.NEEDS_OPERATOR;
+            while (true) {
+                var response = context.runtime(false).send(HttpRequest.get(path));
+                if (response.status() != 200) {
+                    return;
                 }
+                var page = NeedsOperatorPage.fromJson(response.bodyText());
+                for (var item : page.items()) {
+                    boolean belongs = item.epic() != null && epicId.equals(item.epic().id())
+                                        || item.plan() != null && planIds.contains(item.plan().id());
+                    if (belongs) {
+                        matched.add(item);
+                    }
+                }
+                if (!page.hasOlder() || page.items().isEmpty() || pageNumber >= page.totalPages()) {
+                    break;
+                }
+                pageNumber++;
+                path = MachineApiPaths.NEEDS_OPERATOR + "?page=" + pageNumber;
             }
+            var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
             int number = 1;
             for (var item : matched) {
                 out.println("  " + OverviewFormatting.printedNeedsRow(number++, item, locale,
-                                    context.clock(), 78));
+                                    context.clock(), 78, ascii));
             }
         } catch (IOException | IllegalArgumentException _) {
             // A runtime without the needs list prints the epic alone.
@@ -511,7 +523,7 @@ public final class EpicCommand implements Callable<Integer> {
         out.flush();
     }
 
-    private static void printPlanGroup(PrintWriter out, String locale, Style style,
+    private void printPlanGroup(PrintWriter out, String locale, Style style,
                         List<EpicProcessPlan> plans, boolean running) {
         var titleKey = running ? "epic.plans.running" : "epic.plans.staged";
         var noneText = MessageCatalogue.format(locale, "epic.plans.none", Map.of());
@@ -521,19 +533,34 @@ public final class EpicCommand implements Callable<Integer> {
             out.println("    " + style.paint(Style.Role.MUTED, noneText));
             return;
         }
-        var stateWord = Display.word(locale, "plan", running ? "running" : STAGED);
+        var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
+        var stateWord = ascii ? Glyphs.ascii(Display.word(locale, "plan", running ? "running" : STAGED))
+                            : Display.word(locale, "plan", running ? "running" : STAGED);
         var glyph = running ? Glyphs.RUNNING : Glyphs.PLANNED;
+        var glyphText = ascii ? Glyphs.ascii(glyph) : glyph;
         for (var plan : plans) {
-            var planTitle = OutputSafety.stripControlSequences(
+            var rawTitle = OutputSafety.stripControlSequences(
                                 Display.title(locale, plan.title(), plan.planId()));
-            var phase = OutputSafety.stripControlSequences(phaseWord(locale, plan.currentPhase()));
-            var pState = OutputSafety.stripControlSequences(planStateWord(locale, plan.phaseState()));
+            var phase = ascii ? Glyphs.ascii(
+                                OutputSafety.stripControlSequences(phaseWord(locale, plan.currentPhase())))
+                                : OutputSafety.stripControlSequences(phaseWord(locale, plan.currentPhase()));
+            var pState = ascii ? Glyphs.ascii(
+                                OutputSafety.stripControlSequences(planStateWord(locale, plan.phaseState())))
+                                : OutputSafety.stripControlSequences(planStateWord(locale, plan.phaseState()));
             var pRole = OperatorStyle.stateRole(plan.phaseState());
-            var row = String.format("    %s %-9s %-25s %s%s%s",
-                                glyph, stateWord, planTitle, phase, Glyphs.SEP,
+            int fixed = 4 + TuiLayout.displayWidth(glyphText) + 1
+                                + Math.max(9, TuiLayout.displayWidth(stateWord)) + 1 + 1
+                                + TuiLayout.displayWidth(phase) + TuiLayout.displayWidth(Glyphs.SEP)
+                                + TuiLayout.displayWidth(pState);
+            int titleWidth = Math.max(1, 80 - fixed);
+            var planTitle = OverviewFormatting.fitPrintedLine(rawTitle, titleWidth, ascii);
+            int fieldWidth = Math.min(25, titleWidth);
+            var titleField = planTitle + " ".repeat(Math.max(0, fieldWidth - TuiLayout.displayWidth(planTitle)));
+            var row = String.format("    %s %-9s %s %s%s%s",
+                                glyphText, stateWord, titleField, phase, Glyphs.SEP,
                                 pRole == null ? pState : style.paint(pRole, pState));
             out.println(running
-                                ? OperatorStyle.highlight(row, glyph, Style.Role.RUNNING, style, 0)
+                                ? OperatorStyle.highlight(row, glyphText, Style.Role.RUNNING, style, 0)
                                 : row);
         }
     }

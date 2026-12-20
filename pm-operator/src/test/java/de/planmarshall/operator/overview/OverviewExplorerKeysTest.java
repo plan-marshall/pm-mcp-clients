@@ -246,6 +246,30 @@ class OverviewExplorerKeysTest {
         }
 
         @Test
+        @DisplayName("a READY project with setup summary offers Continue first and refuses starting work")
+        void readyWithSetupSummaryContinuesSetup() {
+            var row = "{\"project_id\":\"%s\",\"display_name\":\"%s\",\"readiness\":\"ready\","
+                                + "\"is_favourite\":true,\"is_released\":false,\"setup_needs_summary\":\"credential sonar\"}";
+            var readyRow = row.formatted(ready, ready);
+            bodyOf.put(PROJECTS_PATH, "{\"favourites\":[" + readyRow + "],\"recent\":[],"
+                                + "\"all_projects\":[" + readyRow + "],\"being_added\":[]}");
+            assertTrue(keys.handle(TuiKeyAction.RELOAD));
+            select(ProjectsExplorerLevel.GROUP_FAVOURITES, ready);
+            keys.handle(TuiKeyAction.OPEN);
+            assertEquals(List.of("c", "e", "p", "r", "u", "*"), triggers());
+            calls.clear();
+            keys.menu("p");
+            assertEquals(List.of(), sent("/entries"), calls.toString());
+            assertEquals(ready + " is not ready: credential sonar", statusLine());
+            assertNotNull(screen().menu());
+            keys.menu("");
+            calls.clear();
+            keys.handle(TuiKeyAction.OPEN);
+            keys.menu("c");
+            assertTrue(calls.contains("GET " + PROJECTS_PATH + "/" + ready + "/setup"), calls.toString());
+        }
+
+        @Test
         @DisplayName("a key the menu does not hold leaves it open, Esc closes it, and the arrows move in it")
         void unknownKeyEscAndArrows() {
             select(ProjectsExplorerLevel.GROUP_FAVOURITES, ready);

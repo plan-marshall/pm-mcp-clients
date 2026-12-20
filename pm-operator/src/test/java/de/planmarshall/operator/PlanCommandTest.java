@@ -252,6 +252,24 @@ class PlanCommandTest {
         }
 
         @Test
+        @DisplayName("the activity head names the running state, never the template placeholder")
+        void activityHeadNamesState() throws Exception {
+            var body = "{\"task_id\":\"" + taskId + "\",\"role\":\"implement\",\"harness\":\"claude\","
+                                + "\"model\":\"sonnet\",\"attempt\":1,\"duration_seconds\":60,"
+                                + "\"tokens_so_far\":1200,\"entries\":[]}";
+            serve(path, body);
+
+            int code = execute("plan", planId, "--task", taskId);
+            var text = out.toString();
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(text.contains("running 1 min"), text),
+                                () -> assertFalse(text.contains("{state}"), text)
+            );
+        }
+
+        @Test
         @DisplayName("a model_differs entry names both models, and the head keeps the launch model")
         void modelDiffersNamesBothModels() throws Exception {
             var body = "{\"task_id\":\"" + taskId + "\",\"role\":\"implement\",\"harness\":\"claude\","

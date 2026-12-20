@@ -306,6 +306,30 @@ class OverviewReturnLevelsTest {
     }
 
     @Test
+    @DisplayName("E on a selected running plan opens the ended work of that plan's own project")
+    void endedLevelOfSelectedPlanUsesItsProject() throws Exception {
+        bodyOf.put("/api/v1/projects", "{\"projects\":[" + summary(first) + "," + summary(second) + "]}");
+        bodyOf.put("/api/v1/projects/" + first, detail(first));
+        bodyOf.put("/api/v1/projects/" + second, detail(second));
+        bodyOf.put("/api/v1/projects/" + first + "/ended?page=1", endedPage(first, 1, false, first + "-old"));
+        bodyOf.put("/api/v1/projects/" + second + "/ended?page=1", endedPage(second, 1, false, second + "-old"));
+        open(OverviewFullScreenApp.InitialSelection.DEFAULT);
+        app.stack().select(second + "-plan");
+
+        keys.handle(TuiKeyAction.ENDED);
+
+        var title = app.stack().level().title();
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind()),
+                            () -> assertEquals(second, app.stack().level().id()),
+                            () -> assertTrue(title.contains(second), title),
+                            () -> assertFalse(title.contains(first), title),
+                            () -> assertTrue(rowIds().contains(second + "-old"), rowIds().toString()),
+                            () -> assertFalse(rowIds().contains(first + "-old"), rowIds().toString())
+        );
+    }
+
+    @Test
     @DisplayName("E on a needs row that belongs to no project opens nothing")
     void endedLevelOfAPlacelessNeedsRowOpensNothing() throws Exception {
         bodyOf.put("/api/v1/projects", "{\"projects\":[" + summary(first) + "]}");
