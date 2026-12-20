@@ -874,6 +874,27 @@ class StartContractTest {
         }
 
         @Test
+        @DisplayName("the sources state offers Back only while the entry holds no source and not for a follow-up")
+        void sourcesBackOfferedWhileEmpty() {
+            var empty = new EntryResource("ent-empty", EntryKind.PLAN, "pm-mcp-clients", StartState.SOURCES,
+                    null, null, List.of(), List.of(), false, false,
+                    StartStateResource.CHAT_ROLE_UNQUALIFIED, null, List.of(), null);
+            var followUp = new EntryResource("ent-follow-up", EntryKind.PLAN, "pm-mcp-clients",
+                    StartState.SOURCES, null, null,
+                    List.of(SourceResource.local("src-desc", SourceKind.DESCRIPTION, "follows codeberg-issues")),
+                    List.of(), true, false, StartStateResource.CHAT_ROLE_UNQUALIFIED, null, List.of(), null);
+
+            var emptyState = StartStateResource.of(empty, null, null, null, List.of());
+            var sourcedState = StartStateResource.of(sourcesEntry(), null, null, null, List.of());
+            var followUpState = StartStateResource.of(followUp, null, null, null, List.of());
+
+            assertAll(
+                    () -> assertNotNull(emptyState.link(StartStateResource.LINK_BACK)),
+                    () -> assertNull(sourcedState.link(StartStateResource.LINK_BACK)),
+                    () -> assertNull(followUpState.link(StartStateResource.LINK_BACK)));
+        }
+
+        @Test
         @DisplayName("the ready state keeps its ready step on the wire")
         void readyStepOnTheWire() throws Exception {
             var title = Generators.nonBlankStrings().next();
@@ -942,7 +963,7 @@ class StartContractTest {
         }
 
         @Test
-        @DisplayName("a recipe choice with recipes names no reason and offers each recipe and the sources")
+        @DisplayName("a recipe choice with recipes names no reason and offers each recipe and Back")
         void recipeChoiceWithRecipes() {
             var recipe = new RecipeRef("audit", "audit", Generators.nonBlankStrings().next(), "project", false,
                     List.of());
@@ -952,7 +973,7 @@ class StartContractTest {
 
             assertFalse(state.operator().facts().containsKey("no_recipe_reason"));
             assertEquals("1", state.operator().facts().get("recipe_count"));
-            assertEquals(List.of("choose:audit", StartStateResource.LINK_SOURCES), linkIds(state));
+            assertEquals(List.of("choose:audit", StartStateResource.LINK_BACK), linkIds(state));
         }
 
         @ParameterizedTest

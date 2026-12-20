@@ -48,6 +48,26 @@ class MockConfigRoutesTest {
     }
 
     @Test
+    @DisplayName("POST /api/v1/config/check answers the finding set and other one-segment writes stay 400")
+    void checkRouteAnswersFindings() throws Exception {
+        var routes = new MockConfigRoutes();
+        var answer = query(routes, "POST", PATH + "/check", "{\"root\":\"/tmp/checkout\"}", Map.of());
+        var other = query(routes, "POST", PATH + "/other", "{\"value\":1}", Map.of());
+        var invalid = query(routes, "POST", PATH + "/check", "{\"root\":\"relative\"}", Map.of());
+
+        assertAll(
+                () -> assertEquals(200, answer.status(), answer.body()),
+                () -> assertTrue(answer.body().contains("\"findings\""), answer.body()),
+                () -> assertTrue(answer.body().contains("refuse_lifecycle"), answer.body()),
+                () -> assertTrue(answer.body().contains("refuse_use"), answer.body()),
+                () -> assertTrue(answer.body().contains("degrade"), answer.body()),
+                () -> assertEquals(400, other.status(), other.body()),
+                () -> assertTrue(other.body().contains("\"invalid_arguments\""), other.body()),
+                () -> assertEquals(400, invalid.status(), invalid.body()),
+                () -> assertTrue(invalid.body().contains("\"invalid_arguments\""), invalid.body()));
+    }
+
+    @Test
     @DisplayName("GET serves the machine's values with their origin and revision")
     void getServesTheMachineValues() throws Exception {
         var routes = new MockConfigRoutes();

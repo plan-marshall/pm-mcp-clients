@@ -13,6 +13,7 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
+import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -20,6 +21,7 @@ import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.StructLayout;
 import java.lang.invoke.MethodHandle;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -137,6 +139,16 @@ final class NativeKernel implements Kernel {
             var state = arena.allocate(CALL_STATE);
             int result = invoke(Fn.SETPGID.symbol, () -> (int) handle.invokeExact(state, 0, 0));
             check(Fn.SETPGID.symbol, result, state, "setpgid(0, 0)");
+        }
+    }
+
+    @Override
+    public boolean attemptWrite(Path path) {
+        try {
+            Files.writeString(path, "pm-exec self-check");
+            return true;
+        } catch (IOException _) {
+            return false;
         }
     }
 

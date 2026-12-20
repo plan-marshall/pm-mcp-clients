@@ -77,7 +77,7 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 
 |link:exec-hardening.adoc[`exec-hardening`]
 |`pm-exec`: scopes, system call filter, parent watch and self-check
-|`open`
+|`in progress` (`PLAN-30`)
 |`exec-listed-read-set`
 |Milestone 4
 
@@ -371,7 +371,7 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 
 |link:relay-session-mode-removal.adoc[`relay-session-mode-removal`]
 |`pm-mcp serve` only as the job relay: the option `--client`, the session mode and its headers removed
-|`open`
+|`done`
 |nothing
 |client work
 
@@ -401,7 +401,7 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 
 |link:harness-names-in-code.adoc[`harness-names-in-code`]
 |The code says harness where the documents do: the detection's members, the operator gate, the relay's help and Javadoc, the neutral profile's signal variable
-|`open`
+|`done` (the neutral profile is removed; its signal task fell away)
 |`harness-decision-log-hold-names`; `relay-session-mode-removal`
 |client work
 

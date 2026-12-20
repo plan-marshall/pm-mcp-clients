@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import de.planmarshall.api.json.JsonTree;
 
 /**
- * The host's protocol data (protocol version, {@code clientInfo}, capabilities), recorded from its
+ * The harness's protocol data (protocol version, {@code clientInfo}, capabilities), recorded from its
  * {@code initialize} or taken from a request's {@code params._meta} (MCP {@code 2026-07-28}
  * sessionless form, keys {@code io.modelcontextprotocol/protocolVersion},
  * {@code io.modelcontextprotocol/clientInfo}, {@code io.modelcontextprotocol/clientCapabilities}),

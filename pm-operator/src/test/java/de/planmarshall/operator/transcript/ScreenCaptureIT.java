@@ -24,7 +24,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.LockSupport;
-import java.util.regex.Pattern;
 import org.jline.reader.LineReader;
 import org.jline.terminal.Terminal;
 
@@ -65,8 +64,6 @@ import picocli.CommandLine;
 @EnabledIfSystemProperty(named = "pm.screens", matches = "(?s).*\\P{javaWhitespace}.*")
 class ScreenCaptureIT {
 
-    private static final String SCRIPT = "/usr/bin/script";
-    private static final Pattern SGR = Pattern.compile("\u001b\\[[0-9;]*m");
     private static final String PROPERTY = "pm.screens";
     private static final String OUTPUT_PROPERTY = "pm.screens.out";
     private static final String RESOURCE_DIR = "screen-captures";
@@ -114,7 +111,7 @@ class ScreenCaptureIT {
         var setName = System.getProperty(PROPERTY);
         Assumptions.assumeTrue(setName != null && !setName.isBlank(),
                             "-D" + PROPERTY + "={set} selects the screen-capture set");
-        Assumptions.assumeTrue(Files.isExecutable(Path.of(SCRIPT)), SCRIPT + " is not available");
+        NativeRequirements.requireScript();
 
         var captures = readSet(setName);
         assertFalse(captures.isEmpty(), "the capture set " + setName + " is empty");
@@ -311,7 +308,7 @@ class ScreenCaptureIT {
             // is not a settled screen, so the capture fails instead of recording the crash.
             return session.exitCode() == expectedExit;
         }
-        var plain = SGR.matcher(raw).replaceAll("");
+        var plain = Sgr.strip(raw);
         if (plain.contains(StartPrompt.SUFFIX) || plain.contains(ASCII_SUFFIX)
                             || plain.stripTrailing().endsWith("\u203a")
                             || (console && (plain.contains(CONSOLE_PROMPT) || plain.contains(CONSOLE_PROMPT_ASCII)

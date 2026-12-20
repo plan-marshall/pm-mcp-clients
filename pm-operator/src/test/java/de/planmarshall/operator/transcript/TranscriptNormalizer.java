@@ -45,6 +45,7 @@ public final class TranscriptNormalizer {
                                             + "|\\d+ (?:s|min|h|d|T|day|days|week|weeks|month|months|year|years) ago"
                                             + "|vor \\d+ (?:min|h|T|Tag|Tagen|Monat|Monaten|Jahr|Jahren))\\b");
     private static final Pattern ABSOLUTE_LAST_USED = absoluteLastUsed();
+    private static final Pattern PRINTED_NEEDS_ROW = Pattern.compile("^ *\\d+ .*");
     private static final Pattern TRAILING_SPACE = Pattern.compile("(?m)[ \t]+$");
 
     private final Map<String, String> literals = new LinkedHashMap<>();
@@ -82,6 +83,7 @@ public final class TranscriptNormalizer {
         for (var entry : literals.entrySet()) {
             text = text.replace(entry.getKey(), entry.getValue());
         }
+        text = normalizePrintedNeedsRows(text);
         text = ISO_INSTANT.matcher(text).replaceAll("<timestamp>");
         text = PROCESS_ID.matcher(text).replaceAll("pid <pid>");
         text = AGO.matcher(text).replaceAll("<ago>");
@@ -90,6 +92,39 @@ public final class TranscriptNormalizer {
         text = ABSOLUTE_LAST_USED.matcher(text).replaceAll("<ago>");
         text = TRAILING_SPACE.matcher(text).replaceAll("");
         return text;
+    }
+
+    /**
+     * Normalizes the age column of a printed needs row as one placeholder, because its six-column
+     * field is padded when the duration fits and truncated with an ellipsis when it does not; the
+     * clock decides which, so the rendered buffer must not pin that choice.
+     *
+     * @param text the buffer with line endings already normalized
+     * @return the buffer with every printed needs row's age field replaced
+     */
+    private static String normalizePrintedNeedsRows(String text) {
+        var lines = text.split("\n", -1);
+        for (int index = 0; index < lines.length; index++) {
+            var line = lines[index];
+            if (!PRINTED_NEEDS_ROW.matcher(line).matches()) {
+                continue;
+            }
+            var matcher = DURATION.matcher(line);
+            if (!matcher.find()) {
+                continue;
+            }
+            var fieldEnd = matcher.end();
+            var ellipsis = line.indexOf('…', matcher.end());
+            if (ellipsis >= 0 && ellipsis <= matcher.end() + 4) {
+                fieldEnd = ellipsis + 1;
+            }
+            var fieldStart = fieldEnd - 6;
+            if (fieldStart < 0) {
+                continue;
+            }
+            lines[index] = line.substring(0, fieldStart) + "<duration> …" + line.substring(fieldEnd);
+        }
+        return String.join("\n", lines);
     }
 
     /**

@@ -11,20 +11,18 @@ package de.planmarshall.relay;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,13 +34,10 @@ import org.junit.jupiter.api.condition.OS;
 import com.fasterxml.jackson.core.JsonFactory;
 
 import de.planmarshall.api.MachinePaths;
-import de.planmarshall.api.host.HostDetection;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.BinaryUnderTest;
 import de.planmarshall.api.testsupport.CliProcess;
-import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
-import de.planmarshall.api.testsupport.StagedDaemon;
 import de.planmarshall.api.testsupport.VerificationResults;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.MockRuntimeConfig;
@@ -57,9 +52,9 @@ import picocli.CommandLine;
 /**
  * {@code pm-mcp serve} as a real process (the native image when built, else the packaged JAR) against
  * the fake runtime on a Unix socket: stdout hygiene and newline framing, termination on stdin EOF,
- * the start-up time to the first forwarded request (PM-TECH-3: 50 ms for the native binary), and the
- * detached on-demand start (gate 8). With {@code -Dpm.it.native.required=true} a missing native
- * image fails the test instead of falling back to the JVM.
+ * the start-up time to the first forwarded request (PM-TECH-3: 50 ms for the native binary). With
+ * {@code -Dpm.it.native.required=true} a missing native image fails the test instead of falling
+ * back to the JVM.
  */
 @DisplayName("pm-mcp serve as a process")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -67,18 +62,15 @@ import picocli.CommandLine;
 class PmMcpProcessIT {
 
     private static final Duration WAIT = Duration.ofSeconds(10);
-    /** How long a kill of the relay's group is given to reach a daemon that had stayed in it. */
-    private static final Duration KILL_PROPAGATION = Duration.ofMillis(200);
     private static final String INITIALIZE = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":"
             + "{\"protocolVersion\":\"2025-11-25\",\"clientInfo\":{\"name\":\"it\",\"version\":\"1\"},\"capabilities\":{}}}";
-    private static final String INITIALIZE_RESULT = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-11-25\"}}";
     private static final String DAEMON_ERROR = "{\"jsonrpc\":\"2.0\",\"id\":2,\"error\":{\"code\":-32601,\"message\":"
             + "\"Method not found\"}}";
     private static final int STARTUP_RUNS = 15;
     private static final long BUDGET_MS = 50;
 
-    private final String clientName = Generators.fixedValues(String.class,
-            HostDetection.clientIds().toArray(String[]::new)).next();
+    private final String jobToken = "job-" + Generators.letterStrings(8, 16).next();
+    private final String jobId = "job-" + Generators.letterStrings(4, 10).next();
     private final BinaryUnderTest binary = BinaryUnderTest.locate("pm-mcp", PmMcp.class, MachinePaths.class,
             CommandLine.class, JsonFactory.class);
     private RuntimeFixture fixture;
@@ -113,31 +105,19 @@ class PmMcpProcessIT {
     private Map<String, String> environment() {
         var environment = new HashMap<>(mock != null ? mock.environment() : fixture.environment());
         environment.put("PATH", "/usr/bin:/bin");
+        environment.put("PM_MCP_JOB_TOKEN", jobToken);
+        environment.put("PM_MCP_JOB_ID", jobId);
+        if (mock == null) {
+            fixture.acceptJobToken(jobToken);
+        }
         return environment;
     }
 
     private CliProcess relay(Map<String, String> environment) throws IOException {
         var parent = mock != null ? mock.base().getParent() : fixture.base().getParent();
-        return CliProcess.start(binary.with("serve", "--client", clientName), environment, parent);
-    }
-
-    private static FakeRuntimeServer.Handler mcp() {
-        return (request, response) -> {
-            switch (String.valueOf(request.header("Mcp-Method"))) {
-                case "initialize" -> response.json(200, INITIALIZE_RESULT);
-                case "tools/list" -> {
-                    try (var events = response.events(200)) {
-                        events.send(null, "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{\"progress\":1}}");
-                        events.send("message", """
-                                {"jsonrpc":"2.0",
-                                 "id":2,
-                                 "result":{"tools":[{"name":"pm_wait",\
-                                "inputSchema":{"type":"object","properties":{"role":{}}}}]}}""");
-                    }
-                }
-                default -> response.json(200, "{\"jsonrpc\":\"2.0\",\"id\":null,\"result\":{}}");
-            }
-        };
+        var socket = MachinePaths.resolve(environment, Path.of(System.getProperty("user.home")),
+                MachinePaths.Os.current()).socket();
+        return CliProcess.start(binary.with("serve", "--job", "--socket", socket.toString()), environment, parent);
     }
 
     @Test
@@ -186,7 +166,7 @@ class PmMcpProcessIT {
     }
 
     @Test
-    @DisplayName("forwards the host's initialize within the start budget (PM-TECH-3)")
+    @DisplayName("forwards the harness's initialize within the start budget (PM-TECH-3)")
     void startupToFirstForward() throws Exception {
         var server = startMock();
         var samples = new ArrayList<Long>();
@@ -218,55 +198,23 @@ class PmMcpProcessIT {
     }
 
     @Test
-    @DisplayName("starts pm-mcpd detached on demand; killing the relay does not reach it (gate 8)")
-    void detachedStart() throws Exception {
-        var staged = StagedDaemon.stage(fixture.base().getParent());
-        var environment = environment();
-        environment.putAll(staged.environment());
-        try (var process = relay(environment)) {
-            process.send(INITIALIZE);
-            var started = staged.awaitStart(WAIT);
-            assertNotNull(started, "pm-mcpd was not started; stderr: " + process.stderr());
-            var startedNanos = System.nanoTime();
-            fixture.start(mcp());
-            var line = process.nextLine(WAIT);
-            assertNotNull(line, "no response; stderr: " + process.stderr());
-            var roundTripMs = (line.arrivalNanos() - startedNanos) / 1_000_000;
-            var relayPgid = processGroup(process.process().pid());
-
-            process.process().destroyForcibly();
-            process.awaitExit(WAIT);
-            // A kill that reached the daemon would end it: wait on that exit, bounded, not a fixed pause.
-            ProcessHandle.of(started[0]).ifPresent(daemon -> daemon.onExit()
-                    .completeOnTimeout(daemon, KILL_PROPAGATION.toMillis(), TimeUnit.MILLISECONDS).join());
-
-            try {
-                assertEquals(started[0], started[1], "pm-mcpd leads its own process group (setsid)");
-                assertNotEquals(relayPgid, started[1]);
-                assertTrue(staged.alive(), "pm-mcpd survived the relay's termination");
-                var values = new LinkedHashMap<String, Object>();
-                values.put("mode", binary.mode());
-                values.put("daemon_pid", started[0]);
-                values.put("daemon_pgid", started[1]);
-                values.put("relay_pgid", relayPgid);
-                values.put("survived_relay_kill", staged.alive());
-                values.put("response_after_runtime_up_ms", roundTripMs);
-                VerificationResults.write("gate8-detached-start-pm-mcp-" + binary.mode(), values, true);
-            } finally {
-                staged.kill();
-            }
+    @DisplayName("serve without --job is refused with nothing on stdout")
+    void refusesServeWithoutJob() throws Exception {
+        try (var process = CliProcess.start(binary.with("serve"), environment(), fixture.base().getParent())) {
+            assertEquals(ServeCommand.EXIT_REFUSED, process.awaitExit(WAIT));
+            assertEquals(0, process.stdout().length);
+            assertTrue(process.stderr().contains("--job"), process.stderr());
         }
     }
 
     @Test
-    @DisplayName("refuses a session relay inside a worker with nothing on stdout")
-    void refusesInsideWorker() throws Exception {
-        var environment = environment();
-        environment.put("PM_MCP_JOB_ID", "job-" + Generators.letterStrings(4, 10).next());
-        try (var process = relay(environment)) {
+    @DisplayName("serve --client is refused as an unknown option")
+    void refusesClientOption() throws Exception {
+        try (var process = CliProcess.start(binary.with("serve", "--client", "claude"), environment(),
+                     fixture.base().getParent())) {
             assertEquals(ServeCommand.EXIT_REFUSED, process.awaitExit(WAIT));
             assertEquals(0, process.stdout().length);
-            assertTrue(process.stderr().contains("PM_MCP_JOB_ID is set"));
+            assertTrue(process.stderr().contains("Unknown option"), process.stderr());
         }
     }
 
@@ -303,7 +251,7 @@ class PmMcpProcessIT {
             assertEquals(-32603, JsonTree.integer(faultError, "code"));
             assertEquals("runtime_error: HTTP 500", JsonTree.string(faultError, "message"));
 
-            // the daemon's error, message and all, reaches the host verbatim
+            // the daemon's error, message and all, reaches the harness verbatim
             assertEquals(DAEMON_ERROR, unknown.text());
         }
     }
@@ -372,10 +320,10 @@ class PmMcpProcessIT {
             assertEquals("parse_error", JsonTree.string(errorObject, "message"));
 
             // the malformed line stayed local: the daemon saw only the valid initialize, and its own
-            // distinctive result reached the host, so a synthesized answer cannot pass this
+            // distinctive result reached the harness, so a synthesized answer cannot pass this
             assertEquals(1, server.requests().size(), "only the valid request was forwarded");
             assertTrue(server.requests().getFirst().bodyText().contains("\"method\":\"initialize\""),
-                    "the forwarded request is the host's initialize");
+                    "the forwarded request is the harness's initialize");
             var answer = JsonTree.asObject(JsonTree.parse(answered.text()));
             assertEquals(1, JsonTree.integer(answer, "id"));
             assertEquals("2025-11-25",
@@ -388,10 +336,4 @@ class PmMcpProcessIT {
         }
     }
 
-    private static long processGroup(long pid) throws IOException, InterruptedException {
-        var ps = new ProcessBuilder(List.of("ps", "-o", "pgid=", "-p", Long.toString(pid))).start();
-        var text = new String(ps.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
-        ps.waitFor();
-        return Long.parseLong(text);
-    }
 }

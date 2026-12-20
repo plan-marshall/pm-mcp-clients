@@ -46,7 +46,6 @@ import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLevel;
 
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -72,7 +71,6 @@ import picocli.CommandLine;
 class TuiCapabilityIT {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(20);
-    private static final String SCRIPT = "/usr/bin/script";
     private static final String TERM = "TERM";
     private static final String TERM_PROGRAM = "TERM_PROGRAM";
     private static final String PATH = "PATH";
@@ -87,7 +85,7 @@ class TuiCapabilityIT {
 
     @BeforeEach
     void startRuntime() throws IOException {
-        Assumptions.assumeTrue(Files.isExecutable(Path.of(SCRIPT)), SCRIPT + " is not available");
+        NativeRequirements.requireScript();
         startScenario(StandardScenarios.FULLY_ONBOARDED);
     }
 

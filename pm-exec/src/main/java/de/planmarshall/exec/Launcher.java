@@ -9,13 +9,20 @@
  */
 package de.planmarshall.exec;
 
+import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
- * Runs one {@code pm-exec} invocation: the probe, or a launch that ends in {@code execve}.
+ * Runs one {@code pm-exec} invocation: the probe, the self-check, or a launch that ends in
+ * {@code execve}.
  *
  * @param os     the operating system
  * @param kernel the native calls
@@ -42,6 +49,7 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
         try {
             return switch (Command.parse(args)) {
                 case Command.Probe _ -> probe();
+                case Command.SelfCheck selfCheck -> selfCheck(selfCheck);
                 case Command.Launch launch -> launch(launch);
             };
         } catch (UsageException e) {
@@ -70,6 +78,168 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
         return 0;
     }
 
+    private int selfCheck(Command.SelfCheck check) throws UsageException {
+        // Load every launcher class needed for the result before the Landlock ruleset can deny
+        // reading the class path on a kernel that does not allow the read set inside the launcher.
+        selfCheckJson(Outcome.NOT_APPLICABLE);
+        try {
+            var probe = probeConfinement();
+            var filesystem = checkFilesystem(check, probe);
+            out.println(selfCheckJson(filesystem));
+            out.flush();
+            return 0;
+        } catch (NativeCallException e) {
+            return error(e.stage(), e.errno(), e.getMessage(), EXIT_SETUP);
+        } catch (IOException e) {
+            return error("self-check", 0, "cannot prepare self-check: " + e.getMessage(), EXIT_SETUP);
+        }
+    }
+
+    private ProbeConfinement probeConfinement() throws NativeCallException {
+        int abi = 0;
+        boolean noNewPrivs = false;
+        if (os == Os.LINUX) {
+            try {
+                kernel.setNoNewPrivs();
+                noNewPrivs = true;
+            } catch (NativeCallException _) {
+                // reported as no_new_privs: false
+            }
+            abi = kernel.landlockAbi();
+        }
+        return new ProbeConfinement(Confinement.forAbi(abi, noNewPrivs), abi);
+    }
+
+    private Outcome checkFilesystem(Command.SelfCheck check, ProbeConfinement probe)
+            throws UsageException, NativeCallException, IOException {
+        if (!probe.confinement().appliesRuleset() || check.writePaths().isEmpty()) {
+            return Outcome.NOT_APPLICABLE;
+        }
+        var allowed = check.writePaths().stream().filter(Files::isDirectory).findFirst().orElse(null);
+        if (allowed == null) {
+            return Outcome.NOT_APPLICABLE;
+        }
+        var outside = outsideProbe(check);
+        if (outside == null) {
+            return Outcome.NOT_APPLICABLE;
+        }
+        var inside = Files.createFile(allowed.resolve("pm-exec-self-check-" + UUID.randomUUID()));
+        try {
+            applyConfinement(check, probe.abi());
+            boolean insideOk = kernel.attemptWrite(inside);
+            boolean outsideRefused = !kernel.attemptWrite(outside);
+            if (!insideOk) {
+                return Outcome.CONTROL_FAILED;
+            }
+            return outsideRefused ? Outcome.ENFORCED : Outcome.NOT_REFUSING;
+        } finally {
+            deleteQuietly(inside);
+            deleteQuietly(outside);
+        }
+    }
+
+    private static @Nullable Path outsideProbe(Command.SelfCheck check) {
+        var candidates = List.of(Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath(),
+                Path.of("").toAbsolutePath());
+        for (var base : candidates) {
+            var candidate = base.resolve("pm-exec-self-check-outside-" + UUID.randomUUID());
+            if (check.writePaths().stream().noneMatch(candidate::startsWith)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private void applyConfinement(Command.SelfCheck check, int abi)
+            throws UsageException, NativeCallException {
+        LinuxConfinement.rejectOverlappingReadOnly(check.writePaths(), check.readOnlyPaths());
+        int ruleset = kernel.createRuleset(Landlock.handledAccess(abi));
+        try {
+            for (var path : check.writePaths()) {
+                if (!ReadSet.reopensDenied(path, check.deniedPaths())) {
+                    addRule(ruleset, path, abi, true);
+                }
+            }
+            for (var path : readSet(check)) {
+                if (check.listedRead() || !ReadSet.reopensDenied(path, check.deniedPaths())) {
+                    addRule(ruleset, path, abi, false);
+                }
+            }
+            kernel.restrictSelf(ruleset);
+        } finally {
+            kernel.close(ruleset);
+        }
+    }
+
+    private List<Path> readSet(Command.SelfCheck check) throws UsageException {
+        var readSet = new ArrayList<Path>();
+        if (!check.listedRead() && !check.deniedPaths().isEmpty()) {
+            readSet.addAll(ReadSet.enumerate(root, check.deniedPaths()));
+        }
+        readSet.addAll(check.readPaths());
+        readSet.addAll(check.readOnlyPaths());
+        return readSet;
+    }
+
+    private static String selfCheckJson(Outcome filesystem) {
+        var checks = new LinkedHashMap<String, Outcome>();
+        checks.put("filesystem", filesystem);
+        checks.put("egress", Outcome.NOT_APPLICABLE);
+        checks.put("resolver", Outcome.NOT_APPLICABLE);
+        checks.put("seccomp", Outcome.NOT_APPLICABLE);
+        checks.put("signal", Outcome.NOT_APPLICABLE);
+        var json = new StringBuilder("{\"pm_exec\":\"self_check\",\"checks\":{");
+        boolean first = true;
+        for (var entry : checks.entrySet()) {
+            if (!first) {
+                json.append(',');
+            }
+            first = false;
+            json.append(Json.quote(entry.getKey())).append(':').append(Json.quote(entry.getValue().wire()));
+        }
+        return json.append("}}").toString();
+    }
+
+    private record ProbeConfinement(Confinement confinement, int abi) {
+    }
+
+    private void addRule(int ruleset, Path path, int abi, boolean write) throws NativeCallException {
+        var fd = kernel.openPath(path);
+        if (fd.isEmpty()) {
+            return;
+        }
+        try {
+            boolean directory = Files.isDirectory(path);
+            long access = write ? Landlock.writeAccess(abi, directory) : Landlock.readAccess(abi, directory);
+            kernel.addPathBeneath(ruleset, fd.getAsInt(), access);
+        } finally {
+            kernel.close(fd.getAsInt());
+        }
+    }
+
+    private enum Outcome {
+        ENFORCED("enforced"), NOT_REFUSING("not_refusing"), CONTROL_FAILED("control_failed"),
+        NOT_APPLICABLE("not_applicable");
+
+        private final String wire;
+
+        Outcome(String wire) {
+            this.wire = wire;
+        }
+
+        String wire() {
+            return wire;
+        }
+    }
+
+    private static void deleteQuietly(Path path) {
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException _) {
+            // best effort cleanup of the owned probe file
+        }
+    }
+
     private int launch(Command.Launch launch) throws UsageException, NativeCallException {
         var confinement = os == Os.LINUX ? new LinuxConfinement(kernel, root).apply(launch)
                 : Confinement.forAbi(0, false);
@@ -78,7 +248,8 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
         var started = self.info().startInstant().map(Instant::toString).map(Json::quote).orElse("null");
         err.println("{\"pm_exec\":\"launched\",\"pid\":" + self.pid() + ",\"process_started_at\":" + started
                 + ",\"confinement\":" + Json.quote(confinement.state()) + ",\"landlock_abi\":"
-                + confinement.abiJson() + ",\"no_new_privs\":" + confinement.noNewPrivs() + "}");
+                + confinement.abiJson() + ",\"no_new_privs\":" + confinement.noNewPrivs()
+                + ",\"seccomp\":\"unavailable\",\"egress\":\"unenforced\",\"git_metadata\":\"unenforced\"}");
         err.flush();
         int errno = kernel.execve(launch.argv());
         return error("execve", errno, "cannot execute " + launch.program(), EXIT_EXEC);

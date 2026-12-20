@@ -5,6 +5,18 @@
   "start": "showroom.active",
   "pairing_code": "KXQB-MRTN",
   "routes": {
+    "POST /api/v1/config/check": {
+      "representation": {
+        "findings": [
+          { "file": "team/marshall.yaml", "line": 12, "reason": "unknown lifecycle",
+            "class": "refuse_lifecycle" },
+          { "file": "team/marshall.yaml", "pointer": "/providers/0", "line": 8,
+            "reason": "provider unavailable", "class": "refuse_use" },
+          { "file": "team/marshall.yaml", "pointer": "/roles/0/model",
+            "reason": "unknown model", "class": "degrade" }
+        ]
+      }
+    },
     "GET /api/v1/status": {
       "representation": {
         "status": "ready",

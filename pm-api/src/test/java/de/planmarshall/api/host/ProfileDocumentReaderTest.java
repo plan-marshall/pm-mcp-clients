@@ -25,6 +25,8 @@ import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.jar.JarEntry;
@@ -431,6 +433,149 @@ class ProfileDocumentReaderTest {
                       "identity": { "session_id_variable": null, "version_probe": null,
                         "version_pattern": "(\\\\d+)", "model_source": "declared", "provisional": false } }
                     """));
+        }
+    }
+
+    @Nested
+    @DisplayName("machine profile set")
+    class MachineProfileSet {
+
+        private static String canonicalFixture(String clientId, int precedence, String primaryVariable) {
+            return "{\"client_id\":\"" + clientId + "\",\"detection\":{\"ai_agent_prefixes\":[],"
+                    + "\"precedence\":" + precedence + ",\"primary_signals\":"
+                    + (primaryVariable == null ? "[]"
+                    : "[{\"equals\":null,\"variable\":\"" + primaryVariable + "\"}]")
+                    + ",\"process_markers\":[],\"reaches\":[\"command\"],\"secondary_signals\":[]},"
+                    + "\"identity\":{\"version_pattern\":null,\"version_probe\":null},\"schema_version\":1}";
+        }
+
+        private static void verify(Path base, String clientId, String canonical) throws Exception {
+            var digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(canonical.getBytes(StandardCharsets.UTF_8)));
+            var verification = Files.createDirectories(base.resolve("profiles/verification"));
+            Files.writeString(verification.resolve(clientId + ".json"),
+                    "{\"profile_digest\":\"sha256:" + digest + "\"}");
+        }
+
+        @Test
+        @DisplayName("without a machine directory the shipped set is in force")
+        void shippedSetWithoutMachineDirectory(@TempDir Path temp) {
+            assertEquals(ProfileDocumentReader.readShippedProfiles(),
+                    ProfileDocumentReader.readEffectiveProfiles(temp));
+        }
+
+        @Test
+        @DisplayName("a verified machine profile adds a harness even from non-canonical file bytes")
+        void addsVerifiedMachineHarness(@TempDir Path temp) throws Exception {
+            var profiles = Files.createDirectories(temp.resolve("profiles"));
+            Files.writeString(profiles.resolve("fixture.json"), """
+                    {
+                      "schema_version": 1,
+                      "identity": { "version_probe": null, "version_pattern": null },
+                      "client_id": "fixture",
+                      "detection": {
+                        "precedence": 60,
+                        "secondary_signals": [],
+                        "primary_signals": [ { "variable": "FIXTURE_HARNESS", "equals": null } ],
+                        "process_markers": [], "ai_agent_prefixes": [], "reaches": [ "command" ]
+                      }
+                    }
+                    """);
+            verify(temp, "fixture", canonicalFixture("fixture", 60, "FIXTURE_HARNESS"));
+
+            var profilesResult = ProfileDocumentReader.readEffectiveProfiles(temp);
+            var fixture = profilesResult.stream().filter(profile -> "fixture".equals(profile.clientId()))
+                    .findFirst().orElseThrow();
+
+            assertAll(
+                    () -> assertEquals(ProfileDocumentReader.readShippedProfiles().size() + 1,
+                            profilesResult.size()),
+                    () -> assertEquals(60, fixture.detection().precedence()),
+                    () -> assertEquals(List.of(new HostDetection.Signal("FIXTURE_HARNESS", null)),
+                            fixture.detection().primarySignals()));
+        }
+
+        @Test
+        @DisplayName("unverified, malformed and mismatched machine profiles are ignored")
+        void ignoresUnusableMachineProfiles(@TempDir Path temp) throws Exception {
+            var profiles = Files.createDirectories(temp.resolve("profiles"));
+            Files.writeString(profiles.resolve("bad-digest.json"), document("bad-digest", 61));
+            var verification = Files.createDirectories(temp.resolve("profiles/verification"));
+            Files.writeString(verification.resolve("bad-digest.json"),
+                    "{\"profile_digest\":\"" + "0".repeat(64) + "\"}");
+
+            var malformed = "{\"client_id\":\"malformed\"";
+            Files.writeString(profiles.resolve("malformed.json"), malformed);
+            verify(temp, "malformed", malformed);
+
+            var canonicalMismatch = canonicalFixture("other", 62, null);
+            Files.writeString(profiles.resolve("mismatch.json"), document("other", 62));
+            verify(temp, "mismatch", canonicalMismatch);
+
+            assertEquals(ProfileDocumentReader.readShippedProfiles(),
+                    ProfileDocumentReader.readEffectiveProfiles(temp));
+        }
+
+        @Test
+        @DisplayName("canonicalizes exponent-range numbers and rejects a truncated verification record")
+        void canonicalNumbersAndTruncatedVerification(@TempDir Path temp) throws Exception {
+            var profiles = Files.createDirectories(temp.resolve("profiles"));
+            Files.writeString(profiles.resolve("fixture.json"), """
+                    {"small":1e-7,"identity":{"version_probe":null,"version_pattern":null},
+                     "big":1e21,"client_id":"fixture","detection":{"precedence":60,
+                     "primary_signals":[],"secondary_signals":[]}}
+                    """);
+            verify(temp, "fixture", "{\"big\":1e+21,\"client_id\":\"fixture\","
+                    + "\"detection\":{\"precedence\":60,\"primary_signals\":[],\"secondary_signals\":[]},"
+                    + "\"identity\":{\"version_pattern\":null,\"version_probe\":null},\"small\":1e-7}");
+            assertTrue(ProfileDocumentReader.readEffectiveProfiles(temp).stream()
+                    .anyMatch(profile -> "fixture".equals(profile.clientId())));
+
+            var truncatedBase = Files.createDirectories(temp.resolve("truncated"));
+            var truncatedProfiles = Files.createDirectories(truncatedBase.resolve("profiles"));
+            Files.writeString(truncatedProfiles.resolve("fixture.json"), document("fixture", 61));
+            var canonical = canonicalFixture("fixture", 61, null);
+            var digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(canonical.getBytes(StandardCharsets.UTF_8)));
+            var verification = Files.createDirectories(truncatedBase.resolve("profiles/verification"));
+            Files.writeString(verification.resolve("fixture.json"), "{\"profile_digest\":\"" + digest + "\"");
+
+            assertEquals(ProfileDocumentReader.readShippedProfiles(),
+                    ProfileDocumentReader.readEffectiveProfiles(truncatedBase));
+        }
+
+        @Test
+        @DisplayName("a machine profile of a shipped harness adds its signals and keeps the shipped ones")
+        void mergesMachineSignalsIntoShippedHarness(@TempDir Path temp) throws Exception {
+            var profiles = Files.createDirectories(temp.resolve("profiles"));
+            Files.writeString(profiles.resolve("claude.json"), """
+                    {
+                      "client_id": "claude",
+                      "detection": { "precedence": 30,
+                        "primary_signals": [ { "variable": "EXTRA_CLAUDE_SIGNAL", "equals": null } ],
+                        "secondary_signals": [ { "variable": "EXTRA_SECONDARY", "equals": "1" } ],
+                        "process_markers": [], "ai_agent_prefixes": [], "reaches": [ "command" ] },
+                      "identity": { "version_probe": null, "version_pattern": null }
+                    }
+                    """);
+            verify(temp, "claude", "{\"client_id\":\"claude\",\"detection\":{\"ai_agent_prefixes\":[],"
+                    + "\"precedence\":30,\"primary_signals\":[{\"equals\":null,\"variable\":\"EXTRA_CLAUDE_SIGNAL\"}],"
+                    + "\"process_markers\":[],\"reaches\":[\"command\"],\"secondary_signals\":"
+                    + "[{\"equals\":\"1\",\"variable\":\"EXTRA_SECONDARY\"}]},"
+                    + "\"identity\":{\"version_pattern\":null,\"version_probe\":null}}");
+
+            var merged = ProfileDocumentReader.readEffectiveProfiles(temp).stream()
+                    .filter(profile -> "claude".equals(profile.clientId())).findFirst().orElseThrow();
+            var shipped = ProfileDocumentReader.readShippedProfiles().stream()
+                    .filter(profile -> "claude".equals(profile.clientId())).findFirst().orElseThrow();
+
+            assertAll(
+                    () -> assertTrue(merged.detection().primarySignals()
+                            .containsAll(shipped.detection().primarySignals())),
+                    () -> assertTrue(merged.detection().primarySignals()
+                            .contains(new HostDetection.Signal("EXTRA_CLAUDE_SIGNAL", null))),
+                    () -> assertTrue(merged.detection().secondarySignals()
+                            .contains(new HostDetection.Signal("EXTRA_SECONDARY", "1"))));
         }
     }
 }

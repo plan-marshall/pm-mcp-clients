@@ -78,6 +78,16 @@ class TranscriptHarnessTest {
         }
 
         @Test
+        @DisplayName("normalises the printed needs row age column whether padded or truncated")
+        void normalisesPrintedNeedsRowAge() {
+            var padded = "15 Clean up machine                               " + "  66 d cleanup";
+            var truncated = "15 Clean up machine                               " + "65 d … cleanup";
+            assertEquals("15 Clean up machine                               <duration> … cleanup",
+                                normalizer.normalize(padded));
+            assertEquals(normalizer.normalize(padded), normalizer.normalize(truncated));
+        }
+
+        @Test
         @DisplayName("takes the last-used label from the catalogue of every locale")
         void lastUsedLabelsComeFromTheCatalogue() {
             assertEquals(Set.of("last used", "zuletzt benutzt"),

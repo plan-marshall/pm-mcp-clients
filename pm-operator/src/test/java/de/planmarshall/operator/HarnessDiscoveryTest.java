@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -120,14 +121,34 @@ class HarnessDiscoveryTest {
     }
 
     @Test
-    @DisplayName("records an unreported version for a profile without a version probe")
+    @DisplayName("records an unreported version for a machine profile without a version probe")
     void profileWithoutVersionProbe() throws Exception {
-        var marker = root.resolve("neutral-ran");
-        Files.writeString(bin.resolve("neutral"),
-                            "#!/bin/sh\ntouch '" + marker + "'\nprintf 'neutral preview\\n'\n");
-        Files.setPosixFilePermissions(bin.resolve("neutral"), PosixFilePermissions.fromString("rwx------"));
+        var base = Files.createDirectories(root.resolve("machine"));
+        var profiles = Files.createDirectories(base.resolve("profiles"));
+        Files.writeString(profiles.resolve("fixture.json"), """
+                            {"client_id":"fixture","detection":{"precedence":60,"primary_signals":[],"secondary_signals":[]},
+                             "identity":{"version_probe":null,"version_pattern":null}}
+                            """);
+        var canonical = """
+                            {"client_id":"fixture","detection":{"precedence":60,"primary_signals":[],"secondary_signals":[]},"identity":{"version_pattern":null,"version_probe":null}}""";
+        var digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                            .digest(canonical.getBytes(StandardCharsets.UTF_8)));
+        Files.createDirectories(profiles.resolve("verification"));
+        Files.writeString(profiles.resolve("verification/fixture.json"),
+                            "{\"profile_digest\":\"" + digest + "\"}");
+        var marker = root.resolve("fixture-ran");
+        Files.writeString(bin.resolve("fixture"),
+                            "#!/bin/sh\ntouch '" + marker + "'\nprintf 'fixture preview\\n'\n");
+        Files.setPosixFilePermissions(bin.resolve("fixture"), PosixFilePermissions.fromString("rwx------"));
 
-        var harness = HarnessDiscovery.discover("neutral", Map.of("PATH", bin.toString()));
+        var machineEnvironment = Map.of("PATH", bin.toString(), "PM_MCP_BASE", base.toString());
+        assertTrue(HarnessDiscovery.isSupported("fixture", machineEnvironment),
+                            "a verified added machine profile is supported");
+        var emptyBase = Files.createDirectories(root.resolve("empty-base"));
+        assertFalse(HarnessDiscovery.isSupported("fixture",
+                                                Map.of("PATH", bin.toString(), "PM_MCP_BASE", emptyBase.toString())),
+                            "a machine-only profile is absent without a verified profile in PM_MCP_BASE");
+        var harness = HarnessDiscovery.discover("fixture", machineEnvironment);
 
         assertEquals(HarnessDiscovery.UNREPORTED_VERSION, harness.version());
         assertFalse(Files.exists(marker), "a profile without a version probe never runs the executable");

@@ -1344,3 +1344,65 @@ describe('start-documents-by-others: the check and the mark', () => {
     expect(screen.queryByTestId('untrusted-src-docs-1')).toBeNull();
   });
 });
+
+describe('StartView Back follows the offered link', () => {
+  const BACK_LINK = {
+    id: 'back',
+    rel: 'alt',
+    method: 'POST',
+    href: '/api/v1/entries/ent-3f9a2c41/links/back',
+  };
+
+  function withBack(repr: ReturnType<typeof representation>): ReturnType<typeof representation> {
+    return { ...repr, links: [BACK_LINK] };
+  }
+
+  it('offers Back at an empty sources step and sends the back link', async () => {
+    const repr = withBack(sources());
+    arrangeOpen(repr);
+    const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(repr);
+
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await screen.findByTestId('source-list');
+    await fireEvent.click(screen.getByTestId('start-back'));
+
+    expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'back', {});
+  });
+
+  it('hides Back when the sources links do not offer it', async () => {
+    arrangeOpen(sources());
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await screen.findByTestId('source-list');
+
+    expect(screen.queryByTestId('start-back')).toBeNull();
+  });
+
+  it('offers Back at the recipe choice and sends back rather than sources', async () => {
+    const repr = withBack(representation({ entry: entry({ state: 'start.recipe' }), recipes: RECIPES }));
+    arrangeOpen(repr);
+    const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(repr);
+
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await screen.findByTestId('start-recipe');
+    await fireEvent.click(screen.getByTestId('start-back'));
+
+    expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'back', {});
+  });
+
+  it('offers Back at the parameters step and sends back', async () => {
+    const repr = withBack(
+      representation({
+        entry: entry({ state: 'recipe.parameters', recipe: RECIPES[0] }),
+        recipes: RECIPES,
+      }),
+    );
+    arrangeOpen(repr);
+    const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(repr);
+
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await screen.findByTestId('recipe-parameters');
+    await fireEvent.click(screen.getByTestId('start-back'));
+
+    expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'back', {});
+  });
+});

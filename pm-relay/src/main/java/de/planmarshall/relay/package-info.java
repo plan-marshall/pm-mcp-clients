@@ -8,8 +8,8 @@
  * the root of this repository.
  */
 /**
- * The host-facing command line {@code pm-mcp} (native binary of {@code pm-relay}): the
- * {@code serve} STDIO relay for host sessions and workers. It depends on {@code pm-api} and picocli
+ * The harness-facing command line {@code pm-mcp} (native binary of {@code pm-relay}): the
+ * {@code serve --job} STDIO relay for worker harnesses. It depends on {@code pm-api} and picocli
  * only.
  */
 package de.planmarshall.relay;

@@ -8,9 +8,10 @@
  * the root of this repository.
  */
 /**
- * The host-detection table read from the shipped client profile documents: environment signals with
- * their precedence, the session ID variable, and the version probe per host. The package names no
- * harness; which hosts exist is data, the profile documents below {@code classpath:/profiles}.
+ * The harness-detection table read from the shipped client profile documents: environment signals
+ * with their precedence, the session ID variable, and the version probe per harness. The package
+ * names no harness; which harnesses exist is data, the profile documents below
+ * {@code classpath:/profiles}.
  */
 @NullMarked
 package de.planmarshall.api.host;

@@ -39,7 +39,6 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
@@ -54,19 +53,19 @@ import picocli.CommandLine;
  */
 @DisplayName("pm-operator native command health")
 @EnabledOnOs({OS.MAC, OS.LINUX})
-@EnabledIfEnvironmentVariable(named = "GRAALVM_HOME", matches = ".+")
-@EnabledIfEnvironmentVariable(named = "JAVA_HOME", matches = ".+")
 class NativeOperatorHealthIT {
 
     private static final Duration WAIT = Duration.ofSeconds(30);
 
-    private final BinaryUnderTest binary = BinaryUnderTest.locate("pm-operator", PmOperator.class,
-                        MachinePaths.class, CommandLine.class, JsonFactory.class,
-                        Terminal.class, LineReader.class, QrCode.class);
+    private BinaryUnderTest binary;
     private MockRuntime runtime;
 
     @BeforeEach
     void setUp() throws IOException {
+        requireGraalVmEnvironment();
+        binary = BinaryUnderTest.locate("pm-operator", PmOperator.class,
+                            MachinePaths.class, CommandLine.class, JsonFactory.class,
+                            Terminal.class, LineReader.class, QrCode.class);
         if (Boolean.getBoolean("pm.it.native.required") && !binary.nativeImage()) {
             fail("target/pm-operator is not built; -Dpm.it.native.required=true requires the native binary");
         }
@@ -112,6 +111,22 @@ class NativeOperatorHealthIT {
                                 () -> assertEquals("", process.stderr(), "stderr")
             );
         }
+    }
+
+    private static void requireGraalVmEnvironment() {
+        var missing = blank(System.getenv("GRAALVM_HOME")) || blank(System.getenv("JAVA_HOME"));
+        if (Boolean.getBoolean("pm.it.native.required")) {
+            if (missing) {
+                fail("GRAALVM_HOME and JAVA_HOME must both be set when -Dpm.it.native.required=true");
+            }
+            return;
+        }
+        Assumptions.assumeFalse(missing,
+                            "GRAALVM_HOME and JAVA_HOME must both be set to run the native operator health check");
+    }
+
+    private static boolean blank(String value) {
+        return value == null || value.isBlank();
     }
 
     private CliProcess run(String... arguments) throws IOException {

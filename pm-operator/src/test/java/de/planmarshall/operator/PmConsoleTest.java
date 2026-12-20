@@ -83,20 +83,32 @@ class PmConsoleTest {
     private static List<String> helpVerbs(String output, String opener, String closer) {
         var lines = output.lines().toList();
         var start = -1;
-        var end = -1;
         for (int index = 0; index < lines.size(); index++) {
-            if (start < 0 && lines.get(index).contains(opener)) {
+            if (lines.get(index).contains(opener)) {
                 start = index;
+                break;
             }
-            if (start >= 0 && lines.get(index).contains(closer)) {
+        }
+        if (start < 0) {
+            throw new AssertionError("no help verb line in: " + output);
+        }
+        var sentence = new StringBuilder();
+        var end = -1;
+        for (int index = start; index < lines.size(); index++) {
+            if (!sentence.isEmpty()) {
+                sentence.append(' ');
+            }
+            sentence.append(lines.get(index));
+            if (sentence.indexOf(closer) >= 0) {
                 end = index;
                 break;
             }
         }
-        if (start < 0 || end < 0) {
+        if (end < 0) {
             throw new AssertionError("no help verb line in: " + output);
         }
-        return words(String.join(" ", lines.subList(start, end + 1)));
+        var text = sentence.toString();
+        return words(text.substring(0, text.indexOf(closer) + closer.length()));
     }
 
     private static List<String> words(String line) {

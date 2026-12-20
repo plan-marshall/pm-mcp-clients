@@ -51,7 +51,6 @@ class ShippedProfileUsageModelTest {
             new ExpectedModel("claude", "/message/model"),
             new ExpectedModel("antigravity", null),
             new ExpectedModel("codex", null),
-            new ExpectedModel("neutral", null),
             new ExpectedModel("opencode", null));
 
     /** The longest pointer the schema accepts. */

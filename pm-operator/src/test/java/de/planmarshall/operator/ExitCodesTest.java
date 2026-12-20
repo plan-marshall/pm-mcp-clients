@@ -277,6 +277,10 @@ class ExitCodesTest {
                                                 .success(ExitCodesTest::serveReadsAndLeave)
                                                 .refusal()
                                                 .refusal("show"),
+                            new Cases("catalogue")
+                                                .usage("domains", "show", UNKNOWN_OPTION_TOKEN)
+                                                .success(ExitCodesTest::serveReads, "domains", "show")
+                                                .refusal("domains", "show"),
                             new Cases("credentials")
                                                 .success(ExitCodesTest::noRuntime)
                                                 .refusal(ExitCodesTest::refuseEverything,
@@ -523,11 +527,11 @@ class ExitCodesTest {
     private void prepareHarness() throws IOException {
         var bin = Files.createDirectories(tempDir.resolve("bin"));
         for (var candidate : HostDetection.clientIds()) {
-            var host = HostDetection.host(candidate).orElse(null);
-            if (host == null) {
+            var harness = HostDetection.harness(candidate).orElse(null);
+            if (harness == null) {
                 continue;
             }
-            var probe = host.versionProbe();
+            var probe = harness.versionProbe();
             var executable = probe.isEmpty() ? candidate : probe.getFirst();
             var script = bin.resolve(executable);
             Files.writeString(script, "#!/bin/sh\necho '1.0.0'\n");

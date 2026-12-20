@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -37,6 +38,7 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.config.ConfigCheckResult;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
@@ -45,6 +47,13 @@ import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.api.system.CleanupDurations;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.mock.MockRuntime;
+import de.planmarshall.mock.MockRuntimeConfig;
+import de.planmarshall.mock.StandardScenarios;
+import de.planmarshall.mock.runtime.MockTiming;
+import de.planmarshall.mock.scenario.RouteDefinition;
+import de.planmarshall.mock.scenario.Scenario;
+import de.planmarshall.mock.scenario.ScenarioRegistry;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -1577,6 +1586,86 @@ class ConfigCommandTest {
         assertAll(
                             () -> assertEquals(0, code, out.toString()),
                             () -> assertTrue(out.toString().contains("web.port"), out.toString()));
+    }
+
+    private int executeAgainst(MockRuntime mock, String... args) {
+        var input = new ByteArrayInputStream(new byte[0]);
+        var context = new OperatorContext(mock.environment(), tempDir, true,
+                            ClientEnvironment.capture(mock.environment()),
+                            () -> new DumbTerminal(input, new ByteArrayOutputStream()), null);
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
+    private static Scenario emptyCheckScenario() {
+        var base = new ScenarioRegistry().resolve(StandardScenarios.FULLY_ONBOARDED);
+        var routes = new LinkedHashMap<>(base.routes());
+        routes.put("POST /api/v1/config/check", RouteDefinition.of(Map.of("findings", List.of())));
+        return new Scenario(base.formatVersion(), "config-check-clean", null, base.start(), base.pairingCode(),
+                            routes, base.states());
+    }
+
+    private static MockRuntimeConfig mockConfig(Scenario scenario) {
+        return MockRuntimeConfig.builder().initialScenario(scenario).timing(MockTiming.ORDERED).build();
+    }
+
+    @Test
+    @DisplayName("config check against the mock scenario prints the findings refusing first and exits 1")
+    void configCheckAgainstMockPrintsFindingsRefusingFirst() throws Exception {
+        var scenario = new ScenarioRegistry().resolve(StandardScenarios.FULLY_ONBOARDED);
+        try (var mock = MockRuntime.start(mockConfig(scenario))) {
+            int code = executeAgainst(mock, "config", "check", tempDir.toString());
+            var lines = out.toString().lines().filter(line -> !line.isBlank()).toList();
+            assertAll(
+                                () -> assertEquals(1, code, out + err.toString()),
+                                () -> assertTrue(lines.size() >= 4, out.toString()),
+                                () -> assertTrue(lines.get(0).contains("team/marshall.yaml:12  unknown lifecycle  refuse_lifecycle"),
+                                                    lines.get(0)),
+                                () -> assertTrue(lines.get(1).contains(
+                                                                        "team/marshall.yaml:/providers/0  provider unavailable  refuse_use"),
+                                                    lines.get(1)),
+                                () -> assertTrue(lines.get(2).contains(
+                                                                        "team/marshall.yaml:/roles/0/model  unknown model  degrade"),
+                                                    lines.get(2)),
+                                () -> assertTrue(lines.get(3).contains("1 refuse_lifecycle, 1 refuse_use, 1 degrade"),
+                                                    lines.get(3)));
+        }
+    }
+
+    @Test
+    @DisplayName("config check --json prints the route's document")
+    void configCheckJsonPrintsTheRouteDocument() throws Exception {
+        var scenario = new ScenarioRegistry().resolve(StandardScenarios.FULLY_ONBOARDED);
+        try (var mock = MockRuntime.start(mockConfig(scenario))) {
+            int code = executeAgainst(mock, "config", "check", tempDir.toString(), "--json");
+
+            var result = ConfigCheckResult.fromJson(out.toString().strip());
+            assertAll(
+                                () -> assertEquals(1, code, out + err.toString()),
+                                () -> assertEquals(3, result.findings().size()),
+                                () -> assertTrue(out.toString().contains("refuse_lifecycle"), out.toString()));
+        }
+    }
+
+    @Test
+    @DisplayName("config check with no findings says the configuration is valid and exits 0")
+    void configCheckValidConfigurationExitsZero() throws Exception {
+        try (var mock = MockRuntime.start(mockConfig(emptyCheckScenario()))) {
+            int code = executeAgainst(mock, "config", "check", tempDir.toString());
+
+            assertAll(
+                                () -> assertEquals(0, code, out + err.toString()),
+                                () -> assertTrue(out.toString().contains("is valid"), out.toString()));
+        }
+    }
+
+    @Test
+    @DisplayName("config check with an unreadable root exits 2")
+    void configCheckUnreadableRootExitsTwo() {
+        int code = execute("config", "check", tempDir.resolve("missing-root").toString());
+
+        assertAll(
+                            () -> assertEquals(2, code, out + err.toString()),
+                            () -> assertTrue(err.toString().contains("not a readable directory"), err.toString()));
     }
 
     @Test

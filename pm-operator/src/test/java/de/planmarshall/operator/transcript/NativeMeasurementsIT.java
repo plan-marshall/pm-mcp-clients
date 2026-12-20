@@ -26,7 +26,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Pattern;
 import org.jline.reader.LineReader;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
@@ -71,7 +70,6 @@ class NativeMeasurementsIT {
     /** How long the console is given to reach its first prompt before it is stopped. */
     private static final int PROMPT_WINDOW_SECONDS = 3;
     private static final int VERB_RUNS = 3;
-    private static final Pattern SGR = Pattern.compile("\u001b\\[[0-9;]*m");
 
     private final BinaryUnderTest binary = BinaryUnderTest.locate("pm-operator", PmOperator.class,
                         MachinePaths.class, CommandLine.class, JsonFactory.class,
@@ -120,7 +118,7 @@ class NativeMeasurementsIT {
      * stripped before the visible prompt text is matched; the prompt must still be there.
      */
     private static boolean promptReached(String rendered) {
-        var plain = SGR.matcher(rendered).replaceAll("");
+        var plain = Sgr.strip(rendered);
         return plain.contains("pm \u203a ") || plain.contains("pm [");
     }
 

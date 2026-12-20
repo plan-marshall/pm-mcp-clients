@@ -30,6 +30,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.host.HostDetection;
+import de.planmarshall.api.host.ProfileDocumentReader;
 
 /**
  * Discovers and probes the headless CLI of one of the client profiles the terminal client knows
@@ -49,7 +50,7 @@ final class HarnessDiscovery {
 
     private static final String PATH_VARIABLE = "PATH";
 
-    /** The client ids the terminal client knows how to discover, from the shipped profiles. */
+    /** The shipped client ids; a verified machine profile may add another. */
     static final List<String> SUPPORTED_CLIENTS = List.copyOf(HostDetection.clientIds());
 
     private static final Duration PROBE_TIMEOUT = Duration.ofSeconds(10);
@@ -109,11 +110,21 @@ final class HarnessDiscovery {
     }
 
     /**
+     * @param client      the client id
+     * @param environment the process environment carrying {@code PM_MCP_BASE}
+     * @return whether the effective machine profile set holds that client
+     */
+    static boolean isSupported(String client, Map<String, String> environment) {
+        return ProfileDocumentReader.readEffectiveProfiles(environment).stream()
+                            .anyMatch(profile -> profile.clientId().equals(client));
+    }
+
+    /**
      * Resolves and probes one client's executable. The digest is read before and after the probe, so
      * a version and a digest that describe different binaries are never combined.
      *
-     * @param client      the client id, one of {@link #SUPPORTED_CLIENTS}
-     * @param environment the process environment, read for {@code PATH} and the probe allowlist only
+     * @param client      the client id, one of the shipped or verified machine profiles
+     * @param environment the process environment, read for {@code PM_MCP_BASE}, {@code PATH} and the probe allowlist
      * @return the discovered harness
      * @throws HarnessNotFoundException if no absolute {@code PATH} entry holds the executable
      * @throws HarnessProbeException    if the version probe fails, reports no version, or the binary changes
@@ -122,11 +133,12 @@ final class HarnessDiscovery {
     static Harness discover(String client, Map<String, String> environment) throws IOException {
         Objects.requireNonNull(client, "client");
         Objects.requireNonNull(environment, "environment");
-        if (!isSupported(client)) {
-            throw new IllegalArgumentException("Unknown harness client: " + client);
-        }
-        var probe = HostDetection.host(client).map(HostDetection.Host::versionProbe).orElse(List.of());
-        if (probe.size() <= 1) {
+        var profiles = ProfileDocumentReader.readEffectiveProfiles(environment);
+        var profile = profiles.stream().filter(candidate -> candidate.clientId().equals(client)).findFirst()
+                            .orElseThrow(() -> new IllegalArgumentException("Unknown harness client: " + client));
+        var declaredProbe = profile.identity().versionProbe();
+        List<String> probe = declaredProbe == null ? List.of() : declaredProbe;
+        if (probe.isEmpty()) {
             // the profile declares no version probe; record the path and digest only
             var executable = resolveExecutable(client, environment);
             return new Harness(client, executable, UNREPORTED_VERSION, sha256(executable));

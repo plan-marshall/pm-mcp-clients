@@ -101,11 +101,16 @@ class PmExecIT {
 
     static List<String> launcher() {
         var nativeBinary = Path.of(System.getProperty("pm.exec.native", "target/pm-exec"));
-        if (!Files.isExecutable(nativeBinary) && Boolean.getBoolean("pm.it.native.required")) {
+        var required = Boolean.getBoolean("pm.it.native.required");
+        var jvm = Boolean.getBoolean("pm.it.jvm");
+        if (required && jvm) {
+            fail("-Dpm.it.native.required=true and -Dpm.it.jvm=true cannot be combined");
+        }
+        if (!Files.isExecutable(nativeBinary) && required) {
             fail("native binary " + nativeBinary.toAbsolutePath()
                     + " is missing; -Dpm.it.native.required=true requires it");
         }
-        if (Files.isExecutable(nativeBinary)) {
+        if (Files.isExecutable(nativeBinary) && !jvm) {
             return List.of(nativeBinary.toAbsolutePath().toString());
         }
         var java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
@@ -160,6 +165,32 @@ class PmExecIT {
     private static void measured(String key, Object value, boolean ok) {
         RESULTS.put(key, value);
         pass &= ok;
+    }
+
+    @Test
+    @DisplayName("--self-check reports the checks of a confining kernel or unavailable")
+    void selfCheck() throws Exception {
+        var fixture = Files.createDirectories(temp.toRealPath().resolve("self-check-write"));
+        var result = run(List.of("--self-check", "--write", fixture.toString()));
+
+        if (Os.of(System.getProperty("os.name")) == Os.LINUX) {
+            var probe = run(List.of("--probe"));
+            var abiMatcher = PROBE_ABI.matcher(probe.out());
+            assertTrue(abiMatcher.find(), "the probe did not report landlock_abi: " + probe.out());
+            int abi = Integer.parseInt(abiMatcher.group(1));
+            measured("self_check_abi", abi, true);
+            if (abi >= 2) {
+                assertEquals(0, result.exit(), result.out() + result.err());
+                assertTrue(result.out().contains("\"filesystem\":\"enforced\""), result.out());
+                assertTrue(result.out().contains("\"pm_exec\":\"self_check\""), result.out());
+            } else {
+                assertEquals(0, result.exit(), result.out() + result.err());
+                assertTrue(result.out().contains("\"filesystem\":\"not_applicable\""), result.out());
+            }
+        } else {
+            assertEquals(0, result.exit(), result.out() + result.err());
+            assertTrue(result.out().contains("\"filesystem\":\"not_applicable\""), result.out());
+        }
     }
 
     @Test
@@ -259,7 +290,12 @@ class PmExecIT {
         @BeforeEach
         void requireLandlock() throws Exception {
             var probe = run(List.of("--probe"));
-            assumeTrue(probe.out().contains("\"confinement\":\"confined\""), "Landlock ABI >= 2 needed: " + probe.out());
+            if (!probe.out().contains("\"confinement\":\"confined\"")) {
+                if (Boolean.getBoolean("pm.it.native.required")) {
+                    fail("Landlock ABI >= 3 needed for confined landlock tests: " + probe.out());
+                }
+                assumeTrue(false, "Landlock ABI >= 3 needed for confined landlock tests: " + probe.out());
+            }
         }
 
         @Test

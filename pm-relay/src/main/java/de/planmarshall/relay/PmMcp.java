@@ -21,14 +21,14 @@ import picocli.CommandLine;
 import picocli.CommandLine.Command;
 
 /**
- * The host-facing command line {@code pm-mcp}: the verbs a host configuration, a worker's composed
- * MCP configuration, or an entry command runs.
+ * The harness-facing command line {@code pm-mcp}: the verbs a worker's composed MCP configuration
+ * or an entry command runs.
  */
 public final class PmMcp {
 
     /** The root command; its verbs are the subcommands. */
     @Command(name = "pm-mcp", mixinStandardHelpOptions = true, versionProvider = PmMcp.Version.class,
-            description = "Host-facing command line of PM-MCP.", subcommands = ServeCommand.class)
+            description = "Harness-facing command line of PM-MCP.", subcommands = ServeCommand.class)
     static final class Root {
     }
 

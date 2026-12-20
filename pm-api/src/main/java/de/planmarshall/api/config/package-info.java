@@ -9,7 +9,9 @@
  */
 /**
  * The configuration levels and origins of the local API: the closed set of levels an effective
- * value is resolved from, and the value with the origin it overrides and its revision.
+ * value is resolved from, the value with the origin it overrides and its revision, and the
+ * configuration check request, finding, consequence class and result of {@code POST
+ * /api/v1/config/check}.
  * <p>
  * Specification: {@code doc/specification/runtime-model/01-processes-and-transport.adoc} (Local API,
  * {@code GET /api/v1/config}) and {@code pm-mcp-core/doc/specification/store-schemas/08-project-configuration-local.adoc}

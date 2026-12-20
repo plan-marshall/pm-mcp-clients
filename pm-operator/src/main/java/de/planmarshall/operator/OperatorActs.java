@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -55,7 +56,7 @@ final class OperatorActs {
 
     private static final Set<String> WEB_READ_ACTIONS = Set.of(LIST);
 
-    private static final Set<String> CONFIG_READ_SUBCOMMANDS = Set.of("show");
+    private static final Set<String> CONFIG_READ_SUBCOMMANDS = Set.of("show", "check");
 
     /**
      * The verbs of the command tree that are acts as a whole (01-commands.adoc#command-tree). A
@@ -119,6 +120,7 @@ final class OperatorActs {
             case "plan" -> planAct(rest);
             case "epic" -> epicAct(rest);
             case "config" -> !rest.isEmpty() && !CONFIG_READ_SUBCOMMANDS.contains(rest.get(0));
+            case "catalogue" -> catalogueAct(rest);
             case "credentials" -> !rest.isEmpty() && !"status".equals(rest.get(0));
             case "roles" -> !rest.isEmpty() && "qualify".equals(rest.get(0));
             case "runtime" -> runtimeAct(rest);
@@ -128,6 +130,21 @@ final class OperatorActs {
             case WEB -> webAct(rest);
             default -> ACT_VERBS.contains(verb);
         };
+    }
+
+    private static boolean catalogueAct(List<String> rest) {
+        var positional = new ArrayList<String>();
+        boolean skipNext = false;
+        for (var arg : rest) {
+            if (skipNext) {
+                skipNext = false;
+            } else if ("--project".equals(arg)) {
+                skipNext = true;
+            } else if (!arg.startsWith("-")) {
+                positional.add(arg);
+            }
+        }
+        return positional.size() >= 2 && !"show".equals(positional.get(1));
     }
 
     private static boolean webAct(List<String> rest) {

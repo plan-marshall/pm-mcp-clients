@@ -17,12 +17,14 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.host.HostDetection;
+import de.planmarshall.api.host.ProfileDocumentReader;
 import de.planmarshall.api.message.MessageCatalogue;
 
 /**
  * Gate for operator acts (PM-SEC-3): verifies that the process is attached to an interactive
  * terminal ({@code System.console() != null && System.console().isTerminal()}) and that no
- * coding-agent environment signal from the Host Integration Table is present.
+ * coding-agent environment signal from the Harness Integration Table (the effective machine
+ * profile set) is present.
  *
  * <p>The gate guards acts only: the read-only verbs and the console entry run without it, and an
  * act calls {@link #verify()} before it sends anything. The refusal comes from the catalogue and
@@ -44,24 +46,21 @@ public final class OperatorGate {
 
     private static final String CODEX = "codex";
 
-    /** The hosts in the normative detection precedence. */
-    private static final List<String> HOST_PRECEDENCE = List.of("antigravity", "opencode", "claude", CODEX);
-
-    /** The marker of a coding-agent environment that names no host. */
+    /** The marker of a coding-agent environment that names no harness. */
     private static final String UNMAPPED_MARKER = "AI_AGENT";
 
     /** The prefix of every Codex variable: any of them marks the Codex CLI. */
     private static final String CODEX_PREFIX = "CODEX_";
 
-    /** The signals the gate knows beside the Host Integration Table, per client id. */
+    /** The signals the gate knows beside the Harness Integration Table, per client id. */
     private static final Map<String, List<String>> EXTRA_SIGNALS = Map.of(
                         "antigravity", List.of("GEMINI_CLI", "ANTIGRAVITY_AGENT"),
                         "opencode", List.of("OPENCODE_CLIENT", "OPENCODE", "OPENCODE_PID"),
                         "claude", List.of("CLAUDE_CODE", "CLAUDE_PROJECT_ROOT", "CLAUDECODE", "CLAUDE_CODE_SESSION_ID"),
                         CODEX, List.of());
 
-    /** One detected coding-agent environment: the host it belongs to and the marker that was set. */
-    private record Marker(String host, String variable) {
+    /** One detected coding-agent environment: the harness it belongs to and the marker that was set. */
+    private record Marker(String harness, String variable) {
     }
 
     private final OperatorContext context;
@@ -125,64 +124,62 @@ public final class OperatorGate {
     }
 
     /**
-     * Detects a coding-agent host from the environment variables according to the normative precedence:
-     * {@code antigravity -> opencode -> claude -> codex}.
+     * Detects a coding-agent harness from the environment variables according to the effective
+     * machine profile set and its precedence.
      *
      * @param environment the process environment
-     * @return the detected host name, {@link HostDetection#UNKNOWN} if unmapped, or empty if none
+     * @return the detected harness id, {@link HostDetection#UNKNOWN} if unmapped, or empty if none
      */
-    public static Optional<String> detectHost(Map<String, String> environment) {
-        var marker = detectMarker(environment);
-        return marker == null ? Optional.empty() : Optional.of(marker.host());
+    public static Optional<String> detectHarness(Map<String, String> environment) {
+        var harnesses = harnessesFor(environment);
+        var marker = detectMarker(environment, harnesses);
+        return marker == null ? Optional.empty() : Optional.of(marker.harness());
     }
 
     /**
-     * Names the first coding-agent marker of an environment, in the normative precedence.
+     * Names the first coding-agent marker of an environment, in the effective precedence.
      *
      * @param environment the process environment
      * @return the marker, or {@code null} when the environment carries none
      */
     private static @Nullable Marker detectMarker(Map<String, String> environment) {
-        for (var host : hostsInPrecedence()) {
-            var variable = matchedSignal(host, environment);
+        return detectMarker(environment, harnessesFor(environment));
+    }
+
+    private static @Nullable Marker detectMarker(Map<String, String> environment,
+                        List<HostDetection.Harness> harnesses) {
+        for (var harness : harnesses) {
+            var variable = matchedSignal(harness.client(), environment, harnesses);
             if (variable != null) {
-                return new Marker(host, variable);
+                return new Marker(harness.client(), variable);
             }
         }
 
-        if (HostDetection.agentSignalPresent(environment)) {
+        if (HostDetection.agentSignalPresent(environment, harnesses)) {
             return new Marker(HostDetection.UNKNOWN, UNMAPPED_MARKER);
         }
 
         return null;
     }
 
-    /**
-     * @return the client ids of the Host Integration Table in the normative precedence, then any
-     *         host a later profile adds after it
-     */
-    private static List<String> hostsInPrecedence() {
-        var hosts = new ArrayList<>(HOST_PRECEDENCE);
-        for (var host : HostDetection.HOSTS) {
-            if (!hosts.contains(host.client())) {
-                hosts.add(host.client());
-            }
-        }
-        return hosts;
+    private static List<HostDetection.Harness> harnessesFor(Map<String, String> environment) {
+        return HostDetection.fromProfiles(ProfileDocumentReader.readEffectiveProfiles(environment));
     }
 
     /**
-     * @param hostName    the client id of the Host Integration Table
+     * @param harnessId   the client id of the Harness Integration Table
      * @param environment the process environment
-     * @return the variable of the first matching signal of that host, or {@code null}
+     * @param harnesses   the effective profile rows
+     * @return the variable of the first matching signal of that harness, or {@code null}
      */
-    private static @Nullable String matchedSignal(String hostName, Map<String, String> environment) {
-        for (var signal : signalsOf(hostName)) {
+    private static @Nullable String matchedSignal(String harnessId, Map<String, String> environment,
+                        List<HostDetection.Harness> harnesses) {
+        for (var signal : signalsOf(harnessId, harnesses)) {
             if (signal.matches(environment)) {
                 return signal.variable();
             }
         }
-        if (CODEX.equals(hostName)) {
+        if (CODEX.equals(harnessId)) {
             return environment.keySet().stream().filter(key -> key.startsWith(CODEX_PREFIX)).sorted().findFirst()
                                 .orElse(null);
         }
@@ -190,16 +187,17 @@ public final class OperatorGate {
     }
 
     /**
-     * @param hostName the client id of the Host Integration Table
+     * @param harnessId the client id of the Harness Integration Table
+     * @param harnesses the effective profile rows
      * @return its signals, primary first, then the ones the table does not carry
      */
-    private static List<HostDetection.Signal> signalsOf(String hostName) {
+    private static List<HostDetection.Signal> signalsOf(String harnessId, List<HostDetection.Harness> harnesses) {
         var signals = new ArrayList<HostDetection.Signal>();
-        HostDetection.host(hostName).ifPresent(host -> {
-            signals.addAll(host.primarySignals());
-            signals.addAll(host.secondarySignals());
+        HostDetection.harness(harnessId, harnesses).ifPresent(harness -> {
+            signals.addAll(harness.primarySignals());
+            signals.addAll(harness.secondarySignals());
         });
-        for (var variable : EXTRA_SIGNALS.getOrDefault(hostName, List.of())) {
+        for (var variable : EXTRA_SIGNALS.getOrDefault(harnessId, List.of())) {
             signals.add(HostDetection.Signal.present(variable));
         }
         return signals;

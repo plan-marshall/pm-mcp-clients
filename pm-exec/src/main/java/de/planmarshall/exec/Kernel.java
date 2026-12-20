@@ -89,4 +89,12 @@ interface Kernel {
      * @return the {@code errno} of the failed call
      */
     int execve(List<String> argv);
+
+    /**
+     * Attempts to write a probe file after the confinement is applied, for {@code --self-check}.
+     *
+     * @param path the probe file's path
+     * @return whether the write succeeded
+     */
+    boolean attemptWrite(Path path);
 }
