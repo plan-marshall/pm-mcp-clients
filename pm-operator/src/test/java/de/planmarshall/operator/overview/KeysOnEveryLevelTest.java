@@ -14,15 +14,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import de.cuioss.test.generator.junit.EnableGeneratorController;
+import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.ClientEnvironment;
@@ -55,15 +60,15 @@ import org.junit.jupiter.api.io.TempDir;
 @EnableGeneratorController
 class KeysOnEveryLevelTest {
 
-    private static final java.time.Clock CLOCK = java.time.Clock.fixed(
-                        java.time.Instant.parse("2026-10-20T12:00:00Z"), java.time.ZoneOffset.UTC);
+    private static final Clock CLOCK = Clock.fixed(
+                        Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
     private static final String PROJECT = "proj-1";
     private static final String PLAN = "plan-1";
     private static final String EPIC = "epic-1";
     private static final String QUESTION = "Should the relay keep the legacy v1 token format for migration clients during the transition?";
 
     @TempDir
-    java.nio.file.Path tempDir;
+    Path tempDir;
 
     private final Map<String, String> bodyOf = new ConcurrentHashMap<>();
     private RuntimeFixture fixture;
@@ -121,43 +126,43 @@ class KeysOnEveryLevelTest {
 
     private static String process(String planId) {
         return """
-                        {"plan_id":"%s","title":"Plan One",
-                         "project":{"project_id":"%s","display_name":"Project One"},
-                         "epic":{"epic_id":"%s","title":"Epic One"},
-                         "current_phase":"execute","phase_state":"running","duration_seconds":60,
-                         "nodes":[
-                           {"node_id":"execute","title":"phase execute","kind":"phase","state":"running",
-                            "sub_nodes":[
-                              {"node_id":"execute.work","title":"execute.work","kind":"tasks","state":"running",
-                               "leaf_tasks":[
-                                 {"task_id":"TASK-003","role":"implement","harness":"claude","model":"sonnet",
-                                  "attempt":1,"status":"running","duration_seconds":60,"tokens_so_far":100}]}]}],
-                         "current_position_path":["execute","execute.work","TASK-003"]}
-                        """.formatted(planId, PROJECT, EPIC);
+                            {"plan_id":"%s","title":"Plan One",
+                             "project":{"project_id":"%s","display_name":"Project One"},
+                             "epic":{"epic_id":"%s","title":"Epic One"},
+                             "current_phase":"execute","phase_state":"running","duration_seconds":60,
+                             "nodes":[
+                               {"node_id":"execute","title":"phase execute","kind":"phase","state":"running",
+                                "sub_nodes":[
+                                  {"node_id":"execute.work","title":"execute.work","kind":"tasks","state":"running",
+                                   "leaf_tasks":[
+                                     {"task_id":"TASK-003","role":"implement","harness":"claude","model":"sonnet",
+                                      "attempt":1,"status":"running","duration_seconds":60,"tokens_so_far":100}]}]}],
+                             "current_position_path":["execute","execute.work","TASK-003"]}
+                            """.formatted(planId, PROJECT, EPIC);
     }
 
     private static String activity() {
         return """
-                        {"task_id":"TASK-003","role":"implement","harness":"claude","model":"sonnet",
-                         "attempt":1,"duration_seconds":60,"tokens_so_far":100,
-                         "entries":[
-                           {"timestamp":"14:02:11","kind":"text","content":"Reading the transport."},
-                           {"timestamp":"14:02:20","kind":"tool_call","tool_name":"read",
-                            "tool_target":"Transport.java"},
-                           {"timestamp":"14:03:41","kind":"question","content":"%s"}]}
-                        """.formatted(QUESTION);
+                            {"task_id":"TASK-003","role":"implement","harness":"claude","model":"sonnet",
+                             "attempt":1,"duration_seconds":60,"tokens_so_far":100,
+                             "entries":[
+                               {"timestamp":"14:02:11","kind":"text","content":"Reading the transport."},
+                               {"timestamp":"14:02:20","kind":"tool_call","tool_name":"read",
+                                "tool_target":"Transport.java"},
+                               {"timestamp":"14:03:41","kind":"question","content":"%s"}]}
+                            """.formatted(QUESTION);
     }
 
     private static String epic() {
         return """
-                        {"epic_id":"%s","project_id":"%s","display_name":"Epic One","state":"running",
-                         "auto_start":true,"overlap_max_files":0,"scope":1,"running":1,
-                         "workstreams":[{"id":"WS-1","name":"One","open":%s,
-                           "rows":[{"plan_id":"%s","title":"Plan One","status":"running"}]}],
-                         "sources":[],"landings":0,"events":[],
-                         "findings":{"new":0,"open":0,"kept":0},
-                         "watches":{"new":0,"open":0,"kept":0}}
-                        """.formatted(EPIC, PROJECT, "true", PLAN);
+                            {"epic_id":"%s","project_id":"%s","display_name":"Epic One","state":"running",
+                             "auto_start":true,"overlap_max_files":0,"scope":1,"running":1,
+                             "workstreams":[{"id":"WS-1","name":"One","open":%s,
+                               "rows":[{"plan_id":"%s","title":"Plan One","status":"running"}]}],
+                             "sources":[],"landings":0,"events":[],
+                             "findings":{"new":0,"open":0,"kept":0},
+                             "watches":{"new":0,"open":0,"kept":0}}
+                            """.formatted(EPIC, PROJECT, "true", PLAN);
     }
 
     private static String decision(String id) {
@@ -197,7 +202,7 @@ class KeysOnEveryLevelTest {
     private String rowOf(String text) {
         return app.stack().visibleRows().stream().filter(row -> row.line().contains(text)).map(TuiRow::id)
                             .findFirst().orElseThrow(() -> new AssertionError("no row names " + text + ": "
-                                                + app.stack().visibleRows()));
+                            + app.stack().visibleRows()));
     }
 
     private List<String> rowIds() {
@@ -280,7 +285,7 @@ class KeysOnEveryLevelTest {
         openOverview();
         var group = ProjectsOverviewLevel.groupRowId(OverviewGroup.DECIDE);
         var item = ProjectsOverviewLevel.rowIdOf(
-                            de.planmarshall.api.overview.NeedsOperatorPage.fromJson(needs(decision("Q-1"),
+                            NeedsOperatorPage.fromJson(needs(decision("Q-1"),
                                                 epicNeed())).items().getFirst());
         app.stack().select(group);
         assertTrue(keys.handle(TuiKeyAction.OPEN));

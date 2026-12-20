@@ -664,7 +664,7 @@ public final class StateDialogue {
         var choices = new ArrayList<ChoicePrompt.StateChoice>();
         for (var link : frame.links()) {
             var key = linkKey(link);
-            if (key != null && "Enter".equalsIgnoreCase(key) && !link.preselected()) {
+            if ("Enter".equalsIgnoreCase(key) && !link.preselected()) {
                 // Enter always takes the primary link; a second link carries its number.
                 key = null;
             }

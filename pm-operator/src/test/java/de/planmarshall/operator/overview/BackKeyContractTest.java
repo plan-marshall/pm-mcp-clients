@@ -14,19 +14,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
-import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.ClientEnvironment;
@@ -34,14 +36,12 @@ import de.planmarshall.operator.ConsoleNoticeBuffer;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OverviewStateStore;
 import de.planmarshall.operator.tui.Glyphs;
-import de.planmarshall.operator.tui.TuiLayout;
-import de.planmarshall.operator.tui.TuiLevel;
-import de.planmarshall.operator.tui.TuiScreen;
-import de.planmarshall.operator.tui.TuiScreenDriver;
-import de.planmarshall.operator.tui.TuiSegment;
-import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiKeyRegistry;
+import de.planmarshall.operator.tui.TuiLayout;
+import de.planmarshall.operator.tui.TuiLevel;
+import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiScreenDriver;
 import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
 import org.junit.jupiter.api.AfterEach;
@@ -70,7 +70,7 @@ class BackKeyContractTest {
     private static final String EPIC = "epic-1";
 
     @TempDir
-    java.nio.file.Path tempDir;
+    Path tempDir;
 
     private final Map<String, String> bodyOf = new ConcurrentHashMap<>();
     private RuntimeFixture fixture;
@@ -128,27 +128,27 @@ class BackKeyContractTest {
 
     private static String process(String planId) {
         return """
-                        {"plan_id":"%s","title":"Plan One",
-                         "project":{"project_id":"%s","display_name":"Project One"},
-                         "epic":{"epic_id":"%s","title":"Epic One"},
-                         "current_phase":"execute","phase_state":"running","duration_seconds":60,
-                         "nodes":[
-                           {"node_id":"execute","title":"phase execute","kind":"phase","state":"running",
-                            "sub_nodes":[
-                              {"node_id":"execute.work","title":"execute.work","kind":"tasks","state":"running",
-                               "leaf_tasks":[
-                                 {"task_id":"TASK-003","role":"implement","harness":"claude","model":"sonnet",
-                                  "attempt":1,"status":"running","duration_seconds":60,"tokens_so_far":100}]}]}],
-                         "current_position_path":["execute","execute.work","TASK-003"]}
-                        """.formatted(planId, PROJECT, EPIC);
+                            {"plan_id":"%s","title":"Plan One",
+                             "project":{"project_id":"%s","display_name":"Project One"},
+                             "epic":{"epic_id":"%s","title":"Epic One"},
+                             "current_phase":"execute","phase_state":"running","duration_seconds":60,
+                             "nodes":[
+                               {"node_id":"execute","title":"phase execute","kind":"phase","state":"running",
+                                "sub_nodes":[
+                                  {"node_id":"execute.work","title":"execute.work","kind":"tasks","state":"running",
+                                   "leaf_tasks":[
+                                     {"task_id":"TASK-003","role":"implement","harness":"claude","model":"sonnet",
+                                      "attempt":1,"status":"running","duration_seconds":60,"tokens_so_far":100}]}]}],
+                             "current_position_path":["execute","execute.work","TASK-003"]}
+                            """.formatted(planId, PROJECT, EPIC);
     }
 
     private static String activity() {
         return """
-                        {"task_id":"TASK-003","role":"implement","harness":"claude","model":"sonnet",
-                         "attempt":1,"duration_seconds":60,"tokens_so_far":100,
-                         "entries":[{"timestamp":"14:02:11","kind":"text","content":"wrote a line"}]}
-                        """;
+                            {"task_id":"TASK-003","role":"implement","harness":"claude","model":"sonnet",
+                             "attempt":1,"duration_seconds":60,"tokens_so_far":100,
+                             "entries":[{"timestamp":"14:02:11","kind":"text","content":"wrote a line"}]}
+                            """;
     }
 
     private static String epic() {
@@ -196,7 +196,7 @@ class BackKeyContractTest {
     private String rowOf(String text) {
         return app.stack().visibleRows().stream().filter(row -> row.line().contains(text)).map(TuiRow::id)
                             .findFirst().orElseThrow(() -> new AssertionError("no row names " + text + ": "
-                                                + app.stack().visibleRows()));
+                            + app.stack().visibleRows()));
     }
 
     private String footerAt(int columns) {
@@ -229,7 +229,7 @@ class BackKeyContractTest {
             for (var locale : List.of("en", "de")) {
                 for (var columns : List.of(80, 120, 200)) {
                     var footer = TuiKeyRegistry.footer(kind, locale, 7, columns - 1);
-                    var lower = footer.toLowerCase(java.util.Locale.ROOT);
+                    var lower = footer.toLowerCase(Locale.ROOT);
                     if (lower.contains("close") || lower.contains("schlie")) {
                         failures.add(kind + " " + locale + " " + columns + ": " + footer);
                     }

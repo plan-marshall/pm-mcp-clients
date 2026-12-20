@@ -346,7 +346,7 @@ class PlanViewFullScreenTest {
 
             for (int step = 0; step < 5
                                 && virtual.screen().lines().stream().filter(line -> line.startsWith("\u25b6"))
-                                                    .noneMatch(line -> line.contains("execute.envelope")); step++) {
+                                .noneMatch(line -> line.contains("execute.envelope")); step++) {
                 virtual.type("k");
                 delay(60L);
             }

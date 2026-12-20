@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -76,7 +77,7 @@ class OnboardingKeySetTest {
                         // Enter always takes the primary link; a second link carries its number.
                         continue;
                     }
-                    byKey.computeIfAbsent(key.toLowerCase(java.util.Locale.ROOT), k -> new ArrayList<>()).add(link.id());
+                    byKey.computeIfAbsent(key.toLowerCase(Locale.ROOT), k -> new ArrayList<>()).add(link.id());
                     if (key.matches("\\d|\\?")) {
                         failures.add(locale + " " + stateId + ": link " + link.id() + " uses non-letter key "
                                             + key);

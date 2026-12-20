@@ -22,10 +22,10 @@ import java.util.List;
 import de.planmarshall.api.control.ActionAvailability;
 import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.control.WorkActions;
-import de.planmarshall.operator.projects.ProjectOpenEntry;
-import de.planmarshall.operator.projects.ProjectsExplorerActions;
 import de.planmarshall.api.project.EnrolledProject;
 import de.planmarshall.api.project.ProjectReadiness;
+import de.planmarshall.operator.projects.ProjectOpenEntry;
+import de.planmarshall.operator.projects.ProjectsExplorerActions;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLevel;
@@ -81,7 +81,7 @@ class MnemonicCollisionTest {
                                                 menu.entries().size(),
                                                 context + " repeats a mnemonic: " + triggers(menu.entries())),
                             () -> assertTrue(menu.entries().stream()
-                                                .noneMatch(entry -> "a".equals(entry.trigger())),
+                                                                    .noneMatch(entry -> "a".equals(entry.trigger())),
                                                 context + " uses a as a mnemonic: " + triggers(menu.entries())));
     }
 
@@ -149,8 +149,8 @@ class MnemonicCollisionTest {
             assertTrue(added.stream().noneMatch(entry -> "a".equals(entry.trigger())), locale + " being added uses a");
         }
         assertTrue(TuiKeyRegistry.bindings(TuiLevel.Kind.PROJECTS).stream()
-                            .noneMatch(binding -> binding.action() == TuiKeyAction.ENROL_AGAIN
-                                                && "a".equals(binding.trigger())),
+                                                .noneMatch(binding -> binding.action() == TuiKeyAction.ENROL_AGAIN
+                                                                    && "a".equals(binding.trigger())),
                             "the explorer binds enrol again to a");
     }
 }

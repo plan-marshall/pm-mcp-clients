@@ -10,6 +10,7 @@
 package de.planmarshall.operator.tui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
@@ -96,7 +97,7 @@ class FooterDesignTest {
     void reportsAndLeaveAreKeptAtEightyColumns() {
         var overview = footer(TuiLevel.Kind.OVERVIEW, "en", 80);
         var planDe = footer(TuiLevel.Kind.PLAN, "de", 80);
-        assertEquals(true, overview.contains("R 7 reports") && overview.contains("/ filter"), overview);
-        assertEquals(true, planDe.contains("q verlasse"), planDe);
+        assertTrue(overview.contains("R 7 reports") && overview.contains("/ filter"), overview);
+        assertTrue(planDe.contains("q verlasse"), planDe);
     }
 }

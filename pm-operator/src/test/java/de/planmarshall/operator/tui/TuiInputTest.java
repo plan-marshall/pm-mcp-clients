@@ -22,7 +22,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
-
 import org.awaitility.Awaitility;
 
 import org.junit.jupiter.api.DisplayName;
@@ -202,8 +201,8 @@ class TuiInputTest {
                 try {
                     result.set(new TuiScreenDriver(virtual.terminal(), "en")
                                         .run(() -> new TuiScreen("Running work", stack.level().kind(),
-                                                            stack.visibleRows(), stack.selectedIndex(), "", false, true,
-                                                            0, null, menu, null),
+                                                                                stack.visibleRows(), stack.selectedIndex(), "", false, true,
+                                                                                0, null, menu, null),
                                                             handler(stack, seen)));
                 } catch (IOException exception) {
                     throw new IllegalStateException(exception);

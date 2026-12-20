@@ -16,7 +16,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
+
+import de.planmarshall.api.message.MessageCatalogue;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -69,15 +72,15 @@ class HelpOverlayTest {
             assertAll(locale,
                                 () -> assertTrue(views.contains(TuiKeyRegistry.displayOf("E"))
                                                     && views.contains(TuiKeyRegistry.label(TuiKeyAction.ENDED,
-                                                                        TuiLevel.Kind.OVERVIEW, locale, 0)),
+                                                    TuiLevel.Kind.OVERVIEW, locale, 0)),
                                                     views),
                                 () -> assertTrue(views.contains(TuiKeyRegistry.displayOf("S"))
                                                     && views.contains(TuiKeyRegistry.label(TuiKeyAction.SYSTEM,
-                                                                        TuiLevel.Kind.OVERVIEW, locale, 0)),
+                                                    TuiLevel.Kind.OVERVIEW, locale, 0)),
                                                     views),
                                 () -> assertTrue(views.contains(TuiKeyRegistry.displayOf("R"))
                                                     && views.contains(TuiKeyRegistry.label(TuiKeyAction.REPORTS,
-                                                                        TuiLevel.Kind.OVERVIEW, locale, 0)),
+                                                    TuiLevel.Kind.OVERVIEW, locale, 0)),
                                                     views),
                                 () -> assertFalse(actions.contains("ended work"), actions),
                                 () -> assertFalse(actions.contains("beendete Arbeit"), actions));
@@ -126,11 +129,11 @@ class HelpOverlayTest {
                             () -> assertTrue(rendered.stream().noneMatch(line -> line.toAnsi().contains("[7m")),
                                                 rendered.stream().map(Object::toString).toList().toString()),
                             () -> assertTrue(rendered.stream().skip(2).limit(20)
-                                                .allMatch(line -> {
-                                                    var text = line.toString();
-                                                    return text.startsWith("┌") || text.startsWith("│")
-                                                                        || text.startsWith("└");
-                                                }),
+                                                                    .allMatch(line -> {
+                                                                        var text = line.toString();
+                                                                        return text.startsWith("┌") || text.startsWith("│")
+                                                                                            || text.startsWith("└");
+                                                                    }),
                                                 rendered.stream().map(Object::toString).toList().toString())
         );
     }
@@ -162,13 +165,13 @@ class HelpOverlayTest {
         }
 
         static String views(String locale) {
-            return de.planmarshall.api.message.MessageCatalogue.format(locale,
-                                "operator.overview.help.views", java.util.Map.of());
+            return MessageCatalogue.format(locale,
+                                "operator.overview.help.views", Map.of());
         }
 
         static String actions(String locale) {
-            return de.planmarshall.api.message.MessageCatalogue.format(locale,
-                                "operator.overview.keys.actions", java.util.Map.of());
+            return MessageCatalogue.format(locale,
+                                "operator.overview.keys.actions", Map.of());
         }
     }
 }
