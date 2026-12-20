@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -90,7 +91,7 @@ class PrintedWideColumnsTest {
                                 () -> assertEquals(item.kind() == NeedsOperatorKind.DECISION ? "Q-202" : "",
                                                     line.substring(idStart, idStart + 6).strip()),
                                 () -> assertEquals(scope, line.substring(scopeStart, scopeStart + 8).strip()),
-                                () -> assertTrue(!line.substring(subjectStart, ageStart).isBlank(), line),
+                                () -> assertFalse(line.substring(subjectStart, ageStart).isBlank(), line),
                                 () -> assertEquals(command, line.substring(commandStart)));
         }
     }

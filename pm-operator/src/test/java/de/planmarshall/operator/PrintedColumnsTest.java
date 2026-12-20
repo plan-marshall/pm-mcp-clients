@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -20,7 +21,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -188,7 +188,7 @@ class PrintedColumnsTest {
                                 () -> assertEquals(act, line.substring(actStart, actStart + actWidth).strip()),
                                 () -> assertEquals(expectedId, line.substring(idStart, idStart + 6).strip()),
                                 () -> assertEquals(scope, line.substring(scopeStart, scopeStart + 8).strip()),
-                                () -> assertTrue(!line.substring(subjectStart, ageStart).isBlank(), line),
+                                () -> assertFalse(line.substring(subjectStart, ageStart).isBlank(), line),
                                 () -> assertEquals(age, line.substring(ageStart, commandStart - 1).strip()),
                                 () -> assertEquals(command, line.substring(commandStart)));
         }
@@ -247,8 +247,8 @@ class PrintedColumnsTest {
                                                     line.substring(phaseStart, phaseStart + phaseWidth).strip(),
                                                     line),
                                 () -> assertTrue(line.substring(stateStart)
-                                                    .startsWith(OverviewFormatting.formatPhaseState("de",
-                                                                        plan.phaseState(), plan.pausingPoint())),
+                                                                        .startsWith(OverviewFormatting.formatPhaseState("de",
+                                                                                            plan.phaseState(), plan.pausingPoint())),
                                                     line));
         }
     }

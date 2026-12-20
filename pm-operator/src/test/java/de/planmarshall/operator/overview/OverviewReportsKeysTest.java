@@ -171,8 +171,8 @@ class OverviewReportsKeysTest {
     }
 
     private String statusLine() {
-        var rows = app.buildScreen().rows();
-        return rows.getLast().line().trim();
+        var status = app.buildScreen().status();
+        return status == null ? "" : status.trim();
     }
 
     private List<String> reportRowIds() {

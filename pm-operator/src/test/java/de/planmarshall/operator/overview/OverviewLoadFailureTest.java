@@ -199,9 +199,8 @@ class OverviewLoadFailureTest {
         app.loadInitialData(context.runtime(true));
 
         assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
-        var screen = app.buildScreen().rows();
         assertEquals(ErrorTexts.title("en", "not_found") + " " + ErrorTexts.cause("en", "not_found"),
-                            screen.getLast().line().trim());
+                            app.buildScreen().status());
     }
 
     private static String lines(List<TuiRow> rows) {

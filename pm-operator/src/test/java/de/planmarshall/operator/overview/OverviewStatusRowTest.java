@@ -23,7 +23,6 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 
 import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -39,9 +38,9 @@ import de.planmarshall.operator.tui.VirtualScreenTerminal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -136,8 +135,8 @@ class OverviewStatusRowTest {
 
     @ParameterizedTest(name = "{0}x{1}, selected row {2}")
     @CsvSource({"80, 24, 0", "80, 24, 14", "80, 24, 29",
-                "120, 40, 0", "120, 40, 14", "120, 40, 29",
-                "200, 50, 0", "200, 50, 14", "200, 50, 29"})
+                        "120, 40, 0", "120, 40, 14", "120, 40, 29",
+                        "200, 50, 0", "200, 50, 14", "200, 50, 29"})
     @DisplayName("a refusal row stays in the viewport whatever the selection and scroll position")
     void refusalStaysInTheViewport(int columns, int rows, int selected) throws Exception {
         var virtual = VirtualScreenTerminal.create(120, 30);
@@ -154,7 +153,7 @@ class OverviewStatusRowTest {
                                                 "the refusal row is in the viewport at " + columns + "x" + rows
                                                                     + " with row " + selected + " selected:\n" + text),
                             () -> assertTrue(lines.subList(2, rows - 2).stream()
-                                                .anyMatch(line -> line.toString().contains(refusal)),
+                                                                    .anyMatch(line -> line.toString().contains(refusal)),
                                                 "the refusal is drawn in the body frame, above the footer rule:\n"
                                                                     + text));
     }
