@@ -52,7 +52,6 @@ import picocli.CommandLine.Model.OptionSpec;
  */
 final class ConsoleCompleter implements Completer {
 
-    private static final Set<String> CONSOLE_ONLY = Set.of("exit", "help", "tui");
     private static final Map<String, String> CONSOLE_DESCRIPTIONS = Map.of(
                         "exit", "operator.console.verb.exit",
                         "help", "operator.console.verb.help",
@@ -109,26 +108,35 @@ final class ConsoleCompleter implements Completer {
 
     private static @Nullable CommandLine activeSpec(@Nullable CommandLine verbSpec, List<String> preceding) {
         var current = verbSpec;
-        for (int i = 1; i < preceding.size() && current != null; i++) {
-            var token = preceding.get(i);
+        int index = 1;
+        while (index < preceding.size() && current != null) {
+            var token = preceding.get(index);
             if (token.startsWith("-")) {
-                var option = findOption(current, token);
-                if (option != null && option.arity().max() > 0) {
-                    int skipped = 0;
-                    while (skipped < option.arity().max() && i + 1 < preceding.size()
-                                        && !preceding.get(i + 1).startsWith("-")) {
-                        i++;
-                        skipped++;
-                    }
-                }
+                index = skipOptionValues(current, token, index, preceding);
             } else {
                 var sub = current.getSubcommands().get(token);
                 if (sub != null) {
                     current = sub;
                 }
+                index++;
             }
         }
         return current;
+    }
+
+    private static int skipOptionValues(CommandLine spec, String token, int index, List<String> preceding) {
+        var option = findOption(spec, token);
+        int next = index + 1;
+        if (option == null || option.arity().max() <= 0) {
+            return next;
+        }
+        int skipped = 0;
+        while (skipped < option.arity().max() && next < preceding.size()
+                            && !preceding.get(next).startsWith("-")) {
+            next++;
+            skipped++;
+        }
+        return next;
     }
 
     private static @Nullable OptionSpec findOption(CommandLine spec, String name) {
@@ -171,7 +179,7 @@ final class ConsoleCompleter implements Completer {
     private void addVerbs(String locale, String verb, Map<String, Candidate> found) {
         var group = heading(locale, "operator.completion.heading.subcommands", Map.of("verb", verb));
         for (var name : OperatorVerbs.completer()) {
-            var description = CONSOLE_ONLY.contains(name)
+            var description = CONSOLE_DESCRIPTIONS.containsKey(name)
                                 ? MessageCatalogue.format(locale, CONSOLE_DESCRIPTIONS.get(name), Map.of())
                                 : descriptionOf(root.getSubcommands().get(name));
             add(found, new Candidate(name, name, group, description, null, null, true));
@@ -526,32 +534,44 @@ final class ConsoleHistorySearch implements Widget {
     }
 
     private void handleKey(int c, StringBuilder query, SearchState state) {
-        boolean queryChanged = false;
         if (c == 127 || c == 8) {
-            if (!query.isEmpty()) {
-                query.deleteCharAt(query.length() - 1);
-                queryChanged = true;
+            if (deleteLast(query)) {
+                refreshNewest(query, state);
             }
         } else if (c == 18) {
-            // Ctrl+R walks to the older match before the selected one, keeping it for Enter.
-            var history = reader.getHistory();
-            if (!history.isEmpty()) {
-                int start = state.index >= 0 ? state.index - 1 : history.last();
-                var older = findBefore(query.toString(), start);
-                if (older != null) {
-                    state.index = older.index();
-                    state.line = older.line();
-                }
-            }
+            walkOlder(query, state);
         } else if (c >= 32) {
             query.append((char) c);
-            queryChanged = true;
+            refreshNewest(query, state);
         }
-        if (queryChanged) {
-            var newest = findBefore(query.toString(), reader.getHistory().last());
-            state.index = newest != null ? newest.index() : -1;
-            state.line = newest != null ? newest.line() : null;
+    }
+
+    private static boolean deleteLast(StringBuilder query) {
+        if (query.isEmpty()) {
+            return false;
         }
+        query.deleteCharAt(query.length() - 1);
+        return true;
+    }
+
+    private void walkOlder(StringBuilder query, SearchState state) {
+        // Ctrl+R walks to the older match before the selected one, keeping it for Enter.
+        var history = reader.getHistory();
+        if (history.isEmpty()) {
+            return;
+        }
+        int start = state.index >= 0 ? state.index - 1 : history.last();
+        var older = findBefore(query.toString(), start);
+        if (older != null) {
+            state.index = older.index();
+            state.line = older.line();
+        }
+    }
+
+    private void refreshNewest(StringBuilder query, SearchState state) {
+        var newest = findBefore(query.toString(), reader.getHistory().last());
+        state.index = newest != null ? newest.index() : -1;
+        state.line = newest != null ? newest.line() : null;
     }
 
     private void replaceBuffer(String text) {

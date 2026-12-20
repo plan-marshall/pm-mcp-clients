@@ -411,7 +411,7 @@ public final class PmOperator implements Callable<Integer> {
                 return MessageCatalogue.format(locale, prefix + "unknown_verb", Map.of("verb", first));
             }
             return MessageCatalogue.format(locale, prefix + "unknown_option",
-                                Map.of("option", first, "verb", "pm-operator", "hint", "pm-operator"));
+                                Map.of("option", first, "verb", PROGRAM_NAME, "hint", PROGRAM_NAME));
         }
         var verb = cmd.getCommandName();
         if (first.startsWith("-")) {

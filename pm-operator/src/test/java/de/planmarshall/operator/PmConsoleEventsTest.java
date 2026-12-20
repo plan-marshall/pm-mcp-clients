@@ -279,7 +279,7 @@ class PmConsoleEventsTest {
     @DisplayName("the extra status reads stay within the refresh deadline")
     void extraStatusReadsStayWithinDeadline() throws Exception {
         var release = new CountDownLatch(1);
-        try {
+        try (AutoCloseable _ = release::countDown) {
             fixture.start((request, response) -> {
                 if ("/api/v1/status".equals(request.target())) {
                     response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"needs_operator\":{}}");
@@ -301,8 +301,6 @@ class PmConsoleEventsTest {
                 var elapsed = Duration.ofNanos(System.nanoTime() - started);
                 assertTrue(elapsed.compareTo(Duration.ofMillis(1800)) < 0, elapsed.toString());
             }
-        } finally {
-            release.countDown();
         }
     }
 

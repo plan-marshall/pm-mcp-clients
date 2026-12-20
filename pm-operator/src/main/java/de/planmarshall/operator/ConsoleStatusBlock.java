@@ -38,10 +38,6 @@ public final class ConsoleStatusBlock {
     private static final String WEB = "web";
     private static final String VERSION = "version";
     private static final String GAP = "   ";
-    private static final String DECIDE = "decide";
-    private static final String REVIEW = "review";
-    private static final String UNBLOCK = "unblock";
-    private static final String MACHINE = "machine";
     private static final String COUNT = "count";
 
     private ConsoleStatusBlock() {
@@ -65,10 +61,9 @@ public final class ConsoleStatusBlock {
      */
     private static Map<String, Integer> breakdown(@Nullable Map<String, Object> status) {
         var counts = new LinkedHashMap<String, Integer>();
-        counts.put(DECIDE, 0);
-        counts.put(REVIEW, 0);
-        counts.put(UNBLOCK, 0);
-        counts.put(MACHINE, 0);
+        for (var group : OverviewGroup.values()) {
+            counts.put(groupKey(group), 0);
+        }
         if (status == null || !(status.get(NEEDS_OPERATOR) instanceof Map<?, ?> needs)) {
             return counts;
         }
@@ -78,10 +73,13 @@ public final class ConsoleStatusBlock {
                 continue;
             }
             var kind = NeedsOperatorKind.fromWireOrOther(String.valueOf(entry.getKey()));
-            var group = OverviewGroup.of(kind);
-            counts.merge(group.name().toLowerCase(Locale.ROOT), count, Integer::sum);
+            counts.merge(groupKey(OverviewGroup.of(kind)), count, Integer::sum);
         }
         return counts;
+    }
+
+    private static String groupKey(OverviewGroup group) {
+        return group.name().toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -125,11 +123,13 @@ public final class ConsoleStatusBlock {
         var plainSecond = "! " + needsText + GAP + Glyphs.RUNNING + " " + runsText + GAP + Glyphs.PAUSED + " "
                             + pausedText;
         if (needs > 0) {
-            var breakdownText = MessageCatalogue.format(locale, "operator.console.status.breakdown", Map.of(
-                                DECIDE, counts.get(DECIDE),
-                                REVIEW, counts.get(REVIEW),
-                                UNBLOCK, counts.get(UNBLOCK),
-                                MACHINE, counts.get(MACHINE)));
+            var breakdownParams = new LinkedHashMap<String, Integer>();
+            for (var group : OverviewGroup.values()) {
+                var key = groupKey(group);
+                breakdownParams.put(key, counts.getOrDefault(key, 0));
+            }
+            var breakdownText = MessageCatalogue.format(locale, "operator.console.status.breakdown",
+                                breakdownParams);
             var extended = second + GAP + ": " + breakdownText;
             if (width <= 0 || TuiLayout.displayWidth(plainSecond + GAP + ": " + breakdownText) <= width) {
                 second.setLength(0);

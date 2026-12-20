@@ -47,6 +47,7 @@ import de.planmarshall.api.MachineApiPaths;
 import de.planmarshall.api.PmVersion;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.SseEvent;
+import de.planmarshall.api.http.SseReader;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.NeedsOperatorItem;
@@ -1147,18 +1148,7 @@ public final class PmConsole {
             }
             var sseReader = exchange.events();
             try {
-                SseEvent event;
-                while (running.get() && (event = sseReader.next()) != null) {
-                    var previousEventId = lastEventId;
-                    if (event.id() != null && !event.id().isBlank()) {
-                        lastEventId = event.id();
-                    }
-                    handleSseEvent(event, reader);
-                    if (RESET_EVENT.equals(event.event()) && resyncPending.get()) {
-                        // The reset id is only accepted as the new cursor once a state read succeeded.
-                        lastEventId = previousEventId;
-                    }
-                }
+                followStream(sseReader, reader);
             } finally {
                 var streamRetry = sseReader.retryMillis();
                 if (streamRetry > 0) {
@@ -1170,6 +1160,25 @@ public final class PmConsole {
             var reason = e.getMessage() != null && !e.getMessage().isBlank()
                                 ? e.getMessage() : e.getClass().getSimpleName();
             return reconnectDelay(reader, reason, namedRetryMillis);
+        }
+    }
+
+    private void followStream(SseReader sseReader, LineReader reader) throws IOException {
+        SseEvent event;
+        while (running.get() && (event = sseReader.next()) != null) {
+            applyStreamEvent(event, reader);
+        }
+    }
+
+    private void applyStreamEvent(SseEvent event, LineReader reader) {
+        var previousEventId = lastEventId;
+        if (event.id() != null && !event.id().isBlank()) {
+            lastEventId = event.id();
+        }
+        handleSseEvent(event, reader);
+        if (RESET_EVENT.equals(event.event()) && resyncPending.get()) {
+            // The reset id is only accepted as the new cursor once a state read succeeded.
+            lastEventId = previousEventId;
         }
     }
 
@@ -1292,6 +1301,19 @@ public final class PmConsole {
             resyncPending.set(true);
         }
         var notices = noticesOf(locale, eventName, eventMap, style);
+        printNotices(locale, notices, eventMap, reader);
+        if (resyncPending.get() || !notices.isEmpty() || changesWaitingItems(eventName)
+                            || NeedsOperatorNotices.isNeedsOperatorChanged(eventName, eventMap)
+                            || isRuntimeLifecycleEvent(eventName)) {
+            refreshBadges(reader.getTerminal());
+        }
+        var name = eventName != null ? eventName : "";
+        handlePairingEvent(name, notices.isEmpty() ? "" : notices.getFirst().kind(),
+                            ConsoleNotice.payloadOf(eventMap), locale, style, reader);
+    }
+
+    private void printNotices(String locale, List<NeedsOperatorNotices.Notice> notices,
+                        Map<String, Object> eventMap, LineReader reader) {
         for (var notice : notices) {
             var category = categoryOf(notice.kind());
             if (!noticeBuffer.hold(category, countOf(eventMap, category))) {
@@ -1299,14 +1321,10 @@ public final class PmConsole {
             }
             notifyOperator(reader.getTerminal(), notice.kind(), eventMap, notice.place());
         }
-        if (resyncPending.get() || !notices.isEmpty() || changesWaitingItems(eventName)
-                            || NeedsOperatorNotices.isNeedsOperatorChanged(eventName, eventMap)
-                            || isRuntimeLifecycleEvent(eventName)) {
-            refreshBadges(reader.getTerminal());
-        }
-        var name = eventName != null ? eventName : "";
-        var payload = ConsoleNotice.payloadOf(eventMap);
-        var type = notices.isEmpty() ? "" : notices.getFirst().kind();
+    }
+
+    private void handlePairingEvent(String name, String type, Map<String, Object> payload, String locale,
+                        Style style, LineReader reader) {
         if ("device.paired".equals(name)) {
             // A legacy paired notice above already named the device; the line is printed once.
             if (!"paired".equals(type)) {
@@ -1355,11 +1373,7 @@ public final class PmConsole {
      * @param terminal the terminal whose window title carries the badges
      */
     void refreshBadges(Terminal terminal) {
-        if (refreshBadgesNow(terminal)) {
-            resyncPending.set(false);
-        } else {
-            resyncPending.set(true);
-        }
+        resyncPending.set(!refreshBadgesNow(terminal));
     }
 
     private boolean refreshBadgesNow(Terminal terminal) {
