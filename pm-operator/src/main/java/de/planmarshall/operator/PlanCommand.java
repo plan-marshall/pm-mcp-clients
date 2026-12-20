@@ -568,7 +568,7 @@ public final class PlanCommand implements Callable<Integer> {
                             "harness", OutputSafety.stripControlSequences(act.harness()),
                             "model", OutputSafety.stripControlSequences(act.model()),
                             "attempt", act.attempt(),
-                            "state", MessageCatalogue.format(locale, "overview.state.running", Map.of()),
+                            KEY_STATE_ROW, MessageCatalogue.format(locale, "overview.state.running", Map.of()),
                             KEY_DURATION, duration,
                             KEY_TOKENS, tokensStr)));
 

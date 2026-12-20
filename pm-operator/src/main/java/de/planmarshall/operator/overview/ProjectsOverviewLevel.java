@@ -230,10 +230,8 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         int index = 1;
         var grouped = NeedsBand.groupItems(needsOperator.items());
         for (var group : OverviewGroup.ordered()) {
-            if (!grouped.get(group).isEmpty()) {
-                if (index++ == number) {
-                    return group;
-                }
+            if (!grouped.get(group).isEmpty() && index++ == number) {
+                return group;
             }
         }
         return null;
@@ -350,7 +348,10 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
      * @param columns the terminal width
      * @return the band's rows, without a heading or overflow row
      */
-    public List<TuiRow> bandRows(String band, String locale, Clock clock, int columns) {
+    public List<TuiRow> bandRows(@Nullable String band, String locale, Clock clock, int columns) {
+        if (band == null) {
+            return List.of();
+        }
         return switch (band) {
             case BAND_NEEDS -> needsOperator == null ? List.of()
                                 : NeedsBand.buildAll(this, locale, clock);

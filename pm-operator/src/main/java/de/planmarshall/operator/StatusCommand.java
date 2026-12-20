@@ -603,18 +603,17 @@ final class StatusCommand implements Callable<Integer> {
         var marker = needs ? needsMarker(locale, plan.needsOperatorKind()) : "           ";
 
         var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-        var phase = printed(locale, ascii, OutputSafety.stripControlSequences(plan.currentPhase()));
+        var phase = printed(ascii, OutputSafety.stripControlSequences(plan.currentPhase()));
         var rawState = plan.phaseState();
         var stateKey = "waiting_for_you".equals(rawState) ? "waiting" : rawState;
         var timeInPhase = Display.duration(locale, plan.phaseEnteredAt(), context.clock());
-        var timePart = timeInPhase.isEmpty() ? "" : printed(locale, ascii, Glyphs.SEP + timeInPhase);
-        var state = printed(locale, ascii,
-                            OverviewFormatting.formatPhaseState(locale, rawState, plan.pausingPoint()));
+        var timePart = timeInPhase.isEmpty() ? "" : printed(ascii, Glyphs.SEP + timeInPhase);
+        var state = printed(ascii, OverviewFormatting.formatPhaseState(locale, rawState, plan.pausingPoint()));
         var role = stateRole(stateKey);
         var paintedState = role == null ? state : style.paint(role, state);
-        var planWord = printed(locale, ascii, MessageCatalogue.format(locale, "common.kind.plan", Map.of()));
-        var printedMarker = printed(locale, ascii, marker);
-        var indent = printed(locale, ascii, baseIndent);
+        var planWord = printed(ascii, MessageCatalogue.format(locale, "common.kind.plan", Map.of()));
+        var printedMarker = printed(ascii, marker);
+        var indent = printed(ascii, baseIndent);
         int fixed = TuiLayout.displayWidth(indent) + TuiLayout.displayWidth(printedMarker)
                             + TuiLayout.displayWidth(planWord) + 2 + 3 + TuiLayout.displayWidth(phase)
                             + TuiLayout.displayWidth(Glyphs.SEP) + TuiLayout.displayWidth(state);
@@ -635,7 +634,7 @@ final class StatusCommand implements Callable<Integer> {
         renderPlanDetails(out, plan, baseIndent, locale);
     }
 
-    private static String printed(String locale, boolean ascii, String text) {
+    private static String printed(boolean ascii, String text) {
         return ascii ? Glyphs.ascii(text) : text;
     }
 
@@ -657,18 +656,19 @@ final class StatusCommand implements Callable<Integer> {
         if (!details.isEmpty()) {
             out.printf("%s                       %s%n", baseIndent, String.join(Glyphs.SEP, details));
         }
-        if (plan.pullRequestNumber() != null) {
+        var number = plan.pullRequestNumber();
+        if (number != null) {
             printPullRequest(out, baseIndent + "                       ", baseIndent + "        ",
-                                plan.pullRequestNumber(), plan.pullRequestUrl(), locale);
+                                number, Objects.toString(plan.pullRequestUrl(), ""), locale);
         }
     }
 
     private static void printPullRequest(PrintWriter out, String labelIndent, String urlIndent, int number,
-                        @Nullable String url, String locale) {
+                        String url, String locale) {
         out.printf("%s%s%n", labelIndent,
                             MessageCatalogue.format(locale, "operator.plan.tree.pull_request",
                                                 Map.of("number", number)));
-        var clean = OutputSafety.stripControlSequences(Objects.toString(url, ""));
+        var clean = OutputSafety.stripControlSequences(url);
         if (!clean.isBlank()) {
             out.printf("%s%s%n", urlIndent, clean);
         }

@@ -73,6 +73,7 @@ import picocli.CommandLine.Spec;
 public final class EpicCommand implements Callable<Integer> {
 
     private static final String KIND = "epic";
+    private static final String RUNNING = "running";
     private static final String STAGED = "staged";
     private static final String STATE_UNKNOWN = "state.unknown";
     private static final String EPICS_API = "/api/v1/epics/";
@@ -148,28 +149,7 @@ public final class EpicCommand implements Callable<Integer> {
      */
     private void printNeeds(PrintWriter out, String locale, String epicId, HashSet<String> planIds) {
         try {
-            var matched = new ArrayList<NeedsOperatorItem>();
-            int pageNumber = 1;
-            var path = MachineApiPaths.NEEDS_OPERATOR;
-            while (true) {
-                var response = context.runtime(false).send(HttpRequest.get(path));
-                if (response.status() != 200) {
-                    return;
-                }
-                var page = NeedsOperatorPage.fromJson(response.bodyText());
-                for (var item : page.items()) {
-                    boolean belongs = item.epic() != null && epicId.equals(item.epic().id())
-                                        || item.plan() != null && planIds.contains(item.plan().id());
-                    if (belongs) {
-                        matched.add(item);
-                    }
-                }
-                if (!page.hasOlder() || page.items().isEmpty() || pageNumber >= page.totalPages()) {
-                    break;
-                }
-                pageNumber++;
-                path = MachineApiPaths.NEEDS_OPERATOR + "?page=" + pageNumber;
-            }
+            var matched = collectEpicNeeds(epicId, planIds);
             var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
             int number = 1;
             for (var item : matched) {
@@ -179,6 +159,38 @@ public final class EpicCommand implements Callable<Integer> {
         } catch (IOException | IllegalArgumentException _) {
             // A runtime without the needs list prints the epic alone.
         }
+    }
+
+    private List<NeedsOperatorItem> collectEpicNeeds(String epicId, HashSet<String> planIds) throws IOException {
+        var matched = new ArrayList<NeedsOperatorItem>();
+        int pageNumber = 1;
+        var path = MachineApiPaths.NEEDS_OPERATOR;
+        while (true) {
+            var response = context.runtime(false).send(HttpRequest.get(path));
+            if (response.status() != 200) {
+                return matched;
+            }
+            var page = NeedsOperatorPage.fromJson(response.bodyText());
+            for (var item : page.items()) {
+                if (belongsToEpic(item, epicId, planIds)) {
+                    matched.add(item);
+                }
+            }
+            if (!hasOlderPage(page, pageNumber)) {
+                return matched;
+            }
+            pageNumber++;
+            path = MachineApiPaths.NEEDS_OPERATOR + "?page=" + pageNumber;
+        }
+    }
+
+    private static boolean belongsToEpic(NeedsOperatorItem item, String epicId, HashSet<String> planIds) {
+        return item.epic() != null && epicId.equals(item.epic().id())
+                            || item.plan() != null && planIds.contains(item.plan().id());
+    }
+
+    private static boolean hasOlderPage(NeedsOperatorPage page, int pageNumber) {
+        return page.hasOlder() && !page.items().isEmpty() && pageNumber < page.totalPages();
     }
 
     /**
@@ -488,7 +500,7 @@ public final class EpicCommand implements Callable<Integer> {
         var state = OutputSafety.stripControlSequences(epicStateWord(locale, epic.state()));
         var stateRole = OperatorStyle.stateRole(epic.state());
         var counts = MessageCatalogue.format(locale, "overview.epic.plans",
-                            Map.of("running", epic.runningPlans().size(), STAGED, epic.stagedPlans().size()));
+                            Map.of(RUNNING, epic.runningPlans().size(), STAGED, epic.stagedPlans().size()));
         var epicKind = MessageCatalogue.format(locale, "common.kind.epic", Map.of());
         out.printf("%s" + Glyphs.SEP + "%s" + Glyphs.SEP + "%s" + Glyphs.SEP + "%s%n", cleanEpicId, epicKind,
                             stateRole == null ? state : style.paint(stateRole, state), counts);
@@ -534,19 +546,16 @@ public final class EpicCommand implements Callable<Integer> {
             return;
         }
         var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-        var stateWord = ascii ? Glyphs.ascii(Display.word(locale, "plan", running ? "running" : STAGED))
-                            : Display.word(locale, "plan", running ? "running" : STAGED);
+        var stateWord = encoded(Display.word(locale, "plan", running ? RUNNING : STAGED), ascii);
         var glyph = running ? Glyphs.RUNNING : Glyphs.PLANNED;
-        var glyphText = ascii ? Glyphs.ascii(glyph) : glyph;
+        var glyphText = encoded(glyph, ascii);
         for (var plan : plans) {
             var rawTitle = OutputSafety.stripControlSequences(
                                 Display.title(locale, plan.title(), plan.planId()));
-            var phase = ascii ? Glyphs.ascii(
-                                OutputSafety.stripControlSequences(phaseWord(locale, plan.currentPhase())))
-                                : OutputSafety.stripControlSequences(phaseWord(locale, plan.currentPhase()));
-            var pState = ascii ? Glyphs.ascii(
-                                OutputSafety.stripControlSequences(planStateWord(locale, plan.phaseState())))
-                                : OutputSafety.stripControlSequences(planStateWord(locale, plan.phaseState()));
+            var phase = encoded(OutputSafety.stripControlSequences(
+                                phaseWord(locale, plan.currentPhase())), ascii);
+            var pState = encoded(OutputSafety.stripControlSequences(
+                                planStateWord(locale, plan.phaseState())), ascii);
             var pRole = OperatorStyle.stateRole(plan.phaseState());
             int fixed = 4 + TuiLayout.displayWidth(glyphText) + 1
                                 + Math.max(9, TuiLayout.displayWidth(stateWord)) + 1 + 1
@@ -563,6 +572,10 @@ public final class EpicCommand implements Callable<Integer> {
                                 ? OperatorStyle.highlight(row, glyphText, Style.Role.RUNNING, style, 0)
                                 : row);
         }
+    }
+
+    private static String encoded(String text, boolean ascii) {
+        return ascii ? Glyphs.ascii(text) : text;
     }
 
     private void printAlongsideLandings(PrintWriter out, String locale, Style style, List<String> landings) {

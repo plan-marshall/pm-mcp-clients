@@ -482,6 +482,14 @@ public final class PlanViewLevel {
 
     private void expandCurrentPath() {
         var path = tree.currentPositionPath();
+        expandPathEntries(path);
+        if (path.isEmpty()) {
+            expandDefaultNodes();
+        }
+        expandActiveAncestors(activeRowId());
+    }
+
+    private void expandPathEntries(List<String> path) {
         for (var id : path) {
             if (nodesById.containsKey(id)) {
                 expandedNodes.add(id);
@@ -492,19 +500,18 @@ public final class PlanViewLevel {
                 }
             }
         }
-        if (path.isEmpty()) {
-            for (var node : tree.nodes()) {
-                if (NodeState.fromValue(node.state()) == NodeState.WAITING_FOR_OPERATOR) {
-                    expandedNodes.add(node.nodeId());
-                }
-            }
-            for (var node : tree.nodes()) {
-                if (NodeState.fromValue(node.state()) == NodeState.RUNNING) {
-                    expandedNodes.add(node.nodeId());
-                }
+    }
+
+    private void expandDefaultNodes() {
+        for (var node : tree.nodes()) {
+            var state = NodeState.fromValue(node.state());
+            if (state == NodeState.WAITING_FOR_OPERATOR || state == NodeState.RUNNING) {
+                expandedNodes.add(node.nodeId());
             }
         }
-        var target = activeRowId();
+    }
+
+    private void expandActiveAncestors(String target) {
         if (target.startsWith(NODE_PREFIX)) {
             expandAncestors(target.substring(NODE_PREFIX.length()));
         } else if (target.startsWith(TASK_PREFIX)) {
