@@ -46,7 +46,9 @@ class PrintedWideColumnsTest {
     @Test
     @DisplayName("every later column starts at the same offset at 120 columns")
     void needsRowsAlignAt120Columns() {
-        var project = new WorkLocation("prj-" + Generators.letterStrings(3, 5).next(), "Project One");
+        var project = new WorkLocation("prj-" + Generators.letterStrings(3, 5).next(),
+                            Generators.letterStrings(4, 10).next());
+        var decisionId = "Q-" + Generators.letterStrings(3, 3).next();
         var since = Instant.parse("2026-10-20T11:00:00Z");
         var items = List.of(
                             new NeedsOperatorItem(NeedsOperatorKind.LANDING_FAILED,
@@ -54,8 +56,8 @@ class PrintedWideColumnsTest {
                                                 null, null, since, "plan"),
                             new NeedsOperatorItem(NeedsOperatorKind.CONDITION, null, project, null, null,
                                                 since.minusSeconds(60), "plan"),
-                            new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/Q-202", project, null,
-                                                null, since.minusSeconds(120), "plan"));
+                            new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + decisionId,
+                                                project, null, null, since.minusSeconds(120), "plan"));
         var rows = OverviewFormatting.printedNeedsRows(items, 1, "de", CLOCK, 120, false);
 
         int actWidth = items.stream()
@@ -89,7 +91,7 @@ class PrintedWideColumnsTest {
                                 () -> assertTrue(TuiLayout.displayWidth(line) <= 120, line),
                                 () -> assertEquals(String.valueOf(rowIndex + 1), line.substring(0, actStart).strip()),
                                 () -> assertEquals(act, line.substring(actStart, actStart + actWidth).strip()),
-                                () -> assertEquals(item.kind() == NeedsOperatorKind.DECISION ? "Q-202" : "",
+                                () -> assertEquals(item.kind() == NeedsOperatorKind.DECISION ? decisionId : "",
                                                     line.substring(idStart, idStart + 6).strip()),
                                 () -> assertEquals(scope, line.substring(scopeStart, scopeStart + 8).strip()),
                                 () -> assertFalse(line.substring(subjectStart, ageStart).isBlank(), line),
@@ -100,10 +102,12 @@ class PrintedWideColumnsTest {
     @Test
     @DisplayName("the number column measures three digits for rows numbered past 99")
     void needsRowsMeasureTheNumberColumn() {
-        var project = new WorkLocation("prj-1", "Project One");
+        var project = new WorkLocation("prj-" + Generators.letterStrings(3, 5).next(),
+                            Generators.letterStrings(4, 10).next());
+        var decisionId = "Q-" + Generators.letterStrings(3, 3).next();
         var since = Instant.parse("2026-10-20T11:00:00Z");
-        var item = new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/Q-100", project, null, null,
-                            since, "plan");
+        var item = new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + decisionId, project, null,
+                            null, since, "plan");
         var items = new ArrayList<NeedsOperatorItem>();
         for (int index = 0; index < 100; index++) {
             items.add(item);
@@ -129,5 +133,25 @@ class PrintedWideColumnsTest {
                                                                         row.lastIndexOf(command))),
                                                     row));
         }
+    }
+
+    @Test
+    @DisplayName("a long command omits the empty subject cell and keeps the row within 80 columns")
+    void longCommandOmitsTheEmptySubjectCell() {
+        var project = new WorkLocation("prj-" + Generators.letterStrings(3, 5).next(),
+                            Generators.letterStrings(4, 10).next());
+        var since = Instant.parse("2026-10-20T11:00:00Z");
+        var planId = Generators.letterStrings(70, 70).next();
+        var item = new NeedsOperatorItem(NeedsOperatorKind.CONDITION,
+                            "/api/v1/plans/" + planId, project, null, new WorkLocation(planId, planId), since,
+                            "plan");
+        var rows = OverviewFormatting.printedNeedsRows(List.of(item), 1, "en", CLOCK, 80, false);
+        var command = OverviewFormatting.formatNeedsItemCommand(item);
+
+        assertAll(
+                            () -> assertEquals(1, rows.size()),
+                            () -> assertTrue(TuiLayout.displayWidth(command) > 70, command),
+                            () -> assertTrue(TuiLayout.displayWidth(rows.getFirst()) <= 80, rows.getFirst()),
+                            () -> assertTrue(rows.getFirst().endsWith(command), rows.getFirst()));
     }
 }

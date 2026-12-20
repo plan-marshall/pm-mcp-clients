@@ -742,7 +742,9 @@ public final class OverviewFormatting {
         if (columns.scope()) {
             cells.add(padPrinted(part.scope(), 8, ascii));
         }
-        cells.add(padPrinted(part.subject(), columns.subjectWidth(), ascii));
+        if (columns.subjectWidth() > 0) {
+            cells.add(padPrinted(part.subject(), columns.subjectWidth(), ascii));
+        }
         if (columns.age()) {
             cells.add(padLeftPrinted(part.age(), 6, ascii));
         }
