@@ -43,9 +43,10 @@
  * {@code 0} after writing the line; only a usage or setup failure exits non-zero. A launch
  * argument after {@code --} is refused beside {@code --self-check}, while the confinement
  * options before {@code --} are accepted.</li>
- * <li>{@code --read-only} names a path in the read set that is not writable; {@code --listed-read}
- * makes the read set the listed {@code --read} paths only; {@code --socket} adds a pathname
- * socket or a directory of sockets to the socket list.</li>
+ * <li>{@code --read-only} names a path in the read set that must not overlap a write grant (a
+ * conflicting write set is refused); {@code --listed-read} makes the read set the listed
+ * {@code --read} paths only; {@code --socket} is currently accepted as an alias of {@code --read}
+ * until the separate socket list exists.</li>
  * <li>{@code --write} adds a path to the Landlock write set (all rights the applied ABI handles).</li>
  * <li>{@code --read} adds a path to the read set beyond the enumerated one: the job-private directory
  * of a worker below {@code <PM_MCP_BASE>/run/jobs/}, or the runtime socket {@code <PM_MCP_BASE>/run/runtime.sock}

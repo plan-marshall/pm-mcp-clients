@@ -15,9 +15,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Runs one {@code pm-exec} invocation: the probe, the self-check, or a launch that ends in
@@ -114,27 +115,50 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
         if (!probe.confinement().appliesRuleset() || check.writePaths().isEmpty()) {
             return Outcome.NOT_APPLICABLE;
         }
-        var allowed = check.writePaths().getFirst();
-        Files.createDirectories(allowed);
-        var inside = allowed.resolve("pm-exec-self-check-write");
-        var outside = Path.of("").toAbsolutePath().resolve("pm-exec-self-check-outside");
-        applyConfinement(check, probe.abi());
-        boolean insideOk = kernel.attemptWrite(inside);
-        boolean outsideRefused = !kernel.attemptWrite(outside);
-        deleteQuietly(inside);
-        deleteQuietly(outside);
-        if (!insideOk) {
-            return Outcome.CONTROL_FAILED;
+        var allowed = check.writePaths().stream().filter(Files::isDirectory).findFirst().orElse(null);
+        if (allowed == null) {
+            return Outcome.NOT_APPLICABLE;
         }
-        return outsideRefused ? Outcome.ENFORCED : Outcome.NOT_REFUSING;
+        var outside = outsideProbe(check);
+        if (outside == null) {
+            return Outcome.NOT_APPLICABLE;
+        }
+        var inside = Files.createFile(allowed.resolve("pm-exec-self-check-" + UUID.randomUUID()));
+        try {
+            applyConfinement(check, probe.abi());
+            boolean insideOk = kernel.attemptWrite(inside);
+            boolean outsideRefused = !kernel.attemptWrite(outside);
+            if (!insideOk) {
+                return Outcome.CONTROL_FAILED;
+            }
+            return outsideRefused ? Outcome.ENFORCED : Outcome.NOT_REFUSING;
+        } finally {
+            deleteQuietly(inside);
+            deleteQuietly(outside);
+        }
+    }
+
+    private static @Nullable Path outsideProbe(Command.SelfCheck check) {
+        var candidates = List.of(Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath(),
+                Path.of("").toAbsolutePath());
+        for (var base : candidates) {
+            var candidate = base.resolve("pm-exec-self-check-outside-" + UUID.randomUUID());
+            if (check.writePaths().stream().noneMatch(candidate::startsWith)) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private void applyConfinement(Command.SelfCheck check, int abi)
             throws UsageException, NativeCallException {
+        LinuxConfinement.rejectOverlappingReadOnly(check.writePaths(), check.readOnlyPaths());
         int ruleset = kernel.createRuleset(Landlock.handledAccess(abi));
         try {
             for (var path : check.writePaths()) {
-                addRule(ruleset, path, abi, true);
+                if (!ReadSet.reopensDenied(path, check.deniedPaths())) {
+                    addRule(ruleset, path, abi, true);
+                }
             }
             for (var path : readSet(check)) {
                 if (check.listedRead() || !ReadSet.reopensDenied(path, check.deniedPaths())) {
@@ -148,14 +172,12 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
     }
 
     private List<Path> readSet(Command.SelfCheck check) throws UsageException {
-        if (check.listedRead()) {
-            return check.readPaths();
-        }
         var readSet = new ArrayList<Path>();
-        if (!check.deniedPaths().isEmpty()) {
+        if (!check.listedRead() && !check.deniedPaths().isEmpty()) {
             readSet.addAll(ReadSet.enumerate(root, check.deniedPaths()));
         }
         readSet.addAll(check.readPaths());
+        readSet.addAll(check.readOnlyPaths());
         return readSet;
     }
 
@@ -211,19 +233,10 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
     }
 
     private static void deleteQuietly(Path path) {
-        if (path == null || !Files.exists(path)) {
-            return;
-        }
-        try (var walk = Files.walk(path)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(entry -> {
-                try {
-                    Files.deleteIfExists(entry);
-                } catch (IOException _) {
-                    // best effort cleanup of the self-check probe
-                }
-            });
+        try {
+            Files.deleteIfExists(path);
         } catch (IOException _) {
-            // best effort cleanup, the probe lives in the system temporary directory
+            // best effort cleanup of the owned probe file
         }
     }
 

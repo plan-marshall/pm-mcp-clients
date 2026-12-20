@@ -138,7 +138,7 @@ final class HarnessDiscovery {
                             .orElseThrow(() -> new IllegalArgumentException("Unknown harness client: " + client));
         var declaredProbe = profile.identity().versionProbe();
         List<String> probe = declaredProbe == null ? List.of() : declaredProbe;
-        if (probe.size() <= 1) {
+        if (probe.isEmpty()) {
             // the profile declares no version probe; record the path and digest only
             var executable = resolveExecutable(client, environment);
             return new Harness(client, executable, UNREPORTED_VERSION, sha256(executable));

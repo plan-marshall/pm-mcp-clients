@@ -89,6 +89,17 @@ class LinuxConfinementTest {
     }
 
     @Test
+    @DisplayName("a read-only path overlapping a write path is refused")
+    void readOnlyOverlapRefused() throws Exception {
+        var protectedDir = Files.createDirectories(project.resolve("protected"));
+        var launch = new Command.Launch(List.of(project), List.of(), List.of(protectedDir), List.of(base),
+                            false, List.of("/usr/bin/true"));
+
+        var e = assertThrows(UsageException.class, () -> new LinuxConfinement(new FakeKernel(3), root).apply(launch));
+        assertTrue(e.getMessage().contains("read-only"));
+    }
+
+    @Test
     @DisplayName("a listed read set grants only the listed read paths and needs no --deny-read")
     void listedReadSet() throws Exception {
         var kernel = new FakeKernel(3);

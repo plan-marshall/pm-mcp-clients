@@ -301,7 +301,9 @@ public final class MockCatalogueRoutes {
                     List.of(finding(catalogue, "/records/" + key + "/" + member, "unknown_ecosystem")));
             return;
         }
-        state.overrides = SHIPPED.equals(state.level) ? SHIPPED : state.overrides;
+        if (SHIPPED.equals(state.level)) {
+            state.overrides = String.valueOf(state.value);
+        }
         state.value = value;
         state.level = scopeKey == null ? MACHINE : PROJECT;
         recordState.revision++;

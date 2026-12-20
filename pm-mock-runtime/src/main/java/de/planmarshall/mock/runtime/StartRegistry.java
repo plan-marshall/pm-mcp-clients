@@ -500,6 +500,9 @@ final class StartRegistry {
         seedEntryOutcomes(entry, fixture);
         entry.sources.addAll(objects(fixture.get(KEY_SOURCES)).stream()
                 .map(this::sourceFromQuietly).toList());
+        entry.throughSources = STATE_SOURCES.equals(state)
+                            || STATE_READY.equals(state) && (!entry.sources.isEmpty()
+                                                || entry.recipe != null && entry.recipe.takesRequest());
         refresh(entry);
         entries.put(entry.entryId, entry);
     }

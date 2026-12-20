@@ -44,6 +44,7 @@ record LinuxConfinement(Kernel kernel, Path root) {
         if (!launch.listedRead() && deniedPaths.isEmpty()) {
             throw new UsageException(Command.DENY_READ + " is mandatory on Linux");
         }
+        rejectOverlappingReadOnly(launch.writePaths(), launch.readOnlyPaths());
         var readSet = new ArrayList<Path>();
         if (launch.listedRead()) {
             readSet.addAll(launch.readPaths());
@@ -51,6 +52,7 @@ record LinuxConfinement(Kernel kernel, Path root) {
             readSet.addAll(ReadSet.enumerate(root, deniedPaths));
             readSet.addAll(launch.readPaths());
         }
+        readSet.addAll(launch.readOnlyPaths());
 
         kernel.setNoNewPrivs();
         var confinement = Confinement.forAbi(kernel.landlockAbi(), true);
@@ -67,6 +69,16 @@ record LinuxConfinement(Kernel kernel, Path root) {
             kernel.close(ruleset);
         }
         return confinement;
+    }
+
+    static void rejectOverlappingReadOnly(List<Path> writePaths, List<Path> readOnlyPaths) throws UsageException {
+        for (var readOnly : readOnlyPaths) {
+            for (var write : writePaths) {
+                if (readOnly.startsWith(write) || write.startsWith(readOnly)) {
+                    throw new UsageException("read-only path " + readOnly + " overlaps write path " + write);
+                }
+            }
+        }
     }
 
     private void addRules(int ruleset, List<Path> paths, int abi, boolean write, List<Path> deniedPaths)

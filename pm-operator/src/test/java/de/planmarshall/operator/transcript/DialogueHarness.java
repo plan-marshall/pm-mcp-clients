@@ -81,7 +81,7 @@ final class DialogueHarness implements AutoCloseable {
         try {
             MockMachine.recordLiveRuntime(runtime);
             return new DialogueHarness(runtime);
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException | AssertionError e) {
             runtime.close();
             throw e;
         }

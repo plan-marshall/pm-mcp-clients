@@ -374,7 +374,7 @@
   }
 
   /** Whether the step offers the contract's own Back link; `recipe-create` offers only `create`. */
-  $: backShown = hasBackLink(operatorLinks);
+  $: backShown = hasBackLink(operatorLinks) && !justCreated;
 
   /**
    * @param id the entry the start opened

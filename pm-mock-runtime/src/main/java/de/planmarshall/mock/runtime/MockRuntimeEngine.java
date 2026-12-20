@@ -2237,6 +2237,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         validateStateFacts(scenario, stateId);
         DesignerRegistry.validateSeed(scenario, stateId);
         var operatorDecisions = openOperatorCreatedDecisionIds();
+        catalogueRoutes.clear();
         var previousStateId = this.fixtureStateId.get();
         this.fixtureStateId.set(stateId);
         try {

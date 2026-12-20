@@ -139,10 +139,12 @@ class ReadVerbExitCodesTest {
     @Test
     @DisplayName("config check is a read with its three exit codes 0, 1 and 2")
     void configCheckExitCodes() throws Exception {
+        var clean = Files.createDirectories(tempDir.resolve("clean"));
+        var cleanRoot = "{\"root\":\"" + clean + "\"}";
         PmOperatorTest.writeLiveRecord(fixture);
         fixture.start((request, response) -> {
             if ("/api/v1/config/check".equals(request.target())) {
-                if (request.bodyText().contains("clean")) {
+                if (cleanRoot.equals(request.bodyText().strip())) {
                     response.json(200, "{\"findings\":[]}");
                 } else {
                     response.json(200, "{\"findings\":[{\"file\":\"team.yaml\",\"pointer\":\"/x\","
@@ -157,7 +159,6 @@ class ReadVerbExitCodesTest {
                             () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]),
                                                 new ByteArrayOutputStream()),
                             null);
-        var clean = Files.createDirectories(tempDir.resolve("clean"));
 
         int valid = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
                             new String[]{"config", "check", clean.toString()});

@@ -1144,9 +1144,9 @@ public final class ConfigCommand implements Callable<Integer> {
             sorted.sort(Comparator.comparingInt(finding -> rank(finding.classification())));
             for (var finding : sorted) {
                 out.println(MessageCatalogue.format(locale, "operator.config.check.row", Map.of(
-                                    "file", finding.file(),
-                                    "locator", locator(finding),
-                                    REASON, finding.reason(),
+                                    "file", TerminalSanitizer.sanitizeLine(finding.file()),
+                                    "locator", TerminalSanitizer.sanitizeLine(locator(finding)),
+                                    REASON, TerminalSanitizer.sanitizeLine(finding.reason()),
                                     "class", finding.classification().wire())));
             }
             out.println(MessageCatalogue.format(locale, "operator.config.check.count", Map.of(

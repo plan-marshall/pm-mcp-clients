@@ -102,7 +102,10 @@ public final class CatalogueCommand implements Callable<Integer> {
         var out = spec.commandLine().getOut();
         var err = spec.commandLine().getErr();
         return switch (action) {
-            case SHOW -> show(locale, out);
+            case SHOW -> {
+                requireArgs(locale, 0, SHOW);
+                yield show(locale, out);
+            }
             case SET -> set(locale, out, err);
             case UNSET -> unset(locale, out, err);
             case ENABLE -> switchRecord(locale, out, err, true);
@@ -227,12 +230,16 @@ public final class CatalogueCommand implements Callable<Integer> {
         return 0;
     }
 
+    private void requireArgs(String locale, int expected, String actionName) throws IOException {
+        if (args.size() != expected) {
+            throw new OperatorRefusedException(MessageCatalogue.format(locale,
+                                ARGUMENTS_KEY, Map.of(KEY_ACTION, actionName)));
+        }
+    }
+
     private int set(String locale, PrintWriter out, PrintWriter err) throws IOException {
         context.gate().verify();
-        if (args.size() < 3) {
-            throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                ARGUMENTS_KEY, Map.of(KEY_ACTION, SET)));
-        }
+        requireArgs(locale, 3, SET);
         var key = args.get(0);
         var member = args.get(1);
         var value = args.get(2);
@@ -267,10 +274,7 @@ public final class CatalogueCommand implements Callable<Integer> {
 
     private int unset(String locale, PrintWriter out, PrintWriter err) throws IOException {
         context.gate().verify();
-        if (args.size() < 2) {
-            throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                ARGUMENTS_KEY, Map.of(KEY_ACTION, UNSET)));
-        }
+        requireArgs(locale, 2, UNSET);
         var key = args.get(0);
         var member = args.get(1);
         var current = fetchShow(catalogue, project);
@@ -290,10 +294,7 @@ public final class CatalogueCommand implements Callable<Integer> {
 
     private int switchRecord(String locale, PrintWriter out, PrintWriter err, boolean enabled) throws IOException {
         context.gate().verify();
-        if (args.isEmpty()) {
-            throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                ARGUMENTS_KEY, Map.of(KEY_ACTION, enabled ? ENABLE : DISABLE)));
-        }
+        requireArgs(locale, 1, enabled ? ENABLE : DISABLE);
         var key = args.get(0);
         var current = fetchShow(catalogue, project);
         var revision = current.recordFor(key).map(RecordView::revision).orElse(0L);
@@ -366,6 +367,17 @@ public final class CatalogueCommand implements Callable<Integer> {
 
     private static @Nullable Object parseValue(String raw) {
         var trimmed = raw.trim();
+        if (trimmed.startsWith("\"") && trimmed.endsWith("\"") && trimmed.length() >= 2) {
+            try {
+                var decoded = JsonTree.parse(trimmed);
+                if (decoded instanceof String text) {
+                    return text;
+                }
+            } catch (IOException _) {
+                return raw;
+            }
+            return raw;
+        }
         if ("true".equals(trimmed) || "false".equals(trimmed) || "null".equals(trimmed)
                             || trimmed.startsWith("[") || trimmed.startsWith("{")
                             || trimmed.matches("-?\\d+(\\.\\d+)?")) {

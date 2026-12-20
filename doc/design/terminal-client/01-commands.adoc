@@ -84,7 +84,7 @@ pm-operator config set <key> <value> [--machine|--project <project_id>|--plan <p
 pm-operator config unset <key> [--machine|--project <project_id>|--plan <plan_id>] [--no-input]        [op]  remove a key at one level; the next level's value applies
 pm-operator config check [<root>] [--json]                       the team configuration of a checkout (`.marshall/`), before it lands
 pm-operator catalogue <catalogue> show|set|unset|enable|disable ... [--project <project_id>]
-                                                          [op]  a catalogue's records; show is a read, a host-deciding member is set only on display and interactive confirmation
+                                                          [op]  a catalogue's records; show is a read, a host-deciding member is set only on display and interactive confirmation (or `--yes`)
 pm-operator status [--project <project_id>] [--by epic] [--watch] [--json]
                                                                 the running work as a tree, and the runtime (15-overview)
 pm-operator status --ended [--project <project_id>]             the ended work as a tree, opened read-only as it ended (15-overview)

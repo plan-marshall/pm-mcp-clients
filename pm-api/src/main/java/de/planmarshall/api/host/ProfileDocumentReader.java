@@ -259,14 +259,40 @@ public class ProfileDocumentReader {
             return list.stream().map(ProfileDocumentReader::canonicalize).toList();
         }
         if (value instanceof JsonNumber(String text)) {
-            try {
-                var number = new BigDecimal(text).stripTrailingZeros();
-                return new JsonNumber(number.scale() <= 0 ? number.toBigInteger().toString() : number.toPlainString());
-            } catch (NumberFormatException _) {
-                return new JsonNumber(text);
-            }
+            return canonicalNumber(text);
         }
         return value;
+    }
+
+    private static JsonNumber canonicalNumber(String text) {
+        try {
+            var number = new BigDecimal(text);
+            if (number.signum() == 0) {
+                return new JsonNumber("0");
+            }
+            double value = number.doubleValue();
+            if (!Double.isFinite(value)) {
+                var stripped = number.stripTrailingZeros();
+                return new JsonNumber(stripped.scale() <= 0 ? stripped.toBigInteger().toString()
+                                    : stripped.toPlainString());
+            }
+            return new JsonNumber(ecmaNumber(value));
+        } catch (NumberFormatException _) {
+            return new JsonNumber(text);
+        }
+    }
+
+    private static String ecmaNumber(double value) {
+        var abs = Math.abs(value);
+        if (abs >= 1e-6 && abs < 1e21) {
+            var plain = new BigDecimal(Double.toString(value)).stripTrailingZeros();
+            return plain.scale() <= 0 ? plain.toBigInteger().toString() : plain.toPlainString();
+        }
+        var scientific = new BigDecimal(Double.toString(value)).stripTrailingZeros();
+        var digits = scientific.unscaledValue().abs().toString();
+        int exponent = digits.length() - 1 - scientific.scale();
+        var mantissa = digits.length() == 1 ? digits : digits.charAt(0) + "." + digits.substring(1);
+        return mantissa + "e" + (exponent >= 0 ? "+" : "-") + Math.abs(exponent);
     }
 
     private static @Nullable String readProfileDigest(InputStream input) {
@@ -274,16 +300,21 @@ public class ProfileDocumentReader {
             if (parser.nextToken() != JsonToken.START_OBJECT) {
                 return null;
             }
+            String digest = null;
             while (parser.nextToken() == JsonToken.FIELD_NAME) {
                 var field = parser.currentName();
                 parser.nextToken();
                 if ("profile_digest".equals(field) && parser.currentToken() == JsonToken.VALUE_STRING) {
-                    var digest = parser.getText();
-                    return digest.startsWith("sha256:") ? digest.substring("sha256:".length()) : digest;
+                    var value = parser.getText();
+                    digest = value.startsWith("sha256:") ? value.substring("sha256:".length()) : value;
+                } else {
+                    parser.skipChildren();
                 }
-                parser.skipChildren();
             }
-            return null;
+            if (parser.currentToken() != JsonToken.END_OBJECT || parser.nextToken() != null) {
+                return null;
+            }
+            return digest;
         } catch (IOException _) {
             return null;
         }

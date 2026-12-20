@@ -411,7 +411,7 @@ public record StartStateResource(
                 .forEach(id -> links.add(link(id, OperatorLinkRelation.ABORT, base(entry) + id, false)));
         links.add(new OperatorLink(LINK_START, OperatorLinkRelation.NEXT, OperatorLink.METHOD_POST,
                 base(entry) + LINK_START, Map.of(), entry.canContinue(), null));
-        if (entry.sourceCount() == 0) {
+        if (entry.sourceCount() == 0 && !entry.kind().epic()) {
             links.add(backLink(entry));
         }
         links.add(abandonLink(entry));

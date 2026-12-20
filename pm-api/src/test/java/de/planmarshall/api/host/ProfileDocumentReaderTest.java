@@ -517,6 +517,34 @@ class ProfileDocumentReaderTest {
         }
 
         @Test
+        @DisplayName("canonicalizes exponent-range numbers and rejects a truncated verification record")
+        void canonicalNumbersAndTruncatedVerification(@TempDir Path temp) throws Exception {
+            var profiles = Files.createDirectories(temp.resolve("profiles"));
+            Files.writeString(profiles.resolve("fixture.json"), """
+                    {"small":1e-7,"identity":{"version_probe":null,"version_pattern":null},
+                     "big":1e21,"client_id":"fixture","detection":{"precedence":60,
+                     "primary_signals":[],"secondary_signals":[]}}
+                    """);
+            verify(temp, "fixture", "{\"big\":1e+21,\"client_id\":\"fixture\","
+                    + "\"detection\":{\"precedence\":60,\"primary_signals\":[],\"secondary_signals\":[]},"
+                    + "\"identity\":{\"version_pattern\":null,\"version_probe\":null},\"small\":1e-7}");
+            assertTrue(ProfileDocumentReader.readEffectiveProfiles(temp).stream()
+                    .anyMatch(profile -> "fixture".equals(profile.clientId())));
+
+            var truncatedBase = Files.createDirectories(temp.resolve("truncated"));
+            var truncatedProfiles = Files.createDirectories(truncatedBase.resolve("profiles"));
+            Files.writeString(truncatedProfiles.resolve("fixture.json"), document("fixture", 61));
+            var canonical = canonicalFixture("fixture", 61, null);
+            var digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(canonical.getBytes(StandardCharsets.UTF_8)));
+            var verification = Files.createDirectories(truncatedBase.resolve("profiles/verification"));
+            Files.writeString(verification.resolve("fixture.json"), "{\"profile_digest\":\"" + digest + "\"");
+
+            assertEquals(ProfileDocumentReader.readShippedProfiles(),
+                    ProfileDocumentReader.readEffectiveProfiles(truncatedBase));
+        }
+
+        @Test
         @DisplayName("a machine profile of a shipped harness adds its signals and keeps the shipped ones")
         void mergesMachineSignalsIntoShippedHarness(@TempDir Path temp) throws Exception {
             var profiles = Files.createDirectories(temp.resolve("profiles"));

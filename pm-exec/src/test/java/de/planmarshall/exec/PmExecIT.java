@@ -170,7 +170,7 @@ class PmExecIT {
     @Test
     @DisplayName("--self-check reports the checks of a confining kernel or unavailable")
     void selfCheck() throws Exception {
-        var fixture = temp.toRealPath().resolve("self-check-write");
+        var fixture = Files.createDirectories(temp.toRealPath().resolve("self-check-write"));
         var result = run(List.of("--self-check", "--write", fixture.toString()));
 
         if (Os.of(System.getProperty("os.name")) == Os.LINUX) {
