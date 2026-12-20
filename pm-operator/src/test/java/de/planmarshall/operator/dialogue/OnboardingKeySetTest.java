@@ -22,8 +22,6 @@ import java.io.PrintWriter;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -31,7 +29,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.planmarshall.api.json.JsonTree;
@@ -97,30 +94,53 @@ class OnboardingKeySetTest {
     }
 
     @Test
-    @DisplayName("the design page's key table matches the catalogue in both languages")
-    void designPageGermanAndEnglishKeySetMatchesCatalogue() throws Exception {
-        var table = designKeyTable();
-        assertFalse(table.isEmpty(), "the design page's key table was not read");
+    @DisplayName("the catalogue carries the design page's English and German letter set")
+    void designLetterSetMatchesCatalogue() {
+        // ADR 002 forbids tests reading doc/: the letters written in 03-dialogues.adoc#keys are
+        // carried here as literal expectations and checked against the catalogue in both languages.
+        var design = Map.ofEntries(
+                            Map.entry("yes", new String[]{"y", "j"}),
+                            Map.entry("yes_remember", new String[]{"r", "m"}),
+                            Map.entry("no", new String[]{"n", "n"}),
+                            Map.entry("back", new String[]{"b", "z"}),
+                            Map.entry("add", new String[]{"a", "h"}),
+                            Map.entry("recheck", new String[]{"l", "e"}),
+                            Map.entry("set_default", new String[]{"d", "f"}),
+                            Map.entry("reset_default", new String[]{"r", "r"}),
+                            Map.entry("leave_out", new String[]{"x", "l"}),
+                            Map.entry("choose_another", new String[]{"o", "o"}),
+                            Map.entry("choose_again", new String[]{"o", "n"}),
+                            Map.entry("edit", new String[]{"e", "i"}),
+                            Map.entry("ask_steward", new String[]{"s", "s"}),
+                            Map.entry("fix_credential", new String[]{"t", "t"}),
+                            Map.entry("continue_without", new String[]{"w", "o"}),
+                            Map.entry("no_advice", new String[]{"a", "k"}),
+                            Map.entry("auto", new String[]{"a", "t"}),
+                            Map.entry("add_epic", new String[]{"e", "e"}),
+                            Map.entry("add_plan", new String[]{"p", "p"}),
+                            Map.entry("running_work", new String[]{"r", "l"}),
+                            Map.entry("continue_setup", new String[]{"c", "f"}),
+                            Map.entry("keep", new String[]{"k", "b"}),
+                            Map.entry("answer", new String[]{"y", "u"}));
         var failures = new ArrayList<String>();
-        for (var entry : table.entrySet()) {
+        for (var entry : design.entrySet()) {
             var relation = entry.getKey();
             var keys = entry.getValue();
             for (var locale : LOCALES) {
                 var catalogueKey = "operator.key." + relation;
                 if (!MessageCatalogue.hasKey(locale, catalogueKey)) {
+                    failures.add(locale + " has no " + catalogueKey);
                     continue;
                 }
                 var actual = MessageCatalogue.format(locale, catalogueKey, Map.of());
                 var expected = "en".equals(locale) ? keys[0] : keys[1];
                 if (!expected.equals(actual)) {
                     failures.add(locale + " " + relation + " is " + actual + " in the catalogue but '"
-                                        + expected + "' in 03-dialogues.adoc");
+                                        + expected + "' in the design's letter set");
                 }
             }
         }
         assertTrue(failures.isEmpty(), String.join("\n", failures));
-        assertTrue(table.containsKey("yes_remember"), "the design table did not name yes_remember");
-        assertEquals("j", table.get("yes")[1], "the German yes letter of the design");
     }
 
     @Test
@@ -220,62 +240,6 @@ class OnboardingKeySetTest {
             }
         }
         return links;
-    }
-
-    private static Map<String, String[]> designKeyTable() throws IOException {
-        var path = designPage();
-        var rows = new LinkedHashMap<String, String[]>();
-        var relationCell = Pattern.compile("`([a-z_]+)`");
-        var keyCell = Pattern.compile("`([^`]+)`");
-        var lines = Files.readAllLines(path, StandardCharsets.UTF_8);
-        int index = 0;
-        while (index < lines.size()) {
-            var line = lines.get(index);
-            if (!line.startsWith("|`")) {
-                index++;
-                continue;
-            }
-            var block = new ArrayList<String>();
-            while (index < lines.size() && lines.get(index).startsWith("|")) {
-                block.add(lines.get(index++));
-            }
-            if (block.size() != 4) {
-                continue;
-            }
-            var enKeys = tokens(block.get(0), keyCell);
-            var deKeys = tokens(block.get(1), keyCell);
-            var usedIn = block.get(3);
-            if (usedIn.contains("decision") || usedIn.contains("waiver request")) {
-                continue;
-            }
-            var relations = tokens(block.get(2), relationCell);
-            if (relations.isEmpty() || relations.size() != enKeys.size() || relations.size() != deKeys.size()) {
-                continue;
-            }
-            for (int i = 0; i < relations.size(); i++) {
-                rows.put(relations.get(i), new String[]{enKeys.get(i), deKeys.get(i)});
-            }
-        }
-        return rows;
-    }
-
-    private static List<String> tokens(String line, Pattern pattern) {
-        var tokens = new ArrayList<String>();
-        var matcher = pattern.matcher(line);
-        while (matcher.find()) {
-            tokens.add(matcher.group(1));
-        }
-        return tokens;
-    }
-
-    private static Path designPage() {
-        for (var candidate : List.of(Path.of("doc/design/terminal-client/03-dialogues.adoc"),
-                            Path.of("..", "doc/design/terminal-client/03-dialogues.adoc"))) {
-            if (Files.isRegularFile(candidate)) {
-                return candidate;
-            }
-        }
-        throw new AssertionError("doc/design/terminal-client/03-dialogues.adoc not found from " + Path.of("").toAbsolutePath());
     }
 
     private static Set<String> reachableStates(Map<String, Object> states) {
