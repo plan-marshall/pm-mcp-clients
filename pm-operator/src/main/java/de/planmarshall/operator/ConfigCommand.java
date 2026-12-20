@@ -785,9 +785,9 @@ public final class ConfigCommand implements Callable<Integer> {
         var command = MessageCatalogue.format(locale,
                             context.isConsoleActive() ? "operator.command.config_aspect"
                                                 : "operator.command.pm_operator_config_aspect",
-                            Map.of("aspect", aspect));
+                            Map.of(ASPECT, aspect));
         RefusalRenderer.renderParts(err, locale, OperatorStyle.of(context), "operator.config.set_refused",
-                            Map.of("key", key, "aspect", aspect, "command", command));
+                            Map.of("key", key, ASPECT, aspect, "command", command));
         return PmOperator.EXIT_FAILURE;
     }
 

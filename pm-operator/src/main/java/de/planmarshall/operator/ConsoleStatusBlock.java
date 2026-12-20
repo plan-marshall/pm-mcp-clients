@@ -38,6 +38,11 @@ public final class ConsoleStatusBlock {
     private static final String WEB = "web";
     private static final String VERSION = "version";
     private static final String GAP = "   ";
+    private static final String DECIDE = "decide";
+    private static final String REVIEW = "review";
+    private static final String UNBLOCK = "unblock";
+    private static final String MACHINE = "machine";
+    private static final String COUNT = "count";
 
     private ConsoleStatusBlock() {
     }
@@ -60,10 +65,10 @@ public final class ConsoleStatusBlock {
      */
     private static Map<String, Integer> breakdown(@Nullable Map<String, Object> status) {
         var counts = new LinkedHashMap<String, Integer>();
-        counts.put("decide", 0);
-        counts.put("review", 0);
-        counts.put("unblock", 0);
-        counts.put("machine", 0);
+        counts.put(DECIDE, 0);
+        counts.put(REVIEW, 0);
+        counts.put(UNBLOCK, 0);
+        counts.put(MACHINE, 0);
         if (status == null || !(status.get(NEEDS_OPERATOR) instanceof Map<?, ?> needs)) {
             return counts;
         }
@@ -102,9 +107,9 @@ public final class ConsoleStatusBlock {
                             Map.of(VERSION, version, "state", state, WEB, web, "reports", Math.max(0, unreadReports)));
         var counts = breakdown(status);
         int needs = counts.values().stream().mapToInt(Integer::intValue).sum();
-        var needsText = MessageCatalogue.format(locale, "operator.console.status.needs", Map.of("count", needs));
-        var runsText = MessageCatalogue.format(locale, "operator.console.status.runs", Map.of("count", running));
-        var pausedText = MessageCatalogue.format(locale, "operator.console.status.paused", Map.of("count", paused));
+        var needsText = MessageCatalogue.format(locale, "operator.console.status.needs", Map.of(COUNT, needs));
+        var runsText = MessageCatalogue.format(locale, "operator.console.status.runs", Map.of(COUNT, running));
+        var pausedText = MessageCatalogue.format(locale, "operator.console.status.paused", Map.of(COUNT, paused));
         var second = new StringBuilder();
         second.append(style.paint(Style.Role.ATTENTION, "!"))
                             .append(' ')
@@ -119,10 +124,10 @@ public final class ConsoleStatusBlock {
                             .append(pausedText);
         if (needs > 0) {
             var breakdownText = MessageCatalogue.format(locale, "operator.console.status.breakdown", Map.of(
-                                "decide", counts.get("decide"),
-                                "review", counts.get("review"),
-                                "unblock", counts.get("unblock"),
-                                "machine", counts.get("machine")));
+                                DECIDE, counts.get(DECIDE),
+                                REVIEW, counts.get(REVIEW),
+                                UNBLOCK, counts.get(UNBLOCK),
+                                MACHINE, counts.get(MACHINE)));
             var extended = second + GAP + ": " + breakdownText;
             if (width <= 0 || TuiLayout.displayWidth(extended) <= width) {
                 second.setLength(0);
@@ -160,7 +165,7 @@ public final class ConsoleStatusBlock {
         if (what.isBlank()) {
             what = MessageCatalogue.format(locale, "common.unknown", Map.of());
         }
-        return MessageCatalogue.format(locale, "system.stopping.line", Map.of("count", count, "what", what));
+        return MessageCatalogue.format(locale, "system.stopping.line", Map.of(COUNT, count, "what", what));
     }
 
     private static String version(@Nullable Map<String, Object> status, String locale) {
@@ -188,7 +193,7 @@ public final class ConsoleStatusBlock {
         if (!enabled) {
             return MessageCatalogue.format(locale, "operator.console.status.web.off", Map.of());
         }
-        int paired = status != null ? ConsoleNotice.wholeCount(status.get("paired_devices_count")) : 0;
+        int paired = ConsoleNotice.wholeCount(status.get("paired_devices_count"));
         return MessageCatalogue.format(locale,
                             paired > 0 ? "operator.console.status.web.paired" : "operator.console.status.web.unpaired",
                             Map.of());

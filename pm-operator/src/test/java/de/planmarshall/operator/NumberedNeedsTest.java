@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -101,10 +102,10 @@ class NumberedNeedsTest {
     void answerSixActsOnTheLastList() throws Exception {
         var changed = new AtomicBoolean(false);
         var fx = fixture(changed);
-        try (var runtime = fx.runtime()) {
+        try (var ignored = fx.runtime()) {
             var items = List.of(decision("Q-100"), decision("Q-101"), decision("Q-102"), decision("Q-103"),
                                 decision("Q-104"), decision("Q-007"));
-            fx.context.needsListSession().record(items, LocalTime.of(14, 3), 1, false);
+            fx.context.needsListSession().remember(items, LocalTime.of(14, 3), 1, false);
 
             var rewritten = fx.console.resolveNumberedArgument("answer 6", new PrintWriter(fx.rendered, true),
                                 fx.reader, fx.terminal);
@@ -121,10 +122,10 @@ class NumberedNeedsTest {
     void changedListIsRefusedAndReprinted() throws Exception {
         var changed = new AtomicBoolean(false);
         var fx = fixture(changed);
-        try (var runtime = fx.runtime()) {
+        try (var ignored = fx.runtime()) {
             var items = List.of(decision("Q-100"), decision("Q-101"), decision("Q-102"), decision("Q-103"),
                                 decision("Q-104"), decision("Q-007"));
-            fx.context.needsListSession().record(items, LocalTime.of(14, 3), 1, false);
+            fx.context.needsListSession().remember(items, LocalTime.of(14, 3), 1, false);
             changed.set(true);
 
             var rewritten = fx.console.resolveNumberedArgument("answer 6", new PrintWriter(fx.rendered, true),
@@ -165,7 +166,7 @@ class NumberedNeedsTest {
                                 rendered, StandardCharsets.UTF_8);
             var context = new OperatorContext(runtime.environment(), tempDir, true,
                                 ClientEnvironment.capture(runtime.environment()), () -> terminal, null);
-            context.needsListSession().record(List.of(decision("Q-100")), LocalTime.of(14, 3), 1, false);
+            context.needsListSession().remember(List.of(decision("Q-100")), LocalTime.of(14, 3), 1, false);
             var out = new StringWriter();
             var err = new StringWriter();
 
@@ -185,7 +186,7 @@ class NumberedNeedsTest {
     void numberWithoutListIsRefused() throws Exception {
         var changed = new AtomicBoolean(false);
         var fx = fixture(changed);
-        try (var runtime = fx.runtime()) {
+        try (var ignored = fx.runtime()) {
             var rewritten = fx.console.resolveNumberedArgument("answer 6", new PrintWriter(fx.rendered, true),
                                 fx.reader, fx.terminal);
 
@@ -195,5 +196,65 @@ class NumberedNeedsTest {
             assertTrue(text.contains("No numbered list was printed in this session"), text);
             assertTrue(text.contains("Needs you \u00b7 6"), text);
         }
+    }
+}
+
+@EnableGeneratorController
+@DisplayName("NeedsListSession")
+class NeedsListSessionTest {
+
+    private static NeedsOperatorItem decision(String id) {
+        return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + id, null, null,
+                            new WorkLocation("fix-relay", "Fix relay"), null, "plan");
+    }
+
+    @Test
+    @DisplayName("starts empty and exposes no entry before a list was printed")
+    void emptyStart() {
+        var session = new NeedsListSession();
+
+        assertAll(
+                            () -> assertNull(session.snapshot()),
+                            () -> assertTrue(session.isStale(List.of())),
+                            () -> assertEquals(0, session.changedCount(List.of()))
+        );
+    }
+
+    @Test
+    @DisplayName("numbers the printed list from 1 and keeps it until a new one replaces it")
+    void recordsAndReplaces() {
+        var session = new NeedsListSession();
+        var first = decision("Q-001");
+        var second = decision("Q-002");
+        session.remember(List.of(first, second), LocalTime.of(14, 3), 1, false);
+
+        var snapshot = session.snapshot();
+        assertAll(
+                            () -> assertNotNull(snapshot),
+                            () -> assertEquals(1, snapshot.entry(1).number()),
+                            () -> assertEquals("Q-002", NeedsListSession.idOf(snapshot.entry(2).item())),
+                            () -> assertNull(snapshot.entry(3)),
+                            () -> assertEquals(LocalTime.of(14, 3), snapshot.printedAt()),
+                            () -> assertFalse(session.isStale(List.of(first, second)))
+        );
+
+        session.remember(List.of(second), LocalTime.of(14, 4), 1, false);
+        assertEquals("Q-002", NeedsListSession.idOf(session.snapshot().entry(1).item()));
+        assertTrue(session.isStale(List.of(first, second)));
+    }
+
+    @Test
+    @DisplayName("counts the items that changed between the printed list and the live list")
+    void countsChanges() {
+        var session = new NeedsListSession();
+        var first = decision("Q-001");
+        var second = decision("Q-002");
+        session.remember(List.of(first, second), LocalTime.of(14, 3), 1, false);
+
+        assertAll(
+                            () -> assertEquals(1, session.changedCount(List.of(first, second, decision("Q-003")))),
+                            () -> assertEquals(1, session.changedCount(List.of(first))),
+                            () -> assertEquals(4, session.changedCount(List.of(decision("Q-003"), decision("Q-004"))))
+        );
     }
 }

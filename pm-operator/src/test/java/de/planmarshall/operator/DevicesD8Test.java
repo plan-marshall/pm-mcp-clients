@@ -109,7 +109,7 @@ class DevicesD8Test {
 
     @Test
     @DisplayName("revoke by position names the resolved device in the confirmation")
-    void revokeByPositionNamesDeviceInConfirmation() throws Exception {
+    void revokeByPositionNamesDeviceInConfirmation() {
         listedDevices = devices("dev-first", LABEL_FIREFOX, "dev-second", LABEL_SAFARI);
         var writer = new StringWriter();
         var terminalOut = new ByteArrayOutputStream();
@@ -128,7 +128,7 @@ class DevicesD8Test {
 
     @Test
     @DisplayName("a list that changes between listing and revoke sends the freshly resolved id and names it under --yes")
-    void changedListNamesTheResolvedDeviceUnderYes() throws Exception {
+    void changedListNamesTheResolvedDeviceUnderYes() {
         listedDevices = devices("dev-first", LABEL_FIREFOX, "dev-second", LABEL_SAFARI);
         var listing = new StringWriter();
         assertEquals(0, PmOperator.execute(context("", "en", new ByteArrayOutputStream()),
@@ -157,7 +157,7 @@ class DevicesD8Test {
     })
     @DisplayName("the bulk confirmations name the count and the consequence in en and de for --others and --all")
     void bulkConfirmationNamesCountAndConsequence(String language, String scope, String countLine,
-                        String consequence, String expectedDelete) throws Exception {
+                        String consequence, String expectedDelete) {
         listedDevices = devices("dev-first", LABEL_FIREFOX, "dev-second", LABEL_SAFARI);
         var out = new StringWriter();
         var terminalOut = new ByteArrayOutputStream();
@@ -174,7 +174,7 @@ class DevicesD8Test {
 
     @Test
     @DisplayName("the usage text names the position form in both languages")
-    void usageNamesPositionForm() throws Exception {
+    void usageNamesPositionForm() {
         listedDevices = devices("dev-first", LABEL_FIREFOX, "dev-second", LABEL_SAFARI);
         var en = new StringWriter();
         var enErr = new StringWriter();

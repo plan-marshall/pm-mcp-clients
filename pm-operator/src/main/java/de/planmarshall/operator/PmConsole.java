@@ -79,6 +79,13 @@ public final class PmConsole {
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
 
     private static final String PLANS = "plans";
+    private static final String NEEDS = "needs";
+    private static final String ANSWER = "answer";
+    private static final String STATE_RUNNING = "running";
+    private static final String PARAM_COUNT = "count";
+    private static final String PARAM_REASON = "reason";
+    private static final String PARAM_VERSION = "version";
+    private static final String UNKNOWN = "common.unknown";
 
     /** The notice kind of a question, named once for the switch labels and the badge-text scan. */
     private static final String KIND_QUESTION = "question";
@@ -136,7 +143,7 @@ public final class PmConsole {
     /** The runtime's last status read, from which the status block, prompt and title are drawn. */
     private final AtomicReference<Map<String, Object>> lastStatus = new AtomicReference<>(Map.of());
     /** The runtime's lifecycle state, as the status read last reported it. */
-    private final AtomicReference<String> lifecycle = new AtomicReference<>("running");
+    private final AtomicReference<String> lifecycle = new AtomicReference<>(STATE_RUNNING);
     private final AtomicInteger runningPlans = new AtomicInteger();
     private final AtomicInteger pausedPlans = new AtomicInteger();
     private final AtomicInteger unreadReports = new AtomicInteger();
@@ -369,7 +376,7 @@ public final class PmConsole {
             return null;
         }
         out.println(MessageCatalogue.format(locale(), "operator.console.exit_open",
-                            Map.of("count", questionCount())));
+                            Map.of(PARAM_COUNT, questionCount())));
         out.flush();
         return "";
     }
@@ -558,7 +565,7 @@ public final class PmConsole {
         if ("tui".equals(verb)) {
             command = PLANS + line.substring(verb.length());
         } else if ("!".equals(verb)) {
-            command = "needs" + line.substring(verb.length());
+            command = NEEDS + line.substring(verb.length());
         }
         if (OperatorActs.isAct(line) && !checkAct(out, verb)) {
             return;
@@ -599,36 +606,45 @@ public final class PmConsole {
         if (index < 0) {
             return line;
         }
-        int number;
-        try {
-            number = Integer.parseInt(args.get(index));
-        } catch (NumberFormatException _) {
-            return line;
-        }
-        if (number <= 0) {
+        Integer number = parsePositiveNumber(args.get(index));
+        if (number == null) {
             return line;
         }
         var session = context.needsListSession();
-        var snapshot = session.snapshot();
+        return resolveNumber(session, session.snapshot(), number, args, index, out, reader, terminal);
+    }
+
+    private static @Nullable Integer parsePositiveNumber(String text) {
+        try {
+            int number = Integer.parseInt(text);
+            return number > 0 ? number : null;
+        } catch (NumberFormatException _) {
+            return null;
+        }
+    }
+
+    private @Nullable String resolveNumber(NeedsListSession session, NeedsListSession.@Nullable Snapshot snapshot,
+                        int number, List<String> args, int index, PrintWriter out, LineReader reader,
+                        Terminal terminal) {
         if (snapshot == null) {
             return refuseStaleAndReprint(null, null, number, out, reader, terminal);
         }
         var live = readLiveNeeds(snapshot.page(), snapshot.all());
         if (live == null) {
-            return line;
+            return joinArgs(args);
         }
         if (session.isStale(live)) {
             return refuseStaleAndReprint(snapshot, live, number, out, reader, terminal);
         }
         var entry = snapshot.entry(number);
         if (entry == null) {
-            return line;
+            return joinArgs(args);
         }
         var item = entry.item();
-        if ("answer".equals(args.getFirst())) {
+        if (ANSWER.equals(args.getFirst())) {
             var derived = OverviewFormatting.needsItemCommand(item);
-            if (derived.size() < 2 || !"answer".equals(derived.getFirst())) {
-                return line;
+            if (derived.size() < 2 || !ANSWER.equals(derived.getFirst())) {
+                return joinArgs(args);
             }
             args.set(index, derived.get(1));
         } else {
@@ -636,7 +652,7 @@ public final class PmConsole {
                                 ? item.plan().id()
                                 : NeedsListSession.idOf(item);
             if (planId.isBlank()) {
-                return line;
+                return joinArgs(args);
             }
             args.set(index, planId);
         }
@@ -644,7 +660,7 @@ public final class PmConsole {
     }
 
     private static int numberedArgumentIndex(List<String> args) {
-        if ("answer".equals(args.getFirst()) && args.size() >= 2 && isNumber(args.get(1))) {
+        if (ANSWER.equals(args.getFirst()) && args.size() >= 2 && isNumber(args.get(1))) {
             return 1;
         }
         if ("plan".equals(args.getFirst()) && args.size() >= 2) {
@@ -659,7 +675,7 @@ public final class PmConsole {
     }
 
     private static boolean isNumber(String text) {
-        if (text == null || text.isEmpty()) {
+        if (text.isEmpty()) {
             return false;
         }
         for (int i = 0; i < text.length(); i++) {
@@ -697,22 +713,30 @@ public final class PmConsole {
             out.println("  " + MessageCatalogue.format(locale, "operator.needs.stale.none", Map.of()));
         } else {
             out.println("  " + MessageCatalogue.format(locale, "operator.needs.stale.cause",
-                                Map.of("count", changed, "time", snapshot.printedAt().format(TIME_FORMATTER))));
+                                Map.of(PARAM_COUNT, changed, "time", snapshot.printedAt().format(TIME_FORMATTER))));
         }
         var entry = snapshot == null ? null : snapshot.entry(number);
         var id = entry != null ? NeedsListSession.idOf(entry.item()) : "";
         if (id.isBlank()) {
-            id = MessageCatalogue.format(locale, "common.unknown", Map.of());
+            id = MessageCatalogue.format(locale, UNKNOWN, Map.of());
         }
         out.println("  " + style.paint(Style.Role.RUNNING,
                             Glyphs.ARROW_RIGHT + " " + MessageCatalogue.format(locale, "operator.needs.stale.fix",
                                                 Map.of("id", id))));
         out.flush();
-        var needsLine = snapshot == null ? "needs"
-                            : snapshot.all() ? "needs --all"
-                            : snapshot.page() > 1 ? "needs --page " + snapshot.page() : "needs";
+        var needsLine = reprintCommand(snapshot);
         runOperatorVerb(needsLine, out, reader, terminal);
         return null;
+    }
+
+    private static String reprintCommand(NeedsListSession.@Nullable Snapshot snapshot) {
+        if (snapshot == null) {
+            return NEEDS;
+        }
+        if (snapshot.all()) {
+            return NEEDS + " --all";
+        }
+        return snapshot.page() > 1 ? NEEDS + " --page " + snapshot.page() : NEEDS;
     }
 
     private @Nullable List<NeedsOperatorItem> readLiveNeeds(int page, boolean all) {
@@ -794,10 +818,11 @@ public final class PmConsole {
             context.gate().verify();
             return true;
         } catch (OperatorSecurityException e) {
-            if (e.refusalKey() != null) {
+            var refusalKey = e.refusalKey();
+            if (refusalKey != null) {
                 var params = new LinkedHashMap<String, Object>(e.refusalParams());
                 params.put("act", act);
-                RefusalRenderer.renderParts(out, locale(), OperatorStyle.of(context), e.refusalKey(), params);
+                RefusalRenderer.renderParts(out, locale(), OperatorStyle.of(context), refusalKey, params);
             } else {
                 out.println(e.getMessage());
                 out.flush();
@@ -965,7 +990,8 @@ public final class PmConsole {
                                 Map.of("url", pairing.url())));
         } catch (IOException e) {
             out.println(MessageCatalogue.format(locale, "operator.console.code_failed",
-                                Map.of("reason", TerminalSanitizer.sanitize(OperatorRefusedException.screenText(e, locale)))));
+                                Map.of(PARAM_REASON,
+                                                    TerminalSanitizer.sanitize(OperatorRefusedException.screenText(e, locale)))));
         }
     }
 
@@ -1029,19 +1055,7 @@ public final class PmConsole {
         while (indentEnd < text.length() && text.charAt(indentEnd) == ' ') {
             indentEnd++;
         }
-        var indent = text.substring(0, indentEnd);
-        var continuation = indent;
-        for (int i = indentEnd; i < text.length() - 1; i++) {
-            if (text.charAt(i) == ' ' && text.charAt(i + 1) == ' ') {
-                while (i < text.length() && text.charAt(i) == ' ') {
-                    i++;
-                }
-                if (i > indentEnd) {
-                    continuation = text.substring(0, i);
-                }
-                break;
-            }
-        }
+        var continuation = continuationPrefix(text, indentEnd);
         var rest = text;
         while (TuiLayout.displayWidth(rest) > width) {
             int cut = lastBreak(rest, width);
@@ -1052,6 +1066,21 @@ public final class PmConsole {
             rest = continuation + rest.substring(cut).stripLeading();
         }
         out.println(rest);
+    }
+
+    private static String continuationPrefix(String text, int indentEnd) {
+        var indent = text.substring(0, indentEnd);
+        int i = indentEnd;
+        while (i < text.length() - 1) {
+            if (text.charAt(i) == ' ' && text.charAt(i + 1) == ' ') {
+                while (i < text.length() && text.charAt(i) == ' ') {
+                    i++;
+                }
+                return text.substring(0, i);
+            }
+            i++;
+        }
+        return indent;
     }
 
     /**
@@ -1134,15 +1163,15 @@ public final class PmConsole {
      */
     private void printReconnected(LineReader reader) {
         var status = lastStatus.get();
-        var version = JsonTree.string(status, "version");
+        var version = JsonTree.string(status, PARAM_VERSION);
         var time = LocalTime.now(ZoneId.systemDefault()).format(TIME_FORMATTER);
         var questions = countKinds(status, NeedsOperatorKind.DECISION,
                             NeedsOperatorKind.WAIVER);
         var line = MessageCatalogue.format(locale(), "operator.console.connection.back", Map.of(
-                            "version", version != null && !version.isBlank()
+                            PARAM_VERSION, version != null && !version.isBlank()
                                                 ? TerminalSanitizer.sanitizeLine(version)
-                                                : MessageCatalogue.format(locale(), "common.unknown", Map.of()),
-                            "time", time, "questions", questions, "plans", runningPlans.get()));
+                                                : MessageCatalogue.format(locale(), UNKNOWN, Map.of()),
+                            "time", time, "questions", questions, PLANS, runningPlans.get()));
         reader.printAbove(ascii(line));
     }
 
@@ -1176,9 +1205,9 @@ public final class PmConsole {
         }
         if (!reconnecting.getAndSet(true)) {
             var text = MessageCatalogue.format(locale(), "operator.console.connection.lost", Map.of(
-                                "reason", reason != null && !reason.isBlank()
+                                PARAM_REASON, reason != null && !reason.isBlank()
                                                     ? TerminalSanitizer.sanitizeLine(reason)
-                                                    : MessageCatalogue.format(locale(), "common.unknown", Map.of())));
+                                                    : MessageCatalogue.format(locale(), UNKNOWN, Map.of())));
             reader.printAbove(ascii(text));
         }
         reconnectAttempts++;
@@ -1204,9 +1233,9 @@ public final class PmConsole {
      */
     static long reconnectDelayMillis(int attempt, long retryMillis, Random random) {
         long base = retryMillis > 0 ? retryMillis : 1000L;
-        int shift = Math.min(Math.max(0, attempt - 1), 5);
+        int shift = Math.clamp(attempt - 1, 0, 5);
         long delay = Math.min(30_000L, base << shift);
-        long jitter = random != null ? (long) (random.nextDouble() * (delay / 4.0)) : 0L;
+        long jitter = random.nextLong(Math.max(1L, delay / 4 + 1));
         return delay + jitter;
     }
 
@@ -1264,7 +1293,7 @@ public final class PmConsole {
                 var label = JsonTree.string(payload, "label");
                 printAboveOrHold(reader, ConsoleNotice.formatPairedNotice(locale, label != null && !label.isBlank()
                                                         ? label
-                                                        : MessageCatalogue.format(locale, "common.unknown", Map.of()),
+                                                        : MessageCatalogue.format(locale, UNKNOWN, Map.of()),
                                     style));
             }
             issueFreshCodeAbove(reader);
@@ -1351,36 +1380,45 @@ public final class PmConsole {
      * greeting.
      */
     private void readStatusExtras() {
+        readPlanCounts();
+        readUnreadReports();
+    }
+
+    private void readPlanCounts() {
         try {
             var response = context.runtime(false).send(HttpRequest.get("/api/v1/plans"));
-            if (response.status() == 200) {
-                var body = JsonTree.asObject(JsonTree.parse(response.body()));
-                if (body != null && body.get("plans") instanceof List<?> plans) {
-                    int running = 0;
-                    int paused = 0;
-                    for (var plan : plans) {
-                        var map = JsonTree.asObject(plan);
-                        var state = map != null ? JsonTree.string(map, "state") : null;
-                        if ("running".equalsIgnoreCase(state) || "pausing".equalsIgnoreCase(state)) {
-                            running++;
-                        } else if ("paused".equalsIgnoreCase(state)) {
-                            paused++;
-                        }
-                    }
-                    runningPlans.set(running);
-                    pausedPlans.set(paused);
+            if (response.status() != 200) {
+                return;
+            }
+            var body = JsonTree.asObject(JsonTree.parse(response.body()));
+            if (body == null || !(body.get(PLANS) instanceof List<?> plans)) {
+                return;
+            }
+            int runningCount = 0;
+            int paused = 0;
+            for (var plan : plans) {
+                var map = JsonTree.asObject(plan);
+                var state = map != null ? JsonTree.string(map, "state") : null;
+                if (STATE_RUNNING.equalsIgnoreCase(state) || "pausing".equalsIgnoreCase(state)) {
+                    runningCount++;
+                } else if ("paused".equalsIgnoreCase(state)) {
+                    paused++;
                 }
             }
+            runningPlans.set(runningCount);
+            pausedPlans.set(paused);
         } catch (IOException _) {
             // keep the last counts
         }
+    }
+
+    private void readUnreadReports() {
         try {
             var response = context.runtime(false).send(HttpRequest.get("/api/v1/reports"));
             if (response.status() == 200) {
                 var body = JsonTree.asObject(JsonTree.parse(response.body()));
                 if (body != null) {
-                    var unread = ConsoleNotice.wholeCount(body.get("unread_count"));
-                    unreadReports.set(unread);
+                    unreadReports.set(ConsoleNotice.wholeCount(body.get("unread_count")));
                 }
             }
         } catch (IOException _) {
@@ -1395,7 +1433,7 @@ public final class PmConsole {
         for (var line : block.split("\n")) {
             out.println(AsciiOutput.text(context, line));
         }
-        var statusVersion = JsonTree.string(lastStatus.get(), "version");
+        var statusVersion = JsonTree.string(lastStatus.get(), PARAM_VERSION);
         var ownVersion = PmVersion.current();
         if (statusVersion != null && !statusVersion.isBlank() && !statusVersion.equals(ownVersion)) {
             out.println(AsciiOutput.text(context, MessageCatalogue.format(locale(), "operator.system.console_older",
@@ -1407,10 +1445,10 @@ public final class PmConsole {
 
     private static String lifecycleOf(@Nullable Map<String, Object> status) {
         if (status == null) {
-            return "running";
+            return STATE_RUNNING;
         }
         var raw = JsonTree.string(status, "lifecycle_state");
-        return raw == null || raw.isBlank() ? "running" : raw.toLowerCase(Locale.ROOT);
+        return raw == null || raw.isBlank() ? STATE_RUNNING : raw.toLowerCase(Locale.ROOT);
     }
 
     private List<ConsoleBadge> fetchProjectBadgesSafe(String locale, RuntimeClient runtime, Duration bound) {
@@ -1458,7 +1496,7 @@ public final class PmConsole {
 
     private static int countOf(Map<String, Object> eventMap, ConsoleNoticeBuffer.Category category) {
         var payload = ConsoleNotice.payloadOf(eventMap);
-        var count = ConsoleNotice.wholeCount(payload.get("count"));
+        var count = ConsoleNotice.wholeCount(payload.get(PARAM_COUNT));
         if (category == ConsoleNoticeBuffer.Category.REPORT && count > 1) {
             return Math.min(count, 10_000);
         }
@@ -1765,7 +1803,7 @@ public final class PmConsole {
                                 Map.of("url", pairing.url())));
         } catch (IOException e) {
             printAboveOrHold(reader, MessageCatalogue.format(locale, "operator.console.code_failed_fresh",
-                                Map.of("reason", TerminalSanitizer.sanitize(OperatorRefusedException.screenText(e, locale)))));
+                                Map.of(PARAM_REASON, TerminalSanitizer.sanitize(OperatorRefusedException.screenText(e, locale)))));
         }
     }
 

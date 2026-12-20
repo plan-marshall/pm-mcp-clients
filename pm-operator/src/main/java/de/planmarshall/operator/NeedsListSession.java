@@ -73,7 +73,7 @@ public final class NeedsListSession {
      * @param page      the page printed
      * @param all       whether every page was printed
      */
-    public void record(List<NeedsOperatorItem> items, LocalTime printedAt, int page, boolean all) {
+    public void remember(List<NeedsOperatorItem> items, LocalTime printedAt, int page, boolean all) {
         Objects.requireNonNull(items, "items");
         Objects.requireNonNull(printedAt, "printedAt");
         var entries = new ArrayList<Entry>();

@@ -64,6 +64,8 @@ public final class WebCommand implements Callable<Integer> {
 
     /** The default port of the web listener ({@code machine-config.json}, {@code web.port}). */
     static final int DEFAULT_PORT = 7420;
+
+    private static final String DEVICES_PATH = "/api/v1/web/devices";
     private final OperatorContext context;
     private static final String LOOPBACK_URL_PREFIX = "http://127.0.0.1:";
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
@@ -418,7 +420,7 @@ public final class WebCommand implements Callable<Integer> {
                 }
                 target = outcome.target();
             } else if (!yes) {
-                var listResponse = runtime.send(HttpRequest.get("/api/v1/web/devices"));
+                var listResponse = runtime.send(HttpRequest.get(DEVICES_PATH));
                 if (listResponse.status() != 200) {
                     return refused(failures, locale, listResponse);
                 }
@@ -432,8 +434,8 @@ public final class WebCommand implements Callable<Integer> {
             }
             var scope = others ? "others" : "all";
             var path = target != null
-                                ? "/api/v1/web/devices/" + OperatorUrlUtil.encodePathSegment(target.id())
-                                : "/api/v1/web/devices?scope=" + scope;
+                                ? DEVICES_PATH + "/" + OperatorUrlUtil.encodePathSegment(target.id())
+                                : DEVICES_PATH + "?scope=" + scope;
             var response = runtime.send(new HttpRequest("DELETE", path, Map.of(), new byte[0]));
             if (response.status() == 200 || response.status() == 204) {
                 printRevocation(out, locale, response.body(), target);
@@ -444,7 +446,7 @@ public final class WebCommand implements Callable<Integer> {
 
         private TargetOutcome resolveTarget(RuntimeClient runtime, PrintWriter failures, String locale)
                             throws IOException {
-            var listResponse = runtime.send(HttpRequest.get("/api/v1/web/devices"));
+            var listResponse = runtime.send(HttpRequest.get(DEVICES_PATH));
             if (listResponse.status() != 200) {
                 return new TargetOutcome(null, refused(failures, locale, listResponse));
             }
@@ -551,7 +553,7 @@ public final class WebCommand implements Callable<Integer> {
 
         private int handleList(RuntimeClient runtime, PrintWriter out, PrintWriter failures) throws IOException {
             var locale = context.clientEnvironment().locale();
-            var response = runtime.send(HttpRequest.get("/api/v1/web/devices"));
+            var response = runtime.send(HttpRequest.get(DEVICES_PATH));
             if (response.status() != 200) {
                 return refused(failures, locale, response);
             }

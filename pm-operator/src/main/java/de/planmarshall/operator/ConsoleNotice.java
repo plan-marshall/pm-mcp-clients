@@ -53,11 +53,16 @@ public final class ConsoleNotice {
     private static final String LABEL = "label";
     private static final String CHANNEL = "channel";
     private static final String KEY_PROJECT = "project";
+    private static final String PLAN_KEY = "plan";
+    private static final String KIND_OPERATOR_WAIT = "operator_wait";
+    private static final String KIND_LANDING_FAILED = "landing_failed";
+    private static final String KEY_UNKNOWN = "common.unknown";
+    private static final String PLAN_PREFIX = "plan ";
+    private static final String EPIC_PREFIX = "epic ";
     private static final String DETAIL = "detail";
     private static final String EPIC = "epic";
     private static final String KEY_STYLE = "style";
     private static final String OTHER = "other";
-    private static final String REMOVAL = "removal";
     private static final String SUBJECT_KIND = "subject_kind";
     private static final String WHAT = "what";
 
@@ -286,20 +291,20 @@ public final class ConsoleNotice {
         var safeDetail = TerminalSanitizer.sanitizeLine(detail);
         var count = leadingCount(safeDetail);
         var text = switch (kind) {
-            case "operator_wait" -> MessageCatalogue.format(locale, "operator.console.notice.operator_wait",
+            case KIND_OPERATOR_WAIT -> MessageCatalogue.format(locale, "operator.console.notice.operator_wait",
                                 Map.of("name", safeScope, WHAT, safeDetail));
             case "integrity_hold" -> MessageCatalogue.format(locale, "operator.console.notice.integrity_hold",
-                                Map.of("plan", safeScope, REASON, safeDetail));
+                                Map.of(PLAN_KEY, safeScope, REASON, safeDetail));
             case "stalled" -> MessageCatalogue.format(locale, "operator.console.notice.stalled",
-                                Map.of("plan", safeScope, REASON, safeDetail));
+                                Map.of(PLAN_KEY, safeScope, REASON, safeDetail));
             case CONDITION -> MessageCatalogue.format(locale, "operator.console.notice.condition",
-                                Map.of("plan", safeScope, CONDITION, safeDetail));
+                                Map.of(PLAN_KEY, safeScope, CONDITION, safeDetail));
             case "held" -> MessageCatalogue.format(locale, "operator.console.notice.held",
-                                Map.of("epic", safeScope, COUNT, count));
-            case "landing_failed" -> MessageCatalogue.format(locale, "operator.console.notice.landing_failed",
-                                Map.of("epic", safeScope, WHAT, what, REASON, safeDetail));
+                                Map.of(EPIC, safeScope, COUNT, count));
+            case KIND_LANDING_FAILED -> MessageCatalogue.format(locale, "operator.console.notice.landing_failed",
+                                Map.of(EPIC, safeScope, WHAT, what, REASON, safeDetail));
             case "findings" -> MessageCatalogue.format(locale, "operator.console.notice.findings",
-                                Map.of("epic", safeScope, COUNT, count));
+                                Map.of(EPIC, safeScope, COUNT, count));
             case "setup" -> MessageCatalogue.format(locale, "operator.console.notice.setup",
                                 Map.of(KEY_PROJECT, safeScope, WHAT, safeDetail));
             case "credential" -> MessageCatalogue.format(locale, "operator.console.notice.credential",
@@ -309,7 +314,7 @@ public final class ConsoleNotice {
             default -> MessageCatalogue.format(locale, "operator.console.notice.generic",
                                 Map.of("kind", otherKindLabel(locale), SCOPE, safeScope, DETAIL, safeDetail));
         };
-        var role = "landing_failed".equals(kind) ? Style.Role.DANGER : Style.Role.ATTENTION;
+        var role = KIND_LANDING_FAILED.equals(kind) ? Style.Role.DANGER : Style.Role.ATTENTION;
         return style.paint(role, BULLET + text);
     }
 
@@ -338,21 +343,6 @@ public final class ConsoleNotice {
     }
 
     /**
-     * @param event   the event frame
-     * @param payload the event data
-     * @return {@code removal} for a failed removal from git, else {@code other}
-     */
-    private static String landingWhat(Map<String, Object> event, Map<String, Object> payload) {
-        if (REMOVAL.equals(stringOf(payload, WHAT)) || REMOVAL.equals(stringOf(event, WHAT))
-                            || "landing".equals(stringOf(payload, SUBJECT_KIND))
-                            || "landing".equals(stringOf(event, SUBJECT_KIND))) {
-            return REMOVAL;
-        }
-        var acts = JsonTree.asArray(payload.get("acts"));
-        return acts != null && acts.contains("give_up_removal") ? REMOVAL : OTHER;
-    }
-
-    /**
      * The word a notice names a kind by that has no notice of its own: {@code other}, the client's
      * fallback for a reason this version does not know. The catalogue's text, never the wire word,
      * which a newer runtime chose and no operator reads.
@@ -377,7 +367,7 @@ public final class ConsoleNotice {
         if (!safeDetail.isBlank()) {
             return safeDetail;
         }
-        return MessageCatalogue.format(locale, "common.unknown", Map.of());
+        return MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of());
     }
 
     /**
@@ -575,16 +565,16 @@ public final class ConsoleNotice {
             return null;
         }
         return switch (kind) {
-            case QUESTION -> questionLine(locale, event, payload, style);
-            case WAIVER -> waiverLine(locale, event, payload, style);
+            case QUESTION -> questionLine(locale, payload, style);
+            case WAIVER -> waiverLine(locale, payload, style);
             case ANSWERED_ELSEWHERE -> answeredElsewhere(locale, payload, style);
             case PAIRED -> formatPairedNotice(locale, pairedLabel(locale, payload), style);
             case FRESH_CODE -> freshCodeNotice(locale, payload, style);
             case OPERATOR_WAIT -> holdLine(locale, kind.notice(), scopeOf(event), detailOf(payload),
-                                isEpicScope(event, payload), event, payload, style);
+                                isEpicScope(event, payload), style);
             case INTEGRITY_HOLD, STALLED, CONDITION, HELD, LANDING_FAILED, FINDINGS, SETUP, CREDENTIAL, CLEANUP_DUE ->
                 holdLine(locale, kind.notice(), scopeOf(event), detailOf(payload),
-                                    isEpicScope(event, payload), event, payload, style);
+                                    isEpicScope(event, payload), style);
             case REPORT -> formatReportNotice(locale, reportOf(payload), style);
             case HOLD -> null;
         };
@@ -595,8 +585,7 @@ public final class ConsoleNotice {
      * reversible decision (the decision dialogue hides it behind {@code ?r} for a costly or
      * irreversible one).
      */
-    private static String questionLine(String locale, Map<String, Object> event, Map<String, Object> payload,
-                        Style style) {
+    private static String questionLine(String locale, Map<String, Object> payload, Style style) {
         var source = decisionSource(payload);
         var id = TerminalSanitizer.sanitizeLine(textOr(source, ID, textOr(payload, ID, "Q-???")));
         var subject = subjectOf(locale, source, payload);
@@ -618,8 +607,7 @@ public final class ConsoleNotice {
     /**
      * Formats the one-line notice of a waiver request, with its reason when the event carries one.
      */
-    private static String waiverLine(String locale, Map<String, Object> event, Map<String, Object> payload,
-                        Style style) {
+    private static String waiverLine(String locale, Map<String, Object> payload, Style style) {
         var source = decisionSource(payload);
         var id = TerminalSanitizer.sanitizeLine(textOr(source, ID, textOr(payload, ID, "WR-?")));
         var subject = subjectOf(locale, source, payload);
@@ -657,47 +645,43 @@ public final class ConsoleNotice {
      * Formats the one-line notice of a hold or wait kind.
      */
     private static String holdLine(String locale, String kind, String scope, @Nullable String detail, boolean epic,
-                        Map<String, Object> event, Map<String, Object> payload, Style style) {
+                        Style style) {
         var safeScope = TerminalSanitizer.sanitizeLine(scope);
         var safeDetail = TerminalSanitizer.sanitizeLine(detail);
-        var contractKind = "operator_wait".equals(kind) ? "waits_for_you" : kind;
+        var contractKind = KIND_OPERATOR_WAIT.equals(kind) ? "waits_for_you" : kind;
         String subject;
         String alternative = "";
         String command;
         switch (kind) {
-            case "operator_wait" -> {
-                subject = epic ? "epic " + safeScope : "plan " + safeScope;
+            case KIND_OPERATOR_WAIT -> {
+                subject = (epic ? EPIC_PREFIX : PLAN_PREFIX) + safeScope;
                 alternative = safeDetail;
-                command = epic ? "epic " + safeScope : "plan " + safeScope;
+                command = subject;
             }
             case "held" -> {
                 subject = safeScope;
                 alternative = MessageCatalogue.format(locale, "operator.console.badge.held",
                                     Map.of(COUNT, leadingCount(safeDetail)));
-                command = "epic " + safeScope;
+                command = EPIC_PREFIX + safeScope;
             }
-            case "landing_failed" -> {
+            case KIND_LANDING_FAILED -> {
                 subject = safeScope;
                 alternative = safeDetail;
-                command = "epic " + safeScope;
+                command = EPIC_PREFIX + safeScope;
             }
             case "findings" -> {
                 subject = safeScope;
                 alternative = MessageCatalogue.format(locale, "operator.console.badge.findings",
                                     Map.of(COUNT, leadingCount(safeDetail)));
-                command = "epic findings " + safeScope;
+                command = EPIC_PREFIX + "findings " + safeScope;
             }
             case "setup" -> {
                 subject = safeScope;
                 alternative = safeDetail;
-                command = "project setup " + safeScope;
+                command = KEY_PROJECT + " setup " + safeScope;
             }
             case "credential" -> {
-                subject = safeScope.isBlank()
-                                    ? (safeDetail.isBlank()
-                                    ? MessageCatalogue.format(locale, "common.unknown", Map.of())
-                                    : safeDetail)
-                                    : safeScope;
+                subject = credentialSubject(locale, safeScope, safeDetail);
                 alternative = safeScope.isBlank() ? "" : safeDetail;
                 command = "credentials";
             }
@@ -706,7 +690,7 @@ public final class ConsoleNotice {
                 alternative = "";
                 command = "cleanup";
             }
-            case "other" -> {
+            case OTHER -> {
                 subject = safeScope;
                 alternative = safeDetail;
                 command = "plans";
@@ -714,10 +698,17 @@ public final class ConsoleNotice {
             default -> {
                 subject = safeScope;
                 alternative = safeDetail;
-                command = "plan " + safeScope;
+                command = PLAN_PREFIX + safeScope;
             }
         }
         return noticeLine(locale, contractKind, "", subject, alternative, command, style);
+    }
+
+    private static String credentialSubject(String locale, String safeScope, String safeDetail) {
+        if (!safeScope.isBlank()) {
+            return safeScope;
+        }
+        return safeDetail.isBlank() ? MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of()) : safeDetail;
     }
 
     /**
@@ -728,29 +719,16 @@ public final class ConsoleNotice {
                         Style style) {
         Objects.requireNonNull(style, KEY_STYLE);
         var act = MessageCatalogue.format(locale, "operator.overview.act." + kind, Map.of());
-        boolean hasId = id != null && !id.isBlank();
-        boolean hasSubject = subject != null && !subject.isBlank();
-        boolean hasDetail = detail != null && !detail.isBlank();
-        String key;
-        if (!hasId && !hasSubject && !hasDetail) {
-            key = "operator.console.notice.line.act_only";
-        } else if (hasId && hasDetail) {
-            key = "operator.console.notice.line";
-        } else if (hasId) {
-            key = "operator.console.notice.line.plain";
-        } else if (hasDetail) {
-            key = "operator.console.notice.line.no_id";
-        } else {
-            key = "operator.console.notice.line.no_id_plain";
-        }
-        var body = MessageCatalogue.format(locale, key, Map.of("act", act, "id", hasId ? id : "",
-                            SUBJECT, subject != null ? subject : "", DETAIL, hasDetail ? detail : "",
-                            "command", command != null ? command : ""));
+        boolean hasId = !id.isBlank();
+        boolean hasSubject = !subject.isBlank();
+        boolean hasDetail = !detail.isBlank();
+        var body = MessageCatalogue.format(locale, noticeLineKey(hasId, hasSubject, hasDetail),
+                            Map.of("act", act, "id", hasId ? id : "", SUBJECT, subject, DETAIL, detail, "command", command));
         var sep = body.indexOf("  ");
         if (sep > 0) {
             body = style.paint(Style.Role.PLACE, body.substring(0, sep)) + body.substring(sep);
         }
-        if (command != null && !command.isBlank()) {
+        if (!command.isBlank()) {
             var idx = body.lastIndexOf(command);
             if (idx >= 0) {
                 body = body.substring(0, idx) + style.paint(Style.Role.PLACE, command)
@@ -758,6 +736,19 @@ public final class ConsoleNotice {
             }
         }
         return style.paint(Style.Role.ATTENTION, Glyphs.NEEDS) + " " + body;
+    }
+
+    private static String noticeLineKey(boolean hasId, boolean hasSubject, boolean hasDetail) {
+        if (!hasId && !hasSubject && !hasDetail) {
+            return "operator.console.notice.line.act_only";
+        }
+        if (hasId && hasDetail) {
+            return "operator.console.notice.line";
+        }
+        if (hasId) {
+            return "operator.console.notice.line.plain";
+        }
+        return hasDetail ? "operator.console.notice.line.no_id" : "operator.console.notice.line.no_id_plain";
     }
 
     /**
@@ -768,7 +759,7 @@ public final class ConsoleNotice {
      * @return the one-line notice of a needs-operator item that no other event announces
      */
     static String formatNeedsLine(String locale, NeedsOperatorKind kind, String where, Style style) {
-        return holdLine(locale, kind.value(), where, "", false, Map.of(), Map.of(), style);
+        return holdLine(locale, kind.value(), where, "", false, style);
     }
 
     /**
@@ -783,7 +774,7 @@ public final class ConsoleNotice {
         var space = text.indexOf(' ');
         var first = space < 0 ? text : text.substring(0, space);
         var lower = first.toLowerCase(Locale.ROOT);
-        if (List.of("plan", "epic", "project", "machine").contains(lower)
+        if (List.of(PLAN_KEY, EPIC, KEY_PROJECT, "machine").contains(lower)
                             && MessageCatalogue.hasKey(locale, "common.kind." + lower)) {
             var word = MessageCatalogue.format(locale, "common.kind." + lower, Map.of());
             return space < 0 ? word : word + text.substring(space);
@@ -809,7 +800,7 @@ public final class ConsoleNotice {
     }
 
     private static boolean isBareScopeWord(String text) {
-        return List.of("plan", "epic", "project", "machine").contains(text.trim().toLowerCase(Locale.ROOT));
+        return List.of(PLAN_KEY, EPIC, KEY_PROJECT, "machine").contains(text.trim().toLowerCase(Locale.ROOT));
     }
 
     /**
@@ -819,7 +810,7 @@ public final class ConsoleNotice {
      */
     private static String pairedLabel(String locale, Map<String, Object> payload) {
         var label = stringOf(payload, LABEL);
-        return label != null && !label.isBlank() ? label : MessageCatalogue.format(locale, "common.unknown", Map.of());
+        return label != null && !label.isBlank() ? label : MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of());
     }
 
     /**

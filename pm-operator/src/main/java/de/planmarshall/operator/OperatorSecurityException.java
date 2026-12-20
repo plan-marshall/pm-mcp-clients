@@ -10,6 +10,7 @@
 package de.planmarshall.operator;
 
 import java.io.Serial;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
@@ -24,7 +25,7 @@ public final class OperatorSecurityException extends RuntimeException {
 
     private final int exitCode;
     private final @Nullable String refusalKey;
-    private final Map<String, ?> refusalParams;
+    private final transient Map<String, Object> refusalParams;
 
     /**
      * @param message diagnostic message
@@ -52,7 +53,9 @@ public final class OperatorSecurityException extends RuntimeException {
         super(message);
         this.exitCode = exitCode;
         this.refusalKey = refusalKey;
-        this.refusalParams = refusalParams != null ? Map.copyOf(refusalParams) : Map.of();
+        var params = new LinkedHashMap<String, Object>();
+        refusalParams.forEach(params::put);
+        this.refusalParams = Map.copyOf(params);
     }
 
     /**
@@ -65,7 +68,7 @@ public final class OperatorSecurityException extends RuntimeException {
     /**
      * @return the arguments of the refusal's three texts
      */
-    public Map<String, ?> refusalParams() {
+    public Map<String, Object> refusalParams() {
         return refusalParams;
     }
 

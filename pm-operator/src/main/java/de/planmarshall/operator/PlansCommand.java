@@ -144,7 +144,7 @@ public final class PlansCommand implements Callable<Integer> {
 
             if (!json && availability != null) {
                 TuiScreenDriver.printUnavailable(context, spec.commandLine().getErr(), availability,
-                                    TuiLayout.View.OVERVIEW, terminal == null ? 0 : terminal.getColumns());
+                                    TuiLayout.View.OVERVIEW, terminal.getColumns());
             }
             return delegateToStatus();
         } finally {

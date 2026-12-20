@@ -31,6 +31,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -896,5 +897,49 @@ class PmConsoleTest {
 
         var historyFile = context.stateDirectory().historyFile();
         assertTrue(Files.exists(historyFile), "History file should exist");
+    }
+}
+
+@DisplayName("PmConsole reconnect backoff")
+class PmConsoleReconnectDelayTest {
+
+    @Test
+    @DisplayName("starts at one second with at most a quarter jitter and doubles to the cap")
+    void exponentialBackoffWithJitter() {
+        var zeroJitter = new Random(0) {
+            @Override
+            public long nextLong(long bound) {
+                return 0;
+            }
+        };
+        var maxJitter = new Random(0) {
+            @Override
+            public long nextLong(long bound) {
+                return bound - 1;
+            }
+        };
+
+        assertEquals(1000L, PmConsole.reconnectDelayMillis(1, 0, zeroJitter));
+        assertEquals(2000L, PmConsole.reconnectDelayMillis(2, 0, zeroJitter));
+        assertEquals(30_000L, PmConsole.reconnectDelayMillis(10, 0, zeroJitter));
+        var jittered = PmConsole.reconnectDelayMillis(1, 0, maxJitter);
+        assertTrue(jittered >= 1000L && jittered <= 1250L, "jitter within a quarter: " + jittered);
+        var named = PmConsole.reconnectDelayMillis(1, 5000L, zeroJitter);
+        assertEquals(5000L, named);
+    }
+
+    @Test
+    @DisplayName("the window title takes whole badges that fit and never cuts one mid-word")
+    void titleFitsWholeBadges() {
+        var badges = List.of("1 question", "2 waiver requests", "setup repo 2/10");
+
+        assertEquals("pm-operator [1 question \u00b7 2 waiver requests \u00b7 setup repo 2/10]",
+                            PmConsole.fitTitle(badges, 120));
+        var atSixty = PmConsole.fitTitle(badges, 60);
+        assertTrue(atSixty.endsWith("]"), atSixty);
+        assertTrue(atSixty.length() <= 60, atSixty);
+        assertTrue(atSixty.contains("2 waiver requests"), atSixty);
+        assertTrue(badges.stream().anyMatch(atSixty::contains), atSixty);
+        assertEquals("pm-operator", PmConsole.fitTitle(badges, 12));
     }
 }

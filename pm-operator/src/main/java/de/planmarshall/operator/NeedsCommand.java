@@ -135,7 +135,7 @@ public final class NeedsCommand implements Callable<Integer> {
                                 : "overview.needs.empty";
             out.println(MessageCatalogue.format(locale, emptyKey, Map.of()));
             out.flush();
-            context.needsListSession().record(items, LocalTime.now(context.clock()), all ? 1 : page, all);
+            context.needsListSession().remember(items, LocalTime.now(context.clock()), all ? 1 : page, all);
             return;
         }
 
@@ -147,7 +147,7 @@ public final class NeedsCommand implements Callable<Integer> {
         for (var item : items) {
             out.println(OverviewFormatting.printedNeedsRow(number++, item, locale, context.clock(), 80, ascii));
         }
-        context.needsListSession().record(items, LocalTime.now(context.clock()), all ? 1 : page, all);
+        context.needsListSession().remember(items, LocalTime.now(context.clock()), all ? 1 : page, all);
         if (!all) {
             printShowMore(out, list, locale, style);
         }

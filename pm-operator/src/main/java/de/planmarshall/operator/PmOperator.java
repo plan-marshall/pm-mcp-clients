@@ -77,6 +77,8 @@ public final class PmOperator implements Callable<Integer> {
     /** Exit code of a failed verb. */
     static final int EXIT_FAILURE = 1;
 
+    private static final String OPERATOR_NAME_SPACE = "pm-operator ";
+
     private final @Nullable OperatorContext context;
 
     /** Launches the full-screen overview instead of the console. */
@@ -87,7 +89,7 @@ public final class PmOperator implements Callable<Integer> {
     static final class Version implements CommandLine.IVersionProvider {
         @Override
         public String[] getVersion() {
-            return new String[]{"pm-operator " + PmVersion.current()};
+            return new String[]{OPERATOR_NAME_SPACE + PmVersion.current()};
         }
     }
 
@@ -413,10 +415,10 @@ public final class PmOperator implements Callable<Integer> {
         var verb = cmd.getCommandName();
         if (first.startsWith("-")) {
             return MessageCatalogue.format(locale, prefix + "unknown_option",
-                                Map.of("option", first, "verb", verb, "hint", "pm-operator " + verb));
+                                Map.of("option", first, "verb", verb, "hint", OPERATOR_NAME_SPACE + verb));
         }
         return MessageCatalogue.format(locale, prefix + "unknown_argument",
-                            Map.of("argument", first, "verb", verb, "hint", "pm-operator " + verb));
+                            Map.of("argument", first, "verb", verb, "hint", OPERATOR_NAME_SPACE + verb));
     }
 
     private static int handleExecutionException(Exception exception, CommandLine command,
@@ -427,13 +429,14 @@ public final class PmOperator implements Callable<Integer> {
         }
         if (exception instanceof OperatorSecurityException ose) {
             var message = TerminalSanitizer.sanitizeLine(ose.getMessage());
+            var refusalKey = ose.refusalKey();
             if (machineReadable) {
                 RefusalRenderer.renderJsonOperatorChecks(err, message);
-            } else if (ose.refusalKey() != null) {
+            } else if (refusalKey != null) {
                 var params = new LinkedHashMap<String, Object>(ose.refusalParams());
                 params.put("act", command.getCommandName());
                 RefusalRenderer.renderParts(err, context.locale(),
-                                    OperatorStyle.of(context, null), ose.refusalKey(), params);
+                                    OperatorStyle.of(context, null), refusalKey, params);
             } else {
                 err.println(command.getCommandName() + ": " + message);
                 err.flush();

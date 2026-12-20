@@ -101,7 +101,7 @@ class ConsoleCompleterTest {
     @DisplayName("after a verb the sub-verbs and options come from the model with their descriptions")
     void afterVerb() throws Exception {
         var fx = fixture();
-        try (var runtime = fx.runtime()) {
+        try (var ignored = fx.runtime()) {
             var candidates = complete(fx.completer(), "config ");
 
             assertAll(
@@ -119,7 +119,7 @@ class ConsoleCompleterTest {
     @DisplayName("after an option its values are completed with descriptions")
     void afterOption() throws Exception {
         var fx = fixture();
-        try (var runtime = fx.runtime()) {
+        try (var ignored = fx.runtime()) {
             var candidates = complete(fx.completer(), "plans --by ");
 
             assertAll(
@@ -133,7 +133,7 @@ class ConsoleCompleterTest {
     @DisplayName("answer completes the open decision and waiver ids with descriptions")
     void answerIds() throws Exception {
         var fx = fixture();
-        try (var runtime = fx.runtime()) {
+        try (var ignored = fx.runtime()) {
             var candidates = complete(fx.completer(), "answer ");
             var ids = candidates.stream().filter(c -> !c.value().startsWith("-")).toList();
 
@@ -153,7 +153,7 @@ class ConsoleCompleterTest {
     @DisplayName("plan completes its sub-verbs and live plan ids, what waits first, then what runs, then the rest")
     void planIdsWaitingFirst() throws Exception {
         var fx = fixture();
-        try (var runtime = fx.runtime()) {
+        try (var ignored = fx.runtime()) {
             var candidates = complete(fx.completer(), "plan ");
             var live = candidates.stream().filter(c -> List.of("drop-legacy-api", "fix-relay", "docs-typo")
                                 .contains(c.value())).toList();
@@ -176,7 +176,7 @@ class ConsoleCompleterTest {
     @DisplayName("--project completes the enrolled projects, the working directory and the list")
     void projectValues() throws Exception {
         var fx = fixture();
-        try (var runtime = fx.runtime()) {
+        try (var ignored = fx.runtime()) {
             var candidates = complete(fx.completer(), "plans --project ");
 
             assertAll(
