@@ -247,11 +247,62 @@ class TuiInputTest {
     @Test
     @DisplayName("PgUp and PgDn move a screen page, not a fixed ten rows")
     void pageMovesAScreenPage() {
+        var page = TuiLayout.pageRows(30);
+        assertEquals(26, page);
         var stack = stack(60);
-        stack.page(1, 26);
+        stack.page(1, page);
         assertEquals(26, stack.selectedIndex());
-        stack.page(-1, 26);
+        stack.page(-1, page);
         assertEquals(0, stack.selectedIndex());
+    }
+
+    @Test
+    @DisplayName("a page is the body's rows, one fewer under a banner")
+    void pageRowsCountsTheBodyAndBanner() {
+        assertAll(
+                            () -> assertEquals(26, TuiLayout.pageRows(30)),
+                            () -> assertEquals(25, TuiLayout.pageRows(30, "reconnecting")),
+                            () -> assertEquals(20, TuiLayout.pageRows(24)),
+                            () -> assertEquals(19, TuiLayout.pageRows(24, "reconnecting")));
+    }
+
+    @Test
+    @DisplayName("backspace in the filter removes a supplementary character whole")
+    void filterBackspaceRemovesSupplementaryCharacterWhole() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var stack = stack(5);
+            var seen = new CopyOnWriteArrayList<TuiKeyAction>();
+            var filtered = new AtomicReference<String>("");
+            var driver = new TuiScreenDriver(virtual.terminal(), "en");
+            var base = handler(stack, seen);
+            var handler = new TuiScreenDriver.KeyHandler() {
+                @Override
+                public boolean handle(TuiKeyAction action) {
+                    return base.handle(action);
+                }
+
+                @Override
+                public void filter(String text) {
+                    filtered.set(text);
+                    stack.filter(text);
+                }
+            };
+            var thread = new Thread(() -> {
+                try {
+                    driver.run(() -> screen(stack), handler);
+                } catch (IOException exception) {
+                    throw new IllegalStateException(exception);
+                }
+            });
+            thread.start();
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "row number 4"));
+            virtual.type("/\ud83d\ude00");
+            await(() -> "\ud83d\ude00".equals(filtered.get()));
+            virtual.type("\u007f");
+            await(() -> filtered.get().isEmpty());
+            virtual.type("\u001bq");
+            join(thread);
+        }
     }
 
     private static boolean shows(VirtualScreenTerminal virtual, String text) {

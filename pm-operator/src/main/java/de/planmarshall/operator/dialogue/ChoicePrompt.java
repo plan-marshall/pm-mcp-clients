@@ -1164,10 +1164,6 @@ public final class ChoicePrompt {
             if (line.equalsIgnoreCase(choice.id())) {
                 return choice;
             }
-            if ("yes".equals(choice.id()) && "y".equalsIgnoreCase(line)) {
-                // The design's typed y is accepted beside the language's own yes letter.
-                return choice;
-            }
         }
         return null;
     }

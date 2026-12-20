@@ -244,10 +244,9 @@ public final class EpicViewLevel {
      * Opens the row one level; an already open row stays open, never toggles closed.
      *
      * @param rowId the row
-     * @param locale the interface locale
      * @return the row to select after opening, or {@code null}
      */
-    public @Nullable String open(@Nullable String rowId, String locale) {
+    public @Nullable String open(@Nullable String rowId) {
         if (rowId == null) {
             return null;
         }

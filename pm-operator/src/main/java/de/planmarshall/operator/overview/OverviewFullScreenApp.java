@@ -2579,14 +2579,16 @@ public final class OverviewFullScreenApp {
                     if (isActivityLevel()) {
                         activityFollow.set(false);
                     }
-                    stack.page(-1, TuiLayout.pageRows(viewRows()));
+                    stack.page(-1, TuiLayout.pageRows(viewRows(),
+                                        stack.level().kind() == TuiLevel.Kind.SYSTEM ? systemBanner : null));
                     skipExplorerHeaders(-1);
                     skipReportHeadings(-1);
                     skipOverviewHeadings(-1);
                     checkEndedPagination();
                 }
                 case PAGE_DOWN -> {
-                    stack.page(1, TuiLayout.pageRows(viewRows()));
+                    stack.page(1, TuiLayout.pageRows(viewRows(),
+                                        stack.level().kind() == TuiLevel.Kind.SYSTEM ? systemBanner : null));
                     skipExplorerHeaders(1);
                     skipReportHeadings(1);
                     skipOverviewHeadings(1);
@@ -3462,7 +3464,7 @@ public final class OverviewFullScreenApp {
                 }
             }
             if (view.openable(rowId)) {
-                if (view.open(rowId, locale) != null) {
+                if (view.open(rowId) != null) {
                     stack.refresh(view.rows(locale));
                 }
             }

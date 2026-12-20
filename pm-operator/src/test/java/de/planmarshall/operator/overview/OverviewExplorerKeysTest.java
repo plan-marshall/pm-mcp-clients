@@ -381,7 +381,7 @@ class OverviewExplorerKeysTest {
         }
 
         @Test
-        @DisplayName("a on a released project enrols it again")
+        @DisplayName("n on a released project enrols it again")
         void enrolAgain() {
             runEntry(ProjectsExplorerLevel.GROUP_ALL, released, "n");
 

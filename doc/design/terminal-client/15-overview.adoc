@@ -292,8 +292,8 @@ stack and has no level below it.
 |the row's object: its plan, its epic or its project
 
 |`Space`
-|the overview root
-|fold or unfold the selected need group
+|the overview root, the plan view and the epic view
+|fold or unfold the selected need group or node
 
 |`1`–`9`
 |the overview root
@@ -346,7 +346,7 @@ levels and nowhere else.
 
 |`Space`
 |fold (`operator.overview.keys.fold`)
-|the overview root: the only fold toggle
+|the overview root, the plan view and the epic view: the only fold toggle
 
 |`1`–`9`
 |act on row / group (`operator.overview.keys.act_row`, `operator.overview.keys.group`)
@@ -374,7 +374,7 @@ levels and nowhere else.
 
 |`E`
 |ended work (`operator.overview.keys.ended`)
-|`projects` root and project levels
+|all
 
 |`S`
 |system (`operator.overview.keys.system`)
@@ -426,8 +426,8 @@ level.
   covers the reports, the system, the epic, the explorer and ended work) keeps `q leave` at 80 and at
   120 columns and pins the cells a level leaves out at 80 columns: the reports keep their cells up to
   `p project` (`m read` and `M read all shown` left out), the system up to `b` (`p per project` left
-  out), the epic up to `p project` (`! what waits` left out), the explorer up to `/ filter` (`+ add`
-  left out); ended work's footer fits at 80 columns and keeps the help key. The German labels are
+  out), the epic up to `p project` (`! what waits` left out), the explorer up to `s sort` (`/ filter`
+  and the cells after it left out); ended work's footer fits at 80 columns and keeps the help key. The German labels are
   longer, so a level leaves out at least as much there, under the same rule.
 
 * *Literal footers at 80, 120 and 200 columns:* every footer is built from the key registry; no level

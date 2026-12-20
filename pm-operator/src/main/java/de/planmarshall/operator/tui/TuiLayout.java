@@ -52,7 +52,18 @@ public final class TuiLayout {
      * @return the number of lines the body shows, which is what a screen page moves by
      */
     public static int pageRows(int rows) {
-        return Math.max(1, Math.max(MIN_HEIGHT, rows) - 4);
+        return pageRows(rows, null);
+    }
+
+    /**
+     * @param rows   the terminal's height in lines
+     * @param banner the banner line drawn below the header, or {@code null}
+     * @return the number of lines the body shows, which is what a screen page moves by
+     */
+    public static int pageRows(int rows, @Nullable String banner) {
+        var height = Math.max(MIN_HEIGHT, rows);
+        var bannerLine = banner != null && !banner.isBlank() && height > MIN_HEIGHT ? 1 : 0;
+        return Math.max(1, height - HEADER_LINES - FOOTER_LINES - bannerLine);
     }
 
     private static final int HEADER_LINES = 2;

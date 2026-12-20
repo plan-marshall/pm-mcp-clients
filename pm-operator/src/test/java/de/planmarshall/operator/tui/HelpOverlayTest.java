@@ -88,6 +88,15 @@ class HelpOverlayTest {
     }
 
     @Test
+    @DisplayName("the system help names the default grouping target, not the current state")
+    void systemHelpNamesDefaultGroupingTarget() {
+        assertTrue(String.join("\n", TuiKeyRegistry.helpGroups(TuiLevel.Kind.SYSTEM, "en"))
+                            .contains("b by role"));
+        assertTrue(String.join("\n", TuiKeyRegistry.helpGroups(TuiLevel.Kind.SYSTEM, "de"))
+                            .contains("b pro Rolle"));
+    }
+
+    @Test
     @DisplayName("at 80 columns the overlay shows the selected row in full before its command and fills the body to the box bottom")
     void selectedRowInFullAndNoEmptyRowsBelowTheBox() {
         var rowText = "! decision   ! waiting   plan   Drop the legacy endpoints   finalize · answer Q-014";

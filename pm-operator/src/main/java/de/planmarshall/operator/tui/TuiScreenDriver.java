@@ -42,8 +42,9 @@ import de.planmarshall.operator.OperatorContext;
  *
  * <p>The driver knows nothing about the content of a view. A {@link Renderer} supplies the
  * {@link TuiScreen} to draw; a {@link KeyHandler} receives the actions and returns {@code false}
- * to leave. The filtering of the rows reads one line while the view is suspended, which is the
- * hand-off to a dialogue that the design describes.
+ * to leave. Filtering is read in a filter bar inside the view, {@code Esc} cancels it, {@code Ctrl+Z}
+ * restores the terminal before suspending and redraws on resume, and {@code Ctrl+C} returns
+ * {@link Result#INTERRUPTED}.
  */
 public final class TuiScreenDriver {
 
@@ -431,7 +432,8 @@ public final class TuiScreenDriver {
         if (character == 127 || character == 8) {
             if (!filterBuffer.isEmpty()) {
                 filterBuffer.deleteCharAt(filterBuffer.length() - 1);
-                if (Character.isLowSurrogate(filterBuffer.charAt(filterBuffer.length() - 1))) {
+                if (!filterBuffer.isEmpty()
+                                    && Character.isHighSurrogate(filterBuffer.charAt(filterBuffer.length() - 1))) {
                     filterBuffer.deleteCharAt(filterBuffer.length() - 1);
                 }
                 handler.filter(filterBuffer.toString());

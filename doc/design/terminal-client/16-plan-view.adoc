@@ -53,7 +53,7 @@ columns it is `↑↓ move   Enter open   Esc back   a actions   q leave   e epi
 * *The state* is one of the closed list of link:../shared/plan-overview.adoc#texts[Plan Overview, Texts]: `running`, `pausing after the task` or `pausing after the phase`, `paused`, `waiting for you`, `held`. A held plan names its hold after it, with its kind and since when (`execute · held · holds: a condition since 14:02`), and `a` offers its acts (xref:19-actions.adoc#holds[What Holds a Plan]).
 * *Tokens so far*: the line below the plan's line (link:../shared/plan-view.adoc#tokens[Plan View, Tokens So Far]): the total with its split, a floor with `≥` and the count of tasks not measured where there are any, `none yet` before the first model call; never money or a limit. `t` shows below the header the same figure by phase and by role, each line with its raw components as the harnesses reported them; `t` again hides it.
 * `a` opens the plan's actions below the header (xref:19-actions.adoc#full-screen[Actions]).
-* `Enter` on a leaf shows its details below it (<<full-screen-leaf>>); on a node that waits for the operator it leaves the view and opens the decision, as `answer` does.
+* `Enter` on a task of a leaf opens what its worker does (<<activity>>); on a node that waits for the operator it leaves the view and opens the decision, as `answer` does.
 
 [#full-screen-sub]
 === Sub-Workflows

@@ -219,6 +219,26 @@ class KeysOnEveryLevelTest {
     }
 
     @Test
+    @DisplayName("every level binds Enter, → and l to OPEN, never to the fold toggle")
+    void everyLevelBindsOpenToEnterRightAndL() {
+        var failures = new ArrayList<String>();
+        for (var kind : TuiLevel.Kind.values()) {
+            for (var trigger : List.of("\r", "\n", "→", "l")) {
+                var bindings = TuiKeyRegistry.bindings(kind);
+                if (bindings.stream().noneMatch(binding -> binding.trigger().equals(trigger)
+                                    && binding.action() == TuiKeyAction.OPEN)) {
+                    failures.add(kind + " does not bind " + trigger + " to OPEN");
+                }
+                if (bindings.stream().anyMatch(binding -> binding.trigger().equals(trigger)
+                                    && binding.action() == TuiKeyAction.TOGGLE_FOLD)) {
+                    failures.add(kind + " binds " + trigger + " to TOGGLE_FOLD");
+                }
+            }
+        }
+        assertTrue(failures.isEmpty(), String.join("\n", failures));
+    }
+
+    @Test
     @DisplayName("every level binds E, R, S and r")
     void everyLevelBindsEndedReportsSystemAndReloadOrRunningWork() {
         var failures = new ArrayList<String>();
