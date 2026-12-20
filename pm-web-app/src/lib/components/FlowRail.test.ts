@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
+import path from 'node:path';
 import { render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import FlowRail, { type FlowRailNode, type FlowRailPill } from './FlowRail.svelte';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 
 /**
  * The fixture is the designer's structure in the first step: two states in text order, the first
@@ -227,6 +229,49 @@ describe('FlowRail', () => {
     await user.click(screen.getByTestId('open-node-execute'));
     expect(onOpenNode).toHaveBeenCalledTimes(1);
     expect(onOpenNode.mock.calls[0][0].id).toBe('execute');
+  });
+
+  it('gives the call and job label to a role that takes a name, never a bare label on a div', () => {
+    const { container } = render(FlowRail, {
+      props: {
+        nodes: [
+          {
+            id: 'finalize.review',
+            label: 'finalize.review',
+            calls: [{ name: 'git.commit_and_push', iconId: 'unit.task' }],
+            job: { name: 'project.run-step', iconId: 'unit.task' },
+            testid: 'rail-node-finalize.review',
+          },
+        ],
+        label: 'The flow of Finalize',
+        onOpenCall: vi.fn(),
+      },
+    });
+
+    const call = container.querySelector('.flow-rail__call') as HTMLElement;
+    const job = container.querySelector('.flow-rail__job') as HTMLElement;
+    expect(call).toHaveAttribute('role', 'group');
+    expect(call).toHaveAccessibleName('Calls git.commit_and_push');
+    expect(job).toHaveAttribute('role', 'group');
+    expect(job).toHaveAccessibleName('Runs the job project.run-step');
+
+    for (const element of Array.from(container.querySelectorAll('div[aria-label]'))) {
+      expect(['', 'generic']).not.toContain(element.getAttribute('role') ?? '');
+    }
+  });
+
+  it('wraps a long unbroken dotted id in the label, call name, job name and outcome', () => {
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'FlowRail.svelte'));
+    for (const selector of [
+      '.flow-rail__label',
+      '.flow-rail__call-name',
+      '.flow-rail__job-name',
+      '.flow-rail__outcome',
+    ]) {
+      expect(ruleOf(stylesheet, selector), selector).toMatch(
+        /overflow-wrap:\s*(anywhere|break-word)\s*;/,
+      );
+    }
   });
 
   it('renders static nodes without select buttons or Open controls when no callback is given', () => {

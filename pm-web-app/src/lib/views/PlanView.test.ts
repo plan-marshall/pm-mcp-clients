@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
+import fs from 'node:fs';
 import path from 'node:path';
 import PlanView from './PlanView.svelte';
 import {
@@ -22,6 +23,7 @@ import { runtimeStore, openPlanView, adoptRouteFromLocation } from '../stores/ru
 import { resetChatStores } from '../chat/registry';
 import { PLAN_PROCESS_REFRESH_EVENTS } from '../stores/refreshEvents';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
+import { styleRulesOf } from '../../test/templateStyle';
 import { makeRuntimeState } from '../test/runtimeState';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { get } from 'svelte/store';
@@ -2165,6 +2167,98 @@ describe('PlanView component', () => {
 
     it('clips no row content and no focus ring on the rail', () => {
       expect(ruleOf(flowRailStyles, '.flow-rail__node')).not.toMatch(/overflow:\s*hidden/);
+    });
+
+    it('walks every ancestor of a rail node up to the page and clips no focus ring on any that scrolls or clips', async () => {
+      const ringWidth = 4;
+      const tokensCss = fs.readFileSync(path.resolve(__dirname, '../../styles/tokens.css'), 'utf-8');
+      const spacing: Record<string, number> = {};
+      for (const match of tokensCss.matchAll(/(--space-\d+)\s*:\s*([\d.]+)rem/g)) {
+        spacing[match[1]] = Number.parseFloat(match[2]) * 16;
+      }
+      const rules = [
+        ...styleRulesOf(stylesheetOf(path.resolve(__dirname, 'PlanView.svelte'))),
+        ...styleRulesOf(stylesheetOf(path.resolve(__dirname, '../components/FlowRail.svelte'))),
+      ];
+      const declarationsFor = (element: Element): Record<string, string> => {
+        const classes = new Set(Array.from(element.classList));
+        const found: Record<string, string> = {};
+        for (const rule of rules) {
+          for (const part of rule.selector.split(',')) {
+            const compound = part.trim().split(/\s+/).at(-1) ?? '';
+            const names = Array.from(compound.matchAll(/\.([A-Za-z0-9_-]+)/g)).map(
+              (match) => match[1],
+            );
+            if (names.length === 0 || !names.every((name) => classes.has(name))) continue;
+            for (const declaration of rule.body.split(';')) {
+              const colon = declaration.indexOf(':');
+              if (colon < 0) continue;
+              found[declaration.slice(0, colon).trim()] = declaration.slice(colon + 1).trim();
+            }
+          }
+        }
+        return found;
+      };
+      const px = (value: string | undefined): number => {
+        if (!value) return 0;
+        const variable = /^var\((--[^)]+)\)$/.exec(value.trim());
+        if (variable) return spacing[variable[1]] ?? 0;
+        const rem = /^([\d.]+)rem$/.exec(value.trim());
+        if (rem) return Number.parseFloat(rem[1]) * 16;
+        const pixels = /^([\d.]+)px$/.exec(value.trim());
+        return pixels ? Number.parseFloat(pixels[1]) : 0;
+      };
+      const paddingSides = (declarations: Record<string, string>): number[] => {
+        const sides = [0, 0, 0, 0];
+        const shorthand = declarations['padding'];
+        if (shorthand) {
+          const values = shorthand.split(/\s+/).map(px);
+          if (values.length === 1) sides.fill(values[0]);
+          if (values.length === 2) [sides[0], sides[1], sides[2], sides[3]] = [values[0], values[1], values[0], values[1]];
+          if (values.length === 3) [sides[0], sides[1], sides[2], sides[3]] = [values[0], values[1], values[2], values[1]];
+          if (values.length >= 4) [sides[0], sides[1], sides[2], sides[3]] = values.slice(0, 4);
+        }
+        const inline = declarations['padding-inline'];
+        if (inline) {
+          const values = inline.split(/\s+/).map(px);
+          sides[1] = sides[3] = values.length === 1 ? values[0] : values[1];
+        }
+        for (const [name, index] of [
+          ['padding-top', 0],
+          ['padding-right', 1],
+          ['padding-bottom', 2],
+          ['padding-left', 3],
+        ] as const) {
+          if (declarations[name]) sides[index] = px(declarations[name]);
+        }
+        return sides;
+      };
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      const node = screen.getByTestId('select-node-execute');
+      const failures: string[] = [];
+      const ancestors: Element[] = [];
+      for (let element = node.parentElement; element; element = element.parentElement) {
+        ancestors.push(element);
+      }
+      expect(ancestors.at(-1)).toBe(document.documentElement);
+      for (const element of ancestors) {
+        const declarations = declarationsFor(element);
+        const overflow = [
+          declarations['overflow'],
+          declarations['overflow-x'],
+          declarations['overflow-y'],
+        ]
+          .filter(Boolean)
+          .join(' ');
+        if (!/(auto|scroll|hidden|clip)/.test(overflow)) continue;
+        const sides = paddingSides(declarations);
+        if (Math.min(...sides) < ringWidth) {
+          failures.push(`${element.className}: padding ${sides.join('/')} < ${ringWidth}`);
+        }
+      }
+      expect(failures).toEqual([]);
     });
   });
 
