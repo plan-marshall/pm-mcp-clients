@@ -24,7 +24,7 @@ import de.planmarshall.operator.OutputSafety;
 
 /**
  * Draws a {@link TuiScreen} as terminal lines: a header with the brand, the breadcrumb and the
- * connection badge, a scrollable body with the selected row marked {@code ▶} and inverted, the
+ * connection badge, a scrollable body with the selected row marked {@code ›} and inverted, the
  * {@code ↑ n more} and {@code ↓ n more} indicators, the {@code /} filter bar, the {@code ?} help and
  * details overlay, and a footer generated from {@link TuiKeyRegistry}.
  *
@@ -50,7 +50,7 @@ public final class TuiLayout {
     private static final int HEADER_LINES = 2;
     private static final int FOOTER_LINES = 2;
     private static final int MIN_HEIGHT = HEADER_LINES + FOOTER_LINES;
-    private static final String CURSOR = Glyphs.RUNNING + " ";
+    private static final String CURSOR = Glyphs.SELECTION + " ";
     private static final String INDENT = "  ";
     private static final String MENU_INDENT = "      ";
     private static final String DETAIL_INDENT = "    ";

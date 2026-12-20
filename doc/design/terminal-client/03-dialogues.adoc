@@ -340,7 +340,7 @@ A refused request is printed as a `✗` line with the text of its error code fro
 
 |`▶`
 |`\|`
-|running state, selected-row marker
+|running state
 
 |`○`
 |`o`
@@ -384,7 +384,7 @@ A refused request is printed as a `✗` line with the text of its error code fro
 
 |`›`
 |`>`
-|prompt symbol
+|prompt symbol, selection marker
 
 |`←`
 |`<-`

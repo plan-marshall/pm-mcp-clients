@@ -115,7 +115,7 @@ class NeedsIT {
 
     private static String selected(PtySession session) {
         return session.screen().lines().stream()
-                            .filter(line -> line.startsWith("\u25b6"))
+                            .filter(line -> line.startsWith("\u203a"))
                             .findFirst()
                             .orElse("");
     }

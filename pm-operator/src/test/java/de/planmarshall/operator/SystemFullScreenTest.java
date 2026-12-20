@@ -275,7 +275,7 @@ class SystemFullScreenTest {
     }
 
     private static String selectedRow(VirtualScreenTerminal virtual) {
-        return virtual.screen().lines().stream().filter(line -> line.startsWith("\u25b6")).findFirst().orElse("");
+        return virtual.screen().lines().stream().filter(line -> line.startsWith("\u203a")).findFirst().orElse("");
     }
 
     /** Starts the view and opens the system level with {@code S}. */

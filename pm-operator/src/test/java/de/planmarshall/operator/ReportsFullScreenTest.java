@@ -334,7 +334,7 @@ class ReportsFullScreenTest {
      * @return the line of the selected row, read from the cursor of one parse of the screen
      */
     private static String selectedRow(VirtualScreenTerminal virtual) {
-        return virtual.screen().lines().stream().filter(line -> line.startsWith("\u25b6")).findFirst().orElse("");
+        return virtual.screen().lines().stream().filter(line -> line.startsWith("\u203a")).findFirst().orElse("");
     }
 
     private void sendEvent(String name, String data) {

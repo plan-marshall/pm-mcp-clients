@@ -48,7 +48,7 @@ class TuiLayoutTest {
 
     private static AttributedString onlyRow(TuiLayout layout, TuiRow row, int selected, int columns) {
         return layout.render(oneRow(row, selected), columns, 8).stream()
-                            .filter(line -> line.toString().startsWith("\u25b6")
+                            .filter(line -> line.toString().startsWith("\u203a")
                                                 || line.toString().startsWith("  "))
                             .findFirst()
                             .orElseThrow();
@@ -164,7 +164,7 @@ class TuiLayoutTest {
                             .findFirst().orElseThrow();
         var selectedCells = AnsiScreen.parse(selected.toAnsi(), 119, 1).cellStyles().getFirst();
         assertAll(
-                            () -> assertTrue(selected.toString().startsWith("\u25b6 "), selected.toString()),
+                            () -> assertTrue(selected.toString().startsWith("\u203a "), selected.toString()),
                             () -> assertTrue(selectedCells.stream().allMatch(AnsiScreen.CellStyle::reverse),
                                                 selected.toAnsi()),
                             () -> assertFalse(other.toAnsi().contains("[7m"), other.toAnsi())
@@ -321,7 +321,7 @@ class TuiLayoutTest {
         for (int selected : List.of(0, 25, 39)) {
             var text = String.join("\n", layout.render(screen(selected, 40), 80, 12).stream()
                                 .map(Object::toString).toList());
-            assertTrue(text.contains("\u25b6 row number " + selected), text);
+            assertTrue(text.contains("\u203a row number " + selected), text);
         }
     }
 
@@ -334,7 +334,7 @@ class TuiLayoutTest {
 
             assertAll(
                                 () -> assertEquals(terminalRows - 4, body.size()),
-                                () -> assertTrue(body.getLast().startsWith("▶ row number 7"), body.toString()),
+                                () -> assertTrue(body.getLast().startsWith("\u203a row number 7"), body.toString()),
                                 () -> assertTrue(body.stream().noneMatch(line -> line.contains("more")), body.toString())
             );
         }
@@ -354,7 +354,7 @@ class TuiLayoutTest {
 
         assertAll(
                             () -> assertTrue(body.get(0).contains("1 more"), body.toString()),
-                            () -> assertTrue(body.get(1).startsWith("▶ the tall row"), body.toString()),
+                            () -> assertTrue(body.get(1).startsWith("\u203a the tall row"), body.toString()),
                             () -> assertTrue(body.get(2).contains("more"), body.toString())
         );
     }
@@ -571,7 +571,7 @@ class TuiLayoutTest {
             var selected = onlyRow(layout, row, 0, 40);
             var deselected = onlyRow(layout, row, -1, 40);
             var cells = AnsiScreen.parse(selected.toAnsi(), 40, 1).cellStyles().getFirst();
-            // The selected line is "▶ one two": the marker at 0, "one" from 2, "two" from 6.
+            // The selected line is "› one two": the marker at 0, "one" from 2, "two" from 6.
             assertAll(
                                 () -> assertTrue(cells.get(0).reverse(), selected.toAnsi()),
                                 () -> assertTrue(cells.get(3).reverse(), selected.toAnsi()),
