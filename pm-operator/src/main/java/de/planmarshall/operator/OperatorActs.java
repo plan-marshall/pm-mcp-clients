@@ -134,13 +134,13 @@ final class OperatorActs {
 
     private static boolean catalogueAct(List<String> rest) {
         var positional = new ArrayList<String>();
-        for (int i = 0; i < rest.size(); i++) {
-            var arg = rest.get(i);
-            if ("--project".equals(arg)) {
-                i++;
-                continue;
-            }
-            if (!arg.startsWith("-")) {
+        boolean skipNext = false;
+        for (var arg : rest) {
+            if (skipNext) {
+                skipNext = false;
+            } else if ("--project".equals(arg)) {
+                skipNext = true;
+            } else if (!arg.startsWith("-")) {
                 positional.add(arg);
             }
         }
