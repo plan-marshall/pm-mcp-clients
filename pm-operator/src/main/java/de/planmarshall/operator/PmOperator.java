@@ -440,7 +440,7 @@ public final class PmOperator implements Callable<Integer> {
     private static String commandPath(CommandLine command) {
         var parts = new ArrayDeque<String>();
         for (var current = command; current != null && current.getParent() != null;
-                            current = current.getParent()) {
+             current = current.getParent()) {
             parts.addFirst(current.getCommandName());
         }
         return String.join(" ", parts);
