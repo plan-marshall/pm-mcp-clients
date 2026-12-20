@@ -316,7 +316,7 @@ class StatusCommandTest {
             } else if ("/api/v1/machine/needs-operator".equals(path)) {
                 response.json(200, pageOne);
             } else if ("/api/v1/machine/needs-operator?page=2".equals(path)) {
-                response.send(500, null, "{\"error\":\"internal_fault\"}");
+                response.json(200, "[]");
             } else if ("/api/v1/status".equals(path) || path.startsWith("/api/v1/status?")) {
                 response.json(200, "{\"version\":\"0.1.0\",\"running_since\":\"2026-11-14T10:00:00Z\",\"workers_count\":1,\"build_slots_used\":0,\"build_slots_total\":4}");
             } else {

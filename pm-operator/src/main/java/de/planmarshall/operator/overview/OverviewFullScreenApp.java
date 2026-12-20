@@ -1900,6 +1900,7 @@ public final class OverviewFullScreenApp {
                 return;
             }
             var fresh = ProcessTree.fromJson(response.bodyText());
+            fetchNeedsOperator(runtime);
             var waitsFor = waitsForOf(planId);
             var holdText = holdTextOf(planId, fresh);
             synchronized (this) {
@@ -1954,6 +1955,9 @@ public final class OverviewFullScreenApp {
             var fresh = TaskActivity.fromJson(response.bodyText());
             var taskState = planView != null ? planView.taskStatusOf(view.taskId()) : null;
             synchronized (this) {
+                if (!isCurrentActivity(view)) {
+                    return;
+                }
                 view.update(fresh, taskState);
                 var rows = view.rows(locale);
                 boolean follow = activityFollow.get();
@@ -1976,6 +1980,7 @@ public final class OverviewFullScreenApp {
                 return;
             }
             var freshPlan = ProcessTree.fromJson(planResponse.bodyText());
+            fetchNeedsOperator(runtime);
             var waitsFor = waitsForOf(planId);
             var holdText = holdTextOf(planId, freshPlan);
             synchronized (this) {
@@ -1984,6 +1989,13 @@ public final class OverviewFullScreenApp {
         } catch (IOException | IllegalArgumentException _) {
             // Keep the activity and the last known task state when the process read fails.
         }
+    }
+
+    private boolean isCurrentActivity(WorkerActivityLevel view) {
+        var top = stack.level();
+        return top != null && top.kind() == TuiLevel.Kind.PLAN_ACTIVITY
+                            && Objects.equals(top.id(), view.planId() + "/" + view.taskId())
+                            && currentActivity.get() == view;
     }
 
     /**

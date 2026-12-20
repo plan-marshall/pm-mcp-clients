@@ -247,17 +247,16 @@ final class StatusCommand implements Callable<Integer> {
         return new NeedsLoad(all, total, failedPage);
     }
 
-    private static @Nullable NeedsOperatorPage readNeedsPage(RuntimeClient runtime, int pageNumber)
-                        throws IOException {
+    private static @Nullable NeedsOperatorPage readNeedsPage(RuntimeClient runtime, int pageNumber) {
         var path = pageNumber <= 1 ? MachineApiPaths.NEEDS_OPERATOR
                             : MachineApiPaths.NEEDS_OPERATOR + "?page=" + pageNumber;
-        var response = runtime.send(HttpRequest.get(path));
-        if (response.status() != 200) {
-            return null;
-        }
         try {
+            var response = runtime.send(HttpRequest.get(path));
+            if (response.status() != 200) {
+                return null;
+            }
             return NeedsOperatorPage.fromJson(response.bodyText());
-        } catch (IllegalArgumentException _) {
+        } catch (IOException | IllegalArgumentException _) {
             return null;
         }
     }
