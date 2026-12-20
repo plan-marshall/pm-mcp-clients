@@ -79,6 +79,10 @@ final class StatusCommand implements Callable<Integer> {
     /** The status key and message parameter name of the runtime's version. */
     private static final String VERSION = "version";
 
+    /** The catalogue keys of the kind words of the printed status tree. */
+    private static final String KEY_KIND_PLAN = "common.kind.plan";
+    private static final String KEY_KIND_EPIC = "common.kind.epic";
+
     /** The blanks of a plan row's indent, also used where a row has no marker to show. */
     private static final String PLAN_INDENT = "     ";
 
@@ -488,7 +492,7 @@ final class StatusCommand implements Callable<Integer> {
 
     private void renderEndedItems(PrintWriter out, List<EndedWorkItem> items, String locale) {
         for (var item : items) {
-            var kindKey = "epic".equalsIgnoreCase(item.kind()) ? "common.kind.epic" : "common.kind.plan";
+            var kindKey = "epic".equalsIgnoreCase(item.kind()) ? KEY_KIND_EPIC : KEY_KIND_PLAN;
             var kind = MessageCatalogue.format(locale, kindKey, Map.of());
             var title = OutputSafety.stripControlSequences(item.title());
             var outcome = "epic".equalsIgnoreCase(item.kind())
@@ -617,8 +621,8 @@ final class StatusCommand implements Callable<Integer> {
         int labelWidth = 8;
         int phaseWidth = 0;
         int stateWidth = 0;
-        var planWord = printed(ascii, MessageCatalogue.format(locale, "common.kind.plan", Map.of()));
-        var epicWord = printed(ascii, MessageCatalogue.format(locale, "common.kind.epic", Map.of()));
+        var planWord = printed(ascii, MessageCatalogue.format(locale, KEY_KIND_PLAN, Map.of()));
+        var epicWord = printed(ascii, MessageCatalogue.format(locale, KEY_KIND_EPIC, Map.of()));
         int wordWidth = Math.max(TuiLayout.displayWidth(planWord), TuiLayout.displayWidth(epicWord));
         for (var detail : details.values()) {
             if (detail == null) {
@@ -744,7 +748,7 @@ final class StatusCommand implements Callable<Integer> {
         var stateCell = padStatusCell(state, columns.stateWidth(), ascii);
         var role = stateRole(stateKey);
         var paintedState = role == null ? stateCell : style.paint(role, stateCell);
-        var planWord = printed(ascii, MessageCatalogue.format(locale, "common.kind.plan", Map.of()));
+        var planWord = printed(ascii, MessageCatalogue.format(locale, KEY_KIND_PLAN, Map.of()));
         var indent = printed(ascii, baseIndent);
         int fieldWidth = Math.min(30, columns.titleWidth());
         var title = OverviewFormatting.fitPrintedLine(
@@ -851,7 +855,7 @@ final class StatusCommand implements Callable<Integer> {
                                 RUNNING, OverviewFormatting.runningPlanCount(epic),
                                 "staged", epic.stagedPlansCount()
             ));
-            var epicWord = printed(ascii, MessageCatalogue.format(locale, "common.kind.epic", Map.of()));
+            var epicWord = printed(ascii, MessageCatalogue.format(locale, KEY_KIND_EPIC, Map.of()));
             int fieldWidth = Math.min(30, columns.titleWidth());
             var shownTitle = OverviewFormatting.fitPrintedLine(epicTitle, fieldWidth, ascii);
             var titleField = shownTitle

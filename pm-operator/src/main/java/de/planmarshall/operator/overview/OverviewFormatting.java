@@ -369,9 +369,6 @@ public final class OverviewFormatting {
      * @return the short kind word the need cell carries, or the kind's own label
      */
     public static String shortNeedsItemKind(NeedsOperatorKind kind, String locale) {
-        if (kind == null) {
-            return "";
-        }
         var fullKey = needsKeyForKind(kind.value());
         return fullKey != null ? shortKindWord(locale, fullKey)
                             : MessageCatalogue.format(locale, STATE_UNKNOWN_KEY, Map.of());

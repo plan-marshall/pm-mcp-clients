@@ -53,8 +53,8 @@ class ScrollIndicatorTest {
                             () -> assertNotEquals(top, bottom),
                             () -> assertTrue(top.contains("more above"), top),
                             () -> assertTrue(bottom.contains("more below"), bottom),
-                            () -> assertTrue(top.matches(".*\\d+ more above.*"), top),
-                            () -> assertTrue(bottom.matches(".*\\d+ more below.*"), bottom));
+                            () -> assertTrue(top.matches("\\d+ more above"), top),
+                            () -> assertTrue(bottom.matches("\\d+ more below"), bottom));
     }
 
     @Test
