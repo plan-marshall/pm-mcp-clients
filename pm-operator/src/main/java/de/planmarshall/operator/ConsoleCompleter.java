@@ -260,12 +260,12 @@ final class ConsoleCompleter implements Completer {
         var group = idsHeading(locale, verb, "operator.completion.kind.decision");
         var waiting = Display.word(locale, "plan", "waiting_for_you");
         for (var item : needsItems()) {
-            if ((item.kind() == NeedsOperatorKind.DECISION || item.kind() == NeedsOperatorKind.WAIVER)) {
+            if (item.kind() == NeedsOperatorKind.DECISION || item.kind() == NeedsOperatorKind.WAIVER) {
                 var id = NeedsListSession.tailOf(item.link());
                 if (!id.isBlank()) {
                     var title = item.plan() != null && item.plan().title() != null ? item.plan().title() : "";
-                var description = title.isBlank() ? waiting : title + Glyphs.SEP + waiting;
-                add(found, new Candidate(id, id, group, description, null, null, true));
+                    var description = title.isBlank() ? waiting : title + Glyphs.SEP + waiting;
+                    add(found, new Candidate(id, id, group, description, null, null, true));
                 }
             }
         }
