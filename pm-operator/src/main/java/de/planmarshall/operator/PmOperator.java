@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.ResourceBundle;
@@ -304,13 +305,15 @@ public final class PmOperator implements Callable<Integer> {
 
     private static void addSubcommandHelpOptions(CommandLine commandLine) {
         for (var subcommand : commandLine.getSubcommands().values()) {
-            subcommand.getCommandSpec().addOption(CommandLine.Model.OptionSpec.builder("--help")
-                                .usageHelp(true)
-                                .type(boolean.class)
-                                .description("Show this help message and exit.")
-                                .build());
+            subcommand.addMixin("helpOption", new SubcommandHelp());
             addSubcommandHelpOptions(subcommand);
         }
+    }
+
+    /** The explicit help option a verb accepts, localized through the catalogue's standard key. */
+    static final class SubcommandHelp {
+        @Option(names = "--help", usageHelp = true, descriptionKey = "mixinStandardHelpOptions.help")
+        boolean help;
     }
 
     /**
@@ -425,13 +428,22 @@ public final class PmOperator implements Callable<Integer> {
             return MessageCatalogue.format(locale, prefix + "unknown_option",
                                 Map.of("option", first, "verb", PROGRAM_NAME, "hint", PROGRAM_NAME));
         }
-        var verb = cmd.getCommandName();
+        var verb = commandPath(cmd);
         if (first.startsWith("-")) {
             return MessageCatalogue.format(locale, prefix + "unknown_option",
                                 Map.of("option", first, "verb", verb, "hint", PROGRAM_NAME + " " + verb));
         }
         return MessageCatalogue.format(locale, prefix + "unknown_argument",
                             Map.of("argument", first, "verb", verb, "hint", PROGRAM_NAME + " " + verb));
+    }
+
+    private static String commandPath(CommandLine command) {
+        var parts = new ArrayDeque<String>();
+        for (var current = command; current != null && current.getParent() != null;
+                            current = current.getParent()) {
+            parts.addFirst(current.getCommandName());
+        }
+        return String.join(" ", parts);
     }
 
     private static int handleExecutionException(Exception exception, CommandLine command,

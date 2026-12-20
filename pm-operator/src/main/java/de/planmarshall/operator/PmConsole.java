@@ -88,6 +88,7 @@ public final class PmConsole {
     private static final String PARAM_VERSION = "version";
     private static final String UNKNOWN = "common.unknown";
     private static final String RESET_EVENT = "reset";
+    private static final String STALE_UNREADABLE = "operator.needs.stale.unreadable";
     private static final long RESYNC_RETRY_MILLIS = 500L;
 
     /** The notice kind of a question, named once for the switch labels and the badge-text scan. */
@@ -642,7 +643,7 @@ public final class PmConsole {
         }
         var live = readLiveNeeds(snapshot.page(), snapshot.all());
         if (live == null) {
-            return joinArgs(args);
+            return refuseUnreadable(out);
         }
         if (context.needsListSession().isStale(live)) {
             return refuseStaleAndReprint(snapshot, live, number, out, reader, terminal);
@@ -750,27 +751,41 @@ public final class PmConsole {
         return snapshot.page() > 1 ? NEEDS + " --page " + snapshot.page() : NEEDS;
     }
 
+    private @Nullable String refuseUnreadable(PrintWriter out) {
+        var locale = locale();
+        var style = OperatorStyle.of(context);
+        out.println(style.paint(Style.Role.DANGER,
+                            Glyphs.CROSS + " " + MessageCatalogue.format(locale, "operator.needs.stale.title", Map.of())));
+        out.println("  " + MessageCatalogue.format(locale, STALE_UNREADABLE, Map.of()));
+        out.flush();
+        return null;
+    }
+
     private @Nullable List<NeedsOperatorItem> readLiveNeeds(int page, boolean all) {
         try {
-            var runtime = context.runtime(false);
-            var items = new ArrayList<NeedsOperatorItem>();
-            int current = all ? 1 : page;
-            NeedsOperatorPage result;
-            do {
-                var path = current <= 1 ? MachineApiPaths.NEEDS_OPERATOR
-                                    : MachineApiPaths.NEEDS_OPERATOR + "?page=" + current;
-                var response = runtime.send(HttpRequest.get(path));
-                if (response.status() != 200) {
-                    return null;
-                }
-                result = NeedsOperatorPage.fromJson(response.bodyText());
-                items.addAll(result.items());
-                current++;
-            } while (all && result.hasOlder() && !result.items().isEmpty() && current <= result.totalPages());
-            return List.copyOf(items);
+            return EntryFlow.bounded(() -> readLiveNeedsNow(page, all), refreshBound, "needs-validation");
         } catch (IOException _) {
             return null;
         }
+    }
+
+    private @Nullable List<NeedsOperatorItem> readLiveNeedsNow(int page, boolean all) throws IOException {
+        var runtime = context.runtime(false);
+        var items = new ArrayList<NeedsOperatorItem>();
+        int current = all ? 1 : page;
+        NeedsOperatorPage result;
+        do {
+            var path = current <= 1 ? MachineApiPaths.NEEDS_OPERATOR
+                                : MachineApiPaths.NEEDS_OPERATOR + "?page=" + current;
+            var response = runtime.send(HttpRequest.get(path));
+            if (response.status() != 200) {
+                return null;
+            }
+            result = NeedsOperatorPage.fromJson(response.bodyText());
+            items.addAll(result.items());
+            current++;
+        } while (all && result.hasOlder() && !result.items().isEmpty() && current <= result.totalPages());
+        return List.copyOf(items);
     }
 
     /**
@@ -1164,6 +1179,9 @@ public final class PmConsole {
             request = request.withHeader("Last-Event-ID", lastEventId);
         }
         try (var exchange = context.runtime(false).open(request)) {
+            if (exchange.status() != 200 || !exchange.isEventStream()) {
+                throw new IOException("event stream refused (HTTP " + exchange.status() + ")");
+            }
             // A stream may have missed every event held before it opened — including answers given
             // while it was unreachable, and the first connection's own: read the state now.
             refreshBadges(terminal);
@@ -1199,7 +1217,8 @@ public final class PmConsole {
     private void applyStreamEvent(SseEvent event, LineReader reader) {
         var previousEventId = lastEventId;
         handleSseEvent(event, reader);
-        if (!resyncPending.get() && event.id() != null && !event.id().isBlank()) {
+        if (!resyncPending.get() && event.id() != null) {
+            // An empty id clears the cursor; the request guard omits an empty Last-Event-ID header.
             lastEventId = event.id();
         } else {
             // The cursor only advances while a state read has succeeded, so a failed replay reset
@@ -1399,7 +1418,9 @@ public final class PmConsole {
      * @param terminal the terminal whose window title carries the badges
      */
     void refreshBadges(Terminal terminal) {
-        resyncPending.set(!refreshBadgesNow(terminal));
+        if (!refreshBadgesNow(terminal)) {
+            resyncPending.set(true);
+        }
     }
 
     private boolean refreshBadgesNow(Terminal terminal) {
@@ -1412,34 +1433,36 @@ public final class PmConsole {
             Thread.currentThread().interrupt();
             return false;
         }
-        List<ConsoleBadge> refreshed;
+        boolean completed = false;
         try {
             long remainingNanos = refreshBound.toNanos() - (System.nanoTime() - startNanos);
-            if (remainingNanos <= 0) {
-                return false;
-            }
-            var bound = Duration.ofNanos(remainingNanos);
-            var runtime = context.runtime(false);
-            var status = EntryFlow.bounded(() -> StatusCommand.fetch(runtime), bound, "status-read");
+            if (remainingNanos > 0) {
+                var bound = Duration.ofNanos(remainingNanos);
+                var runtime = context.runtime(false);
+                var status = EntryFlow.bounded(() -> StatusCommand.fetch(runtime), bound, "status-read");
 
-            remainingNanos = refreshBound.toNanos() - (System.nanoTime() - startNanos);
-            List<ConsoleBadge> projectBadges = remainingNanos > 0
-                                ? fetchProjectBadgesSafe(locale(), runtime, Duration.ofNanos(remainingNanos))
-                                : previousProjectBadges();
-            refreshed = EntryFlow.consoleBadges(locale(), status, projectBadges, machineSteps);
-            if (!refreshed.equals(badges.get())) {
-                badges.set(List.copyOf(refreshed));
+                remainingNanos = refreshBound.toNanos() - (System.nanoTime() - startNanos);
+                List<ConsoleBadge> projectBadges = remainingNanos > 0
+                                    ? fetchProjectBadgesSafe(locale(), runtime, Duration.ofNanos(remainingNanos))
+                                    : previousProjectBadges();
+                var refreshed = EntryFlow.consoleBadges(locale(), status, projectBadges, machineSteps);
+                if (!refreshed.equals(badges.get())) {
+                    badges.set(List.copyOf(refreshed));
+                }
+                lastStatus.set(status);
+                lifecycle.set(lifecycleOf(status));
+                readStatusExtras(startNanos, runtime);
+                completed = true;
             }
-            lastStatus.set(status);
-            lifecycle.set(lifecycleOf(status));
-            readStatusExtras(startNanos, runtime);
         } catch (IOException _) {
             // the runtime did not answer this read: keep the badges it last gave us
-            return false;
         } finally {
+            resyncPending.set(!completed);
             badgeRefreshLock.unlock();
         }
-        updateWindowTitle(terminal);
+        if (completed) {
+            updateWindowTitle(terminal);
+        }
         return true;
     }
 

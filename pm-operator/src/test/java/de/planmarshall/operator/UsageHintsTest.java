@@ -94,6 +94,22 @@ class UsageHintsTest {
     }
 
     @Test
+    @DisplayName("the shell nested unknown option names the qualified command and its help")
+    void nestedUnknownOptionNamesQualifiedHelp() throws Exception {
+        var result = run("", "runtime", "upgrade", "--no-such-option");
+        var err = TestText.plain(result.err());
+        var help = run("", "runtime", "upgrade", "--help");
+        var helpText = TestText.plain(help.out() + help.err());
+
+        assertAll(
+                            () -> assertEquals(2, result.code()),
+                            () -> assertTrue(err.contains("--no-such-option is not an option for runtime upgrade"), err),
+                            () -> assertTrue(err.contains("pm-operator runtime upgrade --help lists them"), err),
+                            () -> assertEquals(0, help.code(), "the qualified help works: " + helpText)
+        );
+    }
+
+    @Test
     @DisplayName("the console unknown verb says help lists them, not the shell form")
     void consoleUnknownVerbSaysHelp() throws Exception {
         var result = run("bogus\nexit\n");

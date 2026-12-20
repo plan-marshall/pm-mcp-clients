@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -23,8 +24,11 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
@@ -141,6 +145,56 @@ class NumberedNeedsTest {
             assertTrue(text.contains("Needs you \u00b7 7"), "the fresh list is printed: " + text);
             assertNotNull(fx.context.needsListSession().snapshot());
             assertEquals(7, fx.context.needsListSession().snapshot().entries().size());
+        }
+    }
+
+    @Test
+    @DisplayName("a stalled needs read refuses the numbered command within the refresh bound")
+    void stalledValidationIsRefusedWithinBound() throws Exception {
+        var release = new CountDownLatch(1);
+        var runtime = RuntimeFixture.create();
+        PmOperatorTest.writeLiveRecord(runtime);
+        runtime.start((request, response) -> {
+            if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"0.9.0\","
+                                    + "\"needs_operator\":{},\"web\":{\"enabled\":false}}");
+            } else if ("/api/v1/machine/needs-operator".equals(request.target())) {
+                try {
+                    release.await();
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                }
+                response.json(200, page(6, 0));
+            } else if ("/api/v1/reports".equals(request.target())) {
+                response.json(200, "{\"unread_count\":0}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        try (runtime) {
+            var rendered = new ByteArrayOutputStream();
+            var terminal = new DumbTerminal("xterm", "xterm-256color", new ByteArrayInputStream(new byte[0]),
+                                rendered, StandardCharsets.UTF_8);
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var context = new OperatorContext(runtime.environment(), tempDir, true,
+                                ClientEnvironment.capture(runtime.environment()), () -> terminal, null);
+            context.needsListSession().remember(List.of(decision("Q-100")), LocalTime.of(14, 3), 1, false);
+            var console = new PmConsole(context, new EntryFlow(context), Duration.ofMillis(250));
+            var started = System.nanoTime();
+            var rewritten = assertTimeoutPreemptively(Duration.ofSeconds(3),
+                                () -> console.resolveNumberedArgument("answer 1",
+                                                    new PrintWriter(rendered, true), reader, terminal));
+            var elapsed = Duration.ofNanos(System.nanoTime() - started);
+
+            var text = TestText.plain(rendered.toString(StandardCharsets.UTF_8));
+            assertAll(
+                                () -> assertNull(rewritten, "the timed-out validation is refused"),
+                                () -> assertTrue(text.contains("The numbers of the list are out of date"), text),
+                                () -> assertTrue(text.contains("could not be read now"), text),
+                                () -> assertTrue(elapsed.compareTo(Duration.ofSeconds(2)) < 0, elapsed.toString())
+            );
+        } finally {
+            release.countDown();
         }
     }
 
