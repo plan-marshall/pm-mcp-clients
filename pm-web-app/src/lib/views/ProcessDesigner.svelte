@@ -157,8 +157,8 @@
   let isValidating = $state(false);
   /** The pending quiet-validation timer, restarted on every edit. */
   let validationTimer: ReturnType<typeof setTimeout> | null = null;
-  /** The text of the last validation request, so an unchanged text sends none again. */
-  let lastValidatedText = '';
+  /** The text of the last completed validation, so an unchanged text sends no request again. */
+  let lastValidatedText: string | null = null;
   let isPlacing = $state(false);
   let notice = $state('');
   /** Whether the notice is a neutral status message rather than a danger alert. */
@@ -935,7 +935,7 @@
         marksResult = null;
         structure = null;
         structureStaleLine = null;
-        lastValidatedText = '';
+        lastValidatedText = null;
         dirty = true;
         touched = true;
         const existing = units.find((unit) => unit.name === unitName);
@@ -991,7 +991,7 @@
     marksResult = null;
     structure = null;
     structureStaleLine = null;
-    lastValidatedText = '';
+    lastValidatedText = null;
     outdated = false;
     placeMessage = '';
     placeStage = 'idle';
@@ -1044,7 +1044,7 @@
     marksResult = null;
     structure = null;
     structureStaleLine = null;
-    lastValidatedText = '';
+    lastValidatedText = null;
     outdated = false;
     placeMessage = '';
     placeStage = 'idle';
@@ -1081,7 +1081,7 @@
     marksResult = null;
     structure = null;
     structureStaleLine = null;
-    lastValidatedText = '';
+    lastValidatedText = null;
     outdated = false;
     placeMessage = '';
     placeStage = 'idle';
@@ -1402,7 +1402,7 @@
     marksResult = null;
     structure = null;
     structureStaleLine = null;
-    lastValidatedText = '';
+    lastValidatedText = null;
     placeReplaces = false;
     outdated = false;
     touched = false;
@@ -1888,7 +1888,8 @@
     else if (text === lastValidatedText) return;
     const token = ++validationToken;
     const submittedText = text;
-    const submittedUnitName = unitName;
+    const submittedUnitName = placedName;
+    const submittedOpenedUnit = unitName;
     const submittedUnitKind = unitKind;
     const submittedProjectId = projectId;
     const submittedDigest = digest;
@@ -1899,7 +1900,6 @@
       notice = '';
       noticeNeutral = false;
     }
-    lastValidatedText = submittedText;
     try {
       const validated = await apiClient.validateWorkflow({
         text: submittedText,
@@ -1911,11 +1911,12 @@
       const stillCurrent =
         token === validationToken &&
         text === submittedText &&
-        unitName === submittedUnitName &&
+        unitName === submittedOpenedUnit &&
         projectId === submittedProjectId &&
         openedLevel === submittedOpenedLevel &&
         copiedDraft === submittedCopied;
       if (!stillCurrent) return;
+      lastValidatedText = submittedText;
       structure = validated.structure ?? structure;
       marksResult = validated;
       structureStaleLine = parseFailureLine(validated);
@@ -1927,7 +1928,7 @@
       const stillCurrent =
         token === validationToken &&
         text === submittedText &&
-        unitName === submittedUnitName &&
+        unitName === submittedOpenedUnit &&
         projectId === submittedProjectId &&
         openedLevel === submittedOpenedLevel &&
         copiedDraft === submittedCopied;
@@ -2015,21 +2016,30 @@
     // answer that arrives afterwards is dropped instead of reopening a dialogue nobody sees.
     const token = ++placeCompareToken;
     const target = placeTargetProject;
+    const submittedText = text;
+    const submittedName = placedName;
+    const validationAtStart = validationToken;
     isComparing = true;
     landingError = '';
     placeDiff = null;
     placeOutcomeUnknown = false;
     try {
       const validated = await apiClient.validateWorkflow({
-        text,
-        unit_name: placedName,
+        text: submittedText,
+        unit_name: submittedName,
         unit_kind: unitKind,
         project: target,
       });
-      if (token !== placeCompareToken) return;
+      if (
+        token !== placeCompareToken ||
+        text !== submittedText ||
+        validationToken !== validationAtStart
+      ) {
+        return;
+      }
       if (!validated.valid) {
         // A finding returns to the editor with its marks; only a valid unit reaches the confirmation.
-        lastValidatedText = text;
+        lastValidatedText = submittedText;
         result = validated;
         marksResult = validated;
         outdated = false;
@@ -2042,7 +2052,7 @@
         return;
       }
       const targetUnits = await placementUnits(target);
-      if (token !== placeCompareToken) return;
+      if (token !== placeCompareToken || text !== submittedText) return;
       const baseline = baselineOf(targetUnits, target);
       placeAgainst = $t(`designer.level.${baseline.level}`);
       placeComparedTarget = target;
@@ -2086,7 +2096,8 @@
   }
 
   /**
-   * Places the open unit at the chosen level; the dialogue opens only for a valid, current result.
+   * Places the unit under the header's name at the chosen level; the dialogue opens only for a
+   * valid, current result.
    */
   async function place(): Promise<void> {
     // The text can still be edited behind the open dialogue: only a valid, current result is placed,
@@ -3150,7 +3161,7 @@
     </p>
   {:else if placeStage === 'conflict' && conflictDiff}
     <p class="designer__notice" role="alert" data-testid="designer-place-conflict">
-      {$t('designer.place.conflict', { unit: unitName })}
+      {$t('designer.place.conflict', { unit: placedName })}
     </p>
     <div class="designer__diff--conflict">
       {@render diffTable(conflictDiff.rows, 'designer-conflict-diff')}

@@ -240,11 +240,54 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
       const call = page.getByTestId('outline-call-landing.open-git.commit_and_push');
       await call.focus();
       await page.keyboard.press('Enter');
+      if (width < 768) {
+        await page.getByRole('tab', { name: 'Text' }).click();
+      }
       await expect(page.getByTestId('workflow-text')).toHaveValue(
         /workflow git\.commit_and_push/,
       );
       await expect(page).toHaveURL(/unit=git\.commit_and_push/);
       await expect(page).toHaveURL(/level=machine/);
+    }
+  });
+
+  test('keeps each gutter number beside its source row at 1440 and 390 px', async ({ page }) => {
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.goto('/designer');
+      await page.evaluate(() => localStorage.removeItem('pm_flow_view'));
+      await page.reload();
+      await expect(page.getByTestId('workflow-text')).toHaveValue(/workflow landing\.pull-request/);
+
+      const measured = await page.evaluate(() => {
+        const editor = document.querySelector('[data-testid="workflow-text"]');
+        const gutter = document.querySelector('[data-testid="designer-gutter"]');
+        const lines = Array.from(gutter.querySelectorAll('button.gutter-line'));
+        const editorStyle = getComputedStyle(editor);
+        const gutterStyle = getComputedStyle(gutter);
+        const first = lines[0].getBoundingClientRect();
+        const second = lines[1].getBoundingClientRect();
+        const textTop =
+          editor.getBoundingClientRect().top +
+          Number.parseFloat(editorStyle.paddingTop) +
+          Number.parseFloat(editorStyle.borderTopWidth);
+        const gutterTop =
+          gutter.getBoundingClientRect().top + Number.parseFloat(gutterStyle.paddingTop);
+        return {
+          whiteSpace: editorStyle.whiteSpace,
+          overflowX: editorStyle.overflowX,
+          editorLineHeight: editorStyle.lineHeight,
+          gutterLineHeight: gutterStyle.lineHeight,
+          rowStep: second.top - first.top,
+          topDelta: Math.abs(first.top - gutterTop) + Math.abs(textTop - gutterTop),
+        };
+      });
+      expect(measured.whiteSpace).toBe('pre');
+      expect(measured.overflowX).toBe('auto');
+      expect(measured.editorLineHeight).toBe('20px');
+      expect(measured.gutterLineHeight).toBe('20px');
+      expect(measured.rowStep).toBe(20);
+      expect(measured.topDelta).toBeLessThanOrEqual(1.5);
     }
   });
 

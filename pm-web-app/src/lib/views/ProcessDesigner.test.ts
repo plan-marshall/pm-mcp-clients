@@ -4410,6 +4410,12 @@ describe('ProcessDesigner: quiet validation, the band, the gutter, placing and t
     await waitFor(() =>
       expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'),
     );
+    expect(apiClient.validateWorkflow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        unit_name: 'other.unit',
+        text: expect.stringContaining('workflow other.unit'),
+      }),
+    );
     await fireEvent.click(screen.getByTestId('place-button'));
     await fireEvent.click(screen.getByRole('radio', { name: /In the project pm-mcp-clients/ }));
     await fireEvent.click(screen.getByTestId('place-compare'));
@@ -4434,6 +4440,51 @@ describe('ProcessDesigner: quiet validation, the band, the gutter, placing and t
         digest: 'sha256:header-target',
       }),
     );
+  });
+
+  it('drops a Compare answer when the text changed while its validation ran', async () => {
+    let resolveCompare: (value: WorkflowValidationResult) => void = () => {};
+    let calls = 0;
+    vi.spyOn(apiClient, 'validateWorkflow').mockImplementation(() => {
+      calls += 1;
+      if (calls === 1) return Promise.resolve(validResult);
+      return new Promise<WorkflowValidationResult>((resolve) => {
+        resolveCompare = resolve;
+      });
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await waitFor(() =>
+      expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'),
+    );
+    await fireEvent.click(screen.getByTestId('place-button'));
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    await waitFor(() => expect(calls).toBe(2));
+    await fireEvent.input(screen.getByTestId('workflow-text'), {
+      target: { value: `${finalizeText}state changed\n` },
+    });
+    resolveCompare({
+      ...validResult,
+      valid: false,
+      findings: [
+        {
+          stage: 'rules',
+          rule: 'INV-FIN-1',
+          line: 9,
+          column: 1,
+          severity: 'error',
+          message: 'a stale finding',
+        },
+      ],
+    });
+    await tick();
+    await Promise.resolve();
+    await tick();
+
+    expect(screen.queryByTestId('designer-diff')).toBeNull();
+    expect(screen.queryByTestId('validation-summary')).toBeNull();
+    expect(screen.getByTestId('place-button')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('says that placing creates a new unit at the target when the header names none there', async () => {
