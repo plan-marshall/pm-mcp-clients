@@ -371,6 +371,9 @@ public final class OverviewFullScreenApp {
             activeDriver = driver;
             consoleOut = out;
             var result = driver.run(this::buildScreen, new OverviewKeyHandler());
+            if (result == Result.INTERRUPTED) {
+                interrupted.set(true);
+            }
             openPendingDecision(out);
             return result;
         } finally {
@@ -2576,14 +2579,14 @@ public final class OverviewFullScreenApp {
                     if (isActivityLevel()) {
                         activityFollow.set(false);
                     }
-                    stack.page(-1);
+                    stack.page(-1, TuiLayout.pageRows(viewRows()));
                     skipExplorerHeaders(-1);
                     skipReportHeadings(-1);
                     skipOverviewHeadings(-1);
                     checkEndedPagination();
                 }
                 case PAGE_DOWN -> {
-                    stack.page(1);
+                    stack.page(1, TuiLayout.pageRows(viewRows()));
                     skipExplorerHeaders(1);
                     skipReportHeadings(1);
                     skipOverviewHeadings(1);

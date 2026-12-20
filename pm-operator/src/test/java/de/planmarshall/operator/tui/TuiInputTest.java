@@ -1,0 +1,261 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator.tui;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+
+import org.awaitility.Awaitility;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * PLAN-22 D6: the filter is drawn inside the view with Esc cancelling (TE-107), Ctrl+Z leaves and
+ * restores the terminal and fg redraws (TE-105), Ctrl+C leaves the view the one way (TE-113),
+ * Alt+letter is one key and never pops a level (TE-117), and PgUp/PgDn move a screen page (TE-118).
+ */
+@DisplayName("TuiInputTest")
+class TuiInputTest {
+
+    private static TuiViewStack stack(int rows) {
+        var stack = new TuiViewStack();
+        var list = new ArrayList<TuiRow>();
+        for (int index = 0; index < rows; index++) {
+            list.add(new TuiRow("row-" + index, List.of(TuiSegment.plain("row number " + index)),
+                                "details " + index, index == 0, true));
+        }
+        stack.replaceRoot(TuiLevel.root(TuiLevel.Kind.OVERVIEW, "Running work"), list, null);
+        return stack;
+    }
+
+    private static TuiScreen screen(TuiViewStack stack) {
+        return new TuiScreen("Running work", stack.level().kind(), stack.visibleRows(),
+                            stack.selectedIndex(), stack.filter(), stack.helpVisible(), true, 0);
+    }
+
+    private static TuiScreenDriver.KeyHandler handler(TuiViewStack stack, List<TuiKeyAction> seen) {
+        return new TuiScreenDriver.KeyHandler() {
+            @Override
+            public boolean handle(TuiKeyAction action) {
+                seen.add(action);
+                return switch (action) {
+                    case MOVE_DOWN -> {
+                        stack.move(1);
+                        yield true;
+                    }
+                    case BACK -> {
+                        stack.back();
+                        yield true;
+                    }
+                    case LEAVE -> false;
+                    default -> true;
+                };
+            }
+
+            @Override
+            public void filter(String text) {
+                stack.filter(text);
+            }
+        };
+    }
+
+    private static void await(BooleanSupplier condition) {
+        Awaitility.await()
+                            .atMost(Duration.ofSeconds(3))
+                            .pollDelay(Duration.ZERO)
+                            .pollInterval(Duration.ofMillis(20))
+                            .untilAsserted(() -> assertTrue(condition.getAsBoolean(),
+                                                "the view did not reach the expected state in time"));
+    }
+
+    private static void join(Thread thread) throws InterruptedException {
+        thread.join(3_000L);
+        assertFalse(thread.isAlive(), "the driver did not leave the view");
+    }
+
+    @Test
+    @DisplayName("/ draws the filter inside the view and Esc cancels it without leaving the alternate screen")
+    void filterInsideViewWithEscCancelling() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var stack = stack(5);
+            var seen = new CopyOnWriteArrayList<TuiKeyAction>();
+            var driver = new TuiScreenDriver(virtual.terminal(), "en");
+            var thread = new Thread(() -> {
+                try {
+                    driver.run(() -> screen(stack), handler(stack, seen));
+                } catch (IOException exception) {
+                    throw new IllegalStateException(exception);
+                }
+            });
+            thread.start();
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "row number 4"));
+
+            virtual.type("/row number 3");
+            await(() -> virtual.screen().lines().stream().anyMatch(line -> line.startsWith("/ row number 3"))
+                                && shows(virtual, "row number 3") && !shows(virtual, "row number 2"));
+            assertAll(
+                                () -> assertTrue(virtual.alternateScreenActive(), "the filter left the view"),
+                                () -> assertEquals(1, virtual.alternation().entries(), virtual.alternation().toString()),
+                                () -> assertEquals(0, virtual.alternation().exits(), virtual.alternation().toString())
+            );
+
+            virtual.type("\u001b");
+            await(() -> !shows(virtual, "/ row number 3") && shows(virtual, "row number 2"));
+            assertAll(
+                                () -> assertTrue(virtual.alternateScreenActive()),
+                                () -> assertEquals(1, virtual.alternation().entries()),
+                                () -> assertEquals(0, virtual.alternation().exits())
+            );
+            virtual.type("q");
+            join(thread);
+        }
+    }
+
+    @Test
+    @DisplayName("Ctrl+Z restores the terminal while suspended and fg enters the view and redraws")
+    void ctrlZSuspendsRestoresAndRedrawsOnResume() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var stack = stack(5);
+            var seen = new CopyOnWriteArrayList<TuiKeyAction>();
+            var driver = new TuiScreenDriver(virtual.terminal(), "en");
+            var suspenderCalled = new AtomicBoolean();
+            var altWhileSuspended = new AtomicBoolean(true);
+            var cursorWhileSuspended = new AtomicBoolean(false);
+            driver.setSuspender(() -> {
+                suspenderCalled.set(true);
+                altWhileSuspended.set(virtual.screen().alternateScreenActive());
+                cursorWhileSuspended.set(virtual.screen().cursorVisible());
+            });
+            var thread = new Thread(() -> {
+                try {
+                    driver.run(() -> screen(stack), handler(stack, seen));
+                } catch (IOException exception) {
+                    throw new IllegalStateException(exception);
+                }
+            });
+            thread.start();
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "row number 4"));
+
+            virtual.type("\u001a");
+            await(() -> suspenderCalled.get() && virtual.alternateScreenActive() && shows(virtual, "row number 4"));
+            assertAll(
+                                () -> assertTrue(suspenderCalled.get(), "the suspender was not called"),
+                                () -> assertFalse(altWhileSuspended.get(),
+                                                    "the alternate screen stayed active while suspended"),
+                                () -> assertTrue(cursorWhileSuspended.get(),
+                                                    "the cursor stayed hidden while suspended"),
+                                () -> assertTrue(virtual.alternateScreenActive(), "fg did not re-enter the view"),
+                                () -> assertTrue(shows(virtual, "row number 4"), "fg did not redraw the view")
+            );
+            virtual.type("q");
+            join(thread);
+        }
+    }
+
+    @Test
+    @DisplayName("Ctrl+C leaves the view interrupted in the view and while the actions menu is open")
+    void ctrlCLeavesViewTheSameWayInViewAndMenu() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var result = new AtomicReference<TuiScreenDriver.Result>();
+            var stack = stack(5);
+            var seen = new CopyOnWriteArrayList<TuiKeyAction>();
+            var thread = new Thread(() -> {
+                try {
+                    result.set(new TuiScreenDriver(virtual.terminal(), "en")
+                                        .run(() -> screen(stack), handler(stack, seen)));
+                } catch (IOException exception) {
+                    throw new IllegalStateException(exception);
+                }
+            });
+            thread.start();
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "row number 4"));
+            virtual.type("\u0003");
+            join(thread);
+            assertEquals(TuiScreenDriver.Result.INTERRUPTED, result.get());
+        }
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var result = new AtomicReference<TuiScreenDriver.Result>();
+            var stack = stack(5);
+            var seen = new CopyOnWriteArrayList<TuiKeyAction>();
+            var menu = TuiMenu.opening("row-0",
+                                List.of(TuiMenuEntry.enabled("p", "pause", "Pause the work")));
+            var thread = new Thread(() -> {
+                try {
+                    result.set(new TuiScreenDriver(virtual.terminal(), "en")
+                                        .run(() -> new TuiScreen("Running work", stack.level().kind(),
+                                                            stack.visibleRows(), stack.selectedIndex(), "", false, true,
+                                                            0, null, menu, null),
+                                                            handler(stack, seen)));
+                } catch (IOException exception) {
+                    throw new IllegalStateException(exception);
+                }
+            });
+            thread.start();
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "Pause the work"));
+            virtual.type("\u0003");
+            join(thread);
+            assertEquals(TuiScreenDriver.Result.INTERRUPTED, result.get());
+        }
+    }
+
+    @Test
+    @DisplayName("Alt+letter is read as one key and does not pop a level first")
+    void altLetterIsOneKeyAndDoesNotPop() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var stack = stack(5);
+            stack.push(TuiLevel.of(TuiLevel.Kind.BAND, "band", "Band"), stack.rows(), null);
+            var seen = new CopyOnWriteArrayList<TuiKeyAction>();
+            var thread = new Thread(() -> {
+                try {
+                    new TuiScreenDriver(virtual.terminal(), "en")
+                                        .run(() -> screen(stack), handler(stack, seen));
+                } catch (IOException exception) {
+                    throw new IllegalStateException(exception);
+                }
+            });
+            thread.start();
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "row number 4"));
+            virtual.type("\u001bjq");
+            join(thread);
+            assertAll(
+                                () -> assertFalse(seen.contains(TuiKeyAction.BACK), seen.toString()),
+                                () -> assertFalse(seen.contains(TuiKeyAction.MOVE_DOWN), seen.toString()),
+                                () -> assertTrue(seen.contains(TuiKeyAction.LEAVE), seen.toString()),
+                                () -> assertEquals(2, stack.depth(), "a level was popped")
+            );
+        }
+    }
+
+    @Test
+    @DisplayName("PgUp and PgDn move a screen page, not a fixed ten rows")
+    void pageMovesAScreenPage() {
+        var stack = stack(60);
+        stack.page(1, 26);
+        assertEquals(26, stack.selectedIndex());
+        stack.page(-1, 26);
+        assertEquals(0, stack.selectedIndex());
+    }
+
+    private static boolean shows(VirtualScreenTerminal virtual, String text) {
+        return virtual.screen().lines().stream().anyMatch(line -> line.contains(text));
+    }
+}

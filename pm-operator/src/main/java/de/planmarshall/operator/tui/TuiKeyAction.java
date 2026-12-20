@@ -124,6 +124,8 @@ public enum TuiKeyAction {
     ENROL_AGAIN("enrol_again"),
     /** Show the keys and the selected row's details. */
     HELP("help"),
+    /** Consumes a sequence that is not a command, such as an {@code Alt+letter} key. */
+    IGNORE("ignore"),
     /** Leave the view to the prompt. */
     LEAVE("leave");
 

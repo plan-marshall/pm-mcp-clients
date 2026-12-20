@@ -184,7 +184,7 @@ The keys follow the conventions of `k9s`, `lazygit`, and `tig`; they are the sam
 |move the selection
 
 |`PgUp` `PgDn`, `g` `G`
-|a page; the first and the last row
+|a screen page (the body's rows); the first and the last row
 
 |`Enter`, `→`, `l`
 |open: a project shows its plans; a plan or an epic opens its own view; on a need row run its act; on a group row unfold the group (never fold an unfolded one); on an `N more` row open the band as a level
@@ -223,7 +223,7 @@ The keys follow the conventions of `k9s`, `lazygit`, and `tig`; they are the sam
 |the unread reports, as a level of the view; the footer of the projects' level shows their count while there are any (xref:24-reports.adoc#full-screen[Reports, In the Full-Screen View])
 
 |`/`
-|filter the rows by a part of their name or title; `Esc` clears it
+|filter the rows by a part of their name or title in a field drawn inside the view; `Esc` cancels it
 
 |`r`
 |read everything again from the runtime

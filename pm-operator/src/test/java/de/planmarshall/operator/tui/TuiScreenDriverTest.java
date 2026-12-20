@@ -74,8 +74,8 @@ class TuiScreenDriverTest {
             switch (action) {
                 case MOVE_UP -> stack.move(-1);
                 case MOVE_DOWN -> stack.move(1);
-                case PAGE_UP -> stack.page(-1);
-                case PAGE_DOWN -> stack.page(1);
+                case PAGE_UP -> stack.page(-1, TuiLayout.pageRows(30));
+                case PAGE_DOWN -> stack.page(1, TuiLayout.pageRows(30));
                 case FIRST -> stack.first();
                 case LAST -> stack.last();
                 case HELP -> stack.toggleHelp();
@@ -195,8 +195,8 @@ class TuiScreenDriverTest {
     }
 
     @Test
-    @DisplayName("the filter hand-off redraws the view after the dialogue returns")
-    void filterHandoffRedraws() throws Exception {
+    @DisplayName("the filter is drawn inside the view and Enter accepts it without leaving the alternate screen")
+    void filterStaysInsideTheView() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {
             var stack = stack(3);
             var thread = new Thread(() -> {
@@ -211,13 +211,17 @@ class TuiScreenDriverTest {
             await(() -> virtual.alternateScreenActive()
                                 && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 0")));
 
-            virtual.type("/");
-            await(() -> !virtual.alternateScreenActive());
+            virtual.type("/number 1");
+            await(() -> virtual.alternateScreenActive()
+                                && virtual.screen().lines().stream().anyMatch(line -> line.startsWith("/ number 1"))
+                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 1"))
+                                && virtual.screen().lines().stream().noneMatch(line -> line.contains("row number 0")));
             virtual.type("\n");
             await(() -> virtual.alternateScreenActive()
-                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 0")));
+                                && virtual.screen().lines().stream().noneMatch(line -> line.contains("row number 0"))
+                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 1")));
             var text = String.join("\n", virtual.screen().lines());
-            assertTrue(text.contains("row number 0"), text);
+            assertTrue(text.contains("row number 1"), text);
 
             virtual.type("q");
             join(thread);

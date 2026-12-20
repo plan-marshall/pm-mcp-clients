@@ -47,6 +47,14 @@ public final class TuiLayout {
     /** Below this width only the row line is drawn. */
     public static final int COMPACT_COLUMNS = 80;
 
+    /**
+     * @param rows the terminal's height in lines
+     * @return the number of lines the body shows, which is what a screen page moves by
+     */
+    public static int pageRows(int rows) {
+        return Math.max(1, Math.max(MIN_HEIGHT, rows) - 4);
+    }
+
     private static final int HEADER_LINES = 2;
     private static final int FOOTER_LINES = 2;
     private static final int MIN_HEIGHT = HEADER_LINES + FOOTER_LINES;
