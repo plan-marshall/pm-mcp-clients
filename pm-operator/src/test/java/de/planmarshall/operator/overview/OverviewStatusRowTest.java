@@ -139,40 +139,42 @@ class OverviewStatusRowTest {
                         "200, 50, 0", "200, 50, 30", "200, 50, 59"})
     @DisplayName("a refusal row stays in the viewport whatever the selection and scroll position")
     void refusalStaysInTheViewport(int columns, int rows, int selected) throws Exception {
-        var virtual = VirtualScreenTerminal.create(120, 30);
-        var app = refusedOverview(virtual);
-        app.stack().select("pln-" + selected);
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var app = refusedOverview(virtual);
+            app.stack().select("pln-" + selected);
 
-        var lines = new TuiLayout("en").render(app.buildScreen(), columns, rows);
-        var text = String.join("\n", lines.stream().map(Object::toString).toList());
-        var refusal = ErrorTexts.title("en", "not_found");
+            var lines = new TuiLayout("en").render(app.buildScreen(), columns, rows);
+            var text = String.join("\n", lines.stream().map(Object::toString).toList());
+            var refusal = ErrorTexts.title("en", "not_found");
 
-        assertAll(
-                            () -> assertEquals(rows, lines.size(), "draws exactly the terminal's rows"),
-                            () -> assertTrue(text.contains(refusal),
-                                                "the refusal row is in the viewport at " + columns + "x" + rows
-                                                                    + " with row " + selected + " selected:\n" + text),
-                            () -> assertTrue(lines.subList(2, rows - 2).stream()
-                                                                    .anyMatch(line -> line.toString().contains(refusal)),
-                                                "the refusal is drawn in the body frame, above the footer rule:\n"
-                                                                    + text));
+            assertAll(
+                                () -> assertEquals(rows, lines.size(), "draws exactly the terminal's rows"),
+                                () -> assertTrue(text.contains(refusal),
+                                                    "the refusal row is in the viewport at " + columns + "x" + rows
+                                                                        + " with row " + selected + " selected:\n" + text),
+                                () -> assertTrue(lines.subList(2, rows - 2).stream()
+                                                                        .anyMatch(line -> line.toString().contains(refusal)),
+                                                    "the refusal is drawn in the body frame, above the footer rule:\n"
+                                                                        + text));
+        }
     }
 
     @Test
     @DisplayName("the next key clears the refusal note")
     void nextKeyClearsTheNote() throws Exception {
-        var virtual = VirtualScreenTerminal.create(120, 30);
-        var app = refusedOverview(virtual);
-        app.stack().select("pln-" + (PLAN_COUNT - 1));
-        var layout = new TuiLayout("en");
-        var before = String.join("\n", layout.render(app.buildScreen(), 120, 40).stream()
-                            .map(Object::toString).toList());
-        assertTrue(before.contains(ErrorTexts.title("en", "not_found")), before);
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var app = refusedOverview(virtual);
+            app.stack().select("pln-" + (PLAN_COUNT - 1));
+            var layout = new TuiLayout("en");
+            var before = String.join("\n", layout.render(app.buildScreen(), 120, 40).stream()
+                                .map(Object::toString).toList());
+            assertTrue(before.contains(ErrorTexts.title("en", "not_found")), before);
 
-        assertTrue(app.keyHandler().handle(TuiKeyAction.MOVE_UP));
+            assertTrue(app.keyHandler().handle(TuiKeyAction.MOVE_UP));
 
-        var after = String.join("\n", layout.render(app.buildScreen(), 120, 40).stream()
-                            .map(Object::toString).toList());
-        assertFalse(after.contains(ErrorTexts.title("en", "not_found")), after);
+            var after = String.join("\n", layout.render(app.buildScreen(), 120, 40).stream()
+                                .map(Object::toString).toList());
+            assertFalse(after.contains(ErrorTexts.title("en", "not_found")), after);
+        }
     }
 }

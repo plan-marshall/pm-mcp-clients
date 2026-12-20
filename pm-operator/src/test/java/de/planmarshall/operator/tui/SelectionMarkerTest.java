@@ -48,8 +48,7 @@ class SelectionMarkerTest {
         }
         stateGlyphs.add(Glyphs.PAUSED);
         stateGlyphs.add(Glyphs.ascii(Glyphs.PAUSED));
-        for (var phase : List.of("running", "pausing", "paused", "waiting", "waiting_for_you", "held",
-                            "failed", "done", "completed", "merged")) {
+        for (var phase : OverviewFormatting.stateGlyphPhases()) {
             var glyph = OverviewFormatting.stateGlyph(phase);
             stateGlyphs.add(glyph);
             stateGlyphs.add(Glyphs.ascii(glyph));

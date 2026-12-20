@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.jline.utils.WCWidth;
 import org.jspecify.annotations.Nullable;
 
@@ -68,6 +69,17 @@ public final class OverviewFormatting {
     private static final String DONE = "done";
     private static final String COMPLETED = "completed";
     private static final String MERGED = "merged";
+    private static final Map<String, String> PHASE_GLYPHS = Map.ofEntries(
+                        Map.entry(RUNNING, Glyphs.RUNNING),
+                        Map.entry(DONE, Glyphs.CHECK),
+                        Map.entry(COMPLETED, Glyphs.CHECK),
+                        Map.entry(MERGED, Glyphs.CHECK),
+                        Map.entry(FAILED, Glyphs.CROSS),
+                        Map.entry(WAITING, "!"),
+                        Map.entry(WAITING_FOR_YOU, "!"),
+                        Map.entry(KIND_PAUSED, Glyphs.PAUSED),
+                        Map.entry(PAUSING, Glyphs.PAUSED),
+                        Map.entry(HELD, Glyphs.PAUSED));
     private static final String CMD_ANSWER = "answer";
     private static final String CMD_PLANS = "plans";
     private static final String CMD_PLAN = "plan";
@@ -309,13 +321,14 @@ public final class OverviewFormatting {
         if (phaseState == null || phaseState.isBlank()) {
             return Glyphs.RUNNING;
         }
-        return switch (phaseState) {
-            case DONE, COMPLETED, MERGED -> Glyphs.CHECK;
-            case FAILED -> Glyphs.CROSS;
-            case WAITING, WAITING_FOR_YOU -> "!";
-            case KIND_PAUSED, PAUSING, HELD -> Glyphs.PAUSED;
-            default -> Glyphs.RUNNING;
-        };
+        return PHASE_GLYPHS.getOrDefault(phaseState, Glyphs.RUNNING);
+    }
+
+    /**
+     * @return the phase-state words {@link #stateGlyph(String)} draws a specific glyph for
+     */
+    public static Set<String> stateGlyphPhases() {
+        return PHASE_GLYPHS.keySet();
     }
 
     /**
@@ -653,7 +666,8 @@ public final class OverviewFormatting {
     String age, String command) {
     }
 
-    private record PrintedNeedsColumns(int actWidth, boolean id, boolean scope, boolean age, int subjectWidth) {
+    private record PrintedNeedsColumns(int numberWidth, int actWidth, boolean id, boolean scope, boolean age,
+    int subjectWidth) {
     }
 
     private static PrintedNeedParts printedNeedsParts(int number, NeedsOperatorItem item, String locale,
@@ -671,6 +685,7 @@ public final class OverviewFormatting {
 
     private static PrintedNeedsColumns printedNeedsColumns(List<PrintedNeedParts> parts, int width) {
         int target = Math.max(20, width);
+        int numberWidth = 2;
         int actWidth = 1;
         int maxCommand = 0;
         boolean anyId = false;
@@ -678,6 +693,7 @@ public final class OverviewFormatting {
         boolean anyAge = false;
         boolean anySubject = false;
         for (var part : parts) {
+            numberWidth = Math.max(numberWidth, Integer.toString(part.number()).length());
             actWidth = Math.max(actWidth, TuiLayout.displayWidth(part.act()));
             maxCommand = Math.max(maxCommand, TuiLayout.displayWidth(part.command()));
             anyId = anyId || !part.id().isBlank();
@@ -689,7 +705,7 @@ public final class OverviewFormatting {
         boolean scope = anyScope;
         boolean age = anyAge;
         int subjectMin = anySubject ? 6 : 0;
-        int subject = subjectWidth(target, actWidth, id, scope, age, maxCommand);
+        int subject = subjectWidth(target, numberWidth, actWidth, id, scope, age, maxCommand);
         while (subject < subjectMin && (age || scope || id)) {
             if (age) {
                 age = false;
@@ -698,27 +714,27 @@ public final class OverviewFormatting {
             } else {
                 id = false;
             }
-            subject = subjectWidth(target, actWidth, id, scope, age, maxCommand);
+            subject = subjectWidth(target, numberWidth, actWidth, id, scope, age, maxCommand);
         }
         while (subject < subjectMin && actWidth > 1) {
             actWidth = Math.max(1, actWidth - (subjectMin - subject));
-            subject = subjectWidth(target, actWidth, id, scope, age, maxCommand);
+            subject = subjectWidth(target, numberWidth, actWidth, id, scope, age, maxCommand);
         }
-        return new PrintedNeedsColumns(actWidth, id, scope, age, Math.max(0, subject));
+        return new PrintedNeedsColumns(numberWidth, actWidth, id, scope, age, Math.max(0, subject));
     }
 
-    private static int subjectWidth(int target, int actWidth, boolean id, boolean scope, boolean age,
-                        int maxCommand) {
+    private static int subjectWidth(int target, int numberWidth, int actWidth, boolean id, boolean scope,
+                        boolean age, int maxCommand) {
         int optional = (id ? 6 : 0) + (scope ? 8 : 0) + (age ? 6 : 0);
         int columns = 4 + (id ? 1 : 0) + (scope ? 1 : 0) + (age ? 1 : 0);
-        int fixed = 2 + actWidth + maxCommand + optional + (columns - 1);
+        int fixed = numberWidth + actWidth + maxCommand + optional + (columns - 1);
         return target - fixed;
     }
 
     private static String renderPrintedNeedsRow(PrintedNeedParts part, PrintedNeedsColumns columns,
                         boolean ascii) {
         var cells = new ArrayList<String>();
-        cells.add(String.format(Locale.ROOT, "%2d", part.number()));
+        cells.add(String.format(Locale.ROOT, "%" + columns.numberWidth() + "d", part.number()));
         cells.add(padPrinted(part.act(), columns.actWidth(), ascii));
         if (columns.id()) {
             cells.add(padPrinted(part.id(), 6, ascii));

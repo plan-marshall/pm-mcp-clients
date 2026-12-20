@@ -19,6 +19,7 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -93,6 +94,40 @@ class PrintedWideColumnsTest {
                                 () -> assertEquals(scope, line.substring(scopeStart, scopeStart + 8).strip()),
                                 () -> assertFalse(line.substring(subjectStart, ageStart).isBlank(), line),
                                 () -> assertEquals(command, line.substring(commandStart)));
+        }
+    }
+
+    @Test
+    @DisplayName("the number column measures three digits for rows numbered past 99")
+    void needsRowsMeasureTheNumberColumn() {
+        var project = new WorkLocation("prj-1", "Project One");
+        var since = Instant.parse("2026-10-20T11:00:00Z");
+        var item = new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/Q-100", project, null, null,
+                            since, "plan");
+        var items = new ArrayList<NeedsOperatorItem>();
+        for (int index = 0; index < 100; index++) {
+            items.add(item);
+        }
+        var rows = OverviewFormatting.printedNeedsRows(items, 1, "de", CLOCK, 80, false);
+        var command = OverviewFormatting.formatNeedsItemCommand(item);
+        int firstCommandStart = TuiLayout.displayWidth(rows.getFirst().substring(0,
+                            rows.getFirst().lastIndexOf(command)));
+
+        assertAll(
+                            () -> assertEquals(100, rows.size()),
+                            () -> assertTrue(rows.getFirst().startsWith("  1 "), rows.getFirst()),
+                            () -> assertTrue(rows.getLast().startsWith("100 "), rows.getLast()),
+                            () -> assertTrue(rows.stream().allMatch(row -> TuiLayout.displayWidth(row) <= 80),
+                                                String.join("\n", rows)));
+        for (int index = 0; index < rows.size(); index++) {
+            final int rowIndex = index;
+            var row = rows.get(rowIndex);
+            assertAll(
+                                () -> assertTrue(row.endsWith(command), row),
+                                () -> assertEquals(firstCommandStart,
+                                                    TuiLayout.displayWidth(row.substring(0,
+                                                                        row.lastIndexOf(command))),
+                                                    row));
         }
     }
 }
