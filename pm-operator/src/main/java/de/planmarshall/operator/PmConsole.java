@@ -611,7 +611,7 @@ public final class PmConsole {
             return line;
         }
         var session = context.needsListSession();
-        return resolveNumber(session, session.snapshot(), number, args, index, out, reader, terminal);
+        return resolveNumber(session.snapshot(), number, args, index, out, reader, terminal);
     }
 
     private static @Nullable Integer parsePositiveNumber(String text) {
@@ -623,7 +623,7 @@ public final class PmConsole {
         }
     }
 
-    private @Nullable String resolveNumber(NeedsListSession session, NeedsListSession.@Nullable Snapshot snapshot,
+    private @Nullable String resolveNumber(NeedsListSession.@Nullable Snapshot snapshot,
                         int number, List<String> args, int index, PrintWriter out, LineReader reader,
                         Terminal terminal) {
         if (snapshot == null) {
@@ -633,7 +633,7 @@ public final class PmConsole {
         if (live == null) {
             return joinArgs(args);
         }
-        if (session.isStale(live)) {
+        if (context.needsListSession().isStale(live)) {
             return refuseStaleAndReprint(snapshot, live, number, out, reader, terminal);
         }
         var entry = snapshot.entry(number);
@@ -1233,7 +1233,7 @@ public final class PmConsole {
      */
     static long reconnectDelayMillis(int attempt, long retryMillis, Random random) {
         long base = retryMillis > 0 ? retryMillis : 1000L;
-        int shift = Math.clamp(attempt - 1, 0, 5);
+        int shift = Math.clamp((long) attempt - 1L, 0, 5);
         long delay = Math.min(30_000L, base << shift);
         long jitter = random.nextLong(Math.max(1L, delay / 4 + 1));
         return delay + jitter;

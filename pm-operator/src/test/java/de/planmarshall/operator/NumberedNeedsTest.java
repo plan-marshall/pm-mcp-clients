@@ -102,7 +102,8 @@ class NumberedNeedsTest {
     void answerSixActsOnTheLastList() throws Exception {
         var changed = new AtomicBoolean(false);
         var fx = fixture(changed);
-        try (var ignored = fx.runtime()) {
+        var runtime = fx.runtime();
+        try (runtime) {
             var items = List.of(decision("Q-100"), decision("Q-101"), decision("Q-102"), decision("Q-103"),
                                 decision("Q-104"), decision("Q-007"));
             fx.context.needsListSession().remember(items, LocalTime.of(14, 3), 1, false);
@@ -122,7 +123,8 @@ class NumberedNeedsTest {
     void changedListIsRefusedAndReprinted() throws Exception {
         var changed = new AtomicBoolean(false);
         var fx = fixture(changed);
-        try (var ignored = fx.runtime()) {
+        var runtime = fx.runtime();
+        try (runtime) {
             var items = List.of(decision("Q-100"), decision("Q-101"), decision("Q-102"), decision("Q-103"),
                                 decision("Q-104"), decision("Q-007"));
             fx.context.needsListSession().remember(items, LocalTime.of(14, 3), 1, false);
@@ -186,7 +188,8 @@ class NumberedNeedsTest {
     void numberWithoutListIsRefused() throws Exception {
         var changed = new AtomicBoolean(false);
         var fx = fixture(changed);
-        try (var ignored = fx.runtime()) {
+        var runtime = fx.runtime();
+        try (runtime) {
             var rewritten = fx.console.resolveNumberedArgument("answer 6", new PrintWriter(fx.rendered, true),
                                 fx.reader, fx.terminal);
 

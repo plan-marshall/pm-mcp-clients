@@ -260,15 +260,22 @@ final class ConsoleCompleter implements Completer {
         var group = idsHeading(locale, verb, "operator.completion.kind.decision");
         var waiting = Display.word(locale, "plan", "waiting_for_you");
         for (var item : needsItems()) {
-            if (item.kind() == NeedsOperatorKind.DECISION || item.kind() == NeedsOperatorKind.WAIVER) {
-                var id = NeedsListSession.tailOf(item.link());
-                if (!id.isBlank()) {
-                    var title = item.plan() != null && item.plan().title() != null ? item.plan().title() : "";
-                    var description = title.isBlank() ? waiting : title + Glyphs.SEP + waiting;
-                    add(found, new Candidate(id, id, group, description, null, null, true));
-                }
-            }
+            addAnswerId(item, group, waiting, found);
         }
+    }
+
+    private static void addAnswerId(NeedsOperatorItem item, String group, String waiting,
+                        Map<String, Candidate> found) {
+        if (item.kind() != NeedsOperatorKind.DECISION && item.kind() != NeedsOperatorKind.WAIVER) {
+            return;
+        }
+        var id = NeedsListSession.tailOf(item.link());
+        if (id.isBlank()) {
+            return;
+        }
+        var title = item.plan() != null && item.plan().title() != null ? item.plan().title() : "";
+        var description = title.isBlank() ? waiting : title + Glyphs.SEP + waiting;
+        add(found, new Candidate(id, id, group, description, null, null, true));
     }
 
     private void addPlanIds(String locale, String verb, Map<String, Candidate> found) {

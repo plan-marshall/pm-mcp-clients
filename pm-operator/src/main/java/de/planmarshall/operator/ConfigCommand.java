@@ -115,6 +115,14 @@ public final class ConfigCommand implements Callable<Integer> {
     private static final String COUNT = "count";
     private static final String KEEP_CURRENT = "operator.actions.key.keep_current";
     private static final String DEVICES_PATH = "/api/v1/web/devices";
+
+    /**
+     * @return the URI of the paired-device list, shared with the web command
+     */
+    static String webDevicesPath() {
+        return DEVICES_PATH;
+    }
+
     private static final String WEB_VERB = "web";
     private static final String DEVICES_VERB = "devices";
     private static final String NO_EXPLANATION = "operator.dialogue.no_explanation";
