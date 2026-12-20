@@ -210,9 +210,9 @@ class PmConsoleTest {
                             () -> assertTrue(output.contains("tui"), output),
                             () -> assertTrue(output.contains("! is the alias"), output),
                             () -> assertTrue(TestText.plain(output).contains(MessageCatalogue.format("en",
-                                                                "operator.console.help.body", Map.of()).lines()
-                                                                .filter(line -> line.stripLeading().startsWith("plans"))
-                                                                .findFirst().orElseThrow()),
+                                                                    "operator.console.help.body", Map.of()).lines()
+                                                                    .filter(line -> line.stripLeading().startsWith("plans"))
+                                                                    .findFirst().orElseThrow()),
                                                 "help preserves the aligned command column: " + output),
                             () -> assertTrue(output.contains("Usage: pm-operator plan"), output),
                             () -> assertTrue(output.contains("--changes"), output),
@@ -623,7 +623,7 @@ class PmConsoleTest {
         var output = rendered.toString(StandardCharsets.UTF_8);
         assertAll(
                             () -> assertTrue(output.contains(
-                                                "History search is not available on this terminal; use Up and Down."),
+                                                                    "History search is not available on this terminal; use Up and Down."),
                                                 output),
                             () -> assertFalse(output.contains("\u001b["), output));
     }
@@ -675,7 +675,7 @@ class PmConsoleTest {
             }
         };
         try (var terminal = new DumbTerminal("xterm", "xterm-256color",
-                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
+                                 new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var context = new OperatorContext(fixture.environment(), tempDir, true,
                                 ClientEnvironment.capture(fixture.environment()), () -> terminal, null);
@@ -693,7 +693,7 @@ class PmConsoleTest {
                             () -> assertEquals("41", reconnectHeader.get(), "Last-Event-ID on reconnect"),
                             () -> assertTrue(statusReads.get() >= 2, "the reconnect read the status again"),
                             () -> assertTrue(TestText.plain(rendered.toString(StandardCharsets.UTF_8))
-                                                .contains("Reconnected:"),
+                                                                    .contains("Reconnected:"),
                                                 rendered.toString(StandardCharsets.UTF_8)));
     }
 

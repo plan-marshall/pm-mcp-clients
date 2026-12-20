@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintWriter;
@@ -25,7 +26,6 @@ import java.util.Locale;
 import java.util.Map;
 import org.jline.terminal.impl.DumbTerminal;
 
-import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 

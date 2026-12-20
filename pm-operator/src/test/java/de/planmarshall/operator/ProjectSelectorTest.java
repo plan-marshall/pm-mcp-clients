@@ -85,7 +85,7 @@ class ProjectSelectorTest {
         var vId = project("v");
         assertAll(
                             () -> assertEquals(vId.projectId(), ProjectSelector.parseChoice("en", "v", List.of(vId))
-                                                .projectId(),
+                                                                    .projectId(),
                                                 "v is a project id in English, not a leave key"),
                             () -> assertNull(ProjectSelector.parseChoice("de", "v", List.of(vId)),
                                                 "v leaves in German and never selects the project id v"),
