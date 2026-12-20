@@ -398,6 +398,14 @@ A refused request is printed as a `✗` line with the text of its error code fro
 |`\->`
 |sub-item / child link
 
+|`↑`
+|`^`
+|scroll indicator above
+
+|`↓`
+|`v`
+|scroll indicator below
+
 |`●`
 |`*`
 |connection dot

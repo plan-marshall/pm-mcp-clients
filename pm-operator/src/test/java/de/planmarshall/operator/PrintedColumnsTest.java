@@ -252,4 +252,64 @@ class PrintedColumnsTest {
                                                     line));
         }
     }
+
+    @Test
+    @DisplayName("status plan rows keep every later column at the same cell offset at 120 columns")
+    void statusRowsAlignAt120Columns() {
+        var text = new StatusCommand(context()).renderPlanRows(detail, "de", false, 120);
+        var lines = text.lines().toList();
+
+        var labels = new ArrayList<String>();
+        var phases = new ArrayList<String>();
+        var states = new ArrayList<String>();
+        for (var plan : detail.plans()) {
+            labels.add(ConsolePrompt.kindWord("de", plan.needsOperatorKind()));
+            phases.add(plan.currentPhase());
+            states.add(OverviewFormatting.formatPhaseState("de", plan.phaseState(), plan.pausingPoint()));
+        }
+        int labelWidth = Math.max(8, labels.stream().mapToInt(TuiLayout::displayWidth).max().orElseThrow());
+        int markerWidth = 2 + labelWidth + 1;
+        int phaseWidth = phases.stream().mapToInt(TuiLayout::displayWidth).max().orElseThrow();
+        int stateWidth = states.stream().mapToInt(TuiLayout::displayWidth).max().orElseThrow();
+        int indentWidth = 5;
+        int wordWidth = TuiLayout.displayWidth(MessageCatalogue.format("de", "common.kind.plan", Map.of()));
+        int titleWidth = Math.max(1, 120 - (indentWidth + markerWidth + wordWidth + 2 + 3 + phaseWidth + 3
+                            + stateWidth));
+        int fieldWidth = Math.min(30, titleWidth);
+        int wordStart = indentWidth + markerWidth;
+        int titleStart = wordStart + wordWidth + 2;
+        int phaseStart = titleStart + fieldWidth + 3;
+        int stateStart = phaseStart + phaseWidth + 3;
+
+        assertAll(
+                            () -> assertEquals(detail.plans().size(), lines.stream()
+                                                .filter(line -> line.contains("Plan  ")).count(), text),
+                            () -> assertTrue(text.contains("braucht eine Korrektur"), text),
+                            () -> assertTrue(text.contains("! Entscheidung"), text),
+                            () -> assertTrue(text.contains(
+                                                MessageCatalogue.format("de", "overview.needs.landing_failed",
+                                                                    Map.of())), text));
+        for (int index = 0; index < detail.plans().size(); index++) {
+            final int rowIndex = index;
+            var title = titles.get(rowIndex);
+            var line = lines.stream().filter(candidate -> candidate.contains("Plan  " + title))
+                                .findFirst().orElseThrow();
+            var plan = detail.plans().get(rowIndex);
+            var marker = "! " + ConsolePrompt.kindWord("de", plan.needsOperatorKind());
+            assertAll(
+                                () -> assertTrue(TuiLayout.displayWidth(line) <= 120, line),
+                                () -> assertTrue(line.startsWith("     " + marker), line),
+                                () -> assertEquals(MessageCatalogue.format("de", "common.kind.plan", Map.of()),
+                                                    line.substring(wordStart, wordStart + wordWidth), line),
+                                () -> assertEquals(title, line.substring(titleStart, titleStart + title.length()),
+                                                    line),
+                                () -> assertEquals(plan.currentPhase(),
+                                                    line.substring(phaseStart, phaseStart + phaseWidth).strip(),
+                                                    line),
+                                () -> assertTrue(line.substring(stateStart)
+                                                                        .startsWith(OverviewFormatting.formatPhaseState("de",
+                                                                                            plan.phaseState(), plan.pausingPoint())),
+                                                    line));
+        }
+    }
 }

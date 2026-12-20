@@ -558,10 +558,31 @@ final class StatusCommand implements Callable<Integer> {
             details.put(p.projectId(), fetchProjectDetail(p.projectId()));
         }
         var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-        var columns = statusColumns(details, groupByEpic, locale, ascii);
+        var columns = statusColumns(details, groupByEpic, locale, ascii, 80);
         for (var p : filteredProjects) {
             renderProjectNode(out, p, groupByEpic, locale, details.get(p.projectId()), columns, ascii);
         }
+    }
+
+    /**
+     * Renders the project's plan rows in German at a given width for the layout tests of the
+     * printed columns.
+     *
+     * @param detail the project's detail
+     * @param locale the interface locale
+     * @param ascii  whether the output alphabet is ASCII
+     * @param width  the printed width in columns
+     * @return the rendered plan rows
+     */
+    String renderPlanRows(ProjectDetailResponse detail, String locale, boolean ascii, int width) {
+        var out = new StringWriter();
+        var writer = new PrintWriter(out);
+        var columns = statusColumns(Map.of(detail.projectId(), detail), false, locale, ascii, width);
+        for (var plan : detail.plans()) {
+            renderPlanRow(writer, plan, PLAN_INDENT, locale, columns, ascii);
+        }
+        writer.flush();
+        return out.toString();
     }
 
     /**
@@ -586,12 +607,13 @@ final class StatusCommand implements Callable<Integer> {
      *
      * @param details    the details by project id
      * @param groupByEpic whether the tree is grouped by epic (child rows carry the branch indent)
-     * @param locale     the interface locale
-     * @param ascii      whether the output alphabet is ASCII
+     * @param locale      the interface locale
+     * @param ascii       whether the output alphabet is ASCII
+     * @param width       the printed width in columns
      * @return the column widths
      */
     private StatusColumns statusColumns(Map<String, @Nullable ProjectDetailResponse> details,
-                        boolean groupByEpic, String locale, boolean ascii) {
+                        boolean groupByEpic, String locale, boolean ascii, int width) {
         int labelWidth = 8;
         int phaseWidth = 0;
         int stateWidth = 0;
@@ -624,12 +646,12 @@ final class StatusCommand implements Callable<Integer> {
         int indentWidth = groupByEpic ? 11 : PLAN_INDENT.length();
         int sepWidth = TuiLayout.displayWidth(printed(ascii, Glyphs.SEP));
         int base = indentWidth + markerWidth + wordWidth + 2 + 3 + phaseWidth + sepWidth + stateWidth;
-        int titleWidth = Math.max(1, 80 - base);
-        return new StatusColumns(labelWidth, markerWidth, phaseWidth, stateWidth, titleWidth);
+        int titleWidth = Math.max(1, width - base);
+        return new StatusColumns(labelWidth, markerWidth, phaseWidth, stateWidth, titleWidth, width);
     }
 
     private record StatusColumns(int labelWidth, int markerWidth, int phaseWidth, int stateWidth,
-    int titleWidth) {
+    int titleWidth, int width) {
     }
 
     private static boolean planNeeds(ActivePlanSummary plan) {
@@ -734,7 +756,7 @@ final class StatusCommand implements Callable<Integer> {
                             ? OperatorStyle.highlight(prefix, printedMarker, Style.Role.ATTENTION, style, 0)
                             : prefix;
         var fittedTime = TuiLayout.displayWidth(prefix) + TuiLayout.displayWidth(stateCell)
-                            + TuiLayout.displayWidth(timePart) <= 80 ? timePart : "";
+                            + TuiLayout.displayWidth(timePart) <= columns.width() ? timePart : "";
         out.printf("%s%s%s%n", paintedPrefix, paintedState, fittedTime);
 
         renderPlanDetails(out, plan, baseIndent, locale);
