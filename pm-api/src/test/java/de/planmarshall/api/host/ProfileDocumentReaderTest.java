@@ -444,7 +444,7 @@ class ProfileDocumentReaderTest {
             return "{\"client_id\":\"" + clientId + "\",\"detection\":{\"ai_agent_prefixes\":[],"
                     + "\"precedence\":" + precedence + ",\"primary_signals\":"
                     + (primaryVariable == null ? "[]"
-                            : "[{\"equals\":null,\"variable\":\"" + primaryVariable + "\"}]")
+                    : "[{\"equals\":null,\"variable\":\"" + primaryVariable + "\"}]")
                     + ",\"process_markers\":[],\"reaches\":[\"command\"],\"secondary_signals\":[]},"
                     + "\"identity\":{\"version_pattern\":null,\"version_probe\":null},\"schema_version\":1}";
         }

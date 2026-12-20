@@ -154,7 +154,7 @@ sealed interface Command {
     }
 
     record ParsedOptions(boolean selfCheck, boolean listedRead, List<Path> writes, List<Path> reads,
-            List<Path> denied, int next) {
+                         List<Path> denied, int next) {
     }
 
     private static ParsedOptions parseOptions(List<String> args) throws UsageException {

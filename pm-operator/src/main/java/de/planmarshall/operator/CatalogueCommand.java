@@ -240,7 +240,7 @@ public final class CatalogueCommand implements Callable<Integer> {
         var recordView = current.recordFor(key).orElse(null);
         var memberView = recordView == null ? null
                             : recordView.members().stream().filter(m -> m.name().equals(member)).findFirst()
-                                                .orElse(null);
+                            .orElse(null);
         var parsed = parseValue(value);
         var shown = display(parsed);
         if (memberView != null && memberView.hostDeciding() && !yes && !confirm(out, locale, key, member, shown)) {
