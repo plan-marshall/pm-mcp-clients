@@ -392,7 +392,7 @@ class TuiCapabilityIT {
 
             assertEquals(0, session.exitCode(), session.rawOutput());
             assertEquals(0, session.alternateScreenEntries(), session.rawOutput());
-            assertTrue(session.rawOutput().contains("too narrow"), session.rawOutput());
+            assertTrue(session.rawOutput().contains("needs 60 columns, this terminal has 50"), session.rawOutput());
             assertTrue(session.rawOutput().contains("pm-mcp-clients"), session.rawOutput());
         }
     }

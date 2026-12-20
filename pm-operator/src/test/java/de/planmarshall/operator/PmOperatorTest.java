@@ -339,7 +339,7 @@ class PmOperatorTest {
         @DisplayName("bare web prints usage")
         void bareWeb() {
             assertEquals(0, run("web"));
-            assertTrue(out.toString().contains("Usage: pm-operator web"));
+            assertTrue(out.toString().contains("web open"), out.toString());
         }
 
         @Test

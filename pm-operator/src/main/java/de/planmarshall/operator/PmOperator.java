@@ -129,7 +129,8 @@ public final class PmOperator implements Callable<Integer> {
         var ownsTerminal = context.ownsTerminal(terminal);
         context.useTerminal(terminal);
         try {
-            if (!TuiScreenDriver.availability(context, terminal, TuiLayout.MIN_COLUMNS).available()) {
+            if (!TuiScreenDriver.availability(context, terminal,
+                                TuiLayout.needed(TuiLayout.View.OVERVIEW)).available()) {
                 return null;
             }
             var out = AsciiOutput.of(new PrintWriter(terminal.writer(), true),
@@ -386,27 +387,35 @@ public final class PmOperator implements Callable<Integer> {
         var text = ex instanceof CommandLine.UnmatchedArgumentException uae && !uae.getUnmatched().isEmpty()
                             ? formatUnmatchedMessage(ex.getCommandLine(),
                             TerminalSanitizer.sanitizeLine(uae.getUnmatched().get(0)).strip(),
-                            context.locale())
+                            context.locale(), context)
                             : TerminalSanitizer.sanitizeLine(ex.getMessage());
         // A usage error is human text, and a run that printed no document is not a machine-readable
         // run: it gets the ASCII table even when its argv says --json. A refusal or a verb's own
         // error stays on the machine-readable stream untouched.
-        writer.println(AsciiOutput.text(context.clientEnvironment().buildEnvironment(), text));
+        var painted = OperatorStyle.paintByLeadingGlyph(text, OperatorStyle.of(context));
+        writer.println(AsciiOutput.text(context.clientEnvironment().buildEnvironment(), painted));
         writer.flush();
         return CommandLine.ExitCode.USAGE;
     }
 
-    private static String formatUnmatchedMessage(CommandLine cmd, String first, String locale) {
+    private static String formatUnmatchedMessage(CommandLine cmd, String first, String locale,
+                        OperatorContext context) {
+        var console = context.isConsoleActive();
+        var prefix = console ? "operator.cli.console." : "operator.cli.";
         if (cmd.getParent() == null) {
             if (!first.startsWith("-")) {
-                return MessageCatalogue.format(locale, "operator.cli.unknown_verb", Map.of("verb", first));
+                return MessageCatalogue.format(locale, prefix + "unknown_verb", Map.of("verb", first));
             }
-            return MessageCatalogue.format(locale, "operator.cli.unknown_option", Map.of("option", first));
+            return MessageCatalogue.format(locale, prefix + "unknown_option",
+                                Map.of("option", first, "verb", "pm-operator", "hint", "pm-operator"));
         }
+        var verb = cmd.getCommandName();
         if (first.startsWith("-")) {
-            return MessageCatalogue.format(locale, "operator.cli.unknown_option", Map.of("option", first));
+            return MessageCatalogue.format(locale, prefix + "unknown_option",
+                                Map.of("option", first, "verb", verb, "hint", "pm-operator " + verb));
         }
-        return MessageCatalogue.format(locale, "operator.cli.unknown_argument", Map.of("argument", first));
+        return MessageCatalogue.format(locale, prefix + "unknown_argument",
+                            Map.of("argument", first, "verb", verb, "hint", "pm-operator " + verb));
     }
 
     private static int handleExecutionException(Exception exception, CommandLine command,
@@ -419,6 +428,9 @@ public final class PmOperator implements Callable<Integer> {
             var message = TerminalSanitizer.sanitizeLine(ose.getMessage());
             if (machineReadable) {
                 RefusalRenderer.renderJsonOperatorChecks(err, message);
+            } else if (ose.refusalKey() != null) {
+                RefusalRenderer.renderParts(err, context.locale(),
+                                    OperatorStyle.of(context, null), ose.refusalKey(), ose.refusalParams());
             } else {
                 err.println(command.getCommandName() + ": " + message);
                 err.flush();

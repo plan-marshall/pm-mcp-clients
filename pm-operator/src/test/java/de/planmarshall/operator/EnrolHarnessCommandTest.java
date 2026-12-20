@@ -271,8 +271,10 @@ class EnrolHarnessCommandTest {
                             "enrol-harness", "claude", "--yes");
 
         assertEquals(4, code);
-        assertTrue(error.toString().contains(MessageCatalogue.format("en", OperatorGate.AGENT_REFUSED_KEY,
-                            Map.of(OperatorGate.MARKER_PARAM, "CLAUDE_CODE"))), error.toString());
+        var plain = TestText.plain(error.toString());
+        assertTrue(plain.contains("Operator acts are refused here"), error.toString());
+        assertTrue(plain.contains("CLAUDE_CODE is set"), error.toString());
+        assertTrue(plain.contains("→ Run pm-operator in a terminal of your own."), error.toString());
         assertTrue(writer.toString().isEmpty());
         assertFalse(Files.exists(marker), "the probe was never reached");
     }

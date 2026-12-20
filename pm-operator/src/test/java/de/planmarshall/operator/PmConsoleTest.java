@@ -236,8 +236,8 @@ class PmConsoleTest {
 
     @ParameterizedTest(name = "{0}: quit is an unknown verb and exit ends the console")
     @CsvSource(delimiter = '|', value = {
-                        "en_US.UTF-8 | is not a verb. \u2192 pm-operator --help lists them.",
-                        "de_DE.UTF-8 | ist kein Verb. \u2192 pm-operator --help listet sie auf."})
+                        "en_US.UTF-8 | is not a verb. \u2192 help lists them.",
+                        "de_DE.UTF-8 | ist kein Verb. \u2192 help listet sie auf."})
     @DisplayName("quit is an unknown verb while exit leaves the console, in English and German")
     void quitIsUnknownVerbAndExitEndsConsole(String locale, String expectedSuffix) throws Exception {
         var between = "probe-" + Generators.letterStrings(6, 10).next();

@@ -687,7 +687,7 @@ class AsciiOutputPromptsTest {
                             () -> assertEquals(2, code, "a usage error exits 2: " + standardErr),
                             () -> assertAllAscii(bytes, "PmOperator.handleParameterException"),
                             () -> assertTrue(standardErr.toString()
-                                                                    .contains("x --no-such-option is not an option. -> help lists them."),
+                                                                    .contains("x --no-such-option is not an option for status. -> pm-operator status --help lists them."),
                                                 "the cross and the arrow are converted: " + standardErr));
     }
 

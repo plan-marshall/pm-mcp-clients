@@ -64,6 +64,7 @@ public final class WebCommand implements Callable<Integer> {
 
     /** The default port of the web listener ({@code machine-config.json}, {@code web.port}). */
     static final int DEFAULT_PORT = 7420;
+    private final OperatorContext context;
     private static final String LOOPBACK_URL_PREFIX = "http://127.0.0.1:";
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
     private static final String LABEL = "label";
@@ -106,12 +107,14 @@ public final class WebCommand implements Callable<Integer> {
     CommandSpec spec = CommandSpec.create();
 
     WebCommand(OperatorContext context) {
-        Objects.requireNonNull(context, "context");
+        this.context = Objects.requireNonNull(context, "context");
     }
 
     @Override
     public Integer call() {
-        spec.commandLine().usage(spec.commandLine().getOut());
+        var out = spec.commandLine().getOut();
+        out.println(MessageCatalogue.format(context.clientEnvironment().locale(), "operator.web.ways_in", Map.of()));
+        out.flush();
         return 0;
     }
 

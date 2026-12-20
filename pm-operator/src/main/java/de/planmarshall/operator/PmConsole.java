@@ -563,7 +563,7 @@ public final class PmConsole {
         }
         command = resolved;
         switch (verb) {
-            case "help" -> printHelp(out, parts);
+            case "help" -> printHelp(out, parts, terminal);
             case "web" -> handleWebCommand(command, out, parts, reader, terminal);
             default -> runOperatorVerb(command, out, reader, terminal);
         }
@@ -792,8 +792,13 @@ public final class PmConsole {
             context.gate().verify();
             return true;
         } catch (OperatorSecurityException e) {
-            out.println(e.getMessage());
-            out.flush();
+            if (e.refusalKey() != null) {
+                RefusalRenderer.renderParts(out, locale(), OperatorStyle.of(context), e.refusalKey(),
+                                    e.refusalParams());
+            } else {
+                out.println(e.getMessage());
+                out.flush();
+            }
             return false;
         }
     }
@@ -849,7 +854,8 @@ public final class PmConsole {
         }
         var json = PmOperator.machineReadable(effective);
         var hold = !json
-                            && TuiScreenDriver.availability(context, terminal, TuiLayout.MIN_COLUMNS).available();
+                            && TuiScreenDriver.availability(context, terminal,
+                                                TuiLayout.needed(TuiLayout.View.OVERVIEW)).available();
         context.useTerminal(terminal);
         if (hold) {
             enterFullScreen();
@@ -883,6 +889,11 @@ public final class PmConsole {
      */
     private void handleWebCommand(String line, PrintWriter out, String[] parts, LineReader reader,
                         Terminal terminal) {
+        if (parts.length == 1) {
+            out.println(MessageCatalogue.format(locale(), "operator.web.ways_in", Map.of()));
+            out.flush();
+            return;
+        }
         if (parts.length >= 2 && "qr".equals(parts[1])) {
             printWebQr(out);
             return;
@@ -955,16 +966,24 @@ public final class PmConsole {
         }
     }
 
-    private void printHelp(PrintWriter out, String[] parts) {
+    private void printHelp(PrintWriter out, String[] parts, @Nullable Terminal terminal) {
         var locale = locale();
         if (parts.length >= 2) {
             printVerbUsage(out, parts[1]);
             return;
         }
+        var width = helpWidth(terminal);
         out.println(MessageCatalogue.format(locale, "operator.console.help.title", Map.of()));
-        out.println(MessageCatalogue.format(locale, "operator.console.help.body", Map.of()));
-        printWrapped(out, OperatorVerbs.helpMore(locale));
-        out.println(MessageCatalogue.format(locale, "operator.help.designer", Map.of()));
+        for (var line : MessageCatalogue.format(locale, "operator.console.help.body", Map.of()).split("\n", -1)) {
+            printWrapped(out, line, width);
+        }
+        printWrapped(out, OperatorVerbs.helpMore(locale), width);
+        printWrapped(out, MessageCatalogue.format(locale, "operator.help.designer", Map.of()), width);
+    }
+
+    private static int helpWidth(@Nullable Terminal terminal) {
+        var columns = terminal != null ? terminal.getColumns() : 0;
+        return columns > 4 ? columns - 2 : HELP_WIDTH;
     }
 
     /**
@@ -978,6 +997,10 @@ public final class PmConsole {
      */
     private void printVerbUsage(PrintWriter out, String verb) {
         var locale = locale();
+        if ("exit".equals(verb) || "tui".equals(verb) || "help".equals(verb)) {
+            out.println(MessageCatalogue.format(locale, "operator.console.help." + verb, Map.of()));
+            return;
+        }
         if (!OperatorVerbs.registered().contains(verb)) {
             out.println(MessageCatalogue.format(locale, "operator.console.not_a_command", Map.of("input", verb)));
             return;
@@ -986,26 +1009,40 @@ public final class PmConsole {
     }
 
     /**
-     * Prints a line of text wrapped at its words to the width of the help lines, so that an
-     * 80-column terminal prints it without cutting a word at the edge
+     * Prints a line of text wrapped at its words to the terminal's width, so that a narrow terminal
+     * prints it without cutting a word at the edge
      * ({@code doc/design/terminal-client/04-console.adoc#prompt}).
      *
-     * @param out  the console's writer
-     * @param text the line to print
+     * @param out   the console's writer
+     * @param text  the line to print
+     * @param width the widest line in cells
      */
-    private static void printWrapped(PrintWriter out, String text) {
-        var line = new StringBuilder();
-        for (var word : text.split(" ")) {
-            if (!line.isEmpty() && line.length() + 1 + word.length() > HELP_WIDTH) {
+    private static void printWrapped(PrintWriter out, String text, int width) {
+        if (text.isBlank()) {
+            out.println();
+            return;
+        }
+        int indentEnd = 0;
+        while (indentEnd < text.length() && text.charAt(indentEnd) == ' ') {
+            indentEnd++;
+        }
+        var indent = text.substring(0, indentEnd);
+        var line = new StringBuilder(indent);
+        for (var word : text.substring(indentEnd).split(" ")) {
+            if (word.isEmpty()) {
+                continue;
+            }
+            if (line.length() > indent.length() && line.length() + 1 + word.length() > width) {
                 out.println(line);
                 line.setLength(0);
+                line.append(indent);
             }
-            if (!line.isEmpty()) {
+            if (line.length() > indent.length()) {
                 line.append(' ');
             }
             line.append(word);
         }
-        if (!line.isEmpty()) {
+        if (line.length() > indent.length()) {
             out.println(line);
         }
     }
@@ -1747,7 +1784,8 @@ public final class PmConsole {
      * @param terminal the terminal the console runs on
      */
     private void printFullScreenHint(PrintWriter out, Terminal terminal) {
-        if (TuiScreenDriver.availability(context, terminal, TuiLayout.MIN_COLUMNS).available()) {
+        if (TuiScreenDriver.availability(context, terminal,
+                            TuiLayout.needed(TuiLayout.View.OVERVIEW)).available()) {
             out.println(MessageCatalogue.format(locale(), "operator.console.hint.tui", Map.of()));
             out.flush();
         }

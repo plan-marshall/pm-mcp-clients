@@ -607,10 +607,13 @@ class ConfigCommandTest {
     @DisplayName("config set refuses an aspect-owned key and names its verb")
     void configSetRefusesTheNewAspects() {
         int code = execute("config", "set", "models.allowed", "anthropic:claude");
+        var plain = TestText.plain(err.toString());
         assertAll(
                             () -> assertEquals(1, code),
-                            () -> assertTrue(err.toString().contains("409 aspect_owned"), err.toString()),
-                            () -> assertTrue(err.toString().contains("pm-operator config models"), err.toString())
+                            () -> assertTrue(plain.contains("models.allowed cannot be set directly"), err.toString()),
+                            () -> assertTrue(plain.contains("owned by 'models'"), err.toString()),
+                            () -> assertTrue(plain.contains("pm-operator config models"), err.toString()),
+                            () -> assertFalse(err.toString().contains("409"), err.toString())
         );
     }
 
@@ -618,18 +621,22 @@ class ConfigCommandTest {
     @DisplayName("config set refuses aspect-owned keys with 409 aspect_owned")
     void configSetRefusesAspectOwned() {
         int code = execute("config", "set", "language.interface", "de");
+        var plain = TestText.plain(err.toString());
         assertAll(
                             () -> assertEquals(1, code),
-                            () -> assertTrue(err.toString().contains("409 aspect_owned")),
-                            () -> assertTrue(err.toString().contains("pm-operator config language"))
+                            () -> assertTrue(plain.contains("language.interface cannot be set directly")),
+                            () -> assertTrue(plain.contains("owned by 'language'")),
+                            () -> assertTrue(plain.contains("pm-operator config language"))
         );
 
         err.getBuffer().setLength(0);
         int code2 = execute("config", "set", "plan_defaults.method", "test-first");
+        var plain2 = TestText.plain(err.toString());
         assertAll(
                             () -> assertEquals(1, code2),
-                            () -> assertTrue(err.toString().contains("409 aspect_owned")),
-                            () -> assertTrue(err.toString().contains("pm-operator config plan-defaults"))
+                            () -> assertTrue(plain2.contains("plan_defaults.method cannot be set directly")),
+                            () -> assertTrue(plain2.contains("owned by 'plan-defaults'")),
+                            () -> assertTrue(plain2.contains("pm-operator config plan-defaults"))
         );
     }
 
