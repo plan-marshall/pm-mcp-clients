@@ -315,7 +315,7 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
-        virtual.type("c\ny\n");
+        virtual.type("i\ny\n");
         assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
         var text = out.toString();
         assertTrue(text.contains("references.json"), text);
