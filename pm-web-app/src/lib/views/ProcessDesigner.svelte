@@ -2060,7 +2060,13 @@
       placeReplaces = baseline.replaces;
       placeDiff = diffLines(baseline.text, text);
     } catch (err: unknown) {
-      if (token !== placeCompareToken) return;
+      if (
+        token !== placeCompareToken ||
+        text !== submittedText ||
+        validationToken !== validationAtStart
+      ) {
+        return;
+      }
       placeFailure = 'compare';
       landingError = actFailureReason(err, $t('system.action.failed'));
       placeStage = 'failed';
