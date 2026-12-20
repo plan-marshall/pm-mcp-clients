@@ -146,7 +146,7 @@ class TuiInputTest {
             thread.start();
             await(() -> virtual.alternateScreenActive() && shows(virtual, "row number 4"));
             virtual.type("/");
-            await(() -> virtual.screen().lines().stream().anyMatch(line -> line.strip().equals("/")));
+            await(() -> virtual.screen().lines().stream().anyMatch(line -> "/".equals(line.strip())));
             virtual.type("\u001bq");
             virtual.type("x");
             await(() -> virtual.screen().lines().stream().anyMatch(line -> line.startsWith("/ x")));
