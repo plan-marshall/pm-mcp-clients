@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-21",
+  "slug": "terminal-overview-and-plan-view",
+  "workstream": "WS-04",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-21-terminal-overview-and-plan-view",
+  "pr": "897",
+  "landing": "landings/PLAN-21.md",
+  "seq": 21
+}
