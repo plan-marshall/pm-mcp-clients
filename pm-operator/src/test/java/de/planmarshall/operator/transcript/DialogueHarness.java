@@ -81,7 +81,9 @@ final class DialogueHarness implements AutoCloseable {
         try {
             MockMachine.recordLiveRuntime(runtime);
             return new DialogueHarness(runtime);
-        } catch (IOException | RuntimeException | AssertionError e) {
+        }
+        /*TODO: Catch specific not RuntimeException. Suppress: // cui-rewrite:disable InvalidExceptionUsageRecipe*/
+        catch (IOException | RuntimeException | AssertionError e) {
             runtime.close();
             throw e;
         }

@@ -274,7 +274,7 @@ public class ProfileDocumentReader {
             if (!Double.isFinite(value)) {
                 var stripped = number.stripTrailingZeros();
                 return new JsonNumber(stripped.scale() <= 0 ? stripped.toBigInteger().toString()
-                                    : stripped.toPlainString());
+                        : stripped.toPlainString());
             }
             return new JsonNumber(ecmaNumber(value));
         } catch (NumberFormatException _) {

@@ -93,7 +93,7 @@ class LinuxConfinementTest {
     void readOnlyOverlapRefused() throws Exception {
         var protectedDir = Files.createDirectories(project.resolve("protected"));
         var launch = new Command.Launch(List.of(project), List.of(), List.of(protectedDir), List.of(base),
-                            false, List.of("/usr/bin/true"));
+                false, List.of("/usr/bin/true"));
 
         var e = assertThrows(UsageException.class, () -> new LinuxConfinement(new FakeKernel(3), root).apply(launch));
         assertTrue(e.getMessage().contains("read-only"));

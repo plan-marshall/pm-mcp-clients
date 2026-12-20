@@ -146,7 +146,7 @@ class HarnessDiscoveryTest {
                             "a verified added machine profile is supported");
         var emptyBase = Files.createDirectories(root.resolve("empty-base"));
         assertFalse(HarnessDiscovery.isSupported("fixture",
-                            Map.of("PATH", bin.toString(), "PM_MCP_BASE", emptyBase.toString())),
+                                                Map.of("PATH", bin.toString(), "PM_MCP_BASE", emptyBase.toString())),
                             "a machine-only profile is absent without a verified profile in PM_MCP_BASE");
         var harness = HarnessDiscovery.discover("fixture", machineEnvironment);
 

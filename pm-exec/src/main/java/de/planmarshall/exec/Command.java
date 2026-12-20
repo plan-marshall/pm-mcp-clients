@@ -54,7 +54,7 @@ sealed interface Command {
      * @param listedRead  whether the read set is the listed set only
      */
     record SelfCheck(List<Path> writePaths, List<Path> readPaths, List<Path> readOnlyPaths, List<Path> deniedPaths,
-            boolean listedRead) implements Command {
+    boolean listedRead) implements Command {
 
         /**
          * Copies the lists.
@@ -93,7 +93,7 @@ sealed interface Command {
      * @param argv        the program (absolute path) followed by its arguments
      */
     record Launch(List<Path> writePaths, List<Path> readPaths, List<Path> readOnlyPaths, List<Path> deniedPaths,
-            boolean listedRead, List<String> argv) implements Command {
+    boolean listedRead, List<String> argv) implements Command {
 
         /**
          * Copies the lists.
@@ -167,7 +167,7 @@ sealed interface Command {
                 throw new UsageException(SELF_CHECK + " cannot be combined with a launch argument");
             }
             return new SelfCheck(parsed.writes(), parsed.reads(), parsed.readOnly(), parsed.denied(),
-                                parsed.listedRead());
+                    parsed.listedRead());
         }
         if (parsed.next() >= args.size() - 1) {
             throw new UsageException("missing '-- <program>'");
@@ -178,11 +178,11 @@ sealed interface Command {
             throw new UsageException(LISTED_READ + " cannot be combined with " + DENY_READ);
         }
         return new Launch(parsed.writes(), parsed.reads(), parsed.readOnly(), parsed.denied(), parsed.listedRead(),
-                            argv);
+                argv);
     }
 
     record ParsedOptions(boolean selfCheck, boolean listedRead, List<Path> writes, List<Path> reads,
-                         List<Path> readOnly, List<Path> denied, int next) {
+    List<Path> readOnly, List<Path> denied, int next) {
     }
 
     private static ParsedOptions parseOptions(List<String> args) throws UsageException {
