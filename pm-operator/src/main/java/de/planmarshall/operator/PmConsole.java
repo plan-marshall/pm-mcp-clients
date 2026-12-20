@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
@@ -89,7 +90,11 @@ public final class PmConsole {
     private static final String UNKNOWN = "common.unknown";
     private static final String RESET_EVENT = "reset";
     private static final String STALE_UNREADABLE = "operator.needs.stale.unreadable";
+    private static final String REPORT_READ_EVENT = "report.read";
     private static final long RESYNC_RETRY_MILLIS = 500L;
+    private static final Set<String> ANSWER_VALUE_OPTIONS = Set.of("--note", "--reason", "--action", "--plan");
+    private static final Set<String> PLAN_VALUE_OPTIONS = Set.of("--depth", "--task", "--activity", "--file");
+    private static final Set<String> RESOLVE_VALUE_OPTIONS = Set.of("--act", "--reason");
 
     /** The notice kind of a question, named once for the switch labels and the badge-text scan. */
     private static final String KIND_QUESTION = "question";
@@ -582,7 +587,7 @@ public final class PmConsole {
         if (OperatorActs.isAct(line) && !checkAct(out, verb, terminal)) {
             return;
         }
-        var resolved = resolveNumberedArgument(command, out, reader, terminal);
+        var resolved = resolveNumberedArgument(command, out, terminal);
         if (resolved == null) {
             return;
         }
@@ -603,13 +608,12 @@ public final class PmConsole {
      *
      * @param line     the command line as typed
      * @param out      the console's writer
-     * @param reader   the line reader
      * @param terminal the console's terminal
      * @return the line to run, the original line when no number was addressed, or {@code null}
      *         when the verb was refused and handled here
      */
     @Nullable
-    String resolveNumberedArgument(String line, PrintWriter out, LineReader reader, Terminal terminal) {
+    String resolveNumberedArgument(String line, PrintWriter out, Terminal terminal) {
         List<String> args = parseArgs(line);
         if (args.isEmpty()) {
             return line;
@@ -623,7 +627,7 @@ public final class PmConsole {
             return line;
         }
         var session = context.needsListSession();
-        return resolveNumber(session.snapshot(), number, args, index, out, reader, terminal);
+        return resolveNumber(session.snapshot(), number, args, index, out, terminal);
     }
 
     private static @Nullable Integer parsePositiveNumber(String text) {
@@ -636,17 +640,17 @@ public final class PmConsole {
     }
 
     private @Nullable String resolveNumber(NeedsListSession.@Nullable Snapshot snapshot,
-                        int number, List<String> args, int index, PrintWriter out, LineReader reader,
+                        int number, List<String> args, int index, PrintWriter out,
                         Terminal terminal) {
         if (snapshot == null) {
-            return refuseStaleAndReprint(null, null, number, out, reader, terminal);
+            return refuseStaleAndReprint(null, null, number, out, terminal);
         }
         var live = readLiveNeeds(snapshot.page(), snapshot.all());
         if (live == null) {
-            return refuseUnreadable(out);
+            return refuseUnreadable(out, terminal);
         }
         if (context.needsListSession().isStale(live)) {
-            return refuseStaleAndReprint(snapshot, live, number, out, reader, terminal);
+            return refuseStaleAndReprint(snapshot, live, number, out, terminal);
         }
         var entry = snapshot.entry(number);
         if (entry == null) {
@@ -672,15 +676,38 @@ public final class PmConsole {
     }
 
     private static int numberedArgumentIndex(List<String> args) {
-        if (ANSWER.equals(args.getFirst()) && args.size() >= 2 && isNumber(args.get(1))) {
-            return 1;
+        var verb = args.getFirst();
+        if (ANSWER.equals(verb)) {
+            return numberedPositional(args, positionalAfterOptions(args, 1, ANSWER_VALUE_OPTIONS));
         }
-        if ("plan".equals(args.getFirst()) && args.size() >= 2) {
-            if ("resolve".equals(args.get(1)) && args.size() >= 3 && isNumber(args.get(2))) {
-                return 2;
+        if ("plan".equals(verb)) {
+            int index = positionalAfterOptions(args, 1, PLAN_VALUE_OPTIONS);
+            if (index >= 0 && index < args.size() && "resolve".equals(args.get(index))) {
+                index = positionalAfterOptions(args, index + 1, RESOLVE_VALUE_OPTIONS);
             }
-            if (isNumber(args.get(1))) {
-                return 1;
+            return numberedPositional(args, index);
+        }
+        return -1;
+    }
+
+    private static int numberedPositional(List<String> args, int index) {
+        return index >= 0 && index < args.size() && isNumber(args.get(index)) ? index : -1;
+    }
+
+    private static int positionalAfterOptions(List<String> args, int start, Set<String> valueOptions) {
+        int index = start;
+        while (index < args.size()) {
+            var token = args.get(index);
+            if ("--".equals(token)) {
+                return index + 1;
+            }
+            if (!token.startsWith("-")) {
+                return index;
+            }
+            if (!token.contains("=") && valueOptions.contains(token)) {
+                index += 2;
+            } else {
+                index++;
             }
         }
         return -1;
@@ -715,7 +742,7 @@ public final class PmConsole {
 
     private @Nullable String refuseStaleAndReprint(NeedsListSession.@Nullable Snapshot snapshot,
                         @Nullable List<NeedsOperatorItem> live, int number,
-                        PrintWriter out, LineReader reader, Terminal terminal) {
+                        PrintWriter out, Terminal terminal) {
         var locale = locale();
         var style = OperatorStyle.of(context, terminal);
         int changed = snapshot == null || live == null ? 0 : context.needsListSession().changedCount(live);
@@ -732,28 +759,50 @@ public final class PmConsole {
         if (id.isBlank()) {
             id = MessageCatalogue.format(locale, UNKNOWN, Map.of());
         }
-        out.println("  " + style.paint(Style.Role.RUNNING,
-                            Glyphs.ARROW_RIGHT + " " + MessageCatalogue.format(locale, "operator.needs.stale.fix",
-                                                Map.of("id", id))));
+        var reprint = reprintNeeds(snapshot);
+        if (reprint == null) {
+            out.println("  " + MessageCatalogue.format(locale, STALE_UNREADABLE, Map.of()));
+        } else {
+            out.println("  " + style.paint(Style.Role.RUNNING,
+                                Glyphs.ARROW_RIGHT + " " + MessageCatalogue.format(locale, "operator.needs.stale.fix",
+                                                    Map.of("id", id))));
+            out.print(reprint);
+        }
         out.flush();
-        var needsLine = reprintCommand(snapshot);
-        runOperatorVerb(needsLine, out, reader, terminal);
         return null;
     }
 
-    private static String reprintCommand(NeedsListSession.@Nullable Snapshot snapshot) {
-        if (snapshot == null) {
-            return NEEDS;
+    private @Nullable String reprintNeeds(NeedsListSession.@Nullable Snapshot snapshot) {
+        var command = new NeedsCommand(context);
+        command.json = false;
+        if (snapshot != null && snapshot.all()) {
+            command.all = true;
+        } else if (snapshot != null && snapshot.page() > 1) {
+            command.page = snapshot.page();
         }
-        if (snapshot.all()) {
-            return NEEDS + " --all";
+        var buffer = new StringWriter();
+        var writer = new PrintWriter(buffer);
+        var deadlineNanos = System.nanoTime() + refreshBound.toNanos();
+        try {
+            var runtime = context.runtime(false);
+            command.executeNeeds(request -> {
+                long remainingNanos = deadlineNanos - System.nanoTime();
+                if (remainingNanos <= 0) {
+                    throw new IOException("needs reprint deadline exceeded");
+                }
+                return EntryFlow.bounded(() -> runtime.send(request), Duration.ofNanos(remainingNanos),
+                                    "needs-reprint");
+            }, writer, locale());
+            writer.flush();
+            return buffer.toString();
+        } catch (IOException _) {
+            return null;
         }
-        return snapshot.page() > 1 ? NEEDS + " --page " + snapshot.page() : NEEDS;
     }
 
-    private @Nullable String refuseUnreadable(PrintWriter out) {
+    private @Nullable String refuseUnreadable(PrintWriter out, Terminal terminal) {
         var locale = locale();
-        var style = OperatorStyle.of(context);
+        var style = OperatorStyle.of(context, terminal);
         out.println(style.paint(Style.Role.DANGER,
                             Glyphs.CROSS + " " + MessageCatalogue.format(locale, "operator.needs.stale.title", Map.of())));
         out.println("  " + MessageCatalogue.format(locale, STALE_UNREADABLE, Map.of()));
@@ -1348,6 +1397,7 @@ public final class PmConsole {
         var notices = noticesOf(locale, eventName, eventMap, style);
         printNotices(notices, eventMap, reader);
         if (resyncPending.get() || !notices.isEmpty() || changesWaitingItems(eventName)
+                            || REPORT_READ_EVENT.equals(eventName)
                             || NeedsOperatorNotices.isNeedsOperatorChanged(eventName, eventMap)
                             || isRuntimeLifecycleEvent(eventName)) {
             refreshBadges(reader.getTerminal());

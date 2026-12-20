@@ -29,8 +29,6 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.jline.reader.LineReader;
-import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.impl.DumbTerminal;
 
@@ -72,7 +70,7 @@ class NumberedNeedsTest {
         return sb.append("]}").toString();
     }
 
-    private record Fixture(RuntimeFixture runtime, Terminal terminal, LineReader reader, ByteArrayOutputStream rendered,
+    private record Fixture(RuntimeFixture runtime, Terminal terminal, ByteArrayOutputStream rendered,
     OperatorContext context, PmConsole console) {
     }
 
@@ -94,10 +92,9 @@ class NumberedNeedsTest {
         var rendered = new ByteArrayOutputStream();
         var terminal = new DumbTerminal("xterm", "xterm-256color", new ByteArrayInputStream(new byte[0]), rendered,
                             StandardCharsets.UTF_8);
-        var reader = LineReaderBuilder.builder().terminal(terminal).build();
         var context = new OperatorContext(runtime.environment(), tempDir, true,
                             ClientEnvironment.capture(runtime.environment()), () -> terminal, null);
-        return new Fixture(runtime, terminal, reader, rendered, context, new PmConsole(context));
+        return new Fixture(runtime, terminal, rendered, context, new PmConsole(context));
     }
 
     @Test
@@ -112,11 +109,11 @@ class NumberedNeedsTest {
             fx.context.needsListSession().remember(items, LocalTime.of(14, 3), 1, false);
 
             var rewritten = fx.console.resolveNumberedArgument("answer 6", new PrintWriter(fx.rendered, true),
-                                fx.reader, fx.terminal);
+                                fx.terminal);
 
             assertEquals("answer Q-007", rewritten);
             assertEquals("answer Q-007", fx.console.resolveNumberedArgument("answer Q-007",
-                                                    new PrintWriter(fx.rendered, true), fx.reader, fx.terminal),
+                                                    new PrintWriter(fx.rendered, true), fx.terminal),
                                 "an id is always accepted");
         }
     }
@@ -134,12 +131,12 @@ class NumberedNeedsTest {
             changed.set(true);
 
             var rewritten = fx.console.resolveNumberedArgument("answer 6", new PrintWriter(fx.rendered, true),
-                                fx.reader, fx.terminal);
+                                fx.terminal);
 
             var text = TestText.plain(fx.rendered.toString(StandardCharsets.UTF_8));
             assertNull(rewritten, "the stale number is refused");
             assertTrue(text.contains("The numbers of the list are out of date"), text);
-            assertTrue(text.contains("1 items changed since the list was printed at 14:03"), text);
+            assertTrue(text.contains("1 item changed since the list was printed at 14:03"), text);
             assertTrue(text.contains("Here is the list again: use its number, or the id (Q-007)."), text);
             assertTrue(text.contains("Needs you \u00b7 7"), "the fresh list is printed: " + text);
             assertNotNull(fx.context.needsListSession().snapshot());
@@ -174,7 +171,6 @@ class NumberedNeedsTest {
             var rendered = new ByteArrayOutputStream();
             var terminal = new DumbTerminal("xterm", "xterm-256color", new ByteArrayInputStream(new byte[0]),
                                 rendered, StandardCharsets.UTF_8);
-            var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var context = new OperatorContext(runtime.environment(), tempDir, true,
                                 ClientEnvironment.capture(runtime.environment()), () -> terminal, null);
             context.needsListSession().remember(List.of(decision("Q-100")), LocalTime.of(14, 3), 1, false);
@@ -182,7 +178,7 @@ class NumberedNeedsTest {
             var started = System.nanoTime();
             var rewritten = assertTimeoutPreemptively(Duration.ofSeconds(3),
                                 () -> console.resolveNumberedArgument("answer 1",
-                                                    new PrintWriter(rendered, true), reader, terminal));
+                                                    new PrintWriter(rendered, true), terminal));
             var elapsed = Duration.ofNanos(System.nanoTime() - started);
 
             var text = TestText.plain(rendered.toString(StandardCharsets.UTF_8));
@@ -244,13 +240,79 @@ class NumberedNeedsTest {
         var runtime = fx.runtime();
         try (runtime) {
             var rewritten = fx.console.resolveNumberedArgument("answer 6", new PrintWriter(fx.rendered, true),
-                                fx.reader, fx.terminal);
+                                fx.terminal);
 
             var text = TestText.plain(fx.rendered.toString(StandardCharsets.UTF_8));
             assertNull(rewritten);
             assertTrue(text.contains("The numbers of the list are out of date"), text);
             assertTrue(text.contains("No numbered list was printed in this session"), text);
             assertTrue(text.contains("Needs you \u00b7 6"), text);
+        }
+    }
+
+    @Test
+    @DisplayName("plan numbers resolve after options, accounting for option values")
+    void planNumberAfterOptionsResolves() throws Exception {
+        var changed = new AtomicBoolean(false);
+        var fx = fixture(changed);
+        var runtime = fx.runtime();
+        try (runtime) {
+            var items = List.of(decision("Q-100"), decision("Q-101"), decision("Q-102"), decision("Q-103"),
+                                decision("Q-104"), decision("Q-007"));
+            fx.context.needsListSession().remember(items, LocalTime.of(14, 3), 1, false);
+
+            var json = fx.console.resolveNumberedArgument("plan --json 6", new PrintWriter(fx.rendered, true),
+                                fx.terminal);
+            var depth = fx.console.resolveNumberedArgument("plan --depth 2 6", new PrintWriter(fx.rendered, true),
+                                fx.terminal);
+
+            assertAll(
+                                () -> assertEquals("plan --json fix-relay", json),
+                                () -> assertEquals("plan --depth 2 fix-relay", depth)
+            );
+        }
+    }
+
+    @Test
+    @DisplayName("a stalled reprint keeps the numbered command refused within the refresh bound")
+    void stalledReprintIsRefusedWithinBound() throws Exception {
+        var release = new CountDownLatch(1);
+        var runtime = RuntimeFixture.create();
+        PmOperatorTest.writeLiveRecord(runtime);
+        runtime.start((request, response) -> {
+            if ("/api/v1/machine/needs-operator".equals(request.target())) {
+                try {
+                    release.await();
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                }
+                response.json(200, page(6, 0));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        try (runtime) {
+            var rendered = new ByteArrayOutputStream();
+            var terminal = new DumbTerminal("xterm", "xterm-256color", new ByteArrayInputStream(new byte[0]),
+                                rendered, StandardCharsets.UTF_8);
+            var context = new OperatorContext(runtime.environment(), tempDir, true,
+                                ClientEnvironment.capture(runtime.environment()), () -> terminal, null);
+            var console = new PmConsole(context, new EntryFlow(context), Duration.ofMillis(250));
+            var started = System.nanoTime();
+            var rewritten = assertTimeoutPreemptively(Duration.ofSeconds(3),
+                                () -> console.resolveNumberedArgument("answer 1",
+                                                    new PrintWriter(rendered, true), terminal));
+            var elapsed = Duration.ofNanos(System.nanoTime() - started);
+
+            var text = TestText.plain(rendered.toString(StandardCharsets.UTF_8));
+            assertAll(
+                                () -> assertNull(rewritten),
+                                () -> assertTrue(text.contains("No numbered list was printed in this session"), text),
+                                () -> assertTrue(text.contains("could not be read now"), text),
+                                () -> assertTrue(elapsed.compareTo(Duration.ofSeconds(2)) < 0, elapsed.toString())
+            );
+        } finally {
+            release.countDown();
         }
     }
 }
