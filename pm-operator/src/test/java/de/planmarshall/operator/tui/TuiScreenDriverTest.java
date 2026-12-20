@@ -228,6 +228,76 @@ class TuiScreenDriverTest {
     }
 
     @Test
+    @DisplayName("complete escape sequences in the filter are consumed, and a lone Esc cancels the filter")
+    void filterConsumesEscapeSequencesAndLoneEscCancels() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var stack = stack(3);
+            var driver = new TuiScreenDriver(virtual.terminal(), "en");
+            var thread = new Thread(() -> {
+                try {
+                    driver.run(() -> screen(stack, true), filteringHandler(stack));
+                } catch (IOException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            thread.start();
+            await(() -> virtual.alternateScreenActive()
+                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 0")));
+
+            virtual.type("/");
+            await(() -> virtual.screen().lines().stream().anyMatch(line -> line.startsWith("/")));
+            virtual.type("\u001b[A");
+            virtual.type("\u001bOA");
+            virtual.type("\u001bq");
+            virtual.type("a");
+            await(() -> "a".equals(stack.filter()));
+            assertAll(
+                                () -> assertEquals("a", stack.filter(), "no sequence byte leaked into the filter"),
+                                () -> assertTrue(stack.visibleRowCount() <= 3)
+            );
+
+            virtual.type("\u001b");
+            await(() -> "".equals(stack.filter())
+                                && virtual.screen().lines().stream().noneMatch(line -> line.startsWith("/")));
+            virtual.type("q");
+            join(thread);
+            assertTrue(thread.getState() == Thread.State.TERMINATED);
+        }
+    }
+
+    @Test
+    @DisplayName("Ctrl+Z in the filter leaves the filter, suspends the process and resumes the view")
+    void filterCtrlZSuspendsAndClearsTheFilter() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var stack = stack(3);
+            var driver = new TuiScreenDriver(virtual.terminal(), "en");
+            var suspensions = new java.util.concurrent.atomic.AtomicInteger();
+            driver.setSuspender(suspensions::incrementAndGet);
+            var thread = new Thread(() -> {
+                try {
+                    driver.run(() -> screen(stack, true), filteringHandler(stack));
+                } catch (IOException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            thread.start();
+            await(() -> virtual.alternateScreenActive()
+                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 0")));
+
+            virtual.type("/number 1");
+            await(() -> "number 1".equals(stack.filter()));
+            virtual.type("\u001a");
+            await(() -> "".equals(stack.filter()) && suspensions.get() == 1);
+            await(() -> virtual.alternateScreenActive()
+                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 0")));
+
+            virtual.type("q");
+            join(thread);
+            assertEquals(1, suspensions.get());
+        }
+    }
+
+    @Test
     @DisplayName("a key the level does not bind never reaches the handler")
     void unboundKeyIsDropped() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {

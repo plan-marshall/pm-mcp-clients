@@ -52,7 +52,15 @@ public final class WorkerActivityLevel {
     private final @Nullable String planTitle;
     private final String nodeId;
     private String taskState;
-    private final Set<ActivityEntry> openedEntries = new HashSet<>();
+    private final Set<EntryKey> openedEntries = new HashSet<>();
+
+    /**
+     * An opened entry, keyed by its content and its occurrence counted from the journal's tail so
+     * that trimming older entries keeps the expansion on the occurrence that survived, while two
+     * equal occurrences still open separately.
+     */
+    private record EntryKey(ActivityEntry entry, int reverseOccurrence) {
+    }
 
     /**
      * @param planId   the plan id
@@ -116,7 +124,7 @@ public final class WorkerActivityLevel {
      * @param fresh the fresh activity
      */
     public void update(TaskActivity fresh) {
-        this.activity = Objects.requireNonNull(fresh, "fresh");
+        replaceActivity(fresh);
     }
 
     /**
@@ -126,10 +134,20 @@ public final class WorkerActivityLevel {
      * @param taskState the leaf task's wire status, or {@code null} when unavailable
      */
     public void update(TaskActivity fresh, @Nullable String taskState) {
-        this.activity = Objects.requireNonNull(fresh, "fresh");
+        replaceActivity(fresh);
         if (taskState != null && !taskState.isBlank()) {
             this.taskState = taskState;
         }
+    }
+
+    private void replaceActivity(TaskActivity fresh) {
+        this.activity = Objects.requireNonNull(fresh, "fresh");
+        var surviving = new HashSet<EntryKey>();
+        var entries = activity.entries();
+        for (int index = 0; index < entries.size(); index++) {
+            surviving.add(entryKey(entries, index));
+        }
+        openedEntries.retainAll(surviving);
     }
 
     /**
@@ -164,10 +182,21 @@ public final class WorkerActivityLevel {
         try {
             var index = Integer.parseInt(rowId.substring(ENTRY_PREFIX.length()));
             var entries = activity.entries();
-            return index >= 0 && index < entries.size() && openedEntries.add(entries.get(index));
+            return index >= 0 && index < entries.size() && openedEntries.add(entryKey(entries, index));
         } catch (NumberFormatException _) {
             return false;
         }
+    }
+
+    private static EntryKey entryKey(List<ActivityEntry> entries, int index) {
+        var entry = entries.get(index);
+        int reverseOccurrence = 0;
+        for (int later = index + 1; later < entries.size(); later++) {
+            if (entries.get(later).equals(entry)) {
+                reverseOccurrence++;
+            }
+        }
+        return new EntryKey(entry, reverseOccurrence);
     }
 
     /**
@@ -197,12 +226,13 @@ public final class WorkerActivityLevel {
                                 MessageCatalogue.format(locale, "plan.activity.empty", Map.of())));
         }
         var sharedTitles = sharedLinkTitles();
-        int index = 0;
-        for (var entry : activity.entries()) {
+        var entries = activity.entries();
+        for (int index = 0; index < entries.size(); index++) {
+            var entry = entries.get(index);
             var line = entryLine(locale, entry, sharedTitles);
-            var details = openedEntries.contains(entry)
+            var details = openedEntries.contains(entryKey(entries, index))
                                 ? String.join("\n", wrap(line, Math.max(20, columns - WRAP_MARGIN))) : null;
-            rows.add(new TuiRow(ENTRY_PREFIX + index++, List.of(TuiSegment.plain(line)), details, false, false));
+            rows.add(new TuiRow(ENTRY_PREFIX + index, List.of(TuiSegment.plain(line)), details, false, false));
         }
         return rows;
     }

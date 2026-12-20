@@ -1131,6 +1131,11 @@ public final class OverviewFullScreenApp {
             }
         } else if (kind == TuiLevel.Kind.BAND && overviewModel != null && lvl.id() != null) {
             stack.refresh(overviewModel.bandRows(lvl.id(), locale, clock, viewColumns()));
+        } else if (kind == TuiLevel.Kind.PLAN_ACTIVITY) {
+            var activityModel = currentActivity.get();
+            if (activityModel != null) {
+                stack.refresh(activityModel.rows(locale, viewColumns()));
+            }
         }
         var counts = overviewHeaderCounts(overviewModel);
         var rows = stack.visibleRows();
@@ -3877,12 +3882,13 @@ public final class OverviewFullScreenApp {
                 return epic != null ? epic.projectId() : null;
             }
             if (kind == TuiLevel.Kind.PLAN) {
-                var plan = currentPlanView.get();
                 var id = lvl.id();
-                if (plan != null && (id == null || plan.planId().equals(id))) {
-                    return plan.projectId();
+                var held = id != null ? projectOfPlanLevel(id) : null;
+                if (held != null) {
+                    return held;
                 }
-                return id != null ? projectOfPlan(id) : null;
+                var plan = currentPlanView.get();
+                return plan != null && (id == null || plan.planId().equals(id)) ? plan.projectId() : null;
             }
             if (kind == TuiLevel.Kind.PLAN_COMPLETION) {
                 var id = lvl.id();
@@ -3891,11 +3897,10 @@ public final class OverviewFullScreenApp {
                 if (project != null) {
                     return project;
                 }
-                return id != null ? projectOfPlan(id) : null;
+                return id != null ? projectOfPlanLevel(id) : null;
             }
             if (kind == TuiLevel.Kind.PLAN_CHANGES) {
-                var id = lvl.id();
-                return id != null ? projectOfPlan(id) : null;
+                return projectOfPlanLevel(lvl.id());
             }
             if (kind == TuiLevel.Kind.PLAN_ACTIVITY) {
                 var id = lvl.id();
@@ -3904,7 +3909,7 @@ public final class OverviewFullScreenApp {
                 }
                 var slash = id.indexOf('/');
                 var planId = slash > 0 ? id.substring(0, slash) : id;
-                return projectOfPlan(planId);
+                return projectOfPlanLevel(planId);
             }
             if (kind == TuiLevel.Kind.REPORTS) {
                 var reports = currentReports.get();
@@ -3976,6 +3981,17 @@ public final class OverviewFullScreenApp {
                 return cached.projects().getFirst().projectId();
             }
             return selectedId;
+        }
+
+        private @Nullable String projectOfPlanLevel(@Nullable String planId) {
+            if (planId == null) {
+                return null;
+            }
+            var held = planViews.get(planId);
+            if (held != null) {
+                return held.projectId();
+            }
+            return projectOfPlan(planId);
         }
 
         private @Nullable String projectOfPlan(String planId) {

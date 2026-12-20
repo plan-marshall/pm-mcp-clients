@@ -462,7 +462,7 @@ public final class TuiScreenDriver {
 
     private void consumeEscapeSequence() throws IOException {
         var first = terminal.reader().read();
-        if (first != '[') {
+        if (first != '[' && first != 'O') {
             return;
         }
         while (terminal.reader().peek(20) >= 0) {
