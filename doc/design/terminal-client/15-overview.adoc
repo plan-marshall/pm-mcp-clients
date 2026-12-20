@@ -30,7 +30,7 @@ What the overview of running work shows and in which order is link:../shared/pla
  plan-marshall  Running work · projects                           ● connected
  ─────────────────────────────────────────────────────────────────────────────
  ! 2  [CL] pm-mcp-clients      3 plans · 1 epic                    2 min ago
- ›     [CR] pm-mcp-core         2 plans                                     9 min ago
+›     [CR] pm-mcp-core         2 plans                                     9 min ago
       [MC] plan-marshall-mcp   1 epic                              1 h ago
  ! 1  [PM] plan-marshall       setup needs you
  ─────────────────────────────────────────────────────────────────────────────
@@ -717,7 +717,7 @@ What ended work lists is link:../shared/plan-overview.adoc#ended[Plan Overview, 
 ----
  plan-marshall  Ended work · pm-mcp-clients                       ● connected
  ─────────────────────────────────────────────────────────────────────────────
- › merged      ▸ plan  Relay drops events on reconnect   #211 · Mon 18:40
+› merged      ▸ plan  Relay drops events on reconnect   #211 · Mon 18:40
   cancelled   ▸ plan  Fix the relay's event loss        yesterday 18:40
               the approach is replaced by plan relay-v2
   completed   ◇ epic  client bootstrap                  12 Sep, 09:10
