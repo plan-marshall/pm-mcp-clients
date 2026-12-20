@@ -355,7 +355,16 @@ class ExitCodesTest {
                                                 .refusal(),
                             new Cases("find")
                                                 .success(ExitCodesTest::serveReads, ID, "--print")
-                                                .refusal(ID)
+                                                .refusal(ID),
+                            new Cases("completion")
+                                                .usage("bash", UNKNOWN_OPTION_TOKEN)
+                                                .success(ExitCodesTest::noRuntime, "bash")
+                                                .refusal(ExitCodesTest::noRuntime, test -> RefusalRenderer.linesOf(
+                                                                    test.locale(), new OperatorRefusedException(
+                                                                                        MessageCatalogue.format(test.locale(),
+                                                                                                            "operator.completion.usage.unsupported",
+                                                                                                            Map.of("shell", "fish")))),
+                                                    "fish")
         );
         var registry = new LinkedHashMap<String, VerbCases>();
         for (var cases : all) {
