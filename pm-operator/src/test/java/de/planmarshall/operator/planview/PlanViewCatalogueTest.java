@@ -35,7 +35,6 @@ class PlanViewCatalogueTest {
 
     private static final List<String> TEXT_KEYS = List.of(
                         "operator.plan.keys.open",
-                        "operator.plan.keys.close",
                         "operator.plan.keys.details",
                         "operator.plan.keys.where",
                         "operator.plan.keys.all",

@@ -218,6 +218,8 @@ class TuiCapabilityIT {
                                 () -> assertTrue(box.stream().anyMatch(line -> line.startsWith("\u2502 leave")), overlay),
                                 () -> assertTrue(tokens.contains("PgUp"), overlay),
                                 () -> TuiKeyRegistry.bindings(kind).stream()
+                                                    .filter(binding -> !(binding.action() == TuiKeyAction.BACK
+                                                                        && kind == TuiLevel.Kind.OVERVIEW))
                                                     .map(binding -> TuiKeyRegistry.displayOf(binding.trigger()))
                                                     .forEach(display -> assertTrue(tokens.contains(display),
                                                                         "the overlay does not name " + display + ":\n" + overlay))

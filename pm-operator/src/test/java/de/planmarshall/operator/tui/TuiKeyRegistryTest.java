@@ -17,7 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
-import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -27,7 +26,6 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import de.planmarshall.api.message.MessageCatalogue;
-import de.planmarshall.operator.epicview.EpicViewLevel;
 import de.planmarshall.operator.system.SystemLevel;
 
 import org.junit.jupiter.api.DisplayName;
@@ -292,10 +290,7 @@ class TuiKeyRegistryTest {
     private static String levelFooter(TuiLevel.Kind kind, String locale) {
         return switch (kind) {
             case SYSTEM -> new SystemLevel(null, null, null, null).footer(locale);
-            case EPIC -> EpicViewLevel.ended(Clock.systemUTC(), "epic-" + Generators.letterStrings(4, 8).next(),
-                                "prj-" + Generators.letterStrings(4, 8).next(),
-                                "d-" + Generators.letterStrings(4, 8).next(),
-                                new EpicViewLevel.EndedNote("completed", null, null)).footer(locale);
+            case EPIC -> TuiKeyRegistry.footer(TuiLevel.Kind.EPIC, locale, 0);
             default -> TuiKeyRegistry.footer(kind, locale, 0);
         };
     }
@@ -308,7 +303,7 @@ class TuiKeyRegistryTest {
     private static final Map<TuiLevel.Kind, List<String>> EIGHTY_COLUMN_OMISSIONS = Map.of(
                         TuiLevel.Kind.REPORTS, List.of("m read", "M read all shown"),
                         TuiLevel.Kind.SYSTEM, List.of("p per project"),
-                        TuiLevel.Kind.EPIC, List.of(Glyphs.ARROW_LEFT + " close"),
+                        TuiLevel.Kind.EPIC, List.of("! what waits"),
                         TuiLevel.Kind.PROJECTS, List.of("/ filter"),
                         TuiLevel.Kind.ENDED, List.of());
 

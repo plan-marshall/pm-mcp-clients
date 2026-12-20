@@ -28,8 +28,6 @@ import org.jspecify.annotations.Nullable;
  */
 public final class TuiViewStack {
 
-    private static final int PAGE = 10;
-
     private final List<Frame> frames = new ArrayList<>();
 
     private static final class Frame {
@@ -251,9 +249,10 @@ public final class TuiViewStack {
 
     /**
      * @param direction {@code -1} for a page up, {@code 1} for a page down
+     * @param pageRows  the number of rows a screen page holds
      */
-    public void page(int direction) {
-        move(direction * PAGE);
+    public void page(int direction, int pageRows) {
+        move(direction * Math.max(1, pageRows));
     }
 
     /**

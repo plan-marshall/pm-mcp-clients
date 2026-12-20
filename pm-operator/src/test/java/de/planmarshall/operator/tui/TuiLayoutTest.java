@@ -67,7 +67,7 @@ class TuiLayoutTest {
     private static TuiScreen withCounts(int needs, int runs, int paused, boolean connected) {
         return new TuiScreen("Running work \u00b7 projects", TuiLevel.Kind.OVERVIEW,
                             List.of(TuiRow.leaf("a", "alpha")), 0, "", false, connected, 0, null, null, null,
-                            needs, runs, paused);
+                            needs, runs, paused, false);
     }
 
     @Test
@@ -477,8 +477,10 @@ class TuiLayoutTest {
         assertAll(
                             () -> assertTrue(overview.contains("q leave"), overview),
                             () -> assertTrue(overview.contains("?"), overview),
-                            () -> assertFalse(overview.contains("? help"),
-                                                "a footer that left cells out ends with ? more alone: " + overview),
+                            () -> assertTrue(overview.contains("? help"),
+                                                "all overview cells fit at 80 columns: " + overview),
+                            () -> assertFalse(overview.contains("? more"),
+                                                "a footer that left nothing out advertises no ? more: " + overview),
                             () -> assertTrue(activity.contains("Enter open"), activity),
                             () -> assertTrue(activity.contains("a actions"), activity),
                             () -> assertTrue(activity.contains("? help"), activity),

@@ -128,7 +128,7 @@ public final class ProjectsExplorerActions {
 
     private static List<TuiMenuEntry> released(String locale) {
         return List.of(
-                            entry("a", ENROL_AGAIN,
+                            entry("n", ENROL_AGAIN,
                                                 MessageCatalogue.format(locale, "project.action.enrol_again", Map.of())),
                             entry("E", ENDED_WORK,
                                                 MessageCatalogue.format(locale, "project.action.ended_work", Map.of()))

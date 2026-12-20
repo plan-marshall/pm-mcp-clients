@@ -29,6 +29,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.awaitility.Awaitility;
@@ -74,8 +75,8 @@ class TuiScreenDriverTest {
             switch (action) {
                 case MOVE_UP -> stack.move(-1);
                 case MOVE_DOWN -> stack.move(1);
-                case PAGE_UP -> stack.page(-1);
-                case PAGE_DOWN -> stack.page(1);
+                case PAGE_UP -> stack.page(-1, TuiLayout.pageRows(30));
+                case PAGE_DOWN -> stack.page(1, TuiLayout.pageRows(30));
                 case FIRST -> stack.first();
                 case LAST -> stack.last();
                 case HELP -> stack.toggleHelp();
@@ -195,8 +196,8 @@ class TuiScreenDriverTest {
     }
 
     @Test
-    @DisplayName("the filter hand-off redraws the view after the dialogue returns")
-    void filterHandoffRedraws() throws Exception {
+    @DisplayName("the filter is drawn inside the view and Enter accepts it without leaving the alternate screen")
+    void filterStaysInsideTheView() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {
             var stack = stack(3);
             var thread = new Thread(() -> {
@@ -211,16 +212,89 @@ class TuiScreenDriverTest {
             await(() -> virtual.alternateScreenActive()
                                 && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 0")));
 
-            virtual.type("/");
-            await(() -> !virtual.alternateScreenActive());
+            virtual.type("/number 1");
+            await(() -> virtual.alternateScreenActive()
+                                && virtual.screen().lines().stream().anyMatch(line -> line.startsWith("/ number 1"))
+                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 1"))
+                                && virtual.screen().lines().stream().noneMatch(line -> line.contains("row number 0")));
             virtual.type("\n");
             await(() -> virtual.alternateScreenActive()
-                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 0")));
-            var text = String.join("\n", virtual.screen().lines());
-            assertTrue(text.contains("row number 0"), text);
+                                && virtual.screen().lines().stream().noneMatch(line -> line.contains("row number 0"))
+                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 1")));
 
             virtual.type("q");
             join(thread);
+            assertEquals("number 1", stack.filter());
+        }
+    }
+
+    @Test
+    @DisplayName("complete escape sequences in the filter are consumed, and a lone Esc cancels the filter")
+    void filterConsumesEscapeSequencesAndLoneEscCancels() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var stack = stack(3);
+            var driver = new TuiScreenDriver(virtual.terminal(), "en");
+            var thread = new Thread(() -> {
+                try {
+                    driver.run(() -> screen(stack, true), filteringHandler(stack));
+                } catch (IOException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            thread.start();
+            await(() -> virtual.alternateScreenActive()
+                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 0")));
+
+            virtual.type("/");
+            await(() -> virtual.screen().lines().stream().anyMatch(line -> line.startsWith("/")));
+            virtual.type("\u001b[A");
+            virtual.type("\u001bOA");
+            virtual.type("\u001bq");
+            virtual.type("a");
+            await(() -> "a".equals(stack.filter()));
+            assertAll(
+                                () -> assertEquals("a", stack.filter(), "no sequence byte leaked into the filter"),
+                                () -> assertTrue(stack.visibleRowCount() <= 3)
+            );
+
+            virtual.type("\u001b");
+            await(() -> "".equals(stack.filter())
+                                && virtual.screen().lines().stream().noneMatch(line -> line.startsWith("/")));
+            virtual.type("q");
+            join(thread);
+            assertEquals("", stack.filter());
+        }
+    }
+
+    @Test
+    @DisplayName("Ctrl+Z in the filter leaves the filter, suspends the process and resumes the view")
+    void filterCtrlZSuspendsAndClearsTheFilter() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var stack = stack(3);
+            var driver = new TuiScreenDriver(virtual.terminal(), "en");
+            var suspensions = new AtomicInteger();
+            driver.setSuspender(suspensions::incrementAndGet);
+            var thread = new Thread(() -> {
+                try {
+                    driver.run(() -> screen(stack, true), filteringHandler(stack));
+                } catch (IOException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            thread.start();
+            await(() -> virtual.alternateScreenActive()
+                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 0")));
+
+            virtual.type("/number 1");
+            await(() -> "number 1".equals(stack.filter()));
+            virtual.type("\u001a");
+            await(() -> "".equals(stack.filter()) && suspensions.get() == 1);
+            await(() -> virtual.alternateScreenActive()
+                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 0")));
+
+            virtual.type("q");
+            join(thread);
+            assertEquals(1, suspensions.get());
         }
     }
 
@@ -253,12 +327,12 @@ class TuiScreenDriverTest {
 
     /**
      * {@code doc/design/terminal-client/16-plan-view.adoc#full-screen-keys}: the keys of the
-     * overview hold on the plan view too. {@code !}, {@code S} and {@code R} apply on the plan view
-     * ({@code 15-overview.adoc#full-screen-key-registry}); {@code E} and {@code Tab} belong to the
-     * projects root and the project levels only and stay unbound there.
+     * overview hold on the plan view too. {@code !}, {@code E}, {@code S} and {@code R} apply on
+     * the plan view ({@code 15-overview.adoc#full-screen-key-registry}); {@code Tab} belongs to the
+     * projects root and the project levels only and stays unbound there.
      */
     @Test
-    @DisplayName("the plan view reaches what waits, the system and the reports with the overview's keys")
+    @DisplayName("the plan view reaches what waits, ended work, the system and the reports with the overview's keys")
     void planViewHoldsTheOverviewsKeys() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {
             var map = new TuiScreenDriver(virtual.terminal(), "en").keyMap(TuiLevel.Kind.PLAN);
@@ -266,7 +340,7 @@ class TuiScreenDriverTest {
                                 () -> assertEquals(TuiKeyAction.WAITS, map.getBound("!")),
                                 () -> assertEquals(TuiKeyAction.SYSTEM, map.getBound("S")),
                                 () -> assertEquals(TuiKeyAction.REPORTS, map.getBound("R")),
-                                () -> assertNull(map.getBound("E")),
+                                () -> assertEquals(TuiKeyAction.ENDED, map.getBound("E")),
                                 () -> assertNull(map.getBound("\t"))
             );
         }

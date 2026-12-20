@@ -12,7 +12,9 @@ package de.planmarshall.operator.planview;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -26,6 +28,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.process.TaskActivity;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.StandardScenarios;
+import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiRow;
 
 import org.junit.jupiter.api.DisplayName;
@@ -209,6 +212,65 @@ class WorkerActivityLevelTest {
                                 "GET /api/v1/plans/fix-relay/tasks/TASK-003/activity");
             return JsonTree.write(JsonTree.object(route, "representation"));
         }
+    }
+
+    @Test
+    @DisplayName("an entry's expansion follows its surviving occurrence across trimming, equal occurrences open apart, and details rewrap")
+    void expansionIdentitySurvivesTrimmingAndRewraps() throws Exception {
+        var longText = "word ".repeat(30).strip();
+        var duplicate = "{\"timestamp\":\"14:02:11\",\"kind\":\"text\",\"content\":\"" + longText + "\"}";
+        var tail = "{\"timestamp\":\"14:02:12\",\"kind\":\"text\",\"content\":\"tail\"}";
+        var json = "{\"task_id\":\"T-1\",\"role\":\"implement\",\"harness\":\"claude\",\"model\":\"sonnet\","
+                            + "\"attempt\":1,\"duration_seconds\":60,\"tokens_so_far\":100,\"entries\":["
+                            + duplicate + "," + duplicate + "," + tail + "]}";
+        var level = new WorkerActivityLevel("fix-relay", "execute", TaskActivity.fromJson(json));
+
+        assertAll(
+                            () -> assertFalse(level.openRow(null)),
+                            () -> assertFalse(level.openRow("activity:subheader")),
+                            () -> assertFalse(level.openRow("activity:entry:bad")),
+                            () -> assertFalse(level.openRow("activity:entry:9")),
+                            () -> assertTrue(level.openRow("activity:entry:1")),
+                            () -> assertFalse(level.openRow("activity:entry:1")),
+                            () -> assertTrue(level.openRow("activity:entry:0"))
+        );
+        var wide = row(level.rows("en", 120), "activity:entry:1");
+        var narrow = row(level.rows("en", 40), "activity:entry:1");
+        assertAll(
+                            () -> assertNotNull(wide.details()),
+                            () -> assertNotNull(narrow.details()),
+                            () -> assertNotEquals(wide.details(), narrow.details()),
+                            () -> assertTrue(narrow.details().lines()
+                                                                    .allMatch(line -> TuiLayout.displayWidth(line) <= 34),
+                                                narrow.details()),
+                            () -> assertNotNull(row(level.rows("en", 120), "activity:entry:0").details()),
+                            () -> assertNull(row(level.rows("en", 120), "activity:entry:2").details())
+        );
+
+        var trimmed = "{\"task_id\":\"T-1\",\"role\":\"implement\",\"harness\":\"claude\",\"model\":\"sonnet\","
+                            + "\"attempt\":1,\"duration_seconds\":60,\"tokens_so_far\":100,\"entries\":["
+                            + duplicate + "," + tail + "]}";
+        level.update(TaskActivity.fromJson(trimmed));
+        var afterTrim = level.rows("en", 120);
+        assertAll(
+                            () -> assertNotNull(row(afterTrim, "activity:entry:0").details(),
+                                                "the surviving duplicate keeps the expansion of its newer occurrence"),
+                            () -> assertNull(row(afterTrim, "activity:entry:1").details())
+        );
+
+        var onlyTail = "{\"task_id\":\"T-1\",\"role\":\"implement\",\"harness\":\"claude\",\"model\":\"sonnet\","
+                            + "\"attempt\":1,\"duration_seconds\":60,\"tokens_so_far\":100,\"entries\":["
+                            + tail + "]}";
+        level.update(TaskActivity.fromJson(onlyTail), "done");
+        assertAll(
+                            () -> assertNull(row(level.rows("en", 120), "activity:entry:0").details(),
+                                                "a trimmed entry's expansion is released"),
+                            () -> assertTrue(text(level).contains("done 1 min"), text(level))
+        );
+    }
+
+    private static TuiRow row(List<TuiRow> rows, String id) {
+        return rows.stream().filter(row -> row.id().equals(id)).findFirst().orElseThrow();
     }
 
     @Test

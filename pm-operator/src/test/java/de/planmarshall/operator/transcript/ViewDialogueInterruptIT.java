@@ -80,7 +80,7 @@ class ViewDialogueInterruptIT {
             awaitText(session, "relay-cursor-order");
             type(session, "a");
             awaitText(session, "Accept the change\u2026");
-            type(session, "c");
+            type(session, "i");
             awaitText(session, "y) yes");
 
             type(session, INTERRUPT);

@@ -47,6 +47,25 @@ public final class TuiLayout {
     /** Below this width only the row line is drawn. */
     public static final int COMPACT_COLUMNS = 80;
 
+    /**
+     * @param rows the terminal's height in lines
+     * @return the number of lines the body shows, which is what a screen page moves by
+     */
+    public static int pageRows(int rows) {
+        return pageRows(rows, null);
+    }
+
+    /**
+     * @param rows   the terminal's height in lines
+     * @param banner the banner line drawn below the header, or {@code null}
+     * @return the number of lines the body shows, which is what a screen page moves by
+     */
+    public static int pageRows(int rows, @Nullable String banner) {
+        var height = Math.max(MIN_HEIGHT, rows);
+        var bannerLine = banner != null && !banner.isBlank() && height > MIN_HEIGHT ? 1 : 0;
+        return Math.max(1, height - HEADER_LINES - FOOTER_LINES - bannerLine);
+    }
+
     private static final int HEADER_LINES = 2;
     private static final int FOOTER_LINES = 2;
     private static final int MIN_HEIGHT = HEADER_LINES + FOOTER_LINES;
@@ -410,7 +429,27 @@ public final class TuiLayout {
         if (screen.help()) {
             return helpBox(screen, width, height);
         }
-        return viewport(rowLines(screen, width, columns), screen, width, height);
+        var pinned = pinnedLines(screen, width);
+        if (pinned.size() >= height) {
+            return pinned.subList(0, height).stream().map(line -> line.text).toList();
+        }
+        var lines = new ArrayList<AttributedString>(height);
+        lines.addAll(pinned.stream().map(line -> line.text).toList());
+        lines.addAll(viewport(rowLines(screen, width, columns), screen, width, height - pinned.size()));
+        return lines;
+    }
+
+    private List<BodyLine> pinnedLines(TuiScreen screen, int width) {
+        var lines = new ArrayList<BodyLine>();
+        if (screen.filterEditing() || !screen.filter().isEmpty()) {
+            lines.add(new BodyLine(new AttributedString(padLine(text("/ " + screen.filter()), width)), -1));
+        }
+        var menu = screen.menu();
+        if (menu != null && screen.kind() == TuiLevel.Kind.PLAN) {
+            appendMenu(lines, menu, width, -1);
+            lines.add(new BodyLine(new AttributedString(padLine("", width)), -1));
+        }
+        return lines;
     }
 
     private static final class BodyLine {
@@ -448,7 +487,10 @@ public final class TuiLayout {
         for (var group : TuiKeyRegistry.helpGroups(screen.kind(), locale)) {
             content.addAll(wrap(text(group), interior));
         }
-        var details = rowDetails(screen).stream().map(this::text).toList();
+        var details = rowDetails(screen).stream()
+                            .map(this::text)
+                            .flatMap(detail -> wrap(detail, interior).stream())
+                            .toList();
         var room = height - 2;
         if (!details.isEmpty() && room > content.size() + 1) {
             content.add("");
@@ -463,10 +505,10 @@ public final class TuiLayout {
         for (var contentLine : content) {
             lines.add(new AttributedString(padLine(text(boxMiddle(contentLine, width)), width)));
         }
-        lines.add(new AttributedString(padLine(text(boxBottom(width)), width)));
-        while (lines.size() < height) {
-            lines.add(blank);
+        while (lines.size() < height - 1) {
+            lines.add(new AttributedString(padLine(text(boxMiddle("", width)), width)));
         }
+        lines.add(new AttributedString(padLine(text(boxBottom(width)), width)));
         return List.copyOf(lines);
     }
 
@@ -578,12 +620,10 @@ public final class TuiLayout {
 
     private List<BodyLine> rowLines(TuiScreen screen, int width, int columns) {
         var lines = new ArrayList<BodyLine>();
-        if (!screen.filter().isEmpty()) {
-            lines.add(new BodyLine(new AttributedString(padLine(text("/ " + screen.filter()), width)), -1));
-        }
         var rows = screen.rows();
         var menu = screen.menu();
         int menuAfter = menuAfter(menu, rows, screen.selectedIndex());
+        var menuAtHeader = menu != null && screen.kind() == TuiLevel.Kind.PLAN;
         for (int index = 0; index < rows.size(); index++) {
             var row = rows.get(index);
             boolean selected = index == screen.selectedIndex();
@@ -593,7 +633,7 @@ public final class TuiLayout {
                     lines.add(new BodyLine(roleLine(text(DETAIL_INDENT + detail), width, Style.Role.MUTED), index));
                 }
             }
-            if (menu != null && index == menuAfter) {
+            if (!menuAtHeader && menu != null && index == menuAfter) {
                 appendMenu(lines, menu, width, index);
             }
         }
@@ -609,7 +649,10 @@ public final class TuiLayout {
      * @return the narrowest width at which the level's details are drawn
      */
     private static int detailsFromColumns(TuiLevel.Kind kind) {
-        return kind == TuiLevel.Kind.SYSTEM ? COMPACT_COLUMNS : DETAIL_COLUMNS;
+        if (kind == TuiLevel.Kind.SYSTEM) {
+            return COMPACT_COLUMNS;
+        }
+        return kind == TuiLevel.Kind.PLAN_ACTIVITY ? MIN_COLUMNS : DETAIL_COLUMNS;
     }
 
     private static int menuAfter(@Nullable TuiMenu menu, List<TuiRow> rows, int selectedIndex) {

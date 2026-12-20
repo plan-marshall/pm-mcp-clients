@@ -51,7 +51,7 @@ What the actions are, per state, is link:../shared/work-actions.adoc[Actions on 
 [#full-screen]
 == In the Full-Screen View (`plan.actions`, `epic.actions`)
 
-`a` on a plan or an epic in the overview (xref:15-overview.adoc[The Overview]), in the plan view (xref:16-plan-view.adoc[The Plan View]), or in the epic's view (<<epic-view>>) opens its actions below the row:
+`a` on a plan or an epic in the overview (xref:15-overview.adoc[The Overview]), in the plan view (below the header there, xref:16-plan-view.adoc[The Plan View]), or in the epic's view (<<epic-view>>) opens its actions below the row:
 
 ----
 ▶ fix-relay              execute · running · 25 min · #214    relay-hardening

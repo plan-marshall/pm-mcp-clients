@@ -185,7 +185,7 @@ The keys follow the conventions of `k9s`, `lazygit`, and `tig`; they are the sam
 |move the selection
 
 |`PgUp` `PgDn`, `g` `G`
-|a page; the first and the last row
+|a screen page (the body's rows); the first and the last row
 
 |`Enter`, `→`, `l`
 |open: a project shows its plans; a plan or an epic opens its own view; on a need row run its act; on a group row unfold the group (never fold an unfolded one); on an `N more` row open the band as a level
@@ -209,7 +209,7 @@ The keys follow the conventions of `k9s`, `lazygit`, and `tig`; they are the sam
 |on a plan: its epic
 
 |`a`
-|the actions of the selected plan or epic, below its row (xref:19-actions.adoc#full-screen[Actions])
+|the actions of the selected plan or epic, below its row, or below the header in the plan view (xref:19-actions.adoc#full-screen[Actions])
 
 |`!`
 |open what waits for the operator in the selected row
@@ -224,7 +224,7 @@ The keys follow the conventions of `k9s`, `lazygit`, and `tig`; they are the sam
 |the unread reports, as a level of the view; the footer of the projects' level shows their count while there are any (xref:24-reports.adoc#full-screen[Reports, In the Full-Screen View])
 
 |`/`
-|filter the rows by a part of their name or title; `Esc` clears it
+|filter the rows by a part of their name or title in a field drawn inside the view; `Esc` cancels it
 
 |`r`
 |read everything again from the runtime
@@ -285,7 +285,7 @@ stack and has no level below it.
 |the level of the unread reports (xref:24-reports.adoc#full-screen[Reports, In the Full-Screen View])
 
 |`E`
-|the `projects` root or a project level
+|every level
 |the ended work of the selected or shown project (<<ended>>)
 
 |`o`
@@ -293,8 +293,8 @@ stack and has no level below it.
 |the row's object: its plan, its epic or its project
 
 |`Space`
-|the overview root
-|fold or unfold the selected need group
+|the overview root, the plan view and the epic view
+|fold or unfold the selected need group or node
 
 |`1`–`9`
 |the overview root
@@ -347,7 +347,7 @@ levels and nowhere else.
 
 |`Space`
 |fold (`operator.overview.keys.fold`)
-|the overview root: the only fold toggle
+|the overview root, the plan view and the epic view: the only fold toggle
 
 |`1`–`9`
 |act on row / group (`operator.overview.keys.act_row`, `operator.overview.keys.group`)
@@ -375,7 +375,7 @@ levels and nowhere else.
 
 |`E`
 |ended work (`operator.overview.keys.ended`)
-|`projects` root and project levels
+|all
 
 |`S`
 |system (`operator.overview.keys.system`)
@@ -390,7 +390,7 @@ levels and nowhere else.
 |all
 
 |`r`
-|reload (`operator.overview.keys.reload`)
+|reload (`operator.overview.keys.reload`); on the explorer _Running work_
 |all
 
 |`?`
@@ -417,11 +417,7 @@ level.
   is among the cells that stay.
 
 * *Fill*: the footer fills the terminal's width and never cuts a key in the middle. While every cell
-  fits, the line names the help key (`? help`), except where the footer declares no help cell: the
-  registry's footer for the plan level declares none, so a footer built from the registry carries no `? help` at any
-  width although the level binds `?` for the overlay, while the plan view's own footer declares it and draws it
-  whenever every cell fits (xref:16-plan-view.adoc[Plan View] shows the fitted line with `? more`, which is the
-  overflow tail, not the absence of a help cell).
+  fits, the line names the help key (`? help`).
   As soon as one has to be left out, the line keeps the cells that still fit whole and ends with the
   overflow key (`? more`), which opens the overlay listing every binding the width left out.
   `? more` replaces `? help` on every level as soon as a key is dropped, and it is the tail of a level
@@ -431,12 +427,63 @@ level.
   covers the reports, the system, the epic, the explorer and ended work) keeps `q leave` at 80 and at
   120 columns and pins the cells a level leaves out at 80 columns: the reports keep their cells up to
   `p project` (`m read` and `M read all shown` left out), the system up to `b` (`p per project` left
-  out), the epic up to `p project` (`← close` left out), the explorer up to `/ filter` (`+ add`
-  left out); ended work's footer fits at 80 columns and keeps the help key. The German labels are
+  out), the epic up to `p project` (`! what waits` left out), the explorer up to `s sort` (`/ filter`
+  and the cells after it left out); ended work's footer fits at 80 columns and keeps the help key. The German labels are
   longer, so a level leaves out at least as much there, under the same rule.
 
-* *The overlay*: `?` draws a box over the view with the level's bindings, grouped as move, open,
-  actions, views and leave, and the details of the selected row; a narrow box wraps a group's keys
+* *Literal footers at 80, 120 and 200 columns:* every footer is built from the key registry; no level
+  builds its own. The literal lines the footer test asserts (English and German; the overview with 7
+  unread reports, the plan view of a running plan of an epic):
+
+[cols="1,1,3",options="header"]
+|===
+|Level |Width |Literal footer
+
+|overview |80, 120, 200 (`en`)
+|`↑↓ move   Enter open   ? help   q leave   E ended work   R 7 reports   / filter`
+
+|overview |80 (`de`)
+|`↑↓ bewege   Enter öffne   q verlasse   E beendete Arbeit   ? mehr`
+
+|overview |120, 200 (`de`)
+|`↑↓ bewege   Enter öffne   ? Hilfe   q verlasse   E beendete Arbeit   R 7 Berichte   / filtere`
+
+|plan |80 (`en`)
+|`↑↓ move   Enter open   Esc back   a actions   q leave   e epic   ? more`
+
+|plan |120 (`en`)
+|`↑↓ move   Enter open   Esc back   a actions   q leave   e epic   p project   Space fold   . where it is   ? more`
+
+|plan |200 (`en`)
+|`↑↓ move   Enter open   Esc back   a actions   ? help   q leave   e epic   p project   Space fold   . where it is   * open all   n not in this plan   t tokens   d changes`
+
+|plan |80 (`de`)
+|`↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   q verlasse   ? mehr`
+
+|plan |120 (`de`)
+|`↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   q verlasse   e Epic   p Projekt   Space klappen   ? mehr`
+
+|plan |200 (`de`)
+|`↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   ? Hilfe   q verlasse   e Epic   p Projekt   Space klappen   . wo er steht   * öffne alle   n nicht in diesem Plan   t Token   d Änderungen`
+
+|epic |80 (`en`)
+|`↑↓ move   Enter open   Esc back   a actions   q leave   p project   ? more`
+
+|epic |120, 200 (`en`)
+|`↑↓ move   Enter open   Esc back   a actions   ? help   q leave   p project   ! what waits`
+
+|epic |80 (`de`)
+|`↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   q verlasse   ? mehr`
+
+|epic |120, 200 (`de`)
+|`↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   ? Hilfe   q verlasse   p Projekt   ! was wartet`
+|===
+
+* *The overlay*: `?` draws a box over the view, filling the body to its bottom border with no empty
+  rows below it, with the level's bindings grouped as move, open, actions, views and leave, each
+  key named with its act (a cell of its keys and the act's text; as `E ended work`, `S system`,
+  `R reports` under views), and the details of the selected row, the row in full (wrapped across
+  lines, never cut before its command) and then its details line; a narrow box wraps a group's keys
   under them, and a body too short for all of it drops from the end: the details first, then the
   groups. While it is open the footer shows `Esc close`; the first `Esc` closes the box and leaves
   the level where it was, and only a second `Esc` goes back one level.
@@ -444,11 +491,12 @@ level.
 [source,text]
 ----
 ┌ keys ───────────────────────────────────────────────────────────────────────┐
-│ move     ↑ k   ↓ j   PgUp   PgDn   g   G                                    │
-│ open     Enter → l   ← h                                                    │
-│ actions  *   .   n   t   p   c   a   /   r                                  │
-│ views    e   ?                                                              │
-│ leave    Esc   q                                                            │
+│ move     ↑ k ↓ j move   PgUp PgDn page   g first   G last                   │
+│ open     Enter → l o open                                                   │
+│ actions  Space fold   1 2 3 4 5 6 7 8 9 act on row   ! what waits   / filter│
+│          r reload                                                           │
+│ views    Tab next band   E ended work   S system   R reports   ? help      │
+│ leave    q leave                                                            │
 │                                                                             │
 │     ▶ TASK-003 · implement · claude sonnet · attempt 1 · running · - · 6 m… │
 └─────────────────────────────────────────────────────────────────────────────┘

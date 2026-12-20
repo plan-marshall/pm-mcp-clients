@@ -422,10 +422,14 @@ public final class PlanCommand implements Callable<Integer> {
                                 context.clock(),
                                 new OverviewStateStore(context.stateDirectory()),
                                 context.noticeBuffer());
-            if (app.run(out) != TuiScreenDriver.Result.LEFT) {
+            var result = app.run(out);
+            if (app.interrupted() || result == TuiScreenDriver.Result.INTERRUPTED) {
+                return StartPrompt.EXIT_INTERRUPTED;
+            }
+            if (result != TuiScreenDriver.Result.LEFT) {
                 return null;
             }
-            return app.interrupted() ? StartPrompt.EXIT_INTERRUPTED : 0;
+            return 0;
         } finally {
             try {
                 context.clearTerminal(terminal);

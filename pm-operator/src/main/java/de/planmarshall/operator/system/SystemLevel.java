@@ -23,6 +23,9 @@ import de.planmarshall.api.system.CleanupSummary;
 import de.planmarshall.api.system.SystemSnapshot;
 import de.planmarshall.api.system.SystemWindow;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.TuiKeyAction;
+import de.planmarshall.operator.tui.TuiKeyRegistry;
+import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiSegment;
 
@@ -73,7 +76,6 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
 
     private static final String SECTION_LEVEL_PREFIX = "system:";
     private static final String DOT = Glyphs.SEP;
-    private static final String FOOTER_SEPARATOR = "   ";
     private static final String GROUP_MODEL = SystemView.GROUP_MODEL;
     private static final String GROUP_ROLE = SystemView.GROUP_ROLE;
     private static final Set<String> GROUPINGS = Set.of(GROUP_MODEL, GROUP_ROLE);
@@ -290,23 +292,12 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
      */
     public String footer(String locale) {
         var byTarget = GROUP_MODEL.equals(groupBy) ? GROUP_ROLE : GROUP_MODEL;
-        var projectKey = projectId == null
-                            ? "operator.system.keys.per_project" : "operator.system.keys.all_projects";
-        // Priority order: a narrower terminal drops the tail, never a key that matters more.
-        return String.join(FOOTER_SEPARATOR,
-                            key(locale, Glyphs.ARROW_UP + Glyphs.ARROW_DOWN, "operator.overview.keys.move"),
-                            key(locale, "Enter", "operator.overview.keys.open"),
-                            key(locale, "a", "operator.overview.keys.actions"),
-                            key(locale, "?", "operator.overview.keys.help"),
-                            key(locale, "q", "operator.overview.keys.leave"),
-                            key(locale, "w", "operator.system.keys.window"),
-                            "b " + MessageCatalogue.format(locale, "operator.system.keys.by",
-                                                Map.of("by", byTarget)),
-                            key(locale, "p", projectKey));
-    }
-
-    private static String key(String locale, String display, String textKey) {
-        return display + " " + MessageCatalogue.format(locale, textKey, Map.of());
+        var projectLabel = MessageCatalogue.format(locale,
+                            projectId == null ? "operator.system.keys.per_project" : "operator.system.keys.all_projects",
+                            Map.of());
+        var byLabel = MessageCatalogue.format(locale, "operator.system.keys.by", Map.of("by", byTarget));
+        return TuiKeyRegistry.footer(TuiLevel.Kind.SYSTEM, locale, 0, Set.of(),
+                            Map.of(TuiKeyAction.GROUP_BY, byLabel, TuiKeyAction.PER_PROJECT, projectLabel));
     }
 
     /**

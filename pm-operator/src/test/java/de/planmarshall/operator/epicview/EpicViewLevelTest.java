@@ -27,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
@@ -315,7 +316,7 @@ class EpicViewLevelTest {
         assertEquals(TuiLevel.Kind.EPIC, level.kind());
         assertEquals("relay-hardening", level.id());
         assertEquals("pm-mcp-clients \u203a relay-hardening", level.title());
-        var footer = view.footer("en");
+        var footer = TuiKeyRegistry.footer(TuiLevel.Kind.EPIC, "en", 0);
         assertTrue(footer.contains("a actions"), footer);
         assertTrue(footer.contains("p project"), footer);
         assertTrue(footer.contains("Esc back"), footer);

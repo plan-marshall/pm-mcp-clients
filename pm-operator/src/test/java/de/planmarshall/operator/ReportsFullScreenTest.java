@@ -504,7 +504,7 @@ class ReportsFullScreenTest {
             virtual.type("jj");
             await(() -> selectedRow(virtual).contains("docs-typo"));
             virtual.type("?");
-            await(() -> shows(virtual, "the plan produced no change"));
+            await(() -> shows(virtual, "Esc close") && shows(virtual, "the plan produced no change"));
 
             var text = String.join("\n", virtual.screen().lines());
             assertTrue(text.contains("rep-0139"), text);

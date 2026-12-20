@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-22",
+  "slug": "terminal-keys-footers-help",
+  "workstream": "WS-04",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-22-terminal-keys-footers-help",
+  "pr": "902",
+  "landing": "landings/PLAN-22.md",
+  "seq": 22
+}

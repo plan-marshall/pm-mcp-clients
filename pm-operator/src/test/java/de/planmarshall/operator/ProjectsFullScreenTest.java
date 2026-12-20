@@ -330,7 +330,7 @@ class ProjectsFullScreenTest {
             virtual.type("\r");
             await(() -> shows(virtual, "Enrol again"));
             var screen = String.join("\n", virtual.screen().lines());
-            assertTrue(screen.contains("a  Enrol again"), screen);
+            assertTrue(screen.contains("n  Enrol again"), screen);
             assertTrue(screen.contains("E  Ended work"), screen);
             assertFalse(screen.contains("Running work"), screen);
 

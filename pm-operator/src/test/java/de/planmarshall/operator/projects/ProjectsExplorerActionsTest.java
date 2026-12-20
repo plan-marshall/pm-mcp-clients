@@ -75,7 +75,7 @@ class ProjectsExplorerActionsTest {
     @DisplayName("a released project offers Enrol again and Ended work, and no Running work")
     void releasedProjectMenu() {
         var entries = ProjectsExplorerActions.forProject("en", project(ProjectReadiness.RELEASED, false), List.of());
-        assertEquals(List.of("a", "E"), triggers(entries));
+        assertEquals(List.of("n", "E"), triggers(entries));
         assertEquals(ProjectsExplorerActions.ENROL_AGAIN, entries.getFirst().action());
         assertEquals(ProjectsExplorerActions.ENDED_WORK, entries.get(1).action());
     }
