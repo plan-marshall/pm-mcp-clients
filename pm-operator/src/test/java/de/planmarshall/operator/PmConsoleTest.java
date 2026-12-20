@@ -263,7 +263,7 @@ class PmConsoleTest {
                             () -> assertTrue(output.contains("Startet einen Plan aus seinen Quellen."), output),
                             () -> assertTrue(output.contains("H\u00e4lt einen laufenden Plan an."), output),
                             () -> assertTrue(output.contains("Setzt einen angehaltenen Plan fort."), output),
-                            () -> assertTrue(output.contains("Zeigt die Findings eines Plans an."), output),
+                            () -> assertTrue(output.contains("Zeigt die Befunde eines Plans an."), output),
                             () -> assertTrue(output.contains("Zeigt Beobachtungen und Listener eines Plans an."), output),
                             () -> assertTrue(output.contains("Bricht einen laufenden Plan ab."), output),
                             () -> assertTrue(output.contains("Gibt einen angehaltenen Plan auf."), output),

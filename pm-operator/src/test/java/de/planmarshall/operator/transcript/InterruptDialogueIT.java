@@ -149,7 +149,7 @@ class InterruptDialogueIT {
         try (var harness = DialogueHarness.start(StandardScenarios.PROJECTS_AND_START)
                                  .goTo("projects.being-added");
              var session = harness.open("project", "setup", "cui-parent")) {
-            awaitPrompt(session, "How should the project be named?");
+            awaitPrompt(session, "The project's name");
 
             DialogueHarness.type(session, INTERRUPT);
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());

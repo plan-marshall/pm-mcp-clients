@@ -80,6 +80,7 @@ class OverviewSystemKeysTest {
     private VirtualScreenTerminal virtual;
     private OverviewFullScreenApp app;
     private TuiScreenDriver.KeyHandler keys;
+    private OperatorContext context;
     private String project;
 
     @BeforeEach
@@ -146,7 +147,7 @@ class OverviewSystemKeysTest {
     private void open() throws IOException {
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", "en_US.UTF-8");
-        var context = new OperatorContext(env, fixture.base().getParent(), true, ClientEnvironment.capture(env),
+        context = new OperatorContext(env, fixture.base().getParent(), true, ClientEnvironment.capture(env),
                             virtual::terminal, null);
         app = new OverviewFullScreenApp(context, virtual.terminal(), OverviewFullScreenApp.InitialSelection.DEFAULT,
                             clock, new OverviewStateStore(context.stateDirectory()), new ConsoleNoticeBuffer());
@@ -221,8 +222,7 @@ class OverviewSystemKeysTest {
     @DisplayName("the work figure opens the overview as a level where the system sits above a project")
     void workOpensOverviewAboveProject() throws Exception {
         open();
-        app.stack().select(project);
-        keys.handle(TuiKeyAction.OPEN);
+        assertTrue(app.openProject(context.runtime(false), project, false, null));
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
         keys.handle(TuiKeyAction.SYSTEM);
 
@@ -230,7 +230,7 @@ class OverviewSystemKeysTest {
 
         assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
         assertEquals(4, app.stack().depth());
-        assertTrue(app.stack().rows().stream().anyMatch(row -> project.equals(row.id())));
+        assertTrue(app.stack().level().title().contains("What needs you"), app.stack().level().title());
     }
 
     @Nested

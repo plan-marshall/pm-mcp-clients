@@ -25,6 +25,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.jline.terminal.impl.DumbTerminal;
 
@@ -33,6 +34,7 @@ import de.planmarshall.api.MachinePaths;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.ProjectOverviewResponse;
@@ -40,7 +42,6 @@ import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.MockRuntimeConfig;
 import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.runtime.MockTiming;
-import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.overview.ProjectsOverviewLevel;
 
 import org.junit.jupiter.api.DisplayName;
@@ -106,8 +107,10 @@ class NeedsOneCountTest {
             var projects = ProjectOverviewResponse.fromJson(projRes.bodyText()).projects();
             var overview = new ProjectsOverviewLevel(projects, page);
             var overviewRows = overview.rows("en", context.clock());
-            assertEquals(ProjectsOverviewLevel.GROUP_NEEDS_YOU_ID, overviewRows.getFirst().id());
-            assertTrue(overviewRows.getFirst().line().contains("Needs you · 18"), overviewRows.getFirst().line());
+            assertEquals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS),
+                                overviewRows.getFirst().id());
+            assertTrue(overviewRows.getFirst().line().contains("Needs you")
+                                && overviewRows.getFirst().line().contains("18"), overviewRows.getFirst().line());
             var overviewKinds = new TreeMap<String, Integer>();
             for (var row : overviewRows) {
                 var item = overview.needsItemOf(row.id());
@@ -282,8 +285,10 @@ class NeedsOneCountTest {
     private static TreeMap<String, Integer> kindCountsInList(String output, NeedsOperatorPage page) {
         var counts = new TreeMap<String, Integer>();
         for (var kind : page.items().stream().map(item -> item.kind()).distinct().toList()) {
-            var label = "! " + OverviewFormatting.formatNeedsItemKind(kind, "en");
-            var rows = output.lines().filter(line -> line.stripLeading().startsWith(label)).count();
+            var act = MessageCatalogue.format("en",
+                                "operator.overview.act." + kind.value(), Map.of());
+            var rows = output.lines().filter(line -> line.stripLeading()
+                                .matches("^\\d+\\s+" + Pattern.quote(act) + "\\b.*")).count();
             counts.put(kind.value(), (int) rows);
         }
         return counts;

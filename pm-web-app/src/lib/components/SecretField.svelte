@@ -246,7 +246,7 @@
       box-shadow var(--duration-fast) var(--ease-standard);
   }
 
-  .secret-field__input:focus {
+  .secret-field__input:focus-visible {
     outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
     border-color: var(--color-brand);

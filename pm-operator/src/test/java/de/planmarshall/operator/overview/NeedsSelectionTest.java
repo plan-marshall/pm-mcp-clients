@@ -148,9 +148,11 @@ class NeedsSelectionTest {
     void rowIdIsTheIdentity() throws Exception {
         var page = NeedsOperatorPage.fromJson(firstPage);
         var level = new ProjectsOverviewLevel(List.of(), page);
-        var rows = level.rows("en", CLOCK);
-        assertEquals(firstLink, level.needsItemOf(rows.get(1).id()).link());
-        assertEquals(chosenLink, level.needsItemOf(rows.get(2).id()).link());
+        var rows = level.rows("en", CLOCK).stream()
+                            .filter(row -> row.id().startsWith(ProjectsOverviewLevel.NEEDS_ITEM_PREFIX))
+                            .toList();
+        assertEquals(firstLink, level.needsItemOf(rows.get(0).id()).link());
+        assertEquals(chosenLink, level.needsItemOf(rows.get(1).id()).link());
     }
 
     /**

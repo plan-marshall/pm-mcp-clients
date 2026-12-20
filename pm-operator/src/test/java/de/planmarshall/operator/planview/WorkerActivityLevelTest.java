@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.stream.Collectors;
 
 import de.planmarshall.api.http.HttpRequest;
@@ -132,6 +133,25 @@ class WorkerActivityLevelTest {
     }
 
     @Test
+    @DisplayName("the head shows the selected task's state and refreshes it with the task")
+    void headUsesTaskState() throws Exception {
+        var done = new WorkerActivityLevel("fix-relay", "Fix Relay Transport", "execute.envelope",
+                            TaskActivity.fromJson(ACTIVITY), "done");
+        var initial = text(done);
+        done.update(TaskActivity.fromJson(ACTIVITY), "failed");
+        var failed = text(done);
+        done.update(TaskActivity.fromJson(ACTIVITY), null);
+        var unchanged = text(done);
+
+        assertAll(
+                            () -> assertTrue(initial.contains("done 6 min"), initial),
+                            () -> assertFalse(initial.contains("running 6 min"), initial),
+                            () -> assertTrue(failed.contains("failed 6 min"), failed),
+                            () -> assertTrue(unchanged.contains("failed 6 min"), unchanged)
+        );
+    }
+
+    @Test
     @DisplayName("the gap and the server-only note are named, and the rich kinds render")
     void gapServerOnlyAndKinds() throws Exception {
         var json = """
@@ -156,7 +176,7 @@ class WorkerActivityLevelTest {
                             () -> assertTrue(text.contains("3 older entries gave way"), text),
                             () -> assertTrue(text.contains("This harness reports no steps"), text),
                             () -> assertTrue(text.contains("pom.xml, README.md"), text),
-                            () -> assertTrue(text.contains("submit:TASK-9"), text),
+                            () -> assertTrue(text.contains("submits TASK-9"), text),
                             () -> assertTrue(text.contains("answer received"), text),
                             () -> assertTrue(text.contains("answered by gemini instead of deepseek"), text),
                             () -> assertTrue(text.contains("pytest tests/"), text)
@@ -202,6 +222,108 @@ class WorkerActivityLevelTest {
     }
 
     @Test
+    @DisplayName("a link event prints what the link does and the target's title, never the relation and id")
+    void linkEventUsesActionAndTargetTitle() throws Exception {
+        var json = """
+                            {
+                              "task_id": "TASK-003", "role": "implement", "harness": "claude", "model": "sonnet",
+                              "attempt": 1, "duration_seconds": 60, "tokens_so_far": 100,
+                              "entries": [
+                                {"timestamp": "14:03:40", "kind": "link", "tool_target": "submit:TASK-003",
+                                 "target_title": "Fix Relay Transport"}
+                              ]
+                            }
+                            """;
+        var level = new WorkerActivityLevel("fix-relay", "execute", TaskActivity.fromJson(json));
+        var en = text(level);
+        var de = level.rows("de").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
+        assertAll(
+                            () -> assertTrue(en.contains("submits Fix Relay Transport"), en),
+                            () -> assertFalse(en.contains("submit:TASK-003"), en),
+                            () -> assertTrue(de.contains("\u00fcbergibt Fix Relay Transport"), de),
+                            () -> assertFalse(de.contains("submit:TASK-003"), de));
+    }
+
+    @Test
+    @DisplayName("a link target sharing its title with another entry adds the id in brackets")
+    void linkEventSharedTitleAddsIdInBrackets() throws Exception {
+        var json = """
+                            {
+                              "task_id": "TASK-003", "role": "implement", "harness": "claude", "model": "sonnet",
+                              "attempt": 1, "duration_seconds": 60, "tokens_so_far": 100,
+                              "entries": [
+                                {"timestamp": "14:03:40", "kind": "link", "tool_target": "submit:TASK-003",
+                                 "target_title": "Fix Relay Transport"},
+                                {"timestamp": "14:03:41", "kind": "link", "tool_target": "submit:TASK-004",
+                                 "target_title": "Fix Relay Transport"}
+                              ]
+                            }
+                            """;
+        var text = text(new WorkerActivityLevel("fix-relay", "execute", TaskActivity.fromJson(json)));
+        assertAll(
+                            () -> assertTrue(text.contains("submits Fix Relay Transport [TASK-003]"), text),
+                            () -> assertTrue(text.contains("submits Fix Relay Transport [TASK-004]"), text));
+    }
+
+    @Test
+    @DisplayName("a link target without a title falls back to its id under the action phrase")
+    void linkEventWithoutTitleFallsBackToId() throws Exception {
+        var json = """
+                            {
+                              "task_id": "TASK-003", "role": "implement", "harness": "claude", "model": "sonnet",
+                              "attempt": 1, "duration_seconds": 60, "tokens_so_far": 100,
+                              "entries": [
+                                {"timestamp": "14:03:40", "kind": "link", "tool_target": "submit:TASK-003"}
+                              ]
+                            }
+                            """;
+        var text = text(new WorkerActivityLevel("fix-relay", "execute", TaskActivity.fromJson(json)));
+        assertAll(
+                            () -> assertTrue(text.contains("submits TASK-003"), text),
+                            () -> assertFalse(text.contains("submit:TASK-003"), text));
+    }
+
+    @Test
+    @DisplayName("the activity pads the kind into a column and the head names the state word")
+    void kindColumnAndHeadState() throws Exception {
+        var json = """
+                            {
+                              "task_id": "TASK-9", "role": "implement", "harness": "claude", "model": "sonnet",
+                              "attempt": 1, "duration_seconds": 360, "tokens_so_far": 48000,
+                              "entries": [
+                                {"timestamp": "14:02:11", "kind": "text", "content": "Reading the code"},
+                                {"timestamp": "14:02:14", "kind": "tool_call", "tool_name": "read",
+                                 "tool_target": "A.java"},
+                                {"timestamp": "14:02:20", "kind": "file_changed", "files": ["A.java"]},
+                                {"timestamp": "14:02:21", "kind": "question", "content": "Why?"}
+                              ]
+                            }
+                            """;
+        var level = new WorkerActivityLevel("fix-relay", "Fix Relay Transport", "execute", TaskActivity.fromJson(json));
+        var en = level.rows("en").stream().map(TuiRow::line).toList();
+        var de = level.rows("de").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
+        var kindColumn = en.stream().filter(line -> line.contains("wrote") || line.contains("tool")
+                            || line.contains("changed") || line.contains("asked"))
+                            .map(WorkerActivityLevelTest::kindColumnOf)
+                            .distinct().toList();
+        assertAll(
+                            () -> assertTrue(en.get(0).contains("running 6 min"), en.get(0)),
+                            () -> assertEquals(1, kindColumn.size(), "kinds share one column: " + en),
+                            () -> assertTrue(de.contains("l\u00e4uft"), de),
+                            () -> assertTrue(de.contains("Tokens"), de)
+        );
+    }
+
+    @Test
+    @DisplayName("the activity breadcrumb names the plan by its title")
+    void breadcrumbUsesPlanTitle() throws Exception {
+        var level = new WorkerActivityLevel("fix-relay", "Fix Relay Transport", "execute", level().activity());
+        assertAll(
+                            () -> assertTrue(level.breadcrumb().startsWith("Fix Relay Transport"), level.breadcrumb()),
+                            () -> assertFalse(level.breadcrumb().contains("fix-relay"), level.breadcrumb()));
+    }
+
+    @Test
     @EnabledOnOs({OS.MAC, OS.LINUX})
     @DisplayName("renders the mock's agent_started task with its catalogue word and restart action")
     void rendersMockAgentStartedTask() throws Exception {
@@ -222,5 +344,16 @@ class WorkerActivityLevelTest {
                                 () -> assertTrue(deText.contains("Agent gestartet"), deText),
                                 () -> assertTrue(deText.contains("neu gestartet"), deText));
         }
+    }
+
+    private static int kindColumnOf(String line) {
+        int column = -1;
+        for (var marker : List.of("wrote", "tool", "changed", "asked")) {
+            int index = line.indexOf(marker);
+            if (index >= 0 && (column < 0 || index < column)) {
+                column = index;
+            }
+        }
+        return column;
     }
 }

@@ -168,9 +168,9 @@ class StartCatalogueTest {
                 MessageCatalogue.format("en", "start.started.title",
                         Map.of("name", "codeberg-provider-issues")));
 
-        assertEquals("What does the plan start from?",
+        assertEquals("What the plan starts from",
                 MessageCatalogue.format("en", "start.sources.title", Map.of("kind", "plan")));
-        assertEquals("What does the epic start from?",
+        assertEquals("What the epic starts from",
                 MessageCatalogue.format("en", "start.sources.title", Map.of("kind", "epic")));
 
         assertEquals("larger than 10 MB",

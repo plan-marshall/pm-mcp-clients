@@ -252,6 +252,56 @@ class PlanCommandTest {
         }
 
         @Test
+        @DisplayName("the activity head names the running state, never the template placeholder")
+        void activityHeadNamesState() throws Exception {
+            var body = "{\"task_id\":\"" + taskId + "\",\"role\":\"implement\",\"harness\":\"claude\","
+                                + "\"model\":\"sonnet\",\"attempt\":1,\"duration_seconds\":60,"
+                                + "\"tokens_so_far\":1200,\"entries\":[]}";
+            serve(path, body);
+
+            int code = execute("plan", planId, "--task", taskId);
+            var text = out.toString();
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(text.contains("running 1 min"), text),
+                                () -> assertFalse(text.contains("{state}"), text)
+            );
+        }
+
+        @Test
+        @DisplayName("the activity head reads the selected task's status from the process tree")
+        void activityHeadReadsTaskStatus() throws Exception {
+            var processPath = "/api/v1/plans/" + planId + "/process";
+            var activity = "{\"task_id\":\"" + taskId + "\",\"role\":\"implement\",\"harness\":\"claude\","
+                                + "\"model\":\"sonnet\",\"attempt\":1,\"duration_seconds\":60,"
+                                + "\"tokens_so_far\":1200,\"entries\":[]}";
+            var process = "{\"plan_id\":\"" + planId + "\",\"title\":\"Plan\",\"current_phase\":\"execute\","
+                                + "\"phase_state\":\"running\",\"nodes\":[{\"node_id\":\"execute\",\"title\":\"execute\","
+                                + "\"kind\":\"phase\",\"state\":\"running\",\"leaf_tasks\":[{\"task_id\":\""
+                                + taskId + "\",\"role\":\"implement\",\"harness\":\"claude\",\"model\":\"sonnet\","
+                                + "\"attempt\":1,\"status\":\"done\"}]}]}";
+            fixture.start((request, response) -> {
+                if (path.equals(request.target())) {
+                    response.json(200, activity);
+                } else if (processPath.equals(request.target())) {
+                    response.json(200, process);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+
+            int code = execute("plan", planId, "--task", taskId);
+            var text = out.toString();
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(text.contains("done 1 min"), text),
+                                () -> assertFalse(text.contains("running 1 min"), text)
+            );
+        }
+
+        @Test
         @DisplayName("a model_differs entry names both models, and the head keeps the launch model")
         void modelDiffersNamesBothModels() throws Exception {
             var body = "{\"task_id\":\"" + taskId + "\",\"role\":\"implement\",\"harness\":\"claude\","

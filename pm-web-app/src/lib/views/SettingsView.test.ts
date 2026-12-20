@@ -2,13 +2,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import path from 'node:path';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/svelte';
 import SettingsView from './SettingsView.svelte';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { runtimeStore, navigateTo } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type MachineSettingsRecord } from '../api/client';
 import { ClientError } from '../api/errors';
+import { currentLocale, messagesStore } from '../i18n';
+import { loadMessages } from '../../test/catalogue-fixture';
 
 /** The machine settings a test reads back: every aspect, the consents, the tokens, the durations. */
 const settings: MachineSettingsRecord = {
@@ -159,6 +161,40 @@ describe('SettingsView component', () => {
     expect(screen.getByTestId('this-browser-badge')).toHaveTextContent('this one');
     expect(screen.getByTestId('listener-status')).toHaveTextContent('Network listener: on.');
     expect(screen.getByTestId('devices-section-acts')).toBeInTheDocument();
+  });
+
+  it('keeps a future last-used instant on the age wording, never the clock key', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 20, 9, 0, 0));
+    try {
+      vi.spyOn(apiClient, 'getDevices').mockResolvedValue([
+        {
+          ...mockDevices[0],
+          last_used_at: new Date(2026, 9, 20, 10, 30, 0).toISOString(),
+        },
+      ]);
+      render(SettingsView);
+
+      await waitFor(() => expect(screen.getByText('Firefox on mbp-oliver')).toBeInTheDocument());
+      const row = deviceRow('dev-1');
+      expect(row).toHaveTextContent('last used');
+      expect(row).not.toHaveTextContent('last used at');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('draws the access marker as the neutral marker, never a brand pill', async () => {
+    render(SettingsView);
+
+    const badge = await screen.findByTestId('this-browser-badge');
+    expect(badge.querySelector('.marker')).not.toBeNull();
+    const settingsSheet = stylesheetOf(path.resolve(__dirname, 'SettingsView.svelte'));
+    expect(settingsSheet).not.toMatch(/\.badge-current[^{]*\{/);
+    expect(ruleOf(settingsSheet, '.this-one-marker')).not.toContain('--color-brand');
+    const markerSheet = stylesheetOf(path.resolve(__dirname, '../components/Marker.svelte'));
+    expect(markerSheet).toContain('var(--color-text-secondary)');
+    expect(markerSheet).not.toContain('--color-brand');
   });
 
   it('allows renaming a device inline and saves the new label', async () => {
@@ -643,6 +679,27 @@ describe('the machine settings panels of the one settings view', () => {
     expect(screen.getByText(/token expires in 9 days/)).toBeInTheDocument();
   });
 
+  it('labels an aspect’s setup summary as the runtime’s own text, in English and German', async () => {
+    const summary = 'Deutsch, models English';
+    try {
+      render(SettingsView);
+      await waitFor(() => expect(screen.getByTestId('aspect-list')).toBeInTheDocument());
+      const language = screen.getByTestId('aspect-list').querySelector('[data-aspect="language"]');
+      expect(language).toHaveTextContent(`From the runtime: ${summary}`);
+
+      cleanup();
+      currentLocale.set('de');
+      messagesStore.set(loadMessages('de'));
+      render(SettingsView);
+      await waitFor(() => expect(screen.getByTestId('aspect-list')).toBeInTheDocument());
+      const languageDe = screen.getByTestId('aspect-list').querySelector('[data-aspect="language"]');
+      expect(languageDe).toHaveTextContent(`Von der Runtime: ${summary}`);
+    } finally {
+      currentLocale.set('en');
+      messagesStore.set(loadMessages('en'));
+    }
+  });
+
   it('names each aspect without its number on both tabs (D5)', async () => {
     render(SettingsView);
     await waitFor(() => expect(screen.getByTestId('aspect-list')).toBeInTheDocument());
@@ -880,6 +937,60 @@ describe('the machine settings panels of the one settings view', () => {
     expect(screen.getByTestId('replace-github')).toBeInTheDocument();
     // The row names the provider, never the machine key it is stored under, and the kind in words.
     expect(screen.getByText(/GitHub · Fine-grained/)).toBeInTheDocument();
+  });
+
+  it('offers the add act at the empty credential list, posts the credential and reloads the list', async () => {
+    const getSettings = vi.spyOn(apiClient, 'getMachineSettings')
+      .mockResolvedValueOnce({
+        ...settings,
+        credentials: [],
+      })
+      .mockResolvedValueOnce({
+        ...settings,
+        credentials: [settings.credentials[0]],
+      })
+      .mockResolvedValue({
+        ...settings,
+        credentials: [settings.credentials[0]],
+      });
+    const setCredentialSpy = vi.spyOn(apiClient, 'setCredential').mockResolvedValue();
+    render(SettingsView);
+    await openTab('Credentials');
+
+    await waitFor(() => expect(screen.getByTestId('credentials-section')).toBeInTheDocument());
+    expect(screen.getByTestId('credentials-section')).toHaveTextContent(
+      'No token is kept on this machine.',
+    );
+    const entry = screen.getByTestId('credential-entry');
+    expect(entry).toBeInTheDocument();
+    expect(entry).toHaveTextContent('GitHub');
+    expect(screen.getByTestId('credentials-section').querySelector('.credential-list')).toBeNull();
+
+    await fireEvent.input(screen.getByTestId('credential-secret-input'), {
+      target: { value: 'ghp_secret' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: /store the secret/i }));
+
+    await waitFor(() => expect(setCredentialSpy).toHaveBeenCalledWith('github', 'ghp_secret'));
+    await waitFor(() => expect(getSettings).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByTestId('credential-entry')).toBeNull());
+    expect(screen.getByTestId('rotate-github')).toBeInTheDocument();
+  });
+
+  it('offers no second credential entry for the stored credential’s key', async () => {
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({
+      ...settings,
+      credentials: [settings.credentials[0]],
+    });
+    render(SettingsView);
+    await openTab('Credentials');
+
+    await waitFor(() => expect(screen.getByTestId('rotate-github')).toBeInTheDocument());
+    const panel = screen.getByTestId('settings-panel-credentials');
+    expect(screen.queryByTestId('credential-entry')).toBeNull();
+    expect(panel.querySelectorAll('[data-testid="rotate-github"]')).toHaveLength(1);
+    expect(panel.querySelectorAll('[data-testid="replace-github"]')).toHaveLength(1);
+    expect(panel.querySelectorAll('[data-testid="credential-secret-input"]')).toHaveLength(0);
   });
 
   it('offers the credential acts only at the credential row', async () => {

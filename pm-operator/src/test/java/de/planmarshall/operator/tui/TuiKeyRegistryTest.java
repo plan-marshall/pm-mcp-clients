@@ -309,7 +309,7 @@ class TuiKeyRegistryTest {
                         TuiLevel.Kind.REPORTS, List.of("m read", "M read all shown"),
                         TuiLevel.Kind.SYSTEM, List.of("p per project"),
                         TuiLevel.Kind.EPIC, List.of(Glyphs.ARROW_LEFT + " close"),
-                        TuiLevel.Kind.PROJECTS, List.of("+ add"),
+                        TuiLevel.Kind.PROJECTS, List.of("/ filter"),
                         TuiLevel.Kind.ENDED, List.of());
 
     @ParameterizedTest(name = "{0} {1} at {2} columns")
@@ -418,5 +418,12 @@ class TuiKeyRegistryTest {
                             () -> assertTrue(seen.contains(TuiKeyAction.LEAVE)),
                             () -> assertFalse(seen.contains(TuiKeyAction.PAGE_UP))
         );
+    }
+
+    @Test
+    @DisplayName("the explorer keeps its add key at 80 columns over the sort and filter keys")
+    void explorerKeepsAddAtEightyColumns() {
+        var footer = TuiKeyRegistry.footer(TuiLevel.Kind.PROJECTS, "en", 0, 79, false);
+        assertTrue(footer.contains("+ add"), footer);
     }
 }

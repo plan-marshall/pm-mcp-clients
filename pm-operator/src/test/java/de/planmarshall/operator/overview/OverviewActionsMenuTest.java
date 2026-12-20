@@ -77,6 +77,7 @@ class OverviewActionsMenuTest {
     private RuntimeFixture fixture;
     private OverviewFullScreenApp app;
     private TuiScreenDriver.KeyHandler keys;
+    private OperatorContext context;
     private String project;
     private String plan;
 
@@ -117,7 +118,7 @@ class OverviewActionsMenuTest {
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", "en_US.UTF-8");
         var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream());
-        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> terminal, null);
+        context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> terminal, null);
         app = new OverviewFullScreenApp(context, terminal, selection, clock,
                             new OverviewStateStore(context.stateDirectory()), new ConsoleNoticeBuffer());
         app.loadInitialData(context.runtime(false));
@@ -160,8 +161,7 @@ class OverviewActionsMenuTest {
     private void openEnded(String itemId, String kind) throws IOException {
         bodyOf.put("/api/v1/projects/" + project + "/ended?page=1", endedPage(project, itemId, kind));
         open(OverviewFullScreenApp.InitialSelection.DEFAULT);
-        app.stack().select(project);
-        keys.handle(TuiKeyAction.ENDED);
+        app.openEnded(context.runtime(false), project);
         assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind());
         app.stack().select(itemId);
     }
@@ -391,8 +391,7 @@ class OverviewActionsMenuTest {
                                 + project + "\",\"plans\":[],\"epics\":[],\"alongside_landings\":[{\"kind\":\"landing\","
                                 + "\"unit\":\"" + UNIT + "\",\"state\":\"failed\",\"hold_kind\":\"landing_failed\"}]}");
             open(OverviewFullScreenApp.InitialSelection.DEFAULT);
-            app.stack().select(project);
-            keys.handle(TuiKeyAction.OPEN);
+            assertTrue(app.openProject(context.runtime(false), project, false, null));
             app.stack().select("landing:" + UNIT);
         }
 
@@ -459,9 +458,7 @@ class OverviewActionsMenuTest {
 
         private void openProjectByEpic() throws IOException {
             open(OverviewFullScreenApp.InitialSelection.DEFAULT);
-            app.stack().select(project);
-            keys.handle(TuiKeyAction.OPEN);
-            keys.handle(TuiKeyAction.SWITCH_VIEW);
+            assertTrue(app.openProject(context.runtime(false), project, true, null));
             assertEquals(TuiLevel.Kind.PROJECT_BY_EPIC, app.stack().level().kind());
         }
 

@@ -21,6 +21,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import org.jline.utils.AttributedString;
 
+import de.planmarshall.api.message.MessageCatalogue;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -62,13 +64,61 @@ class TuiLayoutTest {
         );
     }
 
+    private static TuiScreen withCounts(int needs, int runs, int paused, boolean connected) {
+        return new TuiScreen("Running work \u00b7 projects", TuiLevel.Kind.OVERVIEW,
+                            List.of(TuiRow.leaf("a", "alpha")), 0, "", false, connected, 0, null, null, null,
+                            needs, runs, paused);
+    }
+
     @Test
-    @DisplayName("the header carries the brand, the breadcrumb and the connected badge")
+    @DisplayName("the header carries the brand and the place, and draws nothing while connected")
     void headerAndBadge() {
         var header = layout.render(screen(0, 3), 120, 10).getFirst().toString();
         assertAll(
                             () -> assertTrue(header.startsWith("plan-marshall  Running work \u00b7 projects"), header),
-                            () -> assertTrue(header.endsWith("\u25cf connected"), header)
+                            () -> assertFalse(header.contains("connected"), header),
+                            () -> assertFalse(header.contains("\u25cf"), header)
+        );
+    }
+
+    @Test
+    @DisplayName("the counts are drawn right-aligned when they fit and left out when the place wins")
+    void countsWhenTheyFit() {
+        var fitted = layout.render(withCounts(18, 3, 2, true), 120, 10).getFirst().toString().stripTrailing();
+        var narrow = layout.render(withCounts(18, 3, 2, true), 40, 10).getFirst().toString();
+        assertAll(
+                            () -> assertTrue(fitted.endsWith("!18 \u25b63 \u20162"), fitted),
+                            () -> assertFalse(narrow.contains("!18"), narrow),
+                            () -> assertTrue(narrow.contains("Running work"), narrow)
+        );
+    }
+
+    @Test
+    @DisplayName("the breadcrumb is cut from the left by whole segments")
+    void breadcrumbCutFromTheLeft() {
+        var screen = new TuiScreen("pm-mcp-clients \u203a relay-hardening \u203a fix-relay \u203a execute",
+                            TuiLevel.Kind.PLAN, List.of(TuiRow.leaf("a", "alpha")), 0, "", false, true, 0);
+        var header = layout.render(screen, 50, 10).getFirst().toString().stripTrailing();
+        assertAll(
+                            () -> assertTrue(header.contains("\u2026 \u203a "), header),
+                            () -> assertTrue(header.endsWith(" \u203a execute"), header),
+                            () -> assertFalse(header.contains("pm-mcp-clients"), header)
+        );
+    }
+
+    @Test
+    @DisplayName("under ASCII the breadcrumb is split before conversion and keeps hyphenated names whole")
+    void asciiBreadcrumbKeepsMostSpecificSegments() {
+        var screen = new TuiScreen("pm-mcp-clients \u203a relay-hardening \u203a fix-relay \u203a execute",
+                            TuiLevel.Kind.PLAN, List.of(TuiRow.leaf("a", "alpha")), 0, "", false, true, 0);
+        var ascii = new TuiLayout("en", true);
+        var header = ascii.render(screen, 60, 10).getFirst().toString().stripTrailing();
+
+        assertAll(
+                            () -> assertTrue(header.codePoints().noneMatch(codePoint -> codePoint > 0x7F), header),
+                            () -> assertTrue(header.endsWith("relay-hardening > fix-relay > execute"), header),
+                            () -> assertTrue(header.contains("... > "), header),
+                            () -> assertTrue(TuiLayout.displayWidth(header) <= 60, header)
         );
     }
 
@@ -90,8 +140,18 @@ class TuiLayoutTest {
     void disconnectedBadge() {
         var disconnected = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW,
                             List.of(TuiRow.leaf("a", "alpha")), 0, "", false, false, 0);
-        var header = layout.render(disconnected, 120, 10).getFirst().toString();
-        assertTrue(header.endsWith("\u25cb reconnecting"), header);
+        var header = layout.render(disconnected, 120, 10).getFirst().toString().stripTrailing();
+        assertAll(
+                            () -> assertTrue(header.endsWith("\u2717 reconnecting"), header),
+                            () -> assertFalse(header.contains("\u25cb"), header)
+        );
+    }
+
+    @Test
+    @DisplayName("operator.overview.connected is removed from the catalogue")
+    void connectedKeyRemoved() {
+        assertFalse(MessageCatalogue.hasKey("en", "operator.overview.connected"));
+        assertFalse(MessageCatalogue.hasKey("de", "operator.overview.connected"));
     }
 
     @Test
@@ -185,6 +245,18 @@ class TuiLayoutTest {
 
             assertTrue(indexOf(lines, "Pause the work") > indexOf(lines, "row number 2"), lines.toString());
         }
+    }
+
+    @Test
+    @DisplayName("the view needs at least 20 rows and the too-small text exists in both languages")
+    void minimumHeightIsTwentyRows() {
+        assertAll(
+                            () -> assertEquals(20, TuiLayout.MIN_ROWS),
+                            () -> assertTrue(MessageCatalogue.hasKey("en",
+                                                "operator.tui.unavailable.too_small")),
+                            () -> assertTrue(MessageCatalogue.hasKey("de",
+                                                "operator.tui.unavailable.too_small"))
+        );
     }
 
     @Nested
@@ -643,15 +715,18 @@ class TuiLayoutTest {
         @DisplayName("under ASCII the connected header colours its converted glyph only")
         void asciiHeaderColoursTheConvertedGlyph() {
             var ascii = new TuiLayout("en", true);
-            var header = ascii.render(screen(0, 1), 120, 8).getFirst();
+            var header = ascii.render(withCounts(18, 3, 2, true), 120, 8).getFirst();
             var text = header.toString();
-            int glyph = text.indexOf("* connected");
+            int needs = text.indexOf("!18");
+            int runs = text.indexOf("|3");
             var cells = AnsiScreen.parse(header.toAnsi(), 119, 1).cellStyles().getFirst();
 
             assertAll(
-                                () -> assertTrue(glyph >= 0, text),
-                                () -> assertEquals(6, cells.get(glyph).colour(), header.toAnsi()),
-                                () -> assertEquals(-1, cells.get(glyph + 2).colour(), header.toAnsi())
+                                () -> assertTrue(needs >= 0, text),
+                                () -> assertTrue(runs >= 0, text),
+                                () -> assertEquals(3, cells.get(needs).colour(), header.toAnsi()),
+                                () -> assertEquals(-1, cells.get(needs + 1).colour(), header.toAnsi()),
+                                () -> assertEquals(6, cells.get(runs).colour(), header.toAnsi())
             );
         }
     }

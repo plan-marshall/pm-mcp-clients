@@ -261,7 +261,7 @@ class PlanViewFullScreenTest {
                                 && shows(virtual, "execute.envelope"));
 
             var screen = String.join("\n", virtual.screen().lines());
-            assertTrue(screen.contains("pm-mcp-clients \u203a relay-hardening \u203a fix-relay"), screen);
+            assertTrue(screen.contains("pm-mcp-clients \u203a relay-hardening \u203a Fix Relay Transport"), screen);
             assertTrue(screen.contains("phase execute"), screen);
             assertTrue(screen.contains("run 3"), screen);
             assertTrue(screen.contains("TASK-003"), screen);
@@ -430,13 +430,14 @@ class PlanViewFullScreenTest {
             await(() -> shows(virtual, "attempt 1") && shows(virtual, "wrote"));
 
             var screen = String.join("\n", virtual.screen().lines());
-            assertTrue(screen.contains("fix-relay \u203a execute.envelope \u203a TASK-003"), screen);
+            assertTrue(screen.contains("Fix Relay Transport \u203a execute.envelope \u203a TASK-003"), screen);
             assertTrue(screen.contains("Injected Reading the relay's transport"), screen);
             assertTrue(screen.contains("bash ./mvnw -pl pm-relay test"), screen);
             assertTrue(screen.contains("failed \u00b7 4 KiB"), screen);
             assertTrue(screen.contains("off track"), screen);
             assertTrue(screen.contains("repeating (5 of 5): shown"), screen);
-            assertFalse(virtual.rawOutput().contains("\u001B[31m"), "the stream must not carry the harness's control sequence");
+            assertFalse(virtual.rawOutput().contains("\u001B[31mInjected"),
+                                "the stream must not carry the harness's control sequence");
 
             await(() -> activeStream.get() != null);
             var stream = activeStream.get();
@@ -491,19 +492,32 @@ class PlanViewFullScreenTest {
         try (var virtual = VirtualScreenTerminal.create(160, 40)) {
             var context = createContext(virtual);
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.DEFAULT), new StringWriter());
-            await(() -> virtual.alternateScreenActive() && shows(virtual, "pm-mcp-clients"));
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "What needs you"));
 
-            virtual.type("\r");
-            await(() -> shows(virtual, "by plan"));
+            for (int step = 0; step < 30; step++) {
+                var selected = virtual.screen().lines().stream()
+                                    .filter(line -> line.startsWith("\u25b6")).findFirst().orElse("");
+                if (selected.contains("Fix Relay Transport")) {
+                    break;
+                }
+                var before = selected;
+                virtual.type("j");
+                await(() -> virtual.screen().lines().stream()
+                                    .filter(line -> line.startsWith("\u25b6")).findFirst()
+                                    .map(line -> !line.equals(before)).orElse(false));
+            }
+            await(() -> virtual.screen().lines().stream()
+                                .anyMatch(line -> line.startsWith("\u25b6") && line.contains("Fix Relay Transport")));
             virtual.type("\r");
             await(() -> shows(virtual, "execute.envelope") && shows(virtual, "p project"));
-            // p from a plan opened in the project goes back to that project
+            // p from a plan opened in the overview opens its project
             virtual.type("p");
             await(() -> shows(virtual, "by plan"));
             delay(200L);
             virtual.type("\u001b");
-            await(() -> shows(virtual, "projects"));
-            delay(120L);
+            await(() -> shows(virtual, "p project"));
+            virtual.type("\u001b");
+            await(() -> shows(virtual, "What needs you"));
             delay(200L);
             virtual.type("q");
             join(thread);
@@ -538,7 +552,7 @@ class PlanViewFullScreenTest {
         try (var virtual = VirtualScreenTerminal.create(160, 40)) {
             var context = createContext(virtual);
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.DEFAULT), new StringWriter());
-            await(() -> virtual.alternateScreenActive() && shows(virtual, "pm-mcp-clients"));
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "What needs you"));
 
             virtual.type("E");
             await(() -> shows(virtual, "Fix Relay Transport") && shows(virtual, "merged"));

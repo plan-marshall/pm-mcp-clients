@@ -2160,8 +2160,9 @@
         {#if part.allow_own_words !== false}
           <div class="own-words-section">
             <Button
-              variant="ghost"
+              variant="secondary"
               size="sm"
+              class="own-words-toggle"
               disabled={answersHeld(dec)}
               aria-pressed={ownWordsMode[keyOf(dec, part, pIdx)] ? 'true' : 'false'}
               data-advisory={$t('decision.answer.own_words.title')}
@@ -2577,6 +2578,10 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+  }
+
+  .own-words-section :global(.own-words-toggle) {
+    align-self: flex-start;
   }
 
   .own-words-box,

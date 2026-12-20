@@ -269,7 +269,7 @@ class EpicViewCatalogueTest {
                 MessageCatalogue.format("en", "overview.epic.tokens_scope", Map.of("plans", 4)));
         assertEquals("1 plan and the epic's own tasks",
                 MessageCatalogue.format("en", "overview.epic.tokens_scope", Map.of("plans", 1)));
-        assertEquals("2 Pläne und die eigenen Tasks des Epics",
+        assertEquals("2 Pläne und die eigenen Aufgaben des Epics",
                 MessageCatalogue.format("de", "overview.epic.tokens_scope", Map.of("plans", 2)));
 
         assertEquals("Automatic: on", MessageCatalogue.format("en", "epic.views.mode", Map.of("mode", "on")));

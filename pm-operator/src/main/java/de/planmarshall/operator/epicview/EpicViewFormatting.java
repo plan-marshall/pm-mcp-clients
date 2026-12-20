@@ -213,7 +213,7 @@ public final class EpicViewFormatting {
         return switch (statusKey(row.status())) {
             case "shipped" -> Glyphs.CHECK;
             case RUNNING, "pausing" -> Glyphs.RUNNING;
-            case "paused" -> Glyphs.PAUSED_BARS;
+            case "paused" -> Glyphs.PAUSED;
             case STAGED -> Glyphs.PLANNED;
             case "cancelled", "abandoned", "returned" -> Glyphs.CROSS;
             case HELD, WAITING -> "!";

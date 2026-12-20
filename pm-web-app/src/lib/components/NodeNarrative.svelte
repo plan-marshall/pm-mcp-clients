@@ -12,6 +12,7 @@
   import { displayPruneReason, displayState } from '../display';
   import Icon from './Icon.svelte';
   import Link from './Link.svelte';
+  import StatusLabel from './StatusLabel.svelte';
   import WorkflowIcon from './WorkflowIcon.svelte';
   import { formatAddress, pathForRoute } from '../routes';
   import { switchTab } from '../navigation/history';
@@ -92,6 +93,26 @@
     }
     event.preventDefault();
     onSelectTask(taskId);
+  }
+
+  /**
+   * @param state a task status
+   * @returns the dot colour the state takes on the app's state label
+   */
+  function stateTone(state: string): 'neutral' | 'running' | 'attention' | 'danger' | 'success' {
+    switch (state) {
+      case 'running':
+        return 'running';
+      case 'waiting':
+      case 'waiting_for_you':
+        return 'attention';
+      case 'failed':
+        return 'danger';
+      case 'done':
+        return 'success';
+      default:
+        return 'neutral';
+    }
   }
 </script>
 
@@ -179,10 +200,12 @@
               <span class="child-task__fact child-task__attempt">
                 {$t('plan.node.attempt', { attempt: task.attempt })}
               </span>
-              <span
-                class="child-task__fact child-task__status badge badge--state badge--state-{task.status}"
-                >{displayState('task', task.status, $t)}</span
-              >
+              <span class="child-task__fact child-task__status">
+                <StatusLabel
+                  tone={stateTone(task.status)}
+                  label={displayState('task', task.status, $t)}
+                />
+              </span>
               {#if task.duration_seconds > 0}
                 <span class="child-task__fact child-task__duration mono">
                   {formatDuration(task.duration_seconds * 1000, $currentLocale)}
@@ -372,7 +395,7 @@
 
   .child-task__glyph,
   .child-node__glyph {
-    font-family: monospace;
+    font-family: var(--font-mono);
     font-weight: bold;
     width: 1.2rem;
     text-align: center;

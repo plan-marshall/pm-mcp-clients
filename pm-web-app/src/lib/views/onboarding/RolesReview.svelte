@@ -191,17 +191,6 @@
     );
   }
 
-  /** @param role the role's id @returns whether the operator changed the row's assignment */
-  function isChanged(role: RoleRow): boolean {
-    const draft = drafts[role.role];
-    if (!draft) return false;
-    return (
-      draft.harness_id !== (role.harness_id ?? '') ||
-      draft.model_id !== (role.model_id ?? '') ||
-      draft.effort !== (role.effort ?? '')
-    );
-  }
-
   /** @param role the role's id @returns whether no harness and model are assigned yet */
   function isOpen(role: RoleRow): boolean {
     const draft = draftOf(role);
@@ -212,7 +201,8 @@
    * Kinds of the origin word, one status label per row.
    *
    * - `unmet` is an open role: no chosen model of the class it needs;
-   * - `accepted` and `rejected` are the operator's decision on a steward's departure;
+   * - `accepted` is the operator's acceptance of a steward's departure, unless the row was edited
+   *   by hand afterwards; a rejected departure returns the row to the default unless edited;
    * - `changed` is the operator's own assignment;
    * - `steward` is a departure still to decide;
    * - `default` is the shipped assignment.
@@ -222,9 +212,9 @@
    */
   function originOf(role: RoleRow): string {
     const decision = decisions[role.role];
+    if (isHandChanged(role)) return 'changed';
     if (decision === 'accept') return 'accepted';
-    if (decision === 'reject') return 'rejected';
-    if (isChanged(role)) return 'changed';
+    if (decision === 'reject') return 'default';
     if (isOpen(role)) return 'unmet';
     return role.origin === 'steward' ? 'steward' : role.origin === 'changed' ? 'changed' : 'default';
   }

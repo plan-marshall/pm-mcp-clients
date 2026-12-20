@@ -143,12 +143,17 @@ describe('BottomBar component', () => {
     expect(moreBadge).toHaveTextContent('5');
   });
 
-  it('allows bottom bar labels to wrap without ellipsis or nowrap', () => {
+  it('allows bottom bar labels to wrap without ellipsis, nowrap or hyphenation', () => {
+    openRoute('overview');
+    const { getByTestId } = renderBar();
+    expect(getByTestId('bottom-decisions').querySelector('.bottom-bar__label')).not.toBeNull();
     const stylesheet = stylesheetOf(path.resolve(__dirname, 'BottomBar.svelte'));
     const labelRule = ruleOf(stylesheet, '.bottom-bar__label');
 
     expect(labelRule).not.toMatch(/text-overflow:\s*ellipsis/);
     expect(labelRule).not.toMatch(/white-space:\s*nowrap/);
+    expect(labelRule).toMatch(/hyphens:\s*none\s*;/);
+    expect(labelRule).toMatch(/overflow-wrap:\s*normal\s*;/);
   });
 
   it('renders bar and sheet destinations as links while keeping More as a button', async () => {

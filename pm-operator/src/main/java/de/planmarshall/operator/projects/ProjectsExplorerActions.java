@@ -77,7 +77,7 @@ public final class ProjectsExplorerActions {
             return released(locale);
         }
         var entries = new ArrayList<TuiMenuEntry>();
-        if (project.readiness() == ProjectReadiness.SETUP_NEEDS) {
+        if (ProjectsExplorerLevel.setupNeeds(project)) {
             entries.add(entry("c", CONTINUE_SETUP,
                                 MessageCatalogue.format(locale, "project.action.continue_setup", Map.of())));
             var reason = notReadyReason(locale, project);

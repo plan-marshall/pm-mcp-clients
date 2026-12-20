@@ -30,7 +30,7 @@ const NOTICES: Array<[key: string, en: string, de: string]> = [
   [
     'control.chat.at_boundary',
     'applies after the current task',
-    'gilt nach dem laufenden Task',
+    'gilt nach der laufenden Aufgabe',
   ],
   ['control.chat.at_start', 'applies when {plan} starts again', 'gilt, wenn {plan} wieder startet'],
   [

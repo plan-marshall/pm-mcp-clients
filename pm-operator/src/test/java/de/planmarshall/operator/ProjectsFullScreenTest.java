@@ -492,6 +492,21 @@ class ProjectsFullScreenTest {
     }
 
     @Test
+    @DisplayName("80x19 is too short for the explorer: names the reason and prints the list")
+    void commandTooShortListsWithReason() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(80, 19)) {
+            var context = createContext(virtual);
+            var out = new StringWriter();
+            var err = new StringWriter();
+            var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "projects");
+
+            assertEquals(0, code);
+            assertTrue(err.toString().contains("too small"), err.toString());
+            assertTrue(out.toString().contains("All projects"), out.toString());
+        }
+    }
+
+    @Test
     @DisplayName("the command keeps the scrollback list with --list")
     void commandListsWithListFlag() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {

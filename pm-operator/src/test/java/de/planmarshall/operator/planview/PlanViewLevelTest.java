@@ -368,9 +368,9 @@ class PlanViewLevelTest {
     @DisplayName("the header carries the path from the project through the epic and the plan to the node")
     void breadcrumb() throws Exception {
         var view = view();
-        assertEquals("pm-mcp-clients \u203a relay-hardening \u203a fix-relay \u203a execute.envelope",
+        assertEquals("pm-mcp-clients \u203a relay-hardening \u203a Fix Relay Transport \u203a execute.envelope",
                             view.breadcrumb("en", "node:execute.envelope"));
-        assertEquals("pm-mcp-clients \u203a relay-hardening \u203a fix-relay \u203a fix-relay",
+        assertEquals("pm-mcp-clients \u203a relay-hardening \u203a Fix Relay Transport \u203a Fix Relay Transport",
                             view.breadcrumb("en", "summary:plan"));
     }
 
@@ -470,9 +470,9 @@ class PlanViewLevelTest {
         var tree = TREE.replace("\"needs_operator\": false", "\"needs_operator\": true")
                             .replace("\"duration_seconds\": 7800,", "\"duration_seconds\": 0,")
                             .replace("\"pull_request_number\": 214,", "");
-        var line = summary(new PlanViewLevel(ProcessTree.fromJson(tree)));
+        var line = summary(new PlanViewLevel(ProcessTree.fromJson(tree), "decision Q-009", null));
 
-        assertTrue(line.endsWith("waits for you"), line);
+        assertTrue(line.endsWith("waits for decision Q-009"), line);
         assertFalse(line.contains("#214"), line);
         assertTrue(summary(view()).contains("#214"), summary(view()));
     }
@@ -515,7 +515,7 @@ class PlanViewLevelTest {
         var text = view.rows("en").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
         assertAll(
                             () -> assertTrue(text.contains("none yet"), text),
-                            () -> assertTrue(view.breadcrumb("en", "node:execute").contains("docs-typo")),
+                            () -> assertTrue(view.breadcrumb("en", "node:execute").contains("Docs")),
                             () -> assertFalse(view.footer("en").contains("e epic"))
         );
     }
@@ -682,5 +682,94 @@ class PlanViewLevelTest {
 
         assertTrue(ids(view).contains("task:TASK-001"));
         assertTrue(ids(view).contains("node:remediation"));
+    }
+
+    @Test
+    @DisplayName("the plan line names what a waiting plan waits for, once, and selects the waiting phase")
+    void waitingPlanLineAndSelection() throws Exception {
+        var tree = """
+                            {"plan_id":"drop-legacy-api","title":"Drop the legacy endpoints",
+                              "project":{"project_id":"pm-mcp-clients"},
+                              "current_phase":"finalize","phase_state":"waiting_for_you",
+                              "needs_operator":true,
+                              "nodes":[
+                                {"node_id":"init","title":"phase init","kind":"phase","state":"done"},
+                                {"node_id":"finalize","title":"phase finalize","kind":"phase",
+                                 "state":"waiting_for_operator","waits_for":"decision Q-009"}],
+                              "current_position_path":[]}
+                            """;
+        var view = new PlanViewLevel(ProcessTree.fromJson(tree), "decision Q-009", null);
+        var line = view.rows("en").stream().filter(row -> PlanViewLevel.SUMMARY_ROW_ID.equals(row.id()))
+                            .map(TuiRow::line).findFirst().orElse("");
+        assertAll(
+                            () -> assertTrue(line.contains("waits for decision Q-009"), line),
+                            () -> assertFalse(line.contains("waiting for you \u00b7 waits for you"), line),
+                            () -> assertEquals("node:finalize", view.initialRowId()));
+    }
+
+    @Test
+    @DisplayName("the plan line of a held plan names its hold")
+    void heldPlanLineNamesHold() throws Exception {
+        var tree = TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"held\"");
+        var view = new PlanViewLevel(ProcessTree.fromJson(tree), null, "holds: a condition since 14:02");
+        var line = view.rows("en").stream().filter(row -> PlanViewLevel.SUMMARY_ROW_ID.equals(row.id()))
+                            .map(TuiRow::line).findFirst().orElse("");
+        assertTrue(line.contains("holds: a condition since 14:02"), line);
+    }
+
+    @Test
+    @DisplayName("a live update replaces and clears the waits-for and hold summary details")
+    void updateRefreshesWaitsAndHold() throws Exception {
+        var view = new PlanViewLevel(ProcessTree.fromJson(TREE), "decision Q-009", "holds: a condition");
+        var old = summaryLine(view);
+        view.update(ProcessTree.fromJson(TREE), null, null);
+        var cleared = summaryLine(view);
+        view.update(ProcessTree.fromJson(TREE), "needs a fix", "holds: a resource");
+
+        assertAll(
+                            () -> assertTrue(old.contains("holds: a condition"), old),
+                            () -> assertFalse(cleared.contains("holds:"), cleared),
+                            () -> assertFalse(cleared.contains("decision Q-009"), cleared),
+                            () -> assertTrue(summaryLine(view).contains("needs a fix"), summaryLine(view)),
+                            () -> assertTrue(summaryLine(view).contains("holds: a resource"), summaryLine(view))
+        );
+    }
+
+    private static String summaryLine(PlanViewLevel view) {
+        return view.rows("en").stream().filter(row -> PlanViewLevel.SUMMARY_ROW_ID.equals(row.id()))
+                            .map(TuiRow::line).findFirst().orElseThrow();
+    }
+
+    @Test
+    @DisplayName("the fallback selection opens every closed ancestor above the waiting leaf")
+    void fallbackSelectionExpandsAncestors() throws Exception {
+        var tree = """
+                            {"plan_id":"deep-plan","title":"Deep Plan",
+                              "project":{"project_id":"pm-mcp-clients"},
+                              "current_phase":"execute","phase_state":"waiting_for_you","needs_operator":true,
+                              "nodes":[{"node_id":"execute","title":"phase execute","kind":"phase","state":"running",
+                                "sub_nodes":[{"node_id":"sub","title":"sub workflow","kind":"sub_workflow",
+                                  "state":"running","sub_nodes":[{"node_id":"leaf","title":"leaf","kind":"tasks",
+                                    "state":"waiting_for_operator"}]}]}],
+                              "current_position_path":[]}
+                            """;
+        var view = new PlanViewLevel(ProcessTree.fromJson(tree));
+
+        assertAll(
+                            () -> assertEquals("node:leaf", view.initialRowId()),
+                            () -> assertTrue(ids(view).contains("node:leaf"), ids(view).toString()),
+                            () -> assertTrue(ids(view).contains("node:sub"), ids(view).toString())
+        );
+    }
+
+    @Test
+    @DisplayName("a task lookup returns the leaf task's wire status")
+    void taskStatusOfLeafTask() throws Exception {
+        var view = view();
+        assertAll(
+                            () -> assertEquals("done", view.taskStatusOf("TASK-001")),
+                            () -> assertEquals("running", view.taskStatusOf("TASK-003")),
+                            () -> assertNull(view.taskStatusOf("UNKNOWN"))
+        );
     }
 }

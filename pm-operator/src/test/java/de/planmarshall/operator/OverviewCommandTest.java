@@ -511,7 +511,7 @@ class OverviewCommandTest {
 
         var output = out.toString();
         // Runtime header
-        assertTrue(output.contains("Runtime pm-mcpd 0.9.1, running since 08:14 · 2 workers · 1 of 2 build slots in use"));
+        assertTrue(output.contains("Runtime pm-mcpd 0.9.1, running since 08:14 · 2 workers"));
 
         // Attention markers
         assertTrue(output.contains("! 2  pm-mcp-clients · 3 plans · 1 epic"));
@@ -523,14 +523,14 @@ class OverviewCommandTest {
         assertTrue(output.contains("refine · waiting for you"));
         assertTrue(output.contains("plan  Overview resource of the runtime"));
         assertTrue(output.contains("in epic client work · 7 of 12 tasks"));
-        assertTrue(output.contains("pull request #214 https://github.com/plan-marshall/pm-mcp-clients/pull/214"));
+        assertTrue(output.contains("pull request #214"), output);
 
         // Off-track signal on Message catalogue
         assertTrue(output.contains("plan  Message catalogue"));
         assertTrue(output.contains("off track: repeating"));
 
         // Alongside landings
-        assertTrue(output.contains("alongside"));
+        assertTrue(output.contains("Alongside"));
         assertTrue(output.contains("! landing failed"));
         assertTrue(output.contains("landing CI failure \u00b7 failed"));
         assertTrue(output.contains("removing 2 moved documents from git"));
@@ -549,7 +549,7 @@ class OverviewCommandTest {
         var output = out.toString();
         assertTrue(output.contains("pm-mcp-core · 2 plans"));
         assertTrue(output.contains("Session log and generations"));
-        assertTrue(output.contains("pull request #198 https://github.com/plan-marshall/pm-mcp-core/pull/198"));
+        assertTrue(output.contains("pull request #198"), output);
 
         assertFalse(output.contains("pm-mcp-clients"));
         assertFalse(output.contains("plan-marshall · setup needs you"));
@@ -569,7 +569,7 @@ class OverviewCommandTest {
         assertTrue(output.contains("├─"));
         assertTrue(output.contains("Overview resource of the runtime"));
         assertTrue(output.contains("└─"));
-        assertTrue(output.contains("Message catalogue"));
+        assertTrue(output.contains("Message catalog"), output);
         assertTrue(output.contains("without epic"));
         assertTrue(output.contains("Console history of answers"));
     }

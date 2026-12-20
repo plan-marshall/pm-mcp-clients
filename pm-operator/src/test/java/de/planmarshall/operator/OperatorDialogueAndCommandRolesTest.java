@@ -417,12 +417,12 @@ class OperatorDialogueAndCommandRolesTest {
         var dumb = runNeedsCommand(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[33m!\u001b[0m new findings"),
-                                                "expected ATTENTION on the need marker glyph: " + coloured),
                             () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
-                            () -> assertTrue(TestText.plain(coloured).contains("new findings"),
-                                                "need text stays plain after the glyph: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("Review"),
+                                                "the printed act stays visible: " + coloured),
+                            () -> assertTrue(TestText.plain(coloured).contains("answer "),
+                                                "the printed command stays visible: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 

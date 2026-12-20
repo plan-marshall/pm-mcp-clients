@@ -119,7 +119,7 @@ class HandlerInterruptExitCodeTest {
             var started = new OperatorContext(environment, runtime.base().getParent(), true,
                                 ClientEnvironment.capture(environment), virtual::terminal, null);
 
-            var code = interruptedAt("What does the plan start from?",
+            var code = interruptedAt("What the plan starts from",
                                 () -> PmOperator.execute(started, new PrintWriter(out),
                                                     new PrintWriter(err), "plan", "add", "--project", SCENARIO_PROJECT));
 

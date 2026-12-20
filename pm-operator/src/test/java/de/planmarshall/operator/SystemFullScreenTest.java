@@ -289,7 +289,7 @@ class SystemFullScreenTest {
             }
         });
         thread.start();
-        await(() -> virtual.alternateScreenActive() && shows(virtual, "pm-mcp-clients"));
+        await(() -> virtual.alternateScreenActive() && shows(virtual, "What needs you"));
         virtual.type("S");
         await(() -> shows(virtual, "System \u00b7 pm-mcpd 0.9.1"));
         return thread;
@@ -379,7 +379,7 @@ class SystemFullScreenTest {
 
             // Leaving from the overview, not from the system level, must keep the choice too.
             virtual.type("\u001b");
-            await(() -> shows(virtual, "Running work"));
+            await(() -> shows(virtual, "What needs you"));
             virtual.type("q");
             join(thread);
         }
@@ -553,6 +553,24 @@ class SystemFullScreenTest {
 
             assertEquals(0, exit);
             assertTrue(err.toString().contains("too narrow"), err.toString());
+            assertTrue(out.toString().contains("Runtime"), out.toString());
+            assertTrue(out.toString().contains("System"), out.toString());
+        }
+    }
+
+    @Test
+    @DisplayName("80x19 is too short for system: names the reason and prints the snapshot")
+    void fallsBackBelowTwentyRows() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(80, 19)) {
+            var context = createContext(virtual);
+            context.setConsoleActive(true);
+            var out = new StringWriter();
+            var err = new StringWriter();
+
+            var exit = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "system");
+
+            assertEquals(0, exit);
+            assertTrue(err.toString().contains("too small"), err.toString());
             assertTrue(out.toString().contains("Runtime"), out.toString());
             assertTrue(out.toString().contains("System"), out.toString());
         }

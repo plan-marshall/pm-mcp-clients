@@ -1595,7 +1595,7 @@
   .unread-count {
     font-size: var(--text-sm);
     font-weight: var(--weight-semibold);
-    color: var(--color-brand);
+    color: var(--color-text-secondary);
   }
 
   .error-line {

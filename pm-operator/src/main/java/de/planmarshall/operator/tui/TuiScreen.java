@@ -29,10 +29,13 @@ import org.jspecify.annotations.Nullable;
  *                      {@code null} for the registry's footer
  * @param menu          the modal actions menu drawn below a row or the header, or {@code null}
  * @param banner        a progress line drawn below the header, or {@code null}
+ * @param needsCount    how many items need the operator, for the header's counts
+ * @param runsCount     how many plans run, for the header's counts
+ * @param pausedCount   how many plans are paused, for the header's counts
  */
 public record TuiScreen(String breadcrumb, TuiLevel.Kind kind, List<TuiRow> rows, int selectedIndex,
 String filter, boolean help, boolean connected, int reportsCount, @Nullable String footerText,
-@Nullable TuiMenu menu, @Nullable String banner) {
+@Nullable TuiMenu menu, @Nullable String banner, int needsCount, int runsCount, int pausedCount) {
 
     /**
      * @param breadcrumb    the header's left side
@@ -46,7 +49,8 @@ String filter, boolean help, boolean connected, int reportsCount, @Nullable Stri
      */
     public TuiScreen(String breadcrumb, TuiLevel.Kind kind, List<TuiRow> rows, int selectedIndex,
                         String filter, boolean help, boolean connected, int reportsCount) {
-        this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, null, null, null);
+        this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, null, null, null,
+                            0, 0, 0);
     }
 
     /**
@@ -64,7 +68,7 @@ String filter, boolean help, boolean connected, int reportsCount, @Nullable Stri
                         String filter, boolean help, boolean connected, int reportsCount,
                         @Nullable String footerText) {
         this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, footerText, null,
-                            null);
+                            null, 0, 0, 0);
     }
 
     /**
@@ -82,7 +86,28 @@ String filter, boolean help, boolean connected, int reportsCount, @Nullable Stri
     public TuiScreen(String breadcrumb, TuiLevel.Kind kind, List<TuiRow> rows, int selectedIndex,
                         String filter, boolean help, boolean connected, int reportsCount,
                         @Nullable String footerText, @Nullable TuiMenu menu) {
-        this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, footerText, menu, null);
+        this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, footerText, menu, null,
+                            0, 0, 0);
+    }
+
+    /**
+     * @param breadcrumb    the header's left side
+     * @param kind          the kind of level
+     * @param rows          the visible rows
+     * @param selectedIndex the index of the selected row, or {@code -1}
+     * @param filter        the filter text
+     * @param help          whether the help overlay is shown
+     * @param connected     whether the event stream is open
+     * @param reportsCount  the number of unread reports
+     * @param footerText    the footer to draw, or {@code null}
+     * @param menu          the modal menu, or {@code null}
+     * @param banner        a progress line below the header, or {@code null}
+     */
+    public TuiScreen(String breadcrumb, TuiLevel.Kind kind, List<TuiRow> rows, int selectedIndex,
+                        String filter, boolean help, boolean connected, int reportsCount,
+                        @Nullable String footerText, @Nullable TuiMenu menu, @Nullable String banner) {
+        this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, footerText, menu,
+                            banner, 0, 0, 0);
     }
 
     /**

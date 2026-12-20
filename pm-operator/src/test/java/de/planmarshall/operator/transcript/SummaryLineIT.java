@@ -61,7 +61,7 @@ class SummaryLineIT {
     void plansThenQPrintsTheLine() throws Exception {
         try (var runtime = start(StandardScenarios.RUNNING_WORK);
              var session = open(runtime, "plans")) {
-            assertTrue(session.awaitText("Running work", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
 
             session.send("q");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
@@ -83,7 +83,7 @@ class SummaryLineIT {
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
 
             session.send("plans\n");
-            assertTrue(session.awaitText("Running work", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
 
             session.send("q");
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
@@ -103,13 +103,13 @@ class SummaryLineIT {
     void planViewThenQNamesItsOwnPlace() throws Exception {
         try (var runtime = start(StandardScenarios.RUNNING_WORK);
              var session = open(runtime, "plan", "fix-relay")) {
-            assertTrue(session.awaitText("fix-relay", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("tokens so far", TIMEOUT), session.rawOutput());
 
             session.send("q");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
 
             var leaving = leavingLine(session.rawOutput());
-            assertTrue(leaving.contains("fix-relay"), leaving);
+            assertTrue(leaving.contains("Fix Relay Transport"), leaving);
             assertTrue(leaving.contains("nothing arrived"), leaving);
             assertFalse(leaving.contains("the overview"), leaving);
         }

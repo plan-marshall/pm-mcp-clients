@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.overview;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -24,9 +25,15 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.event.EventKind;
+import de.planmarshall.api.overview.ActivePlanSummary;
+import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorKind;
+import de.planmarshall.api.overview.NeedsOperatorPage;
+import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.ClientEnvironment;
@@ -157,6 +164,7 @@ class OverviewFullScreenAppTest {
                         """;
 
     private RuntimeFixture fixture;
+    private final Map<String, Integer> requestCounts = new ConcurrentHashMap<>();
     /** The list of what waits the fixture serves, or {@code null} to leave it unserved. */
     private volatile @Nullable String needsJson;
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
@@ -168,6 +176,7 @@ class OverviewFullScreenAppTest {
         fixture.writeToken("test-token");
         fixture.start((request, response) -> {
             var path = request.target();
+            requestCounts.merge(path, 1, Integer::sum);
             if ("/api/v1/status".equals(path)) {
                 response.json(200, STATUS_JSON);
             } else if ("/api/v1/projects".equals(path)) {
@@ -474,6 +483,62 @@ class OverviewFullScreenAppTest {
     }
 
     @Test
+    @DisplayName("a refresh reads each overview extras endpoint once, outside the repeated scan")
+    void refreshReadsExtrasOnce() throws Exception {
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var runtime = createContext(virtual).runtime(false);
+        app.loadInitialData(runtime);
+        requestCounts.clear();
+
+        app.refreshActiveLevels();
+
+        assertAll(
+                            () -> assertEquals(1, requestCounts.getOrDefault("/api/v1/projects/pm-mcp-clients", 0)),
+                            () -> assertEquals(1, requestCounts.getOrDefault(
+                                                "/api/v1/projects/pm-mcp-clients/ended?page=1", 0)),
+                            () -> assertEquals(1, requestCounts.getOrDefault("/api/v1/machine/needs-operator", 0))
+        );
+    }
+
+    @Test
+    @DisplayName("the production screen derives the needs, running and paused counts from the loaded overview")
+    void headerCountsComeFromTheLoadedOverview() throws Exception {
+        needsJson = """
+                            {"page":1,"total_pages":1,"has_newer":false,"has_older":false,"total":4,
+                             "items":[{"kind":"credential","link":"/api/v1/credentials/github",
+                                       "since":"2026-10-20T09:00:00Z","blocks":"nothing"}]}
+                            """;
+        var detail = new ProjectDetailResponse("p1", "Project One",
+                            List.of(new ActivePlanSummary("plan-1", "Run", "execute", "running", null,
+                                                                    Instant.now(), Instant.now(), 0, 0, null, null, null, null, null,
+                                                                    null, null, null, null),
+                                                new ActivePlanSummary("plan-2", "Pause", "execute", "paused", null,
+                                                                    Instant.now(), Instant.now(), 0, 0, null, null, null,
+                                                                    null, null, null, null, null, null)),
+                            List.of(), List.of());
+        var overview = new ProjectsOverviewLevel(List.of(), new NeedsOperatorPage(1, 1, false, false, 4,
+                                                List.of(new NeedsOperatorItem(NeedsOperatorKind.CREDENTIAL, null, null, null, null,
+                                                                    Instant.now(), "nothing"))),
+                            null, null, List.of(detail), List.of());
+        var counts = OverviewFullScreenApp.overviewHeaderCounts(overview);
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        app.loadInitialData(createContext(virtual).runtime(false));
+        var screen = app.buildScreen();
+
+        assertAll(
+                            () -> assertEquals(4, counts[0]),
+                            () -> assertEquals(1, counts[1]),
+                            () -> assertEquals(1, counts[2]),
+                            () -> assertEquals(4, screen.needsCount()),
+                            () -> assertEquals(1, screen.runsCount()),
+                            () -> assertEquals(0, screen.pausedCount()),
+                            () -> assertEquals(0, OverviewFullScreenApp.overviewHeaderCounts(null)[0])
+        );
+    }
+
+    @Test
     @DisplayName("saveState persists view state across navigation levels")
     void saveState() throws Exception {
         var virtual = VirtualScreenTerminal.create(120, 30);
@@ -586,10 +651,10 @@ class OverviewFullScreenAppTest {
     void switchingTheViewWithHelpOpenKeepsTheDepth() throws Exception {
         var virtual = VirtualScreenTerminal.create(120, 30);
         var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
-        app.loadInitialData(createContext(virtual).runtime(false));
+        var runtime = createContext(virtual).runtime(false);
+        app.loadInitialData(runtime);
         var handler = app.keyHandler();
-        app.stack().select("pm-mcp-clients");
-        assertTrue(handler.handle(TuiKeyAction.OPEN));
+        assertTrue(app.openProject(runtime, "pm-mcp-clients", false, null));
         var depth = app.stack().depth();
         assertTrue(handler.handle(TuiKeyAction.HELP));
 
@@ -609,10 +674,8 @@ class OverviewFullScreenAppTest {
 
         var handler = app.keyHandler();
 
-        // Open the project the fixture serves; the root carries the refusal of the unserved needs
-        // read above it, so the first row is not the project.
-        app.stack().select("pm-mcp-clients");
-        assertTrue(handler.handle(TuiKeyAction.OPEN));
+        // Open the project the fixture serves.
+        assertTrue(app.openProject(runtime, "pm-mcp-clients", false, null));
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
 
         // Help toggle on project view
@@ -647,10 +710,10 @@ class OverviewFullScreenAppTest {
     void endedPlanRefusalIsNamed() throws Exception {
         var virtual = VirtualScreenTerminal.create(120, 30);
         var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
-        app.loadInitialData(createContext(virtual).runtime(false));
+        var runtime = createContext(virtual).runtime(false);
+        app.loadInitialData(runtime);
         var handler = app.keyHandler();
-        app.stack().select("pm-mcp-clients");
-        assertTrue(handler.handle(TuiKeyAction.OPEN));
+        assertTrue(app.openProject(runtime, "pm-mcp-clients", false, null));
         assertTrue(handler.handle(TuiKeyAction.ENDED));
         app.stack().select("pln-relay-drops");
 
@@ -671,10 +734,8 @@ class OverviewFullScreenAppTest {
 
         var handler = app.keyHandler();
 
-        // Open the project the fixture serves; the root carries the refusal of the unserved needs
-        // read above it, so the first row is not the project.
-        app.stack().select("pm-mcp-clients");
-        assertTrue(handler.handle(TuiKeyAction.OPEN));
+        // Open the project the fixture serves.
+        assertTrue(app.openProject(runtime, "pm-mcp-clients", false, null));
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
 
         // Open ended level from project
@@ -697,9 +758,7 @@ class OverviewFullScreenAppTest {
         assertTrue(handler.handle(TuiKeyAction.BACK));
         assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
 
-        // Open ended level from the overview's project row (the first row is the unserved needs
-        // read's refusal).
-        app.stack().select("pm-mcp-clients");
+        // Open ended level from the overview root (the first enrolled project).
         assertTrue(handler.handle(TuiKeyAction.ENDED));
         assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind());
         assertTrue(handler.handle(TuiKeyAction.BACK));

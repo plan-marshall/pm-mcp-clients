@@ -281,15 +281,16 @@ public final class TuiKeyRegistry {
     static HelpGroup groupOf(TuiKeyAction action) {
         return switch (action) {
             case MOVE_UP, MOVE_DOWN, PAGE_UP, PAGE_DOWN, FIRST, LAST -> HelpGroup.MOVE;
-            case OPEN, CLOSE -> HelpGroup.OPEN;
+            case OPEN, CLOSE, OPEN_OBJECT -> HelpGroup.OPEN;
             case BACK, LEAVE -> HelpGroup.LEAVE;
-            case HELP, SWITCH_VIEW, EPIC -> HelpGroup.VIEWS;
+            case HELP, SWITCH_VIEW, EPIC, NEXT_BAND -> HelpGroup.VIEWS;
             // Every remaining action acts on the selected row or the view; there is no default, so
             // an action added later has to be classified before the build passes.
             case ACTIONS, WAITS, ENDED, SYSTEM, REPORTS, MARK_READ, MARK_ALL_READ, WINDOW, GROUP_BY,
                 PER_PROJECT, FAVOURITE, MOVE_FAVOURITE_UP, MOVE_FAVOURITE_DOWN, SORT, ADD_PROJECT,
                 ADD_EPIC, ADD_PLAN, RUNNING_WORK, SETUP, CONTINUE, ABANDON, ENROL_AGAIN, FILTER,
-                RELOAD, EXPAND_ALL, WHERE, NON_LANE, TOKENS, CHANGES, PROJECT, COMPLETION -> HelpGroup.ACT;
+                RELOAD, EXPAND_ALL, WHERE, NON_LANE, TOKENS, CHANGES, PROJECT, COMPLETION, TOGGLE_FOLD,
+                DIGIT_1, DIGIT_2, DIGIT_3, DIGIT_4, DIGIT_5, DIGIT_6, DIGIT_7, DIGIT_8, DIGIT_9 -> HelpGroup.ACT;
         };
     }
 
@@ -302,6 +303,7 @@ public final class TuiKeyRegistry {
             case ENTER, NEWLINE -> ENTER_LABEL;
             case ESC -> ESC_LABEL;
             case TAB -> TAB_LABEL;
+            case " " -> "Space";
             case PAGE_UP -> "PgUp";
             case PAGE_DOWN -> "PgDn";
             default -> trigger;
@@ -441,7 +443,7 @@ public final class TuiKeyRegistry {
             case MOVE_UP, MOVE_DOWN -> 10;
             case OPEN -> 20;
             case BACK -> 30;
-            case ACTIONS -> 40;
+            case ACTIONS, ADD_PROJECT -> 40;
             case HELP -> 50;
             case LEAVE -> 60;
             // The level's own acts on its row are kept before the generic tree keys.
@@ -618,9 +620,27 @@ public final class TuiKeyRegistry {
         overviewNavigation.add(new Binding("S", TuiKeyAction.SYSTEM));
         overviewNavigation.add(new Binding("R", TuiKeyAction.REPORTS));
         overviewNavigation.add(new Binding("!", TuiKeyAction.WAITS));
+        overviewNavigation.add(new Binding("o", TuiKeyAction.OPEN_OBJECT));
+        overviewNavigation.add(new Binding(" ", TuiKeyAction.TOGGLE_FOLD));
+        overviewNavigation.add(new Binding(TAB, TuiKeyAction.NEXT_BAND));
+        overviewNavigation.add(new Binding("1", TuiKeyAction.DIGIT_1));
+        overviewNavigation.add(new Binding("2", TuiKeyAction.DIGIT_2));
+        overviewNavigation.add(new Binding("3", TuiKeyAction.DIGIT_3));
+        overviewNavigation.add(new Binding("4", TuiKeyAction.DIGIT_4));
+        overviewNavigation.add(new Binding("5", TuiKeyAction.DIGIT_5));
+        overviewNavigation.add(new Binding("6", TuiKeyAction.DIGIT_6));
+        overviewNavigation.add(new Binding("7", TuiKeyAction.DIGIT_7));
+        overviewNavigation.add(new Binding("8", TuiKeyAction.DIGIT_8));
+        overviewNavigation.add(new Binding("9", TuiKeyAction.DIGIT_9));
         registry.put(TuiLevel.Kind.OVERVIEW, level(overviewNavigation,
                             footer(MOVE_LABEL, TuiKeyAction.MOVE_UP), footer(ENTER_LABEL, TuiKeyAction.OPEN),
                             footer("!", TuiKeyAction.WAITS),
+                            footer("E", TuiKeyAction.ENDED), footer("R", TuiKeyAction.REPORTS),
+                            footer("/", TuiKeyAction.FILTER), footer("?", TuiKeyAction.HELP),
+                            footer("q", TuiKeyAction.LEAVE)));
+        registry.put(TuiLevel.Kind.BAND, level(overviewNavigation,
+                            footer(MOVE_LABEL, TuiKeyAction.MOVE_UP), footer(ENTER_LABEL, TuiKeyAction.OPEN),
+                            footer(ESC_LABEL, TuiKeyAction.BACK),
                             footer("E", TuiKeyAction.ENDED), footer("R", TuiKeyAction.REPORTS),
                             footer("/", TuiKeyAction.FILTER), footer("?", TuiKeyAction.HELP),
                             footer("q", TuiKeyAction.LEAVE)));

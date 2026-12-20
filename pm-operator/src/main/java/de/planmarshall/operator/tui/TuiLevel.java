@@ -29,6 +29,8 @@ public record TuiLevel(Kind kind, @Nullable String id, String title) {
     public enum Kind {
         /** The Overview root: the running work of the machine. */
         OVERVIEW,
+        /** One band of the overview opened as a full-screen list. */
+        BAND,
         /** The Explorer root: the projects of the machine. */
         PROJECTS,
         /** One project, its plans grouped by plan. */

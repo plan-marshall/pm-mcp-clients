@@ -142,7 +142,7 @@ class TuiScreenDriverTest {
 
             assertAll(
                                 () -> assertTrue(active.alternateScreenActive()),
-                                () -> assertTrue(active.lines().getFirst().contains("\u25cf connected"),
+                                () -> assertFalse(active.lines().getFirst().contains("connected"),
                                                     active.lines().getFirst()),
                                 () -> assertTrue(text.contains("row number 1"), text),
                                 () -> assertTrue(text.contains("details of row 1"), text),
@@ -285,6 +285,44 @@ class TuiScreenDriverTest {
                                 () -> assertFalse(virtual.alternateScreenActive()),
                                 () -> assertEquals(0, virtual.alternation().entries())
             );
+        }
+    }
+
+    @Test
+    @DisplayName("a terminal below 20 rows does not open and prints the too-small text")
+    void tooSmallFallsBack() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(80, 19)) {
+            var stack = stack(3);
+            var result = new TuiScreenDriver(virtual.terminal(), "en")
+                                .run(() -> screen(stack, true), handler(stack));
+            assertAll(
+                                () -> assertEquals(TuiScreenDriver.Result.TOO_SMALL, result),
+                                () -> assertTrue(virtual.rawOutput().contains("too small"), virtual.rawOutput()),
+                                () -> assertFalse(virtual.alternateScreenActive()),
+                                () -> assertEquals(0, virtual.alternation().entries())
+            );
+        }
+    }
+
+    @Test
+    @DisplayName("a terminal of exactly 20 rows still draws")
+    void twentyRowsDraws() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(80, 20)) {
+            var stack = stack(3);
+            var thread = new Thread(() -> {
+                try {
+                    new TuiScreenDriver(virtual.terminal(), "en")
+                                        .run(() -> screen(stack, true), handler(stack));
+                } catch (IOException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            thread.start();
+            await(() -> virtual.alternateScreenActive()
+                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 0")));
+            virtual.type("q");
+            join(thread);
+            assertFalse(virtual.alternateScreenActive());
         }
     }
 
@@ -462,6 +500,18 @@ class TuiScreenDriverTest {
         }
 
         @Test
+        @DisplayName("does not open below the minimum height")
+        void refusesShortTerminal() throws Exception {
+            try (var virtual = VirtualScreenTerminal.create(80, 19)) {
+                assertFalse(TuiScreenDriver.canOpenFullScreen(context(true, Map.of()), virtual.terminal(),
+                                    TuiLayout.MIN_COLUMNS));
+                assertEquals(FullScreenAvailability.Reason.TOO_SMALL,
+                                    TuiScreenDriver.availability(context(true, Map.of()), virtual.terminal(),
+                                                        TuiLayout.MIN_COLUMNS).reason());
+            }
+        }
+
+        @Test
         @DisplayName("does not open on a non-interactive process")
         void refusesNonInteractive() throws Exception {
             try (var virtual = VirtualScreenTerminal.create(120, 30)) {
@@ -510,6 +560,7 @@ class TuiScreenDriverTest {
         void namesTheReason() throws Exception {
             try (var wide = VirtualScreenTerminal.create(120, 30);
                  var narrow = VirtualScreenTerminal.create(50, 20);
+                 var shortTerminal = VirtualScreenTerminal.create(80, 19);
                  var dumb = new DumbTerminal(new ByteArrayInputStream(new byte[0]),
                                      new ByteArrayOutputStream())) {
                 writeMachineConfig("{\"format_version\":1,\"console\":{\"full_screen\":true}}");
@@ -532,7 +583,11 @@ class TuiScreenDriverTest {
                                     () -> assertEquals(FullScreenAvailability.Reason.TOO_NARROW,
                                                         TuiScreenDriver.availability(context(true, Map.of()),
                                                                             narrow.terminal(), TuiLayout.MIN_COLUMNS)
-                                                                            .reason())
+                                                                            .reason()),
+                                    () -> assertEquals(FullScreenAvailability.Reason.TOO_SMALL,
+                                                        TuiScreenDriver.availability(context(true, Map.of()),
+                                                                            shortTerminal.terminal(),
+                                                                            TuiLayout.MIN_COLUMNS).reason())
                 );
 
                 writeMachineConfig("{\"format_version\":1,\"console\":{\"full_screen\":false}}");
