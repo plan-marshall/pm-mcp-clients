@@ -35,7 +35,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
+import org.jline.reader.Reference;
 import org.jline.reader.UserInterruptException;
 import org.jline.reader.impl.LineReaderImpl;
 import org.jline.terminal.impl.DumbTerminal;
@@ -594,6 +596,32 @@ class PmConsoleTest {
         assertAll(
                             () -> assertTrue(output.contains("Code " + code + ", gültig bis "), output),
                             () -> assertFalse(output.contains(", valid until "), output));
+    }
+
+    @Test
+    @DisplayName("the reverse-search widget shows the catalogue label and fills the matched history entry")
+    void reverseSearchWidgetFillsTheMatch() throws Exception {
+        var rendered = new ByteArrayOutputStream();
+        var input = new ByteArrayInputStream("\u0012hel\r\r".getBytes(StandardCharsets.UTF_8));
+        try (var terminal = new DumbTerminal(input, rendered)) {
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            reader.getHistory().add("status");
+            reader.getHistory().add("help");
+            var context = new OperatorContext(fixture.environment(), tempDir, true,
+                                ClientEnvironment.capture(fixture.environment()), () -> terminal, null);
+            reader.getWidgets().put(ConsoleHistorySearch.NAME, new ConsoleHistorySearch(context, reader));
+            var mainKeyMap = reader.getKeyMaps().get(LineReader.MAIN);
+            if (mainKeyMap != null) {
+                mainKeyMap.bind(new Reference(ConsoleHistorySearch.NAME), "\u0012");
+            }
+
+            var line = reader.readLine("pm \u203a ");
+
+            assertAll(
+                                () -> assertEquals("help", line),
+                                () -> assertTrue(rendered.toString(StandardCharsets.UTF_8).contains("reverse search: "),
+                                                    rendered.toString(StandardCharsets.UTF_8)));
+        }
     }
 
     @Test

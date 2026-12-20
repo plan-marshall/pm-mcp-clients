@@ -75,13 +75,13 @@ class ProjectSelectorTest {
         var secondId = Generators.letterStrings(4, 10).next() + "-2";
         var projects = List.of(project(firstId), project(secondId));
 
-        assertEquals(firstId, ProjectSelector.parseChoice("1", projects).projectId());
-        assertEquals(secondId, ProjectSelector.parseChoice(" 2 ", projects).projectId());
-        assertEquals(secondId, ProjectSelector.parseChoice(secondId, projects).projectId());
-        assertNull(ProjectSelector.parseChoice("q", projects));
-        assertNull(ProjectSelector.parseChoice("", projects));
-        assertNull(ProjectSelector.parseChoice("3", projects));
-        assertNull(ProjectSelector.parseChoice(null, projects));
+        assertEquals(firstId, ProjectSelector.parseChoice("en", "1", projects).projectId());
+        assertEquals(secondId, ProjectSelector.parseChoice("en", " 2 ", projects).projectId());
+        assertEquals(secondId, ProjectSelector.parseChoice("en", secondId, projects).projectId());
+        assertNull(ProjectSelector.parseChoice("en", "q", projects));
+        assertNull(ProjectSelector.parseChoice("en", "", projects));
+        assertNull(ProjectSelector.parseChoice("en", "3", projects));
+        assertNull(ProjectSelector.parseChoice("en", null, projects));
         var vId = project("v");
         assertAll(
                             () -> assertEquals(vId.projectId(), ProjectSelector.parseChoice("en", "v", List.of(vId))

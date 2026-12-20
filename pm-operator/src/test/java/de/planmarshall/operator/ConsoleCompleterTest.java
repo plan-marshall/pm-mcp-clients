@@ -23,7 +23,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.jline.reader.Candidate;
+import org.jline.reader.CompletingParsedLine;
 import org.jline.reader.LineReader;
+import org.jline.reader.LineReaderBuilder;
 import org.jline.reader.impl.DefaultParser;
 import org.jline.terminal.impl.DumbTerminal;
 
@@ -202,6 +204,86 @@ class ConsoleCompleterTest {
                             () -> assertFalse(String.valueOf(en.get(LineReader.COMPLETION_STYLE_LIST_GROUP))
                                                 .contains("fg:"))
         );
+    }
+
+    @Test
+    @DisplayName("the typo matcher drops the typed word itself and keeps the catalogue verbs")
+    void typoMatcherDropsTheTypedWord() {
+        var matcher = new ConsoleCompletionMatcher();
+        var line = new CompletingParsedLine() {
+            @Override
+            public String word() {
+                return "plsn";
+            }
+
+            @Override
+            public int wordCursor() {
+                return 4;
+            }
+
+            @Override
+            public int wordIndex() {
+                return 0;
+            }
+
+            @Override
+            public List<String> words() {
+                return List.of("plsn");
+            }
+
+            @Override
+            public String line() {
+                return "plsn";
+            }
+
+            @Override
+            public int cursor() {
+                return 4;
+            }
+
+            @Override
+            public CharSequence escape(CharSequence candidate, boolean quote) {
+                return candidate;
+            }
+
+            @Override
+            public int rawWordCursor() {
+                return 4;
+            }
+
+            @Override
+            public int rawWordLength() {
+                return 4;
+            }
+        };
+        matcher.compile(Map.of(LineReader.Option.COMPLETE_MATCHER_TYPO, true), true, line, false, 3,
+                            LineReader.ORIGINAL_GROUP_NAME);
+
+        var matches = matcher.matches(List.of(
+                            new Candidate("plan", "plan", "verbs", "sub-verbs", null, null, true),
+                            new Candidate("plans", "plans", "verbs", "overview", null, null, true)));
+
+        assertEquals(List.of("plan", "plans"),
+                            matches.stream().map(Candidate::value).sorted().toList());
+    }
+
+    @Test
+    @DisplayName("dialogue reads disable history and completion, and the console prompt turns both back on")
+    void dialogueReadsDisableHistoryAndCompletion() throws Exception {
+        var rendered = new ByteArrayOutputStream();
+        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            PmConsole.setDialogueMode(reader, true);
+            assertAll(
+                                () -> assertEquals(Boolean.TRUE, reader.getVariable(LineReader.DISABLE_HISTORY)),
+                                () -> assertEquals(Boolean.TRUE, reader.getVariable(LineReader.DISABLE_COMPLETION))
+            );
+            PmConsole.setDialogueMode(reader, false);
+            assertAll(
+                                () -> assertFalse(Boolean.TRUE.equals(reader.getVariable(LineReader.DISABLE_HISTORY))),
+                                () -> assertFalse(Boolean.TRUE.equals(reader.getVariable(LineReader.DISABLE_COMPLETION)))
+            );
+        }
     }
 
     @Test

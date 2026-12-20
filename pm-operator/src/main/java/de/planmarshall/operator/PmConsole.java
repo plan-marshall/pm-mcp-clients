@@ -65,7 +65,7 @@ import de.planmarshall.operator.tui.TuiScreenDriver;
 
 /**
  * The operator's interactive console REPL (04-console.adoc#console).
- * Manages badged prompts, pushed runtime events via {@code LineReader.printAbove(...)},
+ * Manages the needs-count prompt, pushed runtime events via {@code LineReader.printAbove(...)},
  * history persistence, and built-in navigation/control verbs.
  *
  * <p>The prompt, the badges, and every notice come from the message catalogue, and every text the
@@ -129,7 +129,7 @@ public final class PmConsole {
     private final AtomicBoolean running = new AtomicBoolean(true);
     private final AtomicBoolean reconnecting = new AtomicBoolean(false);
     private final AtomicInteger controlDCounter = new AtomicInteger();
-    /** The prompt's badges, replaced as a whole so a draw never sees a half-updated set. */
+    /** The badges of the waiting items, replaced as a whole so a draw never sees a half-updated set. */
     private final AtomicReference<List<ConsoleBadge>> badges = new AtomicReference<>(List.of());
     private final ConsoleNoticeBuffer noticeBuffer;
     private final NeedsOperatorNotices needsNotices = new NeedsOperatorNotices();
@@ -491,7 +491,7 @@ public final class PmConsole {
     /**
      * Replaces the setup badge and the window title after the dialogue, so a completed onboarding
      * leaves no badge, a stopped one names the step it stopped at, and the title never carries a
-     * badge the prompt has already dropped.
+     * badge the console no longer has.
      *
      * @param locale   the interface locale
      * @param terminal the terminal whose window title carries the badges

@@ -486,15 +486,6 @@ public final class ProjectSelector {
     }
 
     /**
-     * @param text     the operator's answer
-     * @param projects the projects as they were printed
-     * @return the chosen project, or {@code null} for _leave_
-     */
-    public static @Nullable EnrolledProject parseChoice(@Nullable String text, List<EnrolledProject> projects) {
-        return parseChoice("de", text, projects);
-    }
-
-    /**
      * Reads the choice of the project selector in the operator's language: a number, an exact id,
      * or the leave key the prompt prints.
      *
