@@ -1,0 +1,6 @@
+# Screen captures for PLAN-29: overview rows, status row, short kind words, German columns,
+# the selection marker and directional scroll indicators.
+#
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys
+
+refused-key-80x24-en | running-work | work.twenty-running | plans --project pm-mcp-clients | q | 80x24 | en_US.UTF-8 | - | \n

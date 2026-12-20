@@ -131,7 +131,15 @@ public final class TuiLayout {
             lines.add(new AttributedString(padLine(INDENT + text(banner), width)));
             bodyHeight--;
         }
+        var status = screen.status();
+        boolean drawStatus = status != null && !status.isBlank() && bodyHeight > 1;
+        if (drawStatus) {
+            bodyHeight--;
+        }
         lines.addAll(body(screen, width, columns, bodyHeight));
+        if (drawStatus) {
+            lines.add(new AttributedString(padLine(INDENT + text(status), width)));
+        }
         lines.add(rule(width));
         lines.add(footer(screen, width));
         return List.copyOf(lines);

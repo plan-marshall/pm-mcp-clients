@@ -127,7 +127,6 @@ public final class OverviewFullScreenApp {
     private static final String PROJECT_VERB = "project";
     private static final String VERB_ANSWER = "answer";
     private static final String VERB_SETUP = "setup";
-    private static final String STATUS_ROW_ID = "__status__";
     private static final String NEEDS_LEVEL = "needs";
     private static final String PROJECTS_LEVEL = "projects";
     private static final String PROJECT_LEVEL = "project";
@@ -1115,12 +1114,6 @@ public final class OverviewFullScreenApp {
         }
         var counts = overviewHeaderCounts(overviewModel);
         var rows = stack.visibleRows();
-        if (statusMessage != null && !statusMessage.isBlank()) {
-            var withStatus = new ArrayList<TuiRow>(rows.size() + 1);
-            withStatus.addAll(rows);
-            withStatus.add(TuiRow.leaf(STATUS_ROW_ID, "  " + statusMessage));
-            rows = withStatus;
-        }
         TuiMenu menu = null;
         if (projectMenu != null) {
             menu = projectMenu;
@@ -1143,7 +1136,8 @@ public final class OverviewFullScreenApp {
                             kind == TuiLevel.Kind.SYSTEM ? systemBanner : null,
                             counts[0],
                             counts[1],
-                            counts[2]
+                            counts[2],
+                            statusMessage
         );
     }
 

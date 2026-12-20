@@ -205,7 +205,7 @@ class OverviewReturnLevelsTest {
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
         assertEquals(first, app.stack().level().id());
         assertEquals(ErrorTexts.title("en", "not_found") + " " + ErrorTexts.cause("en", "not_found"),
-                            app.buildScreen().rows().getLast().line().trim());
+                            app.buildScreen().status());
     }
 
     @Test
@@ -573,8 +573,7 @@ class OverviewReturnLevelsTest {
 
         assertEquals(TuiLevel.Kind.EPIC, app.stack().level().kind());
         assertEquals(epicLevel, app.stack().level().id());
-        var rows = app.buildScreen().rows();
         assertEquals(ErrorTexts.title("en", "not_found") + " " + ErrorTexts.cause("en", "not_found"),
-                            rows.getLast().line().trim());
+                            app.buildScreen().status());
     }
 }
