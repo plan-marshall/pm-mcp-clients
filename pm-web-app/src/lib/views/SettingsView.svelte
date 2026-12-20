@@ -8,6 +8,8 @@
   import NumberField from '../components/NumberField.svelte';
   import SecretField from '../components/SecretField.svelte';
   import TextField from '../components/TextField.svelte';
+  import Marker from '../components/Marker.svelte';
+  import CredentialEntry from '../components/CredentialEntry.svelte';
   import FormStatus from '../components/FormStatus.svelte';
   import ActionBar from '../components/ActionBar.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
@@ -27,7 +29,7 @@
   import { isLoopbackSession } from '../utils/loopback';
   import ErrorState from '../components/ErrorState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { formatDay, formatTime } from '../display/format';
+  import { formatDay, formatLastUsed, formatTime, isTodayClock } from '../display/format';
   import {
     runtimeStore,
     navigateTo,
@@ -470,11 +472,22 @@
 
   /**
    * @param rawDate an ISO timestamp
-   * @returns its age in the unit that age has (`9 d ago`), or `since 14:02` for a moment of
-   *   today, measured at the list's own clock
+   * @returns its clock for a moment of today (`12:13`), or its age in the unit that age has
+   *   (`9 d ago`), measured at the list's own clock
    */
-  function formatRelative(rawDate?: string): string {
-    return formatTime(rawDate, 'relative', $currentLocale, new Date(clock));
+  function formatLastUsedAt(rawDate?: string): string {
+    return formatLastUsed(rawDate, $currentLocale, new Date(clock));
+  }
+
+  /**
+   * @param rawDate an ISO timestamp
+   * @returns the catalogue key of its last-used line: `at {clock}` for a moment of today, the
+   *   generic age form otherwise
+   */
+  function lastUsedKey(rawDate?: string): string {
+    return isTodayClock(rawDate, new Date(clock))
+      ? 'devices.list.last_used_at'
+      : 'devices.list.last_used';
   }
 
   /**
@@ -1178,7 +1191,12 @@
                 <span class="aspect-row__name">
                   {stepName(aspect.aspect)}
                 </span>
-                <span class="aspect-row__value">{aspect.summary}</span>
+                <span class="aspect-row__value">
+                  <span class="aspect-row__runtime"
+                    >{$t('web.settings.aspects.runtime_label')}</span
+                  >{' '}
+                  <span class="aspect-row__summary">{aspect.summary}</span>
+                </span>
                 <Button
                   variant="ghost"
                   on:click={() => openOnboardingStep(aspect.step)}
@@ -1369,8 +1387,8 @@
                       {:else}
                         <strong class="device-label">{device.label}</strong>
                         {#if isThisBrowser(device)}
-                          <span class="badge-current" data-testid="this-browser-badge">
-                            {$t('devices.list.this_one')}
+                          <span class="this-one-marker" data-testid="this-browser-badge">
+                            <Marker kind="this_one" />
                           </span>
                         {/if}
                       {/if}
@@ -1383,7 +1401,9 @@
                     </td>
                     <td class="text-secondary" title={formatDateTime(device.last_used_at)}>
                       <span class="visually-hidden">{formatDateTime(device.last_used_at)}</span>
-                      {$t('devices.list.last_used', { time: formatRelative(device.last_used_at) })}
+                      {$t(lastUsedKey(device.last_used_at), {
+                        time: formatLastUsedAt(device.last_used_at),
+                      })}
                     </td>
                     <td>
                       <ActionBar
@@ -1459,7 +1479,12 @@
                 <span class="aspect-row__name">
                   {stepName(aspect.aspect)}
                 </span>
-                <span class="aspect-row__value">{aspect.summary}</span>
+                <span class="aspect-row__value">
+                  <span class="aspect-row__runtime"
+                    >{$t('web.settings.aspects.runtime_label')}</span
+                  >{' '}
+                  <span class="aspect-row__summary">{aspect.summary}</span>
+                </span>
               </li>
             {/each}
           </ul>
@@ -1470,6 +1495,11 @@
           <h2 class="settings-section__title">{$t('web.settings.credentials.title')}</h2>
           {#if settings.credentials.length === 0}
             <p class="empty-text">{$t('web.settings.credentials.none')}</p>
+            <CredentialEntry
+              credentialKey="github"
+              label={$t('web.settings.credentials.provider.github')}
+              on:saved={() => void loadSettings()}
+            />
           {:else}
             <ul class="credential-list list-rows">
               {#each settings.credentials as credential}
@@ -1848,6 +1878,7 @@
    */
   .settings-section :global(.field),
   .settings-section :global(.radio-group),
+  .settings-section :global(.credential-entry),
   .settings-section .field-row {
     max-width: 480px;
   }
@@ -1909,6 +1940,10 @@
     font-size: var(--text-sm);
   }
 
+  .aspect-row__runtime {
+    color: var(--color-text-muted);
+  }
+
   .credential-row__expiry {
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
@@ -1955,15 +1990,9 @@
     color: var(--color-text-secondary);
   }
 
-  .badge-current {
-    display: inline-block;
-    padding: 2px 6px;
-    font-size: var(--text-xs);
-    background-color: var(--color-brand-subtle);
-    color: var(--color-brand);
-    border-radius: var(--radius-sm);
+  .this-one-marker {
+    display: inline-flex;
     margin-left: var(--space-2);
-    font-weight: 500;
   }
 
   .rename-inline {

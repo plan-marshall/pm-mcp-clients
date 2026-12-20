@@ -51,14 +51,14 @@ class OnboardingDialogueIT {
                         new GuidedStep("Ask the harnesses for their models, and a model for advice?", "\n"),
                         new GuidedStep("Choose the models plans may use", "y\n"),
                         new GuidedStep("Give every role a harness and a model", "\n1 2\n"),
-                        new GuidedStep("Where should this machine keep its tokens?", "\n"),
+                        new GuidedStep("Where this machine keeps its tokens", "\n"),
                         new GuidedStep("Check the macOS Keychain with a test entry?", "\n"),
                         new GuidedStep("Look for CLI tools and stored tokens?", "y\n"),
                         new GuidedStep("Choose what this machine works with", "y\n"),
                         new GuidedStep("SonarCloud needs a token", "\n"),
                         new GuidedStep("Store the SonarCloud token", "continue\n"),
                         new GuidedStep("Check the providers with their tokens?", "y\n"),
-                        new GuidedStep("How should plans run on this machine?", "\n"),
+                        new GuidedStep("How plans run on this machine", "\n"),
                         new GuidedStep("Review the setup of this machine", "\n"),
                         new GuidedStep("This machine is ready", "\n"));
 

@@ -303,7 +303,7 @@ class StateDialogueTest {
                             """, 10, true);
 
         assertEquals(12, frame.totalSteps());
-        assertEquals("[3/12] Identity \u00b7 How should the project be named?",
+        assertEquals("[3/12] Identity \u00b7 The project's name",
                             dialogue(new FakeSource(frame), "", new StringWriter()).stepLine(frame));
     }
 
@@ -341,7 +341,7 @@ class StateDialogueTest {
                             """, 10, true);
 
         assertEquals(10, frame.totalSteps());
-        assertEquals("[1/10] Identity \u00b7 How should the project be named?",
+        assertEquals("[1/10] Identity \u00b7 The project's name",
                             dialogue(new FakeSource(frame), "", new StringWriter()).stepLine(frame));
     }
 

@@ -523,7 +523,15 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
         'name: Drafted',
       ),
     );
-    expect(screen.getByTestId('designer-notice')).toHaveTextContent('Your draft from');
+    const notice = screen.getByTestId('designer-notice');
+    expect(notice).toHaveTextContent('Your draft from');
+    expect(notice).toHaveClass('designer__note--neutral');
+    expect(notice).toHaveAttribute('role', 'status');
+    expect(notice).not.toHaveClass('designer__notice');
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ProcessDesigner.svelte'));
+    expect(ruleOf(sheet, '.designer__note--neutral')).toContain('--color-bg-subtle');
+    expect(ruleOf(sheet, '.designer__note--neutral')).toContain('--color-text-secondary');
+    expect(ruleOf(sheet, '.designer__notice')).toContain('--color-danger');
   });
 
   it('keeps the frontmatter panel in step with the text and sets date and release on edit', async () => {
@@ -2772,9 +2780,18 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
 
     await chooseUnitAct('epic', 'read');
     const leave = await screen.findByTestId('designer-leave-dialog');
-    // A discard is a destructive act: the dialog names what it costs in the danger colour.
+    // A discard is a destructive act: the dialog names what it costs in the danger colour, with
+    // its question as a plain title rather than in the danger tone.
     expect(leave).toHaveClass('dialog--danger');
+    expect(leave).toHaveClass('dialog--plain-title');
     expect(leave).toHaveTextContent('The draft is thrown away; nothing is saved.');
+    const dialogSheet = stylesheetOf(path.resolve(__dirname, '../components/Dialog.svelte'));
+    expect(ruleOf(dialogSheet, '.dialog--danger.dialog--plain-title .dialog__title')).toContain(
+      '--color-text-primary',
+    );
+    expect(dialogSheet).toMatch(
+      /\.dialog--danger \.dialog__title,\s*\.dialog--danger \.dialog__consequences\s*\{[^}]*--color-danger/,
+    );
 
     await fireEvent.keyDown(window, { key: 'Escape' });
 

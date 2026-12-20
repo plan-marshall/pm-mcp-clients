@@ -33,6 +33,8 @@
   export let confirmDisabledReason: string | undefined = undefined;
   /** The test id of the dialog's own box; a composing dialog names itself. */
   export let testid = 'confirm-dialog';
+  /** Whether the question title stays in the plain text colour instead of the danger tone. */
+  export let plainTitle = false;
   /** Optional element focus returns to when the dialog is removed. */
   export let returnFocusElement: HTMLElement | null = null;
   /** Reports the confirmed act. */
@@ -64,7 +66,7 @@
   }
 </script>
 
-<Dialog {open} {title} danger {consequences} onClose={close} {testid} {returnFocusElement}>
+<Dialog {open} {title} danger {plainTitle} {consequences} onClose={close} {testid} {returnFocusElement}>
   <slot />
 
   {#if typedName !== undefined}

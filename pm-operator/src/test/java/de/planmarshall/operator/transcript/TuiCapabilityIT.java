@@ -474,7 +474,7 @@ class TuiCapabilityIT {
             assertTrue(session.awaitText("pm-mcp-clients", TIMEOUT), session.rawOutput());
             assertNoRawResidue("overview projects", session.screenText());
             session.send("\n");
-            assertTrue(session.awaitText("alongside", TIMEOUT), session.screenText());
+            assertTrue(session.awaitText("Alongside", TIMEOUT), session.screenText());
             assertNoRawResidue("overview", session.screenText());
             session.send("q");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());

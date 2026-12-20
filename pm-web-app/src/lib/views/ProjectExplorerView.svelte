@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t, currentLocale } from '../i18n';
+  import { t, currentLocale, hasMessage } from '../i18n';
   import { formatTime } from '../display/format';
   import { displayState } from '../display';
   import { epicPlans, runningPlanCount } from '../display/projectCounts';
@@ -16,6 +16,7 @@
     selectObjectTab,
   } from '../stores/runtime';
   import { openStartWork } from '../stores/start';
+  import { projectStepLabelOfName } from './projectSteps';
   import Button from '../components/Button.svelte';
   import TextField from '../components/TextField.svelte';
   import Icon from '../components/Icon.svelte';
@@ -1210,7 +1211,7 @@
                           {$t('project.adding.step', {
                             step: being.step_number,
                             total: being.total_steps,
-                            name: being.current_step,
+                            name: projectStepLabelOfName(being.current_step, $t, hasMessage),
                           })}
                         </span>
                       {/snippet}

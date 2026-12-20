@@ -304,9 +304,10 @@ describe('SecretField', () => {
       const style = styleOf(file);
       expect(style).toContain('var(--control-height)');
       expect(style).not.toMatch(REMOVED_OUTLINE);
-      const focus = ruleOf(style, '.secret-field__input:focus');
+      const focus = ruleOf(style, '.secret-field__input:focus-visible');
       expect(focus).toMatch(TRANSPARENT_OUTLINE);
       expect(focus).toContain('box-shadow: var(--focus-ring)');
+      expect(style).not.toMatch(/\.secret-field__input:focus\s*\{[^}]*--focus-ring/);
     });
 
     it('gives two instances without an id distinct ids of the uniqueId shape', () => {

@@ -32,7 +32,7 @@ import org.junit.jupiter.api.condition.OS;
 @EnabledOnOs({OS.MAC, OS.LINUX})
 class ProjectSetupDialogueIT {
 
-    private static final String PROMPT = "How should the project be named?";
+    private static final String PROMPT = "The project's name";
 
     @Test
     @DisplayName("q first: the dialogue leaves and sends nothing")

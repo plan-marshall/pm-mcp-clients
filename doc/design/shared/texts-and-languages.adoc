@@ -38,7 +38,7 @@ A question a model asks the operator is in the model language; the frame around 
 [#glossary]
 == Glossary: Words That Are Never Translated
 
-The domain vocabulary stays as it is in every language: it is what the operator reads in the provider, in git, and in the documentation, and a translation would make the same thing look like two. In German these words take the article in the column; they are written with a capital and inflected as German nouns where needed (_des Commits_, _die Pull Requests_).
+The domain vocabulary stays as it is in every language: it is what the operator reads in the provider, in git, and in the documentation, and a translation would make the same thing look like two. In German these words take the article in the column; they are written with a capital and inflected as German nouns where needed (_des Commits_, _die Pull Requests_). The parts of a plan and the roles are translated in German: `Task` is _Aufgabe_, `Deliverable` is _Liefergegenstand_, `Finding` is _Befund_ and `Role` is _Rolle_, each with the German noun's own article.
 
 [cols="1,1,3",options="header"]
 |===
@@ -54,9 +54,8 @@ The domain vocabulary stays as it is in every language: it is what the operator 
 |Token |das |a credential's secret; and the unit a model's input and output are counted in (<<numbers>>)
 |Provider |der |a git host, CI, or analysis service
 |Harness |der |a coding agent that runs workers
-|Role, Worker |die, der |a configured role, and a harness process serving it
+|Worker |der |a harness process serving a role
 |Plan, Epic |der, das |a plan, and an epic: the initiative of several plans that it coordinates (never called orchestrator)
-|Task, Deliverable, Finding |der, das, das |the parts of a plan; a finding is also an item of an epic's findings register, kept to be fixed (a watch is kept to be watched)
 |Outline |das |the plan's outline phase and its result
 |Waiver |der |the operator's waiver of a gate
 |Lane |die |a planning lane
@@ -89,14 +88,14 @@ A word not in the glossary is translated. A new domain word is added here before
 * *Short.* A title is one line; the explanation under it at most two sentences; detail goes behind _Why?_.
 * *No blame, no alarm.* An error says what failed, the answer received, and the fix; a "no" by the operator is never shown as an error.
 * *The same text in both clients.* A text is written once and used by the web app and the terminal; a text that only one client needs has a key only that client uses.
-* *German addresses the operator with _du_*, throughout and in every client; the imperative of a button follows it ("Suche nach Harnesses", "Prüfe erneut").
+* *German addresses the operator with _du_*, throughout and in every client; a standard button keeps the infinitive ("Harnesses suchen", "Erneut versuchen"), while a full sentence or instruction uses the _du_ imperative ("Prüfe es erneut.").
 * *Arguments, not concatenation.* Every variable part is an argument of the message (`{harness}`, `{count, plural, one {# role} other {# roles}}`), so that a translation can reorder it.
 
 [#acts-and-links]
 === Acts and Links
 
-* *An act is an imperative with its object*, short, in sentence case ("Start the plan", "End the plan…"; German "Starte den Plan", "Beende den Plan…"); without an object only where the object is obvious ("Save", "Speichere"). *A link names its destination as a noun* ("Completion report", "Abschlussbericht"). A noun never labels an act, with one exception: the settings of a thing, which open in a dialogue, are named by their noun and `…` ("Plan settings…", "Plan-Einstellungen…"). A question never labels a button.
-* *The acts that leave without acting* keep their one short word in German, the word every dialogue of the operating system uses: "Zurück", "Abbrechen", "Schließen", "Später". Every other act takes the _du_ imperative; _Retry_ is "Try again" / "Versuche es erneut" everywhere, and reconnecting is an act of its own.
+* *An act names its object*, short, in sentence case ("Start the plan", "End the plan…"); without an object only where the object is obvious ("Save"). A standard button keeps the infinitive in German ("Speichern", "Abbrechen", "Erneut versuchen"); the _du_ imperative applies to full sentences and instructions only ("Starte den Plan."). *A link names its destination as a noun* ("Completion report", "Abschlussbericht"). A noun never labels an act, with one exception: the settings of a thing, which open in a dialogue, are named by their noun and `…` ("Plan settings…", "Plan-Einstellungen…"). A question never labels a button.
+* *The acts that leave without acting* keep their one short word in German, the word every dialogue of the operating system uses: "Zurück", "Abbrechen", "Schließen", "Später". Full sentences and instructions take the _du_ imperative; a retry button reads "Try again" / "Erneut versuchen", a retry sentence "Try again" / "Versuche es erneut", and reconnecting is an act of its own.
 * *`…`* ends the label of an act if and only if a dialogue follows that asks for more: every confirmation, a rename, an upgrade ("End the plan…", "Release the project…"). A link never ends with `…`.
 * *One label, one act.* Two acts never share a label, and an act carries the same label in every view and in both clients. The end of a plan is "End the plan…" and the end of an epic "End the epic…", so "Cancel" / "Abbrechen" in a dialogue means only "close without acting".
 * *No glyph as a label* (`↑ ↓ ↻ × +`): an icon with its accessible name from the catalogue. No literal: every word is a key.

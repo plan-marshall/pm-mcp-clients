@@ -13,9 +13,11 @@ import {
   formatBytes,
   formatDay,
   formatDuration,
+  formatLastUsed,
   formatSplit,
   formatTime,
   formatTokens,
+  isTodayClock,
 } from './format';
 
 /**
@@ -76,6 +78,36 @@ function expectBothLocales(
   useCatalogue('de');
   expect(render('de')).toBe(german);
 }
+
+describe('formatLastUsed', () => {
+  beforeEach(() => {
+    useCatalogue('en');
+  });
+
+  it('renders a moment of today as its clock and an older one as its age', () => {
+    expectBothLocales(
+      (locale) => formatLastUsed(at(10, 16, 11, 25), locale, NOW),
+      '11:25',
+      '11:25',
+    );
+    expectBothLocales(
+      (locale) => formatLastUsed(at(10, 7, 12, 0), locale, NOW),
+      '9 d ago',
+      'vor 9 T',
+    );
+  });
+
+  it('keeps a future moment of today off the clock wording', () => {
+    const future = at(10, 16, 13, 0);
+    expect(isTodayClock(future, NOW)).toBe(false);
+    expect(isTodayClock(at(10, 16, 11, 25), NOW)).toBe(true);
+    expectBothLocales(
+      (locale) => formatLastUsed(future, locale, NOW),
+      'just now',
+      'gerade eben',
+    );
+  });
+});
 
 describe('formatTime', () => {
   beforeEach(() => {

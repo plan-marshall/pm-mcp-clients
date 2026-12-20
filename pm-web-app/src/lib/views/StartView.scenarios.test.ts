@@ -92,7 +92,7 @@ describe('start-sources: a plan from a description and from an issue of another 
     render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
 
     await screen.findByTestId('source-list');
-    expect(screen.getByTestId('sources-title')).toHaveTextContent('What does the plan start from?');
+    expect(screen.getByTestId('sources-title')).toHaveTextContent('What the plan starts from');
     expect(screen.getByTestId('source-continue')).toHaveAttribute('aria-disabled', 'true');
 
     await fireEvent.input(screen.getByTestId('description-input'), {

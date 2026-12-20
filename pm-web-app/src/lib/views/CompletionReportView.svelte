@@ -765,6 +765,15 @@
     margin: 0;
   }
 
+  .report-title:focus {
+    outline: 2px solid transparent;
+  }
+
+  .report-title:focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: var(--focus-ring);
+  }
+
   .ended-time {
     font-size: var(--text-sm);
   }

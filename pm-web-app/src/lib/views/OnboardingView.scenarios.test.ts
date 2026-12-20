@@ -1070,7 +1070,7 @@ describe('OnboardingView against the mock runtime states', () => {
     await fireEvent.click(screen.getByTestId('role-departure-reject-qgate'));
 
     const row = screen.getByTestId('role-row-qgate');
-    expect(row).toHaveTextContent('Departure rejected');
+    expect(row).toHaveTextContent('Default');
     expect(row).toHaveTextContent('claude · sonnet-5.5');
 
     await fireEvent.click(screen.getByTestId('roles-record'));
@@ -1081,6 +1081,48 @@ describe('OnboardingView against the mock runtime states', () => {
         departures: [{ role: 'qgate', decision: 'reject' }],
       }),
     );
+  });
+
+  it('marks a role changed by hand after rejecting its departure', async () => {
+    arrange(
+      onboardingState({
+        state: 'roles.review',
+        summary: 'Give every role a harness and a model',
+        roles: [
+          {
+            role: 'qgate',
+            class: 'read_only',
+            phase: 'review',
+            harness_id: 'opencode',
+            model_id: 'qwen-coder-32b',
+            effort: '',
+            origin: 'steward',
+            default: { harness_id: 'claude', model_id: 'sonnet-5.5', effort: 'medium' },
+            departure: {
+              harness_id: 'opencode',
+              model_id: 'qwen-coder-32b',
+              effort: '',
+              reason: 'reads only; a fast model suffices',
+            },
+          },
+        ],
+        links: { accept: { href: '/api/v1/onboarding/roles/validate', next: 'store.choose' } },
+      }),
+    );
+
+    render(OnboardingView);
+
+    await fireEvent.click(screen.getByTestId('role-departure-reject-qgate'));
+    const row = screen.getByTestId('role-row-qgate');
+    expect(row).toHaveTextContent('Default');
+
+    await fireEvent.click(screen.getByTestId('role-change-qgate'));
+    await fireEvent.input(screen.getByTestId('role-model-qgate'), {
+      target: { value: 'custom-model' },
+    });
+
+    expect(row).toHaveTextContent('Changed');
+    expect(row).toHaveTextContent('claude · custom-model');
   });
 
   it('marks a role the validation refused with its reason', () => {
@@ -2962,11 +3004,11 @@ describe('one heading order for both clients (D2)', () => {
     },
     { state: 'harness.tokens-complete', summary: 'English summary', title: 'Wie Claude Code den Tokenverbrauch meldet' },
     { state: 'catalogue.select', summary: 'English summary', title: 'Wähle die Modelle, die Pläne nutzen dürfen' },
-    { state: 'roles.review', summary: 'English summary', title: 'Gib jeder Role ein Harness und ein Modell' },
-    { state: 'store.choose', summary: 'English summary', title: 'Wo soll diese Maschine ihre Tokens aufbewahren?' },
+    { state: 'roles.review', summary: 'English summary', title: 'Gib jeder Rolle ein Harness und ein Modell' },
+    { state: 'store.choose', summary: 'English summary', title: 'Wo diese Maschine ihre Tokens aufbewahrt' },
     { state: 'providers.select', summary: 'English summary', title: 'Wähle, womit diese Maschine arbeitet' },
     { state: 'providers.failed', summary: 'English summary', title: 'Der Provider konnte nicht geprüft werden' },
-    { state: 'defaults.review', summary: 'English summary', title: 'Wie sollen Pläne auf dieser Maschine laufen?' },
+    { state: 'defaults.review', summary: 'English summary', title: 'Wie Pläne auf dieser Maschine laufen' },
     { state: 'auto.result', summary: 'English summary', title: 'Alles ist entschieden.' },
     { state: 'onboard.summary', summary: 'English summary', title: 'Prüfe die Einrichtung dieser Maschine' },
     { state: 'providers.verified', summary: 'English summary', title: 'Die Prüfung der Provider ist fertig' },

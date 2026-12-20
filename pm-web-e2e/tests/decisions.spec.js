@@ -179,7 +179,7 @@ test.describe('Decisions as a triage list (UC-PLN-2)', () => {
     await openDecisions(page);
     const detail = await openDecision(page, 'Q-007');
 
-    await detail.getByRole('button', { name: 'in my own words' }).click();
+    await detail.getByRole('button', { name: 'In my own words' }).click();
     await detail.getByTestId('own-words-Q-007-0').fill('Use a rebase to keep the history linear');
     await detail.getByRole('button', { name: 'Read back' }).click();
 
