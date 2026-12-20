@@ -77,7 +77,8 @@ public final class PmOperator implements Callable<Integer> {
     /** Exit code of a failed verb. */
     static final int EXIT_FAILURE = 1;
 
-    private static final String OPERATOR_NAME_SPACE = "pm-operator ";
+    private static final String PROGRAM_NAME = "pm-operator";
+    private static final String OPERATOR_NAME_SPACE = PROGRAM_NAME + " ";
 
     private final @Nullable OperatorContext context;
 
@@ -415,10 +416,10 @@ public final class PmOperator implements Callable<Integer> {
         var verb = cmd.getCommandName();
         if (first.startsWith("-")) {
             return MessageCatalogue.format(locale, prefix + "unknown_option",
-                                Map.of("option", first, "verb", verb, "hint", OPERATOR_NAME_SPACE + verb));
+                                Map.of("option", first, "verb", verb, "hint", PROGRAM_NAME));
         }
         return MessageCatalogue.format(locale, prefix + "unknown_argument",
-                            Map.of("argument", first, "verb", verb, "hint", OPERATOR_NAME_SPACE + verb));
+                            Map.of("argument", first, "verb", verb, "hint", PROGRAM_NAME));
     }
 
     private static int handleExecutionException(Exception exception, CommandLine command,

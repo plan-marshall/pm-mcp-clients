@@ -122,6 +122,8 @@ public final class ConsoleStatusBlock {
                             .append(style.paint(Style.Role.ATTENTION, Glyphs.PAUSED))
                             .append(' ')
                             .append(pausedText);
+        var plainSecond = "! " + needsText + GAP + Glyphs.RUNNING + " " + runsText + GAP + Glyphs.PAUSED + " "
+                            + pausedText;
         if (needs > 0) {
             var breakdownText = MessageCatalogue.format(locale, "operator.console.status.breakdown", Map.of(
                                 DECIDE, counts.get(DECIDE),
@@ -129,7 +131,7 @@ public final class ConsoleStatusBlock {
                                 UNBLOCK, counts.get(UNBLOCK),
                                 MACHINE, counts.get(MACHINE)));
             var extended = second + GAP + ": " + breakdownText;
-            if (width <= 0 || TuiLayout.displayWidth(extended) <= width) {
+            if (width <= 0 || TuiLayout.displayWidth(plainSecond + GAP + ": " + breakdownText) <= width) {
                 second.setLength(0);
                 second.append(extended);
             }

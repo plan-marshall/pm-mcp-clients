@@ -591,7 +591,9 @@ public final class ConsoleNotice {
         var subject = subjectOf(locale, source, payload);
         var summary = summaryOf(locale, source);
         var recommendation = isReversible(source) ? recommendationOf(source) : null;
-        var detail = recommendation != null ? summary + Glyphs.SEP + recommendation : summary;
+        var safeRecommendation = recommendation != null
+                            ? TerminalSanitizer.sanitizeLine(recommendation) : null;
+        var detail = safeRecommendation != null ? summary + Glyphs.SEP + safeRecommendation : summary;
         return noticeLine(locale, "decision", id, subject, detail, "answer " + id, style);
     }
 

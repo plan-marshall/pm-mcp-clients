@@ -18,7 +18,6 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -61,6 +60,7 @@ final class ConsoleCompleter implements Completer {
     private static final String PROJECT_ID = "project_id";
     private static final String DISPLAY_NAME = "display_name";
     private static final String HEADING_IDS = "operator.completion.heading.ids";
+    private static final String PAGE_QUERY = "?page=";
 
     private final OperatorContext context;
     private final CommandLine root;
@@ -93,23 +93,51 @@ final class ConsoleCompleter implements Completer {
             addVerbs(locale, "help", found);
         } else {
             var verb = normalizeVerb(preceding.getFirst());
-            var spec = root.getSubcommands().get(verb);
-            var valueOf = preceding.getLast();
-            if ("--project".equals(valueOf) && !current.startsWith("-")) {
-                addProjects(locale, found);
-            } else if (spec != null && preceding.size() >= 2 && valueOf.startsWith("-")
-                                && preceding.size() == 2) {
-                addOptionValues(locale, spec, valueOf, found);
+            var active = activeSpec(root.getSubcommands().get(verb), preceding);
+            var last = preceding.getLast();
+            var option = active != null && last.startsWith("-") ? findOption(active, last) : null;
+            if (option != null && option.arity().max() > 0 && !current.startsWith("-")) {
+                addOptionValues(locale, last, option, found);
             } else {
-                addAfterVerb(locale, verb, spec, preceding, current, found);
+                addAfterVerb(locale, verb, active, preceding, current, found);
             }
         }
-        var prefix = current.toLowerCase(Locale.ROOT);
-        for (var candidate : found.values()) {
-            if (candidate.value().toLowerCase(Locale.ROOT).startsWith(prefix)) {
-                candidates.add(candidate);
+        // JLine filters and typo-matches the candidates: returning the whole model lets its
+        // CompletionMatcherImpl offer a correction for a mistyped verb.
+        candidates.addAll(found.values());
+    }
+
+    private static @Nullable CommandLine activeSpec(@Nullable CommandLine verbSpec, List<String> preceding) {
+        var current = verbSpec;
+        for (int i = 1; i < preceding.size() && current != null; i++) {
+            var token = preceding.get(i);
+            if (token.startsWith("-")) {
+                var option = findOption(current, token);
+                if (option != null && option.arity().max() > 0) {
+                    int skipped = 0;
+                    while (skipped < option.arity().max() && i + 1 < preceding.size()
+                                        && !preceding.get(i + 1).startsWith("-")) {
+                        i++;
+                        skipped++;
+                    }
+                }
+            } else {
+                var sub = current.getSubcommands().get(token);
+                if (sub != null) {
+                    current = sub;
+                }
             }
         }
+        return current;
+    }
+
+    private static @Nullable OptionSpec findOption(CommandLine spec, String name) {
+        for (var option : spec.getCommandSpec().options()) {
+            if (Arrays.asList(option.names()).contains(name)) {
+                return option;
+            }
+        }
+        return null;
     }
 
     private static String currentWord(String typed, List<String> preceding) {
@@ -152,36 +180,17 @@ final class ConsoleCompleter implements Completer {
 
     private void addAfterVerb(String locale, String verb, @Nullable CommandLine spec, List<String> preceding,
                         String current, Map<String, Candidate> found) {
-        var subcommands = spec != null ? spec.getSubcommands() : Map.<String, CommandLine>of();
         var group = heading(locale, "operator.completion.heading.subcommands", Map.of("verb", verb));
-        if (subcommands.isEmpty()) {
+        if (spec != null) {
+            for (var sub : spec.getSubcommands().values()) {
+                var name = sub.getCommandName();
+                add(found, new Candidate(name, name, group, descriptionOf(sub), null, null, true));
+            }
             addSpecOptions(locale, spec, group, found);
-        } else {
-            addSubcommandCandidates(locale, spec, preceding, group, found);
         }
         if (!current.startsWith("-")) {
             addLiveIds(locale, verb, preceding, found);
         }
-    }
-
-    private void addSubcommandCandidates(String locale, @Nullable CommandLine spec, List<String> preceding,
-                        String group, Map<String, Candidate> found) {
-        var currentSpec = spec;
-        for (int i = 1; i < preceding.size() && currentSpec != null; i++) {
-            var next = currentSpec.getSubcommands().get(preceding.get(i));
-            if (next == null) {
-                break;
-            }
-            currentSpec = next;
-        }
-        if (currentSpec == null) {
-            return;
-        }
-        for (var sub : currentSpec.getSubcommands().values()) {
-            var name = sub.getCommandName();
-            add(found, new Candidate(name, name, group, descriptionOf(sub), null, null, true));
-        }
-        addSpecOptions(locale, currentSpec, group, found);
     }
 
     private void addSpecOptions(String locale, @Nullable CommandLine spec, String group,
@@ -206,7 +215,7 @@ final class ConsoleCompleter implements Completer {
         return description != null && description.length > 0 && description[0] != null ? description[0] : "";
     }
 
-    private void addOptionValues(String locale, CommandLine spec, String optionName, Map<String, Candidate> found) {
+    private void addOptionValues(String locale, String optionName, OptionSpec option, Map<String, Candidate> found) {
         if ("--by".equals(optionName)) {
             add(found, new Candidate("plan", "plan", null,
                                 MessageCatalogue.format(locale, "overview.view.by_plan.title", Map.of()), null, null,
@@ -216,15 +225,14 @@ final class ConsoleCompleter implements Completer {
                                 true));
             return;
         }
-        for (var option : spec.getCommandSpec().options()) {
-            if (!Arrays.asList(option.names()).contains(optionName)) {
-                continue;
-            }
-            var values = option.completionCandidates();
-            if (values != null) {
-                for (var value : values) {
-                    add(found, new Candidate(value, value, null, optionDescription(locale, option), null, null, true));
-                }
+        if ("--project".equals(optionName)) {
+            addProjects(locale, found);
+            return;
+        }
+        var values = option.completionCandidates();
+        if (values != null) {
+            for (var value : values) {
+                add(found, new Candidate(value, value, null, optionDescription(locale, option), null, null, true));
             }
         }
     }
@@ -232,7 +240,7 @@ final class ConsoleCompleter implements Completer {
     private void addProjects(String locale, Map<String, Candidate> found) {
         for (var project : projects()) {
             var id = project.getOrDefault(PROJECT_ID, "");
-            var description = project.getOrDefault(DISPLAY_NAME, id);
+            var description = TerminalSanitizer.sanitizeLine(project.getOrDefault(DISPLAY_NAME, id));
             add(found, new Candidate(id, id, null, description, null, null, true));
         }
         add(found, new Candidate(".", ".", null,
@@ -274,7 +282,7 @@ final class ConsoleCompleter implements Completer {
             return;
         }
         var title = item.plan() != null && item.plan().title() != null ? item.plan().title() : "";
-        var description = title.isBlank() ? waiting : title + Glyphs.SEP + waiting;
+        var description = TerminalSanitizer.sanitizeLine(title.isBlank() ? waiting : title + Glyphs.SEP + waiting);
         add(found, new Candidate(id, id, group, description, null, null, true));
     }
 
@@ -285,7 +293,8 @@ final class ConsoleCompleter implements Completer {
             if (!id.isBlank()) {
                 var title = plan.getOrDefault("title", id);
                 var state = Display.word(locale, "plan", plan.getOrDefault("state", ""));
-                add(found, new Candidate(id, id, group, title + Glyphs.SEP + state, null, null, true));
+                var description = TerminalSanitizer.sanitizeLine(title + Glyphs.SEP + state);
+                add(found, new Candidate(id, id, group, description, null, null, true));
             }
         }
     }
@@ -295,7 +304,8 @@ final class ConsoleCompleter implements Completer {
         for (var epic : epics()) {
             var id = epic.getOrDefault("id", "");
             if (!id.isBlank()) {
-                add(found, new Candidate(id, id, group, epic.getOrDefault("title", id), null, null, true));
+                var description = TerminalSanitizer.sanitizeLine(epic.getOrDefault("title", id));
+                add(found, new Candidate(id, id, group, description, null, null, true));
             }
         }
     }
@@ -306,7 +316,8 @@ final class ConsoleCompleter implements Completer {
         for (var report : reports()) {
             var id = report.getOrDefault("id", "");
             if (!id.isBlank()) {
-                add(found, new Candidate(id, id, group, report.getOrDefault("subject", id), null, null, true));
+                var description = TerminalSanitizer.sanitizeLine(report.getOrDefault("subject", id));
+                add(found, new Candidate(id, id, group, description, null, null, true));
             }
         }
     }
@@ -415,14 +426,25 @@ final class ConsoleCompleter implements Completer {
     }
 
     private List<NeedsOperatorItem> needsItems() {
-        try {
-            var response = context.runtime(false).send(HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR));
-            if (response.status() != 200) {
-                return List.of();
+        var items = new ArrayList<NeedsOperatorItem>();
+        int pageNumber = 1;
+        while (true) {
+            try {
+                var path = pageNumber <= 1 ? MachineApiPaths.NEEDS_OPERATOR
+                                    : MachineApiPaths.NEEDS_OPERATOR + PAGE_QUERY + pageNumber;
+                var response = context.runtime(false).send(HttpRequest.get(path));
+                if (response.status() != 200) {
+                    return items;
+                }
+                var page = NeedsOperatorPage.fromJson(response.bodyText());
+                items.addAll(page.items());
+                if (!page.hasOlder() || pageNumber >= page.totalPages()) {
+                    return items;
+                }
+                pageNumber++;
+            } catch (IOException _) {
+                return items;
             }
-            return NeedsOperatorPage.fromJson(response.bodyText()).items();
-        } catch (IOException _) {
-            return List.of();
         }
     }
 }
@@ -475,7 +497,7 @@ final class ConsoleHistorySearch implements Widget {
         var locale = context.clientEnvironment().locale();
         var prompt = MessageCatalogue.format(locale, "operator.console.history.search", Map.of());
         var query = new StringBuilder();
-        var match = new String[]{null};
+        var state = new SearchState();
         try {
             boolean done = false;
             while (!done) {
@@ -485,12 +507,12 @@ final class ConsoleHistorySearch implements Widget {
                 if (c < 0 || c == 3 || c == 27) {
                     done = true;
                 } else if (c == '\r' || c == '\n') {
-                    if (match[0] != null) {
-                        replaceBuffer(match[0]);
+                    if (state.line != null) {
+                        replaceBuffer(state.line);
                     }
                     done = true;
                 } else {
-                    handleKey(c, query, match);
+                    handleKey(c, query, state);
                 }
             }
         } catch (IOException _) {
@@ -503,23 +525,32 @@ final class ConsoleHistorySearch implements Widget {
         return true;
     }
 
-    private void handleKey(int c, StringBuilder query, String[] match) {
+    private void handleKey(int c, StringBuilder query, SearchState state) {
+        boolean queryChanged = false;
         if (c == 127 || c == 8) {
             if (!query.isEmpty()) {
                 query.deleteCharAt(query.length() - 1);
+                queryChanged = true;
             }
         } else if (c == 18) {
-            // Ctrl+R walks to the older match before the current one.
-            var start = match[0] != null ? indexOf(match[0]) - 1 : reader.getHistory().size() - 1;
-            var older = findBefore(query.toString(), start);
-            if (older != null) {
-                match[0] = older;
+            // Ctrl+R walks to the older match before the selected one, keeping it for Enter.
+            var history = reader.getHistory();
+            if (!history.isEmpty()) {
+                int start = state.index >= 0 ? state.index - 1 : history.last();
+                var older = findBefore(query.toString(), start);
+                if (older != null) {
+                    state.index = older.index();
+                    state.line = older.line();
+                }
             }
         } else if (c >= 32) {
             query.append((char) c);
+            queryChanged = true;
         }
-        if (!query.isEmpty()) {
-            match[0] = findBefore(query.toString(), reader.getHistory().size() - 1);
+        if (queryChanged) {
+            var newest = findBefore(query.toString(), reader.getHistory().last());
+            state.index = newest != null ? newest.index() : -1;
+            state.line = newest != null ? newest.line() : null;
         }
     }
 
@@ -529,25 +560,25 @@ final class ConsoleHistorySearch implements Widget {
         buffer.write(text);
     }
 
-    private int indexOf(String line) {
-        for (int i = reader.getHistory().size() - 1; i >= 0; i--) {
-            if (line.equals(reader.getHistory().get(i))) {
-                return i;
-            }
-        }
-        return reader.getHistory().size() - 1;
-    }
-
-    private @Nullable String findBefore(String query, int start) {
-        if (query.isEmpty()) {
+    private @Nullable HistoryHit findBefore(String query, int start) {
+        var history = reader.getHistory();
+        if (query.isEmpty() || history.isEmpty()) {
             return null;
         }
-        for (int i = Math.min(start, reader.getHistory().size() - 1); i >= 0; i--) {
-            var entry = reader.getHistory().get(i);
+        for (int i = Math.min(start, history.last()); i >= history.first(); i--) {
+            var entry = history.get(i);
             if (entry != null && entry.contains(query)) {
-                return entry;
+                return new HistoryHit(i, entry);
             }
         }
         return null;
+    }
+
+    private static final class SearchState {
+        private int index = -1;
+        private @Nullable String line;
+    }
+
+    private record HistoryHit(int index, String line) {
     }
 }

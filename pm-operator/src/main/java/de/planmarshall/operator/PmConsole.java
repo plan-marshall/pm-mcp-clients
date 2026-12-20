@@ -86,6 +86,7 @@ public final class PmConsole {
     private static final String PARAM_REASON = "reason";
     private static final String PARAM_VERSION = "version";
     private static final String UNKNOWN = "common.unknown";
+    private static final String RESET_EVENT = "reset";
 
     /** The notice kind of a question, named once for the switch labels and the badge-text scan. */
     private static final String KIND_QUESTION = "question";
@@ -135,6 +136,7 @@ public final class PmConsole {
     private final ReentrantLock badgeRefreshLock = new ReentrantLock();
     private final AtomicBoolean running = new AtomicBoolean(true);
     private final AtomicBoolean reconnecting = new AtomicBoolean(false);
+    private final AtomicBoolean resyncPending = new AtomicBoolean(false);
     private final AtomicInteger controlDCounter = new AtomicInteger();
     /** The badges of the waiting items, replaced as a whole so a draw never sees a half-updated set. */
     private final AtomicReference<List<ConsoleBadge>> badges = new AtomicReference<>(List.of());
@@ -151,6 +153,8 @@ public final class PmConsole {
     private volatile @Nullable String lastEventId;
     /** How many consecutive reconnects failed, for the exponential backoff. */
     private int reconnectAttempts;
+    /** The retry delay the stream last named, kept across a failed read of the same stream. */
+    private volatile long namedRetryMillis;
 
     /** The completer the console installed in its line reader, read back by the pin in the test. */
     private @Nullable ConsoleCompleter installedCompleter;
@@ -289,7 +293,7 @@ public final class PmConsole {
         badges.set(List.copyOf(initialBadges));
         lastStatus.set(entryResult.status());
         lifecycle.set(lifecycleOf(entryResult.status()));
-        readStatusExtras();
+        readStatusExtras(System.nanoTime(), context.runtime(false));
         printStatusBlock(out, terminal);
         updateWindowTitle(terminal);
         printFullScreenHint(out, terminal);
@@ -530,7 +534,7 @@ public final class PmConsole {
             badges.set(List.copyOf(EntryFlow.consoleBadges(locale, status, projectBadges, machineSteps)));
             lastStatus.set(status);
             lifecycle.set(lifecycleOf(status));
-            readStatusExtras();
+            readStatusExtras(startNanos, runtime);
         } catch (IOException _) {
             // the badge keeps what the entry flow reported
             return;
@@ -567,7 +571,7 @@ public final class PmConsole {
         } else if ("!".equals(verb)) {
             command = NEEDS + line.substring(verb.length());
         }
-        if (OperatorActs.isAct(line) && !checkAct(out, verb)) {
+        if (OperatorActs.isAct(line) && !checkAct(out, verb, terminal)) {
             return;
         }
         var resolved = resolveNumberedArgument(command, out, reader, terminal);
@@ -809,11 +813,12 @@ public final class PmConsole {
      * is entered without the gate, so the act is where the refusal belongs: the operator reads why
      * the act is refused and the console stays open.
      *
-     * @param out the console's writer
-     * @param act the verb the operator typed
+     * @param out      the console's writer
+     * @param act      the verb the operator typed
+     * @param terminal the active console terminal, or {@code null}
      * @return {@code true} when the act may run
      */
-    private boolean checkAct(PrintWriter out, String act) {
+    private boolean checkAct(PrintWriter out, String act, @Nullable Terminal terminal) {
         try {
             context.gate().verify();
             return true;
@@ -822,7 +827,7 @@ public final class PmConsole {
             if (refusalKey != null) {
                 var params = new LinkedHashMap<String, Object>(e.refusalParams());
                 params.put("act", act);
-                RefusalRenderer.renderParts(out, locale(), OperatorStyle.of(context), refusalKey, params);
+                RefusalRenderer.renderParts(out, locale(), OperatorStyle.of(context, terminal), refusalKey, params);
             } else {
                 out.println(e.getMessage());
                 out.flush();
@@ -1141,18 +1146,30 @@ public final class PmConsole {
                 printReconnected(reader);
             }
             var sseReader = exchange.events();
-            SseEvent event;
-            while (running.get() && (event = sseReader.next()) != null) {
-                if (event.id() != null && !event.id().isBlank()) {
-                    lastEventId = event.id();
+            try {
+                SseEvent event;
+                while (running.get() && (event = sseReader.next()) != null) {
+                    var previousEventId = lastEventId;
+                    if (event.id() != null && !event.id().isBlank()) {
+                        lastEventId = event.id();
+                    }
+                    handleSseEvent(event, reader);
+                    if (RESET_EVENT.equals(event.event()) && resyncPending.get()) {
+                        // The reset id is only accepted as the new cursor once a state read succeeded.
+                        lastEventId = previousEventId;
+                    }
                 }
-                handleSseEvent(event, reader);
+            } finally {
+                var streamRetry = sseReader.retryMillis();
+                if (streamRetry > 0) {
+                    namedRetryMillis = streamRetry;
+                }
             }
-            return reconnectDelay(reader, null, sseReader.retryMillis());
+            return reconnectDelay(reader, null, namedRetryMillis);
         } catch (IOException e) {
             var reason = e.getMessage() != null && !e.getMessage().isBlank()
                                 ? e.getMessage() : e.getClass().getSimpleName();
-            return reconnectDelay(reader, reason, 0L);
+            return reconnectDelay(reader, reason, namedRetryMillis);
         }
     }
 
@@ -1271,6 +1288,9 @@ public final class PmConsole {
     void applyConsoleEvent(@Nullable String eventName, Map<String, Object> eventMap, LineReader reader) {
         var locale = locale();
         var style = OperatorStyle.of(context, reader.getTerminal());
+        if (RESET_EVENT.equals(eventName)) {
+            resyncPending.set(true);
+        }
         var notices = noticesOf(locale, eventName, eventMap, style);
         for (var notice : notices) {
             var category = categoryOf(notice.kind());
@@ -1279,7 +1299,7 @@ public final class PmConsole {
             }
             notifyOperator(reader.getTerminal(), notice.kind(), eventMap, notice.place());
         }
-        if (!notices.isEmpty() || changesWaitingItems(eventName)
+        if (resyncPending.get() || !notices.isEmpty() || changesWaitingItems(eventName)
                             || NeedsOperatorNotices.isNeedsOperatorChanged(eventName, eventMap)
                             || isRuntimeLifecycleEvent(eventName)) {
             refreshBadges(reader.getTerminal());
@@ -1335,20 +1355,28 @@ public final class PmConsole {
      * @param terminal the terminal whose window title carries the badges
      */
     void refreshBadges(Terminal terminal) {
+        if (refreshBadgesNow(terminal)) {
+            resyncPending.set(false);
+        } else {
+            resyncPending.set(true);
+        }
+    }
+
+    private boolean refreshBadgesNow(Terminal terminal) {
         long startNanos = System.nanoTime();
         try {
             if (!badgeRefreshLock.tryLock(refreshBound.toNanos(), TimeUnit.NANOSECONDS)) {
-                return;
+                return false;
             }
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
-            return;
+            return false;
         }
         List<ConsoleBadge> refreshed;
         try {
             long remainingNanos = refreshBound.toNanos() - (System.nanoTime() - startNanos);
             if (remainingNanos <= 0) {
-                return;
+                return false;
             }
             var bound = Duration.ofNanos(remainingNanos);
             var runtime = context.runtime(false);
@@ -1364,29 +1392,38 @@ public final class PmConsole {
             }
             lastStatus.set(status);
             lifecycle.set(lifecycleOf(status));
-            readStatusExtras();
+            readStatusExtras(startNanos, runtime);
         } catch (IOException _) {
             // the runtime did not answer this read: keep the badges it last gave us
-            return;
+            return false;
         } finally {
             badgeRefreshLock.unlock();
         }
         updateWindowTitle(terminal);
+        return true;
     }
 
     /**
      * Reads the plan counts and the unread report count the status block shows. A read that fails
-     * keeps the last counts, so a stopped or unreachable runtime never clears the figures in the
-     * greeting.
+     * or runs past the remaining refresh deadline keeps the last counts, so a stopped or unreachable
+     * runtime never clears the figures in the greeting.
+     *
+     * @param startNanos when the refresh that owns these reads began
+     * @param runtime    the runtime client to read from
      */
-    private void readStatusExtras() {
-        readPlanCounts();
-        readUnreadReports();
+    private void readStatusExtras(long startNanos, RuntimeClient runtime) {
+        readPlanCounts(startNanos, runtime);
+        readUnreadReports(startNanos, runtime);
     }
 
-    private void readPlanCounts() {
+    private void readPlanCounts(long startNanos, RuntimeClient runtime) {
+        var remainingNanos = remainingRefreshNanos(startNanos);
+        if (remainingNanos <= 0) {
+            return;
+        }
         try {
-            var response = context.runtime(false).send(HttpRequest.get("/api/v1/plans"));
+            var response = EntryFlow.bounded(() -> runtime.send(HttpRequest.get("/api/v1/plans")),
+                                Duration.ofNanos(remainingNanos), "plans-read");
             if (response.status() != 200) {
                 return;
             }
@@ -1412,9 +1449,14 @@ public final class PmConsole {
         }
     }
 
-    private void readUnreadReports() {
+    private void readUnreadReports(long startNanos, RuntimeClient runtime) {
+        var remainingNanos = remainingRefreshNanos(startNanos);
+        if (remainingNanos <= 0) {
+            return;
+        }
         try {
-            var response = context.runtime(false).send(HttpRequest.get("/api/v1/reports"));
+            var response = EntryFlow.bounded(() -> runtime.send(HttpRequest.get("/api/v1/reports")),
+                                Duration.ofNanos(remainingNanos), "reports-read");
             if (response.status() == 200) {
                 var body = JsonTree.asObject(JsonTree.parse(response.body()));
                 if (body != null) {
@@ -1426,10 +1468,14 @@ public final class PmConsole {
         }
     }
 
+    private long remainingRefreshNanos(long startNanos) {
+        return refreshBound.toNanos() - (System.nanoTime() - startNanos);
+    }
+
     private void printStatusBlock(PrintWriter out, @Nullable Terminal terminal) {
         var terminalWidth = terminal != null ? terminal.getColumns() : 0;
         var block = ConsoleStatusBlock.format(locale(), lastStatus.get(), runningPlans.get(), pausedPlans.get(),
-                            unreadReports.get(), terminalWidth, OperatorStyle.of(context));
+                            unreadReports.get(), terminalWidth, OperatorStyle.of(context, terminal));
         for (var line : block.split("\n")) {
             out.println(AsciiOutput.text(context, line));
         }
@@ -1791,6 +1837,11 @@ public final class PmConsole {
      * @param reader the line reader the notice is printed above
      */
     private void issueFreshCodeAbove(LineReader reader) {
+        // Issuing a pairing code is an operator act: a replayed pairing event gets the same gate
+        // as one typed or received live, and a refused environment asks for no code.
+        if (!context.gate().permits()) {
+            return;
+        }
         var locale = locale();
         try {
             var pairing = new EntryFlow(context).issuePairingCode(context.runtime(true), webPort);

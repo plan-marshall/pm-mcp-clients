@@ -48,35 +48,44 @@ class ConsoleCompleterTest {
     }
 
     private Fixture fixture() throws Exception {
+        return fixture(false, "");
+    }
+
+    private Fixture fixture(boolean pagedNeeds, String suffix) throws Exception {
         var runtime = RuntimeFixture.create();
         runtime.start((request, response) -> {
             switch (request.target()) {
                 case "/api/v1/machine/needs-operator" -> response.json(200, """
-                                    {"page":1,"total_pages":1,"has_newer":false,"has_older":false,"total":3,"items":[
+                                    {"page":1,"total_pages":%d,"has_newer":false,"has_older":%b,"total":3,"items":[
                                       {"kind":"decision","link":"/api/v1/decisions/Q-007",
-                                       "plan":{"id":"fix-relay","title":"Fix Relay"},"blocks":"plan"},
+                                       "plan":{"id":"fix-relay","title":"Fix Relay%s"},"blocks":"plan"},
                                       {"kind":"waiver","link":"/api/v1/waivers/WR-2",
                                        "plan":{"id":"drop-legacy-api","title":"Drop legacy API"},"blocks":"plan"},
                                       {"kind":"stalled","link":"/api/v1/plans/fix-relay",
                                        "plan":{"id":"fix-relay","title":"Fix Relay"},"blocks":"plan"}]}
+                                    """.formatted(pagedNeeds ? 2 : 1, pagedNeeds, suffix));
+                case "/api/v1/machine/needs-operator?page=2" -> response.json(200, """
+                                    {"page":2,"total_pages":2,"has_newer":true,"has_older":false,"total":4,"items":[
+                                      {"kind":"decision","link":"/api/v1/decisions/Q-200",
+                                       "plan":{"id":"fix-relay","title":"Fix Relay"},"blocks":"plan"}]}
                                     """);
                 case "/api/v1/plans" -> response.json(200, """
                                     {"plans":[
-                                      {"id":"drop-legacy-api","title":"Drop legacy API","state":"waiting_for_you"},
-                                      {"id":"fix-relay","title":"Fix Relay","state":"running"},
+                                      {"id":"drop-legacy-api","title":"Drop legacy API%s","state":"waiting_for_you"},
+                                      {"id":"fix-relay","title":"Fix Relay%s","state":"running"},
                                       {"id":"docs-typo","title":"Docs typo","state":"paused"}]}
-                                    """);
+                                    """.formatted(suffix, suffix));
                 case "/api/v1/projects" -> response.json(200, """
                                     {"projects":[
-                                      {"project_id":"pm-mcp-clients","display_name":"pm-mcp-clients"},
+                                      {"project_id":"pm-mcp-clients","display_name":"pm-mcp-clients%s"},
                                       {"project_id":"plan-marshall","display_name":"plan-marshall"}]}
-                                    """);
+                                    """.formatted(suffix));
                 case "/api/v1/epics" -> response.json(200, """
-                                    {"epics":[{"id":"relay-hardening","title":"Relay Hardening"}]}
-                                    """);
+                                    {"epics":[{"id":"relay-hardening","title":"Relay Hardening%s"}]}
+                                    """.formatted(suffix));
                 case "/api/v1/reports" -> response.json(200, """
-                                    {"items":[{"id":"rep-0143","subject":"Ended: no change"}]}
-                                    """);
+                                    {"items":[{"id":"rep-0143","subject":"Ended: no change%s"}]}
+                                    """.formatted(suffix));
                 default -> response.send(404, null, "");
             }
         });
@@ -213,55 +222,79 @@ class ConsoleCompleterTest {
     }
 
     @Test
+    @DisplayName("option values complete after any option, and a flag is not mistaken for a value option")
+    void optionValuesAfterAnyOption() throws Exception {
+        var fx = fixture();
+        var runtime = fx.runtime();
+        try (runtime) {
+            var afterProject = complete(fx.completer(), "plans --project p --by ");
+            var afterFlag = complete(fx.completer(), "plans --ended --p");
+
+            assertAll(
+                                () -> assertEquals(List.of("plan", "epic"), values(afterProject)),
+                                () -> assertTrue(values(afterFlag).contains("--project"), values(afterFlag).toString())
+            );
+        }
+    }
+
+    @Test
+    @DisplayName("a mistyped verb reaches the typo matcher from the completer's own candidates")
+    void completerOutputIsTypoMatched() throws Exception {
+        var fx = fixture();
+        var runtime = fx.runtime();
+        try (runtime) {
+            var matcher = new ConsoleCompletionMatcher();
+            matcher.compile(Map.of(LineReader.Option.COMPLETE_MATCHER_TYPO, true), true, parsedLine("plsn"),
+                                false, 3, LineReader.ORIGINAL_GROUP_NAME);
+
+            var matches = matcher.matches(complete(fx.completer(), "plsn"));
+
+            assertAll(
+                                () -> assertTrue(matches.stream().anyMatch(c -> "plan".equals(c.value())),
+                                                    matches.toString()),
+                                () -> assertTrue(matches.stream().anyMatch(c -> "plans".equals(c.value())),
+                                                    matches.toString())
+            );
+        }
+    }
+
+    @Test
+    @DisplayName("answer completion reads every page of what waits")
+    void answerCompletesLaterNeedsPages() throws Exception {
+        var fx = fixture(true, "");
+        var runtime = fx.runtime();
+        try (runtime) {
+            var values = values(complete(fx.completer(), "answer "));
+
+            assertTrue(values.contains("Q-200"), values.toString());
+        }
+    }
+
+    @Test
+    @DisplayName("runtime titles in completion descriptions are sanitized to one safe line")
+    void completionDescriptionsAreSanitized() throws Exception {
+        var suffix = " \u0007\nRelay";
+        var fx = fixture(false, suffix);
+        var runtime = fx.runtime();
+        try (runtime) {
+            var candidates = new ArrayList<Candidate>();
+            for (var line : List.of("answer ", "plan ", "epic ", "reports open ", "plans --project ")) {
+                candidates.addAll(complete(fx.completer(), line));
+            }
+            var unsafe = candidates.stream()
+                                .filter(c -> c.descr() != null && (c.descr().contains("\n")
+                                                    || c.descr().contains("\u0007")))
+                                .toList();
+
+            assertTrue(unsafe.isEmpty(), unsafe.toString());
+        }
+    }
+
+    @Test
     @DisplayName("the typo matcher drops the typed word itself and keeps the catalogue verbs")
     void typoMatcherDropsTheTypedWord() {
         var matcher = new ConsoleCompletionMatcher();
-        var line = new CompletingParsedLine() {
-            @Override
-            public String word() {
-                return "plsn";
-            }
-
-            @Override
-            public int wordCursor() {
-                return 4;
-            }
-
-            @Override
-            public int wordIndex() {
-                return 0;
-            }
-
-            @Override
-            public List<String> words() {
-                return List.of("plsn");
-            }
-
-            @Override
-            public String line() {
-                return "plsn";
-            }
-
-            @Override
-            public int cursor() {
-                return 4;
-            }
-
-            @Override
-            public CharSequence escape(CharSequence candidate, boolean quote) {
-                return candidate;
-            }
-
-            @Override
-            public int rawWordCursor() {
-                return 4;
-            }
-
-            @Override
-            public int rawWordLength() {
-                return 4;
-            }
-        };
+        var line = parsedLine("plsn");
         matcher.compile(Map.of(LineReader.Option.COMPLETE_MATCHER_TYPO, true), true, line, false, 3,
                             LineReader.ORIGINAL_GROUP_NAME);
 
@@ -271,6 +304,55 @@ class ConsoleCompleterTest {
 
         assertEquals(List.of("plan", "plans"),
                             matches.stream().map(Candidate::value).sorted().toList());
+    }
+
+    private static CompletingParsedLine parsedLine(String word) {
+        return new CompletingParsedLine() {
+            @Override
+            public String word() {
+                return word;
+            }
+
+            @Override
+            public int wordCursor() {
+                return word.length();
+            }
+
+            @Override
+            public int wordIndex() {
+                return 0;
+            }
+
+            @Override
+            public List<String> words() {
+                return List.of(word);
+            }
+
+            @Override
+            public String line() {
+                return word;
+            }
+
+            @Override
+            public int cursor() {
+                return word.length();
+            }
+
+            @Override
+            public CharSequence escape(CharSequence candidate, boolean quote) {
+                return candidate;
+            }
+
+            @Override
+            public int rawWordCursor() {
+                return word.length();
+            }
+
+            @Override
+            public int rawWordLength() {
+                return word.length();
+            }
+        };
     }
 
     @Test

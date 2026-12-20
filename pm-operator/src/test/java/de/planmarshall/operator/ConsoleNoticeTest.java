@@ -457,6 +457,32 @@ class ConsoleNoticeTest {
         }
 
         @Test
+        @DisplayName("sanitizes a recommendation label in the one-line question notice")
+        void questionRecommendationIsSanitized() {
+            var event = Map.<String, Object>of("event", "decision.opened",
+                                "data", Map.of("decision", Map.of(
+                                                    "id", "Q-022",
+                                                    "subject", "plan fix-relay",
+                                                    "blocks", "plan",
+                                                    "description", "The change conflicts with main.",
+                                                    "parts", List.of(Map.of(
+                                                                        "recommendation", "2",
+                                                                        "options", List.of(
+                                                                                            Map.of("key", "1", "label", "Keep"),
+                                                                                            Map.of("key", "2",
+                                                                                                                "label",
+                                                                                                                "Rebase\nonto main\u0007")))))));
+            var notice = ConsoleNotice.fromEventMap("en", "decision.opened", event);
+
+            assertAll(
+                                () -> assertNotNull(notice),
+                                () -> assertFalse(notice.contains("\n"), notice),
+                                () -> assertFalse(notice.contains("\u0007"), notice),
+                                () -> assertTrue(notice.contains("2) Rebase onto main"), notice)
+            );
+        }
+
+        @Test
         @DisplayName("omits the recommendation of a costly or irreversible decision")
         void irreversibleDecisionHidesRecommendation() {
             for (var reversibility : List.of("irreversible", "costly")) {

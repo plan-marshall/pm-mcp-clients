@@ -230,6 +230,15 @@ class ConsoleStatusBlockTest {
     }
 
     @Test
+    @DisplayName("measures the breakdown on the visible line, without the SGR sequences of its style")
+    void styledBreakdownIsMeasuredWithoutSgr() {
+        var styled = new Style(true, true);
+        var block = ConsoleStatusBlock.format("en", status("running"), 3, 2, 7, 100, styled);
+
+        assertTrue(block.contains("decide"), block);
+    }
+
+    @Test
     @DisplayName("omits the breakdown whole at 80 columns")
     void omitsBreakdownAt80() {
         var block = ConsoleStatusBlock.format("en", status("running"), 3, 2, 7, 80, PLAIN);

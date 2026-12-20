@@ -74,16 +74,19 @@ class UsageHintsTest {
     }
 
     @Test
-    @DisplayName("the shell unknown option names the verb and pm-operator <verb> --help")
+    @DisplayName("the shell unknown option says pm-operator --help, which opens help")
     void shellUnknownOptionNamesTheVerb() throws Exception {
         var result = run("", "status", "--no-such-option");
         var err = TestText.plain(result.err());
+        var help = run("", "--help");
+        var helpText = TestText.plain(help.out() + help.err());
 
         assertAll(
                             () -> assertEquals(2, result.code()),
                             () -> assertTrue(err.contains("--no-such-option is not an option for status"), err),
-                            () -> assertTrue(err.contains("pm-operator status --help lists them"), err),
-                            () -> assertFalse(err.contains("\u2192 help lists them."), err)
+                            () -> assertTrue(err.contains("pm-operator --help lists them"), err),
+                            () -> assertFalse(err.contains("\u2192 help lists them."), err),
+                            () -> assertEquals(0, help.code(), "the suggested help command works: " + helpText)
         );
     }
 
