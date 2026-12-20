@@ -74,9 +74,6 @@ class MnemonicCollisionTest {
 
     private static void assertClean(ActionsMenu menu, String context) {
         assertAll(context,
-                            () -> assertTrue(menu.droppedActions().isEmpty(),
-                                                context + " silently dropped " + menu.droppedActions()
-                                                                    + " from " + triggers(menu.entries())),
                             () -> assertEquals(new HashSet<>(triggers(menu.entries())).size(),
                                                 menu.entries().size(),
                                                 context + " repeats a mnemonic: " + triggers(menu.entries())),

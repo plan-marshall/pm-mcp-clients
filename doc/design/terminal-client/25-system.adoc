@@ -310,9 +310,17 @@ The texts of the view and of the acts are those of link:../shared/system-texts.a
 |{by, select, role {by role} other {by model}}
 |{by, select, role {pro Rolle} other {pro Modell}}
 
+|`operator.system.keys.group_by`
+|group by
+|gruppiere
+
 |`operator.system.keys.per_project`
 |per project
 |pro Projekt
+
+|`operator.system.keys.project_scope`
+|switch project
+|wechsle Projekt
 
 |`operator.system.follow`
 |{commands}

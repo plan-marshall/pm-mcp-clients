@@ -118,7 +118,6 @@ class ActionMenusTest {
         assertTrue(labels.get(2).startsWith("Cancel"), labels.toString());
         assertTrue(labels.get(3).startsWith("Chat"), labels.toString());
         assertTrue(labels.get(4).startsWith("Plan settings"), labels.toString());
-        assertTrue(menu.droppedActions().isEmpty(), menu.droppedActions().toString());
     }
 
     @Test
@@ -321,10 +320,9 @@ class ActionMenusTest {
     @DisplayName("a menu without an entry is refused")
     void emptyMenu() {
         List<TuiMenuEntry> none = List.of();
-        List<String> noneDropped = List.of();
 
         assertThrows(IllegalArgumentException.class,
-                            () -> new ActionsMenu("subject", ActionsMenu.Subject.PLAN, null, none, noneDropped));
+                            () -> new ActionsMenu("subject", ActionsMenu.Subject.PLAN, null, none));
     }
 
     @Test

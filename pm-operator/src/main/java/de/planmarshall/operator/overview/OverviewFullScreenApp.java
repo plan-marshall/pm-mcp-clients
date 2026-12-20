@@ -1426,7 +1426,6 @@ public final class OverviewFullScreenApp {
         menuEpic = null;
         menuDecision = openDecision;
         actionsMenu = ActionMenus.plan(locale, actions, hold, openDecision, rowId);
-        reportDroppedActions(actionsMenu);
         if (decisionUnreadable) {
             statusMessage = MessageCatalogue.format(locale, "operator.actions.decision_unreadable",
                                 Map.of("plan", planId));
@@ -1464,7 +1463,6 @@ public final class OverviewFullScreenApp {
                                                 resource != null ? resource.findings().newCount() : 0,
                                                 resource != null ? resource.watches().open() : 0),
                             rowId);
-        reportDroppedActions(actionsMenu);
     }
 
     private void openLandingActions(String unit, String rowId) {
@@ -1482,14 +1480,6 @@ public final class OverviewFullScreenApp {
         menuEpic = null;
         actionsMenu = ActionMenus.landing(locale, unit,
                             landing != null ? landing.holdKind() : null, rowId);
-    }
-
-    private void reportDroppedActions(ActionsMenu menu) {
-        if (menu.droppedActions().isEmpty()) {
-            return;
-        }
-        statusMessage = MessageCatalogue.format(locale, "operator.actions.dropped",
-                            Map.of("actions", String.join(", ", menu.droppedActions())));
     }
 
     /**

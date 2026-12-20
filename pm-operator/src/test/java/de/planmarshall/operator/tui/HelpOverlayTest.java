@@ -88,12 +88,12 @@ class HelpOverlayTest {
     }
 
     @Test
-    @DisplayName("the system help names the default grouping target, not the current state")
+    @DisplayName("the system help names the grouping and scope switches in every state")
     void systemHelpNamesDefaultGroupingTarget() {
-        assertTrue(String.join("\n", TuiKeyRegistry.helpGroups(TuiLevel.Kind.SYSTEM, "en"))
-                            .contains("b by role"));
-        assertTrue(String.join("\n", TuiKeyRegistry.helpGroups(TuiLevel.Kind.SYSTEM, "de"))
-                            .contains("b pro Rolle"));
+        var en = String.join("\n", TuiKeyRegistry.helpGroups(TuiLevel.Kind.SYSTEM, "en"));
+        var de = String.join("\n", TuiKeyRegistry.helpGroups(TuiLevel.Kind.SYSTEM, "de"));
+        assertTrue(en.contains("b group by") && en.contains("p switch project"), en);
+        assertTrue(de.contains("b gruppiere") && de.contains("p wechsle Projekt"), de);
     }
 
     @Test

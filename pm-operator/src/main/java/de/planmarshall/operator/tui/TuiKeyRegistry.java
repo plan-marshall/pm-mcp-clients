@@ -548,10 +548,6 @@ public final class TuiKeyRegistry {
             params.put("view", MessageCatalogue.format(locale, "overview.view." + other, Map.of()));
         } else if (action == TuiKeyAction.REPORTS) {
             params.put("count", reportsCount);
-        } else if (action == TuiKeyAction.GROUP_BY && kind == TuiLevel.Kind.SYSTEM) {
-            // The static overlay names the act's target in the initial grouping; the footer carries
-            // the live target (SystemLevel.footer).
-            params.put("by", "role");
         }
         return MessageCatalogue.format(locale, planKey(action, kind), params);
     }
@@ -630,8 +626,8 @@ public final class TuiKeyRegistry {
     private static String systemKey(TuiKeyAction action) {
         var key = switch (action) {
             case WINDOW -> "operator.system.keys.window";
-            case GROUP_BY -> "operator.system.keys.by";
-            case PER_PROJECT -> "operator.system.keys.per_project";
+            case GROUP_BY -> "operator.system.keys.group_by";
+            case PER_PROJECT -> "operator.system.keys.project_scope";
             default -> null;
         };
         return key != null ? key : action.textKey();
@@ -896,8 +892,7 @@ public final class TuiKeyRegistry {
         bindings.add(new Binding("c", TuiKeyAction.COMPLETION));
         // The keys of the overview hold here too (16-plan-view.adoc#full-screen-keys): what waits
         // in the plan, and the system and reports levels, which the registry binds on every level.
-        // Tab does not: the registry binds it on the projects root, the project levels and the overview
-        // root.
+        // Tab does not: the registry binds it on the overview root and the project levels.
         bindings.add(new Binding(" ", TuiKeyAction.TOGGLE_FOLD));
         bindings.add(new Binding("!", TuiKeyAction.WAITS));
         bindings.add(new Binding("E", TuiKeyAction.ENDED));

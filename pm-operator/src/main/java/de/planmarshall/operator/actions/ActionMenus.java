@@ -67,20 +67,19 @@ public final class ActionMenus {
                         @Nullable String openDecision, @Nullable String rowId) {
         var entries = new ArrayList<TuiMenuEntry>();
         var used = new HashSet<String>();
-        var dropped = new ArrayList<String>();
-        addDecision(entries, used, dropped, locale, actions.state(), openDecision);
+        addDecision(entries, used, locale, actions.state(), openDecision);
         boolean holdEnds = false;
         if (hold != null) {
-            holdEnds = addHoldActs(entries, used, dropped, locale, hold);
+            holdEnds = addHoldActs(entries, used, locale, hold);
         }
         for (var availability : actions.actions()) {
             var action = availability.action();
             if (holdEnds && (ACTION_CANCEL.equals(action) || "abandon".equals(action))) {
                 continue;
             }
-            add(entries, used, dropped, availability, planLabel(locale, action), locale);
+            add(entries, used, availability, planLabel(locale, action), locale);
         }
-        return new ActionsMenu(actions.subjectId(), ActionsMenu.Subject.PLAN, rowId, entries, dropped);
+        return new ActionsMenu(actions.subjectId(), ActionsMenu.Subject.PLAN, rowId, entries);
     }
 
     /**
@@ -94,16 +93,15 @@ public final class ActionMenus {
                         @Nullable String rowId) {
         var entries = new ArrayList<TuiMenuEntry>();
         var used = new HashSet<String>();
-        var dropped = new ArrayList<String>();
-        boolean holdCancels = addEpicHoldActs(entries, used, dropped, locale, actions.holdKind());
+        boolean holdCancels = addEpicHoldActs(entries, used, locale, actions.holdKind());
         for (var availability : actions.actions()) {
             var action = availability.action();
             if (holdCancels && ACTION_CANCEL.equals(action)) {
                 continue;
             }
-            add(entries, used, dropped, availability, epicLabel(locale, action, labels), locale);
+            add(entries, used, availability, epicLabel(locale, action, labels), locale);
         }
-        return new ActionsMenu(actions.subjectId(), ActionsMenu.Subject.EPIC, rowId, entries, dropped);
+        return new ActionsMenu(actions.subjectId(), ActionsMenu.Subject.EPIC, rowId, entries);
     }
 
     /**
@@ -136,7 +134,7 @@ public final class ActionMenus {
         var label = MessageCatalogue.format(locale, "operator.actions.ended", Map.of("name", subject));
         var chat = MessageCatalogue.format(locale, KEY_PLAN_CHAT, Map.of()) + ELLIPSIS;
         var entry = TuiMenuEntry.enabled(key(locale, ACTION_CHAT), ACTION_CHAT, label + "   " + chat);
-        return new ActionsMenu(subjectId, ActionsMenu.Subject.ENDED, rowId, List.of(entry), List.of());
+        return new ActionsMenu(subjectId, ActionsMenu.Subject.ENDED, rowId, List.of(entry));
     }
 
     /**
@@ -150,16 +148,15 @@ public final class ActionMenus {
                         @Nullable String rowId) {
         var entries = new ArrayList<TuiMenuEntry>();
         var used = new HashSet<String>();
-        var dropped = new ArrayList<String>();
-        addHoldAct(entries, used, dropped, locale, ACTION_RETRY);
-        addHoldAct(entries, used, dropped, locale, HoldActs.SHOW_PR);
+        addHoldAct(entries, used, locale, ACTION_RETRY);
+        addHoldAct(entries, used, locale, HoldActs.SHOW_PR);
         if ("landing_failed".equals(holdKind)) {
-            addHoldAct(entries, used, dropped, locale, HoldActs.GIVE_UP_REMOVAL);
+            addHoldAct(entries, used, locale, HoldActs.GIVE_UP_REMOVAL);
         }
-        return new ActionsMenu(landingId, ActionsMenu.Subject.LANDING, rowId, entries, dropped);
+        return new ActionsMenu(landingId, ActionsMenu.Subject.LANDING, rowId, entries);
     }
 
-    private static void addDecision(List<TuiMenuEntry> entries, Set<String> used, List<String> dropped,
+    private static void addDecision(List<TuiMenuEntry> entries, Set<String> used,
                         String locale, String state, @Nullable String openDecision) {
         if (openDecision == null || openDecision.isBlank() || !waitsForDecision(state)) {
             return;
@@ -173,7 +170,7 @@ public final class ActionMenus {
                                                 Map.of("id", openDecision))));
     }
 
-    private static boolean addHoldActs(List<TuiMenuEntry> entries, Set<String> used, List<String> dropped,
+    private static boolean addHoldActs(List<TuiMenuEntry> entries, Set<String> used,
                         String locale, HoldRecord hold) {
         boolean ends = hold.offers(HoldActs.END_PLAN) || hold.offers(HoldActs.ABORT);
         for (var act : hold.acts()) {
@@ -182,43 +179,43 @@ public final class ActionMenus {
             if (HoldActs.isLandingAct(act) || HoldActs.CANCEL_EPIC.equals(act)) {
                 continue;
             }
-            addHoldAct(entries, used, dropped, locale, act);
+            addHoldAct(entries, used, locale, act);
         }
         return ends;
     }
 
     private static boolean addEpicHoldActs(List<TuiMenuEntry> entries, Set<String> used,
-                        List<String> dropped, String locale, @Nullable String holdKind) {
+                        String locale, @Nullable String holdKind) {
         if (holdKind == null) {
             return false;
         }
         switch (holdKind) {
             case "landing_failed" -> {
-                addHoldAct(entries, used, dropped, locale, ACTION_RETRY);
-                addHoldAct(entries, used, dropped, locale, HoldActs.SHOW_PR);
-                addHoldAct(entries, used, dropped, locale, HoldActs.GIVE_UP_REMOVAL);
+                addHoldAct(entries, used, locale, ACTION_RETRY);
+                addHoldAct(entries, used, locale, HoldActs.SHOW_PR);
+                addHoldAct(entries, used, locale, HoldActs.GIVE_UP_REMOVAL);
             }
             case "integrity_hold" -> {
-                addHoldAct(entries, used, dropped, locale, ACTION_RETRY);
-                addHoldAct(entries, used, dropped, locale, HoldActs.ACCEPT);
+                addHoldAct(entries, used, locale, ACTION_RETRY);
+                addHoldAct(entries, used, locale, HoldActs.ACCEPT);
             }
             case "stalled" -> {
-                addHoldAct(entries, used, dropped, locale, ACTION_RETRY);
-                addHoldAct(entries, used, dropped, locale, "recycle");
+                addHoldAct(entries, used, locale, ACTION_RETRY);
+                addHoldAct(entries, used, locale, "recycle");
             }
             case "condition" -> {
-                addHoldAct(entries, used, dropped, locale, ACTION_RETRY);
-                addHoldAct(entries, used, dropped, locale, "grant");
-                addHoldAct(entries, used, dropped, locale, "add_credential");
-                addHoldAct(entries, used, dropped, locale, "raise_budget");
+                addHoldAct(entries, used, locale, ACTION_RETRY);
+                addHoldAct(entries, used, locale, "grant");
+                addHoldAct(entries, used, locale, "add_credential");
+                addHoldAct(entries, used, locale, "raise_budget");
             }
-            default -> addHoldAct(entries, used, dropped, locale, ACTION_RETRY);
+            default -> addHoldAct(entries, used, locale, ACTION_RETRY);
         }
-        addHoldAct(entries, used, dropped, locale, HoldActs.CANCEL_EPIC);
+        addHoldAct(entries, used, locale, HoldActs.CANCEL_EPIC);
         return true;
     }
 
-    private static void addHoldAct(List<TuiMenuEntry> entries, Set<String> used, List<String> dropped,
+    private static void addHoldAct(List<TuiMenuEntry> entries, Set<String> used,
                         String locale, String act) {
         var trigger = key(locale, act);
         if (!used.add(trigger)) {
@@ -227,7 +224,7 @@ public final class ActionMenus {
         entries.add(TuiMenuEntry.enabled(trigger, act, holdLabel(locale, act)));
     }
 
-    private static void add(List<TuiMenuEntry> entries, Set<String> used, List<String> dropped,
+    private static void add(List<TuiMenuEntry> entries, Set<String> used,
                         ActionAvailability availability, String label, String locale) {
         var trigger = key(locale, availability.action());
         if (!used.add(trigger)) {
