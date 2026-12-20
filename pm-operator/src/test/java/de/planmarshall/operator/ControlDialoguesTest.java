@@ -1338,7 +1338,7 @@ class ControlDialoguesTest {
             var text = out.toString();
             assertTrue(text.contains("x) End the plan…   › "), text);
             assertFalse(text.contains("›  ›"), text);
-            assertTrue(text.contains(input + " is not offered here: r, w, x, q"), text);
+            assertTrue(text.contains(input + " is not offered here: r, y, x, q"), text);
             assertTrue(resolveBody(server).contains("\"act\":\"retry\""), server.requests().toString());
         }
 
@@ -1434,7 +1434,7 @@ class ControlDialoguesTest {
         }
 
         @ParameterizedTest(name = "{0} declined")
-        @CsvSource({"x,n", "c,n", "x,later"})
+        @CsvSource({"x,n", "i,n", "x,later"})
         @DisplayName("a declined confirmation sends nothing")
         void declinedSendsNothing(String key, String answer) throws Exception {
             var server = serveHolds(released, "x".equals(key) ? END_HOLD : INTEGRITY_HOLD);
@@ -1508,7 +1508,7 @@ class ControlDialoguesTest {
                                   "acts":["show_pr","end_plan"]}]
                                 """.formatted(number);
             var server = serveHolds(released, landing);
-            script("p\nq\n");
+            script("v\nq\n");
 
             assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
 
