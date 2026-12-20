@@ -169,30 +169,42 @@ class PmConsoleTest {
      * @return the console's whole output
      */
     private String executeConsole(String locale, String... commands) throws Exception {
-        fixture.start((request, response) -> {
-            var target = request.target();
-            if ("/api/v1/status".equals(target)) {
-                response.json(200, """
-                                    {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":false,"port":7420}}
-                                    """);
-            } else if ("/api/v1/web/devices".equals(target)) {
-                response.json(200, "[]");
-            } else if ("/api/v1/reports".equals(target)) {
-                response.json(200, "{\"unread_count\":0,\"items\":[]}");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-        var input = new ByteArrayInputStream((String.join("\n", commands) + "\n")
-                            .getBytes(StandardCharsets.UTF_8));
-        var rendered = new ByteArrayOutputStream();
-        var context = new OperatorContext(fixture.environment(), tempDir, true,
-                            new ClientEnvironment(locale, false, List.of(), Map.of()),
-                            () -> new DumbTerminal(input, rendered), null);
+        var release = new CountDownLatch(1);
+        try (AutoCloseable _ = release::countDown) {
+            fixture.start((request, response) -> {
+                var target = request.target();
+                if ("/api/v1/status".equals(target)) {
+                    response.json(200, """
+                                        {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":false,"port":7420}}
+                                        """);
+                } else if ("/api/v1/web/devices".equals(target)) {
+                    response.json(200, "[]");
+                } else if ("/api/v1/reports".equals(target)) {
+                    response.json(200, "{\"unread_count\":0,\"items\":[]}");
+                } else if ("/api/v1/events".equals(target)) {
+                    var stream = response.events(200);
+                    stream.chunk(": keepalive\n\n");
+                    try {
+                        release.await();
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                    stream.close();
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var input = new ByteArrayInputStream((String.join("\n", commands) + "\n")
+                                .getBytes(StandardCharsets.UTF_8));
+            var rendered = new ByteArrayOutputStream();
+            var context = new OperatorContext(fixture.environment(), tempDir, true,
+                                new ClientEnvironment(locale, false, List.of(), Map.of()),
+                                () -> new DumbTerminal(input, rendered), null);
 
-        assertEquals(0, new PmConsole(context).run());
+            assertEquals(0, new PmConsole(context).run());
 
-        return rendered.toString(StandardCharsets.UTF_8);
+            return rendered.toString(StandardCharsets.UTF_8);
+        }
     }
 
     @Test
