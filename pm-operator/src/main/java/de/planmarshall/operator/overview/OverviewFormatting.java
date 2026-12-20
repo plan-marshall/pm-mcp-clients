@@ -353,9 +353,7 @@ public final class OverviewFormatting {
         if (marker.isEmpty()) {
             return "";
         }
-        var shortKey = fullKey.replace("overview.needs.", "overview.needs.short.");
-        var label = MessageCatalogue.format(locale,
-                            MessageCatalogue.hasKey(locale, shortKey) ? shortKey : fullKey, Map.of());
+        var label = shortKindWord(locale, fullKey);
         if (count != null && count > 1) {
             return MessageCatalogue.format(locale, NEEDS_COUNT_KEY, Map.of(KEY_COUNT, count))
                                 + Glyphs.SEP + label;
@@ -366,13 +364,26 @@ public final class OverviewFormatting {
     /**
      * @param locale the target locale
      * @param kind   the needs-operator kind
-     * @return the short kind word the grid's need cell carries, or the kind's own label
+     * @return the short kind word the need cell carries, or the kind's own label
      */
     public static String shortNeedsItemKind(NeedsOperatorKind kind, String locale) {
-        if (kind == NeedsOperatorKind.LANDING_FAILED) {
-            return MessageCatalogue.format(locale, "overview.needs.short.landing_failed", Map.of());
+        if (kind == null) {
+            return "";
         }
-        return formatNeedsItemKind(kind, locale);
+        var fullKey = needsKeyForKind(kind.value());
+        return fullKey != null ? shortKindWord(locale, fullKey)
+                            : MessageCatalogue.format(locale, STATE_UNKNOWN_KEY, Map.of());
+    }
+
+    /**
+     * @param locale  the target locale
+     * @param fullKey the catalogue key of the kind's long word
+     * @return the catalogue's short word when it carries one, else the long word
+     */
+    private static String shortKindWord(String locale, String fullKey) {
+        var shortKey = fullKey.replace("overview.needs.", "overview.needs.short.");
+        return MessageCatalogue.format(locale, MessageCatalogue.hasKey(locale, shortKey) ? shortKey : fullKey,
+                            Map.of());
     }
 
     /**
