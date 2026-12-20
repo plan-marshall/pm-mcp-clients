@@ -295,6 +295,23 @@ class OverviewKeysTest {
     }
 
     @Test
+    @DisplayName("digits 2 through 9 act on their numbered need rows from 120 columns")
+    void digitsTwoThroughNineActOnTheirRows() throws Exception {
+        bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-1"), decision("Q-2"), decision("Q-3"),
+                            decision("Q-4"), decision("Q-5"), decision("Q-6"), decision("Q-7"), decision("Q-8"),
+                            decision("Q-9")));
+        open(120, 30);
+        var ran = captureVerbs();
+        var expected = new ArrayList<List<String>>();
+
+        for (int digit = 2; digit <= 9; digit++) {
+            assertTrue(keys.handle(TuiKeyAction.valueOf("DIGIT_" + digit)));
+            expected.add(List.of("answer", "Q-" + digit));
+        }
+        assertEquals(expected, ran, ran.toString());
+    }
+
+    @Test
     @DisplayName("Tab moves to the first row of the next band")
     void tabMovesToTheNextBand() throws Exception {
         open(120, 30);

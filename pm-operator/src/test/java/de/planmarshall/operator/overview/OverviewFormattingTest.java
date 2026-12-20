@@ -493,4 +493,55 @@ class OverviewFormattingTest {
                             NeedsOperatorKind.STALLED, null, null, null, new WorkLocation("plan-1", "Plan"), null,
                             "nothing"), "en"));
     }
+
+    @Test
+    @DisplayName("fitPrintedLine returns empty for non-positive columns and the suffix alone when it eats the budget")
+    void fitPrintedLineColumnEdgeCases() {
+        assertAll(
+                            () -> assertEquals("", OverviewFormatting.fitPrintedLine("abc", 0)),
+                            () -> assertEquals("", OverviewFormatting.fitPrintedLine("abc", -1)),
+                            () -> assertEquals("\u2026", OverviewFormatting.fitPrintedLine("abc", 1))
+        );
+    }
+
+    @Test
+    @DisplayName("fitPrintedLine preserves CSI escapes and resets after a cut")
+    void fitPrintedLinePreservesCsiEscapes() {
+        var csi = "\u001b[31mabcdef\u001b[0m";
+        var unterminatedCsi = "\u001b[123";
+        assertAll(
+                            () -> assertEquals("\u001b[31mabc\u2026\u001b[0m",
+                                                OverviewFormatting.fitPrintedLine(csi, 4)),
+                            () -> assertEquals("\u001b[123",
+                                                OverviewFormatting.fitPrintedLine(unterminatedCsi, 2))
+        );
+    }
+
+    @Test
+    @DisplayName("fitPrintedLine preserves OSC and two-character escapes and resets after a cut")
+    void fitPrintedLinePreservesOscAndOtherEscapes() {
+        var bellOsc = "\u001b]8;;https://x\u0007abc";
+        var terminatorOsc = "\u001b]8;;u\u001b\\abc";
+        var unterminatedOsc = "\u001b]unterminated";
+        var twoChar = "\u001bZabcdef";
+        assertAll(
+                            () -> assertEquals("\u001b]8;;https://x\u0007a\u2026\u001b[0m",
+                                                OverviewFormatting.fitPrintedLine(bellOsc, 2)),
+                            () -> assertEquals("\u001b]8;;u\u001b\\a\u2026\u001b[0m",
+                                                OverviewFormatting.fitPrintedLine(terminatorOsc, 2)),
+                            () -> assertEquals(unterminatedOsc,
+                                                OverviewFormatting.fitPrintedLine(unterminatedOsc, 2)),
+                            () -> assertEquals("\u001bZa\u2026\u001b[0m",
+                                                OverviewFormatting.fitPrintedLine(twoChar, 2))
+        );
+    }
+
+    @Test
+    @DisplayName("fitPrintedLine handles a trailing escape without a following character")
+    void fitPrintedLineHandlesTrailingEscape() {
+        assertAll(
+                            () -> assertEquals("abc\u001b", OverviewFormatting.fitPrintedLine("abc\u001b", 4)),
+                            () -> assertEquals("a\u2026", OverviewFormatting.fitPrintedLine("abc\u001b", 2))
+        );
+    }
 }

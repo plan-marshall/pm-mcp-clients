@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -302,6 +303,141 @@ class ProjectsOverviewLevelTest {
                             () -> assertEquals("\u2016", OverviewFormatting.stateGlyph("held")),
                             () -> assertFalse(Glyphs.utf8Table().contains("\u23f8"), "the pause sign is gone from the table"),
                             () -> assertEquals(1, TuiLayout.displayWidth(OverviewFormatting.stateGlyph("paused")))
+        );
+    }
+
+    @Test
+    @DisplayName("the four-argument constructor keeps the details and ended pages without refusals")
+    void convenienceConstructorWithoutRefusals() {
+        var item = decisionItem("Q-1", "Plan One", 60);
+        var level = new ProjectsOverviewLevel(List.of(), needsPage(item),
+                            List.of(detail("proj-a", List.of(
+                                                plan("plan-run", "Fix Relay", "execute", "running", 1, 2, null)))),
+                            List.of(ended("proj-a", List.of(endedItem("plan-ship", "Relay ships", "merged", 60, 7)))));
+        var lines = lines(level.rows("en", clock, 120, 40, Set.of()));
+
+        assertAll(
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("Fix Relay")), lines.toString()),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("Relay ships")),
+                                                lines.toString())
+        );
+    }
+
+    @Test
+    @DisplayName("each band exposes its rows on its own list level and an unknown band is empty")
+    void bandRowsCoverEveryBand() {
+        var item = decisionItem("Q-1", "Plan One", 60);
+        var level = level(needsPage(item), List.of(detail("proj-a", List.of(
+                                                plan("plan-run", "Fix Relay", "execute", "running", 1, 2, null),
+                                                plan("plan-pause", "Relay metrics", "execute", "paused", 0, 0, "paused")))),
+                            List.of(ended("proj-a", List.of(endedItem("plan-ship", "Relay ships", "merged", 60, 7)))));
+        var noNeeds = new ProjectsOverviewLevel(List.of());
+
+        assertAll(
+                            () -> assertTrue(level.bandRows(ProjectsOverviewLevel.BAND_NEEDS, "en", clock, 120)
+                                                .stream().anyMatch(row -> row.line().contains("Plan One"))),
+                            () -> assertFalse(level.bandRows(ProjectsOverviewLevel.BAND_RUNS, "en", clock, 120)
+                                                .isEmpty()),
+                            () -> assertFalse(level.bandRows(ProjectsOverviewLevel.BAND_WAITS, "en", clock, 120)
+                                                .isEmpty()),
+                            () -> assertFalse(level.bandRows(ProjectsOverviewLevel.BAND_ENDED, "en", clock, 120)
+                                                .isEmpty()),
+                            () -> assertTrue(level.bandRows("unknown", "en", clock, 120).isEmpty()),
+                            () -> assertTrue(noNeeds.bandRows(ProjectsOverviewLevel.BAND_NEEDS, "en", clock, 120)
+                                                .isEmpty())
+        );
+    }
+
+    @Test
+    @DisplayName("oldestItem returns the oldest need of a group and null for missing needs or an empty group")
+    void oldestItemCoversMissingAndEmptyGroups() {
+        var older = decisionItem("Q-old", "Older", 120);
+        var newer = decisionItem("Q-new", "Newer", 60);
+        var level = level(needsPage(newer, older), List.of(), List.of());
+
+        assertAll(
+                            () -> assertEquals(older, level.oldestItem(OverviewGroup.DECIDE)),
+                            () -> assertNull(level.oldestItem(OverviewGroup.REVIEW)),
+                            () -> assertNull(new ProjectsOverviewLevel(List.of()).oldestItem(OverviewGroup.DECIDE)),
+                            () -> assertNull(ProjectsOverviewLevel.groupOfRowId("group:missing")),
+                            () -> assertNull(ProjectsOverviewLevel.groupOfRowId(null))
+        );
+    }
+
+    @Test
+    @DisplayName("paused reasons cover a known kind, an unknown wire kind and the default paused reason")
+    void pausedReasonCoversKnownUnknownAndDefault() {
+        var known = plan("plan-known", "Known focus", "execute", "paused", 0, 0, "decision");
+        var unknown = plan("plan-unknown", "Unknown focus", "execute", "paused", 0, 0, "mystery");
+        var neutral = plan("plan-neutral", "Neutral focus", "execute", "paused", 0, 0, "paused");
+        var level = level(needsPage(decisionItem("Q-1", "Plan One", 60)),
+                            List.of(detail("proj-a", List.of(known, unknown, neutral))),
+                            List.of(ended("proj-a", List.of(endedItem("plan-null", "Null outcome", null, 60, 7)))));
+        var lines = lines(level.rows("en", clock, 120, 40, Set.of()));
+
+        assertAll(
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("Known focus")),
+                                                lines.toString()),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("Unknown focus")
+                                                && line.contains("mystery")), lines.toString()),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("Neutral focus")),
+                                                lines.toString()),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("Null outcome")
+                                                && line.contains("failed")), lines.toString())
+        );
+    }
+
+    @Test
+    @DisplayName("at the least height the compact bands keep every heading and trim overflowing rows")
+    void compactLayoutAtTheLeastHeight() {
+        var plans = new ArrayList<ActivePlanSummary>();
+        for (int index = 1; index <= 20; index++) {
+            plans.add(plan("plan-" + index, "Running plan " + index, "execute", "running", 1, 2, null));
+        }
+        var items = List.of(decisionItem("Q-1", "One", 10), conditionItem("plan-c", "Two", 20),
+                            setupItem("proj-a", "Three", 30), cleanupItem(40));
+        var level = level(needsPage(items.toArray(NeedsOperatorItem[]::new)),
+                            List.of(detail("proj-a", plans)),
+                            List.of(ended("proj-a", List.of(endedItem("plan-ship", "Ships", "merged", 600, 7)))));
+        var rows = level.rows("en", clock, 80, 8, Set.of());
+
+        assertAll(
+                            () -> assertTrue(rows.size() <= 4, "body fits 8 rows: " + rows),
+                            () -> assertTrue(rows.stream().anyMatch(row -> row.id()
+                                                .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS)))),
+                            () -> assertTrue(rows.stream().anyMatch(row -> row.id()
+                                                .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_RUNS)))),
+                            () -> assertTrue(rows.stream().anyMatch(row -> row.id()
+                                                .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_ENDED))))
+        );
+    }
+
+    @Test
+    @DisplayName("a wide short body lowers its row budget until two overflowing bands fit")
+    void wideShortTerminalLowersTheBudget() {
+        var plans = new ArrayList<ActivePlanSummary>();
+        var endedItems = new ArrayList<EndedWorkItem>();
+        for (int index = 1; index <= 20; index++) {
+            plans.add(plan("plan-" + index, "Running plan " + index, "execute", "running", 1, 2, null));
+            endedItems.add(endedItem("ended-" + index, "Ended plan " + index, "merged", 60 + index, index));
+        }
+        var level = new ProjectsOverviewLevel(List.of(), null,
+                            List.of(detail("proj-a", plans)),
+                            List.of(ended("proj-a", endedItems)));
+
+        var tight = level.rows("en", clock, 120, 20, Set.of());
+        var extreme = level.rows("en", clock, 120, 8, Set.of());
+
+        assertAll(
+                            () -> assertTrue(tight.size() <= 16, "body fits 20 rows: " + tight),
+                            () -> assertTrue(tight.stream().anyMatch(row -> row.id()
+                                                .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_RUNS)))),
+                            () -> assertTrue(tight.stream().anyMatch(row -> row.id()
+                                                .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_ENDED)))),
+                            () -> assertTrue(extreme.stream().anyMatch(row -> row.id()
+                                                .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_RUNS)))),
+                            () -> assertTrue(extreme.stream().anyMatch(row -> row.id()
+                                                .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_ENDED))))
         );
     }
 
