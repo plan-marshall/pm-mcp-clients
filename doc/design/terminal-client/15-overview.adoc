@@ -30,7 +30,7 @@ What the overview of running work shows and in which order is link:../shared/pla
  plan-marshall  Running work · projects                           ● connected
  ─────────────────────────────────────────────────────────────────────────────
  ! 2  [CL] pm-mcp-clients      3 plans · 1 epic                    2 min ago
-▶     [CR] pm-mcp-core         2 plans                                     9 min ago
+ ›     [CR] pm-mcp-core         2 plans                                     9 min ago
       [MC] plan-marshall-mcp   1 epic                              1 h ago
  ! 1  [PM] plan-marshall       setup needs you
  ─────────────────────────────────────────────────────────────────────────────
@@ -131,7 +131,7 @@ By plan:
 ----
 plan-marshall  Running work · pm-mcp-clients · by plan                                                      ● connected
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-▶ ! decision   ! waiting    ▸ plan  Drop the legacy endpoints        finalize · waiting for you
+› ! decision   ! waiting    ▸ plan  Drop the legacy endpoints        finalize · waiting for you
     53 d 8 h · 53 d 5 h in this phase · 4 of 4 tasks
                ▶ running    ▸ plan  Fix Relay Transport              execute
     53 d 7 h · 53 d 5 h in this phase · 2 of 3 tasks · in ◇ Relay Hardening · off track: repeating · #214
@@ -149,7 +149,7 @@ By epic:
 ----
 plan-marshall  Running work · pm-mcp-clients · by epic                                                      ● connected
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-▶                      [RH] ◇ epic  Relay Hardening                  1 running · 3 staged
+›                      [RH] ◇ epic  Relay Hardening                  1 running · 3 staged
     56 d 23 h · 4 of 9 plans
                ▶ running        └─ ▸ plan  Fix Relay Transport       execute
     54 d 1 h · 53 d 23 h in this phase · 2 of 3 tasks · off track: repeating · #214
@@ -717,7 +717,7 @@ What ended work lists is link:../shared/plan-overview.adoc#ended[Plan Overview, 
 ----
  plan-marshall  Ended work · pm-mcp-clients                       ● connected
  ─────────────────────────────────────────────────────────────────────────────
-▶ merged      ▸ plan  Relay drops events on reconnect   #211 · Mon 18:40
+ › merged      ▸ plan  Relay drops events on reconnect   #211 · Mon 18:40
   cancelled   ▸ plan  Fix the relay's event loss        yesterday 18:40
               the approach is replaced by plan relay-v2
   completed   ◇ epic  client bootstrap                  12 Sep, 09:10

@@ -25,8 +25,9 @@ import de.planmarshall.operator.OutputSafety;
 /**
  * Draws a {@link TuiScreen} as terminal lines: a header with the brand, the breadcrumb and the
  * connection badge, a scrollable body with the selected row marked {@code ›} and inverted, the
- * {@code ↑ n more} and {@code ↓ n more} indicators, the {@code /} filter bar, the {@code ?} help and
- * details overlay, and a footer generated from {@link TuiKeyRegistry}.
+ * status row above the footer, the {@code n more above} and {@code n more below} indicators (or
+ * their arrow forms below the width that fits the words), the {@code /} filter bar, the {@code ?}
+ * help and details overlay, and a footer generated from {@link TuiKeyRegistry}.
  *
  * <p>Every text that comes from the runtime passes through {@link OutputSafety} before it is
  * drawn, and every cell is truncated to the terminal's column width without splitting a surrogate

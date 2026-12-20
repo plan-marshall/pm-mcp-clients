@@ -225,7 +225,7 @@ class PrintedColumnsTest {
         assertAll(
                             () -> assertEquals(0, exitCode, err.toString()),
                             () -> assertTrue(out.toString().contains("braucht eine Korrektur"), out.toString()),
-                            () -> assertTrue(out.toString().contains("Entscheidung"), out.toString()),
+                            () -> assertTrue(out.toString().contains("! Entscheidung"), out.toString()),
                             () -> assertTrue(out.toString().contains(
                                                 MessageCatalogue.format("de", "overview.needs.landing_failed",
                                                                     Map.of())), out.toString()));

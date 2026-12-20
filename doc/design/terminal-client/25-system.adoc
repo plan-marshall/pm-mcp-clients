@@ -87,7 +87,7 @@ pm ›
 ----
 plan-marshall  System · pm-mcpd 0.9.1                                                                       ● connected
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-▶ Runtime   running since today 08:14 · 6 h 12 min · 0.10.0 available
+› Runtime   running since today 08:14 · 6 h 12 min · 0.10.0 available
           memory 412 MB in use of 1 GB · 680 MB resident · CPU 4 %
           machine store 2.3 GB · 38 GB free on its disk · measured 13:40
           listeners  socket · loopback 127.0.0.1:53541 · network off

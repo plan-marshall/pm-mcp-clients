@@ -55,7 +55,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 class OverviewStatusRowTest {
 
     private static final String PROJECT_ID = "pm-mcp-clients";
-    private static final int PLAN_COUNT = 30;
+    private static final int PLAN_COUNT = 60;
 
     private RuntimeFixture fixture;
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
@@ -134,9 +134,9 @@ class OverviewStatusRowTest {
     }
 
     @ParameterizedTest(name = "{0}x{1}, selected row {2}")
-    @CsvSource({"80, 24, 0", "80, 24, 14", "80, 24, 29",
-                        "120, 40, 0", "120, 40, 14", "120, 40, 29",
-                        "200, 50, 0", "200, 50, 14", "200, 50, 29"})
+    @CsvSource({"80, 24, 0", "80, 24, 30", "80, 24, 59",
+                        "120, 40, 0", "120, 40, 30", "120, 40, 59",
+                        "200, 50, 0", "200, 50, 30", "200, 50, 59"})
     @DisplayName("a refusal row stays in the viewport whatever the selection and scroll position")
     void refusalStaysInTheViewport(int columns, int rows, int selected) throws Exception {
         var virtual = VirtualScreenTerminal.create(120, 30);

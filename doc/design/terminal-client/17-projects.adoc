@@ -48,7 +48,7 @@ What the explorer and a project's onboarding show is link:../shared/project-expl
 plan-marshall  Projects                                                                                     ● connected
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   Being added
-▶ ~/git/cui-parent   identity (2 of 10)
+› ~/git/cui-parent   identity (2 of 10)
   Favourites
   [CL] ★ pm-mcp-clients                    needs you: 2 · ready · 3 plans · 1 epic
   Recent
@@ -69,7 +69,7 @@ plan-marshall  Projects                                                         
 `Enter` on a project opens its actions in place:
 
 ----
-▶ [CL] ★ pm-mcp-clients                    needs you: 2 · ready · 3 plans · 1 epic
+› [CL] ★ pm-mcp-clients                    needs you: 2 · ready · 3 plans · 1 epic
       e  Add an epic
       p  Add a plan
       r  Running work
