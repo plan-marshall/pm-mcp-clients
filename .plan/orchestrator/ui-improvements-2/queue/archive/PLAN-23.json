@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-23",
+  "slug": "terminal-console-completion-refusals",
+  "workstream": "WS-04",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-23-terminal-console-completion-refusals",
+  "pr": "903",
+  "landing": "landings/PLAN-23.md",
+  "seq": 23
+}
