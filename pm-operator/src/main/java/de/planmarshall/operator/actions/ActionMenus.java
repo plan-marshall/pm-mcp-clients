@@ -166,8 +166,7 @@ public final class ActionMenus {
         }
         var trigger = key(locale, ACTION_DECIDE);
         if (!used.add(trigger)) {
-            dropped.add(ACTION_DECIDE);
-            return;
+            throw new IllegalStateException("mnemonic " + trigger + " collides for " + ACTION_DECIDE);
         }
         entries.add(TuiMenuEntry.enabled(trigger, ACTION_DECIDE,
                             MessageCatalogue.format(locale, "operator.actions.decide",
@@ -223,8 +222,7 @@ public final class ActionMenus {
                         String locale, String act) {
         var trigger = key(locale, act);
         if (!used.add(trigger)) {
-            dropped.add(act);
-            return;
+            throw new IllegalStateException("mnemonic " + trigger + " collides for " + act);
         }
         entries.add(TuiMenuEntry.enabled(trigger, act, holdLabel(locale, act)));
     }
@@ -233,8 +231,7 @@ public final class ActionMenus {
                         ActionAvailability availability, String label, String locale) {
         var trigger = key(locale, availability.action());
         if (!used.add(trigger)) {
-            dropped.add(availability.action());
-            return;
+            throw new IllegalStateException("mnemonic " + trigger + " collides for " + availability.action());
         }
         if (availability.available()) {
             entries.add(TuiMenuEntry.enabled(trigger, availability.action(), label));

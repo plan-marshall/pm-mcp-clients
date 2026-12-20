@@ -917,7 +917,7 @@ public final class TuiKeyRegistry {
         bindings.add(new Binding("u", TuiKeyAction.SETUP));
         bindings.add(new Binding("c", TuiKeyAction.CONTINUE));
         bindings.add(new Binding("x", TuiKeyAction.ABANDON));
-        bindings.add(new Binding("a", TuiKeyAction.ENROL_AGAIN));
+        bindings.add(new Binding("n", TuiKeyAction.ENROL_AGAIN));
         bindings.add(new Binding("E", TuiKeyAction.ENDED));
         return bindings;
     }

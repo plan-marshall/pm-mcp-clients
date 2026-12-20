@@ -192,7 +192,7 @@ class ActionMenusTest {
         assertTrue(labels.stream().anyMatch(label -> label.startsWith("Accept the change")), labels.toString());
         assertTrue(labels.stream().anyMatch(label -> label.startsWith("Abort the plan")), labels.toString());
         var triggers = menu.entries().stream().map(TuiMenuEntry::trigger).toList();
-        assertTrue(triggers.contains("c"), triggers.toString());
+        assertTrue(triggers.contains("i"), triggers.toString());
         assertTrue(triggers.contains("x"), triggers.toString());
     }
 
