@@ -130,6 +130,35 @@ class TuiInputTest {
     }
 
     @Test
+    @DisplayName("/ shows the filter field at once and an Alt sequence inside it is ignored")
+    void filterFieldIsShownWhileEditingAndAltIsIgnored() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var stack = stack(5);
+            var seen = new CopyOnWriteArrayList<TuiKeyAction>();
+            var driver = new TuiScreenDriver(virtual.terminal(), "en");
+            var thread = new Thread(() -> {
+                try {
+                    driver.run(() -> screen(stack), handler(stack, seen));
+                } catch (IOException exception) {
+                    throw new IllegalStateException(exception);
+                }
+            });
+            thread.start();
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "row number 4"));
+            virtual.type("/");
+            await(() -> virtual.screen().lines().stream().anyMatch(line -> line.strip().equals("/")));
+            virtual.type("\u001bq");
+            virtual.type("x");
+            await(() -> virtual.screen().lines().stream().anyMatch(line -> line.startsWith("/ x")));
+            assertFalse(seen.contains(TuiKeyAction.LEAVE), seen.toString());
+            virtual.type("\u001b");
+            await(() -> virtual.screen().lines().stream().noneMatch(line -> line.startsWith("/ x")));
+            virtual.type("q");
+            join(thread);
+        }
+    }
+
+    @Test
     @DisplayName("Ctrl+Z restores the terminal while suspended and fg enters the view and redraws")
     void ctrlZSuspendsRestoresAndRedrawsOnResume() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {
@@ -300,8 +329,9 @@ class TuiInputTest {
             await(() -> "\ud83d\ude00".equals(filtered.get()));
             virtual.type("\u007f");
             await(() -> filtered.get().isEmpty());
-            virtual.type("\u001bq");
+            virtual.type("\u0003");
             join(thread);
+            assertFalse(thread.isAlive());
         }
     }
 

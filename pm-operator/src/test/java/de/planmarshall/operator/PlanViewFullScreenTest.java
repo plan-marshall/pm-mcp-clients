@@ -344,11 +344,16 @@ class PlanViewFullScreenTest {
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.plan("fix-relay")), new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "TASK-003"));
 
-            for (int step = 0; step < 5
-                                && virtual.screen().lines().stream().filter(line -> line.startsWith("\u25b6"))
-                                .noneMatch(line -> line.contains("execute.envelope")); step++) {
+            for (int step = 0; step < 5; step++) {
+                var selected = virtual.screen().lines().stream()
+                                    .filter(line -> line.startsWith("\u25b6")).findFirst().orElse("");
+                if (selected.contains("execute.envelope")) {
+                    break;
+                }
                 virtual.type("k");
-                delay(60L);
+                await(() -> virtual.screen().lines().stream()
+                                    .filter(line -> line.startsWith("\u25b6")).findFirst()
+                                    .map(line -> !line.equals(selected)).orElse(false));
             }
             await(() -> virtual.screen().lines().stream().filter(line -> line.startsWith("\u25b6"))
                                 .anyMatch(line -> line.contains("execute.envelope")));

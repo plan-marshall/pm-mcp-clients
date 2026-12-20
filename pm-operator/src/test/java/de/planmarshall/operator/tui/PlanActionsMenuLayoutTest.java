@@ -28,6 +28,22 @@ import org.junit.jupiter.api.Test;
 class PlanActionsMenuLayoutTest {
 
     @Test
+    @DisplayName("the plan view's actions menu stays visible when the selected row is deep in the tree")
+    void planActionsMenuStaysVisibleWithDeepSelection() {
+        var rows = new ArrayList<TuiRow>();
+        for (int index = 0; index < 40; index++) {
+            rows.add(TuiRow.leaf("r" + index, "row " + index));
+        }
+        var menu = TuiMenu.opening("r30",
+                            List.of(TuiMenuEntry.enabled("p", "pause", "Pause\u2026")));
+        var screen = new TuiScreen("plan-marshall  pm-mcp-clients \u203a Plan One", TuiLevel.Kind.PLAN, rows, 30,
+                            "", false, true, 0, null, menu, null);
+        var rendered = new TuiLayout("en").render(screen, 80, 24);
+        assertTrue(rendered.stream().anyMatch(line -> line.toString().contains("Pause\u2026")),
+                            rendered.stream().map(Object::toString).toList().toString());
+    }
+
+    @Test
     @DisplayName("the plan view's actions menu opens below the header without adjacent inverse rows")
     void planActionsMenuOpensBelowHeaderWithoutJoinedInverseBlock() {
         var rows = List.of(

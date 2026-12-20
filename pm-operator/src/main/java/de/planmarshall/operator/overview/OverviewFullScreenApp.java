@@ -1162,7 +1162,8 @@ public final class OverviewFullScreenApp {
                             kind == TuiLevel.Kind.SYSTEM ? systemBanner : null,
                             counts[0],
                             counts[1],
-                            counts[2]
+                            counts[2],
+                            false
         );
     }
 
@@ -3875,11 +3876,41 @@ public final class OverviewFullScreenApp {
                 var epic = currentEpicView.get();
                 return epic != null ? epic.projectId() : null;
             }
-            if (kind == TuiLevel.Kind.PLAN || kind == TuiLevel.Kind.PLAN_ACTIVITY
-                                || kind == TuiLevel.Kind.PLAN_CHANGES
-                                || kind == TuiLevel.Kind.PLAN_COMPLETION) {
+            if (kind == TuiLevel.Kind.PLAN) {
                 var plan = currentPlanView.get();
-                return plan != null ? plan.projectId() : null;
+                var id = lvl.id();
+                if (plan != null && (id == null || plan.planId().equals(id))) {
+                    return plan.projectId();
+                }
+                return id != null ? projectOfPlan(id) : null;
+            }
+            if (kind == TuiLevel.Kind.PLAN_COMPLETION) {
+                var id = lvl.id();
+                var completion = completions.get(id);
+                var project = completion != null ? completion.report().from().projectId() : null;
+                if (project != null) {
+                    return project;
+                }
+                return id != null ? projectOfPlan(id) : null;
+            }
+            if (kind == TuiLevel.Kind.PLAN_CHANGES) {
+                var id = lvl.id();
+                return id != null ? projectOfPlan(id) : null;
+            }
+            if (kind == TuiLevel.Kind.PLAN_ACTIVITY) {
+                var id = lvl.id();
+                if (id == null) {
+                    return null;
+                }
+                var slash = id.indexOf('/');
+                var planId = slash > 0 ? id.substring(0, slash) : id;
+                return projectOfPlan(planId);
+            }
+            if (kind == TuiLevel.Kind.REPORTS) {
+                var reports = currentReports.get();
+                var selected = stack.selected();
+                var report = reports != null && selected != null ? reports.reportOf(selected.id()) : null;
+                return report != null && !report.from().isSystem() ? report.from().projectId() : null;
             }
             if (kind == TuiLevel.Kind.SYSTEM) {
                 var system = currentSystem.get();

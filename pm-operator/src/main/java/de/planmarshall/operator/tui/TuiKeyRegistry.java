@@ -324,25 +324,36 @@ public final class TuiKeyRegistry {
     private static List<String> groupCells(TuiLevel.Kind kind, HelpGroup group, String locale) {
         var byLabel = new LinkedHashMap<String, LinkedHashSet<String>>();
         for (var action : TuiKeyAction.values()) {
-            var hiddenBack = action == TuiKeyAction.BACK && kind == TuiLevel.Kind.OVERVIEW;
-            if (!hiddenBack && groupOf(action) == group) {
-                var displays = new LinkedHashSet<String>();
-                for (var binding : bindings(kind)) {
-                    if (binding.action() == action) {
-                        displays.add(displayOf(binding.trigger()));
-                    }
-                }
-                if (!displays.isEmpty()) {
-                    byLabel.computeIfAbsent(label(action, kind, locale, 0), key -> new LinkedHashSet<>())
-                                        .addAll(displays);
-                }
-            }
+            addGroupCell(byLabel, kind, group, locale, action);
         }
         var cells = new ArrayList<String>(byLabel.size());
         for (var entry : byLabel.entrySet()) {
             cells.add(String.join(" ", entry.getValue()) + " " + entry.getKey());
         }
         return List.copyOf(cells);
+    }
+
+    private static void addGroupCell(Map<String, LinkedHashSet<String>> byLabel, TuiLevel.Kind kind,
+                        HelpGroup group, String locale, TuiKeyAction action) {
+        var hiddenBack = action == TuiKeyAction.BACK && kind == TuiLevel.Kind.OVERVIEW;
+        if (hiddenBack || groupOf(action) != group) {
+            return;
+        }
+        var displays = displaysOf(kind, action);
+        if (!displays.isEmpty()) {
+            byLabel.computeIfAbsent(label(action, kind, locale, 0), key -> new LinkedHashSet<>())
+                                .addAll(displays);
+        }
+    }
+
+    private static Set<String> displaysOf(TuiLevel.Kind kind, TuiKeyAction action) {
+        var displays = new LinkedHashSet<String>();
+        for (var binding : bindings(kind)) {
+            if (binding.action() == action) {
+                displays.add(displayOf(binding.trigger()));
+            }
+        }
+        return displays;
     }
 
     /**

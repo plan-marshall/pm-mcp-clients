@@ -96,4 +96,4 @@ PLAN-22-overview-dumb-80x24-en | running-work | - | plans | q | 80x24 | en_US.UT
 PLAN-22-overview-help-80x24-ascii-en | running-work | - | plans | q | 80x24 | C | - | ?
 PLAN-22-overview-help-80x24-nocolor-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | NO_COLOR=1 | ?
 PLAN-22-overview-dumb-80x24-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | TERM=dumb | -
-PLAN-22-overview-help-80x24-ascii-de | running-work | - | plans | q | 80x24 | C | - | ?
+PLAN-22-overview-help-80x24-ascii-de | running-work | - | plans | q | 80x24 | C | LC_MESSAGES=de_DE.UTF-8 | ?

@@ -322,7 +322,7 @@ public final class TuiScreenDriver {
                     display.reset();
                 }
                 display.resize(terminal);
-                var screen = renderer.screen();
+                var screen = renderer.screen().withFilterEditing(filterMode);
                 if (screen.kind() != keyMapKind) {
                     keyMap = keyMap(screen.kind());
                     keyMapKind = screen.kind();
@@ -413,7 +413,7 @@ public final class TuiScreenDriver {
         }
     }
 
-    private Turn readFilterTurn(BindingReader reader, KeyHandler handler) {
+    private Turn readFilterTurn(BindingReader reader, KeyHandler handler) throws IOException {
         int character = reader.readCharacter();
         if (character == 3) {
             filterMode = false;
@@ -429,6 +429,10 @@ public final class TuiScreenDriver {
             return new Turn(null, true);
         }
         if (character == 27) {
+            if (terminal.reader().peek(20) >= 0) {
+                consumeEscapeSequence();
+                return new Turn(null, true);
+            }
             filterMode = false;
             handler.filter("");
             return new Turn(null, true);
@@ -454,6 +458,19 @@ public final class TuiScreenDriver {
             handler.filter(filterBuffer.toString());
         }
         return new Turn(null, true);
+    }
+
+    private void consumeEscapeSequence() throws IOException {
+        var first = terminal.reader().read();
+        if (first != '[') {
+            return;
+        }
+        while (terminal.reader().peek(20) >= 0) {
+            var next = terminal.reader().read();
+            if (next >= 64 && next <= 126) {
+                return;
+            }
+        }
     }
 
     /**

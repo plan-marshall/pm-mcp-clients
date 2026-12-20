@@ -18,18 +18,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
+import java.util.Properties;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 import de.planmarshall.api.json.JsonTree;
@@ -49,7 +50,6 @@ import org.junit.jupiter.api.Test;
 class OnboardingKeySetTest {
 
     private static final String SCENARIO = "/scenarios/onboarding.json";
-    private static final String START = "onboard.mode";
     private static final List<String> LOCALES = List.of("en", "de");
 
     private record ScenarioLink(String id, String rel, boolean preselected) {
@@ -63,7 +63,7 @@ class OnboardingKeySetTest {
     void everyStateOffersUniqueKeysInEveryLanguage() throws Exception {
         var failures = new ArrayList<String>();
         var states = scenarioStates();
-        for (var stateId : reachableStates(states)) {
+        for (var stateId : new TreeSet<>(states.keySet())) {
             var state = JsonTree.asObject(states.get(stateId));
             var links = linksOf(state);
             for (var locale : LOCALES) {
@@ -96,7 +96,7 @@ class OnboardingKeySetTest {
 
     @Test
     @DisplayName("the catalogue carries the design page's English and German letter set")
-    void designLetterSetMatchesCatalogue() {
+    void designLetterSetMatchesCatalogue() throws Exception {
         // ADR 002 forbids tests reading doc/: the letters written in 03-dialogues.adoc#keys are
         // carried here as literal expectations and checked against the catalogue in both languages.
         var design = Map.ofEntries(
@@ -115,6 +115,7 @@ class OnboardingKeySetTest {
                             Map.entry("ask_steward", new String[]{"s", "s"}),
                             Map.entry("fix_credential", new String[]{"t", "t"}),
                             Map.entry("continue_without", new String[]{"w", "o"}),
+                            Map.entry("dictation", new String[]{"v", "d"}),
                             Map.entry("no_advice", new String[]{"a", "k"}),
                             Map.entry("auto", new String[]{"a", "t"}),
                             Map.entry("add_epic", new String[]{"e", "e"}),
@@ -122,7 +123,15 @@ class OnboardingKeySetTest {
                             Map.entry("running_work", new String[]{"r", "l"}),
                             Map.entry("continue_setup", new String[]{"c", "f"}),
                             Map.entry("keep", new String[]{"k", "b"}),
-                            Map.entry("answer", new String[]{"y", "u"}));
+                            Map.entry("answer", new String[]{"y", "u"}),
+                            Map.entry("decline", new String[]{"d", "a"}),
+                            Map.entry("waive", new String[]{"y", "w"}),
+                            Map.entry("later", new String[]{"l", "s"}),
+                            Map.entry("submit", new String[]{"Enter", "Enter"}),
+                            Map.entry("next", new String[]{"Enter", "Enter"}),
+                            Map.entry("choose", new String[]{"Enter", "Enter"}),
+                            Map.entry("continue", new String[]{"Enter", "Enter"}),
+                            Map.entry("accept", new String[]{"Enter", "Enter"}));
         var failures = new ArrayList<String>();
         for (var entry : design.entrySet()) {
             var relation = entry.getKey();
@@ -140,6 +149,19 @@ class OnboardingKeySetTest {
                                         + expected + "' in the design's letter set");
                 }
             }
+        }
+        try (InputStream in = OnboardingKeySetTest.class.getResourceAsStream("/messages/operator.en.properties")) {
+            assertNotNull(in, "the operator catalogue is not on the classpath");
+            var properties = new Properties();
+            properties.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+            var catalogueRelations = new TreeSet<String>();
+            for (var name : properties.stringPropertyNames()) {
+                if (name.startsWith("operator.key.")) {
+                    catalogueRelations.add(name.substring("operator.key.".length()));
+                }
+            }
+            assertEquals(new TreeSet<>(design.keySet()), catalogueRelations,
+                                "every operator.key.* relation needs a literal expectation");
         }
         assertTrue(failures.isEmpty(), String.join("\n", failures));
     }
@@ -241,38 +263,6 @@ class OnboardingKeySetTest {
             }
         }
         return links;
-    }
-
-    private static Set<String> reachableStates(Map<String, Object> states) {
-        var visited = new LinkedHashSet<String>();
-        var queue = new ArrayDeque<String>();
-        queue.add(START);
-        while (!queue.isEmpty()) {
-            var stateId = queue.poll();
-            if (!visited.add(stateId)) {
-                continue;
-            }
-            var state = JsonTree.asObject(states.get(stateId));
-            if (state == null) {
-                continue;
-            }
-            var transitions = JsonTree.asObject(state.get("links"));
-            if (transitions != null) {
-                for (var entry : transitions.entrySet()) {
-                    var transition = JsonTree.asObject(entry.getValue());
-                    var next = transition != null ? JsonTree.string(transition, "next") : null;
-                    if (next != null) {
-                        queue.add(next);
-                    }
-                }
-            }
-            var auto = JsonTree.asObject(state.get("auto"));
-            var automatic = auto != null ? JsonTree.string(auto, "next") : null;
-            if (automatic != null) {
-                queue.add(automatic);
-            }
-        }
-        return visited;
     }
 
     private static Map<String, Object> scenarioStates() throws IOException {

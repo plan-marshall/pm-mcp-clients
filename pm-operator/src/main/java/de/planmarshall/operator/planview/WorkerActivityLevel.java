@@ -52,7 +52,7 @@ public final class WorkerActivityLevel {
     private final @Nullable String planTitle;
     private final String nodeId;
     private String taskState;
-    private final Set<String> openedEntries = new HashSet<>();
+    private final Set<ActivityEntry> openedEntries = new HashSet<>();
 
     /**
      * @param planId   the plan id
@@ -158,7 +158,16 @@ public final class WorkerActivityLevel {
      * @return {@code true} when the entry became open
      */
     public boolean openRow(@Nullable String rowId) {
-        return isEntryRowId(rowId) && openedEntries.add(rowId);
+        if (!isEntryRowId(rowId)) {
+            return false;
+        }
+        try {
+            var index = Integer.parseInt(rowId.substring(ENTRY_PREFIX.length()));
+            var entries = activity.entries();
+            return index >= 0 && index < entries.size() && openedEntries.add(entries.get(index));
+        } catch (NumberFormatException _) {
+            return false;
+        }
     }
 
     /**
@@ -190,11 +199,10 @@ public final class WorkerActivityLevel {
         var sharedTitles = sharedLinkTitles();
         int index = 0;
         for (var entry : activity.entries()) {
-            var id = ENTRY_PREFIX + index++;
             var line = entryLine(locale, entry, sharedTitles);
-            var details = openedEntries.contains(id)
+            var details = openedEntries.contains(entry)
                                 ? String.join("\n", wrap(line, Math.max(20, columns - WRAP_MARGIN))) : null;
-            rows.add(new TuiRow(id, List.of(TuiSegment.plain(line)), details, false, false));
+            rows.add(new TuiRow(ENTRY_PREFIX + index++, List.of(TuiSegment.plain(line)), details, false, false));
         }
         return rows;
     }

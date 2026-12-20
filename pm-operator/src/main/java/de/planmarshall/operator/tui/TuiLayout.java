@@ -421,7 +421,26 @@ public final class TuiLayout {
         if (screen.help()) {
             return helpBox(screen, width, height);
         }
-        return viewport(rowLines(screen, width, columns), screen, width, height);
+        var pinned = pinnedLines(screen, width);
+        if (pinned.size() >= height) {
+            return pinned.subList(0, height).stream().map(line -> line.text).toList();
+        }
+        var lines = new ArrayList<AttributedString>(height);
+        lines.addAll(pinned.stream().map(line -> line.text).toList());
+        lines.addAll(viewport(rowLines(screen, width, columns), screen, width, height - pinned.size()));
+        return lines;
+    }
+
+    private List<BodyLine> pinnedLines(TuiScreen screen, int width) {
+        var lines = new ArrayList<BodyLine>();
+        if (screen.filterEditing() || !screen.filter().isEmpty()) {
+            lines.add(new BodyLine(new AttributedString(padLine(text("/ " + screen.filter()), width)), -1));
+        }
+        if (screen.menu() != null && screen.kind() == TuiLevel.Kind.PLAN) {
+            appendMenu(lines, screen.menu(), width, -1);
+            lines.add(new BodyLine(new AttributedString(padLine("", width)), -1));
+        }
+        return lines;
     }
 
     private static final class BodyLine {
@@ -592,17 +611,10 @@ public final class TuiLayout {
 
     private List<BodyLine> rowLines(TuiScreen screen, int width, int columns) {
         var lines = new ArrayList<BodyLine>();
-        if (!screen.filter().isEmpty()) {
-            lines.add(new BodyLine(new AttributedString(padLine(text("/ " + screen.filter()), width)), -1));
-        }
         var rows = screen.rows();
         var menu = screen.menu();
         int menuAfter = menuAfter(menu, rows, screen.selectedIndex());
         var menuAtHeader = menu != null && screen.kind() == TuiLevel.Kind.PLAN;
-        if (menuAtHeader) {
-            appendMenu(lines, menu, width, -1);
-            lines.add(new BodyLine(new AttributedString(padLine("", width)), -1));
-        }
         for (int index = 0; index < rows.size(); index++) {
             var row = rows.get(index);
             boolean selected = index == screen.selectedIndex();
@@ -628,8 +640,10 @@ public final class TuiLayout {
      * @return the narrowest width at which the level's details are drawn
      */
     private static int detailsFromColumns(TuiLevel.Kind kind) {
-        return kind == TuiLevel.Kind.SYSTEM || kind == TuiLevel.Kind.PLAN_ACTIVITY
-                            ? COMPACT_COLUMNS : DETAIL_COLUMNS;
+        if (kind == TuiLevel.Kind.SYSTEM) {
+            return COMPACT_COLUMNS;
+        }
+        return kind == TuiLevel.Kind.PLAN_ACTIVITY ? MIN_COLUMNS : DETAIL_COLUMNS;
     }
 
     private static int menuAfter(@Nullable TuiMenu menu, List<TuiRow> rows, int selectedIndex) {

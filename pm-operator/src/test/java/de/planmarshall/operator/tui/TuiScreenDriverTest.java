@@ -220,11 +220,10 @@ class TuiScreenDriverTest {
             await(() -> virtual.alternateScreenActive()
                                 && virtual.screen().lines().stream().noneMatch(line -> line.contains("row number 0"))
                                 && virtual.screen().lines().stream().anyMatch(line -> line.contains("row number 1")));
-            var text = String.join("\n", virtual.screen().lines());
-            assertTrue(text.contains("row number 1"), text);
 
             virtual.type("q");
             join(thread);
+            assertEquals("number 1", stack.filter());
         }
     }
 

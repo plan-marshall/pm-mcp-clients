@@ -67,7 +67,7 @@ class TuiLayoutTest {
     private static TuiScreen withCounts(int needs, int runs, int paused, boolean connected) {
         return new TuiScreen("Running work \u00b7 projects", TuiLevel.Kind.OVERVIEW,
                             List.of(TuiRow.leaf("a", "alpha")), 0, "", false, connected, 0, null, null, null,
-                            needs, runs, paused);
+                            needs, runs, paused, false);
     }
 
     @Test
