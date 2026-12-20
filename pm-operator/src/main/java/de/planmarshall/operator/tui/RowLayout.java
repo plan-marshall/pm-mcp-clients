@@ -88,21 +88,21 @@ public final class RowLayout {
     /** The cell a row holds; its declared width is fixed for the first four kinds only. */
     public enum Kind {
         /** The operator-attention kind, the attention colour. */
-        NEED,
+        NEED(NEED_COLUMNS),
         /** The state glyph and its short word. */
-        STATE,
+        STATE(STATE_COLUMNS),
         /** The system view's figure label. */
-        LABEL,
+        LABEL(LABEL_COLUMNS),
         /** The system view's sub-label, beside the label. */
-        SUB_LABEL,
+        SUB_LABEL(SUB_LABEL_COLUMNS),
         /** The need row's number, right-aligned in its own column. */
-        NUMBER,
+        NUMBER(NUMBER_COLUMNS),
         /** The need row's decision or waiver id. */
-        ID_FIELD,
+        ID_FIELD(ID_FIELD_COLUMNS),
         /** The need row's scope word. */
-        SCOPE,
+        SCOPE(SCOPE_COLUMNS),
         /** The need row's age. */
-        AGE,
+        AGE(AGE_COLUMNS),
         /** The id the row names; never cut for the title's sake. */
         ID,
         /** The kind and title, cut last. */
@@ -110,7 +110,21 @@ public final class RowLayout {
         /** The facts, cut first. */
         FACTS,
         /** The command that runs the row's act: never cut. */
-        COMMAND
+        COMMAND;
+
+        private final int width;
+
+        Kind(int width) {
+            this.width = width;
+        }
+
+        Kind() {
+            this(0);
+        }
+
+        int width() {
+            return width;
+        }
     }
 
     /**
@@ -142,17 +156,7 @@ public final class RowLayout {
         }
 
         private int declaredWidth() {
-            return switch (kind) {
-                case NEED -> NEED_COLUMNS;
-                case STATE -> STATE_COLUMNS;
-                case LABEL -> LABEL_COLUMNS;
-                case SUB_LABEL -> SUB_LABEL_COLUMNS;
-                case NUMBER -> NUMBER_COLUMNS;
-                case ID_FIELD -> ID_FIELD_COLUMNS;
-                case SCOPE -> SCOPE_COLUMNS;
-                case AGE -> AGE_COLUMNS;
-                default -> 0;
-            };
+            return kind.width();
         }
     }
 
@@ -375,7 +379,7 @@ public final class RowLayout {
     }
 
     private static List<Piece> numberPieces(CommandCells cells, String suffix, boolean ascii) {
-        return cells.number() == null ? List.of() : fixedRendered(cells.number(), suffix, ascii, true);
+        return commandCellPieces(cells.number(), NUMBER_COLUMNS, suffix, ascii, true);
     }
 
     private static List<Piece> commandCellPieces(@Nullable Cell cell, int width, String suffix,
@@ -664,9 +668,7 @@ public final class RowLayout {
     }
 
     private static boolean isFixedKind(Kind kind) {
-        return kind == Kind.NEED || kind == Kind.STATE || kind == Kind.LABEL || kind == Kind.SUB_LABEL
-                            || kind == Kind.NUMBER || kind == Kind.ID_FIELD || kind == Kind.SCOPE
-                            || kind == Kind.AGE;
+        return kind.width() > 0;
     }
 
     private List<Cell> select(Kind... kinds) {
@@ -1133,9 +1135,7 @@ public final class RowLayout {
         }
 
         private static boolean isFixed(Kind kind) {
-            return kind == Kind.NEED || kind == Kind.STATE || kind == Kind.LABEL
-                                || kind == Kind.SUB_LABEL || kind == Kind.NUMBER
-                                || kind == Kind.ID_FIELD || kind == Kind.SCOPE || kind == Kind.AGE;
+            return kind.width() > 0;
         }
 
         private static TuiSegment segment(String text, Style.@Nullable Role role) {

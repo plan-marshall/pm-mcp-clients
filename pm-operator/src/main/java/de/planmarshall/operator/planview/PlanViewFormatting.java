@@ -84,7 +84,7 @@ public final class PlanViewFormatting {
      * @param status the task's status value, or {@code null}
      * @return the short closed word the state column carries for that task status
      */
-    static String shortTaskState(String locale, @Nullable String status) {
+    public static String shortTaskState(String locale, @Nullable String status) {
         if (status == null) {
             return MessageCatalogue.format(locale, SHORT_PLANNED, Map.of());
         }

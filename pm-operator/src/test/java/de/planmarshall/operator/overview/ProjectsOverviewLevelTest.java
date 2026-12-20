@@ -34,6 +34,7 @@ import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.overview.WorkLocation;
+import de.planmarshall.operator.LoadRefusal;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.TuiLayout;
@@ -305,6 +306,65 @@ class ProjectsOverviewLevelTest {
                                                 "the runs band keeps a heading, three rows and one more row: " + rows),
                             () -> assertTrue(rows.subList(runsAt, waitsAt).stream()
                                                 .filter(row -> row.id().startsWith("plan-")).count() >= 3, rows.toString())
+        );
+    }
+
+    @Test
+    @DisplayName("at 80x24 the band budget is reduced to three before folding the needs band")
+    void bandBudgetReducesBeforeFoldingNeeds() {
+        var plans = new ArrayList<ActivePlanSummary>();
+        var endedItems = new ArrayList<EndedWorkItem>();
+        for (int index = 1; index <= 5; index++) {
+            plans.add(plan("plan-" + index, "Running plan " + index, "execute", "running", 1, 2, null));
+            plans.add(plan("paused-" + index, "Paused plan " + index, "execute", "paused", 1, 2, null));
+            endedItems.add(endedItem("ended-" + index, "Ended plan " + index, "merged", 60 + index, index));
+        }
+        var findings = new NeedsOperatorItem(NeedsOperatorKind.FINDINGS, null, null,
+                            new WorkLocation("epic-1", "Epic One"), null,
+                            baseInstant.minusSeconds(15), "epic");
+        var items = List.of(decisionItem("Q-1", "One", 10), findings, conditionItem("plan-c", "Two", 20),
+                            setupItem("proj-a", "Three", 30));
+        var level = level(needsPage(items.toArray(NeedsOperatorItem[]::new)),
+                            List.of(detail("proj-a", plans)), List.of(ended("proj-a", endedItems)));
+
+        var rows = level.rows("en", clock, 80, 24, Set.of());
+        var needsAt = rowIndex(rows, ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS));
+        var runsAt = rowIndex(rows, ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_RUNS));
+        var needsSlice = rows.subList(needsAt, runsAt);
+
+        assertAll(
+                            () -> assertTrue(rows.size() <= 20, rows.toString()),
+                            () -> assertTrue(needsSlice.stream().anyMatch(row -> row.id().startsWith(ProjectsOverviewLevel.GROUP_PREFIX)),
+                                                needsSlice.toString()),
+                            () -> assertTrue(needsSlice.stream().anyMatch(row -> row.id().startsWith(ProjectsOverviewLevel.MORE_PREFIX)),
+                                                needsSlice.toString())
+        );
+    }
+
+    @Test
+    @DisplayName("refusal rows are deducted from the body height the bands may use")
+    void refusalRowsReduceBandBudget() {
+        var plans = new ArrayList<ActivePlanSummary>();
+        var endedItems = new ArrayList<EndedWorkItem>();
+        for (int index = 1; index <= 5; index++) {
+            plans.add(plan("plan-" + index, "Running plan " + index, "execute", "running", 1, 2, null));
+            plans.add(plan("paused-" + index, "Paused plan " + index, "execute", "paused", 1, 2, null));
+            endedItems.add(endedItem("ended-" + index, "Ended plan " + index, "merged", 60 + index, index));
+        }
+        var level = new ProjectsOverviewLevel(List.of(), null, null,
+                            LoadRefusal.unreachable("en", "needs"), List.of(detail("proj-a", plans)),
+                            List.of(ended("proj-a", endedItems)));
+
+        var rows = level.rows("en", clock, 80, 20, Set.of());
+
+        assertAll(
+                            () -> assertTrue(rows.size() <= 16, rows.toString()),
+                            () -> assertTrue(rows.stream().anyMatch(row -> row.id().equals(
+                                                ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_RUNS))), rows.toString()),
+                            () -> assertTrue(rows.stream().anyMatch(row -> row.id().equals(
+                                                ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_WAITS))), rows.toString()),
+                            () -> assertTrue(rows.stream().anyMatch(row -> row.id().equals(
+                                                ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_ENDED))), rows.toString())
         );
     }
 

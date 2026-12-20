@@ -191,6 +191,39 @@ class EpicCommandTest {
     }
 
     @Test
+    @DisplayName("an epic keeps needs loaded from earlier pages and names the failed continuation page")
+    void printedEpicKeepsLoadedNeedsOnPageFailure() throws Exception {
+        var epicId = "epic-" + Generators.letterStrings(4, 8).next().toLowerCase();
+        var body = "{\"epic_id\":\"" + epicId + "\",\"title\":\"Epic\",\"project\":\"pm-mcp-clients\","
+                            + "\"state\":\"running\",\"running_plans\":[],\"staged_plans\":[],"
+                            + "\"review_ready\":false,\"alongside_landings\":[]}";
+        var pageOne = "{\"page\":1,\"total_pages\":2,\"has_newer\":false,\"has_older\":true,\"total\":2,"
+                            + "\"items\":[{\"kind\":\"findings\",\"epic\":{\"id\":\"" + epicId
+                            + "\",\"title\":\"Epic\"},\"since\":\"2026-10-20T10:00:00Z\",\"blocks\":\"epic\"}]}";
+        fixture.start((request, response) -> {
+            var path = request.target();
+            if (("/api/v1/epics/" + epicId + "/process").equals(path)) {
+                response.json(200, body);
+            } else if ("/api/v1/machine/needs-operator".equals(path)) {
+                response.json(200, pageOne);
+            } else if ("/api/v1/machine/needs-operator?page=2".equals(path)) {
+                response.send(500, null, "{\"error\":\"internal_fault\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = execute("epic", epicId);
+        var output = out.toString();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(output.contains("epic findings " + epicId), output),
+                            () -> assertTrue(output.contains("Showing the 1 needs read so far; page 2 could not be read."), output)
+        );
+    }
+
+    @Test
     @DisplayName("the printed epic fits 80 columns and names every need of the epic with its command")
     void printedEpicNamesNeedsWithCommands() throws Exception {
         var epicId = "epic-" + Generators.letterStrings(4, 8).next().toLowerCase();

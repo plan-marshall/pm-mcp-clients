@@ -148,40 +148,57 @@ public final class EpicCommand implements Callable<Integer> {
      * @param planIds the epic's plan ids
      */
     private void printNeeds(PrintWriter out, String locale, String epicId, HashSet<String> planIds) {
-        try {
-            var matched = collectEpicNeeds(epicId, planIds);
-            var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-            int number = 1;
-            for (var item : matched) {
-                out.println("  " + OverviewFormatting.printedNeedsRow(number++, item, locale,
-                                    context.clock(), 78, ascii));
-            }
-        } catch (IOException | IllegalArgumentException _) {
-            // A runtime without the needs list prints the epic alone.
+        var result = collectEpicNeeds(epicId, planIds);
+        var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
+        int number = 1;
+        for (var item : result.items()) {
+            out.println("  " + OverviewFormatting.printedNeedsRow(number++, item, locale,
+                                context.clock(), 78, ascii));
+        }
+        if (result.failedPage() > 0) {
+            out.println("  " + MessageCatalogue.format(locale, "operator.needs.partial",
+                                Map.of("loaded", result.items().size(), "page", result.failedPage())));
         }
     }
 
-    private List<NeedsOperatorItem> collectEpicNeeds(String epicId, HashSet<String> planIds) throws IOException {
+    private record EpicNeeds(List<NeedsOperatorItem> items, int failedPage) {
+    }
+
+    private EpicNeeds collectEpicNeeds(String epicId, HashSet<String> planIds) {
         var matched = new ArrayList<NeedsOperatorItem>();
-        int pageNumber = 1;
-        var path = MachineApiPaths.NEEDS_OPERATOR;
-        while (true) {
-            var response = context.runtime(false).send(HttpRequest.get(path));
-            if (response.status() != 200) {
-                return matched;
-            }
-            var page = NeedsOperatorPage.fromJson(response.bodyText());
-            for (var item : page.items()) {
-                if (belongsToEpic(item, epicId, planIds)) {
-                    matched.add(item);
+        int failedPage = 0;
+        try {
+            var runtime = context.runtime(false);
+            int pageNumber = 1;
+            while (true) {
+                var path = pageNumber <= 1 ? MachineApiPaths.NEEDS_OPERATOR
+                                    : MachineApiPaths.NEEDS_OPERATOR + "?page=" + pageNumber;
+                NeedsOperatorPage page;
+                try {
+                    var response = runtime.send(HttpRequest.get(path));
+                    if (response.status() != 200) {
+                        failedPage = pageNumber > 1 ? pageNumber : 0;
+                        break;
+                    }
+                    page = NeedsOperatorPage.fromJson(response.bodyText());
+                } catch (IOException | IllegalArgumentException _) {
+                    failedPage = pageNumber > 1 ? pageNumber : 0;
+                    break;
                 }
+                for (var item : page.items()) {
+                    if (belongsToEpic(item, epicId, planIds)) {
+                        matched.add(item);
+                    }
+                }
+                if (!hasOlderPage(page, pageNumber)) {
+                    break;
+                }
+                pageNumber++;
             }
-            if (!hasOlderPage(page, pageNumber)) {
-                return matched;
-            }
-            pageNumber++;
-            path = MachineApiPaths.NEEDS_OPERATOR + "?page=" + pageNumber;
+        } catch (IOException _) {
+            // A runtime without the needs list prints the epic alone.
         }
+        return new EpicNeeds(matched, failedPage);
     }
 
     private static boolean belongsToEpic(NeedsOperatorItem item, String epicId, HashSet<String> planIds) {

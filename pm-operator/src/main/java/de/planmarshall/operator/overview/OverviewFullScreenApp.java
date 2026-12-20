@@ -1793,9 +1793,9 @@ public final class OverviewFullScreenApp {
         if (targetKind == TuiLevel.Kind.OVERVIEW || targetKind == TuiLevel.Kind.BAND) {
             applyRefreshedOverview(targetKind, targetProjectId);
         } else if (targetKind == TuiLevel.Kind.PROJECT_BY_PLAN || targetKind == TuiLevel.Kind.PROJECT_BY_EPIC) {
-            applyRefreshedProject(fetchedDetail);
+            applyRefreshedProject(targetKind, targetProjectId, fetchedDetail);
         } else if (targetKind == TuiLevel.Kind.ENDED && fetchedEnded != null) {
-            applyRefreshedEnded(fetchedEnded);
+            applyRefreshedEnded(targetProjectId, fetchedEnded);
         }
     }
 
@@ -1824,11 +1824,16 @@ public final class OverviewFullScreenApp {
         }
     }
 
-    private void applyRefreshedProject(@Nullable ProjectDetailResponse fetchedDetail) {
+    private void applyRefreshedProject(TuiLevel.Kind targetKind, @Nullable String targetProjectId,
+                        @Nullable ProjectDetailResponse fetchedDetail) {
         if (fetchedDetail == null) {
             return;
         }
         synchronized (this) {
+            var top = stack.level();
+            if (top == null || top.kind() != targetKind || !Objects.equals(top.id(), targetProjectId)) {
+                return;
+            }
             currentProjectDetail.set(fetchedDetail);
             projectDetails.put(fetchedDetail.projectId(), fetchedDetail);
             var levelModel = new ProjectWorkLevel(fetchedDetail, currentByEpic.get(),
@@ -1837,8 +1842,13 @@ public final class OverviewFullScreenApp {
         }
     }
 
-    private void applyRefreshedEnded(EndedWorkPage fetchedEnded) {
+    private void applyRefreshedEnded(@Nullable String targetProjectId, EndedWorkPage fetchedEnded) {
         synchronized (this) {
+            var top = stack.level();
+            if (top == null || top.kind() != TuiLevel.Kind.ENDED
+                                || !Objects.equals(top.id(), targetProjectId)) {
+                return;
+            }
             var ended = currentEndedLevel.get();
             if (ended != null) {
                 ended.refreshFirstPage(fetchedEnded);
@@ -1939,16 +1949,7 @@ public final class OverviewFullScreenApp {
             }
             var planView = planViews.get(view.planId());
             if (planView != null) {
-                var planResponse = runtime.send(HttpRequest.get(PLANS_API_PREFIX
-                                    + OperatorUrlUtil.encodePathSegment(view.planId()) + PROCESS_PATH));
-                if (planResponse.status() == 200) {
-                    var freshPlan = ProcessTree.fromJson(planResponse.bodyText());
-                    var waitsFor = waitsForOf(view.planId());
-                    var holdText = holdTextOf(view.planId(), freshPlan);
-                    synchronized (this) {
-                        planView.update(freshPlan, waitsFor, holdText);
-                    }
-                }
+                refreshPlanForActivity(runtime, planView, view.planId());
             }
             var fresh = TaskActivity.fromJson(response.bodyText());
             var taskState = planView != null ? planView.taskStatusOf(view.taskId()) : null;
@@ -1964,6 +1965,24 @@ public final class OverviewFullScreenApp {
             terminal.raise(Terminal.Signal.WINCH);
         } catch (IOException | IllegalArgumentException _) {
             // best-effort refresh
+        }
+    }
+
+    private void refreshPlanForActivity(RuntimeClient runtime, PlanViewLevel planView, String planId) {
+        try {
+            var planResponse = runtime.send(HttpRequest.get(PLANS_API_PREFIX
+                                + OperatorUrlUtil.encodePathSegment(planId) + PROCESS_PATH));
+            if (planResponse.status() != 200) {
+                return;
+            }
+            var freshPlan = ProcessTree.fromJson(planResponse.bodyText());
+            var waitsFor = waitsForOf(planId);
+            var holdText = holdTextOf(planId, freshPlan);
+            synchronized (this) {
+                planView.update(freshPlan, waitsFor, holdText);
+            }
+        } catch (IOException | IllegalArgumentException _) {
+            // Keep the activity and the last known task state when the process read fails.
         }
     }
 

@@ -185,17 +185,59 @@ final class StatusCommand implements Callable<Integer> {
      * @param locale the interface locale
      */
     private void renderNeedsList(PrintWriter out, String locale) {
+        var load = loadNeedsPages();
+        boolean scoped = project != null && !project.isBlank() && !".".equals(project);
+        var items = scoped
+                            ? load.items().stream()
+                            .filter(item -> item.project() != null
+                                                && project.equals(item.project().id()))
+                            .toList()
+                            : load.items();
+        if (items.isEmpty() && load.failedPage() == 0) {
+            return;
+        }
+        if (!items.isEmpty()) {
+            out.println(MessageCatalogue.format(locale, "operator.needs.title",
+                                Map.of(TOTAL, scoped ? items.size() : load.total())));
+            var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
+            int number = 1;
+            for (var item : items) {
+                out.println(OverviewFormatting.printedNeedsRow(number++, item, locale, context.clock(), 80,
+                                    ascii));
+            }
+        }
+        if (load.failedPage() > 0) {
+            out.println(MessageCatalogue.format(locale, "operator.needs.partial",
+                                Map.of("loaded", items.size(), "page", load.failedPage())));
+        }
+        out.println();
+    }
+
+    private record NeedsLoad(List<NeedsOperatorItem> items, int total, int failedPage) {
+    }
+
+    private NeedsLoad loadNeedsPages() {
+        var all = new ArrayList<NeedsOperatorItem>();
+        int total = 0;
+        int failedPage = 0;
         try {
-            var all = new ArrayList<NeedsOperatorItem>();
-            int total = 0;
+            var runtime = context.runtime(false);
             int pageNumber = 1;
-            var path = MachineApiPaths.NEEDS_OPERATOR;
             while (true) {
-                var response = context.runtime(false).send(HttpRequest.get(path));
-                if (response.status() != 200) {
-                    return;
+                var path = pageNumber <= 1 ? MachineApiPaths.NEEDS_OPERATOR
+                                    : MachineApiPaths.NEEDS_OPERATOR + "?page=" + pageNumber;
+                NeedsOperatorPage page;
+                try {
+                    var response = runtime.send(HttpRequest.get(path));
+                    if (response.status() != 200) {
+                        failedPage = pageNumber > 1 ? pageNumber : 0;
+                        break;
+                    }
+                    page = NeedsOperatorPage.fromJson(response.bodyText());
+                } catch (IOException | IllegalArgumentException _) {
+                    failedPage = pageNumber > 1 ? pageNumber : 0;
+                    break;
                 }
-                var page = NeedsOperatorPage.fromJson(response.bodyText());
                 if (pageNumber == 1) {
                     total = page.total();
                 }
@@ -204,30 +246,11 @@ final class StatusCommand implements Callable<Integer> {
                     break;
                 }
                 pageNumber++;
-                path = MachineApiPaths.NEEDS_OPERATOR + "?page=" + pageNumber;
             }
-            boolean scoped = project != null && !project.isBlank() && !".".equals(project);
-            var items = scoped
-                                ? all.stream()
-                                .filter(item -> item.project() != null
-                                                    && project.equals(item.project().id()))
-                                .toList()
-                                : all;
-            if (items.isEmpty()) {
-                return;
-            }
-            out.println(MessageCatalogue.format(locale, "operator.needs.title",
-                                Map.of(TOTAL, scoped ? items.size() : total)));
-            var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-            int number = 1;
-            for (var item : items) {
-                out.println(OverviewFormatting.printedNeedsRow(number++, item, locale, context.clock(), 80,
-                                    ascii));
-            }
-            out.println();
-        } catch (IOException | IllegalArgumentException _) {
+        } catch (IOException _) {
             // A runtime without the needs list prints the tree alone.
         }
+        return new NeedsLoad(all, total, failedPage);
     }
 
     /**

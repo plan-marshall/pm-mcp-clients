@@ -335,7 +335,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             }
             return rows;
         }
-        rows.addAll(layoutBands(bands, locale, columns, height));
+        rows.addAll(layoutBands(bands, locale, columns, height - rows.size()));
         return rows;
     }
 
@@ -425,22 +425,30 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                 break;
             }
         }
+        int budget = maxItems;
+        while (totalLines(bands, limits) > bodyHeight && budget > 3) {
+            budget--;
+            capLimits(limits, budget);
+        }
         if (columns < 120 && needsIndex >= 0 && totalLines(bands, limits) > bodyHeight) {
             limits[needsIndex] = 0;
         }
-        int budget = maxItems;
         while (totalLines(bands, limits) > bodyHeight && budget > 1) {
             budget--;
-            for (int index = 0; index < count; index++) {
-                if (limits[index] > budget) {
-                    limits[index] = budget;
-                }
-            }
+            capLimits(limits, budget);
         }
         if (totalLines(bands, limits) > bodyHeight) {
             Arrays.fill(limits, 0);
         }
         return limits;
+    }
+
+    private static void capLimits(int[] limits, int budget) {
+        for (int index = 0; index < limits.length; index++) {
+            if (limits[index] > budget) {
+                limits[index] = budget;
+            }
+        }
     }
 
     private static int totalLines(List<Band> bands, int[] limits) {

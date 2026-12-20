@@ -299,6 +299,42 @@ class StatusCommandTest {
     }
 
     @Test
+    @DisplayName("a later needs page failure keeps the loaded rows and names the incomplete page")
+    void statusKeepsNeedsFromLoadedPagesAndReportsFailure() throws Exception {
+        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 1, "decision", false, Instant.now());
+        var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(), List.of(), List.of());
+        var pageOne = "{\"page\":1,\"total_pages\":2,\"has_newer\":false,\"has_older\":true,\"total\":2,\"items\":["
+                            + "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-1\","
+                            + "\"project\":{\"id\":\"prj-1\",\"title\":\"Project One\"},"
+                            + "\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"}]}";
+        fixture.start((request, response) -> {
+            var path = request.target();
+            if ("/api/v1/projects".equals(path)) {
+                response.json(200, new ProjectOverviewResponse(List.of(project)).toJson());
+            } else if ("/api/v1/projects/prj-1".equals(path)) {
+                response.json(200, detail.toJson());
+            } else if ("/api/v1/machine/needs-operator".equals(path)) {
+                response.json(200, pageOne);
+            } else if ("/api/v1/machine/needs-operator?page=2".equals(path)) {
+                response.send(500, null, "{\"error\":\"internal_fault\"}");
+            } else if ("/api/v1/status".equals(path) || path.startsWith("/api/v1/status?")) {
+                response.json(200, "{\"version\":\"0.1.0\",\"running_since\":\"2026-11-14T10:00:00Z\",\"workers_count\":1,\"build_slots_used\":0,\"build_slots_total\":4}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int exitCode = execute("status");
+        var output = out.toString();
+
+        assertAll(
+                            () -> assertEquals(0, exitCode, err.toString()),
+                            () -> assertTrue(output.contains("answer Q-1"), output),
+                            () -> assertTrue(output.contains("Showing the 1 needs read so far; page 2 could not be read."), output)
+        );
+    }
+
+    @Test
     @DisplayName("status names every need with its command, fits 80 columns and keeps the needs list on TERM=dumb")
     void statusNamesEveryNeedWithItsCommand() throws Exception {
         var project = new ProjectSummary("prj-1", "Project One", 1, 0, 2, "decision", false, Instant.now());
