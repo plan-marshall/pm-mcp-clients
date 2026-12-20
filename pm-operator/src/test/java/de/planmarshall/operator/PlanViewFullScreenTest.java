@@ -344,21 +344,21 @@ class PlanViewFullScreenTest {
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.plan("fix-relay")), new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "TASK-003"));
 
-            // Close the leaf's tasks, reopen them.
-            virtual.type("h");
-            await(() -> virtual.screen().lines().stream()
-                                .anyMatch(line -> line.startsWith("\u25b6") && line.contains("execute.envelope")));
-            virtual.type("h");
+            for (int step = 0; step < 5
+                                && virtual.screen().lines().stream().filter(line -> line.startsWith("\u25b6"))
+                                                    .noneMatch(line -> line.contains("execute.envelope")); step++) {
+                virtual.type("k");
+                delay(60L);
+            }
+            await(() -> virtual.screen().lines().stream().filter(line -> line.startsWith("\u25b6"))
+                                .anyMatch(line -> line.contains("execute.envelope")));
+            // Space folds the selected node and unfolds it again; * opens every level below it.
+            virtual.type(" ");
             await(() -> !shows(virtual, "TASK-001"));
-            virtual.type("l");
+            virtual.type(" ");
             await(() -> shows(virtual, "TASK-001"));
-
-            // Open all below the selected phase.
-            virtual.type("h");
+            virtual.type(" ");
             await(() -> !shows(virtual, "TASK-001"));
-            virtual.type("h");
-            await(() -> virtual.screen().lines().stream()
-                                .anyMatch(line -> line.startsWith("\u25b6") && line.contains("phase execute")));
             virtual.type("*");
             await(() -> shows(virtual, "TASK-001"));
 

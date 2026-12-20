@@ -416,11 +416,7 @@ level.
   is among the cells that stay.
 
 * *Fill*: the footer fills the terminal's width and never cuts a key in the middle. While every cell
-  fits, the line names the help key (`? help`), except where the footer declares no help cell: the
-  registry's footer for the plan level declares none, so a footer built from the registry carries no `? help` at any
-  width although the level binds `?` for the overlay, while the plan view's own footer declares it and draws it
-  whenever every cell fits (xref:16-plan-view.adoc[Plan View] shows the fitted line with `? more`, which is the
-  overflow tail, not the absence of a help cell).
+  fits, the line names the help key (`? help`).
   As soon as one has to be left out, the line keeps the cells that still fit whole and ends with the
   overflow key (`? more`), which opens the overlay listing every binding the width left out.
   `? more` replaces `? help` on every level as soon as a key is dropped, and it is the tail of a level
@@ -430,9 +426,57 @@ level.
   covers the reports, the system, the epic, the explorer and ended work) keeps `q leave` at 80 and at
   120 columns and pins the cells a level leaves out at 80 columns: the reports keep their cells up to
   `p project` (`m read` and `M read all shown` left out), the system up to `b` (`p per project` left
-  out), the epic up to `p project` (`← close` left out), the explorer up to `/ filter` (`+ add`
+  out), the epic up to `p project` (`! what waits` left out), the explorer up to `/ filter` (`+ add`
   left out); ended work's footer fits at 80 columns and keeps the help key. The German labels are
   longer, so a level leaves out at least as much there, under the same rule.
+
+* *Literal footers at 80, 120 and 200 columns:* every footer is built from the key registry; no level
+  builds its own. The literal lines the footer test asserts (English and German; the overview with 7
+  unread reports, the plan view of a running plan of an epic):
+
+[cols="1,1,3",options="header"]
+|===
+|Level |Width |Literal footer
+
+|overview |80, 120, 200 (`en`)
+|`↑↓ move   Enter open   ? help   q leave   E ended work   R 7 reports   / filter`
+
+|overview |80 (`de`)
+|`↑↓ bewege   Enter öffne   q verlasse   E beendete Arbeit   ? mehr`
+
+|overview |120, 200 (`de`)
+|`↑↓ bewege   Enter öffne   ? Hilfe   q verlasse   E beendete Arbeit   R 7 Berichte   / filtere`
+
+|plan |80 (`en`)
+|`↑↓ move   Enter open   Esc back   a actions   q leave   e epic   ? more`
+
+|plan |120 (`en`)
+|`↑↓ move   Enter open   Esc back   a actions   q leave   e epic   p project   Space fold   . where it is   ? more`
+
+|plan |200 (`en`)
+|`↑↓ move   Enter open   Esc back   a actions   ? help   q leave   e epic   p project   Space fold   . where it is   * open all   n not in this plan   t tokens   d changes`
+
+|plan |80 (`de`)
+|`↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   q verlasse   ? mehr`
+
+|plan |120 (`de`)
+|`↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   q verlasse   e Epic   p Projekt   Space klappen   ? mehr`
+
+|plan |200 (`de`)
+|`↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   ? Hilfe   q verlasse   e Epic   p Projekt   Space klappen   . wo er steht   * öffne alle   n nicht in diesem Plan   t Token   d Änderungen`
+
+|epic |80 (`en`)
+|`↑↓ move   Enter open   Esc back   a actions   q leave   p project   ? more`
+
+|epic |120, 200 (`en`)
+|`↑↓ move   Enter open   Esc back   a actions   ? help   q leave   p project   ! what waits`
+
+|epic |80 (`de`)
+|`↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   q verlasse   ? mehr`
+
+|epic |120, 200 (`de`)
+|`↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   ? Hilfe   q verlasse   p Projekt   ! was wartet`
+|===
 
 * *The overlay*: `?` draws a box over the view with the level's bindings, grouped as move, open,
   actions, views and leave, and the details of the selected row; a narrow box wraps a group's keys

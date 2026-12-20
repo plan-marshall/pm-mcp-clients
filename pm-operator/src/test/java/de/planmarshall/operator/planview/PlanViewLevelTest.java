@@ -18,12 +18,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.stream.Collectors;
 
 import de.planmarshall.api.process.NodeState;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.TuiKeyAction;
+import de.planmarshall.operator.tui.TuiKeyRegistry;
+import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
 
 import org.junit.jupiter.api.DisplayName;
@@ -443,10 +447,21 @@ class PlanViewLevelTest {
     @DisplayName("a plan of an epic offers e; an ended plan offers c")
     void footerKeys() throws Exception {
         var view = view();
-        assertTrue(view.footer("en").contains("e epic"), view.footer("en"));
-        assertFalse(view.footer("en").contains("c completion"), view.footer("en"));
+        assertTrue(footer(view, "en").contains("e epic"), footer(view, "en"));
+        assertFalse(footer(view, "en").contains("c completion"), footer(view, "en"));
         var ended = new PlanViewLevel(ProcessTree.fromJson(TREE), new PlanViewLevel.EndedInfo("merged", "done", "2 d ago"));
-        assertTrue(ended.footer("en").contains("c completion"), ended.footer("en"));
+        assertTrue(footer(ended, "en").contains("c completion"), footer(ended, "en"));
+    }
+
+    private static String footer(PlanViewLevel view, String locale) {
+        var omitted = EnumSet.noneOf(TuiKeyAction.class);
+        if (view.epicId() == null) {
+            omitted.add(TuiKeyAction.EPIC);
+        }
+        if (!view.isEnded()) {
+            omitted.add(TuiKeyAction.COMPLETION);
+        }
+        return TuiKeyRegistry.footer(TuiLevel.Kind.PLAN, locale, 0, omitted);
     }
 
     private static String summary(PlanViewLevel view) {
@@ -482,7 +497,7 @@ class PlanViewLevelTest {
     void footerWithoutEpic() throws Exception {
         var tree = TREE.replaceAll("(?s),\\s*\"epic\": \\{[^}]*\\}", "");
         var view = new PlanViewLevel(ProcessTree.fromJson(tree));
-        assertFalse(view.footer("en").contains("e epic"), view.footer("en"));
+        assertFalse(footer(view, "en").contains("e epic"), footer(view, "en"));
         assertNull(view.epicId());
     }
 
@@ -516,7 +531,7 @@ class PlanViewLevelTest {
         assertAll(
                             () -> assertTrue(text.contains("none yet"), text),
                             () -> assertTrue(view.breadcrumb("en", "node:execute").contains("Docs")),
-                            () -> assertFalse(view.footer("en").contains("e epic"))
+                            () -> assertFalse(footer(view, "en").contains("e epic"))
         );
     }
 

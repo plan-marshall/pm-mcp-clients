@@ -32,9 +32,6 @@ import de.planmarshall.operator.ChatRevisionText;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
-import de.planmarshall.operator.tui.TuiKeyAction;
-import de.planmarshall.operator.tui.TuiKeyRegistry;
-import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
 
 /**
@@ -259,36 +256,6 @@ public final class PlanViewLevel {
 
     /**
      * @param locale the interface locale
-     * @return the footer of the plan view, with {@code e} only for a plan of an epic and {@code c}
-     *         only for an ended plan
-     */
-    public String footer(String locale) {
-        var parts = new ArrayList<String>();
-        // Priority order: a narrower terminal drops the tail, never a key that matters more.
-        parts.add(Glyphs.ARROW_UP + Glyphs.ARROW_DOWN + " " + TuiKeyRegistry.label(TuiKeyAction.MOVE_UP, TuiLevel.Kind.PLAN, locale, 0));
-        parts.add("Enter " + MessageCatalogue.format(locale, "operator.plan.keys.details", Map.of()));
-        parts.add(Glyphs.ARROW_RIGHT + " " + MessageCatalogue.format(locale, "operator.plan.keys.open", Map.of()));
-        parts.add("Esc " + MessageCatalogue.format(locale, "operator.overview.keys.back", Map.of()));
-        parts.add("a " + MessageCatalogue.format(locale, "operator.plan.keys.actions", Map.of()));
-        parts.add("? " + MessageCatalogue.format(locale, "operator.overview.keys.help", Map.of()));
-        parts.add("q " + MessageCatalogue.format(locale, "operator.overview.keys.leave", Map.of()));
-        if (tree.epic() != null) {
-            parts.add("e " + MessageCatalogue.format(locale, "operator.plan.keys.epic", Map.of()));
-        }
-        if (ended != null) {
-            parts.add("c " + MessageCatalogue.format(locale, "operator.plan.keys.completion", Map.of()));
-        }
-        parts.add("p " + MessageCatalogue.format(locale, "operator.plan.keys.project", Map.of()));
-        parts.add(". " + MessageCatalogue.format(locale, "operator.plan.keys.where", Map.of()));
-        parts.add("* " + MessageCatalogue.format(locale, "operator.plan.keys.all", Map.of()));
-        parts.add("n " + MessageCatalogue.format(locale, "operator.plan.keys.not_in_plan", Map.of()));
-        parts.add("t " + MessageCatalogue.format(locale, "operator.plan.keys.tokens", Map.of()));
-        parts.add("d " + MessageCatalogue.format(locale, "operator.plan.keys.changes", Map.of()));
-        return String.join("   ", parts);
-    }
-
-    /**
-     * @param locale the interface locale
      * @return the rows of the plan view, the plan's lines first and then the tree
      */
     public List<TuiRow> rows(String locale) {
@@ -338,7 +305,7 @@ public final class PlanViewLevel {
     }
 
     /**
-     * Closes the selected node or, when it is closed already, moves the selection to its parent.
+     * Closes a selected node or moves the selection to its parent without changing its parent.
      *
      * @param rowId the selected row
      * @return the row to select when the node was closed and its parent is known, else {@code null}
@@ -360,6 +327,27 @@ public final class PlanViewLevel {
             return owner != null ? NODE_PREFIX + owner : null;
         }
         return null;
+    }
+
+    /**
+     * Folds or unfolds the selected node, the {@code Space} act of the plan view.
+     *
+     * @param rowId the selected row
+     * @return {@code true} when a node was folded or unfolded
+     */
+    public boolean toggleFoldRow(@Nullable String rowId) {
+        if (rowId == null || !rowId.startsWith(NODE_PREFIX)) {
+            return false;
+        }
+        var nodeId = rowId.substring(NODE_PREFIX.length());
+        var node = nodesById.get(nodeId);
+        if (node == null || !hasChildren(node)) {
+            return false;
+        }
+        if (!expandedNodes.remove(nodeId)) {
+            expandedNodes.add(nodeId);
+        }
+        return true;
     }
 
     /**

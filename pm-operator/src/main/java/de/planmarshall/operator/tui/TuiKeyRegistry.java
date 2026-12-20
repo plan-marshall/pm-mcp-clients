@@ -171,20 +171,71 @@ public final class TuiKeyRegistry {
     }
 
     /**
+     * Renders the footer of a level without the actions the level does not offer in its current
+     * state, in the given language.
+     *
+     * @param kind         the kind of level
+     * @param locale       the interface locale
+     * @param reportsCount the number of unread reports, for the {@code R} entry
+     * @param omitted      the actions whose footer cells this level does not offer now
+     * @return the footer line, without a leading or trailing separator
+     */
+    public static String footer(TuiLevel.Kind kind, String locale, int reportsCount,
+                        Set<TuiKeyAction> omitted) {
+        return String.join(FOOTER_SEPARATOR, footerCells(kind, locale, reportsCount, omitted, Map.of()));
+    }
+
+    /**
+     * Renders the footer of a level without the actions the level does not offer in its current
+     * state and with labels that depend on that state (for example the system view's grouping).
+     *
+     * @param kind         the kind of level
+     * @param locale       the interface locale
+     * @param reportsCount the number of unread reports, for the {@code R} entry
+     * @param omitted      the actions whose footer cells this level does not offer now
+     * @param labels       replacement labels by action, applied after the omitted cells are left
+     *                     out
+     * @return the footer line, without a leading or trailing separator
+     */
+    public static String footer(TuiLevel.Kind kind, String locale, int reportsCount,
+                        Set<TuiKeyAction> omitted, Map<TuiKeyAction, String> labels) {
+        return String.join(FOOTER_SEPARATOR,
+                            footerCells(kind, locale, reportsCount, omitted, labels));
+    }
+
+    /**
      * @param kind         the kind of level
      * @param locale       the interface locale
      * @param reportsCount the number of unread reports
      * @return the cells of the footer, in the order they are drawn
      */
     private static List<String> footerCells(TuiLevel.Kind kind, String locale, int reportsCount) {
+        return footerCells(kind, locale, reportsCount, Set.of(), Map.of());
+    }
+
+    /**
+     * @param kind         the kind of level
+     * @param locale       the interface locale
+     * @param reportsCount the number of unread reports
+     * @param omitted      the actions not offered in the footer now
+     * @param labels       replacement labels by action
+     * @return the cells of the footer, in the order they are drawn
+     */
+    private static List<String> footerCells(TuiLevel.Kind kind, String locale, int reportsCount,
+                        Set<TuiKeyAction> omitted, Map<TuiKeyAction, String> labels) {
         var parts = new ArrayList<String>();
         for (var entry : footerEntries(kind)) {
+            if (omitted.contains(entry.action())) {
+                continue;
+            }
             if (entry.action() == TuiKeyAction.REPORTS && kind == TuiLevel.Kind.OVERVIEW
                                 && reportsCount == 0) {
                 // The overview names the reports only while there are unread ones.
                 continue;
             }
-            parts.add(entry.display() + ' ' + label(entry.action(), kind, locale, reportsCount));
+            var actionLabel = labels.getOrDefault(entry.action(),
+                                label(entry.action(), kind, locale, reportsCount));
+            parts.add(entry.display() + ' ' + actionLabel);
         }
         return List.copyOf(parts);
     }
@@ -202,6 +253,22 @@ public final class TuiKeyRegistry {
      */
     public static String footer(TuiLevel.Kind kind, String locale, int reportsCount, int width) {
         return fit(footerCells(kind, locale, reportsCount), width, locale);
+    }
+
+    /**
+     * Renders a footer without the actions omitted in the current state into the width the
+     * terminal offers.
+     *
+     * @param kind         the kind of level
+     * @param locale       the interface locale
+     * @param reportsCount the number of unread reports
+     * @param width        the columns the footer may use
+     * @param omitted      the actions not offered in the footer now
+     * @return the footer line, without a leading or trailing separator
+     */
+    public static String footer(TuiLevel.Kind kind, String locale, int reportsCount, int width,
+                        Set<TuiKeyAction> omitted) {
+        return fit(footerCells(kind, locale, reportsCount, omitted, Map.of()), width, locale);
     }
 
     /**
@@ -637,7 +704,6 @@ public final class TuiKeyRegistry {
         overviewNavigation.add(new Binding("9", TuiKeyAction.DIGIT_9));
         registry.put(TuiLevel.Kind.OVERVIEW, level(overviewNavigation,
                             footer(MOVE_LABEL, TuiKeyAction.MOVE_UP), footer(ENTER_LABEL, TuiKeyAction.OPEN),
-                            footer("!", TuiKeyAction.WAITS),
                             footer("E", TuiKeyAction.ENDED), footer("R", TuiKeyAction.REPORTS),
                             footer("/", TuiKeyAction.FILTER), footer("?", TuiKeyAction.HELP),
                             footer("q", TuiKeyAction.LEAVE)));
@@ -682,14 +748,17 @@ public final class TuiKeyRegistry {
         var planNavigation = planNavigation();
         registry.put(TuiLevel.Kind.PLAN, level(planNavigation,
                             footer(MOVE_LABEL, TuiKeyAction.MOVE_UP), footer(ENTER_LABEL, TuiKeyAction.OPEN),
-                            footer(Glyphs.ARROW_RIGHT, TuiKeyAction.OPEN),
-                            footer(Glyphs.ARROW_LEFT, TuiKeyAction.BACK),
-                            footer(".", TuiKeyAction.WHERE), footer("*", TuiKeyAction.EXPAND_ALL),
+                            footer(ESC_LABEL, TuiKeyAction.BACK),
+                            footer("a", TuiKeyAction.ACTIONS),
+                            footer("?", TuiKeyAction.HELP), footer("q", TuiKeyAction.LEAVE),
+                            footer("e", TuiKeyAction.EPIC),
+                            footer("c", TuiKeyAction.COMPLETION),
+                            footer("p", TuiKeyAction.PROJECT),
+                            footer("Space", TuiKeyAction.TOGGLE_FOLD),
+                            footer(".", TuiKeyAction.WHERE),
+                            footer("*", TuiKeyAction.EXPAND_ALL),
                             footer("n", TuiKeyAction.NON_LANE), footer("t", TuiKeyAction.TOKENS),
-                            footer("d", TuiKeyAction.CHANGES),
-                            footer("p", TuiKeyAction.PROJECT), footer("e", TuiKeyAction.EPIC),
-                            footer("c", TuiKeyAction.COMPLETION), footer("a", TuiKeyAction.ACTIONS),
-                            footer(ESC_LABEL, TuiKeyAction.BACK), footer("q", TuiKeyAction.LEAVE)));
+                            footer("d", TuiKeyAction.CHANGES)));
 
         var activityNavigation = new ArrayList<>(navigation);
         activityNavigation.add(new Binding("a", TuiKeyAction.ACTIONS));
@@ -805,6 +874,7 @@ public final class TuiKeyRegistry {
         // The keys of the overview hold here too (16-plan-view.adoc#full-screen-keys): what waits
         // in the plan, and the system and reports levels, which the registry binds on every level.
         // E and Tab do not: the registry binds them on the projects root and the project levels.
+        bindings.add(new Binding(" ", TuiKeyAction.TOGGLE_FOLD));
         bindings.add(new Binding("!", TuiKeyAction.WAITS));
         bindings.add(new Binding("S", TuiKeyAction.SYSTEM));
         bindings.add(new Binding("R", TuiKeyAction.REPORTS));

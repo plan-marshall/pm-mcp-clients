@@ -206,23 +206,6 @@ public final class EpicViewLevel {
 
     /**
      * @param locale the interface locale
-     * @return the footer of the epic view
-     */
-    public String footer(String locale) {
-        var parts = new ArrayList<String>();
-        // Priority order: a narrower terminal drops the tail, never a key that matters more.
-        parts.add(Glyphs.ARROW_UP + Glyphs.ARROW_DOWN + " " + MessageCatalogue.format(locale, "operator.overview.keys.move", Map.of()));
-        parts.add("Enter/" + Glyphs.ARROW_RIGHT + " " + MessageCatalogue.format(locale, "operator.epic.keys.open", Map.of()));
-        parts.add("Esc " + MessageCatalogue.format(locale, "operator.overview.keys.back", Map.of()));
-        parts.add("a " + MessageCatalogue.format(locale, "operator.epic.keys.actions", Map.of()));
-        parts.add("? " + MessageCatalogue.format(locale, "operator.overview.keys.help", Map.of()));
-        parts.add("q " + MessageCatalogue.format(locale, "operator.overview.keys.leave", Map.of()));
-        parts.add("p " + MessageCatalogue.format(locale, "operator.epic.keys.project", Map.of()));
-        return String.join("   ", parts);
-    }
-
-    /**
-     * @param locale the interface locale
      * @return the rows of the epic's view
      */
     public List<TuiRow> rows(String locale) {

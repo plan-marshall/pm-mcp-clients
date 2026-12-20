@@ -102,6 +102,7 @@ import de.planmarshall.operator.system.SystemView;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiKeyAction;
+import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiMenu;
@@ -457,17 +458,21 @@ public final class OverviewFullScreenApp {
         var kind = lvl.kind();
         if (kind == TuiLevel.Kind.PLAN) {
             var view = currentPlanView.get();
-            return view != null ? view.footer(locale) : null;
+            var omitted = EnumSet.noneOf(TuiKeyAction.class);
+            if (view == null || view.epicId() == null) {
+                omitted.add(TuiKeyAction.EPIC);
+            }
+            if (view == null || !view.isEnded()) {
+                omitted.add(TuiKeyAction.COMPLETION);
+            }
+            return TuiKeyRegistry.footer(TuiLevel.Kind.PLAN, locale, 0, omitted);
         }
         if (kind == TuiLevel.Kind.EPIC) {
-            var view = currentEpicView.get();
-            return view != null ? view.footer(locale) : null;
+            return TuiKeyRegistry.footer(TuiLevel.Kind.EPIC, locale, 0);
         }
         if (kind == TuiLevel.Kind.SYSTEM) {
             var view = currentSystem.get();
-            if (view != null && SystemLevel.sectionOf(lvl.id()) == SystemLevel.Section.ROOT) {
-                return view.footer(locale);
-            }
+            return view != null ? view.footer(locale) : null;
         }
         return null;
     }
@@ -2999,7 +3004,16 @@ public final class OverviewFullScreenApp {
         }
 
         private void toggleFoldSelected() {
-            if (level().kind() != TuiLevel.Kind.OVERVIEW) {
+            var kind = level().kind();
+            if (kind == TuiLevel.Kind.PLAN) {
+                planToggleFoldSelected();
+                return;
+            }
+            if (kind == TuiLevel.Kind.EPIC) {
+                epicToggleFoldSelected();
+                return;
+            }
+            if (kind != TuiLevel.Kind.OVERVIEW) {
                 return;
             }
             var selected = stack.selected();
@@ -3435,6 +3449,26 @@ public final class OverviewFullScreenApp {
                 stack.refresh(view.rows(locale));
             }
             return true;
+        }
+
+        private void planToggleFoldSelected() {
+            var view = planView();
+            var selected = stack.selected();
+            if (selected != null && view.toggleFoldRow(selected.id())) {
+                refreshPlanRows();
+            }
+        }
+
+        private void epicToggleFoldSelected() {
+            var view = currentEpicView.get();
+            var selected = stack.selected();
+            if (view == null || selected == null) {
+                return;
+            }
+            if (view.toggle(selected.id(), locale) != null) {
+                stack.refresh(view.rows(locale));
+                stack.select(selected.id());
+            }
         }
 
         private void expandSelected() {

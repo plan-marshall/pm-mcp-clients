@@ -524,20 +524,20 @@ class OverviewReturnLevelsTest {
     }
 
     @Test
-    @DisplayName("close on a plan of an epic moves to its workstream, closes it there, and * opens it again")
-    void closeAndExpandInTheEpic() throws Exception {
+    @DisplayName("Space folds a workstream, unfolds it again, and * opens every level")
+    void foldAndExpandInTheEpic() throws Exception {
         openEpicOfPlan();
         var planRow = EpicViewLevel.PLAN_PREFIX + first + "-plan";
         var workstream = EpicViewLevel.WORKSTREAM_PREFIX + "WS-1";
-        app.stack().select(planRow);
+        app.stack().select(workstream);
+
+        assertTrue(keys.handle(TuiKeyAction.TOGGLE_FOLD));
+        assertEquals(workstream, app.stack().selected().id());
+        assertFalse(rowIds().contains(planRow), rowIds().toString());
 
         assertTrue(keys.handle(TuiKeyAction.TOGGLE_FOLD));
         assertEquals(workstream, app.stack().selected().id());
         assertTrue(rowIds().contains(planRow), rowIds().toString());
-
-        keys.handle(TuiKeyAction.TOGGLE_FOLD);
-        assertEquals(workstream, app.stack().selected().id());
-        assertFalse(rowIds().contains(planRow), rowIds().toString());
 
         keys.handle(TuiKeyAction.EXPAND_ALL);
         assertTrue(rowIds().contains(planRow), rowIds().toString());
