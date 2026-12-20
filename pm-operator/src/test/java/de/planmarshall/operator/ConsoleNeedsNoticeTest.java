@@ -47,7 +47,7 @@ import org.junit.jupiter.api.io.TempDir;
 @DisplayName("The console's notices for what a change adds")
 class ConsoleNeedsNoticeTest {
 
-    private static final String DISPLAY_MARK = "\u25c6";
+    private static final String DISPLAY_MARK = "\u001b[33m!\u001b[0m";
     private static final String NOTIFICATION = "\u001B]9;";
 
     @TempDir
@@ -93,7 +93,7 @@ class ConsoleNeedsNoticeTest {
     @DisplayName("a decrease raises no notice and no bell")
     void decreaseRaisesNoNotice() {
         var key = Generators.letterStrings(4, 12).next();
-        var credentialNotice = "Credential " + key + " needs attention";
+        var credentialNotice = "Renew\u001b[0m  " + key;
         var console = console();
         // The first summary of a place is the baseline: what already waited is badged, not announced.
         console.applyConsoleEvent("needs_operator.changed", machineEvent("none", 0), reader);
@@ -108,11 +108,11 @@ class ConsoleNeedsNoticeTest {
 
         assertAll(
                             () -> assertEquals(1, count(afterArrival, credentialNotice), afterArrival),
-                            () -> assertEquals(1, count(afterArrival, "Cleanup is due"), afterArrival),
+                            () -> assertEquals(1, count(afterArrival, "Clean up"), afterArrival),
                             () -> assertEquals(2, count(afterArrival, DISPLAY_MARK), afterArrival),
                             () -> assertEquals(2, count(afterArrival, NOTIFICATION), afterArrival),
                             () -> assertEquals(1, count(afterDecrease, credentialNotice), afterDecrease),
-                            () -> assertEquals(1, count(afterDecrease, "Cleanup is due"), afterDecrease),
+                            () -> assertEquals(1, count(afterDecrease, "Clean up"), afterDecrease),
                             () -> assertEquals(2, count(afterDecrease, DISPLAY_MARK), afterDecrease),
                             () -> assertEquals(2, count(afterDecrease, NOTIFICATION), afterDecrease)
         );
@@ -133,7 +133,7 @@ class ConsoleNeedsNoticeTest {
 
         var text = output();
         assertAll(
-                            () -> assertEquals(1, count(text, "Question " + decision), text),
+                            () -> assertEquals(1, count(text, "Decide " + decision), text),
                             () -> assertEquals(1, count(text, DISPLAY_MARK), text),
                             () -> assertEquals(1, count(text, NOTIFICATION), text)
         );
@@ -151,7 +151,7 @@ class ConsoleNeedsNoticeTest {
 
         var text = output();
         assertAll(
-                            () -> assertTrue(text.contains("Credential " + head + tail + " needs attention"), text),
+                            () -> assertTrue(text.contains("Renew\u001b[0m  " + head + tail), text),
                             () -> assertFalse(text.contains(head + "\u0007" + tail),
                                                 "no control character may reach the screen"),
                             () -> assertEquals(1, count(text, DISPLAY_MARK), text),
@@ -172,7 +172,7 @@ class ConsoleNeedsNoticeTest {
         assertAll(
                             () -> assertEquals(1, raised.size(), raised.toString()),
                             () -> assertEquals("credential", raised.getFirst().kind()),
-                            () -> assertTrue(raised.getFirst().text().contains("Credential " + key + " needs attention"),
+                            () -> assertTrue(raised.getFirst().text().contains("Renew  " + key + "  →  credentials"),
                                                 raised.getFirst().text())
         );
     }

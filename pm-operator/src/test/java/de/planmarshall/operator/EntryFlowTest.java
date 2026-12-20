@@ -198,7 +198,6 @@ class EntryFlowTest {
 
             var text = writer.toString();
             assertAll(
-                                () -> assertTrue(text.contains("✓ Runtime running")),
                                 () -> assertTrue(text.contains("✓ Web app: http://127.0.0.1:7420   (paired: Firefox on mbp-oliver)")),
                                 () -> assertEquals("http://127.0.0.1:7420", result.activeUrl())
             );

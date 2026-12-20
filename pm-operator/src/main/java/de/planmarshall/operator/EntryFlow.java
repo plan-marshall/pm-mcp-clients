@@ -148,14 +148,16 @@ public final class EntryFlow {
         var version = status.get(VERSION) != null ? String.valueOf(status.get(VERSION)) : PmVersion.current();
 
         var locale = context.clientEnvironment().locale();
-        if (wasAlive) {
-            out.println(MessageCatalogue.format(locale, "operator.entry.runtime_running", Map.of(VERSION, version)));
-        } else {
-            out.println(MessageCatalogue.format(locale, "operator.entry.runtime_started", Map.of(VERSION, version)));
-        }
-        out.flush();
-
         boolean onboarded = isMachineOnboarded(status);
+        if (!onboarded) {
+            if (wasAlive) {
+                out.println(MessageCatalogue.format(locale, "operator.entry.runtime_running", Map.of(VERSION, version)));
+            } else {
+                out.println(MessageCatalogue.format(locale, "operator.entry.runtime_started", Map.of(VERSION, version)));
+            }
+            out.flush();
+        }
+
         boolean isSsh = context.clientEnvironment().sshSession();
         int webPort = getWebPort(status);
 

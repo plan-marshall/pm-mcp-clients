@@ -355,7 +355,8 @@ class TuiScreenDriverTest {
                                 .run(() -> screen(stack, true), handler(stack));
             assertAll(
                                 () -> assertEquals(TuiScreenDriver.Result.TOO_NARROW, result),
-                                () -> assertTrue(virtual.rawOutput().contains("too narrow"), virtual.rawOutput()),
+                                () -> assertTrue(virtual.rawOutput().contains("needs 60 columns, this terminal has 50"),
+                                                    virtual.rawOutput()),
                                 () -> assertFalse(virtual.alternateScreenActive()),
                                 () -> assertEquals(0, virtual.alternation().entries())
             );

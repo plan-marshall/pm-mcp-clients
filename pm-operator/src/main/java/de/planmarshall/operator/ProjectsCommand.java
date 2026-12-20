@@ -145,9 +145,11 @@ public final class ProjectsCommand implements Callable<Integer> {
      * @throws IOException when the view cannot be drawn
      */
     private int openExplorer(Terminal terminal) throws IOException {
-        var availability = TuiScreenDriver.availability(context, terminal, TuiLayout.MIN_COLUMNS);
+        var availability = TuiScreenDriver.availability(context, terminal,
+                            TuiLayout.needed(TuiLayout.View.PROJECTS));
         if (!availability.available()) {
-            TuiScreenDriver.printUnavailable(context, spec.commandLine().getErr(), availability);
+            TuiScreenDriver.printUnavailable(context, spec.commandLine().getErr(), availability,
+                                TuiLayout.View.PROJECTS, terminal.getColumns());
             return -1;
         }
         var app = new OverviewFullScreenApp(context, terminal, InitialSelection.explorerRoot(),

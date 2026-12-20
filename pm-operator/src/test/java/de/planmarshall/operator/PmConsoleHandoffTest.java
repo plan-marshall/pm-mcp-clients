@@ -50,7 +50,7 @@ class PmConsoleHandoffTest {
     private static final long AWAIT_MILLIS = 15_000L;
 
     /** The showroom's prompt: the open project setup, three decisions, one pause, one held wait. */
-    private static final String PROMPT = "pm [setup cui-parent 2/10 · 3 questions · 1 integrity hold · +1] \u203a";
+    private static final String PROMPT = "pm !";
 
     private MockRuntime runtime;
 

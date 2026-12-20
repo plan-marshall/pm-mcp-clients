@@ -41,6 +41,9 @@ public final class OperatorGate {
     /** The catalogue key of the refusal when no interactive terminal is attached. */
     public static final String TERMINAL_REFUSED_KEY = "operator.gate.terminal.refused";
 
+    private static final String AGENT_PARTS_KEY = "operator.gate.agent";
+    private static final String TERMINAL_PARTS_KEY = "operator.gate.terminal";
+
     /** The catalogue parameter naming the marker that was set. */
     public static final String MARKER_PARAM = "marker";
 
@@ -80,15 +83,18 @@ public final class OperatorGate {
     public void verify() throws OperatorSecurityException {
         var marker = detectMarker(context.environment());
         if (marker != null) {
+            var params = Map.<String, Object>of(MARKER_PARAM, marker.variable());
             throw new OperatorSecurityException(
                                 MessageCatalogue.format(context.clientEnvironment().locale(), AGENT_REFUSED_KEY,
-                                                    Map.of(MARKER_PARAM, marker.variable())));
+                                                    params),
+                                EXIT_OPERATOR_CHECKS, AGENT_PARTS_KEY, params);
         }
 
         if (!context.isInteractiveTerminal()) {
             throw new OperatorSecurityException(
                                 MessageCatalogue.format(context.clientEnvironment().locale(), TERMINAL_REFUSED_KEY,
-                                                    Map.of()));
+                                                    Map.of()),
+                                EXIT_OPERATOR_CHECKS, TERMINAL_PARTS_KEY, Map.of());
         }
     }
 

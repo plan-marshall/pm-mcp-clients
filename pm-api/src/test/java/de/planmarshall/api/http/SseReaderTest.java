@@ -89,6 +89,21 @@ class SseReaderTest {
     }
 
     @Test
+    @DisplayName("reads the retry delay the stream names and ignores a malformed value")
+    void retryDelay() throws Exception {
+        var reader = reader("retry: 2500\ndata: x\n\nretry: 12x\ndata: y\n\n");
+        var malformed = reader("retry: 12x\ndata: z\n\n");
+
+        assertEquals(0, reader.retryMillis());
+        assertEquals(new SseEvent("message", "x", null), reader.next());
+        assertEquals(2500, reader.retryMillis());
+        assertEquals(new SseEvent("message", "y", null), reader.next());
+        assertEquals(2500, reader.retryMillis());
+        assertEquals(new SseEvent("message", "z", null), malformed.next());
+        assertEquals(0, malformed.retryMillis());
+    }
+
+    @Test
     @DisplayName("refuses an unbounded line")
     void tooLong() {
         var endless = new InputStream() {

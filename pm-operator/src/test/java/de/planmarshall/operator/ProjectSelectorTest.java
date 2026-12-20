@@ -75,13 +75,22 @@ class ProjectSelectorTest {
         var secondId = Generators.letterStrings(4, 10).next() + "-2";
         var projects = List.of(project(firstId), project(secondId));
 
-        assertEquals(firstId, ProjectSelector.parseChoice("1", projects).projectId());
-        assertEquals(secondId, ProjectSelector.parseChoice(" 2 ", projects).projectId());
-        assertEquals(secondId, ProjectSelector.parseChoice(secondId, projects).projectId());
-        assertNull(ProjectSelector.parseChoice("q", projects));
-        assertNull(ProjectSelector.parseChoice("", projects));
-        assertNull(ProjectSelector.parseChoice("3", projects));
-        assertNull(ProjectSelector.parseChoice(null, projects));
+        assertEquals(firstId, ProjectSelector.parseChoice("en", "1", projects).projectId());
+        assertEquals(secondId, ProjectSelector.parseChoice("en", " 2 ", projects).projectId());
+        assertEquals(secondId, ProjectSelector.parseChoice("en", secondId, projects).projectId());
+        assertNull(ProjectSelector.parseChoice("en", "q", projects));
+        assertNull(ProjectSelector.parseChoice("en", "", projects));
+        assertNull(ProjectSelector.parseChoice("en", "3", projects));
+        assertNull(ProjectSelector.parseChoice("en", null, projects));
+        var vId = project("v");
+        assertAll(
+                            () -> assertEquals(vId.projectId(), ProjectSelector.parseChoice("en", "v", List.of(vId))
+                                                                    .projectId(),
+                                                "v is a project id in English, not a leave key"),
+                            () -> assertNull(ProjectSelector.parseChoice("de", "v", List.of(vId)),
+                                                "v leaves in German and never selects the project id v"),
+                            () -> assertNull(ProjectSelector.parseChoice("en", "q", List.of(vId)))
+        );
     }
 
     @Test
@@ -307,6 +316,79 @@ class ProjectSelectorTest {
                                 () -> assertTrue(out.toString().contains("Which plan?"), out.toString()),
                                 () -> assertTrue(out.toString().contains("fix-relay"), out.toString()),
                                 () -> assertTrue(out.toString().contains("session-log"), out.toString()));
+        }
+    }
+
+    @Test
+    @DisplayName("the German project prompt's v leaves the selector instead of selecting or reading on")
+    void germanProjectPromptLeavesOnV() throws Exception {
+        try (var fixture = RuntimeFixture.create();
+             var borrowed = VirtualScreenTerminal.create(120, 30)) {
+            PmOperatorTest.writeLiveRecord(fixture);
+            fixture.start((request, response) -> {
+                if ("/api/v1/projects".equals(request.target())) {
+                    response.json(200, "{\"favourites\":[],\"recent\":[],\"all_projects\":["
+                                        + "{\"project_id\":\"fix-relay\",\"display_name\":\"Fix Relay\"}],"
+                                        + "\"being_added\":[]}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var environment = fixture.environment();
+            var context = new OperatorContext(environment, fixture.base().getParent(), true,
+                                new ClientEnvironment("de", false, List.of(), Map.of()), () -> {
+                                    throw new IllegalStateException("a scoped terminal must be used");
+                                }, null);
+            context.useTerminal(borrowed.terminal());
+            borrowed.type("v\n2\n");
+            var out = new StringWriter();
+            var err = new StringWriter();
+
+            var outcome = ProjectSelector.rewrite(context, new PrintWriter(out), new PrintWriter(err),
+                                new String[]{"config", "roles", "--project", "?"});
+
+            assertAll(
+                                () -> assertFalse(outcome.proceed(), err.toString()),
+                                () -> assertEquals(0, outcome.exitCode(), err.toString()),
+                                () -> assertFalse(err.toString().contains("Kein Projekt"), err.toString())
+            );
+        }
+    }
+
+    @Test
+    @DisplayName("the German plan prompt's v leaves the selector instead of reading the next answer")
+    void germanPlanPromptLeavesOnV() throws Exception {
+        try (var fixture = RuntimeFixture.create();
+             var borrowed = VirtualScreenTerminal.create(120, 30)) {
+            PmOperatorTest.writeLiveRecord(fixture);
+            fixture.start((request, response) -> {
+                if ("/api/v1/plans".equals(request.target())) {
+                    response.json(200, "{\"plans\":["
+                                        + "{\"id\":\"fix-relay\",\"title\":\"Fix Relay\",\"project\":\"pm-mcp-clients\","
+                                        + "\"phase\":\"execute\",\"state\":\"running\"}]}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var environment = fixture.environment();
+            var context = new OperatorContext(environment, fixture.base().getParent(), true,
+                                new ClientEnvironment("de", false, List.of(), Map.of()), () -> {
+                                    throw new IllegalStateException("a scoped terminal must be used");
+                                }, null);
+            context.useTerminal(borrowed.terminal());
+            borrowed.type("v\n2\n");
+            var out = new StringWriter();
+            var err = new StringWriter();
+
+            var outcome = ProjectSelector.rewrite(context, new PrintWriter(out), new PrintWriter(err),
+                                new String[]{"config", "roles", "--plan", "?"});
+
+            assertAll(
+                                () -> assertFalse(outcome.proceed(), err.toString()),
+                                () -> assertEquals(0, outcome.exitCode(), err.toString()),
+                                () -> assertFalse(err.toString().contains("is not a plan"),
+                                                    "v was refused as an answer: " + err)
+            );
         }
     }
 

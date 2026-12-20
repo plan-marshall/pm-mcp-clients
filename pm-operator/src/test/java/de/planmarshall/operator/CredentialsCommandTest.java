@@ -22,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jline.terminal.impl.DumbTerminal;
@@ -71,10 +72,15 @@ class CredentialsCommandTest {
     }
 
     private OperatorContext context(String typed) {
+        return context(typed, "en");
+    }
+
+    private OperatorContext context(String typed, String language) {
         var first = new AtomicBoolean(true);
         var rendered = new ByteArrayOutputStream();
-        return new OperatorContext(fixture.environment(), tempDir, true,
-                            ClientEnvironment.capture(fixture.environment()),
+        var environment = fixture.environment();
+        return new OperatorContext(environment, tempDir, true,
+                            new ClientEnvironment(language, false, List.of(), Map.of()),
                             () -> new DumbTerminal(new ByteArrayInputStream(
                                                                     (first.getAndSet(false) ? typed : "").getBytes(StandardCharsets.UTF_8)),
                                                 rendered),
@@ -449,6 +455,18 @@ class CredentialsCommandTest {
         var code = run(context("s3cret\n"), "credentials", "set", "github", "--yes");
 
         assertStatusReadRefused(code);
+    }
+
+    @Test
+    @DisplayName("the German store confirmation accepts the j it prints and stores the token")
+    void germanStoreConfirmationAcceptsJ() throws Exception {
+        present();
+        var code = run(context("s3cret\nj\n", "de"), "credentials", "rotate", "github");
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err),
+                            () -> assertTrue(out.toString().contains("Token github gespeichert"), out.toString()),
+                            () -> assertTrue(requests.contains("PUT /api/v1/credentials/github"), requests.toString())
+        );
     }
 
     @Test

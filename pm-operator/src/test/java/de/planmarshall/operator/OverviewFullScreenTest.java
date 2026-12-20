@@ -628,7 +628,7 @@ class OverviewFullScreenTest {
             int exitCode = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "plans");
 
             assertEquals(0, exitCode);
-            assertTrue(err.toString().contains("too narrow"),
+            assertTrue(err.toString().contains("needs 60 columns, this terminal has 50"),
                                 "expected the too-narrow reason; err=" + err);
             assertTrue(out.toString().contains("pm-mcp-clients"),
                                 "expected status tree output; out=" + out);

@@ -53,13 +53,11 @@ class ConsoleNoticeIT {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(20);
 
-    /** The badge of the showroom: the open project setup, then three decisions and one pause. */
-    private static final String BADGE =
-                        "pm [setup cui-parent 2/10 · 3 questions · 1 integrity hold · +1] \u203a";
+    /** The needs-count prompt of the showroom (three decisions, one integrity hold and one more). */
+    private static final String BADGE = "pm !5 \u203a";
 
-    /** The same badge after the web app answered one question. */
-    private static final String BADGE_AFTER_ONE_ANSWER =
-                        "pm [setup cui-parent 2/10 · 2 questions · 1 integrity hold · +1] \u203a";
+    /** The same prompt after the web app answered one question. */
+    private static final String BADGE_AFTER_ONE_ANSWER = "pm !4 \u203a";
 
     private static final String DECISION_OPENED = """
                         {"event":"decision.opened","data":{"decision":{"id":"Q-042","subject":"plan fix-relay",\
@@ -83,21 +81,21 @@ class ConsoleNoticeIT {
              var session = open(runtime)) {
             assertTrue(session.awaitText(BADGE, TIMEOUT), session.rawOutput());
 
-            broadcastUntilDrawn(runtime, DECISION_OPENED, session, "◆ Question Q-042 · plan fix-relay · blocks the plan");
+            broadcastUntilDrawn(runtime, DECISION_OPENED, session, "Decide Q-042");
 
             // The notice stands above the prompt on the frame that drew it; the dialogue opened next
             // repaints the screen, so the check comes before it and waits for the frame rather than
             // sampling whatever happens to be drawn.
-            awaitAboveThePrompt(session, "◆ Question Q-042");
-            assertTrue(session.awaitText("Recommended: 2) Rebase onto main", TIMEOUT), session.rawOutput());
-            assertEquals(1, noticeTimes(session.rawOutput(), "◆ Question Q-042"),
+            awaitAboveThePrompt(session, "Decide Q-042");
+            assertTrue(session.awaitText("2) Rebase onto main", TIMEOUT), session.rawOutput());
+            assertTrue(session.rawOutput().contains("answer Q-042"), session.rawOutput());
+            assertEquals(1, noticeTimes(session.rawOutput(), "Decide Q-042"),
                                 "the notice is printed once, not once per redraw");
             // Enter takes the open project onboarding first; leaving it with q returns to the console
-            // prompt with the newly redrawn badges.
+            // prompt with the redrawn needs count.
             session.send("\n");
             session.send("q\n");
-            assertTrue(session.awaitText("pm [setup cui-parent 2/10 · 4 questions", TIMEOUT),
-                                session.screenText());
+            assertTrue(session.awaitText("pm !6 \u203a", TIMEOUT), session.screenText());
             leave(session);
         }
     }

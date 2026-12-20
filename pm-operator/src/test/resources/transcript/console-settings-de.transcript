@@ -15,7 +15,9 @@ plan-marshall läuft. Diese Maschine ist noch nicht eingerichtet.
     7  Pläne        wie Pläne laufen, solange ein Projekt nichts anderes sagt
 
 Wo möchtest du sie einrichten?   w) in der Web-App [Enter]   h) hier, im Termina l   ?   › q
-pm [Einrichtung 0/7 · Einrichtung cui-parent 2/10] › config
+pm-mcpd unbekannt läuft · Web gekoppelt · 7 ungelesene Berichte
+! 0 brauchen dich   ▶ 0 laufen   ‖ 0 pausiert
+pm › config
 Einstellungen · Wie diese Maschine eingerichtet ist
   Bereiche
    1) Sprache                 Englisch, Modelle Englisch
@@ -33,14 +35,14 @@ Einstellungen · Wie diese Maschine eingerichtet ist
   12) Gekoppelte Geräte       3 Geräte · Netzwerk-Listener an
   13) Aufräumen               30 Tage, Erinnerung 3 Tage
 Öffne: 1-13   v) verlasse   ?   › q
-pm [Einrichtung 0/7 · Einrichtung cui-parent 2/10] › web devices
+pm › web devices
 Gekoppelte Geräte · Die Browser, die auf dieser Maschine handeln können
     1) Firefox on mbp-oliver   dev-1   gekoppelt 12. Mai von lokaler Verbindung   zuletzt benutzt <ago>
     2) Safari on iPad   dev-2   gekoppelt 20. Mai von einem Netzwerk   zuletzt benutzt <ago>
     3) Chrome on build-box   dev-3   gekoppelt 2. Juni von lokaler Verbindung   zuletzt benutzt <ago>
 Die Konsole braucht keine Kopplung und steht nicht in der Liste. Netzwerk-Listener: an.
 eines wählen: web devices revoke <n>
-pm [Einrichtung 0/7 · Einrichtung cui-parent 2/10] › config consents
+pm › config consents
 Die Zustimmungen, die du dir gemerkt hast
     1) nach Harnesses suchen    scan_harnesses
          <timestamp> · terminal
@@ -49,4 +51,4 @@ Die Zustimmungen, die du dir gemerkt hast
 
 Eine zurückgenommene Zustimmung wird beim nächsten Lauf ihrer Aktion wieder erfragt.
 Nimm zurück: 1-2   v) verlasse   ?   › q
-pm [Einrichtung 0/7 · Einrichtung cui-parent 2/10] › exit
+pm › exit

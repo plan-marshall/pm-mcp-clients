@@ -12,6 +12,7 @@ package de.planmarshall.operator.tui;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Pattern;
 import org.jline.utils.AttributedString;
 import org.jline.utils.AttributedStringBuilder;
@@ -38,6 +39,31 @@ public final class TuiLayout {
 
     /** Below this width the view does not open; the caller prints the tree instead. */
     public static final int MIN_COLUMNS = 60;
+
+    /** The full-screen views, each with the narrowest width its layout needs. */
+    public enum View {
+        /** The overview of what needs the operator and what runs ({@code plans}). */
+        OVERVIEW,
+        /** One plan's process view ({@code plan <id>}). */
+        PLAN,
+        /** The projects explorer ({@code projects}). */
+        PROJECTS,
+        /** The unread reports level. */
+        REPORTS,
+        /** One epic's view ({@code epic <id>}). */
+        EPIC,
+        /** The system view ({@code system}). */
+        SYSTEM
+    }
+
+    /**
+     * @param view the full-screen view
+     * @return the narrowest width, in cells, the view's layout needs
+     */
+    public static int needed(View view) {
+        Objects.requireNonNull(view, "view");
+        return MIN_COLUMNS;
+    }
 
     /** Below this height the view does not open; the caller prints the tree instead. */
     public static final int MIN_ROWS = 20;

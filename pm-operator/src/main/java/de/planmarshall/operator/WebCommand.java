@@ -64,6 +64,8 @@ public final class WebCommand implements Callable<Integer> {
 
     /** The default port of the web listener ({@code machine-config.json}, {@code web.port}). */
     static final int DEFAULT_PORT = 7420;
+
+    private final OperatorContext context;
     private static final String LOOPBACK_URL_PREFIX = "http://127.0.0.1:";
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
     private static final String LABEL = "label";
@@ -106,12 +108,14 @@ public final class WebCommand implements Callable<Integer> {
     CommandSpec spec = CommandSpec.create();
 
     WebCommand(OperatorContext context) {
-        Objects.requireNonNull(context, "context");
+        this.context = Objects.requireNonNull(context, "context");
     }
 
     @Override
     public Integer call() {
-        spec.commandLine().usage(spec.commandLine().getOut());
+        var out = spec.commandLine().getOut();
+        out.println(MessageCatalogue.format(context.clientEnvironment().locale(), "operator.web.ways_in", Map.of()));
+        out.flush();
         return 0;
     }
 
@@ -407,27 +411,33 @@ public final class WebCommand implements Callable<Integer> {
                 throw usageFailure(locale);
             }
             RevokeTarget target = null;
+            int listedCount = 0;
             if (byId) {
                 var outcome = resolveTarget(runtime, failures, locale);
                 if (outcome.target() == null) {
                     return outcome.exitCode();
                 }
                 target = outcome.target();
+            } else if (!yes) {
+                var listResponse = runtime.send(HttpRequest.get(ConfigCommand.webDevicesPath()));
+                if (listResponse.status() != 200) {
+                    return refused(failures, locale, listResponse);
+                }
+                listedCount = parseDevices(listResponse.body()).size();
             }
             // Every revocation asks, since it cannot be undone; --yes answers it in a script
             // (08-transcripts-later.adoc#t-devices). The operator checks admit an interactive
             // terminal only, so the question can be asked.
-            var targetLabel = target != null ? target.label() : deviceId;
-            if (!yes && !confirm(targetLabel, out)) {
+            if (!yes && !confirm(target, listedCount, out)) {
                 return 0;
             }
             var scope = others ? "others" : "all";
             var path = target != null
-                                ? "/api/v1/web/devices/" + OperatorUrlUtil.encodePathSegment(target.id())
-                                : "/api/v1/web/devices?scope=" + scope;
+                                ? ConfigCommand.webDevicesPath() + '/' + OperatorUrlUtil.encodePathSegment(target.id())
+                                : ConfigCommand.webDevicesPath() + "?scope=" + scope;
             var response = runtime.send(new HttpRequest("DELETE", path, Map.of(), new byte[0]));
             if (response.status() == 200 || response.status() == 204) {
-                printRevocation(out, locale, response.body(), target != null ? target.id() : null);
+                printRevocation(out, locale, response.body(), target);
                 return 0;
             }
             return refused(failures, locale, response);
@@ -435,7 +445,7 @@ public final class WebCommand implements Callable<Integer> {
 
         private TargetOutcome resolveTarget(RuntimeClient runtime, PrintWriter failures, String locale)
                             throws IOException {
-            var listResponse = runtime.send(HttpRequest.get("/api/v1/web/devices"));
+            var listResponse = runtime.send(HttpRequest.get(ConfigCommand.webDevicesPath()));
             if (listResponse.status() != 200) {
                 return new TargetOutcome(null, refused(failures, locale, listResponse));
             }
@@ -489,7 +499,7 @@ public final class WebCommand implements Callable<Integer> {
             return List.copyOf(result);
         }
 
-        private void printRevocation(PrintWriter out, String locale, byte[] body, @Nullable String revokedId) {
+        private void printRevocation(PrintWriter out, String locale, byte[] body, @Nullable RevokeTarget revoked) {
             String label = null;
             int revokedCount = 1;
             try {
@@ -504,9 +514,11 @@ public final class WebCommand implements Callable<Integer> {
             } catch (IOException _) {
                 // a body-less 204 revokes the one entry named on the command line
             }
-            if (revokedId != null && !all) {
+            if (revoked != null) {
+                var shownLabel = label != null ? label : revoked.label();
                 out.println(MessageCatalogue.format(locale, "operator.devices.revoked",
-                                    Map.of(LABEL, TerminalSanitizer.sanitizeLine(label != null ? label : revokedId))));
+                                    Map.of(LABEL, TerminalSanitizer.sanitizeLine(shownLabel),
+                                                        "id", TerminalSanitizer.sanitizeLine(revoked.id()))));
             } else {
                 out.println(MessageCatalogue.format(locale, "operator.devices.revoked_all",
                                     Map.of("count", revokedCount)));
@@ -540,7 +552,7 @@ public final class WebCommand implements Callable<Integer> {
 
         private int handleList(RuntimeClient runtime, PrintWriter out, PrintWriter failures) throws IOException {
             var locale = context.clientEnvironment().locale();
-            var response = runtime.send(HttpRequest.get("/api/v1/web/devices"));
+            var response = runtime.send(HttpRequest.get(ConfigCommand.webDevicesPath()));
             if (response.status() != 200) {
                 return refused(failures, locale, response);
             }
@@ -642,14 +654,21 @@ public final class WebCommand implements Callable<Integer> {
             }
         }
 
-        private boolean confirm(@Nullable String targetLabel, PrintWriter out) {
+        private boolean confirm(@Nullable RevokeTarget target, int listedCount, PrintWriter out) {
             try (var lease = context.openTerminal()) {
                 var termOut = lease.terminal().writer();
                 var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
                 var locale = context.clientEnvironment().locale();
-                if (targetLabel != null && !others && !all) {
+                if (target != null) {
                     out.println(MessageCatalogue.format(locale, "operator.devices.revoke_confirm",
-                                        Map.of(LABEL, TerminalSanitizer.sanitizeLine(targetLabel))));
+                                        Map.of(LABEL, TerminalSanitizer.sanitizeLine(target.label()),
+                                                            "id", TerminalSanitizer.sanitizeLine(target.id()))));
+                    out.flush();
+                } else if (!others && !all) {
+                    // no bulk mode: nothing to confirm here
+                } else {
+                    out.println(MessageCatalogue.format(locale, "operator.devices.revoke_others_title",
+                                        Map.of("count", listedCount)));
                     out.flush();
                 }
                 var prompt = AsciiOutput.text(context,

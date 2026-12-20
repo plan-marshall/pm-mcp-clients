@@ -224,7 +224,8 @@ class OperatorGateTest {
 
             assertAll(
                                 () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, code),
-                                () -> assertTrue(err.toString().contains(agentRefusal("en", "CLAUDE_CODE")))
+                                () -> assertTrue(TestText.plain(err.toString()).contains("Operator acts are refused here")),
+                                () -> assertTrue(TestText.plain(err.toString()).contains("CLAUDE_CODE is set"))
             );
         }
 
@@ -239,7 +240,9 @@ class OperatorGateTest {
 
             assertAll(
                                 () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, code),
-                                () -> assertTrue(err.toString().contains(terminalRefusal("en")))
+                                () -> assertTrue(TestText.plain(err.toString()).contains("Operator acts are refused here")),
+                                () -> assertTrue(TestText.plain(err.toString())
+                                                    .contains("not attached to an interactive terminal"))
             );
         }
 
@@ -254,7 +257,8 @@ class OperatorGateTest {
 
             assertAll(
                                 () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, code),
-                                () -> assertTrue(err.toString().contains(agentRefusal("en", "OPENCODE")))
+                                () -> assertTrue(TestText.plain(err.toString()).contains("Operator acts are refused here")),
+                                () -> assertTrue(TestText.plain(err.toString()).contains("OPENCODE is set"))
             );
         }
 

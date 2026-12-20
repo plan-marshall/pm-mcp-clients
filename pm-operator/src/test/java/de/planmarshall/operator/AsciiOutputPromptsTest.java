@@ -687,7 +687,7 @@ class AsciiOutputPromptsTest {
                             () -> assertEquals(2, code, "a usage error exits 2: " + standardErr),
                             () -> assertAllAscii(bytes, "PmOperator.handleParameterException"),
                             () -> assertTrue(standardErr.toString()
-                                                                    .contains("x --no-such-option is not an option. -> help lists them."),
+                                                                    .contains("x --no-such-option is not an option for status. -> pm-operator status --help lists them."),
                                                 "the cross and the arrow are converted: " + standardErr));
     }
 
@@ -708,9 +708,10 @@ class AsciiOutputPromptsTest {
                             new PrintWriter(rootErr, true), "--json", "--help");
 
         assertAll(
-                            () -> assertEquals(2, verbCode, "status declares no --help: a usage error: " + verbErr),
-                            () -> assertTrue(verbOut.toString().isEmpty(),
-                                                "no usage text reaches stdout on the verb: " + verbOut),
+                            () -> assertEquals(0, verbCode, "status --help succeeds: " + verbErr),
+                            () -> assertTrue(verbOut.toString().contains("--watch"),
+                                                "status's usage lists its options: " + verbOut),
+                            () -> assertTrue(verbErr.toString().isEmpty(), "no usage error on stderr: " + verbErr),
                             () -> assertAllAscii(verbOut.toString().getBytes(StandardCharsets.UTF_8),
                                                 "status --json --help stdout"),
                             () -> assertAllAscii(verbErr.toString().getBytes(StandardCharsets.UTF_8),

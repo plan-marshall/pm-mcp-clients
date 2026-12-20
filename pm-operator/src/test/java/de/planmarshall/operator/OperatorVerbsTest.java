@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -86,6 +87,8 @@ class OperatorVerbsTest {
 
             var installed = console.installedCompleter();
             assertNotNull(installed, "the console ran without installing a completer");
+            assertInstanceOf(ConsoleCompleter.class, installed, "the installed completer is the picocli-model one");
+            assertNotNull(installed.model(), "the completer is built from picocli's model");
             var candidates = new ArrayList<Candidate>();
             installed.complete(null, new DefaultParser().parse("", 0), candidates);
             var words = candidates.stream().map(Candidate::value).toList();

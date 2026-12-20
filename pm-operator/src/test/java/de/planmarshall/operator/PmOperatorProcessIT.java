@@ -192,14 +192,14 @@ class PmOperatorProcessIT {
                 assertEquals(0, process.awaitExit(WAIT), verb + " stderr: " + process.stderr());
                 assertNotEquals(0, process.stdout().length, verb + " printed nothing");
                 assertFalse(process.stderr().contains(
-                                                        MessageCatalogue.format("en", OperatorGate.TERMINAL_REFUSED_KEY, Map.of())),
+                                                        MessageCatalogue.format("en", "operator.gate.terminal.cause", Map.of())),
                                     verb + " stderr: " + process.stderr());
             }
         }
     }
 
     private static String agentRefusal(String marker) {
-        return MessageCatalogue.format("en", OperatorGate.AGENT_REFUSED_KEY,
+        return MessageCatalogue.format("en", "operator.gate.agent.cause",
                             Map.of(OperatorGate.MARKER_PARAM, marker));
     }
 
@@ -337,7 +337,7 @@ class PmOperatorProcessIT {
         try (var process = operator(environment(), "reports", "read", "--all")) {
             assertEquals(4, process.awaitExit(WAIT));
             var stderr = process.stderr();
-            assertTrue(stderr.contains(MessageCatalogue.format("en", OperatorGate.TERMINAL_REFUSED_KEY, Map.of())),
+            assertTrue(stderr.contains(MessageCatalogue.format("en", "operator.gate.terminal.cause", Map.of())),
                                 "stderr: " + stderr);
         }
         // The act reads the list first only after the gate lets it through; here the gate refuses, so
@@ -454,7 +454,7 @@ class PmOperatorProcessIT {
         try (var process = operator(environment(), "cleanup")) {
             assertEquals(4, process.awaitExit(WAIT));
             assertTrue(process.stderr()
-                                                    .contains(MessageCatalogue.format("en", OperatorGate.TERMINAL_REFUSED_KEY, Map.of())),
+                                                    .contains(MessageCatalogue.format("en", "operator.gate.terminal.cause", Map.of())),
                                 "stderr: " + process.stderr());
             assertEquals(0, process.stdout().length, "the verb wrote nothing to stdout");
         }
@@ -480,7 +480,7 @@ class PmOperatorProcessIT {
         try (var process = operator(environment(), "project", "release", project, "--reason", reason, "--yes")) {
             assertEquals(4, process.awaitExit(WAIT));
             var stderr = process.stderr();
-            assertTrue(stderr.contains(MessageCatalogue.format("en", OperatorGate.TERMINAL_REFUSED_KEY, Map.of())),
+            assertTrue(stderr.contains(MessageCatalogue.format("en", "operator.gate.terminal.cause", Map.of())),
                                 "stderr: " + stderr);
         }
     }
@@ -498,7 +498,7 @@ class PmOperatorProcessIT {
         try (var process = operator(environment(), "plan", "pause", "fix-relay")) {
             assertEquals(4, process.awaitExit(WAIT));
             var stderr = process.stderr();
-            assertTrue(stderr.contains(MessageCatalogue.format("en", OperatorGate.TERMINAL_REFUSED_KEY, Map.of())),
+            assertTrue(stderr.contains(MessageCatalogue.format("en", "operator.gate.terminal.cause", Map.of())),
                                 "stderr: " + stderr);
         }
     }
@@ -523,14 +523,14 @@ class PmOperatorProcessIT {
         try (var process = operator(environment(), "epic", "decompose", "relay-hardening")) {
             assertEquals(4, process.awaitExit(WAIT));
             var stderr = process.stderr();
-            assertTrue(stderr.contains(MessageCatalogue.format("en", OperatorGate.TERMINAL_REFUSED_KEY, Map.of())),
+            assertTrue(stderr.contains(MessageCatalogue.format("en", "operator.gate.terminal.cause", Map.of())),
                                 "stderr: " + stderr);
         }
 
         try (var process = operator(environment(), "epic", "review", "relay-hardening", "--agree")) {
             assertEquals(4, process.awaitExit(WAIT));
             var stderr = process.stderr();
-            assertTrue(stderr.contains(MessageCatalogue.format("en", OperatorGate.TERMINAL_REFUSED_KEY, Map.of())),
+            assertTrue(stderr.contains(MessageCatalogue.format("en", "operator.gate.terminal.cause", Map.of())),
                                 "stderr: " + stderr);
         }
 
@@ -538,7 +538,7 @@ class PmOperatorProcessIT {
                                  "--instruction", instruction)) {
             assertEquals(4, process.awaitExit(WAIT));
             var stderr = process.stderr();
-            assertTrue(stderr.contains(MessageCatalogue.format("en", OperatorGate.TERMINAL_REFUSED_KEY, Map.of())),
+            assertTrue(stderr.contains(MessageCatalogue.format("en", "operator.gate.terminal.cause", Map.of())),
                                 "stderr: " + stderr);
         }
     }
@@ -554,7 +554,7 @@ class PmOperatorProcessIT {
         try (var process = operator(environment(), args)) {
             assertEquals(4, process.awaitExit(WAIT), String.join(" ", args));
             var stderr = process.stderr();
-            assertTrue(stderr.contains(MessageCatalogue.format("en", OperatorGate.TERMINAL_REFUSED_KEY, Map.of())),
+            assertTrue(stderr.contains(MessageCatalogue.format("en", "operator.gate.terminal.cause", Map.of())),
                                 "stderr: " + stderr);
         }
     }
@@ -588,7 +588,7 @@ class PmOperatorProcessIT {
         try (var process = operator(environment(), "lesson", "check", "les-0007", "--project", "pm-mcp-clients")) {
             assertNotEquals(4, process.awaitExit(WAIT), process.stderr());
             assertFalse(process.stderr()
-                                                    .contains(MessageCatalogue.format("en", OperatorGate.TERMINAL_REFUSED_KEY, Map.of())),
+                                                    .contains(MessageCatalogue.format("en", "operator.gate.terminal.cause", Map.of())),
                                 "stderr: " + process.stderr());
             assertFalse(requests.isEmpty(), "the check never reached the runtime");
         }
@@ -638,7 +638,7 @@ class PmOperatorProcessIT {
         try (var process = operator(environment(), "accept-edit", "enrolment", "pm-mcp-clients")) {
             assertEquals(4, process.awaitExit(WAIT));
             var stderr = process.stderr();
-            assertTrue(stderr.contains(MessageCatalogue.format("en", OperatorGate.TERMINAL_REFUSED_KEY, Map.of())),
+            assertTrue(stderr.contains(MessageCatalogue.format("en", "operator.gate.terminal.cause", Map.of())),
                                 "stderr: " + stderr);
         }
     }
@@ -650,7 +650,7 @@ class PmOperatorProcessIT {
         try (var process = operator(environment(), "enrol-harness", "claude", "--yes")) {
             assertEquals(4, process.awaitExit(WAIT));
             var stderr = process.stderr();
-            assertTrue(stderr.contains(MessageCatalogue.format("en", OperatorGate.TERMINAL_REFUSED_KEY, Map.of())),
+            assertTrue(stderr.contains(MessageCatalogue.format("en", "operator.gate.terminal.cause", Map.of())),
                                 "stderr: " + stderr);
             assertEquals(0, process.stdout().length, "the verb wrote nothing to stdout");
         }
@@ -673,7 +673,7 @@ class PmOperatorProcessIT {
             try (var process = operator(environment(), args)) {
                 assertNotEquals(4, process.awaitExit(WAIT), verb.toString());
                 assertFalse(process.stderr()
-                                                        .contains(MessageCatalogue.format("en", OperatorGate.TERMINAL_REFUSED_KEY, Map.of())),
+                                                        .contains(MessageCatalogue.format("en", "operator.gate.terminal.cause", Map.of())),
                                     verb + " stderr: " + process.stderr());
                 assertTrue(requests.stream().anyMatch(target -> target.startsWith("/api/v1/roles")),
                                     verb + " never reached the runtime: " + requests);
@@ -683,7 +683,7 @@ class PmOperatorProcessIT {
         try (var process = operator(environment(), "roles", "qualify", "implementer", "--yes")) {
             assertEquals(4, process.awaitExit(WAIT));
             var stderr = process.stderr();
-            assertTrue(stderr.contains(MessageCatalogue.format("en", OperatorGate.TERMINAL_REFUSED_KEY, Map.of())),
+            assertTrue(stderr.contains(MessageCatalogue.format("en", "operator.gate.terminal.cause", Map.of())),
                                 "stderr: " + stderr);
         }
     }

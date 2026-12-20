@@ -74,6 +74,7 @@ public final class OperatorContext {
     private final Clock clock;
     private final Path workingDirectory;
     private final ConsoleNoticeBuffer noticeBuffer = new ConsoleNoticeBuffer();
+    private final NeedsListSession needsListSession = new NeedsListSession();
     private final AtomicBoolean consoleActive = new AtomicBoolean(false);
     private final Deque<Terminal> scopedTerminals = new ArrayDeque<>();
 
@@ -251,6 +252,11 @@ public final class OperatorContext {
     /** @return the clock of this context */
     public Clock clock() {
         return clock;
+    }
+
+    /** @return the console session's memory of the last printed needs list */
+    public NeedsListSession needsListSession() {
+        return needsListSession;
     }
 
     /** @return the directory the verb treats as its working directory */
