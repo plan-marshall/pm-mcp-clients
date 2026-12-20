@@ -102,12 +102,12 @@ public final class NeedsCommand implements Callable<Integer> {
         var items = new ArrayList<NeedsOperatorItem>();
         var first = readPage(sender, 1);
         items.addAll(first.items());
-        var page = first;
+        var current = first;
         int pageNumber = 1;
-        while (page.hasOlder() && !page.items().isEmpty() && pageNumber < page.totalPages()) {
+        while (current.hasOlder() && !current.items().isEmpty() && pageNumber < current.totalPages()) {
             pageNumber++;
-            page = readPage(sender, pageNumber);
-            items.addAll(page.items());
+            current = readPage(sender, pageNumber);
+            items.addAll(current.items());
         }
         var combined = new NeedsOperatorPage(1, 1, false, false, first.total(), items);
         printPage(out, combined, locale, items, 1);

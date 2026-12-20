@@ -92,7 +92,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
     /** Empty project list row ID. */
     public static final String EMPTY_ROW_ID = "__empty__";
 
-    private static final String PROJECTS = "projects";
+    private static final String PROJECTS_WORD = "projects";
     private static final String RUNNING = "running";
     private static final String PAUSING = "pausing";
     private static final String PAUSED = "paused";
@@ -102,7 +102,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
      * Compact constructor guaranteeing immutable non-null lists.
      */
     public ProjectsOverviewLevel {
-        projects = List.copyOf(Objects.requireNonNull(projects, PROJECTS));
+        projects = List.copyOf(Objects.requireNonNull(projects, PROJECTS_WORD));
         details = details == null ? List.of() : List.copyOf(details);
         endedPages = endedPages == null ? List.of() : List.copyOf(endedPages);
     }
@@ -279,7 +279,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                 var emptyText = MessageCatalogue.format(locale, "operator.overview.empty", Map.of())
                                     + " " + MessageCatalogue.format(locale, "operator.overview.empty.fix",
                                     Map.of("command", "plan add --project <name>",
-                                                        PROJECTS, PROJECTS,
+                                                        PROJECTS_WORD, PROJECTS_WORD,
                                                         "count", projects.size()));
                 return List.of(TuiRow.leaf(EMPTY_ROW_ID, emptyText));
             }

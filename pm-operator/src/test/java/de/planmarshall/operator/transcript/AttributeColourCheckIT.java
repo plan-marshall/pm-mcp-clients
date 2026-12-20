@@ -111,37 +111,61 @@ class AttributeColourCheckIT {
     void validatorSeparatesGlyphColourFromTextColour() {
         var textCell = violations("  ! waits for you", "row 1: 0-1 - 2-2 c3 3-4 c3 5-17 -\n");
         var glyphCell = violations("  \u2713 done", "row 1: 0-1 - 2-2 c2 3-6 -\n");
-        var asciiGlyphCell = violations("  + done", "row 1: 0-1 - 2-2 c2 3-6 -\n");
         var word = violations("  \u2713 done", "row 1: 0-1 - 2-6 c2\n");
-        var faintText = violations("abc", "row 1: 0-2 d\n");
-        var faintRule = violations("\u2500\u2500\u2500", "row 1: 0-2 d\n");
-        var faintRuleWithReservedCell = violations("\u2500\u2500\u2500", "row 1: 0-3 d\n");
-        var twoCellAsciiFallback = violations("  || waits", "row 1: 0-1 - 2-3 c3 4-9 -\n");
-        var twoCharAsciiFallback = violations("  <> decision", "row 1: 0-1 - 2-3 c2 4-12 -\n");
-        var reverseColour = violations("  \u2713 done", "row 1: 0-1 - 2-2 rc2 3-6 r\n");
-        var selectedBold = violations("abc", "row 1: 0-2 rb\n");
-        var selectedFaint = violations("abc", "row 1: 0-2 rd\n");
         var boldHeader = violations("abc", "row 1: 0-2 b\n");
-        var background = violations("abc", "row 1: 0-2 g4\n");
-        var backgroundSelected = violations("abc", "row 1: 0-2 rg4\n");
 
         assertFalse(textCell.isEmpty(), "a role colour on a text cell is a violation");
         assertTrue(glyphCell.isEmpty(), "a role colour on a one-cell glyph is allowed: " + glyphCell);
-        assertTrue(asciiGlyphCell.isEmpty(), "a role colour on an ASCII fallback glyph is allowed: "
-                            + asciiGlyphCell);
         assertFalse(word.isEmpty(), "a coloured run carrying text is a violation");
+        assertTrue(boldHeader.isEmpty(), "an ordinary bold header is allowed: " + boldHeader);
+    }
+
+    @Test
+    @DisplayName("faint is a violation on text, but allowed on the whole rule line")
+    void validatorAllowsFaintOnlyOnTheRuleLine() {
+        var faintText = violations("abc", "row 1: 0-2 d\n");
+        var faintRule = violations("\u2500\u2500\u2500", "row 1: 0-2 d\n");
+        var faintRuleWithReservedCell = violations("\u2500\u2500\u2500", "row 1: 0-3 d\n");
+
         assertFalse(faintText.isEmpty(), "faint on text is a violation");
         assertTrue(faintRule.isEmpty(), "faint on the rule is allowed: " + faintRule);
         assertTrue(faintRuleWithReservedCell.isEmpty(),
                             "faint on the rule and its reserved last cell is allowed: " + faintRuleWithReservedCell);
+    }
+
+    @Test
+    @DisplayName("an ASCII fallback glyph may carry the role colour")
+    void validatorAllowsAsciiFallbackGlyphColour() {
+        var asciiGlyphCell = violations("  + done", "row 1: 0-1 - 2-2 c2 3-6 -\n");
+        var twoCellAsciiFallback = violations("  || waits", "row 1: 0-1 - 2-3 c3 4-9 -\n");
+        var twoCharAsciiFallback = violations("  <> decision", "row 1: 0-1 - 2-3 c2 4-12 -\n");
+
+        assertTrue(asciiGlyphCell.isEmpty(), "a role colour on an ASCII fallback glyph is allowed: "
+                            + asciiGlyphCell);
         assertTrue(twoCellAsciiFallback.isEmpty(),
                             "a two-cell ASCII fallback glyph may carry its role colour: " + twoCellAsciiFallback);
         assertTrue(twoCharAsciiFallback.isEmpty(),
                             "a two-character ASCII fallback glyph may carry its role colour: " + twoCharAsciiFallback);
+    }
+
+    @Test
+    @DisplayName("a role colour, bold or faint on a selected cell is a violation")
+    void validatorRejectsSelectionAttributes() {
+        var reverseColour = violations("  \u2713 done", "row 1: 0-1 - 2-2 rc2 3-6 r\n");
+        var selectedBold = violations("abc", "row 1: 0-2 rb\n");
+        var selectedFaint = violations("abc", "row 1: 0-2 rd\n");
+
         assertFalse(reverseColour.isEmpty(), "a role colour on a selected cell is a violation");
         assertFalse(selectedBold.isEmpty(), "bold on a selected cell is a violation");
         assertFalse(selectedFaint.isEmpty(), "faint on a selected cell is a violation");
-        assertTrue(boldHeader.isEmpty(), "an ordinary bold header is allowed: " + boldHeader);
+    }
+
+    @Test
+    @DisplayName("a background colour is always a violation")
+    void validatorRejectsBackgroundColour() {
+        var background = violations("abc", "row 1: 0-2 g4\n");
+        var backgroundSelected = violations("abc", "row 1: 0-2 rg4\n");
+
         assertFalse(background.isEmpty(), "a background colour is a violation");
         assertFalse(backgroundSelected.isEmpty(), "a background colour on a selected cell is a violation");
     }

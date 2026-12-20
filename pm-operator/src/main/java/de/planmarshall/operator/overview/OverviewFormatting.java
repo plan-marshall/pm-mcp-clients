@@ -601,7 +601,7 @@ public final class OverviewFormatting {
         var reserve = command.isEmpty() ? 0 : TuiLayout.displayWidth(command) + 1;
         var available = Math.max(2, target - numberPart.length() - reserve);
         var subjectMin = subject.isBlank() ? 0 : 6;
-        var actMax = Math.clamp(available - 1 - subjectMin, 1, 12);
+        var actMax = Math.clamp((long) available - 1 - subjectMin, 1, 12);
         var actShown = TuiLayout.truncate(act, actMax);
         var used = numberPart.length() + TuiLayout.displayWidth(actShown) + 1;
         var remaining = Math.max(0, target - reserve - used);

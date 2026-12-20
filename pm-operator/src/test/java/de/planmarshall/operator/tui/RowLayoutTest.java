@@ -195,7 +195,7 @@ class RowLayoutTest {
                             () -> assertEquals(first, second),
                             () -> assertEquals(first.hashCode(), second.hashCode()),
                             () -> assertNotEquals(first, third),
-                            () -> assertFalse(first.equals(null)),
+                            () -> assertNotEquals(first, null),
                             () -> assertNotEquals(first, title)
         );
     }
