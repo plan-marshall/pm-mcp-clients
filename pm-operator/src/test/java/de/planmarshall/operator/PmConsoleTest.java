@@ -1046,6 +1046,8 @@ class PmConsoleReconnectDelayTest {
         assertTrue(jittered >= 1000L && jittered <= 1250L, "jitter within a quarter: " + jittered);
         var named = PmConsole.reconnectDelayMillis(1, 5000L, zeroJitter);
         assertEquals(5000L, named);
+        assertEquals(30_000L, PmConsole.reconnectDelayMillis(2, Long.MAX_VALUE, zeroJitter),
+                            "an extreme retry interval is clamped before the shift, never negative");
     }
 
     @Test

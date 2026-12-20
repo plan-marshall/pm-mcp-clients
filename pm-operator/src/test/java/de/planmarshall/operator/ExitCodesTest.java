@@ -815,7 +815,8 @@ class ExitCodesTest {
 
             assertEquals(2, code, label + " did not exit 2." + streams());
             assertEquals(MessageCatalogue.format(locale(), "operator.cli.unknown_option",
-                                                    Map.of("option", unknownOption, "verb", verb, "hint", "pm-operator")),
+                                                    Map.of("option", unknownOption, "verb", verb, "hint",
+                                                                        "pm-operator " + verb)),
                                 TestText.plain(err.toString()).strip(), label + streams());
         }
     }

@@ -273,18 +273,26 @@ class ConsoleCompleterTest {
     @Test
     @DisplayName("runtime titles in completion descriptions are sanitized to one safe line")
     void completionDescriptionsAreSanitized() throws Exception {
-        var suffix = " \u0007\nRelay";
+        var suffix = " " + "\\" + "u0007" + "\\" + "nRelay";
         var fx = fixture(false, suffix);
         var runtime = fx.runtime();
         try (runtime) {
-            var candidates = new ArrayList<Candidate>();
-            for (var line : List.of("answer ", "plan ", "epic ", "reports open ", "plans --project ")) {
-                candidates.addAll(complete(fx.completer(), line));
+            var expected = Map.of(
+                                "answer ", "Q-007",
+                                "plan ", "fix-relay",
+                                "epic ", "relay-hardening",
+                                "reports open ", "rep-0143",
+                                "plans --project ", "pm-mcp-clients");
+            var unsafe = new ArrayList<Candidate>();
+            for (var entry : expected.entrySet()) {
+                var candidates = complete(fx.completer(), entry.getKey());
+                assertTrue(values(candidates).contains(entry.getValue()),
+                                    entry.getKey() + " offered no " + entry.getValue() + ": " + values(candidates));
+                candidates.stream()
+                                    .filter(c -> c.descr() != null && (c.descr().contains("\n")
+                                                        || c.descr().contains("\u0007")))
+                                    .forEach(unsafe::add);
             }
-            var unsafe = candidates.stream()
-                                .filter(c -> c.descr() != null && (c.descr().contains("\n")
-                                                    || c.descr().contains("\u0007")))
-                                .toList();
 
             assertTrue(unsafe.isEmpty(), unsafe.toString());
         }

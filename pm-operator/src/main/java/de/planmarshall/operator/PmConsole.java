@@ -88,6 +88,7 @@ public final class PmConsole {
     private static final String PARAM_VERSION = "version";
     private static final String UNKNOWN = "common.unknown";
     private static final String RESET_EVENT = "reset";
+    private static final long RESYNC_RETRY_MILLIS = 500L;
 
     /** The notice kind of a question, named once for the switch labels and the badge-text scan. */
     private static final String KIND_QUESTION = "question";
@@ -159,6 +160,7 @@ public final class PmConsole {
 
     /** The completer the console installed in its line reader, read back by the pin in the test. */
     private @Nullable ConsoleCompleter installedCompleter;
+    private volatile @Nullable Thread resyncThread;
 
     private volatile @Nullable String activePairingCode;
     private volatile @Nullable String activePairingUrl;
@@ -319,6 +321,10 @@ public final class PmConsole {
      */
     void stop() {
         running.set(false);
+        var resync = resyncThread;
+        if (resync != null) {
+            resync.interrupt();
+        }
     }
 
     private void runRepl(PrintWriter out, LineReader reader, Terminal terminal) {
@@ -1121,7 +1127,27 @@ public final class PmConsole {
         }, "pm-console-sse");
         thread.setDaemon(true);
         thread.start();
+        startResyncLoop(terminal);
         return thread;
+    }
+
+    private void startResyncLoop(Terminal terminal) {
+        var thread = new Thread(() -> {
+            while (running.get()) {
+                try {
+                    Thread.sleep(RESYNC_RETRY_MILLIS);
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                if (running.get() && resyncPending.get()) {
+                    refreshBadges(terminal);
+                }
+            }
+        }, "pm-console-resync");
+        thread.setDaemon(true);
+        resyncThread = thread;
+        thread.start();
     }
 
     /**
@@ -1172,12 +1198,12 @@ public final class PmConsole {
 
     private void applyStreamEvent(SseEvent event, LineReader reader) {
         var previousEventId = lastEventId;
-        if (event.id() != null && !event.id().isBlank()) {
-            lastEventId = event.id();
-        }
         handleSseEvent(event, reader);
-        if (RESET_EVENT.equals(event.event()) && resyncPending.get()) {
-            // The reset id is only accepted as the new cursor once a state read succeeded.
+        if (!resyncPending.get() && event.id() != null && !event.id().isBlank()) {
+            lastEventId = event.id();
+        } else {
+            // The cursor only advances while a state read has succeeded, so a failed replay reset
+            // cannot be resumed past by later events that inherit its id.
             lastEventId = previousEventId;
         }
     }
@@ -1258,7 +1284,7 @@ public final class PmConsole {
      * @return the delay in milliseconds
      */
     static long reconnectDelayMillis(int attempt, long retryMillis, Random random) {
-        long base = retryMillis > 0 ? retryMillis : 1000L;
+        long base = retryMillis > 0 ? Math.min(retryMillis, 30_000L) : 1000L;
         int shift = Math.clamp(attempt - 1L, 0, 5);
         long delay = Math.min(30_000L, base << shift);
         long jitter = random.nextLong(Math.max(1L, delay / 4 + 1));

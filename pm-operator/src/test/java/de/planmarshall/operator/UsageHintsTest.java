@@ -74,19 +74,22 @@ class UsageHintsTest {
     }
 
     @Test
-    @DisplayName("the shell unknown option says pm-operator --help, which opens help")
+    @DisplayName("the shell unknown option names the verb and its working --help")
     void shellUnknownOptionNamesTheVerb() throws Exception {
         var result = run("", "status", "--no-such-option");
         var err = TestText.plain(result.err());
-        var help = run("", "--help");
-        var helpText = TestText.plain(help.out() + help.err());
+        var verbHelp = run("", "status", "--help");
+        var verbHelpText = TestText.plain(verbHelp.out() + verbHelp.err());
+        var rootHelp = run("", "--help");
 
         assertAll(
                             () -> assertEquals(2, result.code()),
                             () -> assertTrue(err.contains("--no-such-option is not an option for status"), err),
-                            () -> assertTrue(err.contains("pm-operator --help lists them"), err),
+                            () -> assertTrue(err.contains("pm-operator status --help lists them"), err),
                             () -> assertFalse(err.contains("\u2192 help lists them."), err),
-                            () -> assertEquals(0, help.code(), "the suggested help command works: " + helpText)
+                            () -> assertEquals(0, verbHelp.code(), "the suggested help works: " + verbHelpText),
+                            () -> assertTrue(verbHelpText.contains("--watch"), verbHelpText),
+                            () -> assertEquals(0, rootHelp.code(), "the root help works: " + rootHelp.err())
         );
     }
 

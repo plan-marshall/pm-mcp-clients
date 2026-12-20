@@ -296,9 +296,21 @@ public final class PmOperator implements Callable<Integer> {
         var commandLine = new CommandLine(new PmOperator(context), new Factory(context));
         commandLine.setOut(out);
         commandLine.setErr(err);
+        addSubcommandHelpOptions(commandLine);
         applyResourceBundle(commandLine, MessageCatalogue.resourceBundle(context.locale()));
         applyTerminalCapability(commandLine, context);
         return commandLine;
+    }
+
+    private static void addSubcommandHelpOptions(CommandLine commandLine) {
+        for (var subcommand : commandLine.getSubcommands().values()) {
+            subcommand.getCommandSpec().addOption(CommandLine.Model.OptionSpec.builder("--help")
+                                .usageHelp(true)
+                                .type(boolean.class)
+                                .description("Show this help message and exit.")
+                                .build());
+            addSubcommandHelpOptions(subcommand);
+        }
     }
 
     /**
@@ -416,10 +428,10 @@ public final class PmOperator implements Callable<Integer> {
         var verb = cmd.getCommandName();
         if (first.startsWith("-")) {
             return MessageCatalogue.format(locale, prefix + "unknown_option",
-                                Map.of("option", first, "verb", verb, "hint", PROGRAM_NAME));
+                                Map.of("option", first, "verb", verb, "hint", PROGRAM_NAME + " " + verb));
         }
         return MessageCatalogue.format(locale, prefix + "unknown_argument",
-                            Map.of("argument", first, "verb", verb, "hint", PROGRAM_NAME));
+                            Map.of("argument", first, "verb", verb, "hint", PROGRAM_NAME + " " + verb));
     }
 
     private static int handleExecutionException(Exception exception, CommandLine command,

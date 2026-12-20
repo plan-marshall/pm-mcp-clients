@@ -276,6 +276,74 @@ class PmConsoleEventsTest {
     }
 
     @Test
+    @DisplayName("a pending resync retries on a quiet stream without another event")
+    void pendingResyncRetriesOnAQuietStream() throws Exception {
+        var statusReads = new AtomicInteger();
+        var streamOpened = new CountDownLatch(1);
+        var badgeUpdated = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (AutoCloseable _ = release::countDown) {
+            fixture.start((request, response) -> {
+                if ("/api/v1/status".equals(request.target())) {
+                    if (statusReads.getAndIncrement() == 0) {
+                        response.send(500, null, "");
+                    } else {
+                        response.json(200, "{\"status\":\"ready\",\"onboarded\":true,"
+                                            + "\"needs_operator\":{\"question\":1}}");
+                    }
+                } else if ("/api/v1/project-onboardings".equals(request.target())) {
+                    response.json(200, "{\"onboardings\":[]}");
+                } else if ("/api/v1/events".equals(request.target())) {
+                    var stream = response.events(200);
+                    stream.chunk(": keepalive\n\n");
+                    streamOpened.countDown();
+                    awaitRelease(release);
+                    stream.close();
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var rendered = new ByteArrayOutputStream() {
+                @Override
+                public synchronized void write(byte[] bytes, int offset, int length) {
+                    super.write(bytes, offset, length);
+                    if (toString(StandardCharsets.UTF_8).contains("pm-operator [1 question]")) {
+                        badgeUpdated.countDown();
+                    }
+                }
+
+                @Override
+                public synchronized void write(int b) {
+                    super.write(b);
+                    if (toString(StandardCharsets.UTF_8).contains("pm-operator [1 question]")) {
+                        badgeUpdated.countDown();
+                    }
+                }
+            };
+            var environment = new HashMap<>(fixture.environment());
+            environment.put("TERM", "xterm-256color");
+            try (var terminal = new DumbTerminal("xterm", "xterm-256color",
+                                 new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
+                var reader = LineReaderBuilder.builder().terminal(terminal).build();
+                var context = new OperatorContext(environment, tempDir, true,
+                                    ClientEnvironment.capture(environment), () -> terminal, null);
+                var console = new PmConsole(context);
+                var thread = console.startEventListener(reader, terminal);
+                try {
+                    assertTrue(streamOpened.await(5, TimeUnit.SECONDS), "the quiet stream opened");
+                    assertTrue(badgeUpdated.await(5, TimeUnit.SECONDS),
+                                        "the pending resync retried without an event: " + rendered);
+                    assertTrue(statusReads.get() >= 2, "status was read again: " + statusReads);
+                    assertEquals(List.of("1 question"), console.currentBadges());
+                } finally {
+                    console.stop();
+                    thread.interrupt();
+                }
+            }
+        }
+    }
+
+    @Test
     @DisplayName("the extra status reads stay within the refresh deadline")
     void extraStatusReadsStayWithinDeadline() throws Exception {
         var release = new CountDownLatch(1);
