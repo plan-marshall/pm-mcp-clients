@@ -17,9 +17,11 @@ import java.util.Map;
 
 import de.planmarshall.operator.tui.Style;
 
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+@EnableGeneratorController
 @DisplayName("ConsoleStatusBlock")
 class ConsoleStatusBlockTest {
 

@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.concurrent.Callable;
@@ -39,7 +40,7 @@ import picocli.CommandLine.Option;
  * nothing else: without a verb the console opens, and what to do first follows from the state of
  * the machine, so there is no verb {@code start} and no verb {@code onboard}. The console commands
  * {@code plans}, {@code plan <plan_id>}, {@code questions} and {@code answer} also run as direct
- * verbs.
+ * verbs, and {@code completion} prints the shell completion script from the same model.
  */
 @Command(name = "pm-operator", mixinStandardHelpOptions = true, versionProvider = PmOperator.Version.class,
                     subcommands = {
@@ -429,8 +430,10 @@ public final class PmOperator implements Callable<Integer> {
             if (machineReadable) {
                 RefusalRenderer.renderJsonOperatorChecks(err, message);
             } else if (ose.refusalKey() != null) {
+                var params = new LinkedHashMap<String, Object>(ose.refusalParams());
+                params.put("act", command.getCommandName());
                 RefusalRenderer.renderParts(err, context.locale(),
-                                    OperatorStyle.of(context, null), ose.refusalKey(), ose.refusalParams());
+                                    OperatorStyle.of(context, null), ose.refusalKey(), params);
             } else {
                 err.println(command.getCommandName() + ": " + message);
                 err.flush();

@@ -82,6 +82,15 @@ class ProjectSelectorTest {
         assertNull(ProjectSelector.parseChoice("", projects));
         assertNull(ProjectSelector.parseChoice("3", projects));
         assertNull(ProjectSelector.parseChoice(null, projects));
+        var vId = project("v");
+        assertAll(
+                            () -> assertEquals(vId.projectId(), ProjectSelector.parseChoice("en", "v", List.of(vId))
+                                                .projectId(),
+                                                "v is a project id in English, not a leave key"),
+                            () -> assertNull(ProjectSelector.parseChoice("de", "v", List.of(vId)),
+                                                "v leaves in German and never selects the project id v"),
+                            () -> assertNull(ProjectSelector.parseChoice("en", "q", List.of(vId)))
+        );
     }
 
     @Test
@@ -307,6 +316,42 @@ class ProjectSelectorTest {
                                 () -> assertTrue(out.toString().contains("Which plan?"), out.toString()),
                                 () -> assertTrue(out.toString().contains("fix-relay"), out.toString()),
                                 () -> assertTrue(out.toString().contains("session-log"), out.toString()));
+        }
+    }
+
+    @Test
+    @DisplayName("the German project prompt's v leaves the selector instead of selecting or reading on")
+    void germanProjectPromptLeavesOnV() throws Exception {
+        try (var fixture = RuntimeFixture.create();
+             var borrowed = VirtualScreenTerminal.create(120, 30)) {
+            PmOperatorTest.writeLiveRecord(fixture);
+            fixture.start((request, response) -> {
+                if ("/api/v1/projects".equals(request.target())) {
+                    response.json(200, "{\"favourites\":[],\"recent\":[],\"all_projects\":["
+                                        + "{\"project_id\":\"fix-relay\",\"display_name\":\"Fix Relay\"}],"
+                                        + "\"being_added\":[]}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var environment = fixture.environment();
+            var context = new OperatorContext(environment, fixture.base().getParent(), true,
+                                new ClientEnvironment("de", false, List.of(), Map.of()), () -> {
+                                    throw new IllegalStateException("a scoped terminal must be used");
+                                }, null);
+            context.useTerminal(borrowed.terminal());
+            borrowed.type("v\n2\n");
+            var out = new StringWriter();
+            var err = new StringWriter();
+
+            var outcome = ProjectSelector.rewrite(context, new PrintWriter(out), new PrintWriter(err),
+                                new String[]{"config", "roles", "--project", "?"});
+
+            assertAll(
+                                () -> assertFalse(outcome.proceed(), err.toString()),
+                                () -> assertEquals(0, outcome.exitCode(), err.toString()),
+                                () -> assertFalse(err.toString().contains("Kein Projekt"), err.toString())
+            );
         }
     }
 

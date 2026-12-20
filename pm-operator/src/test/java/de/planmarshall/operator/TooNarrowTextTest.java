@@ -12,7 +12,6 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Locale;
 import java.util.Map;
@@ -37,11 +36,16 @@ class TooNarrowTextTest {
         int needed = TuiLayout.needed(view);
         int actual = needed - 1;
         var verdict = FullScreenAvailability.refused(FullScreenAvailability.Reason.TOO_NARROW);
+        var key = switch (view) {
+            case SYSTEM -> "operator.system.too_narrow";
+            case OVERVIEW -> "operator.overview.too_narrow";
+            default -> "operator.tui.unavailable.too_narrow";
+        };
         for (var locale : MessageCatalogue.SUPPORTED_LOCALES) {
             var line = TuiScreenDriver.unavailableLine(locale, view, verdict, actual);
+            var expected = MessageCatalogue.format(locale, key, Map.of("needed", needed, "actual", actual));
             assertAll(locale + " " + view,
-                                () -> assertTrue(line.contains(String.valueOf(needed)), line),
-                                () -> assertTrue(line.contains(String.valueOf(actual)), line),
+                                () -> assertEquals(expected, line, "the needed and actual widths in their places"),
                                 () -> assertFalse(line.contains("{needed}"), line),
                                 () -> assertFalse(line.contains("{actual}"), line),
                                 () -> assertFalse(line.contains("{columns}"), line),

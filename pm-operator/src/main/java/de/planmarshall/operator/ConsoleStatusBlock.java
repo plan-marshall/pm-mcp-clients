@@ -26,10 +26,11 @@ import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 
 /**
- * Builds the greeting's two-line status block of the agreed console design
+ * Builds the greeting's status block of the agreed console design
  * ({@code doc/claude_review/ux/terminal-assessment-2026-12.adoc}, _The Agreed Design_, _The
  * Console_): the runtime, web and report state on the first line, and what needs the operator,
- * what runs and what is paused with the group breakdown on the second line when it fits whole.
+ * what runs and what is paused with the group breakdown on the second line when it fits whole; a
+ * runtime that is draining adds its progress line.
  */
 public final class ConsoleStatusBlock {
 
@@ -79,7 +80,7 @@ public final class ConsoleStatusBlock {
     }
 
     /**
-     * Formats the two-line status block.
+     * Formats the status block.
      *
      * @param locale        the interface locale
      * @param status        the runtime's status map, or {@code null}
@@ -88,7 +89,7 @@ public final class ConsoleStatusBlock {
      * @param unreadReports the number of unread reports
      * @param width         the terminal width in cells, or {@code 0} when unknown
      * @param style         the colour roles and weights the terminal allows
-     * @return the two lines, separated by {@code \n}
+     * @return the block's lines, separated by {@code \n}
      */
     public static String format(String locale, @Nullable Map<String, Object> status, int running, int paused,
                         int unreadReports, int width, Style style) {

@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+@EnableGeneratorController
 @DisplayName("usage hints and refusals per context")
 class UsageHintsTest {
 
@@ -112,16 +114,55 @@ class UsageHintsTest {
     }
 
     @Test
+    @DisplayName("the shell help says the bare command opens the console")
+    void shellHelpNamesTheConsoleEntry() throws Exception {
+        var result = run("", "--help");
+        var text = TestText.plain(result.out() + result.err());
+
+        assertAll(
+                            () -> assertEquals(0, result.code(), text),
+                            () -> assertTrue(text.contains("Without a verb, it opens the console."), text)
+        );
+    }
+
+    @Test
+    @DisplayName("bare web in the console prints the ways into the web app")
+    void consoleBareWebPrintsWaysIn() throws Exception {
+        var result = run("web\nexit\n");
+        var text = TestText.plain(result.out());
+
+        assertTrue(text.contains(MessageCatalogue.format("en", "operator.web.ways_in", Map.of())), text);
+    }
+
+    @Test
     @DisplayName("the onboarding refusal names the console and the web app in both languages")
-    void onboardingRefusalNamesBothWays() {
+    void onboardingRefusalNamesBothWays() throws Exception {
         for (var locale : MessageCatalogue.SUPPORTED_LOCALES) {
             var fix = MessageCatalogue.format(locale, "error.onboarding_incomplete.fix", Map.of());
-            var needed = MessageCatalogue.format(locale, "operator.entry.onboarding_needed", Map.of());
             assertAll(locale,
                                 () -> assertTrue(fix.contains("pm-operator"), fix),
-                                () -> assertTrue(fix.toLowerCase(Locale.ROOT).contains("web"), fix),
-                                () -> assertTrue(needed.contains("pm-operator"), needed),
-                                () -> assertTrue(needed.toLowerCase(Locale.ROOT).contains("web"), needed));
+                                () -> assertTrue(fix.toLowerCase(Locale.ROOT).contains("web"), fix));
+        }
+        var fixture = RuntimeFixture.create();
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> response.json(409, "{\"error\":\"onboarding_incomplete\"}"));
+        try (fixture) {
+            var environment = new HashMap<>(fixture.environment());
+            environment.put("LANG", "en_US.UTF-8");
+            var out = new StringWriter();
+            var err = new StringWriter();
+            var context = new OperatorContext(environment, tempDir, true,
+                                ClientEnvironment.capture(environment),
+                                () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]),
+                                                    new ByteArrayOutputStream()), null);
+            var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                                "web", "disable");
+            var text = TestText.plain(err.toString());
+            assertAll(
+                                () -> assertEquals(1, code, text),
+                                () -> assertTrue(text.contains("A setup step is still missing"), text),
+                                () -> assertTrue(text.contains("Finish the missing setup step in the console (pm-operator),"
+                                                    + " or in the web app, and repeat the act."), text));
         }
     }
 

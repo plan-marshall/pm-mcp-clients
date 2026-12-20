@@ -257,7 +257,7 @@ public final class PmConsole {
 
         reader.getWidgets().put(ConsoleHistorySearch.NAME, new ConsoleHistorySearch(context, reader));
         var mainKeyMap = reader.getKeyMaps().get(LineReader.MAIN);
-        if (mainKeyMap != null) {
+        if (mainKeyMap != null && capability.attributesEnabled()) {
             mainKeyMap.bind(new Reference(ConsoleHistorySearch.NAME), "\u0012");
         }
         setDialogueMode(reader, true);
@@ -336,8 +336,8 @@ public final class PmConsole {
             try {
                 // JLine reads `%` in a prompt as its own escape introducer (`%{...%}` is zero-width
                 // text): a checkout directory such as `%{repo%}` must reach the screen as typed, so
-                // the badges are escaped here, where the prompt is built, and never in the badge
-                // itself — the window title carries the unescaped text.
+                // the prompt text is escaped here, where the prompt is built, and never in the
+                // catalogue text itself.
                 var prompt = ConsolePrompt.format(locale, ConsoleStatusBlock.needsCount(lastStatus.get()),
                                     lifecycle.get(), reconnecting.get(),
                                     OperatorStyle.of(context, reader.getTerminal())).replace("%", "%%");
@@ -560,7 +560,7 @@ public final class PmConsole {
         } else if ("!".equals(verb)) {
             command = "needs" + line.substring(verb.length());
         }
-        if (OperatorActs.isAct(line) && !checkAct(out)) {
+        if (OperatorActs.isAct(line) && !checkAct(out, verb)) {
             return;
         }
         var resolved = resolveNumberedArgument(command, out, reader, terminal);
@@ -591,14 +591,7 @@ public final class PmConsole {
      */
     @Nullable
     String resolveNumberedArgument(String line, PrintWriter out, LineReader reader, Terminal terminal) {
-        List<String> args;
-        try {
-            args = parseArgs(line);
-        }
-        /*TODO: Catch specific not RuntimeException. Suppress: // cui-rewrite:disable InvalidExceptionUsageRecipe*/
-        catch (RuntimeException _) {
-            return line;
-        }
+        List<String> args = parseArgs(line);
         if (args.isEmpty()) {
             return line;
         }
@@ -793,16 +786,18 @@ public final class PmConsole {
      * the act is refused and the console stays open.
      *
      * @param out the console's writer
+     * @param act the verb the operator typed
      * @return {@code true} when the act may run
      */
-    private boolean checkAct(PrintWriter out) {
+    private boolean checkAct(PrintWriter out, String act) {
         try {
             context.gate().verify();
             return true;
         } catch (OperatorSecurityException e) {
             if (e.refusalKey() != null) {
-                RefusalRenderer.renderParts(out, locale(), OperatorStyle.of(context), e.refusalKey(),
-                                    e.refusalParams());
+                var params = new LinkedHashMap<String, Object>(e.refusalParams());
+                params.put("act", act);
+                RefusalRenderer.renderParts(out, locale(), OperatorStyle.of(context), e.refusalKey(), params);
             } else {
                 out.println(e.getMessage());
                 out.flush();
@@ -893,7 +888,7 @@ public final class PmConsole {
     /**
      * Runs {@code web}: {@code qr}, {@code copy ssh} and {@code pair} are the console's own, every
      * other form is the verb, run as every verb of the console is — from the typed line, on the
-     * console's terminal, with the badges read again afterwards.
+     * console's terminal.
      */
     private void handleWebCommand(String line, PrintWriter out, String[] parts, LineReader reader,
                         Terminal terminal) {
@@ -1035,24 +1030,43 @@ public final class PmConsole {
             indentEnd++;
         }
         var indent = text.substring(0, indentEnd);
-        var line = new StringBuilder(indent);
-        for (var word : text.substring(indentEnd).split(" ")) {
-            if (word.isEmpty()) {
-                continue;
+        var continuation = indent;
+        for (int i = indentEnd; i < text.length() - 1; i++) {
+            if (text.charAt(i) == ' ' && text.charAt(i + 1) == ' ') {
+                while (i < text.length() && text.charAt(i) == ' ') {
+                    i++;
+                }
+                if (i > indentEnd) {
+                    continuation = text.substring(0, i);
+                }
+                break;
             }
-            if (line.length() > indent.length() && line.length() + 1 + word.length() > width) {
-                out.println(line);
-                line.setLength(0);
-                line.append(indent);
-            }
-            if (line.length() > indent.length()) {
-                line.append(' ');
-            }
-            line.append(word);
         }
-        if (line.length() > indent.length()) {
-            out.println(line);
+        var rest = text;
+        while (TuiLayout.displayWidth(rest) > width) {
+            int cut = lastBreak(rest, width);
+            if (cut <= continuation.length()) {
+                break;
+            }
+            out.println(rest.substring(0, cut).stripTrailing());
+            rest = continuation + rest.substring(cut).stripLeading();
         }
+        out.println(rest);
+    }
+
+    /**
+     * @param text  the line to break
+     * @param width the widest line in cells
+     * @return the index after the last blank fitting into the width, or the text's end
+     */
+    private static int lastBreak(String text, int width) {
+        int cut = 0;
+        for (int i = 1; i < text.length(); i++) {
+            if (text.charAt(i) == ' ' && TuiLayout.displayWidth(text.substring(0, i)) <= width) {
+                cut = i;
+            }
+        }
+        return cut;
     }
 
     /**
@@ -1237,7 +1251,8 @@ public final class PmConsole {
             notifyOperator(reader.getTerminal(), notice.kind(), eventMap, notice.place());
         }
         if (!notices.isEmpty() || changesWaitingItems(eventName)
-                            || NeedsOperatorNotices.isNeedsOperatorChanged(eventName, eventMap)) {
+                            || NeedsOperatorNotices.isNeedsOperatorChanged(eventName, eventMap)
+                            || isRuntimeLifecycleEvent(eventName)) {
             refreshBadges(reader.getTerminal());
         }
         var name = eventName != null ? eventName : "";
@@ -1285,8 +1300,8 @@ public final class PmConsole {
      * counts stay the runtime's; the client never counts them itself.
      *
      * <p>JLine offers no way to replace the prompt of a line that is already being read, so the
-     * prompt itself shows the refreshed badges at its next draw; the window title, which carries
-     * the same badges, is updated here and now.
+     * prompt shows the refreshed needs count at its next draw; the window title, which carries
+     * the refreshed badges, is updated here and now.
      *
      * @param terminal the terminal whose window title carries the badges
      */
@@ -1431,6 +1446,14 @@ public final class PmConsole {
     private static boolean changesWaitingItems(@Nullable String eventName) {
         return eventName != null && (eventName.startsWith("decision.") || eventName.startsWith("hold.")
                             || eventName.startsWith("condition.") || eventName.startsWith("needs_operator."));
+    }
+
+    /**
+     * @param eventName the SSE event name, or {@code null}
+     * @return {@code true} when the event can change the runtime's lifecycle state
+     */
+    private static boolean isRuntimeLifecycleEvent(@Nullable String eventName) {
+        return eventName != null && eventName.startsWith("runtime.");
     }
 
     private static int countOf(Map<String, Object> eventMap, ConsoleNoticeBuffer.Category category) {

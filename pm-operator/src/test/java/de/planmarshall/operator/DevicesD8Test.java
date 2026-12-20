@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
 import org.junit.jupiter.api.AfterEach;
@@ -39,6 +40,7 @@ import org.junit.jupiter.params.provider.CsvSource;
  * Deliverable 8(a): the revoke by position names the device it resolved, the bulk confirmations
  * name count and consequence, and the usage text names the position form.
  */
+@EnableGeneratorController
 @DisplayName("web devices deliverable 8")
 class DevicesD8Test {
 
@@ -146,23 +148,27 @@ class DevicesD8Test {
         );
     }
 
-    @ParameterizedTest(name = "{0}")
-    @CsvSource({"en,Revoke all 2 paired devices?,every browser is signed out",
-                        "de,Alle 2 gekoppelten Ger\u00e4te widerrufen?,jeder Browser wird abgemeldet"})
-    @DisplayName("the bulk confirmation names the count and the consequence in en and de")
-    void bulkConfirmationNamesCountAndConsequence(String language, String countLine, String consequence)
-                        throws Exception {
+    @ParameterizedTest(name = "{0} {1}")
+    @CsvSource({
+                        "en,others,Revoke all 2 paired devices?,every browser is signed out,/api/v1/web/devices?scope=others",
+                        "de,others,Alle 2 gekoppelten Ger\u00e4te widerrufen?,jeder Browser wird abgemeldet,/api/v1/web/devices?scope=others",
+                        "en,all,Revoke all 2 paired devices?,every browser is signed out,/api/v1/web/devices?scope=all",
+                        "de,all,Alle 2 gekoppelten Ger\u00e4te widerrufen?,jeder Browser wird abgemeldet,/api/v1/web/devices?scope=all"
+    })
+    @DisplayName("the bulk confirmations name the count and the consequence in en and de for --others and --all")
+    void bulkConfirmationNamesCountAndConsequence(String language, String scope, String countLine,
+                        String consequence, String expectedDelete) throws Exception {
         listedDevices = devices("dev-first", LABEL_FIREFOX, "dev-second", LABEL_SAFARI);
         var out = new StringWriter();
         var terminalOut = new ByteArrayOutputStream();
         var code = PmOperator.execute(context("\n", language, terminalOut), new PrintWriter(out),
-                            new PrintWriter(new StringWriter()), "web", "devices", "revoke", "--others");
+                            new PrintWriter(new StringWriter()), "web", "devices", "revoke", "--" + scope);
 
         assertAll(
                             () -> assertEquals(0, code, out.toString()),
                             () -> assertTrue(out.toString().contains(countLine), out.toString()),
                             () -> assertTrue(out.toString().contains(consequence), out.toString()),
-                            () -> assertEquals(List.of("/api/v1/web/devices?scope=others"), deletes)
+                            () -> assertEquals(List.of(expectedDelete), deletes)
         );
     }
 

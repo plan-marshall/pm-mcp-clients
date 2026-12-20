@@ -31,6 +31,10 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.reader.UserInterruptException;
 import org.jline.reader.impl.LineReaderImpl;
@@ -205,6 +209,11 @@ class PmConsoleTest {
                                                                     "help <verb> shows")),
                             () -> assertTrue(output.contains("tui"), output),
                             () -> assertTrue(output.contains("! is the alias"), output),
+                            () -> assertTrue(TestText.plain(output).contains(MessageCatalogue.format("en",
+                                                                "operator.console.help.body", Map.of()).lines()
+                                                                .filter(line -> line.stripLeading().startsWith("plans"))
+                                                                .findFirst().orElseThrow()),
+                                                "help preserves the aligned command column: " + output),
                             () -> assertTrue(output.contains("Usage: pm-operator plan"), output),
                             () -> assertTrue(output.contains("--changes"), output),
                             () -> assertFalse(output.contains("Help for plan"), output),
@@ -585,6 +594,107 @@ class PmConsoleTest {
         assertAll(
                             () -> assertTrue(output.contains("Code " + code + ", gültig bis "), output),
                             () -> assertFalse(output.contains(", valid until "), output));
+    }
+
+    @Test
+    @DisplayName("on TERM=dumb Ctrl+R prints the catalogue history-search notice and emits no escape sequence")
+    void dumbConsoleHistorySearchPrintsNotice() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"0.9.0\","
+                                    + "\"web\":{\"enabled\":false,\"port\":7420}}");
+            } else if ("/api/v1/reports".equals(request.target())) {
+                response.json(200, "{\"unread_count\":0}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("TERM", "dumb");
+        environment.put("LANG", "en_US.UTF-8");
+        var rendered = new ByteArrayOutputStream();
+        var input = new ByteArrayInputStream("help\n\u0012\nexit\n".getBytes(StandardCharsets.UTF_8));
+        var context = new OperatorContext(environment, tempDir, true,
+                            ClientEnvironment.capture(environment),
+                            () -> new DumbTerminal(input, rendered), null);
+
+        assertEquals(0, new PmConsole(context).run());
+
+        var output = rendered.toString(StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertTrue(output.contains(
+                                                "History search is not available on this terminal; use Up and Down."),
+                                                output),
+                            () -> assertFalse(output.contains("\u001b["), output));
+    }
+
+    @Test
+    @DisplayName("a reconnect sends Last-Event-ID and prints the reconnect line")
+    void reconnectSendsLastEventIdAndPrintsTheLine() throws Exception {
+        var eventsOpened = new AtomicInteger();
+        var statusReads = new AtomicInteger();
+        var reconnectHeader = new AtomicReference<String>();
+        var reconnect = new CountDownLatch(1);
+        var reconnectedLine = new CountDownLatch(1);
+        fixture.start((request, response) -> {
+            if ("/api/v1/status".equals(request.target())) {
+                statusReads.incrementAndGet();
+                response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"0.9.0\","
+                                    + "\"needs_operator\":{\"question\":1}}");
+            } else if ("/api/v1/project-onboardings".equals(request.target())) {
+                response.json(200, "{\"onboardings\":[]}");
+            } else if ("/api/v1/events".equals(request.target())) {
+                if (eventsOpened.getAndIncrement() == 0) {
+                    var stream = response.events(200);
+                    stream.chunk("id: 41\ndata: {}\n\n");
+                    stream.close();
+                } else {
+                    reconnectHeader.set(request.header("Last-Event-ID"));
+                    reconnect.countDown();
+                    response.events(200).close();
+                }
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var rendered = new ByteArrayOutputStream() {
+            @Override
+            public synchronized void write(byte[] bytes, int offset, int length) {
+                super.write(bytes, offset, length);
+                if (TestText.plain(toString(StandardCharsets.UTF_8)).contains("Reconnected:")) {
+                    reconnectedLine.countDown();
+                }
+            }
+
+            @Override
+            public synchronized void write(int b) {
+                super.write(b);
+                if (TestText.plain(toString(StandardCharsets.UTF_8)).contains("Reconnected:")) {
+                    reconnectedLine.countDown();
+                }
+            }
+        };
+        try (var terminal = new DumbTerminal("xterm", "xterm-256color",
+                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var context = new OperatorContext(fixture.environment(), tempDir, true,
+                                ClientEnvironment.capture(fixture.environment()), () -> terminal, null);
+            var console = new PmConsole(context);
+            var thread = console.startEventListener(reader, terminal);
+            try {
+                assertTrue(reconnect.await(5, TimeUnit.SECONDS), "the stream reconnected");
+                assertTrue(reconnectedLine.await(5, TimeUnit.SECONDS), "the reconnect line was printed");
+            } finally {
+                console.stop();
+                thread.interrupt();
+            }
+        }
+        assertAll(
+                            () -> assertEquals("41", reconnectHeader.get(), "Last-Event-ID on reconnect"),
+                            () -> assertTrue(statusReads.get() >= 2, "the reconnect read the status again"),
+                            () -> assertTrue(TestText.plain(rendered.toString(StandardCharsets.UTF_8))
+                                                .contains("Reconnected:"),
+                                                rendered.toString(StandardCharsets.UTF_8)));
     }
 
     private OperatorContext consoleContext(String typed, ByteArrayOutputStream outStream) {

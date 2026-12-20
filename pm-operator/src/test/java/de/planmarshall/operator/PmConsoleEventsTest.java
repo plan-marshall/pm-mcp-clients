@@ -28,7 +28,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jline.reader.LineReaderBuilder;
+import org.jline.reader.impl.LineReaderImpl;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.http.SseEvent;
@@ -162,6 +164,42 @@ class PmConsoleEventsTest {
                                 () -> assertEquals(1, statusReads.get(), "only the change of what waits reads the state"),
                                 () -> assertEquals(List.of("1 question"), console.currentBadges())
             );
+        }
+    }
+
+    @Test
+    @DisplayName("a runtime lifecycle event reads the status again and puts the lifecycle into the prompt")
+    void aRuntimeLifecycleEventChangesThePrompt() throws Exception {
+        var statusReads = new AtomicInteger();
+        fixture.start((request, response) -> {
+            if ("/api/v1/status".equals(request.target())) {
+                statusReads.incrementAndGet();
+                response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"lifecycle_state\":\"draining\","
+                                    + "\"needs_operator\":{}}");
+            } else if ("/api/v1/project-onboardings".equals(request.target())) {
+                response.json(200, "{\"onboardings\":[]}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var rendered = new ByteArrayOutputStream();
+        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
+            var prompts = new AtomicReference<String>();
+            var reader = new LineReaderImpl(terminal) {
+                @Override
+                public String readLine(String prompt) {
+                    prompts.set(TestText.plain(prompt));
+                    return "exit";
+                }
+            };
+            var console = new PmConsole(context(rendered));
+            console.applyConsoleEvent("runtime.draining", Map.of("who", "you", "remaining_count", 1), reader);
+            var line = console.readCommand(reader, new PrintWriter(rendered, true), "en");
+
+            assertAll(
+                                () -> assertEquals("exit", line),
+                                () -> assertEquals(1, statusReads.get(), "the lifecycle event read the status"),
+                                () -> assertTrue(prompts.get().contains("[stopping]"), prompts.get()));
         }
     }
 

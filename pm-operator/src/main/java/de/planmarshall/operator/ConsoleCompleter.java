@@ -79,10 +79,6 @@ final class ConsoleCompleter implements Completer {
         var typed = buffer.substring(0, cursor);
         var preceding = new ArrayList<String>();
         var current = currentWord(typed, preceding);
-        if (!current.isEmpty() && preceding.isEmpty() && line.wordIndex() == 0 && !line.words().isEmpty()
-                            && !typed.endsWith(current)) {
-            current = "";
-        }
         var found = new LinkedHashMap<String, Candidate>();
         if (preceding.isEmpty()) {
             addVerbs(locale, "", "", found);

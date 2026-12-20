@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -17,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.LocalTime;
@@ -32,10 +34,12 @@ import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+@EnableGeneratorController
 @DisplayName("numbered needs in the console")
 class NumberedNeedsTest {
 
@@ -134,6 +138,45 @@ class NumberedNeedsTest {
             assertTrue(text.contains("Needs you \u00b7 7"), "the fresh list is printed: " + text);
             assertNotNull(fx.context.needsListSession().snapshot());
             assertEquals(7, fx.context.needsListSession().snapshot().entries().size());
+        }
+    }
+
+    @Test
+    @DisplayName("an empty printed needs list replaces the list remembered in the session")
+    void emptyNeedsListReplacesTheSnapshot() throws Exception {
+        var runtime = RuntimeFixture.create();
+        PmOperatorTest.writeLiveRecord(runtime);
+        runtime.start((request, response) -> {
+            if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"0.9.0\","
+                                    + "\"needs_operator\":{},\"web\":{\"enabled\":false}}");
+            } else if ("/api/v1/machine/needs-operator".equals(request.target())) {
+                response.json(200, "{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,"
+                                    + "\"total\":0,\"items\":[]}");
+            } else if ("/api/v1/reports".equals(request.target())) {
+                response.json(200, "{\"unread_count\":0}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        try (runtime) {
+            var rendered = new ByteArrayOutputStream();
+            var terminal = new DumbTerminal("xterm", "xterm-256color", new ByteArrayInputStream(new byte[0]),
+                                rendered, StandardCharsets.UTF_8);
+            var context = new OperatorContext(runtime.environment(), tempDir, true,
+                                ClientEnvironment.capture(runtime.environment()), () -> terminal, null);
+            context.needsListSession().record(List.of(decision("Q-100")), LocalTime.of(14, 3), 1, false);
+            var out = new StringWriter();
+            var err = new StringWriter();
+
+            var exitCode = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "needs");
+
+            assertAll(
+                                () -> assertEquals(0, exitCode, err.toString()),
+                                () -> assertNotNull(context.needsListSession().snapshot(),
+                                                    "the printed empty list is remembered"),
+                                () -> assertTrue(context.needsListSession().snapshot().entries().isEmpty(),
+                                                    "the previous snapshot is replaced by the empty list"));
         }
     }
 

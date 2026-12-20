@@ -24,8 +24,9 @@ import de.planmarshall.operator.tui.Style;
  * needs the operator, {@code pm !18 › } while items wait, and the lifecycle or connection state
  * while the runtime is stopping, upgrading, stopped or reconnecting.
  *
- * <p>The prompt is one of the few texts that is the same in every language; the badges are not
- * (04-console.adoc#prompt) and come from the message catalogue, each with its plural.
+ * <p>The prompt itself is the same in every language; the lifecycle and connection words and the
+ * badge texts come from the message catalogue, each with its plural
+ * (04-console.adoc#prompt).
  */
 public final class ConsolePrompt {
 

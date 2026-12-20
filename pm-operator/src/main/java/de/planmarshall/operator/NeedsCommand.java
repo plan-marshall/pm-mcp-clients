@@ -135,6 +135,7 @@ public final class NeedsCommand implements Callable<Integer> {
                                 : "overview.needs.empty";
             out.println(MessageCatalogue.format(locale, emptyKey, Map.of()));
             out.flush();
+            context.needsListSession().record(items, LocalTime.now(context.clock()), all ? 1 : page, all);
             return;
         }
 

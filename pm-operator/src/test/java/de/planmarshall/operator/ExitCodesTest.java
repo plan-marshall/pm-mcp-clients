@@ -856,7 +856,8 @@ class ExitCodesTest {
 
             assertEquals(4, code, streams());
             var expected = String.join("\n",
-                                "\u2717 " + MessageCatalogue.format(locale(), "operator.gate.agent.title", Map.of()),
+                                "\u2717 " + MessageCatalogue.format(locale(), "operator.gate.agent.title",
+                                                    Map.of("act", "stop")),
                                 MessageCatalogue.format(locale(), "operator.gate.agent.cause", Map.of("marker", marker)),
                                 "\u2192 " + MessageCatalogue.format(locale(), "operator.gate.agent.fix", Map.of()));
             assertEquals(expected, TestText.plain(err.toString()).strip(), streams());
@@ -883,7 +884,8 @@ class ExitCodesTest {
 
             assertEquals(4, code, streams());
             var expected = String.join("\n",
-                                "\u2717 " + MessageCatalogue.format(locale(), "operator.gate.terminal.title", Map.of()),
+                                "\u2717 " + MessageCatalogue.format(locale(), "operator.gate.terminal.title",
+                                                    Map.of("act", "stop")),
                                 MessageCatalogue.format(locale(), "operator.gate.terminal.cause", Map.of()),
                                 "\u2192 " + MessageCatalogue.format(locale(), "operator.gate.terminal.fix", Map.of()));
             assertEquals(expected, TestText.plain(err.toString()).strip(), streams());
