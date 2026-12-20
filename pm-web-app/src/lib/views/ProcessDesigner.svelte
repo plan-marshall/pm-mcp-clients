@@ -3242,6 +3242,7 @@
 
   .designer__head {
     display: flex;
+    flex: 0 0 auto;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
@@ -3320,6 +3321,7 @@
 
   .designer__note,
   .designer__placed {
+    flex: 0 0 auto;
     margin: 0;
     padding: var(--space-2) var(--space-6);
     background-color: var(--color-success-subtle);
@@ -3395,11 +3397,14 @@
 
   .designer__workspace--phone {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
+    min-block-size: 0;
     overflow-y: auto;
   }
 
   .designer__phone-tabs {
+    flex: 0 0 auto;
     background-color: var(--color-bg-surface);
     padding-inline: var(--space-3);
   }

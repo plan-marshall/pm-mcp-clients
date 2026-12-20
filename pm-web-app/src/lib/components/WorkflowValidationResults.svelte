@@ -172,6 +172,7 @@
 
 <style>
   .validation {
+    flex: 0 0 auto;
     border-top: 1px solid var(--color-border);
     background-color: var(--color-bg-surface);
     padding: var(--space-2) var(--space-4);
