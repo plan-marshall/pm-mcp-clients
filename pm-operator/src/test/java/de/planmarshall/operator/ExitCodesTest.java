@@ -360,11 +360,11 @@ class ExitCodesTest {
                                                 .usage("bash", UNKNOWN_OPTION_TOKEN)
                                                 .success(ExitCodesTest::noRuntime, "bash")
                                                 .refusal(ExitCodesTest::noRuntime, test -> RefusalRenderer.linesOf(
-                                                                    test.locale(), new OperatorRefusedException(
-                                                                                        MessageCatalogue.format(test.locale(),
-                                                                                                            "operator.completion.usage.unsupported",
-                                                                                                            Map.of("shell", "fish")))),
-                                                    "fish")
+                                                                                        test.locale(), new OperatorRefusedException(
+                                                                                                            MessageCatalogue.format(test.locale(),
+                                                                                                                                "operator.completion.usage.unsupported",
+                                                                                                                                Map.of("shell", "fish")))),
+                                                                    "fish")
         );
         var registry = new LinkedHashMap<String, VerbCases>();
         for (var cases : all) {
@@ -815,7 +815,7 @@ class ExitCodesTest {
 
             assertEquals(2, code, label + " did not exit 2." + streams());
             assertEquals(MessageCatalogue.format(locale(), "operator.cli.unknown_option",
-                                Map.of("option", unknownOption, "verb", verb, "hint", "pm-operator " + verb)),
+                                                    Map.of("option", unknownOption, "verb", verb, "hint", "pm-operator " + verb)),
                                 TestText.plain(err.toString()).strip(), label + streams());
         }
     }

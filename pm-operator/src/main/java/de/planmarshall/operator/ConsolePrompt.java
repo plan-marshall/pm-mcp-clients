@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -75,7 +76,7 @@ public final class ConsolePrompt {
             return base + " " + style.paint(Style.Role.DANGER, text) + PROMPT_SUFFIX;
         }
         if (lifecycle != null && !lifecycle.isBlank() && !"running".equalsIgnoreCase(lifecycle)) {
-            var state = lifecycle.toLowerCase(java.util.Locale.ROOT);
+            var state = lifecycle.toLowerCase(Locale.ROOT);
             if ("draining".equals(state)) {
                 state = "stopping";
             }

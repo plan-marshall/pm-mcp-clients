@@ -24,6 +24,7 @@ import java.util.Map;
 
 import de.planmarshall.api.event.EventKind;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.tui.Style;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -469,9 +470,9 @@ class ConsoleNoticeTest {
                                                         "parts", List.of(Map.of(
                                                                             "recommendation", "2",
                                                                             "options", List.of(Map.of("key", "2",
-                                                                                                "label", "Delete"),
-                                                                                Map.of("key", "1",
-                                                                                                "label", "Keep")))))));
+                                                                                                                    "label", "Delete"),
+                                                                                                Map.of("key", "1",
+                                                                                                                    "label", "Keep")))))));
                 var notice = ConsoleNotice.fromEventMap("en", "decision.opened", event);
 
                 assertAll(
@@ -507,7 +508,7 @@ class ConsoleNoticeTest {
         void waiverReasonAndStalledCommand() {
             var waiver = ConsoleNotice.formatWaiverRequest("en", "WR-2", "plan fix-relay",
                                 "ci_check:integration-tests", "the flaky check is unrelated",
-                                new de.planmarshall.operator.tui.Style(false, false));
+                                new Style(false, false));
             var stalled = ConsoleNotice.fromEventMap("en", "hold.opened", Map.of(
                                 "subject_id", "fix-relay", "subject_kind", "plan", "kind", "stalled",
                                 "reason", "worker died"));

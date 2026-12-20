@@ -20,7 +20,6 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -99,11 +98,11 @@ class DevicesD8Test {
 
     private static String devices(String firstId, String firstLabel, String secondId, String secondLabel) {
         return """
-                [{"device_id":"%s","label":"%s","paired_from":"loopback",
-                  "created_at":"2026-05-12T10:00:00Z","last_used_at":"2026-10-16T14:02:00Z"},
-                 {"device_id":"%s","label":"%s","paired_from":"lan",
-                  "created_at":"2026-05-20T10:00:00Z","last_used_at":"2026-10-13T10:00:00Z"}]
-                """.formatted(firstId, firstLabel, secondId, secondLabel);
+                            [{"device_id":"%s","label":"%s","paired_from":"loopback",
+                              "created_at":"2026-05-12T10:00:00Z","last_used_at":"2026-10-16T14:02:00Z"},
+                             {"device_id":"%s","label":"%s","paired_from":"lan",
+                              "created_at":"2026-05-20T10:00:00Z","last_used_at":"2026-10-13T10:00:00Z"}]
+                            """.formatted(firstId, firstLabel, secondId, secondLabel);
     }
 
     @Test
@@ -149,7 +148,7 @@ class DevicesD8Test {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource({"en,Revoke all 2 paired devices?,every browser is signed out",
-            "de,Alle 2 gekoppelten Ger\u00e4te widerrufen?,jeder Browser wird abgemeldet"})
+                        "de,Alle 2 gekoppelten Ger\u00e4te widerrufen?,jeder Browser wird abgemeldet"})
     @DisplayName("the bulk confirmation names the count and the consequence in en and de")
     void bulkConfirmationNamesCountAndConsequence(String language, String countLine, String consequence)
                         throws Exception {

@@ -57,6 +57,7 @@ import de.planmarshall.api.report.TokenBreakdownItem;
 import de.planmarshall.api.report.TokenComponentRecord;
 import de.planmarshall.api.report.TokenFormat;
 import de.planmarshall.api.report.TokenUsageRecord;
+import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
@@ -328,7 +329,7 @@ public final class PlanCommand implements Callable<Integer> {
         }
         if (response.status() == 404) {
             var refusal = new OperatorRefusedException("plan", response);
-            if (refusal.code() == de.planmarshall.api.resource.ApiErrorCode.SCOPE_NOT_FOUND
+            if (refusal.code() == ApiErrorCode.SCOPE_NOT_FOUND
                                 || "scope_not_found".equals(refusal.rawCode())) {
                 RefusalRenderer.renderParts(err, context.locale(), OperatorStyle.of(context),
                                     "operator.plan.not_found",

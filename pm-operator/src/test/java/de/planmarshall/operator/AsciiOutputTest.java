@@ -293,7 +293,7 @@ class AsciiOutputTest {
         var buffer = new StringWriter();
         var out = AsciiOutput.of(new PrintWriter(buffer, true), Map.of("LANG", "C"));
 
-        out.print(ConsolePrompt.format("en", 1, null, false, new de.planmarshall.operator.tui.Style(false, false)));
+        out.print(ConsolePrompt.format("en", 1, null, false, new Style(false, false)));
         out.flush();
 
         var rendered = buffer.toString();

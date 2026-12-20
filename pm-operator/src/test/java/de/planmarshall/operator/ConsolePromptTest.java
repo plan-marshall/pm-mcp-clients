@@ -19,8 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
 
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.operator.tui.Style;

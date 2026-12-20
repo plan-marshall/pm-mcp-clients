@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -145,7 +146,7 @@ public final class NeedsCommand implements Callable<Integer> {
         for (var item : items) {
             out.println(OverviewFormatting.printedNeedsRow(number++, item, locale, context.clock(), 80, ascii));
         }
-        context.needsListSession().record(items, java.time.LocalTime.now(context.clock()), all ? 1 : page, all);
+        context.needsListSession().record(items, LocalTime.now(context.clock()), all ? 1 : page, all);
         if (!all) {
             printShowMore(out, list, locale, style);
         }

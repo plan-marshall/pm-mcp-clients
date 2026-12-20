@@ -93,7 +93,7 @@ class PicocliLanguageTest {
         assertEquals(2, code);
         String errorOutput = err.toString();
         assertTrue(TestText.plain(errorOutput)
-                            .contains("✗ " + verb + " ist kein Verb. → pm-operator --help listet sie auf."),
+                                                .contains("✗ " + verb + " ist kein Verb. → pm-operator --help listet sie auf."),
                             "Expected refusal line in: " + errorOutput);
         assertFalse(errorOutput.contains("Unmatched argument"), errorOutput);
         assertFalse(errorOutput.contains("Did you mean"), errorOutput);
@@ -107,7 +107,7 @@ class PicocliLanguageTest {
         assertEquals(2, code);
         String errorOutput = err.toString();
         assertTrue(TestText.plain(errorOutput)
-                            .contains("✗ " + verb + " is not a verb. → pm-operator --help lists them."),
+                                                .contains("✗ " + verb + " is not a verb. → pm-operator --help lists them."),
                             "Expected refusal line in: " + errorOutput);
         assertFalse(errorOutput.contains("Unmatched argument"), errorOutput);
         assertFalse(errorOutput.contains("Did you mean"), errorOutput);

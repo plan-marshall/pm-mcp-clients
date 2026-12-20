@@ -190,7 +190,7 @@ public final class AnswerCommand implements Callable<Integer> {
             out.flush();
             var verb = ACTION_ANSWER + " " + questionId;
             var refusal = new OperatorRefusedException(verb, qResponse);
-            if (refusal.code() == de.planmarshall.api.resource.ApiErrorCode.SCOPE_NOT_FOUND
+            if (refusal.code() == ApiErrorCode.SCOPE_NOT_FOUND
                                 || "scope_not_found".equals(refusal.rawCode())) {
                 RefusalRenderer.renderParts(spec.commandLine().getErr(), locale, OperatorStyle.of(context),
                                     "operator.answer.not_found",

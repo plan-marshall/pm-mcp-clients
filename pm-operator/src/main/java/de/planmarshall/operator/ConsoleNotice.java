@@ -10,6 +10,7 @@
 package de.planmarshall.operator;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -659,7 +660,7 @@ public final class ConsoleNotice {
                         Map<String, Object> event, Map<String, Object> payload, Style style) {
         var safeScope = TerminalSanitizer.sanitizeLine(scope);
         var safeDetail = TerminalSanitizer.sanitizeLine(detail);
-        var contractKind = kind.equals("operator_wait") ? "waits_for_you" : kind;
+        var contractKind = "operator_wait".equals(kind) ? "waits_for_you" : kind;
         String subject;
         String alternative = "";
         String command;
@@ -694,8 +695,8 @@ public final class ConsoleNotice {
             case "credential" -> {
                 subject = safeScope.isBlank()
                                     ? (safeDetail.isBlank()
-                                                        ? MessageCatalogue.format(locale, "common.unknown", Map.of())
-                                                        : safeDetail)
+                                    ? MessageCatalogue.format(locale, "common.unknown", Map.of())
+                                    : safeDetail)
                                     : safeScope;
                 alternative = safeScope.isBlank() ? "" : safeDetail;
                 command = "credentials";
@@ -781,7 +782,7 @@ public final class ConsoleNotice {
         var text = TerminalSanitizer.sanitizeLine(raw);
         var space = text.indexOf(' ');
         var first = space < 0 ? text : text.substring(0, space);
-        var lower = first.toLowerCase(java.util.Locale.ROOT);
+        var lower = first.toLowerCase(Locale.ROOT);
         if (List.of("plan", "epic", "project", "machine").contains(lower)
                             && MessageCatalogue.hasKey(locale, "common.kind." + lower)) {
             var word = MessageCatalogue.format(locale, "common.kind." + lower, Map.of());
@@ -808,7 +809,7 @@ public final class ConsoleNotice {
     }
 
     private static boolean isBareScopeWord(String text) {
-        return List.of("plan", "epic", "project", "machine").contains(text.trim().toLowerCase(java.util.Locale.ROOT));
+        return List.of("plan", "epic", "project", "machine").contains(text.trim().toLowerCase(Locale.ROOT));
     }
 
     /**

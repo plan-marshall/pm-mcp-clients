@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import java.io.IOException;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -42,11 +44,11 @@ public final class CompletionCommand implements Callable<Integer> {
     }
 
     @Override
-    public Integer call() throws java.io.IOException {
+    public Integer call() throws IOException {
         var out = spec.commandLine().getOut();
         var err = spec.commandLine().getErr();
         var locale = context.clientEnvironment().locale();
-        var normalized = shell == null ? "" : shell.trim().toLowerCase(java.util.Locale.ROOT);
+        var normalized = shell == null ? "" : shell.trim().toLowerCase(Locale.ROOT);
         if (!"bash".equals(normalized) && !"zsh".equals(normalized)) {
             throw new OperatorRefusedException(MessageCatalogue.format(locale,
                                 "operator.completion.usage.unsupported",

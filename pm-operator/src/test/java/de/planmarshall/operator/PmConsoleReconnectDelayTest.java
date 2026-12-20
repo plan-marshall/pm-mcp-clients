@@ -36,9 +36,9 @@ class PmConsoleReconnectDelayTest {
             }
         };
 
-        assertTrue(PmConsole.reconnectDelayMillis(1, 0, zeroJitter) == 1000L);
-        assertTrue(PmConsole.reconnectDelayMillis(2, 0, zeroJitter) == 2000L);
-        assertTrue(PmConsole.reconnectDelayMillis(10, 0, zeroJitter) == 30_000L);
+        assertEquals(1000L, PmConsole.reconnectDelayMillis(1, 0, zeroJitter));
+        assertEquals(2000L, PmConsole.reconnectDelayMillis(2, 0, zeroJitter));
+        assertEquals(30_000L, PmConsole.reconnectDelayMillis(10, 0, zeroJitter));
         var jittered = PmConsole.reconnectDelayMillis(1, 0, maxJitter);
         assertTrue(jittered >= 1000L && jittered <= 1250L, "jitter within a quarter: " + jittered);
         var named = PmConsole.reconnectDelayMillis(1, 5000L, zeroJitter);

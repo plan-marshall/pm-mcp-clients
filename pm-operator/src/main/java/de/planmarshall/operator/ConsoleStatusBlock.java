@@ -9,7 +9,9 @@
  */
 package de.planmarshall.operator;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -147,8 +149,8 @@ public final class ConsoleStatusBlock {
             return null;
         }
         var what = "";
-        if (status.get("drain_remaining_items") instanceof java.util.List<?> items && !items.isEmpty()) {
-            var names = new java.util.ArrayList<String>();
+        if (status.get("drain_remaining_items") instanceof List<?> items && !items.isEmpty()) {
+            var names = new ArrayList<String>();
             for (var item : items) {
                 names.add(TerminalSanitizer.sanitizeLine(String.valueOf(item)));
             }

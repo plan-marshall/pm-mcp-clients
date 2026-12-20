@@ -20,6 +20,8 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import org.jline.terminal.impl.DumbTerminal;
 
@@ -57,7 +59,7 @@ class UsageHintsTest {
             var terminal = new DumbTerminal("xterm", "xterm-256color",
                                 new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)), rendered,
                                 StandardCharsets.UTF_8);
-            var environment = new java.util.HashMap<>(fixture.environment());
+            var environment = new HashMap<>(fixture.environment());
             environment.put("LANG", "en_US.UTF-8");
             var context = new OperatorContext(environment, tempDir, true,
                                 ClientEnvironment.capture(environment), () -> terminal, null);
@@ -117,9 +119,9 @@ class UsageHintsTest {
             var needed = MessageCatalogue.format(locale, "operator.entry.onboarding_needed", Map.of());
             assertAll(locale,
                                 () -> assertTrue(fix.contains("pm-operator"), fix),
-                                () -> assertTrue(fix.toLowerCase(java.util.Locale.ROOT).contains("web"), fix),
+                                () -> assertTrue(fix.toLowerCase(Locale.ROOT).contains("web"), fix),
                                 () -> assertTrue(needed.contains("pm-operator"), needed),
-                                () -> assertTrue(needed.toLowerCase(java.util.Locale.ROOT).contains("web"), needed));
+                                () -> assertTrue(needed.toLowerCase(Locale.ROOT).contains("web"), needed));
         }
     }
 

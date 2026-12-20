@@ -1391,12 +1391,12 @@ class MockRuntimeEngineTest {
         var marker = "probe." + Generators.letterStrings(5, 10).next();
         var latches = Map.of(marker, new CountDownLatch(1));
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
-                             .registry(localRegistry)
-                             .scenario("bad-designer-goto")
-                             .runtimeToken(runtimeToken)
-                             .deviceSecret(deviceSecret)
-                             .timing(MockTiming.ORDERED)
-                             .build())) {
+                     .registry(localRegistry)
+                     .scenario("bad-designer-goto")
+                     .runtimeToken(runtimeToken)
+                     .deviceSecret(deviceSecret)
+                     .timing(MockTiming.ORDERED)
+                     .build())) {
             var live = runtime.engine();
             var client = new UnixSocketHttpClient(runtime.socketPath());
             try (var exchange = client.open(HttpRequest.get("/api/v1/events")
@@ -1406,10 +1406,10 @@ class MockRuntimeEngineTest {
                 readFullEvents(exchange.events(), events, latches);
 
                 var opened = send(live, "POST", "/mock/broadcast", Map.of(),
-                                    decisionOpenedBody(decisionId).getBytes(StandardCharsets.UTF_8), false);
+                        decisionOpenedBody(decisionId).getBytes(StandardCharsets.UTF_8), false);
                 assertEquals(200, opened.status(), opened.body());
                 var renamed = send(live, "PATCH", "/api/v1/web/devices/dev-1", auth,
-                                    ("{\"label\":\"" + renamedLabel + "\"}").getBytes(StandardCharsets.UTF_8), false);
+                        ("{\"label\":\"" + renamedLabel + "\"}").getBytes(StandardCharsets.UTF_8), false);
                 assertEquals(200, renamed.status(), renamed.body());
 
                 for (var badState : List.of("bad_machine_blocks", "bad_machine_units",
@@ -1432,18 +1432,18 @@ class MockRuntimeEngineTest {
                     var decisionsRes = send(live, "GET", "/api/v1/decisions", auth, new byte[0], false);
                     assertEquals(200, decisionsRes.status(), decisionsRes.body());
                     assertTrue(decisionsRes.body().contains(decisionId),
-                                        "the refused jump must leave the open decision intact: " + decisionsRes.body());
+                            "the refused jump must leave the open decision intact: " + decisionsRes.body());
                     var devicesRes = send(live, "GET", "/api/v1/web/devices", auth, new byte[0], false);
                     assertEquals(200, devicesRes.status(), devicesRes.body());
                     assertTrue(devicesRes.body().contains(renamedLabel),
-                                        "the refused jump must leave the device store intact: " + devicesRes.body());
+                            "the refused jump must leave the device store intact: " + devicesRes.body());
                 }
 
                 live.broadcast(marker, Map.of());
                 assertTrue(latches.get(marker).await(5, TimeUnit.SECONDS), "the stream delivers the marker: " + events);
                 assertFalse(events.stream().anyMatch(event -> EVENT_DECISION_CLOSED.equals(event.event())
-                                    && event.data().contains(decisionId)),
-                                    "a refused jump must not close the decision: " + events);
+                                && event.data().contains(decisionId)),
+                        "a refused jump must not close the decision: " + events);
             }
         }
     }
@@ -1527,29 +1527,29 @@ class MockRuntimeEngineTest {
             var decisionId = "Q-" + Generators.integers(1000, 9999).next();
             var renamedLabel = "Renamed before the refused switch";
             var opened = send(live, "POST", "/mock/broadcast", Map.of(),
-                                decisionOpenedBody(decisionId).getBytes(StandardCharsets.UTF_8), false);
+                    decisionOpenedBody(decisionId).getBytes(StandardCharsets.UTF_8), false);
             assertEquals(200, opened.status(), opened.body());
             var renamed = send(live, "PATCH", "/api/v1/web/devices/dev-1", auth,
-                                ("{\"label\":\"" + renamedLabel + "\"}").getBytes(StandardCharsets.UTF_8), false);
+                    ("{\"label\":\"" + renamedLabel + "\"}").getBytes(StandardCharsets.UTF_8), false);
             assertEquals(200, renamed.status(), renamed.body());
             var beforeState = live.currentStateId();
 
             var failure = assertThrows(IllegalStateException.class,
-                                () -> live.switchScenario("bad-designer-start"));
+                    () -> live.switchScenario("bad-designer-start"));
 
             assertAll(
-                                () -> assertTrue(failure.getMessage().contains("Malformed designer"), failure.getMessage()),
-                                () -> assertEquals(activeName, live.currentScenario().name()),
-                                () -> assertEquals(beforeState, live.currentStateId()),
-                                () -> assertTrue(send(live, "GET", "/api/v1/decisions", auth, new byte[0], false)
-                                                    .body().contains(decisionId),
-                                                    "the decision store survives the refused switch"),
-                                () -> assertTrue(send(live, "GET", "/api/v1/web/devices", auth, new byte[0], false)
-                                                    .body().contains(renamedLabel),
-                                                    "the device store survives the refused switch"),
-                                () -> assertTrue(send(live, "GET", "/api/v1/workflows", auth, new byte[0], false)
-                                                    .body().contains("landing.pull-request"),
-                                                    "the designer registry survives the refused switch")
+                    () -> assertTrue(failure.getMessage().contains("Malformed designer"), failure.getMessage()),
+                    () -> assertEquals(activeName, live.currentScenario().name()),
+                    () -> assertEquals(beforeState, live.currentStateId()),
+                    () -> assertTrue(send(live, "GET", "/api/v1/decisions", auth, new byte[0], false)
+                                    .body().contains(decisionId),
+                            "the decision store survives the refused switch"),
+                    () -> assertTrue(send(live, "GET", "/api/v1/web/devices", auth, new byte[0], false)
+                                    .body().contains(renamedLabel),
+                            "the device store survives the refused switch"),
+                    () -> assertTrue(send(live, "GET", "/api/v1/workflows", auth, new byte[0], false)
+                                    .body().contains("landing.pull-request"),
+                            "the designer registry survives the refused switch")
             );
         }
     }
@@ -1562,10 +1562,10 @@ class MockRuntimeEngineTest {
             var decisionId = "Q-" + Generators.integers(1000, 9999).next();
             var renamedLabel = "Renamed before the refused reset";
             var opened = send(live, "POST", "/mock/broadcast", Map.of(),
-                                decisionOpenedBody(decisionId).getBytes(StandardCharsets.UTF_8), false);
+                    decisionOpenedBody(decisionId).getBytes(StandardCharsets.UTF_8), false);
             assertEquals(200, opened.status(), opened.body());
             var renamed = send(live, "PATCH", "/api/v1/web/devices/dev-1", auth,
-                                ("{\"label\":\"" + renamedLabel + "\"}").getBytes(StandardCharsets.UTF_8), false);
+                    ("{\"label\":\"" + renamedLabel + "\"}").getBytes(StandardCharsets.UTF_8), false);
             assertEquals(200, renamed.status(), renamed.body());
 
             var state = scenario.state("designer.ready");
@@ -1578,17 +1578,17 @@ class MockRuntimeEngineTest {
             var failure = assertThrows(IllegalStateException.class, live::reset);
 
             assertAll(
-                                () -> assertTrue(failure.getMessage().contains("Malformed designer"), failure.getMessage()),
-                                () -> assertEquals("designer.ready", live.currentStateId()),
-                                () -> assertTrue(send(live, "GET", "/api/v1/decisions", auth, new byte[0], false)
-                                                    .body().contains(decisionId),
-                                                    "the decision store survives the refused reset"),
-                                () -> assertTrue(send(live, "GET", "/api/v1/web/devices", auth, new byte[0], false)
-                                                    .body().contains(renamedLabel),
-                                                    "the device store survives the refused reset"),
-                                () -> assertTrue(send(live, "GET", "/api/v1/workflows", auth, new byte[0], false)
-                                                    .body().contains("landing.pull-request"),
-                                                    "the designer registry survives the refused reset")
+                    () -> assertTrue(failure.getMessage().contains("Malformed designer"), failure.getMessage()),
+                    () -> assertEquals("designer.ready", live.currentStateId()),
+                    () -> assertTrue(send(live, "GET", "/api/v1/decisions", auth, new byte[0], false)
+                                    .body().contains(decisionId),
+                            "the decision store survives the refused reset"),
+                    () -> assertTrue(send(live, "GET", "/api/v1/web/devices", auth, new byte[0], false)
+                                    .body().contains(renamedLabel),
+                            "the device store survives the refused reset"),
+                    () -> assertTrue(send(live, "GET", "/api/v1/workflows", auth, new byte[0], false)
+                                    .body().contains("landing.pull-request"),
+                            "the designer registry survives the refused reset")
             );
         }
     }

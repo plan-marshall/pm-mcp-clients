@@ -21,7 +21,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.LocalTime;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
@@ -108,7 +107,7 @@ class NumberedNeedsTest {
 
             assertEquals("answer Q-007", rewritten);
             assertEquals("answer Q-007", fx.console.resolveNumberedArgument("answer Q-007",
-                                new PrintWriter(fx.rendered, true), fx.reader, fx.terminal),
+                                                    new PrintWriter(fx.rendered, true), fx.reader, fx.terminal),
                                 "an id is always accepted");
         }
     }

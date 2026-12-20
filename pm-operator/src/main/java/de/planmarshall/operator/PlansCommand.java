@@ -135,7 +135,7 @@ public final class PlansCommand implements Callable<Integer> {
         try {
             var availability = terminal == null ? null
                                 : TuiScreenDriver.availability(context, terminal,
-                                                    TuiLayout.needed(TuiLayout.View.OVERVIEW));
+                                TuiLayout.needed(TuiLayout.View.OVERVIEW));
             boolean canOpen = !json && availability != null && availability.available();
 
             if (canOpen) {

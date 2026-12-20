@@ -21,6 +21,8 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -35,7 +37,7 @@ class CompletionCommandTest {
     }
 
     private Run run(String... args) {
-        var environment = java.util.Map.<String, String>of("LANG", "en_US.UTF-8");
+        var environment = Map.<String, String>of("LANG", "en_US.UTF-8");
         var context = new OperatorContext(environment, tempDir, false,
                             ClientEnvironment.capture(environment));
         var out = new StringWriter();
@@ -100,7 +102,7 @@ class CompletionCommandTest {
     }
 
     private static int syntaxCheck(String shell, String script) throws Exception {
-        assumeTrue(shell.equals("bash") || zshAvailable(), "zsh is not installed");
+        assumeTrue("bash".equals(shell) || zshAvailable(), "zsh is not installed");
         var process = new ProcessBuilder(List.of(shell, "-n")).redirectErrorStream(true).start();
         try (var in = process.getOutputStream()) {
             in.write(script.getBytes(StandardCharsets.UTF_8));

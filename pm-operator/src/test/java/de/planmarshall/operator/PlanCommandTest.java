@@ -550,7 +550,7 @@ class PlanCommandTest {
                             () -> assertTrue(TestText.plain(err.toString()).contains("No plan called " + planId),
                                                 err.toString()),
                             () -> assertTrue(TestText.plain(err.toString())
-                                                                        .contains("list the plans with plans or needs"),
+                                                                    .contains("list the plans with plans or needs"),
                                                 err.toString()),
                             () -> assertTrue(server.requests().stream()
                                                                     .noneMatch(request -> ("/api/v1/plans/" + planId).equals(request.target())),

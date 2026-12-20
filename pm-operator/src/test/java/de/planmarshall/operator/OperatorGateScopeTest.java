@@ -250,7 +250,7 @@ class OperatorGateScopeTest {
                                                 result.err()),
                             () -> assertTrue(TestText.plain(result.err()).contains("CLAUDECODE is set"), result.err()),
                             () -> assertTrue(TestText.plain(lastLine(result.err()))
-                                                .startsWith("\u2192 Run pm-operator in a terminal of your own."),
+                                                                    .startsWith("\u2192 Run pm-operator in a terminal of your own."),
                                                 result.err())
         );
     }

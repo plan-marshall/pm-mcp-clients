@@ -28,10 +28,8 @@ import java.time.Duration;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HexFormat;
-import java.util.Map;
 import org.jline.terminal.impl.DumbTerminal;
 
-import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.HarnessEnrolmentResource;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 

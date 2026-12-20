@@ -45,6 +45,7 @@ import de.planmarshall.mock.MockRuntimeConfig;
 import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -380,7 +381,7 @@ class OverviewCommandTest {
             var consolePromptBuf = new StringWriter();
             AsciiOutput.of(new PrintWriter(consolePromptBuf, true), Map.of("LANG", "C"))
                                 .print(ConsolePrompt.format("en", 1, null, false,
-                                                    new de.planmarshall.operator.tui.Style(false, false)));
+                                                    new Style(false, false)));
             assertAsciiOutput("ConsolePrompt", consolePromptBuf.toString());
 
             var reviewDialogue = executeMockLangC(runningWork, "q\n", "epic", "findings", "relay-hardening");

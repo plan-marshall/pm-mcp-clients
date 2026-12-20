@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Locale;
+import java.util.Map;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.tui.FullScreenAvailability;
@@ -55,10 +56,10 @@ class TooNarrowTextTest {
         int actual = TuiLayout.needed(TuiLayout.View.SYSTEM) - 1;
 
         assertEquals(MessageCatalogue.format(Locale.ENGLISH.getLanguage(), "operator.system.too_narrow",
-                            java.util.Map.of("needed", TuiLayout.needed(TuiLayout.View.SYSTEM), "actual", actual)),
+                                                Map.of("needed", TuiLayout.needed(TuiLayout.View.SYSTEM), "actual", actual)),
                             TuiScreenDriver.unavailableLine("en", TuiLayout.View.SYSTEM, narrow, actual));
         assertEquals(MessageCatalogue.format("de", "operator.overview.too_narrow",
-                            java.util.Map.of("needed", TuiLayout.needed(TuiLayout.View.OVERVIEW), "actual", actual)),
+                                                Map.of("needed", TuiLayout.needed(TuiLayout.View.OVERVIEW), "actual", actual)),
                             TuiScreenDriver.unavailableLine("de", TuiLayout.View.OVERVIEW, narrow, actual));
     }
 
@@ -68,7 +69,7 @@ class TooNarrowTextTest {
         var dumb = FullScreenAvailability.refused(FullScreenAvailability.Reason.DUMB_TERMINAL);
         var line = TuiScreenDriver.unavailableLine("en", TuiLayout.View.OVERVIEW, dumb, 59);
 
-        assertEquals(MessageCatalogue.format("en", "operator.tui.unavailable.dumb_terminal", java.util.Map.of()), line);
+        assertEquals(MessageCatalogue.format("en", "operator.tui.unavailable.dumb_terminal", Map.of()), line);
         assertFalse(line.contains("59"), line);
     }
 }

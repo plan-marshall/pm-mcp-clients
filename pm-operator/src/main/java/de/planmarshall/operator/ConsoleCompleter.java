@@ -13,9 +13,12 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -98,9 +101,9 @@ final class ConsoleCompleter implements Completer {
                 addAfterVerb(locale, verb, spec, preceding, current, found);
             }
         }
-        var prefix = current.toLowerCase(java.util.Locale.ROOT);
+        var prefix = current.toLowerCase(Locale.ROOT);
         for (var candidate : found.values()) {
-            if (candidate.value().toLowerCase(java.util.Locale.ROOT).startsWith(prefix)) {
+            if (candidate.value().toLowerCase(Locale.ROOT).startsWith(prefix)) {
                 candidates.add(candidate);
             }
         }
@@ -207,7 +210,7 @@ final class ConsoleCompleter implements Completer {
             return;
         }
         for (var option : spec.getCommandSpec().options()) {
-            if (!java.util.Arrays.asList(option.names()).contains(optionName)) {
+            if (!Arrays.asList(option.names()).contains(optionName)) {
                 continue;
             }
             var values = option.completionCandidates();
@@ -319,7 +322,7 @@ final class ConsoleCompleter implements Completer {
 
     private List<Map<String, String>> waitingFirstPlans() {
         var plans = new ArrayList<Map<String, String>>();
-        var waiting = new java.util.HashSet<String>();
+        var waiting = new HashSet<String>();
         for (var item : needsItems()) {
             if (item.plan() != null) {
                 waiting.add(item.plan().id());
@@ -332,7 +335,7 @@ final class ConsoleCompleter implements Completer {
         return plans;
     }
 
-    private static int rank(Map<String, String> plan, java.util.Set<String> waiting) {
+    private static int rank(Map<String, String> plan, Set<String> waiting) {
         var id = plan.getOrDefault("id", "");
         var state = plan.getOrDefault("state", "");
         if (waiting.contains(id) || "waiting_for_you".equals(state) || "held".equals(state)) {

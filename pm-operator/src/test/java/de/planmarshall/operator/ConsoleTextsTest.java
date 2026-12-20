@@ -21,6 +21,7 @@ import java.util.Map;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.NeedsOperatorKind;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiKeyAction;
 
 import org.junit.jupiter.api.DisplayName;
@@ -186,7 +187,7 @@ class ConsoleTextsTest {
     @Test
     @DisplayName("the prompt, the reconnecting line and the badges render in both languages")
     void prompts() {
-        var plain = new de.planmarshall.operator.tui.Style(false, false);
+        var plain = new Style(false, false);
         assertEquals("pm \u203a ", ConsolePrompt.format("de", 0, null, false, plain));
         assertEquals("pm \u2717 verbinde neu \u203a ", ConsolePrompt.format("de", 0, null, true, plain));
         assertEquals("pm !2 \u203a ", ConsolePrompt.format("de", 2, null, false, plain));

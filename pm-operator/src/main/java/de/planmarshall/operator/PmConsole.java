@@ -20,10 +20,14 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -40,11 +44,13 @@ import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.MachineApiPaths;
+import de.planmarshall.api.PmVersion;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.SseEvent;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
@@ -417,7 +423,7 @@ public final class PmConsole {
      */
     static Map<String, Object> completionVariables(String locale) {
         var typoHeading = MessageCatalogue.format(locale, "operator.completion.heading.typo", Map.of());
-        var variables = new java.util.LinkedHashMap<String, Object>();
+        var variables = new LinkedHashMap<String, Object>();
         variables.put(LineReader.OTHERS_GROUP_NAME, typoHeading);
         variables.put(LineReader.ORIGINAL_GROUP_NAME, typoHeading);
         variables.put(LineReader.COMPLETION_STYLE_GROUP, "bold");
@@ -588,7 +594,9 @@ public final class PmConsole {
         List<String> args;
         try {
             args = parseArgs(line);
-        } catch (RuntimeException _) {
+        }
+        /*TODO: Catch specific not RuntimeException. Suppress: // cui-rewrite:disable InvalidExceptionUsageRecipe*/
+        catch (RuntimeException _) {
             return line;
         }
         if (args.isEmpty()) {
@@ -709,7 +717,7 @@ public final class PmConsole {
         out.flush();
         var needsLine = snapshot == null ? "needs"
                             : snapshot.all() ? "needs --all"
-                                            : snapshot.page() > 1 ? "needs --page " + snapshot.page() : "needs";
+                            : snapshot.page() > 1 ? "needs --page " + snapshot.page() : "needs";
         runOperatorVerb(needsLine, out, reader, terminal);
         return null;
     }
@@ -855,7 +863,7 @@ public final class PmConsole {
         var json = PmOperator.machineReadable(effective);
         var hold = !json
                             && TuiScreenDriver.availability(context, terminal,
-                                                TuiLayout.needed(TuiLayout.View.OVERVIEW)).available();
+                            TuiLayout.needed(TuiLayout.View.OVERVIEW)).available();
         context.useTerminal(terminal);
         if (hold) {
             enterFullScreen();
@@ -1114,8 +1122,8 @@ public final class PmConsole {
         var status = lastStatus.get();
         var version = JsonTree.string(status, "version");
         var time = LocalTime.now(ZoneId.systemDefault()).format(TIME_FORMATTER);
-        var questions = countKinds(status, de.planmarshall.api.overview.NeedsOperatorKind.DECISION,
-                            de.planmarshall.api.overview.NeedsOperatorKind.WAIVER);
+        var questions = countKinds(status, NeedsOperatorKind.DECISION,
+                            NeedsOperatorKind.WAIVER);
         var line = MessageCatalogue.format(locale(), "operator.console.connection.back", Map.of(
                             "version", version != null && !version.isBlank()
                                                 ? TerminalSanitizer.sanitizeLine(version)
@@ -1125,14 +1133,14 @@ public final class PmConsole {
     }
 
     private static int countKinds(@Nullable Map<String, Object> status,
-                        de.planmarshall.api.overview.NeedsOperatorKind... kinds) {
+                        NeedsOperatorKind... kinds) {
         if (status == null || !(status.get("needs_operator") instanceof Map<?, ?> needs)) {
             return 0;
         }
         var wanted = Set.of(kinds);
         int total = 0;
         for (var entry : needs.entrySet()) {
-            var kind = de.planmarshall.api.overview.NeedsOperatorKind.fromWireOrOther(String.valueOf(entry.getKey()));
+            var kind = NeedsOperatorKind.fromWireOrOther(String.valueOf(entry.getKey()));
             if (wanted.contains(kind)) {
                 total += ConsoleNotice.wholeCount(entry.getValue());
             }
@@ -1161,7 +1169,7 @@ public final class PmConsole {
         }
         reconnectAttempts++;
         var delay = reconnectDelayMillis(reconnectAttempts, retryMillis,
-                            java.util.concurrent.ThreadLocalRandom.current());
+                            ThreadLocalRandom.current());
         try {
             Thread.sleep(delay);
             return true;
@@ -1180,7 +1188,7 @@ public final class PmConsole {
      * @param random      the source of the jitter
      * @return the delay in milliseconds
      */
-    static long reconnectDelayMillis(int attempt, long retryMillis, java.util.Random random) {
+    static long reconnectDelayMillis(int attempt, long retryMillis, Random random) {
         long base = retryMillis > 0 ? retryMillis : 1000L;
         int shift = Math.min(Math.max(0, attempt - 1), 5);
         long delay = Math.min(30_000L, base << shift);
@@ -1373,7 +1381,7 @@ public final class PmConsole {
             out.println(AsciiOutput.text(context, line));
         }
         var statusVersion = JsonTree.string(lastStatus.get(), "version");
-        var ownVersion = de.planmarshall.api.PmVersion.current();
+        var ownVersion = PmVersion.current();
         if (statusVersion != null && !statusVersion.isBlank() && !statusVersion.equals(ownVersion)) {
             out.println(AsciiOutput.text(context, MessageCatalogue.format(locale(), "operator.system.console_older",
                                 Map.of("runtime", TerminalSanitizer.sanitizeLine(statusVersion),
@@ -1387,7 +1395,7 @@ public final class PmConsole {
             return "running";
         }
         var raw = JsonTree.string(status, "lifecycle_state");
-        return raw == null || raw.isBlank() ? "running" : raw.toLowerCase(java.util.Locale.ROOT);
+        return raw == null || raw.isBlank() ? "running" : raw.toLowerCase(Locale.ROOT);
     }
 
     private List<ConsoleBadge> fetchProjectBadgesSafe(String locale, RuntimeClient runtime, Duration bound) {
@@ -1755,7 +1763,7 @@ public final class PmConsole {
         var chosen = new ArrayList<String>();
         for (var badge : badges) {
             var candidate = "pm-operator [" + String.join(Glyphs.SEP, append(chosen, badge)) + "]";
-            if (width > 0 && de.planmarshall.operator.tui.TuiLayout.displayWidth(candidate) > width) {
+            if (width > 0 && TuiLayout.displayWidth(candidate) > width) {
                 break;
             }
             chosen.add(badge);
