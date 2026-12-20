@@ -1428,8 +1428,8 @@
     flex-wrap: wrap;
     gap: var(--space-4);
     padding: var(--space-4) var(--space-6);
-    background-color: var(--color-brand-subtle);
-    border: 1px solid var(--color-brand);
+    background-color: var(--color-bg-subtle);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     margin-bottom: var(--space-6);
   }
@@ -1442,7 +1442,7 @@
 
   .cleanup-banner__label {
     font-weight: 700;
-    color: var(--color-brand);
+    color: var(--color-text-primary);
   }
 
   .cleanup-banner__text {
@@ -1529,7 +1529,7 @@
   }
 
   .metric-row--highlight {
-    background-color: var(--color-brand-subtle);
+    background-color: var(--color-bg-subtle);
     padding-inline: var(--space-2);
     border-radius: var(--radius-sm);
   }
@@ -1559,8 +1559,8 @@
   }
 
   .upgrade-panel--available {
-    border-color: var(--color-brand);
-    background-color: var(--color-brand-subtle);
+    border-color: var(--color-border);
+    background-color: var(--color-bg-subtle);
   }
 
   .upgrade-panel--failed {

@@ -1,6 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { render, screen } from '@testing-library/svelte';
 import onboardingScenario from '../../../../../pm-mock-runtime/src/main/resources/scenarios/onboarding.json';
-import { OTHER_FRAME_STATES, SCREEN_RULES, screenFor, screenNameFor } from './screens';
+import { currentLocale, messagesStore } from '../../i18n';
+import { loadMessages } from '../../../test/catalogue-fixture';
+import ScreenHost from './ScreenHost.svelte';
+import {
+  OTHER_FRAME_STATES,
+  SCREEN_RULES,
+  screenFor,
+  screenNameFor,
+  type OnboardingScreenContext,
+} from './screens';
 
 /**
  * The build check of the screen registry (UC-P-01).
@@ -90,5 +102,43 @@ describe('the onboarding screen registry', () => {
     expect(screenNameFor('catalogue.advise.probe')).toBe('working');
     expect(screenNameFor('harness.install.working')).toBe('working');
     expect(screenNameFor('onboard.mode')).toBe('mode');
+  });
+
+  it('names no file under pm-web-app/src after the retired roles-proposal screen', () => {
+    const retired = ['Roles', 'Propose'].join('') + 'Screen';
+    const src = path.resolve(__dirname, '../../..');
+    const naming: string[] = [];
+    const walk = (directory: string): void => {
+      for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+        const full = path.join(directory, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+        } else {
+          const relative = path.relative(src, full).replace(/\\/g, '/');
+          if (relative.includes(retired) || fs.readFileSync(full, 'utf-8').includes(retired)) {
+            naming.push(relative);
+          }
+        }
+      }
+    };
+    walk(src);
+
+    expect(naming).toEqual([]);
+    expect(screenNameFor('roles.propose')).toBe('working');
+  });
+
+  it('renders the generic screen, never an error, for a state with no rule', () => {
+    currentLocale.set('en');
+    messagesStore.set(loadMessages('en'));
+    const view = {
+      state: { state: 'unknown.state' },
+      onBack: vi.fn(),
+    } as unknown as OnboardingScreenContext;
+    const { container } = render(ScreenHost, {
+      props: { screen: screenFor('unknown.state'), view },
+    });
+
+    expect(screen.getByTestId('missing-screen')).toBeInTheDocument();
+    expect(container.querySelector('.error-state')).toBeNull();
   });
 });

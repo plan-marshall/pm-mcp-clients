@@ -28,6 +28,8 @@
   export let title: string;
   /** Whether the dialog carries an act that cannot be undone. */
   export let danger = false;
+  /** Whether a danger dialog keeps its question title in the plain text colour. */
+  export let plainTitle = false;
   /** What a danger act costs, one sentence per consequence. */
   export let consequences: string[] = [];
   /** Reports the close the dialog asks for; the view decides when it is gone. */
@@ -254,6 +256,7 @@
       class="dialog"
       class:dialog--danger={danger}
       class:dialog--wide={size === 'wide'}
+      class:dialog--plain-title={plainTitle}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -330,6 +333,10 @@
   .dialog--danger .dialog__title,
   .dialog--danger .dialog__consequences {
     color: var(--color-danger);
+  }
+
+  .dialog--danger.dialog--plain-title .dialog__title {
+    color: var(--color-text-primary);
   }
 
   .dialog__consequences {

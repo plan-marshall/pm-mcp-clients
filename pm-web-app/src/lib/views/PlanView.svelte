@@ -2350,11 +2350,14 @@
                           >{stripControlSequences(entry.tool_target)}</span
                         >
                         {#if entry.tool_failed}
-                          <span class="badge badge--danger" data-testid="tool-failed"
-                            >{entry.size
-                              ? $t('plan.activity.kind.tool_failed', { size: entry.size })
-                              : displayState('task', 'failed', $t)}</span
-                          >
+                          <span class="tool-failure" data-testid="tool-failed">
+                            <StatusLabel
+                              tone="danger"
+                              label={entry.size
+                                ? $t('plan.activity.kind.tool_failed', { size: entry.size })
+                                : displayState('task', 'failed', $t)}
+                            />
+                          </span>
                         {/if}
                       </div>
                     {:else if entry.kind === 'changed' || entry.kind === 'file_changed'}

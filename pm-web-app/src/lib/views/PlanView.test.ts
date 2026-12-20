@@ -2521,6 +2521,14 @@ describe('PlanView component', () => {
 
     const badge = await screen.findByTestId('tool-failed');
     expect(badge.textContent?.trim()).toBe('failed');
+    const undefinedBadge =
+      /^(badge|badge--state|badge--state-.*|badge--warning|badge--danger)$/;
+    const classes = [
+      ...Array.from(badge.classList),
+      ...Array.from(badge.querySelectorAll('*')).flatMap((element) => Array.from(element.classList)),
+    ];
+    expect(classes.filter((name) => undefinedBadge.test(name))).toEqual([]);
+    expect(badge.querySelector('.status-label')).not.toBeNull();
   });
 });
 

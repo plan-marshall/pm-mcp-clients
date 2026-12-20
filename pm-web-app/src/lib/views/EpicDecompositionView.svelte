@@ -397,8 +397,6 @@
     return rows;
   });
 
-  let erroredPlans = $derived(new Set(errorFindings.flatMap((finding) => finding.affected_plans)));
-
   function countPlans(value: EpicDecomposition): number {
     return value.workstreams.reduce((sum, workstream) => sum + workstream.staged_plans.length, 0);
   }
@@ -477,13 +475,11 @@
           <div class="plans">
             {#each workstream.staged_plans as plan (plan.plan_id)}
               {@const check = checkStateOf(plan)}
-              <div
-                class="plan"
-                class:plan--error={erroredPlans.has(plan.plan_id)}
-                data-testid="plan-{plan.plan_id}"
-              >
+              <div class="plan" data-testid="plan-{plan.plan_id}">
                 <div class="plan__status" data-testid="plan-status-{plan.plan_id}">
-                  <Icon name={check.icon} size={16} />
+                  <span class="plan__status-icon plan__status-icon--{check.tone}" aria-hidden="true"
+                    ><Icon name={check.icon} size={16} /></span
+                  >
                   <StatusLabel tone={check.tone} label={check.label} />
                 </div>
                 <div class="plan__head">
@@ -730,8 +726,8 @@
     gap: var(--space-1);
   }
 
-  .plan--error {
-    border-color: var(--color-danger);
+  .plan__status-icon--danger {
+    color: var(--color-danger);
   }
 
   .plan__head {
@@ -760,7 +756,6 @@
   }
 
   .plan__conflict {
-    color: var(--color-danger);
     font-size: var(--text-xs);
   }
 
@@ -842,7 +837,7 @@
   }
 
   .mono {
-    font-family: monospace;
+    font-family: var(--font-mono);
   }
 
   .text-muted {

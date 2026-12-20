@@ -530,7 +530,7 @@ class OverviewCommandTest {
         assertTrue(output.contains("off track: repeating"));
 
         // Alongside landings
-        assertTrue(output.contains("alongside"));
+        assertTrue(output.contains("Alongside"));
         assertTrue(output.contains("! landing failed"));
         assertTrue(output.contains("landing CI failure \u00b7 failed"));
         assertTrue(output.contains("removing 2 moved documents from git"));

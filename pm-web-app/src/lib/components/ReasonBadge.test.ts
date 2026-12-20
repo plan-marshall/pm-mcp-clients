@@ -38,7 +38,7 @@ const WORDS: Record<'en' | 'de', Record<string, string>> = {
     integrity_hold: 'Integritätssperre',
     held: 'aufgehalten',
     landing_failed: 'Abschluss fehlgeschlagen',
-    findings: 'neue Findings',
+    findings: 'neue Befunde',
     setup: 'Einrichtung',
     credential: 'Zugangsdaten',
     cleanup_due: 'Aufräumen fällig',

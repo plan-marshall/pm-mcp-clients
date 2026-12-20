@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import path from 'node:path';
 import { get } from 'svelte/store';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/svelte';
 import ProjectExplorerView from './ProjectExplorerView.svelte';
+import { currentLocale, messagesStore } from '../i18n';
+import { loadMessages } from '../../test/catalogue-fixture';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -226,6 +228,32 @@ describe('ProjectExplorerView component', () => {
     expect(error).toHaveTextContent('The machine is not reachable');
     await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(explorer).toHaveBeenCalledTimes(2));
+  });
+
+  it('names the setup step of a project being added in German and keeps an unknown step raw', async () => {
+    currentLocale.set('de');
+    messagesStore.set(loadMessages('de'));
+    try {
+      render(ProjectExplorerView);
+
+      await waitFor(() => expect(screen.getByTestId('section-being-added')).toBeInTheDocument());
+      expect(screen.getByText('Schritt 2 von 10: Identität')).toBeInTheDocument();
+
+      cleanup();
+      runtimeStore.set(state());
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
+        ...mockExplorer,
+        being_added: [
+          { ...mockExplorer.being_added[0], current_step: 'Teleported' },
+        ],
+      });
+      render(ProjectExplorerView);
+      await waitFor(() => expect(screen.getByTestId('section-being-added')).toBeInTheDocument());
+      expect(screen.getByText('Schritt 2 von 10: Teleported')).toBeInTheDocument();
+    } finally {
+      currentLocale.set('en');
+      messagesStore.set(loadMessages('en'));
+    }
   });
 
   it('renders the four sections as rows of the list', async () => {

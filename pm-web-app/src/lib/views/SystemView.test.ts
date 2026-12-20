@@ -1297,5 +1297,17 @@ describe('SystemView component', () => {
         /max-inline-size:\s*none;/,
       );
     });
+
+    it('draws the cleanup banner and the update boxes without the brand colour', () => {
+      const sheet = stylesheetOf(path.resolve(__dirname, 'SystemView.svelte'));
+      for (const selector of [
+        '.cleanup-banner',
+        '.cleanup-banner__label',
+        '.metric-row--highlight',
+        '.upgrade-panel--available',
+      ]) {
+        expect(ruleOf(sheet, selector), selector).not.toContain('--color-brand');
+      }
+    });
   });
 });

@@ -152,6 +152,15 @@
     color: var(--color-text-primary);
   }
 
+  .credential-entry__input:focus {
+    outline: 2px solid transparent;
+  }
+
+  .credential-entry__input:focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: var(--focus-ring);
+  }
+
   .credential-entry__loopback-warning {
     font-size: var(--text-sm);
     color: var(--color-attention-text);

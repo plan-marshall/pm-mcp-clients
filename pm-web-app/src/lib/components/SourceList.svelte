@@ -378,7 +378,7 @@
   }
 
   .source-line__files li.untrusted {
-    color: var(--color-attention-text);
+    color: var(--color-text-primary);
   }
 
   .source-list__add,

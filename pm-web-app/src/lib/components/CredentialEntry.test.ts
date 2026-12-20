@@ -1,11 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import path from 'node:path';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import CredentialEntry from './CredentialEntry.svelte';
 import { apiClient } from '../api/client';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 
 describe('CredentialEntry', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('draws the focus ring on keyboard focus only, never on load', () => {
+    const style = stylesheetOf(path.resolve(__dirname, 'CredentialEntry.svelte'));
+    expect(ruleOf(style, '.credential-entry__input:focus-visible')).toContain(
+      'box-shadow: var(--focus-ring)',
+    );
+    expect(style).not.toMatch(/\.credential-entry__input:focus\s*\{[^}]*--focus-ring/);
   });
 
   it('opens with the focus in its token field', async () => {

@@ -322,6 +322,14 @@ describe('CompletionReportView component', () => {
     checkNoSkippedLevels();
   });
 
+  it('draws the report title’s focus ring on keyboard focus only', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'CompletionReportView.svelte'));
+    const ring = ruleOf(sheet, '.report-title:focus-visible');
+    expect(ring).toContain('outline: 2px solid transparent');
+    expect(ring).toContain('box-shadow: var(--focus-ring)');
+    expect(sheet).not.toMatch(/\.report-title:focus\s*\{[^}]*--focus-ring/);
+  });
+
   it('moves focus to the report title when the report opens (D3)', async () => {
     render(CompletionReportView, { planId: 'fix-relay', report: mockReport });
 

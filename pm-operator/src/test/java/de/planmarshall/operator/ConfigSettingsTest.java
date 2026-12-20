@@ -228,7 +228,7 @@ class ConfigSettingsTest {
         var code = run(context("\n"), "config", "documents", "--mode", "copy");
         var text = out.toString();
         assertEquals(0, code);
-        assertTrue(text.contains("How should documents be taken into a plan?"), text);
+        assertTrue(text.contains("How documents are taken into a plan"), text);
         assertTrue(text.contains("Documents are copied into a plan; the start no longer asks."), text);
     }
 

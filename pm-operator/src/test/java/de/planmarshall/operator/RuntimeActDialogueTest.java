@@ -121,9 +121,9 @@ class RuntimeActDialogueTest {
                                                 SystemView.runningNow(ENGLISH, one)),
                             () -> assertEquals("1 epic \u00b7 1 task \u00b7 1 job \u00b7 1 worker",
                                                 SystemView.runningNow(ENGLISH, zero)),
-                            () -> assertEquals("1 Plan \u00b7 1 Epic \u00b7 1 Task \u00b7 1 Job \u00b7 1 Worker",
+                            () -> assertEquals("1 Plan \u00b7 1 Epic \u00b7 1 Aufgabe \u00b7 1 Job \u00b7 1 Worker",
                                                 SystemView.runningNow("de_DE.UTF-8", one)),
-                            () -> assertEquals("1 Epic \u00b7 1 Task \u00b7 1 Job \u00b7 1 Worker",
+                            () -> assertEquals("1 Epic \u00b7 1 Aufgabe \u00b7 1 Job \u00b7 1 Worker",
                                                 SystemView.runningNow("de_DE.UTF-8", zero)));
     }
 
