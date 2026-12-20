@@ -260,8 +260,8 @@ class KeysOnEveryLevelTest {
     }
 
     @Test
-    @DisplayName("R, S and r work on the explorer, and E, R, S and r on the epic level")
-    void explorerAndEpicHandleTheirViewKeys() throws Exception {
+    @DisplayName("R, S and r work on the explorer")
+    void explorerHandlesItsViewKeys() throws Exception {
         open(120, 30, OverviewFullScreenApp.InitialSelection.explorerRoot());
         assertEquals(TuiLevel.Kind.PROJECTS, app.stack().level().kind());
         assertTrue(keys.handle(TuiKeyAction.REPORTS));
@@ -277,9 +277,11 @@ class KeysOnEveryLevelTest {
                             () -> assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind()),
                             () -> assertEquals(PROJECT, app.stack().level().id())
         );
+    }
 
-        virtual.close();
-        virtual = null;
+    @Test
+    @DisplayName("E, R, S and r work on the epic level")
+    void epicHandlesItsViewKeys() throws Exception {
         openOverview();
         app.stack().select(rowOf("Epic One"));
         assertTrue(keys.handle(TuiKeyAction.OPEN_OBJECT));

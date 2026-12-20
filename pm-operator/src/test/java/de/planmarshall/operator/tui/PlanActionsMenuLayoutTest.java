@@ -11,7 +11,7 @@ package de.planmarshall.operator.tui;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -60,7 +60,7 @@ class PlanActionsMenuLayoutTest {
                                                 "the menu does not open below the header:\n" + lines),
                             () -> {
                                 for (int i = 1; i < invertedRows.size(); i++) {
-                                    assertFalse(invertedRows.get(i) == invertedRows.get(i - 1) + 1,
+                                    assertNotEquals(invertedRows.get(i - 1) + 1, invertedRows.get(i),
                                                         "two inverse rows touch: " + invertedRows + "\n" + lines);
                                 }
                             },

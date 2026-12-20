@@ -297,8 +297,8 @@ class BackKeyContractTest {
     }
 
     @Test
-    @DisplayName("back pops one level from the plan, epic, project and activity levels")
-    void backPopsOneLevelFromEveryNestedLevel() throws Exception {
+    @DisplayName("back pops one level from the plan and activity levels")
+    void backPopsOneLevelFromPlanAndActivity() throws Exception {
         openOverview(120, 30);
 
         // Plan level: back returns to the overview, it never closes the node.
@@ -324,6 +324,12 @@ class BackKeyContractTest {
         );
         assertTrue(keys.handle(TuiKeyAction.BACK));
         assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
+    }
+
+    @Test
+    @DisplayName("back pops one level from the epic and project levels")
+    void backPopsOneLevelFromEpicAndProject() throws Exception {
+        openOverview(120, 30);
 
         // Epic level: back returns to the overview.
         app.stack().select(rowOf("Epic One"));

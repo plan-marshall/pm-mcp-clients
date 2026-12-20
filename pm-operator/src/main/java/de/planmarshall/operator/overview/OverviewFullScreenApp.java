@@ -458,32 +458,37 @@ public final class OverviewFullScreenApp {
         if (lvl == null) {
             return null;
         }
-        var kind = lvl.kind();
-        if (kind == TuiLevel.Kind.PLAN) {
-            var view = currentPlanView.get();
-            var omitted = EnumSet.noneOf(TuiKeyAction.class);
-            if (view == null || view.epicId() == null) {
-                omitted.add(TuiKeyAction.EPIC);
-            }
-            if (view == null || !view.isEnded()) {
-                omitted.add(TuiKeyAction.COMPLETION);
-            }
-            return TuiKeyRegistry.footer(TuiLevel.Kind.PLAN, locale, 0, omitted);
+        return switch (lvl.kind()) {
+            case PLAN -> planFooter();
+            case EPIC -> TuiKeyRegistry.footer(TuiLevel.Kind.EPIC, locale, 0);
+            case PLAN_ACTIVITY -> activityFooter();
+            case SYSTEM -> systemFooter();
+            default -> null;
+        };
+    }
+
+    private String planFooter() {
+        var view = currentPlanView.get();
+        var omitted = EnumSet.noneOf(TuiKeyAction.class);
+        if (view == null || view.epicId() == null) {
+            omitted.add(TuiKeyAction.EPIC);
         }
-        if (kind == TuiLevel.Kind.EPIC) {
-            return TuiKeyRegistry.footer(TuiLevel.Kind.EPIC, locale, 0);
+        if (view == null || !view.isEnded()) {
+            omitted.add(TuiKeyAction.COMPLETION);
         }
-        if (kind == TuiLevel.Kind.PLAN_ACTIVITY) {
-            var selected = stack.selected();
-            var omitted = selected != null && WorkerActivityLevel.isEntryRowId(selected.id())
-                                ? Set.<TuiKeyAction>of() : Set.of(TuiKeyAction.OPEN);
-            return TuiKeyRegistry.footer(TuiLevel.Kind.PLAN_ACTIVITY, locale, 0, omitted);
-        }
-        if (kind == TuiLevel.Kind.SYSTEM) {
-            var view = currentSystem.get();
-            return view != null ? view.footer(locale) : null;
-        }
-        return null;
+        return TuiKeyRegistry.footer(TuiLevel.Kind.PLAN, locale, 0, omitted);
+    }
+
+    private String activityFooter() {
+        var selected = stack.selected();
+        var omitted = selected != null && WorkerActivityLevel.isEntryRowId(selected.id())
+                            ? Set.<TuiKeyAction>of() : Set.of(TuiKeyAction.OPEN);
+        return TuiKeyRegistry.footer(TuiLevel.Kind.PLAN_ACTIVITY, locale, 0, omitted);
+    }
+
+    private @Nullable String systemFooter() {
+        var view = currentSystem.get();
+        return view != null ? view.footer(locale) : null;
     }
 
     /**
@@ -2627,7 +2632,8 @@ public final class OverviewFullScreenApp {
                 case ENDED -> openEndedLevel();
                 case RELOAD -> refreshActiveLevels();
                 case BACK -> {
-                    return handleBack();
+                    handleBack();
+                    return true;
                 }
                 case LEAVE -> {
                     return false;
@@ -3453,10 +3459,8 @@ public final class OverviewFullScreenApp {
                     // fall back to the row's details
                 }
             }
-            if (view.openable(rowId)) {
-                if (view.open(rowId) != null) {
-                    stack.refresh(view.rows(locale));
-                }
+            if (view.openable(rowId) && view.open(rowId) != null) {
+                stack.refresh(view.rows(locale));
             }
             return true;
         }
@@ -4698,25 +4702,28 @@ public final class OverviewFullScreenApp {
         }
 
         /**
-         * @return {@code true} to keep the view open, {@code false} to leave it
+         * The act of {@code Esc}/{@code ←}/{@code h}: closes help or the filter, closes an open
+         * file of the changes level, or pops one level; on a root it stays there.
          */
-        private boolean handleBack() {
+        private void handleBack() {
             if (stack.helpVisible()) {
                 stack.toggleHelp();
                 refreshHelpRows();
-                return true;
-            }
-            if (!stack.filter().isEmpty()) {
+            } else if (!stack.filter().isEmpty()) {
                 stack.back();
-                return true;
+            } else {
+                closeChangesOrPop();
             }
+        }
+
+        private void closeChangesOrPop() {
             // On the changes level Esc closes an open file's hunks first, then the level.
             var current = stack.level();
             if (current != null && current.kind() == TuiLevel.Kind.PLAN_CHANGES) {
                 var changes = currentChanges.get();
                 if (changes != null && changes.hasOpenFile()) {
                     changesCloseFile();
-                    return true;
+                    return;
                 }
             }
             if (stack.depth() > 1) {
@@ -4724,7 +4731,6 @@ public final class OverviewFullScreenApp {
                 refreshPoppedLevel();
             }
             // On a root, Esc/←/h stay there; q is the key that leaves the view.
-            return true;
         }
     }
 }

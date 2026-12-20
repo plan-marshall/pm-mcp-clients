@@ -225,17 +225,13 @@ public final class TuiKeyRegistry {
                         Set<TuiKeyAction> omitted, Map<TuiKeyAction, String> labels) {
         var parts = new ArrayList<String>();
         for (var entry : footerEntries(kind)) {
-            if (omitted.contains(entry.action())) {
-                continue;
+            var hiddenReports = entry.action() == TuiKeyAction.REPORTS && kind == TuiLevel.Kind.OVERVIEW
+                                && reportsCount == 0;
+            if (!omitted.contains(entry.action()) && !hiddenReports) {
+                var actionLabel = labels.getOrDefault(entry.action(),
+                                    label(entry.action(), kind, locale, reportsCount));
+                parts.add(entry.display() + ' ' + actionLabel);
             }
-            if (entry.action() == TuiKeyAction.REPORTS && kind == TuiLevel.Kind.OVERVIEW
-                                && reportsCount == 0) {
-                // The overview names the reports only while there are unread ones.
-                continue;
-            }
-            var actionLabel = labels.getOrDefault(entry.action(),
-                                label(entry.action(), kind, locale, reportsCount));
-            parts.add(entry.display() + ' ' + actionLabel);
         }
         return List.copyOf(parts);
     }
@@ -328,22 +324,18 @@ public final class TuiKeyRegistry {
     private static List<String> groupCells(TuiLevel.Kind kind, HelpGroup group, String locale) {
         var byLabel = new LinkedHashMap<String, LinkedHashSet<String>>();
         for (var action : TuiKeyAction.values()) {
-            if (action == TuiKeyAction.BACK && kind == TuiLevel.Kind.OVERVIEW) {
-                // The plans root has no level below it: back does nothing there and is not listed.
-                continue;
-            }
-            if (groupOf(action) != group) {
-                continue;
-            }
-            var displays = new LinkedHashSet<String>();
-            for (var binding : bindings(kind)) {
-                if (binding.action() == action) {
-                    displays.add(displayOf(binding.trigger()));
+            var hiddenBack = action == TuiKeyAction.BACK && kind == TuiLevel.Kind.OVERVIEW;
+            if (!hiddenBack && groupOf(action) == group) {
+                var displays = new LinkedHashSet<String>();
+                for (var binding : bindings(kind)) {
+                    if (binding.action() == action) {
+                        displays.add(displayOf(binding.trigger()));
+                    }
                 }
-            }
-            if (!displays.isEmpty()) {
-                byLabel.computeIfAbsent(label(action, kind, locale, 0), key -> new LinkedHashSet<>())
-                                    .addAll(displays);
+                if (!displays.isEmpty()) {
+                    byLabel.computeIfAbsent(label(action, kind, locale, 0), key -> new LinkedHashSet<>())
+                                        .addAll(displays);
+                }
             }
         }
         var cells = new ArrayList<String>(byLabel.size());

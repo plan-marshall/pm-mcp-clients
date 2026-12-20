@@ -54,6 +54,7 @@ public final class TuiScreenDriver {
     /** How long an {@code Esc} waits for the rest of a terminal sequence before it acts. */
     static final long AMBIGUOUS_TIMEOUT_MILLIS = 100L;
 
+    private static final String ESCAPE = "\u001b";
     private static final String MENU_CLOSE = "\u0000close";
     private static final String MENU_UP = "\u0000up";
     private static final String MENU_DOWN = "\u0000down";
@@ -332,28 +333,10 @@ public final class TuiScreenDriver {
                 previousColumns = columns;
                 previousRows = rows;
                 int peeked = terminal.reader().peek(POLL_MILLIS);
-                if (peeked == NonBlockingReader.EOF) {
-                    running = false;
-                } else if (peeked != NonBlockingReader.READ_EXPIRED) {
-                    if (filterMode) {
-                        var turn = readFilterTurn(reader, handler);
-                        previous = turn.previous();
-                        running = turn.running();
-                    } else if (peeked == 3) {
-                        terminal.reader().read();
-                        interruptRequested.set(true);
-                        running = false;
-                    } else if (peeked == 26) {
-                        terminal.reader().read();
-                        leaveForSuspend();
-                        suspender.run();
-                        resumeAfterSuspend();
-                        previous = null;
-                    } else {
-                        var turn = readTurn(reader, screen, keyMap, handler, previous);
-                        previous = turn.previous();
-                        running = turn.running();
-                    }
+                if (peeked != NonBlockingReader.READ_EXPIRED) {
+                    var turn = readInput(peeked, reader, screen, keyMap, handler, previous);
+                    previous = turn.previous();
+                    running = turn.running();
                 }
             }
         } finally {
@@ -367,6 +350,32 @@ public final class TuiScreenDriver {
             terminal.flush();
         }
         return interruptRequested.get() ? Result.INTERRUPTED : Result.LEFT;
+    }
+
+    private Turn readInput(int peeked, BindingReader reader, TuiScreen screen, KeyMap<TuiKeyAction> keyMap,
+                        KeyHandler handler, TuiScreen previous) throws IOException {
+        if (peeked == NonBlockingReader.EOF) {
+            return new Turn(previous, false);
+        }
+        if (filterMode) {
+            return readFilterTurn(reader, handler);
+        }
+        if (peeked == 3) {
+            var consumed = terminal.reader().read();
+            interruptRequested.set(consumed == 3);
+            return new Turn(previous, consumed < 0);
+        }
+        if (peeked == 26) {
+            var consumed = terminal.reader().read();
+            if (consumed != 26) {
+                return new Turn(previous, consumed >= 0);
+            }
+            leaveForSuspend();
+            suspender.run();
+            resumeAfterSuspend();
+            return new Turn(null, true);
+        }
+        return readTurn(reader, screen, keyMap, handler, previous);
     }
 
     private void leaveForSuspend() {
@@ -684,7 +693,7 @@ public final class TuiScreenDriver {
             map.bindIfNotBound(entry.trigger(), entry.trigger());
         }
         bindAltSequences(map, MENU_IGNORE);
-        map.bind(MENU_CLOSE, "\u001b");
+        map.bind(MENU_CLOSE, ESCAPE);
         map.bindIfNotBound(MENU_CLOSE, "a");
         map.bind(MENU_ENTER, "\r");
         map.bindIfNotBound(MENU_ENTER, "\n");
@@ -693,15 +702,15 @@ public final class TuiScreenDriver {
 
     private static void bindAltSequences(KeyMap<String> map, String ignored) {
         for (char letter = 'a'; letter <= 'z'; letter++) {
-            map.bind(ignored, "\u001b" + letter);
-            map.bind(ignored, "\u001b" + Character.toUpperCase(letter));
+            map.bind(ignored, ESCAPE + letter);
+            map.bind(ignored, ESCAPE + Character.toUpperCase(letter));
         }
     }
 
     private static void bindAltSequences(TuiKeyAction ignored, KeyMap<TuiKeyAction> map) {
         for (char letter = 'a'; letter <= 'z'; letter++) {
-            map.bind(ignored, "\u001b" + letter);
-            map.bind(ignored, "\u001b" + Character.toUpperCase(letter));
+            map.bind(ignored, ESCAPE + letter);
+            map.bind(ignored, ESCAPE + Character.toUpperCase(letter));
         }
     }
 
@@ -766,7 +775,7 @@ public final class TuiScreenDriver {
 
     private static void suspendProcess() {
         try {
-            new ProcessBuilder("kill", "-TSTP", String.valueOf(ProcessHandle.current().pid()))
+            new ProcessBuilder("/bin/kill", "-TSTP", String.valueOf(ProcessHandle.current().pid()))
                                 .inheritIO().start().waitFor();
         } catch (IOException | InterruptedException _) {
             Thread.currentThread().interrupt();

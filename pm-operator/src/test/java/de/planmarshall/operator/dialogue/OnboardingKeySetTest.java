@@ -134,7 +134,7 @@ class OnboardingKeySetTest {
                     continue;
                 }
                 var actual = MessageCatalogue.format(locale, catalogueKey, Map.of());
-                var expected = "en".equals(locale) ? keys[0] : keys[1];
+                var expected = keys[LOCALES.indexOf(locale)];
                 if (!expected.equals(actual)) {
                     failures.add(locale + " " + relation + " is " + actual + " in the catalogue but '"
                                         + expected + "' in the design's letter set");
