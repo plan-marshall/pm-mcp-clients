@@ -140,10 +140,9 @@ public final class NeedsCommand implements Callable<Integer> {
         out.println(style.paint(Style.Role.PLACE,
                             MessageCatalogue.format(locale, "operator.needs.title", Map.of("total", list.total()))));
 
-        int number = startNumber;
         var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-        for (var item : items) {
-            out.println(OverviewFormatting.printedNeedsRow(number++, item, locale, context.clock(), 80, ascii));
+        for (var row : OverviewFormatting.printedNeedsRows(items, startNumber, locale, context.clock(), 80, ascii)) {
+            out.println(row);
         }
         if (!all) {
             printShowMore(out, list, locale, style);

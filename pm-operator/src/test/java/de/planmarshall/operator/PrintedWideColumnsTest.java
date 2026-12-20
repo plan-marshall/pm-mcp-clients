@@ -1,0 +1,97 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+
+import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorKind;
+import de.planmarshall.api.overview.WorkLocation;
+import de.planmarshall.operator.overview.OverviewFormatting;
+import de.planmarshall.operator.tui.TuiLayout;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * At 120 columns the printed needs rows still size their columns from the widest label of the
+ * rows printed, so every later column keeps one cell offset.
+ */
+@EnableGeneratorController
+@DisplayName("Printed needs columns at 120 columns")
+class PrintedWideColumnsTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
+
+    @Test
+    @DisplayName("every later column starts at the same offset at 120 columns")
+    void needsRowsAlignAt120Columns() {
+        var project = new WorkLocation("prj-" + Generators.letterStrings(3, 5).next(), "Project One");
+        var since = Instant.parse("2026-10-20T11:00:00Z");
+        var items = List.of(
+                            new NeedsOperatorItem(NeedsOperatorKind.LANDING_FAILED,
+                                                "/api/v1/plans/" + Generators.letterStrings(3, 5).next(), project,
+                                                null, null, since, "plan"),
+                            new NeedsOperatorItem(NeedsOperatorKind.CONDITION, null, project, null, null,
+                                                since.minusSeconds(60), "plan"),
+                            new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/Q-202", project, null,
+                                                null, since.minusSeconds(120), "plan"));
+        var rows = OverviewFormatting.printedNeedsRows(items, 1, "de", CLOCK, 120, false);
+
+        int actWidth = items.stream()
+                            .mapToInt(item -> TuiLayout.displayWidth(
+                                                MessageCatalogue.format("de",
+                                                                    "operator.overview.act." + item.kind().value(),
+                                                                    Map.of())))
+                            .max().orElseThrow();
+        int maxCommand = items.stream()
+                            .mapToInt(item -> TuiLayout.displayWidth(OverviewFormatting.formatNeedsItemCommand(item)))
+                            .max().orElseThrow();
+        int subjectWidth = 120 - (28 + actWidth + maxCommand);
+        int actStart = 3;
+        int idStart = actStart + actWidth + 1;
+        int scopeStart = idStart + 6 + 1;
+        int subjectStart = scopeStart + 8 + 1;
+        int ageStart = subjectStart + subjectWidth + 1;
+        int commandStart = ageStart + 6 + 1;
+
+        assertAll(
+                            () -> assertEquals(120 - maxCommand, commandStart),
+                            () -> assertTrue(subjectWidth > 0));
+        for (int index = 0; index < items.size(); index++) {
+            final int rowIndex = index;
+            var item = items.get(index);
+            var line = rows.get(index);
+            var act = MessageCatalogue.format("de", "operator.overview.act." + item.kind().value(), Map.of());
+            var scope = MessageCatalogue.format("de", "common.kind.project", Map.of());
+            var command = OverviewFormatting.formatNeedsItemCommand(item);
+            assertAll(
+                                () -> assertTrue(TuiLayout.displayWidth(line) <= 120, line),
+                                () -> assertEquals(String.valueOf(rowIndex + 1), line.substring(0, actStart).strip()),
+                                () -> assertEquals(act, line.substring(actStart, actStart + actWidth).strip()),
+                                () -> assertEquals(item.kind() == NeedsOperatorKind.DECISION ? "Q-202" : "",
+                                                    line.substring(idStart, idStart + 6).strip()),
+                                () -> assertEquals(scope, line.substring(scopeStart, scopeStart + 8).strip()),
+                                () -> assertTrue(!line.substring(subjectStart, ageStart).isBlank(), line),
+                                () -> assertEquals(command, line.substring(commandStart)));
+        }
+    }
+}
