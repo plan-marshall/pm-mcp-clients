@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -280,8 +281,8 @@ class ConsoleCompleterTest {
             );
             PmConsole.setDialogueMode(reader, false);
             assertAll(
-                                () -> assertFalse(Boolean.TRUE.equals(reader.getVariable(LineReader.DISABLE_HISTORY))),
-                                () -> assertFalse(Boolean.TRUE.equals(reader.getVariable(LineReader.DISABLE_COMPLETION)))
+                                () -> assertNotEquals(Boolean.TRUE, reader.getVariable(LineReader.DISABLE_HISTORY)),
+                                () -> assertNotEquals(Boolean.TRUE, reader.getVariable(LineReader.DISABLE_COMPLETION))
             );
         }
     }
