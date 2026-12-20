@@ -94,6 +94,14 @@ public record Style(boolean colourEnabled, boolean attributesEnabled) {
     }
 
     /**
+     * @return the CSI sequence that erases the current terminal line, for the console's own
+     *         localized interactive prompts
+     */
+    public static String eraseLine() {
+        return CSI + "2K";
+    }
+
+    /**
      * @return the style of a caller that passes no terminal conditions: colour and attributes on
      */
     public static Style enabled() {

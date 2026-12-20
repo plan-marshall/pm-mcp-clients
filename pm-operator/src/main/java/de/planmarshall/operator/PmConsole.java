@@ -36,7 +36,6 @@ import org.jline.reader.LineReaderBuilder;
 import org.jline.reader.Reference;
 import org.jline.reader.UserInterruptException;
 import org.jline.reader.Widget;
-import org.jline.reader.impl.completer.StringsCompleter;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
@@ -141,7 +140,7 @@ public final class PmConsole {
     private int reconnectAttempts;
 
     /** The completer the console installed in its line reader, read back by the pin in the test. */
-    private @Nullable StringsCompleter installedCompleter;
+    private @Nullable ConsoleCompleter installedCompleter;
 
     private volatile @Nullable String activePairingCode;
     private volatile @Nullable String activePairingUrl;
@@ -181,16 +180,12 @@ public final class PmConsole {
         return context.clientEnvironment().locale();
     }
 
-    static StringsCompleter completer() {
-        return new StringsCompleter(OperatorVerbs.completer());
-    }
-
     /**
      * @return the completer {@link #run()} installed in its line reader, or {@code null} before the
      *         console ran
      */
     @Nullable
-    StringsCompleter installedCompleter() {
+    ConsoleCompleter installedCompleter() {
         return installedCompleter;
     }
 
@@ -213,17 +208,19 @@ public final class PmConsole {
             // best-effort history file
         }
 
-        // The console commands and the verbs of the design's command tree (01-commands.adoc), and
-        // nothing else: the completer is the registered registry, never a second copy of it.
-        var completer = completer();
+        // The console commands and the verbs of the design's command tree (01-commands.adoc) come
+        // from picocli's model, never from a second copy of the list.
+        var completer = new ConsoleCompleter(context);
         installedCompleter = completer;
-
         var capability = TerminalCapability.forEnvironment(context.isInteractiveTerminal(), context.environment(),
                             terminal.getType());
+        var variables = completionVariables(locale());
+        variables.put(LineReader.HISTORY_FILE, historyFile);
         var readerBuilder = LineReaderBuilder.builder()
                             .terminal(terminal)
                             .completer(completer)
-                            .variable(LineReader.HISTORY_FILE, historyFile);
+                            .completionMatcher(new ConsoleCompletionMatcher())
+                            .variables(variables);
         if (!capability.bellEnabled()) {
             // A dumb terminal carries no audible or visible bell; JLine silences every beep.
             readerBuilder.variable(LineReader.BELL_STYLE, "none");
@@ -252,7 +249,18 @@ public final class PmConsole {
             }
         }
 
-        var entryResult = entryFlow.run(out, reader);
+        reader.getWidgets().put(ConsoleHistorySearch.NAME, new ConsoleHistorySearch(context, reader));
+        var mainKeyMap = reader.getKeyMaps().get(LineReader.MAIN);
+        if (mainKeyMap != null) {
+            mainKeyMap.bind(new Reference(ConsoleHistorySearch.NAME), "\u0012");
+        }
+        setDialogueMode(reader, true);
+        EntryFlow.EntryResult entryResult;
+        try {
+            entryResult = entryFlow.run(out, reader);
+        } finally {
+            setDialogueMode(reader, false);
+        }
 
         activePairingCode = entryResult.activeCode();
         activePairingUrl = entryResult.activeUrl();
@@ -402,6 +410,26 @@ public final class PmConsole {
         out.flush();
     }
 
+    /**
+     * @param locale the interface locale
+     * @return the line reader's completion variables: the typo menu's group headings in the
+     *         product's language and headings without a role colour
+     */
+    static Map<String, Object> completionVariables(String locale) {
+        var typoHeading = MessageCatalogue.format(locale, "operator.completion.heading.typo", Map.of());
+        var variables = new java.util.LinkedHashMap<String, Object>();
+        variables.put(LineReader.OTHERS_GROUP_NAME, typoHeading);
+        variables.put(LineReader.ORIGINAL_GROUP_NAME, typoHeading);
+        variables.put(LineReader.COMPLETION_STYLE_GROUP, "bold");
+        variables.put(LineReader.COMPLETION_STYLE_LIST_GROUP, "bold");
+        return variables;
+    }
+
+    static void setDialogueMode(LineReader reader, boolean dialogue) {
+        reader.setVariable(LineReader.DISABLE_HISTORY, dialogue);
+        reader.setVariable(LineReader.DISABLE_COMPLETION, dialogue);
+    }
+
     private void continueProjectOnboarding(String address, PrintWriter out, LineReader reader, Terminal terminal) {
         context.useTerminal(terminal);
         try {
@@ -428,6 +456,7 @@ public final class PmConsole {
      * @param terminal the terminal whose window title carries the badges
      */
     private void continueOnboarding(PrintWriter out, LineReader reader, String locale, Terminal terminal) {
+        setDialogueMode(reader, true);
         try {
             var runtime = context.runtime(true);
             var style = OperatorStyle.of(context, terminal);
@@ -445,6 +474,7 @@ public final class PmConsole {
             out.println(MessageCatalogue.format(locale, "onboard.error.no_state", Map.of()));
             out.flush();
         } finally {
+            setDialogueMode(reader, false);
             // Every way out of the dialogue ends here, `q` included: the badge and the title never
             // state a step the operator has already left. (PR 275 called this low value; the lane
             // does it rather than answering it: one refresh closes the window either way.)
@@ -726,9 +756,14 @@ public final class PmConsole {
         if (query.isEmpty()) {
             out.println(MessageCatalogue.format(locale, "overview.find.title", Map.of()));
             out.flush();
-            query = FindCommand.readField(reader, context.environment(),
-                                MessageCatalogue.format(locale, "overview.find.hint", Map.of())
-                                                    + StartPrompt.SUFFIX);
+            setDialogueMode(reader, true);
+            try {
+                query = FindCommand.readField(reader, context.environment(),
+                                    MessageCatalogue.format(locale, "overview.find.hint", Map.of())
+                                                        + StartPrompt.SUFFIX);
+            } finally {
+                setDialogueMode(reader, false);
+            }
             if (query == null) {
                 // Esc leaves the field: nothing is sent, and the console draws its prompt again.
                 return;
@@ -782,6 +817,15 @@ public final class PmConsole {
     }
 
     private void runOperatorVerb(List<String> args, PrintWriter out, LineReader reader, Terminal terminal) {
+        setDialogueMode(reader, true);
+        try {
+            executeOperatorVerb(args, out, reader, terminal);
+        } finally {
+            setDialogueMode(reader, false);
+        }
+    }
+
+    private void executeOperatorVerb(List<String> args, PrintWriter out, LineReader reader, Terminal terminal) {
         var selection = ProjectSelector.rewrite(context, out, out, args.toArray(String[]::new), reader);
         if (!selection.proceed()) {
             return;
