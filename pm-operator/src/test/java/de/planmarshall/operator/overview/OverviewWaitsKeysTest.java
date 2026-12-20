@@ -79,6 +79,7 @@ class OverviewWaitsKeysTest {
     private RuntimeFixture fixture;
     private OverviewFullScreenApp app;
     private TuiScreenDriver.KeyHandler keys;
+    private OperatorContext context;
     private String project;
     private String plan;
 
@@ -123,7 +124,7 @@ class OverviewWaitsKeysTest {
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", "en_US.UTF-8");
         var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream());
-        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> terminal, null);
+        context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> terminal, null);
         app = new OverviewFullScreenApp(context, terminal, selection, clock,
                             new OverviewStateStore(context.stateDirectory()), new ConsoleNoticeBuffer());
         app.loadInitialData(context.runtime(false));
@@ -218,9 +219,12 @@ class OverviewWaitsKeysTest {
     void projectSetup() throws Exception {
         bodyOf.put("/api/v1/projects", bodyOf.get("/api/v1/projects").replace("\"setup_needs_operator\":false",
                             "\"setup_needs_operator\":true"));
+        bodyOf.put("/api/v1/projects/" + project, "{\"project_id\":\"" + project + "\",\"display_name\":\""
+                            + project + "\",\"plans\":[],\"epics\":[],\"alongside_landings\":[]}");
         needs();
         open();
-        app.stack().select(project);
+        assertTrue(app.openProject(context.runtime(false), project, false, null));
+        app.stack().select("setup:" + project);
 
         keys.handle(TuiKeyAction.WAITS);
 
@@ -254,11 +258,7 @@ class OverviewWaitsKeysTest {
 
         private void openProject(boolean byEpic) throws IOException {
             open();
-            app.stack().select(project);
-            keys.handle(TuiKeyAction.OPEN);
-            if (byEpic) {
-                keys.handle(TuiKeyAction.SWITCH_VIEW);
-            }
+            assertTrue(app.openProject(context.runtime(false), project, byEpic, null));
             reads.clear();
         }
 
@@ -406,7 +406,7 @@ class OverviewWaitsKeysTest {
     class Roots {
 
         @Test
-        @DisplayName("Esc on the plans root opens the projects root, and Esc there stays")
+        @DisplayName("Esc on the plans root stays on the overview")
         void plansRootLeadsToProjects() throws Exception {
             bodyOf.put("/api/v1/projects", "{\"favourites\":[],\"recent\":[],\"all_projects\":[{\"project_id\":\""
                                 + project + "\",\"display_name\":\"" + project + "\",\"readiness\":\"ready\"}],"
@@ -419,6 +419,24 @@ class OverviewWaitsKeysTest {
 
             assertTrue(keys.handle(TuiKeyAction.BACK));
 
+            assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
+            assertEquals(1, app.stack().depth());
+            assertNotNull(app.stack().selected());
+        }
+
+        @Test
+        @DisplayName("Esc on the projects root stays on the explorer")
+        void projectsRootStaysThere() throws Exception {
+            bodyOf.put("/api/v1/projects", "{\"favourites\":[],\"recent\":[],\"all_projects\":[{\"project_id\":\""
+                                + project + "\",\"display_name\":\"" + project + "\",\"readiness\":\"ready\"}],"
+                                + "\"being_added\":[],\"projects\":[{\"project_id\":\"" + project + "\",\"display_name\":\""
+                                + project + "\",\"active_plans_count\":0,\"active_epics_count\":0,"
+                                + "\"needs_operator_count\":0,\"setup_needs_operator\":false}]}");
+            needs();
+            open(OverviewFullScreenApp.InitialSelection.explorerRoot());
+
+            assertTrue(keys.handle(TuiKeyAction.BACK));
+
             assertEquals(TuiLevel.Kind.PROJECTS, app.stack().level().kind());
             assertEquals(1, app.stack().depth());
             assertNotNull(app.stack().selected());
@@ -428,7 +446,7 @@ class OverviewWaitsKeysTest {
         }
 
         @Test
-        @DisplayName("Esc on the plans root with the projects unreadable shows the explorer with the refusal")
+        @DisplayName("Esc on the plans root stays there even when the projects are unreadable")
         void refusedExplorer() throws Exception {
             needs();
             open();
@@ -436,7 +454,7 @@ class OverviewWaitsKeysTest {
 
             assertTrue(keys.handle(TuiKeyAction.BACK));
 
-            assertEquals(TuiLevel.Kind.PROJECTS, app.stack().level().kind());
+            assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
             assertFalse(app.stack().rows().isEmpty());
         }
 

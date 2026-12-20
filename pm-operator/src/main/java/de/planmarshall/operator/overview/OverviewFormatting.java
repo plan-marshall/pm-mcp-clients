@@ -15,6 +15,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jline.utils.WCWidth;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
@@ -29,6 +30,7 @@ import de.planmarshall.operator.DecisionBlockWords;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiLayout;
 
 /**
  * Pure formatting and ordering helpers for the full-screen overview
@@ -309,7 +311,7 @@ public final class OverviewFormatting {
             case DONE, COMPLETED, MERGED -> Glyphs.CHECK;
             case FAILED -> Glyphs.CROSS;
             case WAITING, WAITING_FOR_YOU -> "!";
-            case KIND_PAUSED, PAUSING, HELD -> Glyphs.PAUSED_BARS;
+            case KIND_PAUSED, PAUSING, HELD -> Glyphs.PAUSED;
             default -> Glyphs.RUNNING;
         };
     }
@@ -571,6 +573,295 @@ public final class OverviewFormatting {
      */
     public static String formatNeedsItemCommand(NeedsOperatorItem item) {
         return String.join(" ", needsItemCommand(item));
+    }
+
+    /**
+     * Formats one printed need row for the scrollback ({@code needs}, {@code status} and the printed
+     * epic): the number in reserved width, the act verb, the decision or waiver id, the subject,
+     * the scope, the age and the command. Every row fits {@code width} columns without wrapping and
+     * the command is always whole; the subject and optional columns give way first.
+     *
+     * @param number the item's number, from 1
+     * @param item   the item
+     * @param locale the interface locale
+     * @param clock  the reference clock
+     * @param width  the maximum columns the line may occupy
+     * @return the printed row
+     */
+    public static String printedNeedsRow(int number, NeedsOperatorItem item, String locale, Clock clock,
+                        int width) {
+        return printedNeedsRow(number, item, locale, clock, width, false);
+    }
+
+    /**
+     * Formats a printed need row for the final output alphabet. Under the ASCII table the fields
+     * are converted before their visible width is measured, so an ellipsis that becomes three dots
+     * or a transliterated umlaut never pushes the row past {@code width}.
+     *
+     * @param number the item's number, from 1
+     * @param item   the item
+     * @param locale the interface locale
+     * @param clock  the reference clock
+     * @param width  the maximum columns the line may occupy
+     * @param ascii  whether the output alphabet is ASCII
+     * @return the printed row
+     */
+    public static String printedNeedsRow(int number, NeedsOperatorItem item, String locale, Clock clock,
+                        int width, boolean ascii) {
+        var act = printedText(
+                            MessageCatalogue.format(locale, "operator.overview.act." + item.kind().value(), Map.of()),
+                            ascii);
+        var id = printedText(printedId(item), ascii);
+        var subject = printedText(formatNeedsItemSubject(item, locale), ascii);
+        var scope = printedText(printedScope(item, locale), ascii);
+        var age = printedText(item.since() == null ? "" : Display.duration(locale, item.since(), clock), ascii);
+        var command = printedText(formatNeedsItemCommand(item), ascii);
+        var target = Math.max(20, width);
+        var numberPart = String.format("%2d ", number);
+        var reserve = command.isEmpty() ? 0 : TuiLayout.displayWidth(command) + 1;
+        var available = Math.max(2, target - numberPart.length() - reserve);
+        var subjectMin = subject.isBlank() ? 0 : 6;
+        var actMax = Math.clamp((long) available - 1 - subjectMin, 1, 12);
+        var actShown = truncatePrinted(act, actMax, ascii);
+        var used = numberPart.length() + TuiLayout.displayWidth(actShown) + 1;
+        var remaining = Math.max(0, target - reserve - used);
+        var fields = fitPrintedFields(id, scope, age, remaining, subjectMin);
+        var line = new StringBuilder(numberPart).append(actShown);
+        if (fields.id()) {
+            appendPrintedField(line, id, 6, ascii);
+        }
+        if (fields.scope()) {
+            appendPrintedField(line, scope, 8, ascii);
+        }
+        if (fields.remaining() > 0) {
+            var shown = truncatePrinted(subject, fields.remaining(), ascii);
+            line.append(' ').append(shown);
+            var padding = fields.remaining() - TuiLayout.displayWidth(shown);
+            if (padding > 0) {
+                line.append(" ".repeat(padding));
+            }
+        }
+        if (fields.age()) {
+            line.append(' ').append(String.format("%6s", truncatePrinted(age, 6, ascii)));
+        }
+        if (!command.isEmpty()) {
+            line.append(' ').append(command);
+        }
+        return line.toString();
+    }
+
+    private record PrintedFields(boolean id, boolean scope, boolean age, int remaining) {
+    }
+
+    private static PrintedFields fitPrintedFields(String id, String scope, String age, int remaining,
+                        int subjectMin) {
+        boolean includeId = !id.isBlank() && remaining - (6 + 1) >= subjectMin;
+        if (includeId) {
+            remaining -= 7;
+        }
+        boolean includeScope = !scope.isBlank() && remaining - (8 + 1) >= subjectMin;
+        if (includeScope) {
+            remaining -= 9;
+        }
+        boolean includeAge = !age.isBlank() && remaining - (6 + 1) >= subjectMin;
+        if (includeAge) {
+            remaining -= 7;
+        }
+        return new PrintedFields(includeId, includeScope, includeAge, remaining);
+    }
+
+    private static void appendPrintedField(StringBuilder line, String value, int width, boolean ascii) {
+        line.append(' ').append(padPrinted(value, width, ascii));
+    }
+
+    private static String printedText(String text, boolean ascii) {
+        return ascii ? Glyphs.ascii(text) : text;
+    }
+
+    private static String truncatePrinted(String text, int maxColumns, boolean ascii) {
+        if (TuiLayout.displayWidth(text) <= maxColumns) {
+            return text;
+        }
+        var suffix = ascii ? "..." : Glyphs.ELLIPSIS;
+        int suffixWidth = TuiLayout.displayWidth(suffix);
+        if (maxColumns <= suffixWidth) {
+            return maxColumns >= suffixWidth ? suffix : "";
+        }
+        int budget = maxColumns - suffixWidth;
+        var head = new StringBuilder();
+        int used = 0;
+        int index = 0;
+        while (index < text.length()) {
+            int codePoint = text.codePointAt(index);
+            int cells = Math.max(0, WCWidth.wcwidth(codePoint));
+            if (used + cells > budget) {
+                break;
+            }
+            head.appendCodePoint(codePoint);
+            used += cells;
+            index += Character.charCount(codePoint);
+        }
+        return head.append(suffix).toString();
+    }
+
+    private static String padPrinted(String text, int width, boolean ascii) {
+        var safe = truncatePrinted(text, width, ascii);
+        int padding = width - TuiLayout.displayWidth(safe);
+        return padding <= 0 ? safe : safe + " ".repeat(padding);
+    }
+
+    /**
+     * @param item the item
+     * @param locale the interface locale
+     * @param clock the reference clock
+     * @return the printed row fitted to 80 columns
+     */
+    public static String printedNeedsRow(int number, NeedsOperatorItem item, String locale, Clock clock) {
+        return printedNeedsRow(number, item, locale, clock, 80, false);
+    }
+
+    /**
+     * Fits a rendered line (which may carry ANSI attributes) into the given columns, counting only
+     * visible cells, preserving the attribute sequences and ending a cut line with the ellipsis.
+     *
+     * @param line       the rendered line
+     * @param maxColumns the columns it may occupy
+     * @return the line, whole when it fits
+     */
+    public static String fitPrintedLine(String line, int maxColumns) {
+        return fitPrintedLine(line, maxColumns, false);
+    }
+
+    /**
+     * Fits a rendered line into the final output alphabet. Under the ASCII table the line is
+     * converted before its visible width is measured and the cut suffix is the three ASCII dots,
+     * so neither transliteration nor the ellipsis expansion pushes the line past its columns.
+     *
+     * @param line       the rendered line
+     * @param maxColumns the columns it may occupy
+     * @param ascii      whether the output alphabet is ASCII
+     * @return the line, whole when it fits
+     */
+    public static String fitPrintedLine(String line, int maxColumns, boolean ascii) {
+        var source = ascii ? Glyphs.ascii(line) : line;
+        if (maxColumns <= 0) {
+            return "";
+        }
+        if (visibleWidth(source) <= maxColumns) {
+            return source;
+        }
+        var suffix = ascii ? "..." : Glyphs.ELLIPSIS;
+        var budget = maxColumns - TuiLayout.displayWidth(suffix);
+        if (budget <= 0) {
+            return TuiLayout.displayWidth(suffix) <= maxColumns ? suffix : "";
+        }
+        var out = new StringBuilder();
+        int used = 0;
+        int index = 0;
+        boolean hadEscape = false;
+        while (index < source.length()) {
+            char ch = source.charAt(index);
+            if (ch == '\u001b') {
+                hadEscape = true;
+                int end = escapeEnd(source, index);
+                out.append(source, index, end);
+                index = end;
+            } else {
+                int codePoint = source.codePointAt(index);
+                int cells = Math.max(0, WCWidth.wcwidth(codePoint));
+                if (used + cells > budget) {
+                    break;
+                }
+                out.appendCodePoint(codePoint);
+                used += cells;
+                index += Character.charCount(codePoint);
+            }
+        }
+        out.append(suffix);
+        if (hadEscape) {
+            out.append(Style.reset());
+        }
+        return out.toString();
+    }
+
+    private static int visibleWidth(String line) {
+        int width = 0;
+        int index = 0;
+        while (index < line.length()) {
+            char ch = line.charAt(index);
+            if (ch == '\u001b') {
+                index = escapeEnd(line, index);
+                continue;
+            }
+            int codePoint = line.codePointAt(index);
+            width += Math.max(0, WCWidth.wcwidth(codePoint));
+            index += Character.charCount(codePoint);
+        }
+        return width;
+    }
+
+    private static int escapeEnd(String line, int start) {
+        if (start + 1 >= line.length()) {
+            return line.length();
+        }
+        char next = line.charAt(start + 1);
+        if (next == '[') {
+            return csiEnd(line, start + 2);
+        }
+        if (next == ']') {
+            return oscEnd(line, start + 2);
+        }
+        return Math.min(line.length(), start + 2);
+    }
+
+    private static int csiEnd(String line, int start) {
+        int index = start;
+        while (index < line.length()) {
+            char ch = line.charAt(index++);
+            if (ch >= '@' && ch <= '~') {
+                return index;
+            }
+        }
+        return line.length();
+    }
+
+    private static int oscEnd(String line, int start) {
+        int index = start;
+        while (index < line.length()) {
+            char ch = line.charAt(index++);
+            if (ch == '\u0007') {
+                return index;
+            }
+            if (ch == '\u001b' && index < line.length() && line.charAt(index) == '\\') {
+                return index + 1;
+            }
+        }
+        return line.length();
+    }
+
+    private static String printedId(NeedsOperatorItem item) {
+        if (item.kind() != NeedsOperatorKind.DECISION && item.kind() != NeedsOperatorKind.WAIVER) {
+            return "";
+        }
+        var link = item.link();
+        if (link == null || link.isBlank() || !link.contains("/decisions/") && !link.contains("/waivers/")) {
+            return "";
+        }
+        var slash = link.lastIndexOf('/');
+        return slash >= 0 && slash + 1 < link.length() ? link.substring(slash + 1) : link;
+    }
+
+    private static String printedScope(NeedsOperatorItem item, String locale) {
+        if (item.plan() != null && !item.plan().id().isBlank()) {
+            return MessageCatalogue.format(locale, "common.kind.plan", Map.of());
+        }
+        if (item.epic() != null && !item.epic().id().isBlank()) {
+            return MessageCatalogue.format(locale, "common.kind.epic", Map.of());
+        }
+        if (item.project() != null && !item.project().id().isBlank()) {
+            return MessageCatalogue.format(locale, "common.kind.project", Map.of());
+        }
+        return MessageCatalogue.format(locale, "common.kind.machine", Map.of());
     }
 
     /**

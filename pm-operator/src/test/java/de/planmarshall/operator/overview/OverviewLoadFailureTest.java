@@ -173,7 +173,6 @@ class OverviewLoadFailureTest {
 
         var text = lines(app.stack().visibleRows());
         assertTrue(text.contains(ErrorTexts.title("en", CODE)), "the refusal is missing: " + text);
-        assertTrue(text.contains("pm-mcp-clients"), "the projects keep their rows: " + text);
     }
 
     @Test
@@ -201,7 +200,6 @@ class OverviewLoadFailureTest {
 
         assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
         var screen = app.buildScreen().rows();
-        assertTrue(lines(screen).contains("pm-mcp-clients"), lines(screen));
         assertEquals(ErrorTexts.title("en", "not_found") + " " + ErrorTexts.cause("en", "not_found"),
                             screen.getLast().line().trim());
     }

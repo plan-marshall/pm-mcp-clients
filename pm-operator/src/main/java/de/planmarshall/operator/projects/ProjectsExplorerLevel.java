@@ -367,14 +367,23 @@ public record ProjectsExplorerLevel(ProjectExplorer explorer, boolean byMostUsed
         if (project.isReleased() || project.readiness() == ProjectReadiness.RELEASED) {
             return Style.Role.MUTED;
         }
-        return project.readiness() == ProjectReadiness.SETUP_NEEDS ? Style.Role.ATTENTION : Style.Role.DONE;
+        return setupNeeds(project) ? Style.Role.ATTENTION : Style.Role.DONE;
+    }
+
+    /**
+     * @param project the project
+     * @return whether the project's setup needs the operator
+     */
+    public static boolean setupNeeds(EnrolledProject project) {
+        return project.readiness() == ProjectReadiness.SETUP_NEEDS
+                            || (project.setupNeedsSummary() != null && !project.setupNeedsSummary().isBlank());
     }
 
     private static String readiness(String locale, EnrolledProject project) {
         if (project.isReleased() || project.readiness() == ProjectReadiness.RELEASED) {
             return MessageCatalogue.format(locale, "project.state.released", Map.of());
         }
-        if (project.readiness() == ProjectReadiness.SETUP_NEEDS) {
+        if (setupNeeds(project)) {
             var need = project.setupNeedsSummary() != null && !project.setupNeedsSummary().isBlank()
                                 ? OutputSafety.stripControlSequences(project.setupNeedsSummary())
                                 : MessageCatalogue.format(locale, "project.state.setup", Map.of());

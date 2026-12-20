@@ -33,6 +33,7 @@ import org.jline.terminal.impl.DumbTerminal;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.mock.StandardScenarios;
+import de.planmarshall.operator.tui.TuiLayout;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -145,6 +146,121 @@ class EpicCommandTest {
                 response.send(404, null, "");
             }
         });
+    }
+
+    @Test
+    @DisplayName("the epic's needs walk every page and number the matching rows continuously")
+    void printedEpicWalksEveryNeedsPage() throws Exception {
+        var epicId = "epic-" + Generators.letterStrings(4, 8).next().toLowerCase();
+        var body = "{\"epic_id\":\"" + epicId + "\",\"title\":\"Epic\",\"project\":\"pm-mcp-clients\","
+                            + "\"state\":\"running\",\"running_plans\":[{\"plan_id\":\"plan-1\",\"title\":\"Plan\","
+                            + "\"current_phase\":\"execute\",\"phase_state\":\"running\"}],\"staged_plans\":[],"
+                            + "\"review_ready\":false,\"alongside_landings\":[]}";
+        var pageOne = "{\"page\":1,\"total_pages\":2,\"has_newer\":false,\"has_older\":true,\"total\":2,"
+                            + "\"items\":[{\"kind\":\"findings\",\"epic\":{\"id\":\"" + epicId
+                            + "\",\"title\":\"Epic\"},\"since\":\"2026-10-20T10:00:00Z\",\"blocks\":\"epic\"},"
+                            + "{\"kind\":\"held\",\"plan\":{\"id\":\"other\",\"title\":\"Other\"},"
+                            + "\"since\":\"2026-10-20T09:00:00Z\",\"blocks\":\"plan\"}]}";
+        var pageTwo = "{\"page\":2,\"total_pages\":2,\"has_newer\":true,\"has_older\":false,\"total\":2,"
+                            + "\"items\":[{\"kind\":\"held\",\"plan\":{\"id\":\"plan-1\",\"title\":\"Plan\"},"
+                            + "\"since\":\"2026-10-20T08:00:00Z\",\"blocks\":\"plan\"}]}";
+        fixture.start((request, response) -> {
+            var path = request.target();
+            if (("/api/v1/epics/" + epicId + "/process").equals(path)) {
+                response.json(200, body);
+            } else if ("/api/v1/machine/needs-operator".equals(path)) {
+                response.json(200, pageOne);
+            } else if ("/api/v1/machine/needs-operator?page=2".equals(path)) {
+                response.json(200, pageTwo);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = execute("epic", epicId);
+        var lines = out.toString().lines().toList();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains("epic findings " + epicId), out.toString()),
+                            () -> assertTrue(out.toString().contains("plan plan-1"), out.toString()),
+                            () -> assertFalse(out.toString().contains("plan other"), out.toString()),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.startsWith("   1 ")), lines.toString()),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.startsWith("   2 ")), lines.toString())
+        );
+    }
+
+    @Test
+    @DisplayName("an epic keeps needs loaded from earlier pages and names the failed continuation page")
+    void printedEpicKeepsLoadedNeedsOnPageFailure() throws Exception {
+        var epicId = "epic-" + Generators.letterStrings(4, 8).next().toLowerCase();
+        var body = "{\"epic_id\":\"" + epicId + "\",\"title\":\"Epic\",\"project\":\"pm-mcp-clients\","
+                            + "\"state\":\"running\",\"running_plans\":[],\"staged_plans\":[],"
+                            + "\"review_ready\":false,\"alongside_landings\":[]}";
+        var pageOne = "{\"page\":1,\"total_pages\":2,\"has_newer\":false,\"has_older\":true,\"total\":2,"
+                            + "\"items\":[{\"kind\":\"findings\",\"epic\":{\"id\":\"" + epicId
+                            + "\",\"title\":\"Epic\"},\"since\":\"2026-10-20T10:00:00Z\",\"blocks\":\"epic\"}]}";
+        fixture.start((request, response) -> {
+            var path = request.target();
+            if (("/api/v1/epics/" + epicId + "/process").equals(path)) {
+                response.json(200, body);
+            } else if ("/api/v1/machine/needs-operator".equals(path)) {
+                response.json(200, pageOne);
+            } else if ("/api/v1/machine/needs-operator?page=2".equals(path)) {
+                response.send(500, null, "{\"error\":\"internal_fault\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = execute("epic", epicId);
+        var output = out.toString();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(output.contains("epic findings " + epicId), output),
+                            () -> assertTrue(output.contains("Showing the 1 needs read so far; page 2 could not be read."), output)
+        );
+    }
+
+    @Test
+    @DisplayName("the printed epic fits 80 columns and names every need of the epic with its command")
+    void printedEpicNamesNeedsWithCommands() throws Exception {
+        var epicId = "epic-" + Generators.letterStrings(4, 8).next().toLowerCase();
+        var body = "{\"epic_id\":\"" + epicId + "\",\"title\":\"A very long epic title that fills the row\","
+                            + "\"project\":\"pm-mcp-clients\",\"state\":\"running\","
+                            + "\"running_plans\":[{\"plan_id\":\"plan-1\",\"title\":"
+                            + "\"A very long running plan title that would overflow an eighty column row\","
+                            + "\"current_phase\":\"execute\",\"phase_state\":\"running\"}],"
+                            + "\"staged_plans\":[],\"review_ready\":false,\"alongside_landings\":[]}";
+        var needs = "{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,\"total\":2,\"items\":["
+                            + "{\"kind\":\"findings\",\"epic\":{\"id\":\"" + epicId + "\",\"title\":\"Long epic\"},"
+                            + "\"since\":\"2026-10-20T10:00:00Z\",\"blocks\":\"epic\"},"
+                            + "{\"kind\":\"held\",\"plan\":{\"id\":\"plan-1\",\"title\":\"Long plan\"},"
+                            + "\"since\":\"2026-10-20T09:00:00Z\",\"blocks\":\"plan\"}]}";
+        fixture.start((request, response) -> {
+            if (("/api/v1/epics/" + epicId + "/process").equals(request.target())) {
+                response.json(200, body);
+            } else if ("/api/v1/machine/needs-operator".equals(request.target())) {
+                response.json(200, needs);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = execute("epic", epicId);
+        var output = out.toString();
+        var lines = output.lines().toList();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(output.contains("epic findings " + epicId), output),
+                            () -> assertTrue(output.contains("plan plan-1"), output),
+                            () -> assertEquals(0, lines.stream().filter(line ->
+                                                                    TuiLayout.displayWidth(
+                                                                                        TestText.plain(line)) > 80).count(),
+                                                "an epic line passed 80 columns:\n" + output)
+        );
     }
 
     @Test

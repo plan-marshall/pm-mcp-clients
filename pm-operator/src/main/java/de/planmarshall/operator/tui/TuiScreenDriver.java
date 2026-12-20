@@ -66,7 +66,9 @@ public final class TuiScreenDriver {
         /** The handler asked to leave the view. */
         LEFT,
         /** The terminal is narrower than {@link TuiLayout#MIN_COLUMNS}; nothing was drawn. */
-        TOO_NARROW
+        TOO_NARROW,
+        /** The terminal is shorter than {@link TuiLayout#MIN_ROWS}; nothing was drawn. */
+        TOO_SMALL
     }
 
     /** Supplies what the next drawing shows. */
@@ -199,6 +201,9 @@ public final class TuiScreenDriver {
         if (terminal.getColumns() < minColumns) {
             return FullScreenAvailability.refused(FullScreenAvailability.Reason.TOO_NARROW);
         }
+        if (terminal.getRows() < TuiLayout.MIN_ROWS) {
+            return FullScreenAvailability.refused(FullScreenAvailability.Reason.TOO_SMALL);
+        }
         return FullScreenAvailability.open();
     }
 
@@ -273,6 +278,12 @@ public final class TuiScreenDriver {
                                 MessageCatalogue.format(locale, "operator.overview.too_narrow", Map.of()))));
             terminal.writer().flush();
             return Result.TOO_NARROW;
+        }
+        if (terminal.getRows() < TuiLayout.MIN_ROWS) {
+            terminal.writer().println(layout.text(layout.style().paint(Style.Role.ATTENTION,
+                                MessageCatalogue.format(locale, "operator.tui.unavailable.too_small", Map.of()))));
+            terminal.writer().flush();
+            return Result.TOO_SMALL;
         }
 
         var previousAttributes = terminal.enterRawMode();

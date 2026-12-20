@@ -34,6 +34,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param questions  list of questions asked, or empty list
  * @param launchModel the worker's launch model, on a {@code model_differs} entry, else {@code null}
  * @param servedModel the model that answered, on a {@code model_differs} entry, else {@code null}
+ * @param targetTitle the title of a link event's target, or {@code null} when the target carries none
  */
 public record ActivityEntry(
         String timestamp,
@@ -46,7 +47,8 @@ public record ActivityEntry(
         List<String> files,
         List<String> questions,
         @Nullable String launchModel,
-        @Nullable String servedModel
+        @Nullable String servedModel,
+        @Nullable String targetTitle
 ) {
     private static final String TIMESTAMP_KEY = "timestamp";
 
@@ -55,6 +57,38 @@ public record ActivityEntry(
         Objects.requireNonNull(kind, "kind");
         files = files != null ? List.copyOf(files) : List.of();
         questions = questions != null ? List.copyOf(questions) : List.of();
+    }
+
+    /**
+     * Entry without a link target title, as the callers that predate it build it.
+     *
+     * @param timestamp   timestamp string
+     * @param kind        entry kind
+     * @param toolName    name of the tool called, or {@code null}
+     * @param toolTarget  target operand of the tool or link, or {@code null}
+     * @param toolFailed  whether the tool invocation failed
+     * @param content     text output or explanation, or {@code null}
+     * @param size        size summary of the tool result, or {@code null}
+     * @param files       list of modified files, or empty list
+     * @param questions   list of questions asked, or empty list
+     * @param launchModel the worker's launch model, or {@code null}
+     * @param servedModel the model that answered, or {@code null}
+     */
+    public ActivityEntry(
+            String timestamp,
+            String kind,
+            @Nullable String toolName,
+            @Nullable String toolTarget,
+            boolean toolFailed,
+            @Nullable String content,
+            @Nullable String size,
+            List<String> files,
+            List<String> questions,
+            @Nullable String launchModel,
+            @Nullable String servedModel
+    ) {
+        this(timestamp, kind, toolName, toolTarget, toolFailed, content, size, files, questions, launchModel,
+                servedModel, null);
     }
 
     public Map<String, Object> toMap() {
@@ -88,6 +122,9 @@ public record ActivityEntry(
         if (servedModel != null) {
             map.put("served_model", servedModel);
         }
+        if (targetTitle != null) {
+            map.put("target_title", targetTitle);
+        }
         return map;
     }
 
@@ -97,54 +134,47 @@ public record ActivityEntry(
 
     public static ActivityEntry fromMap(Map<String, Object> map) {
         Objects.requireNonNull(map, "map");
+        var kind = JsonTree.string(map, "kind");
+        return new ActivityEntry(
+                timestampOf(map),
+                kind != null ? kind : "text",
+                JsonTree.string(map, "tool_name"),
+                JsonTree.string(map, "tool_target"),
+                Boolean.TRUE.equals(map.get("tool_failed")),
+                JsonTree.string(map, "content"),
+                JsonTree.string(map, "size"),
+                stringsOf(map.get("files")),
+                stringsOf(map.get("questions")),
+                JsonTree.string(map, "launch_model"),
+                JsonTree.string(map, "served_model"),
+                targetTitleOf(map)
+        );
+    }
+
+    private static String timestampOf(Map<String, Object> map) {
         var timestamp = JsonTree.string(map, TIMESTAMP_KEY);
         if (timestamp == null) {
             timestamp = JsonTree.string(map, "time");
         }
-        if (timestamp == null) {
-            timestamp = "";
-        }
-        var kind = JsonTree.string(map, "kind");
-        if (kind == null) {
-            kind = "text";
-        }
-        var toolName = JsonTree.string(map, "tool_name");
-        var toolTarget = JsonTree.string(map, "tool_target");
-        var toolFailed = Boolean.TRUE.equals(map.get("tool_failed"));
-        var content = JsonTree.string(map, "content");
-        var size = JsonTree.string(map, "size");
+        return timestamp != null ? timestamp : "";
+    }
 
-        List<String> files = new ArrayList<>();
-        if (map.get("files") instanceof List<?> list) {
-            for (var item : list) {
-                if (item != null) {
-                    files.add(item.toString());
-                }
+    private static @Nullable String targetTitleOf(Map<String, Object> map) {
+        var targetTitle = JsonTree.string(map, "target_title");
+        return targetTitle != null ? targetTitle : JsonTree.string(map, "tool_target_title");
+    }
+
+    private static List<String> stringsOf(@Nullable Object value) {
+        if (!(value instanceof List<?> list)) {
+            return List.of();
+        }
+        var values = new ArrayList<String>();
+        for (var item : list) {
+            if (item != null) {
+                values.add(item.toString());
             }
         }
-
-        List<String> questions = new ArrayList<>();
-        if (map.get("questions") instanceof List<?> list) {
-            for (var item : list) {
-                if (item != null) {
-                    questions.add(item.toString());
-                }
-            }
-        }
-
-        return new ActivityEntry(
-                timestamp,
-                kind,
-                toolName,
-                toolTarget,
-                toolFailed,
-                content,
-                size,
-                files,
-                questions,
-                JsonTree.string(map, "launch_model"),
-                JsonTree.string(map, "served_model")
-        );
+        return values;
     }
 
     public static ActivityEntry fromJson(String json) throws IOException {

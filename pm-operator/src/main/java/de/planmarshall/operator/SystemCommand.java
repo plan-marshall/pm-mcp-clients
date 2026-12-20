@@ -201,7 +201,10 @@ public final class SystemCommand implements Callable<Integer> {
                                 OverviewFullScreenApp.InitialSelection.system(window, by, resolvedProject()),
                                 context.clock(), new OverviewStateStore(context.stateDirectory()),
                                 context.noticeBuffer());
-            app.run(out);
+            var result = app.run(out);
+            if (result == TuiScreenDriver.Result.TOO_NARROW || result == TuiScreenDriver.Result.TOO_SMALL) {
+                return null;
+            }
             return app.interrupted() ? StartPrompt.EXIT_INTERRUPTED : 0;
         } catch (IOException _) {
             return null;

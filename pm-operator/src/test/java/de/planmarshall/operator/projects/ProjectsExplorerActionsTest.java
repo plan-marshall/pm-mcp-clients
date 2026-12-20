@@ -59,6 +59,19 @@ class ProjectsExplorerActionsTest {
     }
 
     @Test
+    @DisplayName("a READY project whose setup summary is nonblank offers Continue and disables Add too")
+    void readyWithSetupSummaryOffersContinue() {
+        var project = new EnrolledProject("pm-mcp-clients", "pm-mcp-clients", null,
+                            ProjectReadiness.READY, "credential sonar", 0, 0, 0, null, false, false);
+        var entries = ProjectsExplorerActions.forProject("en", project, List.of());
+
+        assertEquals(List.of("c", "e", "p", "r", "u", "*"), triggers(entries));
+        assertEquals(ProjectsExplorerActions.CONTINUE_SETUP, entries.getFirst().action());
+        assertFalse(entries.get(1).enabled());
+        assertFalse(entries.get(2).enabled());
+    }
+
+    @Test
     @DisplayName("a released project offers Enrol again and Ended work, and no Running work")
     void releasedProjectMenu() {
         var entries = ProjectsExplorerActions.forProject("en", project(ProjectReadiness.RELEASED, false), List.of());

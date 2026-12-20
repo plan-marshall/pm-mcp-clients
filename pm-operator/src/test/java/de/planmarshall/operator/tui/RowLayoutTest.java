@@ -12,6 +12,8 @@ package de.planmarshall.operator.tui;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -179,6 +181,46 @@ class RowLayoutTest {
         var drawn = text(row(need, title, facts).compose(120, false));
         assertFalse(drawn.contains("  "), "no grid padding: " + drawn);
         assertTrue(drawn.startsWith(need + " ✓ done " + title + " " + facts), drawn);
+    }
+
+    @Test
+    @DisplayName("two layouts with the same cells, order and reserve are equal")
+    void valueEquality() {
+        var title = word();
+        var facts = word();
+        var first = RowLayout.builder().title(title).facts(facts).build();
+        var second = RowLayout.builder().title(title).facts(facts).build();
+        var third = RowLayout.builder().title(title).facts(facts).factsReserve(4).build();
+        assertAll(
+                            () -> assertEquals(first, first),
+                            () -> assertEquals(first, second),
+                            () -> assertEquals(first.hashCode(), second.hashCode()),
+                            () -> assertNotEquals(first, third),
+                            () -> assertNotNull(first),
+                            () -> assertNotEquals(first, title)
+        );
+    }
+
+    @Test
+    @DisplayName("the ASCII cut suffix never exceeds a tiny act or title allocation beside a whole command")
+    void asciiCommandSuffixStaysWithinTheRow() {
+        var command = "plan " + "p".repeat(64);
+        var layout = RowLayout.builder()
+                            .number("1")
+                            .need("Review", Style.Role.PLACE)
+                            .idField("WR-1")
+                            .scope("plan")
+                            .age("2 d")
+                            .title("A title that yields to the whole command")
+                            .command(command)
+                            .build();
+        var drawn = text(layout.compose(80, true, true));
+
+        assertAll(
+                            () -> assertTrue(TuiLayout.displayWidth(drawn) <= 80, drawn),
+                            () -> assertTrue(drawn.endsWith(command), drawn),
+                            () -> assertTrue(drawn.codePoints().noneMatch(codePoint -> codePoint > 0x7F), drawn)
+        );
     }
 
     @Test

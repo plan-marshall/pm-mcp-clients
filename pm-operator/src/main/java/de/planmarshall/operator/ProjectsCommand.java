@@ -153,7 +153,8 @@ public final class ProjectsCommand implements Callable<Integer> {
         var app = new OverviewFullScreenApp(context, terminal, InitialSelection.explorerRoot(),
                             context.clock(), new OverviewStateStore(context.stateDirectory()),
                             context.noticeBuffer());
-        if (app.run(spec.commandLine().getOut()) == TuiScreenDriver.Result.TOO_NARROW) {
+        var result = app.run(spec.commandLine().getOut());
+        if (result == TuiScreenDriver.Result.TOO_NARROW || result == TuiScreenDriver.Result.TOO_SMALL) {
             return -1;
         }
         return app.interrupted() ? StartPrompt.EXIT_INTERRUPTED : 0;

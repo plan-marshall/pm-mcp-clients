@@ -33,6 +33,7 @@ import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.api.overview.WorkLocation;
+import de.planmarshall.operator.tui.TuiLayout;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -492,5 +493,87 @@ class OverviewFormattingTest {
         assertEquals("Plan", OverviewFormatting.formatNeedsItemSubject(new NeedsOperatorItem(
                             NeedsOperatorKind.STALLED, null, null, null, new WorkLocation("plan-1", "Plan"), null,
                             "nothing"), "en"));
+    }
+
+    @Test
+    @DisplayName("fitPrintedLine returns empty for non-positive columns and the suffix alone when it eats the budget")
+    void fitPrintedLineColumnEdgeCases() {
+        assertAll(
+                            () -> assertEquals("", OverviewFormatting.fitPrintedLine("abc", 0)),
+                            () -> assertEquals("", OverviewFormatting.fitPrintedLine("abc", -1)),
+                            () -> assertEquals("\u2026", OverviewFormatting.fitPrintedLine("abc", 1))
+        );
+    }
+
+    @Test
+    @DisplayName("fitPrintedLine preserves CSI escapes and resets after a cut")
+    void fitPrintedLinePreservesCsiEscapes() {
+        var csi = "\u001b[31mabcdef\u001b[0m";
+        var unterminatedCsi = "\u001b[123";
+        assertAll(
+                            () -> assertEquals("\u001b[31mabc\u2026\u001b[0m",
+                                                OverviewFormatting.fitPrintedLine(csi, 4)),
+                            () -> assertEquals("\u001b[123",
+                                                OverviewFormatting.fitPrintedLine(unterminatedCsi, 2))
+        );
+    }
+
+    @Test
+    @DisplayName("fitPrintedLine preserves OSC and two-character escapes and resets after a cut")
+    void fitPrintedLinePreservesOscAndOtherEscapes() {
+        var bellOsc = "\u001b]8;;https://x\u0007abc";
+        var terminatorOsc = "\u001b]8;;u\u001b\\abc";
+        var unterminatedOsc = "\u001b]unterminated";
+        var twoChar = "\u001bZabcdef";
+        assertAll(
+                            () -> assertEquals("\u001b]8;;https://x\u0007a\u2026\u001b[0m",
+                                                OverviewFormatting.fitPrintedLine(bellOsc, 2)),
+                            () -> assertEquals("\u001b]8;;u\u001b\\a\u2026\u001b[0m",
+                                                OverviewFormatting.fitPrintedLine(terminatorOsc, 2)),
+                            () -> assertEquals(unterminatedOsc,
+                                                OverviewFormatting.fitPrintedLine(unterminatedOsc, 2)),
+                            () -> assertEquals("\u001bZa\u2026\u001b[0m",
+                                                OverviewFormatting.fitPrintedLine(twoChar, 2))
+        );
+    }
+
+    @Test
+    @DisplayName("fitPrintedLine handles a trailing escape without a following character")
+    void fitPrintedLineHandlesTrailingEscape() {
+        assertAll(
+                            () -> assertEquals("abc\u001b", OverviewFormatting.fitPrintedLine("abc\u001b", 4)),
+                            () -> assertEquals("a\u2026", OverviewFormatting.fitPrintedLine("abc\u001b", 2))
+        );
+    }
+
+    @Test
+    @DisplayName("the ASCII output table is measured before cutting and uses the three-dot suffix")
+    void asciiFittingConvertsBeforeMeasuring() {
+        var line = "\u2713 check \u00e4" + "x".repeat(40);
+        var fitted = OverviewFormatting.fitPrintedLine(line, 18, true);
+
+        assertAll(
+                            () -> assertTrue(fitted.codePoints().noneMatch(codePoint -> codePoint > 0x7F), fitted),
+                            () -> assertTrue(fitted.endsWith("..."), fitted),
+                            () -> assertTrue(TuiLayout.displayWidth(fitted) <= 18, fitted),
+                            () -> assertEquals("", OverviewFormatting.fitPrintedLine("abcdef", 2, true)),
+                            () -> assertEquals("...", OverviewFormatting.fitPrintedLine("abcdef", 3, true)),
+                            () -> assertEquals("", OverviewFormatting.fitPrintedLine("abcdef", 1, true))
+        );
+    }
+
+    @Test
+    @DisplayName("the ASCII need row converts every field and keeps the command whole within the width")
+    void asciiNeedsRowFitsTheWidth() {
+        var item = new NeedsOperatorItem(NeedsOperatorKind.CONDITION, null, null, null,
+                            new WorkLocation("plan-\u00e4", "\u00dcbersicht der \u00c4nderungen"),
+                            baseInstant.minusSeconds(120), "plan");
+        var row = OverviewFormatting.printedNeedsRow(1, item, "de", clock, 70, true);
+
+        assertAll(
+                            () -> assertTrue(row.codePoints().noneMatch(codePoint -> codePoint > 0x7F), row),
+                            () -> assertTrue(TuiLayout.displayWidth(row) <= 70, row),
+                            () -> assertTrue(row.endsWith("plan plan-ae"), row)
+        );
     }
 }

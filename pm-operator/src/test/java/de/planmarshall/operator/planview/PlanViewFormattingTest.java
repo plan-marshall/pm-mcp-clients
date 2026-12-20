@@ -135,6 +135,20 @@ class PlanViewFormattingTest {
     }
 
     @Test
+    @DisplayName("a plan is labelled by its title, with the id in brackets only where titles are shared")
+    void planLabelUsesTitleAndOnlyDisambiguatesSharedTitles() {
+        assertAll(
+                            () -> assertEquals("Fix Relay Transport",
+                                                PlanViewFormatting.planLabel("Fix Relay Transport", "fix-relay", false)),
+                            () -> assertEquals("Fix Relay Transport [fix-relay]",
+                                                PlanViewFormatting.planLabel("Fix Relay Transport", "fix-relay", true)),
+                            () -> assertEquals("fix-relay",
+                                                PlanViewFormatting.planLabel(null, "fix-relay", false)),
+                            () -> assertEquals("fix-relay",
+                                                PlanViewFormatting.planLabel("  ", "fix-relay", true)));
+    }
+
+    @Test
     @DisplayName("a task's and a job's status and outcome are catalogue words, never wire tokens")
     void taskAndJobWords() {
         assertAll(

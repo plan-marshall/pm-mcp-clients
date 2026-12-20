@@ -178,7 +178,7 @@ class ActionsFullScreenTest {
             var thread = ControlFixture.start(control.app(context, virtual,
                                 OverviewFullScreenApp.InitialSelection.DEFAULT), new StringWriter());
             ControlFixture.await(() -> virtual.alternateScreenActive()
-                                && ControlFixture.shows(virtual, "pm-mcp-clients"));
+                                && ControlFixture.shows(virtual, "What needs you"));
             virtual.type("E");
             ControlFixture.await(() -> ControlFixture.shows(virtual, "Fix Relay Transport")
                                 && ControlFixture.shows(virtual, "merged"));
@@ -421,10 +421,24 @@ class ActionsFullScreenTest {
             var thread = Thread.ofPlatform().start(() -> code.set(PmOperator.execute(context,
                                 new PrintWriter(out), new PrintWriter(new StringWriter()), "--tui")));
             ControlFixture.await(() -> virtual.alternateScreenActive()
-                                && ControlFixture.shows(virtual, "pm-mcp-clients"));
+                                && ControlFixture.shows(virtual, "What needs you"));
+            for (int step = 0; step < 30; step++) {
+                var selected = virtual.screen().lines().stream()
+                                    .filter(line -> line.startsWith("\u25b6")).findFirst().orElse("");
+                if (selected.contains("Fix Relay Transport") && selected.contains("execute")) {
+                    break;
+                }
+                var before = selected;
+                virtual.type("j");
+                ControlFixture.await(() -> virtual.screen().lines().stream()
+                                    .filter(line -> line.startsWith("\u25b6")).findFirst()
+                                    .map(line -> !line.equals(before)).orElse(false));
+            }
+            ControlFixture.await(() -> virtual.screen().lines().stream()
+                                .anyMatch(line -> line.startsWith("\u25b6")
+                                                    && line.contains("Fix Relay Transport") && line.contains("execute")));
             virtual.type("\r");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "by plan"));
-            select(virtual, "Fix Relay Transport");
+            ControlFixture.await(() -> ControlFixture.shows(virtual, "phase execute"));
             virtual.type("a");
             ControlFixture.await(() -> ControlFixture.shows(virtual, "Pause\u2026"));
             virtual.type("p");

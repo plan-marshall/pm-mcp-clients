@@ -1,0 +1,447 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator.overview;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorPage;
+import de.planmarshall.api.testsupport.FakeRuntimeServer;
+import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.operator.ClientEnvironment;
+import de.planmarshall.operator.ConsoleNoticeBuffer;
+import de.planmarshall.operator.OperatorContext;
+import de.planmarshall.operator.OverviewStateStore;
+import de.planmarshall.operator.tui.TuiKeyAction;
+import de.planmarshall.operator.tui.TuiKeyRegistry;
+import de.planmarshall.operator.tui.TuiLevel;
+import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiScreenDriver;
+import de.planmarshall.operator.tui.VirtualScreenTerminal;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * The keys of the agreed overview: {@code Enter} acts, {@code o} opens the object, digits act or
+ * select, {@code Space} is the only fold toggle, {@code Enter}/{@code →} only unfold, {@code Esc}
+ * never folds and on the root does nothing, {@code q} leaves, {@code Tab} moves to the next band,
+ * and {@code Enter} on an {@code N more} row opens the band as a level
+ * ({@code doc/design/terminal-client/15-overview.adoc#full-screen-keys}).
+ */
+@DisplayName("OverviewKeysTest")
+@EnabledOnOs({OS.MAC, OS.LINUX})
+@EnableGeneratorController
+class OverviewKeysTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
+    private static final String PROJECT = "proj-1";
+    private static final String PLAN = "plan-1";
+
+    @TempDir
+    Path tempDir;
+
+    private final Map<String, String> bodyOf = new ConcurrentHashMap<>();
+    private RuntimeFixture fixture;
+    private OverviewFullScreenApp app;
+    private TuiScreenDriver.KeyHandler keys;
+    private VirtualScreenTerminal virtual;
+
+    @BeforeEach
+    void setUp() throws IOException {
+        fixture = RuntimeFixture.create();
+        var self = ProcessHandle.current();
+        Files.createDirectories(fixture.paths().stateDir());
+        Files.writeString(fixture.paths().runtimeRecord(), "{\"pid\":" + self.pid() + ",\"start_instant\":\""
+                            + self.info().startInstant().orElseThrow() + "\"}");
+        fixture.writeToken("test-token");
+        bodyOf.put("/api/v1/projects", "{\"projects\":[{\"project_id\":\"" + PROJECT
+                            + "\",\"display_name\":\"Project One\",\"active_plans_count\":1,\"active_epics_count\":0,"
+                            + "\"needs_operator_count\":0,\"setup_needs_operator\":false}]}");
+        bodyOf.put("/api/v1/projects/" + PROJECT, detail());
+        bodyOf.put("/api/v1/projects/" + PROJECT + "/ended?page=1",
+                            "{\"project_id\":\"" + PROJECT + "\",\"page\":1,\"total_pages\":1,"
+                                                + "\"has_newer\":false,\"has_older\":false,\"items\":[]}");
+        bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-1")));
+        bodyOf.put("/api/v1/reports", "{\"unread_count\":0,\"items\":[]}");
+        bodyOf.put("/api/v1/plans/" + PLAN + "/process", process(PLAN));
+        bodyOf.put("/api/v1/epics/epic-1", epic());
+        fixture.start(this::handle);
+    }
+
+    @AfterEach
+    void tearDown() throws IOException {
+        if (virtual != null) {
+            virtual.close();
+        }
+        fixture.close();
+    }
+
+    private void handle(FakeRuntimeServer.Request request, FakeRuntimeServer.Response response) throws IOException {
+        var body = bodyOf.get(request.target());
+        if (body != null) {
+            response.json(200, body);
+        } else {
+            response.send(404, null, "{\"error\":\"not_found\"}");
+        }
+    }
+
+    private static String detail() {
+        return "{\"project_id\":\"" + PROJECT + "\",\"display_name\":\"Project One\",\"plans\":[{\"plan_id\":\""
+                            + PLAN + "\",\"title\":\"Plan One\",\"current_phase\":\"execute\","
+                            + "\"phase_state\":\"running\"}],\"epics\":[],\"alongside_landings\":[]}";
+    }
+
+    private static String process(String planId) {
+        return "{\"plan_id\":\"" + planId + "\",\"title\":\"" + planId + "\",\"project\":{\"project_id\":\""
+                            + PROJECT + "\",\"display_name\":\"Project One\"},\"current_phase\":\"execute\","
+                            + "\"phase_state\":\"running\",\"nodes\":[],\"current_position_path\":[]}";
+    }
+
+    private static String epic() {
+        return "{\"epic_id\":\"epic-1\",\"project_id\":\"" + PROJECT + "\",\"display_name\":\"Project One\","
+                            + "\"state\":\"running\",\"auto_start\":true,\"overlap_max_files\":0,\"scope\":1,"
+                            + "\"running\":0,\"workstreams\":[],\"sources\":[],\"landings\":0,\"events\":[],"
+                            + "\"findings\":{\"new\":0,\"open\":0,\"kept\":0},"
+                            + "\"watches\":{\"new\":0,\"open\":0,\"kept\":0}}";
+    }
+
+    private static String decision(String id) {
+        return "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/" + id
+                            + "\",\"project\":{\"id\":\"" + PROJECT + "\",\"title\":\"Project One\"},"
+                            + "\"plan\":{\"id\":\"" + PLAN + "\",\"title\":\"Plan One\"},"
+                            + "\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"}";
+    }
+
+    private static String setupItem() {
+        return "{\"kind\":\"setup\",\"project\":{\"id\":\"" + PROJECT + "\",\"title\":\"Project One\"},"
+                            + "\"since\":\"2026-10-20T10:00:00Z\",\"blocks\":\"nothing\"}";
+    }
+
+    private static String needs(String... items) {
+        return "{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,\"total\":" + items.length
+                            + ",\"items\":[" + String.join(",", items) + "]}";
+    }
+
+    private void open(int columns, int rows) throws IOException {
+        virtual = VirtualScreenTerminal.create(columns, rows);
+        var env = new HashMap<>(fixture.environment());
+        env.put("LANG", "en_US.UTF-8");
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
+                            virtual::terminal, null);
+        app = new OverviewFullScreenApp(context, virtual.terminal(), OverviewFullScreenApp.InitialSelection.DEFAULT,
+                            CLOCK, new OverviewStateStore(context.stateDirectory()), new ConsoleNoticeBuffer());
+        app.loadInitialData(context.runtime(false));
+        keys = app.keyHandler();
+    }
+
+    private List<List<String>> captureVerbs() {
+        var ran = new ArrayList<List<String>>();
+        app.verbRunner(args -> {
+            ran.add(List.of(args));
+            return 0;
+        });
+        return ran;
+    }
+
+    private String rowOf(String text) {
+        return app.stack().visibleRows().stream().filter(row -> row.line().contains(text)).map(TuiRow::id)
+                            .findFirst().orElseThrow(() -> new AssertionError("no row names " + text + ": "
+                            + app.stack().visibleRows()));
+    }
+
+    private List<String> rowIds() {
+        return app.stack().rows().stream().map(TuiRow::id).toList();
+    }
+
+    @Test
+    @DisplayName("the overview binds o, Space, digits and Tab in the key registry")
+    void registryBindsTheOverviewKeys() {
+        var bindings = TuiKeyRegistry.bindings(TuiLevel.Kind.OVERVIEW);
+        assertAll(
+                            () -> assertTrue(bindings.stream().anyMatch(binding -> "o".equals(binding.trigger()))),
+                            () -> assertTrue(bindings.stream().anyMatch(binding -> " ".equals(binding.trigger()))),
+                            () -> assertTrue(bindings.stream().anyMatch(binding -> "1".equals(binding.trigger()))),
+                            () -> assertTrue(bindings.stream().anyMatch(binding -> "9".equals(binding.trigger()))),
+                            () -> assertTrue(bindings.stream().anyMatch(binding -> "\t".equals(binding.trigger())))
+        );
+    }
+
+    @Test
+    @DisplayName("Enter on a need runs its printed command and returns to the overview")
+    void enterOnANeedRunsItsAct() throws Exception {
+        open(120, 30);
+        var ran = captureVerbs();
+        app.stack().select(rowOf("Plan One"));
+
+        assertTrue(keys.handle(TuiKeyAction.OPEN));
+
+        assertAll(
+                            () -> assertEquals(List.of(List.of("answer", "Q-1")), ran, ran.toString()),
+                            () -> assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind()),
+                            () -> assertEquals(1, app.stack().depth())
+        );
+    }
+
+    @Test
+    @DisplayName("o opens the row's plan, epic or project")
+    void oOpensTheObject() throws Exception {
+        open(120, 30);
+        app.stack().select(rowOf("Plan One"));
+        assertTrue(keys.handle(TuiKeyAction.OPEN_OBJECT));
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind()),
+                            () -> assertEquals(PLAN, app.stack().level().id())
+        );
+    }
+
+    @Test
+    @DisplayName("o opens the epic of a need row and the project of a setup need row")
+    void oOpensEpicAndProject() throws Exception {
+        bodyOf.put("/api/v1/machine/needs-operator", needs(
+                            "{\"kind\":\"findings\",\"epic\":{\"id\":\"epic-1\",\"title\":\"Epic One\"},"
+                                                + "\"since\":\"2026-10-20T10:00:00Z\",\"blocks\":\"epic\"}"));
+        open(120, 30);
+        app.stack().select(rowOf("Epic One"));
+        assertTrue(keys.handle(TuiKeyAction.OPEN_OBJECT));
+        assertEquals(TuiLevel.Kind.EPIC, app.stack().level().kind());
+
+        keys.handle(TuiKeyAction.BACK);
+        bodyOf.put("/api/v1/machine/needs-operator", needs(setupItem()));
+        app.applyRefreshedData(TuiLevel.Kind.OVERVIEW, null, null, null);
+        app.stack().select(rowOf("Project One"));
+        assertTrue(keys.handle(TuiKeyAction.OPEN_OBJECT));
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind()),
+                            () -> assertEquals(PROJECT, app.stack().level().id())
+        );
+    }
+
+    @Test
+    @DisplayName("Space is the only fold toggle, Enter and → only unfold, and Esc never folds")
+    void spaceIsTheOnlyFoldToggle() throws Exception {
+        open(80, 24);
+        app.stack().select(ProjectsOverviewLevel.groupRowId(OverviewGroup.DECIDE));
+        var itemRow = ProjectsOverviewLevel.rowIdOf(needsItem());
+
+        assertTrue(keys.handle(TuiKeyAction.OPEN));
+        assertTrue(rowIds().contains(itemRow), "Enter unfolds the group: " + rowIds());
+
+        assertTrue(keys.handle(TuiKeyAction.OPEN));
+        assertTrue(rowIds().contains(itemRow), "Enter never folds an unfolded group: " + rowIds());
+
+        assertTrue(keys.handle(TuiKeyAction.BACK));
+        assertTrue(rowIds().contains(itemRow), "Esc never folds a group: " + rowIds());
+        assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind(),
+                            "Esc on the overview root does nothing");
+        assertEquals(1, app.stack().depth());
+
+        assertTrue(keys.handle(TuiKeyAction.TOGGLE_FOLD));
+        assertFalse(rowIds().contains(itemRow), "Space folds the group: " + rowIds());
+        assertTrue(keys.handle(TuiKeyAction.TOGGLE_FOLD));
+        assertTrue(rowIds().contains(itemRow), "Space unfolds the group: " + rowIds());
+
+        app.stack().select(itemRow);
+        assertTrue(keys.handle(TuiKeyAction.BACK));
+        assertTrue(rowIds().contains(itemRow), "Esc on a need row never folds its group: " + rowIds());
+        assertTrue(keys.handle(TuiKeyAction.TOGGLE_FOLD));
+        assertFalse(rowIds().contains(itemRow), "Space on a need row folds its group: " + rowIds());
+
+        assertFalse(keys.handle(TuiKeyAction.LEAVE), "q leaves the view");
+    }
+
+    @Test
+    @DisplayName("below 120 columns a digit selects its group row; from 120 it runs the numbered row's act")
+    void digitsSelectOrAct() throws Exception {
+        open(80, 24);
+        assertTrue(keys.handle(TuiKeyAction.DIGIT_1));
+        assertEquals(ProjectsOverviewLevel.groupRowId(OverviewGroup.DECIDE), app.stack().selected().id());
+
+        virtual.close();
+        virtual = null;
+        open(120, 30);
+        var ran = captureVerbs();
+        assertTrue(keys.handle(TuiKeyAction.DIGIT_1));
+        assertEquals(List.of(List.of("answer", "Q-1")), ran, ran.toString());
+        assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
+    }
+
+    @Test
+    @DisplayName("digits 2 through 9 act on their numbered need rows from 120 columns")
+    void digitsTwoThroughNineActOnTheirRows() throws Exception {
+        bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-1"), decision("Q-2"), decision("Q-3"),
+                            decision("Q-4"), decision("Q-5"), decision("Q-6"), decision("Q-7"), decision("Q-8"),
+                            decision("Q-9")));
+        open(120, 30);
+        var ran = captureVerbs();
+        var expected = new ArrayList<List<String>>();
+
+        for (int digit = 2; digit <= 9; digit++) {
+            assertTrue(keys.handle(TuiKeyAction.valueOf("DIGIT_" + digit)));
+            expected.add(List.of("answer", "Q-" + digit));
+        }
+        assertEquals(expected, ran, ran.toString());
+    }
+
+    @Test
+    @DisplayName("a filter keeps digits bound to the displayed need number, not the filtered row index")
+    void filteredDigitsKeepTheDisplayedNumber() throws Exception {
+        var second = "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-2\","
+                            + "\"project\":{\"id\":\"" + PROJECT + "\",\"title\":\"Project One\"},"
+                            + "\"plan\":{\"id\":\"plan-2\",\"title\":\"Plan Two\"},"
+                            + "\"since\":\"2026-10-20T10:00:00Z\",\"blocks\":\"plan\"}";
+        bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-1"), second));
+        open(120, 30);
+        keys.filter("Q-2");
+        var ran = captureVerbs();
+
+        assertTrue(keys.handle(TuiKeyAction.DIGIT_1));
+        assertEquals(List.of(), ran, ran.toString());
+        assertTrue(keys.handle(TuiKeyAction.DIGIT_2));
+        assertEquals(List.of(List.of("answer", "Q-2")), ran, ran.toString());
+    }
+
+    @Test
+    @DisplayName("below 120 columns a filter keeps digits bound to the displayed group number")
+    void filteredDigitsKeepTheDisplayedGroupNumber() throws Exception {
+        bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-1"), setupItem()));
+        open(80, 24);
+        keys.filter("Project One");
+        var decideRow = ProjectsOverviewLevel.groupRowId(OverviewGroup.DECIDE);
+        var machineRow = ProjectsOverviewLevel.groupRowId(OverviewGroup.MACHINE);
+        assertFalse(app.stack().visibleRows().stream().anyMatch(row -> row.id().equals(decideRow)));
+        assertTrue(app.stack().visibleRows().stream().anyMatch(row -> row.id().equals(machineRow)));
+
+        assertTrue(keys.handle(TuiKeyAction.DIGIT_1));
+        assertNotEquals(decideRow, app.stack().selected().id());
+        assertTrue(keys.handle(TuiKeyAction.DIGIT_2));
+        assertEquals(machineRow, app.stack().selected().id());
+    }
+
+    @Test
+    @DisplayName("Enter on a band heading opens the band and reload refreshes its rows preserving filter")
+    void bandHeadingOpensAndReloads() throws Exception {
+        open(120, 30);
+        app.stack().select(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_RUNS));
+        assertTrue(keys.handle(TuiKeyAction.OPEN));
+        assertEquals(TuiLevel.Kind.BAND, app.stack().level().kind());
+        assertEquals(ProjectsOverviewLevel.BAND_RUNS, app.stack().level().id());
+        assertTrue(rowIds().contains(PLAN), rowIds().toString());
+
+        keys.filter("Plan");
+        var second = "{\"plan_id\":\"plan-2\",\"title\":\"Plan Two\",\"current_phase\":\"execute\","
+                            + "\"phase_state\":\"running\"}";
+        bodyOf.put("/api/v1/projects/" + PROJECT, detail().replace("\"plans\":[",
+                            "\"plans\":[" + second + ","));
+        assertTrue(keys.handle(TuiKeyAction.RELOAD));
+
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.BAND, app.stack().level().kind()),
+                            () -> assertEquals(ProjectsOverviewLevel.BAND_RUNS, app.stack().level().id()),
+                            () -> assertEquals("Plan", app.stack().filter()),
+                            () -> assertTrue(rowIds().contains(PLAN), rowIds().toString()),
+                            () -> assertTrue(rowIds().contains("plan-2"), rowIds().toString())
+        );
+    }
+
+    @Test
+    @DisplayName("Tab moves to the first row of the next band")
+    void tabMovesToTheNextBand() throws Exception {
+        open(120, 30);
+        app.stack().select(ProjectsOverviewLevel.rowIdOf(needsItem()));
+        assertTrue(keys.handle(TuiKeyAction.NEXT_BAND));
+        assertEquals(PLAN, app.stack().selected().id());
+    }
+
+    @Test
+    @DisplayName("Enter on an N more row opens the band as a full-screen list level and Esc returns")
+    void moreRowOpensBandLevel() throws Exception {
+        var plans = new StringBuilder();
+        for (int index = 1; index <= 20; index++) {
+            if (!plans.isEmpty()) {
+                plans.append(',');
+            }
+            plans.append("{\"plan_id\":\"plan-").append(index).append("\",\"title\":\"Running ")
+                                .append(index).append("\",\"current_phase\":\"execute\",\"phase_state\":\"running\"}");
+        }
+        bodyOf.put("/api/v1/projects/" + PROJECT, "{\"project_id\":\"" + PROJECT
+                            + "\",\"display_name\":\"Project One\",\"plans\":[" + plans
+                            + "],\"epics\":[],\"alongside_landings\":[]}");
+        open(80, 24);
+        var moreId = app.stack().visibleRows().stream().map(TuiRow::id)
+                            .filter(id -> id.equals(ProjectsOverviewLevel.moreRowId(ProjectsOverviewLevel.BAND_RUNS)))
+                            .findFirst().orElseThrow(() -> new AssertionError("no more row: " + app.stack().rows()));
+        app.stack().select(moreId);
+
+        assertTrue(keys.handle(TuiKeyAction.OPEN));
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.BAND, app.stack().level().kind()),
+                            () -> assertEquals(ProjectsOverviewLevel.BAND_RUNS, app.stack().level().id()),
+                            () -> assertEquals(20, app.stack().rows().stream()
+                                                .filter(row -> row.id().startsWith("plan-")).count())
+        );
+
+        assertTrue(keys.handle(TuiKeyAction.BACK));
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind()),
+                            () -> assertEquals(1, app.stack().depth())
+        );
+    }
+
+    @Test
+    @DisplayName("Enter on the setup row of a project level opens the setup")
+    void enterOnSetupRowOpensSetup() throws Exception {
+        bodyOf.put("/api/v1/projects", bodyOf.get("/api/v1/projects").replace("\"setup_needs_operator\":false",
+                            "\"setup_needs_operator\":true"));
+        open(120, 30);
+        var context = appContext();
+        assertTrue(app.openProject(context.runtime(false), PROJECT, false, null));
+        var setupRow = app.stack().visibleRows().stream().filter(row -> row.id().startsWith("setup:"))
+                            .findFirst().orElseThrow(() -> new AssertionError("no setup row: " + app.stack().rows()));
+        app.stack().select(setupRow.id());
+        var ran = captureVerbs();
+
+        assertTrue(keys.handle(TuiKeyAction.OPEN));
+
+        assertEquals(List.of(List.of("project", "setup", PROJECT)), ran, ran.toString());
+    }
+
+    private OperatorContext appContext() {
+        var env = new HashMap<>(fixture.environment());
+        env.put("LANG", "en_US.UTF-8");
+        return new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), virtual::terminal, null);
+    }
+
+    private static NeedsOperatorItem needsItem() throws IOException {
+        return NeedsOperatorPage.fromJson(needs(decision("Q-1"))).items().getFirst();
+    }
+}

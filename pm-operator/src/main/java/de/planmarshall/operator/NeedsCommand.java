@@ -12,6 +12,8 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -23,6 +25,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.operator.overview.OverviewFormatting;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
 import picocli.CommandLine.Command;
@@ -50,6 +53,10 @@ public final class NeedsCommand implements Callable<Integer> {
     @Option(names = "--page", description = "The page of the list to print, 1-based.")
     int page = 1;
 
+    @Option(names = "--all", descriptionKey = "operator.needs.option.all",
+                        description = "Prints every page of the list.")
+    boolean all;
+
     NeedsCommand(OperatorContext context) {
         this.context = Objects.requireNonNull(context, "context");
     }
@@ -63,6 +70,9 @@ public final class NeedsCommand implements Callable<Integer> {
     }
 
     Integer executeNeeds(RuntimeSender sender, PrintWriter out, String locale) throws IOException {
+        if (all && !json) {
+            return executeAllPages(sender, out, locale);
+        }
         var response = sender.send(HttpRequest.get(pagePath()));
         if (response.status() != 200) {
             throw new OperatorRefusedException("needs", response);
@@ -85,25 +95,60 @@ public final class NeedsCommand implements Callable<Integer> {
             return 0;
         }
 
+        printPage(out, list, locale, list.items(), 1);
+        return 0;
+    }
+
+    private int executeAllPages(RuntimeSender sender, PrintWriter out, String locale) throws IOException {
+        var items = new ArrayList<NeedsOperatorItem>();
+        var first = readPage(sender, 1);
+        items.addAll(first.items());
+        var current = first;
+        int pageNumber = 1;
+        while (current.hasOlder() && !current.items().isEmpty() && pageNumber < current.totalPages()) {
+            pageNumber++;
+            current = readPage(sender, pageNumber);
+            items.addAll(current.items());
+        }
+        var combined = new NeedsOperatorPage(1, 1, false, false, first.total(), items);
+        printPage(out, combined, locale, items, 1);
+        return 0;
+    }
+
+    private static NeedsOperatorPage readPage(RuntimeSender sender, int pageNumber) throws IOException {
+        var path = pageNumber <= 1 ? MachineApiPaths.NEEDS_OPERATOR
+                            : MachineApiPaths.NEEDS_OPERATOR + "?page=" + pageNumber;
+        var response = sender.send(HttpRequest.get(path));
+        if (response.status() != 200) {
+            throw new OperatorRefusedException("needs", response);
+        }
+        return NeedsOperatorPage.fromJson(response.bodyText());
+    }
+
+    private void printPage(PrintWriter out, NeedsOperatorPage list, String locale,
+                        List<NeedsOperatorItem> items, int startNumber) {
         var style = OperatorStyle.of(context);
-        if (list.items().isEmpty()) {
+        if (items.isEmpty()) {
             var emptyKey = MessageCatalogue.hasKey(locale, "operator.needs.empty")
                                 ? "operator.needs.empty"
                                 : "overview.needs.empty";
             out.println(MessageCatalogue.format(locale, emptyKey, Map.of()));
             out.flush();
-            return 0;
+            return;
         }
 
         out.println(style.paint(Style.Role.PLACE,
                             MessageCatalogue.format(locale, "operator.needs.title", Map.of("total", list.total()))));
 
-        for (var item : list.items()) {
-            printItem(out, item, locale, style);
+        int number = startNumber;
+        var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
+        for (var item : items) {
+            out.println(OverviewFormatting.printedNeedsRow(number++, item, locale, context.clock(), 80, ascii));
         }
-        printShowMore(out, list, locale, style);
+        if (!all) {
+            printShowMore(out, list, locale, style);
+        }
         out.flush();
-        return 0;
     }
 
     /**
@@ -129,30 +174,6 @@ public final class NeedsCommand implements Callable<Integer> {
      */
     private String pagePath() {
         return page <= 1 ? MachineApiPaths.NEEDS_OPERATOR : MachineApiPaths.NEEDS_OPERATOR + "?page=" + page;
-    }
-
-    private void printItem(PrintWriter out, NeedsOperatorItem item, String locale, Style style) {
-        var kindLabel = OverviewFormatting.formatNeedsItemKind(item.kind(), locale);
-        var badge = MessageCatalogue.format(locale, "overview.needs.badge", Map.of("count", 1, "reason", kindLabel));
-        var subject = OverviewFormatting.formatNeedsItemSubject(item, locale);
-        var blocks = OverviewFormatting.formatNeedsItemBlocks(item.blocks(), locale);
-        var since = OverviewFormatting.formatNeedsItemSince(item.since(), locale, context.clock());
-        var cmd = OverviewFormatting.formatNeedsItemCommand(item);
-
-        var line = String.format("  %-16s %-16s %-19s %-13s %s",
-                            badge,
-                            subject,
-                            blocks,
-                            since,
-                            cmd);
-        var painted = OperatorStyle.highlight(line, badge, Style.Role.ATTENTION, style, 0);
-        if (!since.isEmpty()) {
-            painted = OperatorStyle.highlight(painted, since, Style.Role.MUTED, style, painted.indexOf(blocks));
-        }
-        if (!cmd.isEmpty()) {
-            painted = OperatorStyle.highlight(painted, cmd, Style.Role.MUTED, style, painted.length() - cmd.length());
-        }
-        out.println(painted);
     }
 
     @FunctionalInterface

@@ -217,7 +217,7 @@ class EpicViewFullScreenTest {
             var thread = ControlFixture.start(control.app(context, virtual,
                                 OverviewFullScreenApp.InitialSelection.DEFAULT), new StringWriter());
             ControlFixture.await(() -> virtual.alternateScreenActive()
-                                && ControlFixture.shows(virtual, "pm-mcp-clients"));
+                                && ControlFixture.shows(virtual, "What needs you"));
             virtual.type("E");
             ControlFixture.await(() -> ControlFixture.shows(virtual, "relay-docs")
                                 && ControlFixture.shows(virtual, "completed"));

@@ -111,6 +111,7 @@ public final class PlanCommand implements Callable<Integer> {
 
     private static final String KIND = "plan";
     private static final String PLANS_API = "/api/v1/plans/";
+    private static final String PROCESS_PATH = "/process";
 
     private static final String KEY_DURATION = "duration";
     private static final String KEY_TOKENS = "tokens";
@@ -290,7 +291,7 @@ public final class PlanCommand implements Callable<Integer> {
     private int printJson(PrintWriter out) throws IOException {
         var runtime = context.runtime(true);
         var path = planId != null && !planId.isBlank()
-                            ? PLANS_API + OperatorUrlUtil.encodePathSegment(planId) + "/process"
+                            ? PLANS_API + OperatorUrlUtil.encodePathSegment(planId) + PROCESS_PATH
                             : "/api/v1/plans";
         var response = runtime.send(HttpRequest.get(path));
         if (response.status() == 200) {
@@ -309,7 +310,7 @@ public final class PlanCommand implements Callable<Integer> {
         if (activity != null && !activity.isBlank()) {
             return printActivity(out, err, runtime);
         }
-        var path = PLANS_API + OperatorUrlUtil.encodePathSegment(planId) + "/process";
+        var path = PLANS_API + OperatorUrlUtil.encodePathSegment(planId) + PROCESS_PATH;
         if (depth != null) {
             path += "?depth=" + depth;
         }
@@ -336,7 +337,8 @@ public final class PlanCommand implements Callable<Integer> {
         if (response.status() == 200) {
             try {
                 var taskActivity = TaskActivity.fromJson(response.bodyText());
-                printTaskActivity(out, planId, taskActivity);
+                var taskState = taskStateOf(runtime, planId, taskActivity.taskId());
+                printTaskActivity(out, planId, taskActivity, taskState);
                 return 0;
             } catch (IOException _) {
                 // Not a task activity the parser can read: print the body as it came
@@ -554,7 +556,36 @@ public final class PlanCommand implements Callable<Integer> {
                             .orElse(false);
     }
 
-    private void printTaskActivity(PrintWriter out, String planId, TaskActivity act) {
+    private @Nullable String taskStateOf(RuntimeClient runtime, String planId, String taskId) {
+        try {
+            var response = runtime.send(HttpRequest.get(PLANS_API + OperatorUrlUtil.encodePathSegment(planId)
+                                + PROCESS_PATH));
+            if (response.status() != 200) {
+                return null;
+            }
+            return findTaskStatus(ProcessTree.fromJson(response.bodyText()).nodes(), taskId);
+        } catch (IOException | IllegalArgumentException _) {
+            return null;
+        }
+    }
+
+    private static @Nullable String findTaskStatus(List<ProcessNode> nodes, String taskId) {
+        for (var node : nodes) {
+            for (var task : node.leafTasks()) {
+                if (task.taskId().equals(taskId)) {
+                    return task.status();
+                }
+            }
+            var nested = findTaskStatus(node.subNodes(), taskId);
+            if (nested != null) {
+                return nested;
+            }
+        }
+        return null;
+    }
+
+    private void printTaskActivity(PrintWriter out, String planId, TaskActivity act,
+                        @Nullable String taskState) {
         var locale = context.clientEnvironment().locale();
         var cleanPlan = OutputSafety.stripControlSequences(planId);
         var cleanTask = OutputSafety.stripControlSequences(act.taskId());
@@ -568,6 +599,8 @@ public final class PlanCommand implements Callable<Integer> {
                             "harness", OutputSafety.stripControlSequences(act.harness()),
                             "model", OutputSafety.stripControlSequences(act.model()),
                             "attempt", act.attempt(),
+                            KEY_STATE_ROW, PlanViewFormatting.shortTaskState(locale,
+                                                taskState != null ? taskState : "running"),
                             KEY_DURATION, duration,
                             KEY_TOKENS, tokensStr)));
 

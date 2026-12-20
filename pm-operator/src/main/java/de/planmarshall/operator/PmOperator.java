@@ -133,7 +133,10 @@ public final class PmOperator implements Callable<Integer> {
             var out = AsciiOutput.of(new PrintWriter(terminal.writer(), true),
                                 context.clientEnvironment().buildEnvironment());
             var app = new OverviewFullScreenApp(context, terminal, null, null, false);
-            app.run(out);
+            var result = app.run(out);
+            if (result == TuiScreenDriver.Result.TOO_NARROW || result == TuiScreenDriver.Result.TOO_SMALL) {
+                return null;
+            }
             return app.interrupted() ? StartPrompt.EXIT_INTERRUPTED : 0;
         } finally {
             try {

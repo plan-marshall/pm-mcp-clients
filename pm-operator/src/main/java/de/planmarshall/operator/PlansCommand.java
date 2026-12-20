@@ -341,12 +341,12 @@ public final class PlansCommand implements Callable<Integer> {
         if (app.interrupted()) {
             return StartPrompt.EXIT_INTERRUPTED;
         }
-        if (result != TuiScreenDriver.Result.TOO_NARROW) {
+        if (result != TuiScreenDriver.Result.TOO_NARROW && result != TuiScreenDriver.Result.TOO_SMALL) {
             return 0;
         }
 
-        // Below 60 columns: result == TOO_NARROW.
-        // app.run(out) wrote operator.overview.too_narrow to terminal.writer().
+        // The terminal became too narrow or too short after opening: app.run(out) wrote the
+        // catalogue line naming the reason to terminal.writer().
         return runStatusFallback(terminal);
     }
 

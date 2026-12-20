@@ -110,7 +110,7 @@ class TuiCapabilityIT {
     @DisplayName("plans at 120x30 opens the alternate screen and q restores the terminal")
     void plansAtOneHundredTwentyByThirty() throws Exception {
         try (var session = start(List.of("plans"), Map.of(), 120, 30)) {
-            assertTrue(session.awaitText("Running work", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
 
             assertTrue(session.alternateScreenActive(), session.screenText());
             assertEquals(1, session.alternateScreenEntries(), session.rawOutput());
@@ -138,7 +138,22 @@ class TuiCapabilityIT {
     @DisplayName("plans at 80x24 opens the alternate screen and q restores the terminal")
     void plansAtEightyByTwentyFour() throws Exception {
         try (var session = start(List.of("plans"), Map.of(), 80, 24)) {
-            assertTrue(session.awaitText("Running work", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
+            assertTrue(session.alternateScreenActive(), session.screenText());
+
+            session.send("q");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
+            assertTrue(session.cursorVisible(), session.screenText());
+        }
+    }
+
+    @Test
+    @DisplayName("plans at 80x24 in running work opens the overview and q restores the terminal")
+    void plansAtEightyByTwentyFourRunningWork() throws Exception {
+        startScenario(StandardScenarios.RUNNING_WORK);
+        try (var session = start(List.of("plans"), Map.of(), 80, 24)) {
+            assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
             assertTrue(session.alternateScreenActive(), session.screenText());
 
             session.send("q");
@@ -152,7 +167,7 @@ class TuiCapabilityIT {
     @DisplayName("--tui opens the overview directly")
     void tuiFlagOpens() throws Exception {
         try (var session = start(List.of("--tui"), Map.of(), 120, 30)) {
-            assertTrue(session.awaitText("Running work", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
             assertTrue(session.alternateScreenActive(), session.screenText());
 
             session.send("q");
@@ -165,7 +180,7 @@ class TuiCapabilityIT {
     @DisplayName("plan fix-relay opens the plan view and q restores the terminal")
     void planViewOpens() throws Exception {
         try (var session = start(List.of("plan", "fix-relay"), Map.of(), 120, 30)) {
-            assertTrue(session.awaitText("fix-relay", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("tokens so far", TIMEOUT), session.rawOutput());
             assertTrue(session.alternateScreenActive(), session.screenText());
 
             session.send("q");
@@ -280,7 +295,7 @@ class TuiCapabilityIT {
      */
     static Stream<Arguments> levels() {
         return Stream.of(
-                            Arguments.of("overview", List.of("plans"), "", "Running work", "Running work",
+                            Arguments.of("overview", List.of("plans"), "", "What needs you", "What needs you",
                                                 TuiLevel.Kind.OVERVIEW),
                             Arguments.of("plan view", List.of("plan", "fix-relay"), "", "tokens so far",
                                                 "tokens so far", TuiLevel.Kind.PLAN),
@@ -415,7 +430,7 @@ class TuiCapabilityIT {
     void vscodeShapedTerminalOpens() throws Exception {
         try (var session = start(List.of("plans"),
                                  Map.of(TERM_PROGRAM, "vscode", TERM, "xterm-256color"), 80, 24)) {
-            assertTrue(session.awaitText("Running work", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
             assertTrue(session.alternateScreenActive(), session.screenText());
 
             session.send("q");
@@ -432,7 +447,7 @@ class TuiCapabilityIT {
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
 
             session.send("plans\n");
-            assertTrue(session.awaitText("Running work", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
             assertTrue(session.alternateScreenActive(), session.screenText());
             assertEquals(1, session.alternateScreenEntries(), session.rawOutput());
 
@@ -454,7 +469,7 @@ class TuiCapabilityIT {
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
 
             session.send("tui\n");
-            assertTrue(session.awaitText("Running work", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
             assertTrue(session.alternateScreenActive(), session.screenText());
 
             session.send("q");
@@ -471,10 +486,7 @@ class TuiCapabilityIT {
     @DisplayName("the captured screens and transcripts of overview, plan view, epic, status, questions and projects contain no raw wire token, lone dash cell or ISO instant")
     void screensAndTranscriptsHaveNoRawWireTokensOrPlaceholders() throws Exception {
         try (var session = start(List.of("plans"), Map.of(), 120, 30)) {
-            assertTrue(session.awaitText("pm-mcp-clients", TIMEOUT), session.rawOutput());
-            assertNoRawResidue("overview projects", session.screenText());
-            session.send("\n");
-            assertTrue(session.awaitText("Alongside", TIMEOUT), session.screenText());
+            assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
             assertNoRawResidue("overview", session.screenText());
             session.send("q");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
@@ -565,7 +577,7 @@ class TuiCapabilityIT {
     void rolesReachTheViews() throws Exception {
         startScenario(StandardScenarios.RUNNING_WORK);
         try (var session = start(List.of("plans"), Map.of(), 120, 30)) {
-            assertTrue(session.awaitText("Running work", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
             var overview = session.screen();
             assertBoldCell(overview, 0);
             assertSelectionPlain(overview);
@@ -639,7 +651,7 @@ class TuiCapabilityIT {
     void colourSwitchesOff() throws Exception {
         startScenario(StandardScenarios.RUNNING_WORK);
         try (var session = start(List.of("plans"), Map.of("NO_COLOR", "1"), 120, 30)) {
-            assertTrue(session.awaitText("Running work", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
             assertNoColour("the NO_COLOR view", session.screen());
 
             session.send("q");
@@ -812,7 +824,8 @@ class TuiCapabilityIT {
     void brandLineInEveryHeader() throws Exception {
         startScenario(StandardScenarios.RUNNING_WORK);
         try (var session = start(List.of("plans"), Map.of(), 120, 30)) {
-            assertTrue(session.awaitText("plan-marshall  Running work", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("plan-marshall  What needs you \u00b7 what runs", TIMEOUT),
+                                session.rawOutput());
 
             session.send("R");
             assertTrue(session.awaitText("plan-marshall  Reports", TIMEOUT), session.rawOutput());
@@ -821,8 +834,9 @@ class TuiCapabilityIT {
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
         }
         try (var session = start(List.of("plan", "fix-relay"), Map.of(), 120, 30)) {
-            assertTrue(session.awaitText("plan-marshall  pm-mcp-clients \u203a relay-hardening \u203a fix-relay", TIMEOUT),
-                                session.rawOutput());
+            assertTrue(session.awaitText(
+                                "plan-marshall  pm-mcp-clients \u203a Relay Hardening \u203a Fix Relay Transport \u203a TASK-003",
+                                TIMEOUT), session.rawOutput());
 
             session.send("e");
             assertTrue(session.awaitText("\u00b7 epic", TIMEOUT), session.rawOutput());
@@ -860,7 +874,7 @@ class TuiCapabilityIT {
     void langCRendersAscii() throws Exception {
         var langC = Map.of("LANG", "C");
         try (var session = start(List.of("plans"), langC, 120, 30)) {
-            assertTrue(session.awaitText("Running work", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
             assertNoHighByte("overview", session.screenText());
 
             session.send("q");
@@ -868,7 +882,7 @@ class TuiCapabilityIT {
             assertEquals(0, session.exitCode(), session.rawOutput());
         }
         try (var session = start(List.of("plan", "fix-relay"), langC, 120, 30)) {
-            assertTrue(session.awaitText("fix-relay", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("tokens so far", TIMEOUT), session.rawOutput());
             assertNoHighByte("plan view", session.screenText());
 
             session.send("q");

@@ -80,7 +80,7 @@ class PmConsoleHandoffTest {
 
             await(() -> shows(virtual, PROMPT));
             virtual.type("plans\n");
-            await(() -> virtual.alternateScreenActive() && shows(virtual, "Running work"));
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "What needs you"));
 
             assertEquals(1, creations.get(), "the console's terminal is the only one created");
             assertFalse(context.ownsTerminal(virtual.terminal()),
@@ -153,7 +153,7 @@ class PmConsoleHandoffTest {
                 }
             });
 
-            await(() -> virtual.alternateScreenActive() && shows(virtual, "Running work"));
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "What needs you"));
             assertEquals(1, creations.get());
             // The view lends its own terminal to the dialogues it opens, so it is scoped while it
             // runs; the direct run still owns it and closes it when the view leaves.

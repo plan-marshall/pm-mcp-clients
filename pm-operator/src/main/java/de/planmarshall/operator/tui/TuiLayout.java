@@ -12,6 +12,7 @@ package de.planmarshall.operator.tui;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.jline.utils.AttributedString;
 import org.jline.utils.AttributedStringBuilder;
 import org.jline.utils.AttributedStyle;
@@ -37,6 +38,9 @@ public final class TuiLayout {
     /** Below this width the view does not open; the caller prints the tree instead. */
     public static final int MIN_COLUMNS = 60;
 
+    /** Below this height the view does not open; the caller prints the tree instead. */
+    public static final int MIN_ROWS = 20;
+
     /** From this width the details line of a row is drawn below it. */
     public static final int DETAIL_COLUMNS = 100;
 
@@ -59,8 +63,8 @@ public final class TuiLayout {
     /** How far a wrapped line of the help overlay is indented under the group's keys. */
     private static final int CONTINUATION_INDENT = 4;
     private static final String CELL_BOTTOM_END = Glyphs.BOX_BOTTOM_RIGHT;
-    private static final String CONNECTED = Glyphs.CONNECTED + " ";
-    private static final String DISCONNECTED = Glyphs.PLANNED + " ";
+    private static final String RECONNECTING = Glyphs.CROSS + " ";
+    private static final String BREADCRUMB_CUT = Glyphs.ELLIPSIS + " " + Glyphs.CHEVRON + " ";
 
     private final String locale;
     private final boolean ascii;
@@ -230,31 +234,133 @@ public final class TuiLayout {
         return padding <= 0 ? safe : safe + " ".repeat(padding);
     }
 
+    private record HeaderRun(String text, Style.@Nullable Role role, int glyphEnd) {
+    }
+
     private AttributedString header(TuiScreen screen, int width) {
         var brand = text(MessageCatalogue.format(locale, "operator.overview.brand", Map.of())) + "  ";
-        var badgeRole = screen.connected() ? Style.Role.RUNNING : null;
-        var badgeRaw = screen.connected()
-                            ? CONNECTED + MessageCatalogue.format(locale, "operator.overview.connected", Map.of())
-                            : DISCONNECTED + MessageCatalogue.format(locale,
-                            "operator.console.badge.reconnecting", Map.of());
-        var badgePiece = RowLayout.textPiece(badgeRaw, badgeRole);
-        if (ascii) {
-            badgePiece = RowLayout.asciiPiece(badgePiece);
-        }
-        var badgeText = badgePiece.text();
-        var room = Math.max(0, width - displayWidth(badgeText) - 1);
-        // A narrowed terminal keeps the place readable: the brand steps aside before it is cut
-        // into the breadcrumb, the left side fits the room the badge leaves, and a badge wider than
-        // the line steps aside too, so the header never runs past the width.
+        var rawPlace = screen.breadcrumb();
+        var place = text(rawPlace);
+        var right = headerRight(screen, brand, place, width);
+        var rightWidth = rightWidth(right);
+        var gap = right.isEmpty() ? 0 : 3;
+        var room = Math.max(0, width - rightWidth - gap);
         var prefix = displayWidth(brand) + 1 <= room ? brand : "";
-        var left = fitLine(prefix + text(screen.breadcrumb()), room);
-        var badge = displayWidth(badgeText) < width ? badgeText : "";
-        int gap = Math.max(1, width - displayWidth(left) - displayWidth(badge));
+        var placeRoom = Math.max(0, room - displayWidth(prefix));
+        var left = prefix + fitBreadcrumb(rawPlace, placeRoom);
+        if (displayWidth(left) > room) {
+            left = fitLine(left, room);
+        }
         var builder = new AttributedStringBuilder();
         appendStyled(builder, left, Style.Role.PLACE, false, 0);
-        appendStyled(builder, " ".repeat(Math.max(0, gap)), null, false, 0);
-        appendStyled(builder, badge, badgeRole, false, badge.isEmpty() ? 0 : badgePiece.glyphEnd());
+        int used = appendHeaderRight(builder, right, width, displayWidth(left));
+        if (used < width) {
+            appendStyled(builder, " ".repeat(width - used), null, false, 0);
+        }
         return builder.toAttributedString();
+    }
+
+    private List<HeaderRun> headerRight(TuiScreen screen, String brand, String place, int width) {
+        var right = rawHeaderRight(screen);
+        if (right.isEmpty()) {
+            return right;
+        }
+        // The counts are shown only when the place and three spaces still fit beside them; the
+        // place wins, and the right side steps aside before the place is cut further.
+        if (screen.connected()
+                            && displayWidth(brand) + displayWidth(place) + 3 + rightWidth(right) > width) {
+            return List.of();
+        }
+        return rightWidth(right) >= width ? List.of() : right;
+    }
+
+    private List<HeaderRun> rawHeaderRight(TuiScreen screen) {
+        if (screen.connected()) {
+            return countRuns(screen);
+        }
+        var reconnect = text(MessageCatalogue.format(locale, "operator.frame.reconnecting", Map.of()));
+        return reconnect.isEmpty() ? List.of()
+                            : List.of(new HeaderRun(reconnect, Style.Role.DANGER, displayWidth(RECONNECTING)));
+    }
+
+    private int appendHeaderRight(AttributedStringBuilder builder, List<HeaderRun> right, int width, int used) {
+        if (right.isEmpty()) {
+            return used;
+        }
+        var rightWidth = rightWidth(right);
+        var spaces = Math.max(1, width - used - rightWidth);
+        appendStyled(builder, " ".repeat(spaces), null, false, 0);
+        for (var run : right) {
+            appendStyled(builder, run.text(), run.role(), false, run.glyphEnd());
+        }
+        return used + spaces + rightWidth;
+    }
+
+    private static int rightWidth(List<HeaderRun> runs) {
+        return runs.stream().mapToInt(run -> displayWidth(run.text())).sum();
+    }
+
+    private List<HeaderRun> countRuns(TuiScreen screen) {
+        var runs = new ArrayList<HeaderRun>();
+        appendCount(runs, screen.needsCount(), Glyphs.NEEDS, Style.Role.ATTENTION);
+        appendCount(runs, screen.runsCount(), Glyphs.RUNNING, Style.Role.RUNNING);
+        appendCount(runs, screen.pausedCount(), Glyphs.PAUSED, Style.Role.ATTENTION);
+        return runs;
+    }
+
+    private void appendCount(List<HeaderRun> runs, int count, String glyph, Style.Role role) {
+        if (count <= 0) {
+            return;
+        }
+        if (!runs.isEmpty()) {
+            runs.add(new HeaderRun(" ", null, 0));
+        }
+        var glyphText = text(glyph);
+        runs.add(new HeaderRun(glyphText + count, role, displayWidth(glyphText)));
+    }
+
+    /**
+     * Cuts the place from the left by whole segments, so the most specific part stays shown. When
+     * only one segment fits, it is cut at its end.
+     *
+     * @param place the full place
+     * @param room  the columns it may use
+     * @return the place that fits, with {@code … › } before a shortened breadcrumb
+     */
+    private String fitBreadcrumb(String rawPlace, int room) {
+        if (room <= 0) {
+            return "";
+        }
+        var place = text(rawPlace);
+        if (displayWidth(place) <= room) {
+            return place;
+        }
+        var separator = "\\s*(?:" + Pattern.quote(Glyphs.CHEVRON) + "|" + Pattern.quote(Glyphs.DOT) + ")\\s*";
+        var rawSegments = List.of(rawPlace.strip().split(separator));
+        if (rawSegments.size() <= 1) {
+            return fitLine(place, room);
+        }
+        var segments = new ArrayList<String>(rawSegments.size());
+        for (var segment : rawSegments) {
+            segments.add(text(segment));
+        }
+        var cut = text(BREADCRUMB_CUT);
+        var kept = new ArrayList<String>();
+        var chevron = " " + text(Glyphs.CHEVRON) + " ";
+        for (int index = segments.size() - 1; index >= 0; index--) {
+            var candidate = new ArrayList<String>();
+            candidate.add(segments.get(index));
+            candidate.addAll(kept);
+            var joined = String.join(chevron, candidate);
+            if (displayWidth(cut + joined) <= room) {
+                kept = candidate;
+            } else if (kept.isEmpty()) {
+                return fitLine(cut + segments.get(index), room);
+            } else {
+                break;
+            }
+        }
+        return cut + String.join(chevron, kept);
     }
 
     private AttributedString rule(int width) {

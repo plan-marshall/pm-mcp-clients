@@ -197,7 +197,7 @@ class EpicViewLevelTest {
         assertAll(
                             () -> assertTrue(displayWidth(wideAt80) <= 80,
                                                 "the row's cells add up to at most eighty columns: " + wideDrawn),
-                            () -> assertTrue(wideDrawn.startsWith("\u23f8 paused"),
+                            () -> assertTrue(wideDrawn.startsWith("\u2016 paused"),
                                                 "no cell before the title is cut: " + wideDrawn),
                             () -> assertTrue(wideDrawn.contains(longTitle.substring(0, 20)),
                                                 "the title is drawn, cut at its end: " + wideDrawn),
