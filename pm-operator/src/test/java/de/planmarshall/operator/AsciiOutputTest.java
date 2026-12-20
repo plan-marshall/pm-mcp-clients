@@ -293,13 +293,13 @@ class AsciiOutputTest {
         var buffer = new StringWriter();
         var out = AsciiOutput.of(new PrintWriter(buffer, true), Map.of("LANG", "C"));
 
-        out.print(ConsolePrompt.format("en", List.of("1 question", "setup 2/7"), false));
+        out.print(ConsolePrompt.format("en", 1, null, false, new de.planmarshall.operator.tui.Style(false, false)));
         out.flush();
 
         var rendered = buffer.toString();
         assertAll(
                             () -> assertFalse(hasHighByte(rendered), rendered),
-                            () -> assertEquals("pm [1 question - setup 2/7] > ", rendered));
+                            () -> assertEquals("pm !1 > ", rendered));
     }
 
     @Test

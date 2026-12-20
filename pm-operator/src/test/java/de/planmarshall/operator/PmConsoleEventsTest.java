@@ -126,13 +126,13 @@ class PmConsoleEventsTest {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var console = new PmConsole(context(rendered));
             console.refreshSetupBadge("en", terminal);
-            var before = rendered.size();
             console.handleEmptyEnter(new PrintWriter(rendered, true), reader, terminal);
+            var printed = rendered.toString(StandardCharsets.UTF_8);
             assertAll(
                                 () -> assertTrue(console.currentBadges().contains("setup " + checkout + " 2/10"),
                                                     console.currentBadges().toString()),
                                 () -> assertFalse(addressed.get(), "a badge without an address continues nothing"),
-                                () -> assertEquals(before, rendered.size(), "Enter prints nothing either")
+                                () -> assertTrue(printed.contains("pm-mcpd"), "Enter reprints the status block: " + printed)
             );
         }
     }

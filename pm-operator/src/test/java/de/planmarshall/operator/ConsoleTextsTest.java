@@ -184,14 +184,13 @@ class ConsoleTextsTest {
     }
 
     @Test
-    @DisplayName("the prompt, the truncation, and the reconnecting line render in both languages")
+    @DisplayName("the prompt, the reconnecting line and the badges render in both languages")
     void prompts() {
-        assertEquals("pm \u203a ", ConsolePrompt.format("de", null, false));
-        assertEquals("pm (verbinde neu) \u203a ", ConsolePrompt.format("de", null, true));
-        assertEquals("pm [2 Fragen \u00b7 1 Waiver-Anfrage] \u203a ",
-                            ConsolePrompt.format("de", List.of("2 Fragen", "1 Waiver-Anfrage"), false));
-        assertEquals("pm [a \u00b7 b \u00b7 c \u00b7 +2] \u203a ",
-                            ConsolePrompt.format("en", List.of("a", "b", "c", "d", "e"), false));
+        var plain = new de.planmarshall.operator.tui.Style(false, false);
+        assertEquals("pm \u203a ", ConsolePrompt.format("de", 0, null, false, plain));
+        assertEquals("pm \u2717 verbinde neu \u203a ", ConsolePrompt.format("de", 0, null, true, plain));
+        assertEquals("pm !2 \u203a ", ConsolePrompt.format("de", 2, null, false, plain));
+        assertEquals("pm !2 \u203a ", ConsolePrompt.format("en", 2, "running", false, plain));
         assertEquals("Einrichtung 3/7", ConsolePrompt.formatMachineSetupBadge("de", 3, 7));
         assertEquals("Einrichtung pm 5/9", ConsolePrompt.formatProjectSetupBadge("de", "pm", 5, 9));
     }

@@ -199,21 +199,43 @@ public final class ConsoleNotice {
      */
     public static String formatWaiverRequest(String locale, String id, String scope, @Nullable String gate,
                         Style style) {
+        return formatWaiverRequest(locale, id, scope, gate, null, style);
+    }
+
+    /**
+     * Formats a waiver request notice block with its reason line when the request carries one.
+     *
+     * @param locale the interface locale
+     * @param id     the waiver request id (e.g. "WR-2")
+     * @param scope  the plan scope (e.g. "plan fix-relay")
+     * @param gate   the target gate (e.g. "integration-tests")
+     * @param reason why the waiver is requested, or {@code null}
+     * @param style  the colour roles and weights the terminal allows
+     * @return multi-line formatted notice
+     */
+    public static String formatWaiverRequest(String locale, String id, String scope, @Nullable String gate,
+                        @Nullable String reason, Style style) {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(scope, SCOPE);
         Objects.requireNonNull(style, KEY_STYLE);
         var head = new StringBuilder(BULLET);
         if (gate != null && !gate.isBlank()) {
             head.append(MessageCatalogue.format(locale, "operator.console.notice.waiver",
-                                Map.of(ID, id, SCOPE, scope, "gate", Display.gate(locale, TerminalSanitizer.sanitizeLine(gate)))));
+                                Map.of(ID, id, SCOPE, catalogueScope(locale, scope), "gate",
+                                                    Display.gate(locale, TerminalSanitizer.sanitizeLine(gate)))));
         } else {
             head.append(MessageCatalogue.format(locale, "operator.console.notice.waiver_plain",
-                                Map.of(ID, id, SCOPE, scope)));
+                                Map.of(ID, id, SCOPE, catalogueScope(locale, scope))));
         }
-        return style.paint(Style.Role.ATTENTION, head.toString()) + '\n'
+        var notice = style.paint(Style.Role.ATTENTION, head.toString()) + '\n'
                             + style.paint(Style.Role.MUTED,
                             MessageCatalogue.format(locale, "operator.console.question.hint",
                                                 Map.of(ID, id)));
+        if (reason != null && !reason.isBlank()) {
+            notice += '\n' + MessageCatalogue.format(locale, "operator.console.notice.waiver.reason",
+                                Map.of(REASON, TerminalSanitizer.sanitizeLine(reason)));
+        }
+        return notice;
     }
 
     /**
@@ -552,19 +574,241 @@ public final class ConsoleNotice {
             return null;
         }
         return switch (kind) {
-            case QUESTION -> questionNotice(locale, payload, style);
-            case WAIVER -> waiverNotice(locale, payload, style);
+            case QUESTION -> questionLine(locale, event, payload, style);
+            case WAIVER -> waiverLine(locale, event, payload, style);
             case ANSWERED_ELSEWHERE -> answeredElsewhere(locale, payload, style);
             case PAIRED -> formatPairedNotice(locale, pairedLabel(locale, payload), style);
             case FRESH_CODE -> freshCodeNotice(locale, payload, style);
-            case OPERATOR_WAIT -> formatOperatorWait(locale, scopeOf(event), detailOf(payload),
-                                isEpicScope(event, payload), style);
+            case OPERATOR_WAIT -> holdLine(locale, kind.notice(), scopeOf(event), detailOf(payload),
+                                isEpicScope(event, payload), event, payload, style);
             case INTEGRITY_HOLD, STALLED, CONDITION, HELD, LANDING_FAILED, FINDINGS, SETUP, CREDENTIAL, CLEANUP_DUE ->
-                formatHoldNotice(locale, kind.notice(), scopeOf(event), detailOf(payload),
-                                    kind == EventKind.LANDING_FAILED ? landingWhat(event, payload) : OTHER, style);
+                holdLine(locale, kind.notice(), scopeOf(event), detailOf(payload),
+                                    isEpicScope(event, payload), event, payload, style);
             case REPORT -> formatReportNotice(locale, reportOf(payload), style);
             case HOLD -> null;
         };
+    }
+
+    /**
+     * Formats the one-line notice of a question, with the recommendation shown only for a
+     * reversible decision (the decision dialogue hides it behind {@code ?r} for a costly or
+     * irreversible one).
+     */
+    private static String questionLine(String locale, Map<String, Object> event, Map<String, Object> payload,
+                        Style style) {
+        var source = decisionSource(payload);
+        var id = TerminalSanitizer.sanitizeLine(textOr(source, ID, textOr(payload, ID, "Q-???")));
+        var subject = subjectOf(locale, source, payload);
+        var summary = summaryOf(locale, source);
+        var recommendation = isReversible(source) ? recommendationOf(source) : null;
+        var detail = recommendation != null ? summary + Glyphs.SEP + recommendation : summary;
+        return noticeLine(locale, "decision", id, subject, detail, "answer " + id, style);
+    }
+
+    /**
+     * @param source the decision envelope
+     * @return {@code true} unless the decision says it is costly or cannot be undone
+     */
+    private static boolean isReversible(Map<String, Object> source) {
+        var reversibility = stringOf(source, "reversibility");
+        return reversibility == null || reversibility.isBlank() || "reversible".equalsIgnoreCase(reversibility);
+    }
+
+    /**
+     * Formats the one-line notice of a waiver request, with its reason when the event carries one.
+     */
+    private static String waiverLine(String locale, Map<String, Object> event, Map<String, Object> payload,
+                        Style style) {
+        var source = decisionSource(payload);
+        var id = TerminalSanitizer.sanitizeLine(textOr(source, ID, textOr(payload, ID, "WR-?")));
+        var subject = subjectOf(locale, source, payload);
+        var reason = firstText(source, payload, REASON, "cause", null);
+        var detail = reason != null && !reason.isBlank()
+                            ? TerminalSanitizer.sanitizeLine(reason)
+                            : gateDetail(locale, firstText(source, payload, "waiver_gate", "gate", null));
+        return noticeLine(locale, "waiver", id, subject, detail, "answer " + id, style);
+    }
+
+    private static String gateDetail(String locale, @Nullable String gate) {
+        if (gate == null || gate.isBlank()) {
+            return "";
+        }
+        return MessageCatalogue.format(locale, "operator.console.notice.gate",
+                            Map.of("gate", Display.gate(locale, TerminalSanitizer.sanitizeLine(gate))));
+    }
+
+    /**
+     * @return the decision's title or summary as its subject, or the scope when it carries neither
+     */
+    private static String subjectOf(String locale, Map<String, Object> source, Map<String, Object> payload) {
+        var title = firstText(source, payload, "title", "summary", null);
+        if (title != null && !title.isBlank()) {
+            return TerminalSanitizer.sanitizeLine(title);
+        }
+        var description = firstText(source, payload, "description", "text", null);
+        if (description != null && !description.isBlank()) {
+            return TerminalSanitizer.sanitizeLine(description);
+        }
+        return catalogueScope(locale, scopeForNotice(source, payload));
+    }
+
+    /**
+     * Formats the one-line notice of a hold or wait kind.
+     */
+    private static String holdLine(String locale, String kind, String scope, @Nullable String detail, boolean epic,
+                        Map<String, Object> event, Map<String, Object> payload, Style style) {
+        var safeScope = TerminalSanitizer.sanitizeLine(scope);
+        var safeDetail = TerminalSanitizer.sanitizeLine(detail);
+        var contractKind = kind.equals("operator_wait") ? "waits_for_you" : kind;
+        String subject;
+        String alternative = "";
+        String command;
+        switch (kind) {
+            case "operator_wait" -> {
+                subject = epic ? "epic " + safeScope : "plan " + safeScope;
+                alternative = safeDetail;
+                command = epic ? "epic " + safeScope : "plan " + safeScope;
+            }
+            case "held" -> {
+                subject = safeScope;
+                alternative = MessageCatalogue.format(locale, "operator.console.badge.held",
+                                    Map.of(COUNT, leadingCount(safeDetail)));
+                command = "epic " + safeScope;
+            }
+            case "landing_failed" -> {
+                subject = safeScope;
+                alternative = safeDetail;
+                command = "epic " + safeScope;
+            }
+            case "findings" -> {
+                subject = safeScope;
+                alternative = MessageCatalogue.format(locale, "operator.console.badge.findings",
+                                    Map.of(COUNT, leadingCount(safeDetail)));
+                command = "epic findings " + safeScope;
+            }
+            case "setup" -> {
+                subject = safeScope;
+                alternative = safeDetail;
+                command = "project setup " + safeScope;
+            }
+            case "credential" -> {
+                subject = safeScope.isBlank()
+                                    ? (safeDetail.isBlank()
+                                                        ? MessageCatalogue.format(locale, "common.unknown", Map.of())
+                                                        : safeDetail)
+                                    : safeScope;
+                alternative = safeScope.isBlank() ? "" : safeDetail;
+                command = "credentials";
+            }
+            case "cleanup_due" -> {
+                subject = "";
+                alternative = "";
+                command = "cleanup";
+            }
+            case "other" -> {
+                subject = safeScope;
+                alternative = safeDetail;
+                command = "plans";
+            }
+            default -> {
+                subject = safeScope;
+                alternative = safeDetail;
+                command = "plan " + safeScope;
+            }
+        }
+        return noticeLine(locale, contractKind, "", subject, alternative, command, style);
+    }
+
+    /**
+     * Formats one one-line notice: {@code ! Act id  subject · detail  →  command}, the act and id
+     * and the command in bold, the leading {@code !} in the attention colour.
+     */
+    static String noticeLine(String locale, String kind, String id, String subject, String detail, String command,
+                        Style style) {
+        Objects.requireNonNull(style, KEY_STYLE);
+        var act = MessageCatalogue.format(locale, "operator.overview.act." + kind, Map.of());
+        boolean hasId = id != null && !id.isBlank();
+        boolean hasSubject = subject != null && !subject.isBlank();
+        boolean hasDetail = detail != null && !detail.isBlank();
+        String key;
+        if (!hasId && !hasSubject && !hasDetail) {
+            key = "operator.console.notice.line.act_only";
+        } else if (hasId && hasDetail) {
+            key = "operator.console.notice.line";
+        } else if (hasId) {
+            key = "operator.console.notice.line.plain";
+        } else if (hasDetail) {
+            key = "operator.console.notice.line.no_id";
+        } else {
+            key = "operator.console.notice.line.no_id_plain";
+        }
+        var body = MessageCatalogue.format(locale, key, Map.of("act", act, "id", hasId ? id : "",
+                            SUBJECT, subject != null ? subject : "", DETAIL, hasDetail ? detail : "",
+                            "command", command != null ? command : ""));
+        var sep = body.indexOf("  ");
+        if (sep > 0) {
+            body = style.paint(Style.Role.PLACE, body.substring(0, sep)) + body.substring(sep);
+        }
+        if (command != null && !command.isBlank()) {
+            var idx = body.lastIndexOf(command);
+            if (idx >= 0) {
+                body = body.substring(0, idx) + style.paint(Style.Role.PLACE, command)
+                                    + body.substring(idx + command.length());
+            }
+        }
+        return style.paint(Style.Role.ATTENTION, Glyphs.NEEDS) + " " + body;
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param kind   the notice kind
+     * @param where  the place the item names
+     * @param style  the colour roles and weights the terminal allows
+     * @return the one-line notice of a needs-operator item that no other event announces
+     */
+    static String formatNeedsLine(String locale, NeedsOperatorKind kind, String where, Style style) {
+        return holdLine(locale, kind.value(), where, "", false, Map.of(), Map.of(), style);
+    }
+
+    /**
+     * @param raw a scope text such as {@code plan fix-relay}
+     * @return the scope with its wire word replaced by the catalogue's word
+     */
+    static String catalogueScopeText(String locale, @Nullable String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "";
+        }
+        var text = TerminalSanitizer.sanitizeLine(raw);
+        var space = text.indexOf(' ');
+        var first = space < 0 ? text : text.substring(0, space);
+        var lower = first.toLowerCase(java.util.Locale.ROOT);
+        if (List.of("plan", "epic", "project", "machine").contains(lower)
+                            && MessageCatalogue.hasKey(locale, "common.kind." + lower)) {
+            var word = MessageCatalogue.format(locale, "common.kind." + lower, Map.of());
+            return space < 0 ? word : word + text.substring(space);
+        }
+        return text;
+    }
+
+    private static String catalogueScope(String locale, String scope) {
+        return catalogueScopeText(locale, scope);
+    }
+
+    private static String scopeForNotice(Map<String, Object> source, Map<String, Object> event) {
+        var subject = firstText(source, event, SUBJECT, SCOPE, null);
+        var scope = firstText(source, event, SCOPE, SUBJECT, null);
+        if (subject != null && !subject.isBlank()
+                            && (scope == null || scope.isBlank() || isBareScopeWord(scope))) {
+            return subject;
+        }
+        if (scope != null && !scope.isBlank()) {
+            return scope;
+        }
+        return subject != null ? subject : "plan";
+    }
+
+    private static boolean isBareScopeWord(String text) {
+        return List.of("plan", "epic", "project", "machine").contains(text.trim().toLowerCase(java.util.Locale.ROOT));
     }
 
     /**
@@ -694,44 +938,6 @@ public final class ConsoleNotice {
         return MessageCatalogue.hasKey(locale, key)
                             ? MessageCatalogue.format(locale, key, Map.of())
                             : TerminalSanitizer.sanitizeLine(channel);
-    }
-
-    /**
-     * Formats the question notice of a decision: the envelope the runtime pushes nests it under
-     * {@code decision}, the legacy data carries the fields at the top; the summary is the shared
-     * {@code decision.blocks.<what>} label and the recommendation names its option's label.
-     *
-     * @param locale the interface locale
-     * @param event  the event data
-     * @return the question notice
-     */
-    private static String questionNotice(String locale, Map<String, Object> event, Style style) {
-        var source = decisionSource(event);
-        return formatQuestion(locale,
-                            TerminalSanitizer.sanitizeLine(textOr(source, ID, textOr(event, ID, "Q-???"))),
-                            TerminalSanitizer.sanitizeLine(firstText(source, event, SCOPE, SUBJECT, "plan")),
-                            summaryOf(locale, source),
-                            firstText(source, event, "description", "text", null),
-                            recommendationOf(source),
-                            style);
-    }
-
-    /**
-     * Formats the waiver notice: a waiver request shares the decision envelope (and the
-     * {@code decision.opened} event) with a question, and names its gate instead of a recommendation.
-     *
-     * @param locale the interface locale
-     * @param event  the event data
-     * @param style  the colour roles and weights the terminal allows
-     * @return the waiver notice
-     */
-    private static String waiverNotice(String locale, Map<String, Object> event, Style style) {
-        var source = decisionSource(event);
-        return formatWaiverRequest(locale,
-                            TerminalSanitizer.sanitizeLine(textOr(source, ID, textOr(event, ID, "WR-?"))),
-                            TerminalSanitizer.sanitizeLine(firstText(source, event, SCOPE, SUBJECT, "plan")),
-                            firstText(source, event, "waiver_gate", "gate", null),
-                            style);
     }
 
     /**

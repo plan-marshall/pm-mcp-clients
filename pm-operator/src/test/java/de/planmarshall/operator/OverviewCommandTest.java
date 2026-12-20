@@ -379,7 +379,8 @@ class OverviewCommandTest {
 
             var consolePromptBuf = new StringWriter();
             AsciiOutput.of(new PrintWriter(consolePromptBuf, true), Map.of("LANG", "C"))
-                                .print(ConsolePrompt.format("en", List.of("1 question", "setup 2/7"), false));
+                                .print(ConsolePrompt.format("en", 1, null, false,
+                                                    new de.planmarshall.operator.tui.Style(false, false)));
             assertAsciiOutput("ConsolePrompt", consolePromptBuf.toString());
 
             var reviewDialogue = executeMockLangC(runningWork, "q\n", "epic", "findings", "relay-hardening");

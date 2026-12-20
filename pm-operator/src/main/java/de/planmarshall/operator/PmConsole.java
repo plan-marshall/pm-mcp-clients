@@ -124,6 +124,17 @@ public final class PmConsole {
     private final AtomicReference<List<ConsoleBadge>> badges = new AtomicReference<>(List.of());
     private final ConsoleNoticeBuffer noticeBuffer;
     private final NeedsOperatorNotices needsNotices = new NeedsOperatorNotices();
+    /** The runtime's last status read, from which the status block, prompt and title are drawn. */
+    private final AtomicReference<Map<String, Object>> lastStatus = new AtomicReference<>(Map.of());
+    /** The runtime's lifecycle state, as the status read last reported it. */
+    private final AtomicReference<String> lifecycle = new AtomicReference<>("running");
+    private final AtomicInteger runningPlans = new AtomicInteger();
+    private final AtomicInteger pausedPlans = new AtomicInteger();
+    private final AtomicInteger unreadReports = new AtomicInteger();
+    /** The last event id the stream delivered, sent as {@code Last-Event-ID} on reconnect. */
+    private volatile @Nullable String lastEventId;
+    /** How many consecutive reconnects failed, for the exponential backoff. */
+    private int reconnectAttempts;
 
     /** The completer the console installed in its line reader, read back by the pin in the test. */
     private @Nullable StringsCompleter installedCompleter;
@@ -251,6 +262,10 @@ public final class PmConsole {
                                 .toList();
         }
         badges.set(List.copyOf(initialBadges));
+        lastStatus.set(entryResult.status());
+        lifecycle.set(lifecycleOf(entryResult.status()));
+        readStatusExtras();
+        printStatusBlock(out, terminal);
         updateWindowTitle(terminal);
         printFullScreenHint(out, terminal);
 
@@ -305,12 +320,10 @@ public final class PmConsole {
                 // text): a checkout directory such as `%{repo%}` must reach the screen as typed, so
                 // the badges are escaped here, where the prompt is built, and never in the badge
                 // itself — the window title carries the unescaped text.
-                var promptBadges = badges.get().stream()
-                                    .map(ConsoleBadge::text)
-                                    .map(badge -> badge.replace("%", "%%"))
-                                    .toList();
-                var line = reader.readLine(ascii(ConsolePrompt.format(locale, promptBadges, reconnecting.get(),
-                                    OperatorStyle.of(context, reader.getTerminal()))));
+                var prompt = ConsolePrompt.format(locale, ConsoleStatusBlock.needsCount(lastStatus.get()),
+                                    lifecycle.get(), reconnecting.get(),
+                                    OperatorStyle.of(context, reader.getTerminal())).replace("%", "%%");
+                var line = reader.readLine(ascii(prompt));
                 return line == null ? null : line.trim();
             } catch (UserInterruptException e) {
                 var partial = e.getPartialLine();
@@ -380,6 +393,9 @@ public final class PmConsole {
                 return;
             }
         }
+        // Enter on the empty prompt prints the status block of the agreed console design.
+        printStatusBlock(out, terminal);
+        out.flush();
     }
 
     private void continueProjectOnboarding(String address, PrintWriter out, LineReader reader, Terminal terminal) {
@@ -465,6 +481,9 @@ public final class PmConsole {
                                 ? fetchProjectBadgesSafe(locale, runtime, Duration.ofNanos(remainingNanos))
                                 : previousProjectBadges();
             badges.set(List.copyOf(EntryFlow.consoleBadges(locale, status, projectBadges, machineSteps)));
+            lastStatus.set(status);
+            lifecycle.set(lifecycleOf(status));
+            readStatusExtras();
         } catch (IOException _) {
             // the badge keeps what the entry flow reported
             return;
@@ -800,39 +819,116 @@ public final class PmConsole {
      *         leaves
      */
     private boolean followEventStream(LineReader reader, Terminal terminal) {
-        try (var exchange = context.runtime(false).open(HttpRequest.get("/api/v1/events"))) {
+        var request = HttpRequest.get("/api/v1/events");
+        if (lastEventId != null && !lastEventId.isBlank()) {
+            request = request.withHeader("Last-Event-ID", lastEventId);
+        }
+        try (var exchange = context.runtime(false).open(request)) {
             // A stream may have missed every event held before it opened — including answers given
             // while it was unreachable, and the first connection's own: read the state now.
             refreshBadges(terminal);
-            reconnecting.set(false);
+            var wasReconnecting = reconnecting.getAndSet(false);
+            reconnectAttempts = 0;
+            if (wasReconnecting) {
+                printReconnected(reader);
+            }
             var sseReader = exchange.events();
             SseEvent event;
             while (running.get() && (event = sseReader.next()) != null) {
+                if (event.id() != null && !event.id().isBlank()) {
+                    lastEventId = event.id();
+                }
                 handleSseEvent(event, reader);
             }
-            return reconnectDelay();
-        } catch (IOException _) {
-            return reconnectDelay();
+            return reconnectDelay(reader, null, sseReader.retryMillis());
+        } catch (IOException e) {
+            var reason = e.getMessage() != null && !e.getMessage().isBlank()
+                                ? e.getMessage() : e.getClass().getSimpleName();
+            return reconnectDelay(reader, reason, 0L);
         }
     }
 
     /**
-     * Waits out the back-off before the next connection.
+     * Prints the reconnect line above the prompt once the event stream is back.
      *
+     * @param reader the line reader the line is printed above
+     */
+    private void printReconnected(LineReader reader) {
+        var status = lastStatus.get();
+        var version = JsonTree.string(status, "version");
+        var time = LocalTime.now(ZoneId.systemDefault()).format(TIME_FORMATTER);
+        var questions = countKinds(status, de.planmarshall.api.overview.NeedsOperatorKind.DECISION,
+                            de.planmarshall.api.overview.NeedsOperatorKind.WAIVER);
+        var line = MessageCatalogue.format(locale(), "operator.console.connection.back", Map.of(
+                            "version", version != null && !version.isBlank()
+                                                ? TerminalSanitizer.sanitizeLine(version)
+                                                : MessageCatalogue.format(locale(), "common.unknown", Map.of()),
+                            "time", time, "questions", questions, "plans", runningPlans.get()));
+        reader.printAbove(ascii(line));
+    }
+
+    private static int countKinds(@Nullable Map<String, Object> status,
+                        de.planmarshall.api.overview.NeedsOperatorKind... kinds) {
+        if (status == null || !(status.get("needs_operator") instanceof Map<?, ?> needs)) {
+            return 0;
+        }
+        var wanted = Set.of(kinds);
+        int total = 0;
+        for (var entry : needs.entrySet()) {
+            var kind = de.planmarshall.api.overview.NeedsOperatorKind.fromWireOrOther(String.valueOf(entry.getKey()));
+            if (wanted.contains(kind)) {
+                total += ConsoleNotice.wholeCount(entry.getValue());
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Waits out the back-off before the next connection, reporting the loss once above the prompt.
+     *
+     * @param reader      the line reader the lost-connection line is printed above
+     * @param reason      the reason the connection failed, or {@code null} when the stream ended
+     * @param retryMillis the delay the runtime named in a {@code retry:} field, {@code 0} for none
      * @return {@code true} while the console still runs, {@code false} when it leaves
      */
-    private boolean reconnectDelay() {
+    private boolean reconnectDelay(LineReader reader, @Nullable String reason, long retryMillis) {
         if (!running.get()) {
             return false;
         }
-        reconnecting.set(true);
+        if (!reconnecting.getAndSet(true)) {
+            var text = MessageCatalogue.format(locale(), "operator.console.connection.lost", Map.of(
+                                "reason", reason != null && !reason.isBlank()
+                                                    ? TerminalSanitizer.sanitizeLine(reason)
+                                                    : MessageCatalogue.format(locale(), "common.unknown", Map.of())));
+            reader.printAbove(ascii(text));
+        }
+        reconnectAttempts++;
+        var delay = reconnectDelayMillis(reconnectAttempts, retryMillis,
+                            java.util.concurrent.ThreadLocalRandom.current());
         try {
-            Thread.sleep(1000);
+            Thread.sleep(delay);
             return true;
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
             return false;
         }
+    }
+
+    /**
+     * Computes the wait before the next reconnection attempt: the runtime's own retry delay or one
+     * second, doubled up to thirty seconds per consecutive failure, plus up to a quarter of jitter.
+     *
+     * @param attempt     the consecutive failure count, starting at 1
+     * @param retryMillis the delay the runtime named, or {@code 0} for none
+     * @param random      the source of the jitter
+     * @return the delay in milliseconds
+     */
+    static long reconnectDelayMillis(int attempt, long retryMillis, java.util.Random random) {
+        long base = retryMillis > 0 ? retryMillis : 1000L;
+        int shift = Math.min(Math.max(0, attempt - 1), 5);
+        long delay = Math.min(30_000L, base << shift);
+        long jitter = random != null ? (long) (random.nextDouble() * (delay / 4.0)) : 0L;
+        return delay + jitter;
     }
 
     /**
@@ -957,6 +1053,9 @@ public final class PmConsole {
             if (!refreshed.equals(badges.get())) {
                 badges.set(List.copyOf(refreshed));
             }
+            lastStatus.set(status);
+            lifecycle.set(lifecycleOf(status));
+            readStatusExtras();
         } catch (IOException _) {
             // the runtime did not answer this read: keep the badges it last gave us
             return;
@@ -964,6 +1063,74 @@ public final class PmConsole {
             badgeRefreshLock.unlock();
         }
         updateWindowTitle(terminal);
+    }
+
+    /**
+     * Reads the plan counts and the unread report count the status block shows. A read that fails
+     * keeps the last counts, so a stopped or unreachable runtime never clears the figures in the
+     * greeting.
+     */
+    private void readStatusExtras() {
+        try {
+            var response = context.runtime(false).send(HttpRequest.get("/api/v1/plans"));
+            if (response.status() == 200) {
+                var body = JsonTree.asObject(JsonTree.parse(response.body()));
+                if (body != null && body.get("plans") instanceof List<?> plans) {
+                    int running = 0;
+                    int paused = 0;
+                    for (var plan : plans) {
+                        var map = JsonTree.asObject(plan);
+                        var state = map != null ? JsonTree.string(map, "state") : null;
+                        if ("running".equalsIgnoreCase(state) || "pausing".equalsIgnoreCase(state)) {
+                            running++;
+                        } else if ("paused".equalsIgnoreCase(state)) {
+                            paused++;
+                        }
+                    }
+                    runningPlans.set(running);
+                    pausedPlans.set(paused);
+                }
+            }
+        } catch (IOException _) {
+            // keep the last counts
+        }
+        try {
+            var response = context.runtime(false).send(HttpRequest.get("/api/v1/reports"));
+            if (response.status() == 200) {
+                var body = JsonTree.asObject(JsonTree.parse(response.body()));
+                if (body != null) {
+                    var unread = ConsoleNotice.wholeCount(body.get("unread_count"));
+                    unreadReports.set(unread);
+                }
+            }
+        } catch (IOException _) {
+            // keep the last count
+        }
+    }
+
+    private void printStatusBlock(PrintWriter out, @Nullable Terminal terminal) {
+        var terminalWidth = terminal != null ? terminal.getColumns() : 0;
+        var block = ConsoleStatusBlock.format(locale(), lastStatus.get(), runningPlans.get(), pausedPlans.get(),
+                            unreadReports.get(), terminalWidth, OperatorStyle.of(context));
+        for (var line : block.split("\n")) {
+            out.println(AsciiOutput.text(context, line));
+        }
+        var statusVersion = JsonTree.string(lastStatus.get(), "version");
+        var ownVersion = de.planmarshall.api.PmVersion.current();
+        if (statusVersion != null && !statusVersion.isBlank() && !statusVersion.equals(ownVersion)) {
+            out.println(AsciiOutput.text(context, MessageCatalogue.format(locale(), "operator.system.console_older",
+                                Map.of("runtime", TerminalSanitizer.sanitizeLine(statusVersion),
+                                                    "console", ownVersion))));
+        }
+        out.flush();
+    }
+
+    private static String lifecycleOf(@Nullable Map<String, Object> status) {
+        if (status == null) {
+            return "running";
+        }
+        var raw = JsonTree.string(status, "lifecycle_state");
+        return raw == null || raw.isBlank() ? "running" : raw.toLowerCase(java.util.Locale.ROOT);
     }
 
     private List<ConsoleBadge> fetchProjectBadgesSafe(String locale, RuntimeClient runtime, Duration bound) {
@@ -1315,13 +1482,34 @@ public final class PmConsole {
     }
 
     private void updateWindowTitle(Terminal terminal) {
-        var title = new StringBuilder("pm-operator");
-        if (!badges.get().isEmpty()) {
-            title.append(" [")
-                                .append(String.join(Glyphs.SEP, badges.get().stream().map(ConsoleBadge::text).toList()))
-                                .append(']');
+        var badgeTexts = badges.get().stream().map(ConsoleBadge::text).toList();
+        TerminalTitle.set(terminal, context.environment(), context.isInteractiveTerminal(),
+                            fitTitle(badgeTexts, terminal.getColumns()));
+    }
+
+    /**
+     * Fits the window title to the terminal width by whole badges, never cutting a badge.
+     *
+     * @param badges the whole badge texts, in order
+     * @param width  the terminal width in cells, or {@code 0} when unknown
+     * @return the window title: {@code pm-operator} with the badges that fit
+     */
+    static String fitTitle(List<String> badges, int width) {
+        var chosen = new ArrayList<String>();
+        for (var badge : badges) {
+            var candidate = "pm-operator [" + String.join(Glyphs.SEP, append(chosen, badge)) + "]";
+            if (width > 0 && de.planmarshall.operator.tui.TuiLayout.displayWidth(candidate) > width) {
+                break;
+            }
+            chosen.add(badge);
         }
-        TerminalTitle.set(terminal, context.environment(), context.isInteractiveTerminal(), title.toString());
+        return chosen.isEmpty() ? "pm-operator" : "pm-operator [" + String.join(Glyphs.SEP, chosen) + "]";
+    }
+
+    private static List<String> append(List<String> chosen, String next) {
+        var copy = new ArrayList<>(chosen);
+        copy.add(next);
+        return copy;
     }
 
     private static String namedScope(@Nullable String scope, Map<String, Object> eventMap) {

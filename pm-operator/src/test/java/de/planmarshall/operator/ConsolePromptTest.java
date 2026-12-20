@@ -23,6 +23,7 @@ import java.util.Collections;
 import java.util.List;
 
 import de.planmarshall.api.overview.NeedsOperatorKind;
+import de.planmarshall.operator.tui.Style;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -38,55 +39,56 @@ class ConsolePromptTest {
     @DisplayName("prompt formatting")
     class PromptFormatting {
 
+        private final Style plain = new Style(false, false);
+
         @Test
-        @DisplayName("renders default prompt when badges are null or empty")
+        @DisplayName("renders the plain prompt when nothing needs the operator")
         void defaultPrompt() {
             assertAll(
-                                () -> assertEquals("pm › ", ConsolePrompt.format(null, false)),
-                                () -> assertEquals("pm › ", ConsolePrompt.format(Collections.emptyList(), false))
+                                () -> assertEquals("pm › ", ConsolePrompt.format(0, null, false, plain)),
+                                () -> assertEquals("pm › ", ConsolePrompt.format("de", 0, "running", false, plain))
             );
         }
 
         @Test
-        @DisplayName("renders reconnecting prompt when reconnecting")
-        void reconnectingPrompt() {
-            assertAll(
-                                () -> assertEquals("pm (reconnecting) › ", ConsolePrompt.format(null, true)),
-                                () -> assertEquals("pm (reconnecting) › ", ConsolePrompt.format(List.of("1 question"), true))
-            );
-        }
-
-        @Test
-        @DisplayName("renders single badge")
-        void singleBadge() {
-            var prompt = ConsolePrompt.format(List.of("1 question"), false);
-            assertEquals("pm [1 question] › ", prompt);
-        }
-
-        @Test
-        @DisplayName("renders two and three badges joined by middle dot")
-        void twoAndThreeBadges() {
-            var two = ConsolePrompt.format(List.of("1 question", "setup 3/7"), false);
-            var three = ConsolePrompt.format(List.of("2 questions", "1 waiver request", "setup 3/7"), false);
+        @DisplayName("renders the needs count as pm !18 › and fits 80 columns")
+        void needsCount() {
+            var prompt = ConsolePrompt.format("en", 18, "running", false, plain);
 
             assertAll(
-                                () -> assertEquals("pm [1 question · setup 3/7] › ", two),
-                                () -> assertEquals("pm [2 questions · 1 waiver request · setup 3/7] › ", three)
+                                () -> assertEquals("pm !18 › ", prompt),
+                                () -> assertTrue(prompt.length() < 80, prompt),
+                                () -> assertEquals("pm !18 › ", ConsolePrompt.format("de", 18, null, false, plain))
             );
         }
 
         @Test
-        @DisplayName("truncates more than three badges to first three and plus remainder count")
-        void truncateMoreThanThreeBadges() {
-            var badges = List.of(
-                                "2 questions",
-                                "1 waiver request",
-                                "1 stalled",
-                                "1 needs a fix",
-                                "setup 3/7"
+        @DisplayName("renders the lost connection, stopped, stopping and upgrading states")
+        void lifecycleStates() {
+            assertAll(
+                                () -> assertEquals("pm ✗ reconnecting › ",
+                                                    ConsolePrompt.format("en", 18, null, true, plain)),
+                                () -> assertEquals("pm ✗ verbinde neu › ",
+                                                    ConsolePrompt.format("de", 18, null, true, plain)),
+                                () -> assertEquals("pm (stopped) › ",
+                                                    ConsolePrompt.format("en", 3, "stopped", false, plain)),
+                                () -> assertEquals("pm [stopping] › ",
+                                                    ConsolePrompt.format("en", 3, "draining", false, plain)),
+                                () -> assertEquals("pm [upgrading] › ",
+                                                    ConsolePrompt.format("en", 3, "upgrading", false, plain))
             );
-            var prompt = ConsolePrompt.format(badges, false);
-            assertEquals("pm [2 questions · 1 waiver request · 1 stalled · +2] › ", prompt);
+        }
+
+        @Test
+        @DisplayName("paints the needs glyph in the attention colour only")
+        void paintedGlyph() {
+            var painted = ConsolePrompt.format("en", 18, null, false, new Style(true, true));
+
+            assertAll(
+                                () -> assertTrue(painted.contains("\u001b[33m!"), painted),
+                                () -> assertTrue(painted.endsWith("18 › "), painted),
+                                () -> assertFalse(painted.contains("\u001b[33m18"), painted)
+            );
         }
     }
 

@@ -1,0 +1,18 @@
+# Screen captures for the agreed console design (PLAN-23): the greeting's status block,
+# a pushed notice and Enter on the empty prompt, at 80 and 120 columns in en and de.
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys | broadcast
+
+greeting-80-en | fully-onboarded | - |  | exit\n | 80x24 | en_US.UTF-8 | - | - | -
+greeting-120-en | fully-onboarded | - |  | exit\n | 120x40 | en_US.UTF-8 | - | - | -
+greeting-80-de | fully-onboarded | - |  | exit\n | 80x24 | de_DE.UTF-8 | - | - | -
+greeting-120-de | fully-onboarded | - |  | exit\n | 120x40 | de_DE.UTF-8 | - | - | -
+
+pushed-notice-80-en | fully-onboarded | - |  | exit\n | 80x24 | en_US.UTF-8 | - | - | {"event":"decision.opened","data":{"decision":{"id":"Q-007","subject":"plan fix-relay","blocks":"plan","title":"Drop the legacy endpoints","parts":[{"part_id":"1","question":"How should the conflict be resolved?","options":[{"key":"1","label":"Merge main into the branch"},{"key":"2","label":"Rebase onto main"}],"recommendation":"2"}]}}}
+pushed-notice-120-en | fully-onboarded | - |  | exit\n | 120x40 | en_US.UTF-8 | - | - | {"event":"decision.opened","data":{"decision":{"id":"Q-007","subject":"plan fix-relay","blocks":"plan","title":"Drop the legacy endpoints","parts":[{"part_id":"1","question":"How should the conflict be resolved?","options":[{"key":"1","label":"Merge main into the branch"},{"key":"2","label":"Rebase onto main"}],"recommendation":"2"}]}}}
+pushed-notice-80-de | fully-onboarded | - |  | exit\n | 80x24 | de_DE.UTF-8 | - | - | {"event":"decision.opened","data":{"decision":{"id":"Q-007","subject":"plan fix-relay","blocks":"plan","title":"Drop the legacy endpoints","parts":[{"part_id":"1","question":"How should the conflict be resolved?","options":[{"key":"1","label":"Merge main into the branch"},{"key":"2","label":"Rebase onto main"}],"recommendation":"2"}]}}}
+pushed-notice-120-de | fully-onboarded | - |  | exit\n | 120x40 | de_DE.UTF-8 | - | - | {"event":"decision.opened","data":{"decision":{"id":"Q-007","subject":"plan fix-relay","blocks":"plan","title":"Drop the legacy endpoints","parts":[{"part_id":"1","question":"How should the conflict be resolved?","options":[{"key":"1","label":"Merge main into the branch"},{"key":"2","label":"Rebase onto main"}],"recommendation":"2"}]}}}
+
+empty-enter-80-en | fully-onboarded | - |  | exit\n | 80x24 | en_US.UTF-8 | - | \n | -
+empty-enter-120-en | fully-onboarded | - |  | exit\n | 120x40 | en_US.UTF-8 | - | \n | -
+empty-enter-80-de | fully-onboarded | - |  | exit\n | 80x24 | de_DE.UTF-8 | - | \n | -
+empty-enter-120-de | fully-onboarded | - |  | exit\n | 120x40 | de_DE.UTF-8 | - | \n | -

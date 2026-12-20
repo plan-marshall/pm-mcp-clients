@@ -28,6 +28,7 @@ public final class SseReader {
     private final InputStream in;
     private boolean skipLineFeed;
     private @Nullable String lastEventId;
+    private long retryMillis;
 
     /**
      * @param in the decoded body stream
@@ -71,9 +72,35 @@ public final class SseReader {
             case "data" -> pending.appendData(value);
             case "event" -> pending.event = value;
             case "id" -> acceptEventId(value);
+            case "retry" -> acceptRetry(value);
             default -> {
-                // "retry" and unknown fields are ignored
+                // unknown fields are ignored
             }
+        }
+    }
+
+    /**
+     * @return the reconnection delay in milliseconds the stream named with {@code retry:}, or
+     *         {@code 0} when it named none
+     */
+    public long retryMillis() {
+        return retryMillis;
+    }
+
+    /** Takes a {@code retry} field of ASCII digits as the reconnection delay; any other value is ignored. */
+    private void acceptRetry(String value) {
+        if (value.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            if (value.charAt(i) < '0' || value.charAt(i) > '9') {
+                return;
+            }
+        }
+        try {
+            retryMillis = Long.parseLong(value);
+        } catch (NumberFormatException _) {
+            // a value beyond the long range is ignored, as the event-stream syntax says
         }
     }
 
