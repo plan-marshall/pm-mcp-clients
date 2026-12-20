@@ -218,7 +218,6 @@ public final class EpicViewLevel {
         parts.add("? " + MessageCatalogue.format(locale, "operator.overview.keys.help", Map.of()));
         parts.add("q " + MessageCatalogue.format(locale, "operator.overview.keys.leave", Map.of()));
         parts.add("p " + MessageCatalogue.format(locale, "operator.epic.keys.project", Map.of()));
-        parts.add(Glyphs.ARROW_LEFT + " " + MessageCatalogue.format(locale, "operator.epic.keys.close", Map.of()));
         return String.join("   ", parts);
     }
 

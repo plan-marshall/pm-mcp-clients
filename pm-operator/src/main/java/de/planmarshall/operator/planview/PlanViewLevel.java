@@ -279,7 +279,6 @@ public final class PlanViewLevel {
             parts.add("c " + MessageCatalogue.format(locale, "operator.plan.keys.completion", Map.of()));
         }
         parts.add("p " + MessageCatalogue.format(locale, "operator.plan.keys.project", Map.of()));
-        parts.add(Glyphs.ARROW_LEFT + " " + MessageCatalogue.format(locale, "operator.plan.keys.close", Map.of()));
         parts.add(". " + MessageCatalogue.format(locale, "operator.plan.keys.where", Map.of()));
         parts.add("* " + MessageCatalogue.format(locale, "operator.plan.keys.all", Map.of()));
         parts.add("n " + MessageCatalogue.format(locale, "operator.plan.keys.not_in_plan", Map.of()));

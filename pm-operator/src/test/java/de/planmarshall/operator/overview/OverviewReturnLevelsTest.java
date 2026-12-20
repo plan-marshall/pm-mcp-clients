@@ -531,11 +531,11 @@ class OverviewReturnLevelsTest {
         var workstream = EpicViewLevel.WORKSTREAM_PREFIX + "WS-1";
         app.stack().select(planRow);
 
-        assertTrue(keys.handle(TuiKeyAction.CLOSE));
+        assertTrue(keys.handle(TuiKeyAction.TOGGLE_FOLD));
         assertEquals(workstream, app.stack().selected().id());
         assertTrue(rowIds().contains(planRow), rowIds().toString());
 
-        keys.handle(TuiKeyAction.CLOSE);
+        keys.handle(TuiKeyAction.TOGGLE_FOLD);
         assertEquals(workstream, app.stack().selected().id());
         assertFalse(rowIds().contains(planRow), rowIds().toString());
 

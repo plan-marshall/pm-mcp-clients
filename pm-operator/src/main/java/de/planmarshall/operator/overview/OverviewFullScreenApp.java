@@ -2618,7 +2618,6 @@ public final class OverviewFullScreenApp {
                 case DIGIT_8 -> handleDigit(8);
                 case DIGIT_9 -> handleDigit(9);
                 case NEXT_BAND -> nextBand();
-                case CLOSE -> closeSelected();
                 case ENDED -> openEndedLevel();
                 case RELOAD -> refreshActiveLevels();
                 case BACK -> {
@@ -3438,23 +3437,6 @@ public final class OverviewFullScreenApp {
             return true;
         }
 
-        private void closeSelected() {
-            if (level().kind() == TuiLevel.Kind.EPIC) {
-                var view = currentEpicView.get();
-                if (view == null) {
-                    return;
-                }
-                var selected = stack.selected();
-                var parent = view.closeRow(selected != null ? selected.id() : null);
-                stack.refresh(view.rows(locale));
-                if (parent != null) {
-                    stack.select(parent);
-                }
-                return;
-            }
-            closePlanRow();
-        }
-
         private void expandSelected() {
             var lvl = level();
             var selected = stack.selected();
@@ -3723,19 +3705,6 @@ public final class OverviewFullScreenApp {
             var view = currentPlanView.get();
             if (view != null) {
                 stack.refresh(view.rows(locale));
-            }
-        }
-
-        private void closePlanRow() {
-            var view = currentPlanView.get();
-            var selected = stack.selected();
-            if (view == null || selected == null) {
-                return;
-            }
-            var parent = view.closeRow(selected.id());
-            refreshPlanRows();
-            if (parent != null) {
-                stack.select(parent);
             }
         }
 
@@ -4695,13 +4664,9 @@ public final class OverviewFullScreenApp {
             if (stack.depth() > 1) {
                 stack.back();
                 refreshPoppedLevel();
-                return true;
             }
-            var lvl = level();
-            // Esc on a root stays there: the overview root and the projects root never pop or
-            // turn into another root (15-overview.adoc#full-screen-levels); q leaves the view.
-            // A plan opened by name is the whole view; there is no caller to return to.
-            return lvl.kind() != TuiLevel.Kind.PLAN;
+            // On a root, Esc/←/h stay there; q is the key that leaves the view.
+            return true;
         }
     }
 }

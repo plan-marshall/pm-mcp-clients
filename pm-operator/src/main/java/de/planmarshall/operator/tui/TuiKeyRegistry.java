@@ -259,6 +259,10 @@ public final class TuiKeyRegistry {
     private static List<String> groupKeys(TuiLevel.Kind kind, HelpGroup group) {
         var actions = new ArrayList<String>();
         for (var action : TuiKeyAction.values()) {
+            if (action == TuiKeyAction.BACK && kind == TuiLevel.Kind.OVERVIEW) {
+                // The plans root has no level below it: back does nothing there and is not listed.
+                continue;
+            }
             if (groupOf(action) == group) {
                 var displays = new LinkedHashSet<String>();
                 for (var binding : bindings(kind)) {
@@ -281,7 +285,7 @@ public final class TuiKeyRegistry {
     static HelpGroup groupOf(TuiKeyAction action) {
         return switch (action) {
             case MOVE_UP, MOVE_DOWN, PAGE_UP, PAGE_DOWN, FIRST, LAST -> HelpGroup.MOVE;
-            case OPEN, CLOSE, OPEN_OBJECT -> HelpGroup.OPEN;
+            case OPEN, OPEN_OBJECT -> HelpGroup.OPEN;
             case BACK, LEAVE -> HelpGroup.LEAVE;
             case HELP, SWITCH_VIEW, EPIC, NEXT_BAND -> HelpGroup.VIEWS;
             // Every remaining action acts on the selected row or the view; there is no default, so
@@ -491,7 +495,6 @@ public final class TuiKeyRegistry {
         }
         var key = switch (action) {
             case OPEN -> "operator.plan.keys.open";
-            case CLOSE -> "operator.plan.keys.close";
             case EXPAND_ALL -> "operator.plan.keys.all";
             case WHERE -> "operator.plan.keys.where";
             case NON_LANE -> "operator.plan.keys.not_in_plan";
@@ -680,7 +683,7 @@ public final class TuiKeyRegistry {
         registry.put(TuiLevel.Kind.PLAN, level(planNavigation,
                             footer(MOVE_LABEL, TuiKeyAction.MOVE_UP), footer(ENTER_LABEL, TuiKeyAction.OPEN),
                             footer(Glyphs.ARROW_RIGHT, TuiKeyAction.OPEN),
-                            footer(Glyphs.ARROW_LEFT, TuiKeyAction.CLOSE),
+                            footer(Glyphs.ARROW_LEFT, TuiKeyAction.BACK),
                             footer(".", TuiKeyAction.WHERE), footer("*", TuiKeyAction.EXPAND_ALL),
                             footer("n", TuiKeyAction.NON_LANE), footer("t", TuiKeyAction.TOKENS),
                             footer("d", TuiKeyAction.CHANGES),
@@ -782,8 +785,8 @@ public final class TuiKeyRegistry {
         bindings.add(new Binding(NEWLINE, TuiKeyAction.OPEN));
         bindings.add(new Binding(RIGHT, TuiKeyAction.OPEN));
         bindings.add(new Binding("l", TuiKeyAction.OPEN));
-        bindings.add(new Binding(LEFT, TuiKeyAction.CLOSE));
-        bindings.add(new Binding("h", TuiKeyAction.CLOSE));
+        bindings.add(new Binding(LEFT, TuiKeyAction.BACK));
+        bindings.add(new Binding("h", TuiKeyAction.BACK));
         bindings.add(new Binding(ESC, TuiKeyAction.BACK));
         bindings.add(new Binding("/", TuiKeyAction.FILTER));
         bindings.add(new Binding("r", TuiKeyAction.RELOAD));
