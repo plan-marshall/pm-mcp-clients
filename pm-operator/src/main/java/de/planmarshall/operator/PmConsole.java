@@ -1233,7 +1233,7 @@ public final class PmConsole {
      */
     static long reconnectDelayMillis(int attempt, long retryMillis, Random random) {
         long base = retryMillis > 0 ? retryMillis : 1000L;
-        int shift = Math.clamp((long) attempt - 1L, 0, 5);
+        int shift = Math.clamp(attempt - 1L, 0, 5);
         long delay = Math.min(30_000L, base << shift);
         long jitter = random.nextLong(Math.max(1L, delay / 4 + 1));
         return delay + jitter;
