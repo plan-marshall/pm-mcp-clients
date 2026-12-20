@@ -323,7 +323,7 @@ class PmConsoleEventsTest {
             var environment = new HashMap<>(fixture.environment());
             environment.put("TERM", "xterm-256color");
             try (var terminal = new DumbTerminal("xterm", "xterm-256color",
-                                 new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
+                                     new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
                 var reader = LineReaderBuilder.builder().terminal(terminal).build();
                 var context = new OperatorContext(environment, tempDir, true,
                                     ClientEnvironment.capture(environment), () -> terminal, null);
