@@ -149,6 +149,9 @@ class PrintedColumnsTest {
     void needsRowsAlignAt80Columns() {
         int exitCode = execute("needs");
         var lines = out.toString().lines().filter(line -> !line.isBlank()).toList();
+        var rows = lines.stream()
+                            .filter(line -> !line.isBlank() && Character.isDigit(line.strip().charAt(0)))
+                            .toList();
 
         var actWidth = items.stream()
                             .mapToInt(item -> TuiLayout.displayWidth(
@@ -169,13 +172,13 @@ class PrintedColumnsTest {
 
         assertAll(
                             () -> assertEquals(0, exitCode, err.toString()),
-                            () -> assertEquals(items.size() + 1, lines.size(), String.join("\n", lines)),
+                            () -> assertEquals(items.size(), rows.size(), String.join("\n", lines)),
                             () -> assertTrue(subjectWidth > 0, "the subject keeps room"),
                             () -> assertEquals(80 - maxCommand, commandStart));
         for (int index = 0; index < items.size(); index++) {
             final int rowIndex = index;
             var item = items.get(index);
-            var line = lines.get(index + 1);
+            var line = rows.get(index);
             var act = MessageCatalogue.format("de", "operator.overview.act." + item.kind().value(), Map.of());
             var expectedId = item.kind() == NeedsOperatorKind.DECISION ? "Q-101" : "";
             var scope = MessageCatalogue.format("de", "common.kind.plan", Map.of());
