@@ -253,12 +253,12 @@ class TuiScreenDriverTest {
 
     /**
      * {@code doc/design/terminal-client/16-plan-view.adoc#full-screen-keys}: the keys of the
-     * overview hold on the plan view too. {@code !}, {@code S} and {@code R} apply on the plan view
-     * ({@code 15-overview.adoc#full-screen-key-registry}); {@code E} and {@code Tab} belong to the
-     * projects root and the project levels only and stay unbound there.
+     * overview hold on the plan view too. {@code !}, {@code E}, {@code S} and {@code R} apply on
+     * the plan view ({@code 15-overview.adoc#full-screen-key-registry}); {@code Tab} belongs to the
+     * projects root and the project levels only and stays unbound there.
      */
     @Test
-    @DisplayName("the plan view reaches what waits, the system and the reports with the overview's keys")
+    @DisplayName("the plan view reaches what waits, ended work, the system and the reports with the overview's keys")
     void planViewHoldsTheOverviewsKeys() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {
             var map = new TuiScreenDriver(virtual.terminal(), "en").keyMap(TuiLevel.Kind.PLAN);
@@ -266,7 +266,7 @@ class TuiScreenDriverTest {
                                 () -> assertEquals(TuiKeyAction.WAITS, map.getBound("!")),
                                 () -> assertEquals(TuiKeyAction.SYSTEM, map.getBound("S")),
                                 () -> assertEquals(TuiKeyAction.REPORTS, map.getBound("R")),
-                                () -> assertNull(map.getBound("E")),
+                                () -> assertEquals(TuiKeyAction.ENDED, map.getBound("E")),
                                 () -> assertNull(map.getBound("\t"))
             );
         }

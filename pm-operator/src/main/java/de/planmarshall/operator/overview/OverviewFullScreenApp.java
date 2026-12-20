@@ -470,6 +470,12 @@ public final class OverviewFullScreenApp {
         if (kind == TuiLevel.Kind.EPIC) {
             return TuiKeyRegistry.footer(TuiLevel.Kind.EPIC, locale, 0);
         }
+        if (kind == TuiLevel.Kind.PLAN_ACTIVITY) {
+            var selected = stack.selected();
+            var omitted = selected != null && WorkerActivityLevel.isEntryRowId(selected.id())
+                                ? Set.<TuiKeyAction>of() : Set.of(TuiKeyAction.OPEN);
+            return TuiKeyRegistry.footer(TuiLevel.Kind.PLAN_ACTIVITY, locale, 0, omitted);
+        }
         if (kind == TuiLevel.Kind.SYSTEM) {
             var view = currentSystem.get();
             return view != null ? view.footer(locale) : null;
@@ -1964,7 +1970,7 @@ public final class OverviewFullScreenApp {
                     return;
                 }
                 view.update(fresh, taskState);
-                var rows = view.rows(locale);
+                var rows = view.rows(locale, viewColumns());
                 boolean follow = activityFollow.get();
                 stack.refresh(rows);
                 if (follow && !rows.isEmpty()) {
@@ -2953,7 +2959,15 @@ public final class OverviewFullScreenApp {
             if (kind == TuiLevel.Kind.EPIC) {
                 return epicOpenSelected(selectedId);
             }
-            if (kind == TuiLevel.Kind.PLAN_ACTIVITY || kind == TuiLevel.Kind.PLAN_COMPLETION) {
+            if (kind == TuiLevel.Kind.PLAN_ACTIVITY) {
+                var activity = currentActivity.get();
+                if (activity != null && activity.openRow(selectedId)) {
+                    stack.refresh(activity.rows(locale, viewColumns()));
+                    stack.select(selectedId);
+                }
+                return true;
+            }
+            if (kind == TuiLevel.Kind.PLAN_COMPLETION) {
                 return true;
             }
             if (kind == TuiLevel.Kind.PLAN_CHANGES) {
@@ -3445,8 +3459,9 @@ public final class OverviewFullScreenApp {
                 }
             }
             if (view.openable(rowId)) {
-                view.toggle(rowId, locale);
-                stack.refresh(view.rows(locale));
+                if (view.open(rowId, locale) != null) {
+                    stack.refresh(view.rows(locale));
+                }
             }
             return true;
         }
@@ -3532,7 +3547,7 @@ public final class OverviewFullScreenApp {
                 activities.put(levelId, activity);
                 activityFollow.set(true);
                 var level = TuiLevel.of(TuiLevel.Kind.PLAN_ACTIVITY, levelId, activity.breadcrumb());
-                var rows = activity.rows(locale);
+                var rows = activity.rows(locale, viewColumns());
                 stack.push(level, rows, rows.isEmpty() ? null : rows.getLast().id());
                 return true;
             } catch (IOException | IllegalArgumentException _) {
@@ -3856,6 +3871,20 @@ public final class OverviewFullScreenApp {
             }
             if (kind == TuiLevel.Kind.PROJECT_BY_PLAN || kind == TuiLevel.Kind.PROJECT_BY_EPIC) {
                 return lvl.id();
+            }
+            if (kind == TuiLevel.Kind.EPIC) {
+                var epic = currentEpicView.get();
+                return epic != null ? epic.projectId() : null;
+            }
+            if (kind == TuiLevel.Kind.PLAN || kind == TuiLevel.Kind.PLAN_ACTIVITY
+                                || kind == TuiLevel.Kind.PLAN_CHANGES
+                                || kind == TuiLevel.Kind.PLAN_COMPLETION) {
+                var plan = currentPlanView.get();
+                return plan != null ? plan.projectId() : null;
+            }
+            if (kind == TuiLevel.Kind.SYSTEM) {
+                var system = currentSystem.get();
+                return system != null ? system.projectId() : null;
             }
             return null;
         }

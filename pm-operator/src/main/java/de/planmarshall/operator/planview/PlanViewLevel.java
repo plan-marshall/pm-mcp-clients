@@ -283,10 +283,10 @@ public final class PlanViewLevel {
     }
 
     /**
-     * Opens the selected node one level or, on a leaf, shows its tasks.
+     * Opens the selected node one level; it never toggles an open node closed.
      *
      * @param rowId the selected row
-     * @return {@code true} when the tree changed
+     * @return {@code true} when the node was opened
      */
     public boolean openRow(@Nullable String rowId) {
         if (rowId == null || !rowId.startsWith(NODE_PREFIX)) {
@@ -296,12 +296,7 @@ public final class PlanViewLevel {
         if (node == null || !hasChildren(node)) {
             return false;
         }
-        if (expandedNodes.contains(node.nodeId())) {
-            expandedNodes.remove(node.nodeId());
-        } else {
-            expandedNodes.add(node.nodeId());
-        }
-        return true;
+        return expandedNodes.add(node.nodeId());
     }
 
     /**

@@ -109,7 +109,7 @@ columns it is `↑↓ move   Enter open   Esc back   a actions   q leave   e epi
 
 * The head, the entries and their kinds, the gap where entries gave way to the journal's bound (`plan.activity.gap`), and a harness without an event stream (`plan.activity.server_only`) are those of the shared design; every text and target is printed after the control sequences are removed (xref:04-console.adoc#output-safety[Output Safety]). A link event prints what the link does and the target's title, never the relation word followed by the id; a target without a title falls back to its id, and the id is added in brackets where two targets share a title.
 * *Off track*: the head and the entry name the signal (`repeating`, `no_progress`, `failing_again`, `edit_churn`, `agent_started`), its value and threshold, and what the server did (`show`, `nudge`, `yield`, `restart`); it needs no act and is never a badge of what needs the operator. A `yield` or a `restart` is also the report `task.off_track` (xref:24-reports.adoc[Reports]).
-* The stream is opened only while the level is shown and closed when it is left.
+* `Enter` on an entry opens it: its full text is drawn wrapped below the row, never cut before its command, so a question the worker asked is readable in full; the footer offers `Enter open` only while an entry is selected. The stream is opened only while the level is shown and closed when it is left.
 
 [#changes]
 === The Changes

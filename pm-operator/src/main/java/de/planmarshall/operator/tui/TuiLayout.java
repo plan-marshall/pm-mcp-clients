@@ -579,6 +579,11 @@ public final class TuiLayout {
         var rows = screen.rows();
         var menu = screen.menu();
         int menuAfter = menuAfter(menu, rows, screen.selectedIndex());
+        var menuAtHeader = menu != null && screen.kind() == TuiLevel.Kind.PLAN;
+        if (menuAtHeader) {
+            appendMenu(lines, menu, width, -1);
+            lines.add(new BodyLine(new AttributedString(padLine("", width)), -1));
+        }
         for (int index = 0; index < rows.size(); index++) {
             var row = rows.get(index);
             boolean selected = index == screen.selectedIndex();
@@ -588,7 +593,7 @@ public final class TuiLayout {
                     lines.add(new BodyLine(roleLine(text(DETAIL_INDENT + detail), width, Style.Role.MUTED), index));
                 }
             }
-            if (menu != null && index == menuAfter) {
+            if (!menuAtHeader && menu != null && index == menuAfter) {
                 appendMenu(lines, menu, width, index);
             }
         }
@@ -604,7 +609,8 @@ public final class TuiLayout {
      * @return the narrowest width at which the level's details are drawn
      */
     private static int detailsFromColumns(TuiLevel.Kind kind) {
-        return kind == TuiLevel.Kind.SYSTEM ? COMPACT_COLUMNS : DETAIL_COLUMNS;
+        return kind == TuiLevel.Kind.SYSTEM || kind == TuiLevel.Kind.PLAN_ACTIVITY
+                            ? COMPACT_COLUMNS : DETAIL_COLUMNS;
     }
 
     private static int menuAfter(@Nullable TuiMenu menu, List<TuiRow> rows, int selectedIndex) {

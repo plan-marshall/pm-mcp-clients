@@ -241,6 +241,32 @@ public final class EpicViewLevel {
     }
 
     /**
+     * Opens the row one level; an already open row stays open, never toggles closed.
+     *
+     * @param rowId the row
+     * @param locale the interface locale
+     * @return the row to select after opening, or {@code null}
+     */
+    public @Nullable String open(@Nullable String rowId, String locale) {
+        if (rowId == null) {
+            return null;
+        }
+        if (rowId.startsWith(PLAN_PREFIX)) {
+            var planId = rowId.substring(PLAN_PREFIX.length());
+            var row = rowsById.get(planId);
+            if (row == null || !STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
+                return null;
+            }
+            return expanded.add(planId) ? rowId : null;
+        }
+        if (SOURCES_ID.equals(rowId) || LANDINGS_ID.equals(rowId) || TOKENS_ID.equals(rowId)
+                            || rowId.startsWith(WORKSTREAM_PREFIX)) {
+            return expanded.add(rowId) ? rowId : null;
+        }
+        return null;
+    }
+
+    /**
      * @param rowId the row
      * @param locale the interface locale
      * @return the row to select after opening or closing, or {@code null}

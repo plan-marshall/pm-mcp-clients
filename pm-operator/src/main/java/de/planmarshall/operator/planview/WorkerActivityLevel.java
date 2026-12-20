@@ -27,6 +27,7 @@ import de.planmarshall.api.report.TokenFormat;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 /**
  * The live level of one worker at work: the task's head and the activity stream as plain text
@@ -44,12 +45,14 @@ public final class WorkerActivityLevel {
     private static final String INDENT = "  ";
     private static final String KEY_SEPARATOR = "  ";
     private static final int KIND_COLUMN = 10;
+    private static final int WRAP_MARGIN = 6;
 
     private TaskActivity activity;
     private final String planId;
     private final @Nullable String planTitle;
     private final String nodeId;
     private String taskState;
+    private final Set<String> openedEntries = new HashSet<>();
 
     /**
      * @param planId   the plan id
@@ -140,10 +143,30 @@ public final class WorkerActivityLevel {
     }
 
     /**
-     * @param locale the interface locale
+     * @param rowId a row id
+     * @return {@code true} when the row is one of the worker's activity entries
+     */
+    public static boolean isEntryRowId(@Nullable String rowId) {
+        return rowId != null && rowId.startsWith(ENTRY_PREFIX);
+    }
+
+    /**
+     * Opens an activity entry so that its full text is drawn below the row; an entry is opened
+     * once and never toggled closed, and a row that is not an entry opens nothing.
+     *
+     * @param rowId the selected row
+     * @return {@code true} when the entry became open
+     */
+    public boolean openRow(@Nullable String rowId) {
+        return isEntryRowId(rowId) && openedEntries.add(rowId);
+    }
+
+    /**
+     * @param locale  the interface locale
+     * @param columns the terminal's width in columns
      * @return the head, the off-track banner, the gap, the server-only note, and the entries
      */
-    public List<TuiRow> rows(String locale) {
+    public List<TuiRow> rows(String locale, int columns) {
         var rows = new ArrayList<TuiRow>();
         rows.add(TuiRow.leaf(SUBHEADER_ROW_ID, head(locale)));
         var offTrack = activity.offTrack();
@@ -167,9 +190,55 @@ public final class WorkerActivityLevel {
         var sharedTitles = sharedLinkTitles();
         int index = 0;
         for (var entry : activity.entries()) {
-            rows.add(TuiRow.leaf(ENTRY_PREFIX + index++, entryLine(locale, entry, sharedTitles)));
+            var id = ENTRY_PREFIX + index++;
+            var line = entryLine(locale, entry, sharedTitles);
+            var details = openedEntries.contains(id)
+                                ? String.join("\n", wrap(line, Math.max(20, columns - WRAP_MARGIN))) : null;
+            rows.add(new TuiRow(id, List.of(TuiSegment.plain(line)), details, false, false));
         }
         return rows;
+    }
+
+    /**
+     * @param locale the interface locale
+     * @return the head, the off-track banner, the gap, the server-only note, and the entries
+     */
+    public List<TuiRow> rows(String locale) {
+        return rows(locale, 1000);
+    }
+
+    private static List<String> wrap(String text, int width) {
+        var lines = new ArrayList<String>();
+        var rest = text;
+        while (TuiLayout.displayWidth(rest) > width) {
+            int end = widthEnd(rest, width);
+            int space = rest.lastIndexOf(' ', Math.max(0, end - 1));
+            int cut = space > 0 ? space : end;
+            if (cut <= 0) {
+                cut = Math.max(1, end);
+            }
+            lines.add(rest.substring(0, cut).stripTrailing());
+            rest = rest.substring(cut).stripLeading();
+        }
+        lines.add(rest);
+        return List.copyOf(lines);
+    }
+
+    private static int widthEnd(String text, int width) {
+        int used = 0;
+        int index = 0;
+        int end = 0;
+        while (index < text.length()) {
+            int codePoint = text.codePointAt(index);
+            int cells = TuiLayout.displayWidth(new String(Character.toChars(codePoint)));
+            if (used + cells > width) {
+                break;
+            }
+            used += cells;
+            index += Character.charCount(codePoint);
+            end = index;
+        }
+        return end;
     }
 
     /**

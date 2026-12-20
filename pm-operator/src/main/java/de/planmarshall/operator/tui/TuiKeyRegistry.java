@@ -770,6 +770,7 @@ public final class TuiKeyRegistry {
 
         var activityNavigation = new ArrayList<>(navigation);
         activityNavigation.add(new Binding("a", TuiKeyAction.ACTIONS));
+        activityNavigation.add(new Binding("E", TuiKeyAction.ENDED));
         activityNavigation.add(new Binding("S", TuiKeyAction.SYSTEM));
         activityNavigation.add(new Binding("R", TuiKeyAction.REPORTS));
         registry.put(TuiLevel.Kind.PLAN_ACTIVITY, level(activityNavigation,
@@ -792,6 +793,10 @@ public final class TuiKeyRegistry {
         epicLevel.add(new Binding("p", TuiKeyAction.PROJECT));
         epicLevel.add(new Binding("!", TuiKeyAction.WAITS));
         epicLevel.add(new Binding("*", TuiKeyAction.EXPAND_ALL));
+        epicLevel.add(new Binding("E", TuiKeyAction.ENDED));
+        epicLevel.add(new Binding("S", TuiKeyAction.SYSTEM));
+        epicLevel.add(new Binding("R", TuiKeyAction.REPORTS));
+        epicLevel.add(new Binding(" ", TuiKeyAction.TOGGLE_FOLD));
         registry.put(TuiLevel.Kind.EPIC, level(epicLevel,
                             footer(MOVE_LABEL, TuiKeyAction.MOVE_UP), footer(ENTER_LABEL, TuiKeyAction.OPEN),
                             footer("a", TuiKeyAction.ACTIONS), footer("p", TuiKeyAction.PROJECT),
@@ -801,6 +806,7 @@ public final class TuiKeyRegistry {
 
         var endedNavigation = new ArrayList<>(navigation);
         endedNavigation.add(new Binding("a", TuiKeyAction.ACTIONS));
+        endedNavigation.add(new Binding("E", TuiKeyAction.ENDED));
         endedNavigation.add(new Binding("S", TuiKeyAction.SYSTEM));
         endedNavigation.add(new Binding("R", TuiKeyAction.REPORTS));
         registry.put(TuiLevel.Kind.ENDED, level(endedNavigation,
@@ -810,7 +816,9 @@ public final class TuiKeyRegistry {
                             footer("q", TuiKeyAction.LEAVE)));
 
         var reportsNavigation = new ArrayList<>(navigation);
+        reportsNavigation.add(new Binding("E", TuiKeyAction.ENDED));
         reportsNavigation.add(new Binding("S", TuiKeyAction.SYSTEM));
+        reportsNavigation.add(new Binding("R", TuiKeyAction.REPORTS));
         reportsNavigation.add(new Binding("m", TuiKeyAction.MARK_READ));
         reportsNavigation.add(new Binding("M", TuiKeyAction.MARK_ALL_READ));
         reportsNavigation.add(new Binding("p", TuiKeyAction.PROJECT));
@@ -824,6 +832,8 @@ public final class TuiKeyRegistry {
                             footer("q", TuiKeyAction.LEAVE)));
 
         var systemNavigation = new ArrayList<>(navigation);
+        systemNavigation.add(new Binding("E", TuiKeyAction.ENDED));
+        systemNavigation.add(new Binding("S", TuiKeyAction.SYSTEM));
         systemNavigation.add(new Binding("R", TuiKeyAction.REPORTS));
         systemNavigation.add(new Binding("a", TuiKeyAction.ACTIONS));
         systemNavigation.add(new Binding("w", TuiKeyAction.WINDOW));
@@ -884,6 +894,7 @@ public final class TuiKeyRegistry {
         // E and Tab do not: the registry binds them on the projects root and the project levels.
         bindings.add(new Binding(" ", TuiKeyAction.TOGGLE_FOLD));
         bindings.add(new Binding("!", TuiKeyAction.WAITS));
+        bindings.add(new Binding("E", TuiKeyAction.ENDED));
         bindings.add(new Binding("S", TuiKeyAction.SYSTEM));
         bindings.add(new Binding("R", TuiKeyAction.REPORTS));
         return bindings;
@@ -927,6 +938,8 @@ public final class TuiKeyRegistry {
         bindings.add(new Binding("x", TuiKeyAction.ABANDON));
         bindings.add(new Binding("n", TuiKeyAction.ENROL_AGAIN));
         bindings.add(new Binding("E", TuiKeyAction.ENDED));
+        bindings.add(new Binding("S", TuiKeyAction.SYSTEM));
+        bindings.add(new Binding("R", TuiKeyAction.REPORTS));
         return bindings;
     }
 

@@ -208,7 +208,7 @@ The keys follow the conventions of `k9s`, `lazygit`, and `tig`; they are the sam
 |on a plan: its epic
 
 |`a`
-|the actions of the selected plan or epic, below its row (xref:19-actions.adoc#full-screen[Actions])
+|the actions of the selected plan or epic, below its row, or below the header in the plan view (xref:19-actions.adoc#full-screen[Actions])
 
 |`!`
 |open what waits for the operator in the selected row
@@ -284,7 +284,7 @@ stack and has no level below it.
 |the level of the unread reports (xref:24-reports.adoc#full-screen[Reports, In the Full-Screen View])
 
 |`E`
-|the `projects` root or a project level
+|every level
 |the ended work of the selected or shown project (<<ended>>)
 
 |`o`
@@ -389,7 +389,7 @@ levels and nowhere else.
 |all
 
 |`r`
-|reload (`operator.overview.keys.reload`)
+|reload (`operator.overview.keys.reload`); on the explorer _Running work_
 |all
 
 |`?`
