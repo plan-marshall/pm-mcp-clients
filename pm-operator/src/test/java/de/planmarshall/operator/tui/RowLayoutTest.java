@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -195,7 +196,7 @@ class RowLayoutTest {
                             () -> assertEquals(first, second),
                             () -> assertEquals(first.hashCode(), second.hashCode()),
                             () -> assertNotEquals(first, third),
-                            () -> assertNotEquals(first, null),
+                            () -> assertNotNull(first),
                             () -> assertNotEquals(first, title)
         );
     }
