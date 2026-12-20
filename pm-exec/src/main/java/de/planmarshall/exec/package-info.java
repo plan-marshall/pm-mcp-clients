@@ -21,12 +21,32 @@
  *
  * <pre>
  * pm-exec --probe
- * pm-exec [--write &lt;path&gt;]... [--read &lt;path&gt;]... [--deny-read &lt;path&gt;]... -- &lt;program&gt; [&lt;arg&gt;...]
+ * pm-exec --self-check [--listed-read] [--write &lt;path&gt;]... [--read &lt;path&gt;]... [--read-only &lt;path&gt;]... [--socket &lt;path&gt;]... [--deny-read &lt;path&gt;]...
+ * pm-exec [--listed-read] [--write &lt;path&gt;]... [--read &lt;path&gt;]... [--read-only &lt;path&gt;]... [--socket &lt;path&gt;]... [--deny-read &lt;path&gt;]... -- &lt;program&gt; [&lt;arg&gt;...]
  * </pre>
  * <ul>
  * <li>{@code --probe} prints one JSON object to {@code stdout},
  * {@code {"os":"linux|macos","landlock_abi":<n>,"no_new_privs":<b>,"confinement":"<c>"}}, and exits
- * {@code 0}; {@code landlock_abi} is {@code 0} where Landlock is unavailable.</li>
+ * {@code 0}; {@code landlock_abi} is {@code 0} where Landlock is unavailable. The confinement
+ * states follow the ABI floor: ABI 0 and ABI 1 {@code unavailable}, ABI 2 {@code partial(abi=2)},
+ * ABI 3 and above {@code confined}.</li>
+ * <li>{@code --self-check} runs the confinement checks under the confinement options supplied
+ * before {@code --} and prints exactly one JSON line to {@code stdout}:
+ * {@code {"pm_exec":"self_check","checks":{"filesystem":"<outcome>","egress":"<outcome>",
+ * "resolver":"<outcome>","seccomp":"<outcome>","signal":"<outcome>"}}}, where an outcome is
+ * {@code enforced}, {@code not_refusing}, {@code control_failed} or {@code not_applicable}. It
+ * writes a probe inside the write set and one outside it; the filesystem check is
+ * {@code enforced} when the outside write is refused and the inside write succeeds,
+ * {@code not_refusing} when the outside write succeeds, {@code control_failed} when the inside
+ * write fails and {@code not_applicable} without a Landlock ruleset. The checks for the
+ * mechanisms the launcher does not yet install report {@code not_applicable}. The run exits
+ * {@code 0} after writing the line; only a usage or setup failure exits non-zero. A launch
+ * argument after {@code --} is refused beside {@code --self-check}, while the confinement
+ * options before {@code --} are accepted.</li>
+ * <li>{@code --read-only} names a path in the read set that must not overlap a write grant (a
+ * conflicting write set is refused); {@code --listed-read} makes the read set the listed
+ * {@code --read} paths only; {@code --socket} is currently accepted as an alias of {@code --read}
+ * until the separate socket list exists.</li>
  * <li>{@code --write} adds a path to the Landlock write set (all rights the applied ABI handles).</li>
  * <li>{@code --read} adds a path to the read set beyond the enumerated one: the job-private directory
  * of a worker below {@code <PM_MCP_BASE>/run/jobs/}, or the runtime socket {@code <PM_MCP_BASE>/run/runtime.sock}
@@ -41,9 +61,10 @@
  * ({@code /run/user/<uid>/bus}) and the container engine's sockets ({@code /var/run/docker.sock},
  * {@code /run/docker.sock}, {@code $XDG_RUNTIME_DIR/docker.sock}, and the path of a {@code unix:}
  * {@code DOCKER_HOST}). The read set is everything except them, built by enumerating the siblings of
- * every denied path ({@link de.planmarshall.exec.ReadSet}). At least one is mandatory on Linux. A launcher
- * older than the repeatable flag refuses a second {@code --deny-read}, so the runtime and this binary ship
- * as one release.</li>
+ * every denied path ({@link de.planmarshall.exec.ReadSet}). At least one is mandatory on Linux unless
+ * {@code --listed-read} is given; {@code --listed-read} makes the read set the listed
+ * {@code --read} paths only and forbids {@code --deny-read}. A launcher older than the repeatable
+ * flag refuses a second {@code --deny-read}, so the runtime and this binary ship as one release.</li>
  * <li>{@code --} ends the options; the next argument is the absolute path of the program, never
  * searched in {@code PATH}, and the rest is its argument vector.</li>
  * </ul>
@@ -53,9 +74,13 @@
  * <h2>Launch report</h2>
  * Before {@code execve} the launcher writes exactly one JSON line to {@code stderr}:
  * {@code {"pm_exec":"launched","pid":<n>,"process_started_at":"<iso>","confinement":"<c>",
- * "landlock_abi":<n|null>,"no_new_privs":<b>}}, after {@code setpgid}, so {@code pid} is also the
- * process-group id. {@code stderr} rather than an extra descriptor,
- * because {@code ProcessBuilder} hands a child only {@code stdin}, {@code stdout} and {@code stderr}.
+ * "landlock_abi":<n|null>,"no_new_privs":<b>,"seccomp":"<s>","egress":"<e>","git_metadata":"<g>"}},
+ * after {@code setpgid}, so {@code pid} is also the process-group id. {@code stderr} rather than an
+ * extra descriptor, because {@code ProcessBuilder} hands a child only {@code stdin}, {@code stdout}
+ * and {@code stderr}. Every member states what the launcher established: {@code seccomp} is
+ * {@code unavailable}, the launcher installing no filter on either platform; {@code egress} and
+ * {@code git_metadata} are {@code unenforced}, since the launcher creates no network namespace or
+ * other isolation for them.
  * A failure writes one line {@code {"pm_exec":"error","stage":"<s>","errno":<n>,"message":"<m>"}}
  * and exits {@code 64} (usage), {@code 126} (confinement or process group could not be applied; the
  * program is never started unconfined where Landlock is available) or {@code 127} ({@code execve}

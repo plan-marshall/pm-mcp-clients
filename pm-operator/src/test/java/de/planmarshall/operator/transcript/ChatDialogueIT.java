@@ -17,7 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import io.nayuki.qrcodegen.QrCode;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.concurrent.TimeUnit;
@@ -35,7 +34,6 @@ import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.operator.PmOperator;
 
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -59,7 +57,6 @@ class ChatDialogueIT {
     private static final String PLAN_SEEDED = "fix-relay";
     private static final String PLAN_UNSEEDED = "relay-auth-v2";
     private static final String PLAN_ENDED = "docs-typo";
-    private static final String SCRIPT = "/usr/bin/script";
 
     @Test
     @DisplayName("opens unseeded plan chat, streams reply, confirms new, and leaves on q")
@@ -107,7 +104,7 @@ class ChatDialogueIT {
     @Test
     @DisplayName("s during streamed reply stops the reply and keeps the text so far")
     void streamedReplyStopKeepsPartialText() throws Exception {
-        Assumptions.assumeTrue(Files.isExecutable(Path.of(SCRIPT)), SCRIPT + " is not available");
+        NativeRequirements.requireScript();
         var question = "Slow-" + Generators.letterStrings(5, 8).next();
         var binary = BinaryUnderTest.locate("pm-operator", PmOperator.class, MachinePaths.class,
                             CommandLine.class, JsonFactory.class, Terminal.class, LineReader.class, QrCode.class);

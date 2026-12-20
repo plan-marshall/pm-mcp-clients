@@ -15,7 +15,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.nayuki.qrcodegen.QrCode;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.HashMap;
@@ -30,7 +29,6 @@ import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.operator.PmOperator;
 
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -52,7 +50,6 @@ import picocli.CommandLine;
 class SummaryLineIT {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(20);
-    private static final String SCRIPT = "/usr/bin/script";
     private static final String OVERVIEW_PREFIX = "While the overview was open: ";
 
     private final BinaryUnderTest binary = BinaryUnderTest.locate("pm-operator", PmOperator.class,
@@ -135,7 +132,7 @@ class SummaryLineIT {
     }
 
     private static MockRuntime start(String scenario) throws IOException {
-        Assumptions.assumeTrue(Files.isExecutable(Path.of(SCRIPT)), SCRIPT + " is not available");
+        NativeRequirements.requireScript();
         var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(scenario).timing(MockTiming.ORDERED).build());
         MockMachine.recordLiveRuntime(runtime);
         return runtime;

@@ -13,7 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.nayuki.qrcodegen.QrCode;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -32,8 +31,6 @@ import de.planmarshall.mock.MockRuntimeConfig;
 import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.operator.PmOperator;
 
-import org.junit.jupiter.api.Assumptions;
-
 import com.fasterxml.jackson.core.JsonFactory;
 
 import picocli.CommandLine;
@@ -49,7 +46,6 @@ final class DialogueHarness implements AutoCloseable {
     /** The wait every dialogue case allows its process to reach the next state. */
     static final Duration TIMEOUT = Duration.ofSeconds(20);
 
-    private static final String SCRIPT = "/usr/bin/script";
 
     private final MockRuntime runtime;
     private final BinaryUnderTest binary = BinaryUnderTest.locate("pm-operator", PmOperator.class,
@@ -79,13 +75,15 @@ final class DialogueHarness implements AutoCloseable {
      * @throws IOException if the mock cannot start
      */
     static DialogueHarness start(String scenario) throws IOException {
-        Assumptions.assumeTrue(Files.isExecutable(Path.of(SCRIPT)), SCRIPT + " is not available");
+        NativeRequirements.requireScript();
         var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(scenario).recordActBodies(true)
                             .timing(MockTiming.ORDERED).build());
         try {
             MockMachine.recordLiveRuntime(runtime);
             return new DialogueHarness(runtime);
-        } catch (IOException e) {
+        }
+        // cui-rewrite:disable InvalidExceptionUsageRecipe
+        catch (IOException | RuntimeException | AssertionError e) {
             runtime.close();
             throw e;
         }

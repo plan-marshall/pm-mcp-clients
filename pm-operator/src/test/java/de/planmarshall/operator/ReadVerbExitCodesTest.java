@@ -18,6 +18,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
@@ -133,6 +134,60 @@ class ReadVerbExitCodesTest {
         int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
 
         assertEquals(1, code, label + " stdout: " + out + " stderr: " + err);
+    }
+
+    @Test
+    @DisplayName("config check is a read with its three exit codes 0, 1 and 2")
+    void configCheckExitCodes() throws Exception {
+        var clean = Files.createDirectories(tempDir.resolve("clean"));
+        var cleanRoot = "{\"root\":\"" + clean + "\"}";
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            if ("/api/v1/config/check".equals(request.target())) {
+                if (cleanRoot.equals(request.bodyText().strip())) {
+                    response.json(200, "{\"findings\":[]}");
+                } else {
+                    response.json(200, "{\"findings\":[{\"file\":\"team.yaml\",\"pointer\":\"/x\","
+                                        + "\"reason\":\"bad\",\"class\":\"refuse_use\"}]}");
+                }
+            } else {
+                response.send(500, null, "{\"error\":\"internal_fault\"}");
+            }
+        });
+        var context = new OperatorContext(fixture.environment(), tempDir, true,
+                            ClientEnvironment.capture(fixture.environment()),
+                            () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]),
+                                                new ByteArrayOutputStream()),
+                            null);
+
+        int valid = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                            new String[]{"config", "check", clean.toString()});
+        int findings = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                            new String[]{"config", "check", tempDir.toString()});
+        int missing = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                            new String[]{"config", "check", tempDir.resolve("missing").toString()});
+
+        assertEquals(0, valid, out + err.toString());
+        assertEquals(1, findings, out + err.toString());
+        assertEquals(2, missing, out + err.toString());
+    }
+
+    @Test
+    @DisplayName("config check exits 2 when the runtime refuses the read")
+    void configCheckRefusedReadExitsTwo() throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> response.send(500, null,
+                            "{\"error\":\"unavailable\",\"reason\":\"" + request.target() + "\"}"));
+        var context = new OperatorContext(fixture.environment(), tempDir, true,
+                            ClientEnvironment.capture(fixture.environment()),
+                            () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]),
+                                                new ByteArrayOutputStream()),
+                            null);
+
+        int refused = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                            new String[]{"config", "check", tempDir.toString()});
+
+        assertEquals(2, refused, out + err.toString());
     }
 
     @Test

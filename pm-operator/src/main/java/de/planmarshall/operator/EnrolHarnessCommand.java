@@ -86,7 +86,7 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
         var locale = context.clientEnvironment().locale();
         var safeClient = OutputSafety.stripControlSequences(client);
 
-        if (!HarnessDiscovery.isSupported(client)) {
+        if (!HarnessDiscovery.isSupported(client, context.environment())) {
             err.println(MessageCatalogue.format(locale, "enrolment.harness.unsupported_client",
                                 Map.of(HarnessEnrolmentResource.FIELD_CLIENT, safeClient)));
             err.flush();

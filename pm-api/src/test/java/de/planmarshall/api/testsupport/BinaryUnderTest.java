@@ -39,11 +39,16 @@ public record BinaryUnderTest(List<String> command, boolean nativeImage) {
      */
     public static BinaryUnderTest locate(String binaryName, Class<?> mainClass, Class<?>... classPathAnchors) {
         var nativeBinary = Path.of("target", binaryName).toAbsolutePath();
-        if (!Files.isExecutable(nativeBinary) && Boolean.getBoolean("pm.it.native.required")) {
+        var required = Boolean.getBoolean("pm.it.native.required");
+        var jvm = Boolean.getBoolean("pm.it.jvm");
+        if (required && jvm) {
+            fail("-Dpm.it.native.required=true and -Dpm.it.jvm=true cannot be combined");
+        }
+        if (!Files.isExecutable(nativeBinary) && required) {
             fail("native binary " + nativeBinary
                     + " is missing; -Dpm.it.native.required=true requires it");
         }
-        if (Files.isExecutable(nativeBinary) && !Boolean.getBoolean("pm.it.jvm")) {
+        if (Files.isExecutable(nativeBinary) && !jvm) {
             return new BinaryUnderTest(List.of(nativeBinary.toString()), true);
         }
         var entries = new LinkedHashSet<String>();

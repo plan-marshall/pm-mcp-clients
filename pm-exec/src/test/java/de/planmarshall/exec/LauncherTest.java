@@ -79,16 +79,127 @@ class LauncherTest {
         }
 
         @Test
-        @DisplayName("Linux refusing no-new-privileges, ABI 1")
-        void linuxPartial() throws Exception {
+        @DisplayName("Linux refusing no-new-privileges, ABI 1 is unavailable")
+        void linuxAbi1Unavailable() throws Exception {
             var kernel = new FakeKernel(1);
             kernel.refuseNoNewPrivs = true;
 
             launcher(Os.LINUX, kernel).run(List.of("--probe"));
 
             assertEquals(
-                    "{\"os\":\"linux\",\"landlock_abi\":1,\"no_new_privs\":false,\"confinement\":\"partial(abi=1)\"}",
+                    "{\"os\":\"linux\",\"landlock_abi\":1,\"no_new_privs\":false,\"confinement\":\"unavailable\"}",
                     out());
+        }
+
+        @Test
+        @DisplayName("Linux ABI 2 is partial(abi=2)")
+        void linuxAbi2Partial() throws Exception {
+            launcher(Os.LINUX, new FakeKernel(2)).run(List.of("--probe"));
+
+            assertEquals(
+                    "{\"os\":\"linux\",\"landlock_abi\":2,\"no_new_privs\":true,\"confinement\":\"partial(abi=2)\"}",
+                    out());
+        }
+    }
+
+    @Nested
+    @DisplayName("--self-check")
+    class SelfCheck {
+
+        @Test
+        @DisplayName("macOS reports the checks not applicable")
+        void macos() throws Exception {
+            var kernel = new FakeKernel(0);
+
+            int exit = launcher(Os.MACOS, kernel).run(List.of("--self-check"));
+
+            assertEquals(0, exit);
+            assertEquals(
+                    "{\"pm_exec\":\"self_check\",\"checks\":{\"filesystem\":\"not_applicable\","
+                            + "\"egress\":\"not_applicable\",\"resolver\":\"not_applicable\","
+                            + "\"seccomp\":\"not_applicable\",\"signal\":\"not_applicable\"}}",
+                    out());
+            assertTrue(kernel.calls.isEmpty());
+        }
+
+        @Test
+        @DisplayName("Linux without a fixture write set reports filesystem not applicable")
+        void linuxWithoutFixture() throws Exception {
+            int exit = launcher(Os.LINUX, new FakeKernel(3)).run(List.of("--self-check"));
+
+            assertEquals(0, exit, err());
+            assertEquals(
+                    "{\"pm_exec\":\"self_check\",\"checks\":{\"filesystem\":\"not_applicable\","
+                            + "\"egress\":\"not_applicable\",\"resolver\":\"not_applicable\","
+                            + "\"seccomp\":\"not_applicable\",\"signal\":\"not_applicable\"}}",
+                    out());
+        }
+
+        @Test
+        @DisplayName("Linux enforces the filesystem refusal and its positive control")
+        void linux() throws Exception {
+            var kernel = new FakeKernel(3);
+            var write = Files.createDirectories(temp.resolve("allowed"));
+
+            int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check", "--write", write.toString()));
+
+            assertEquals(0, exit, err());
+            assertEquals(
+                    "{\"pm_exec\":\"self_check\",\"checks\":{\"filesystem\":\"enforced\","
+                            + "\"egress\":\"not_applicable\",\"resolver\":\"not_applicable\","
+                            + "\"seccomp\":\"not_applicable\",\"signal\":\"not_applicable\"}}",
+                    out());
+        }
+
+        @Test
+        @DisplayName("a kernel that lets the forbidden act through reports filesystem not_refusing")
+        void forbiddenActLetThrough() throws Exception {
+            var kernel = new FakeKernel(3);
+            kernel.letForbiddenThrough = true;
+            var write = Files.createDirectories(temp.resolve("allowed"));
+
+            int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check", "--write", write.toString()));
+
+            assertEquals(0, exit);
+            assertEquals(
+                    "{\"pm_exec\":\"self_check\",\"checks\":{\"filesystem\":\"not_refusing\","
+                            + "\"egress\":\"not_applicable\",\"resolver\":\"not_applicable\","
+                            + "\"seccomp\":\"not_applicable\",\"signal\":\"not_applicable\"}}",
+                    out());
+        }
+
+        @Test
+        @DisplayName("a failing positive control reports filesystem control_failed")
+        void positiveControlFailed() throws Exception {
+            var kernel = new FakeKernel(3) {
+                @Override
+                public boolean attemptWrite(Path path) {
+                    return false;
+                }
+            };
+            var write = Files.createDirectories(temp.resolve("allowed"));
+
+            int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check", "--write", write.toString()));
+
+            assertEquals(0, exit);
+            assertTrue(out().contains("\"filesystem\":\"control_failed\""), out());
+        }
+
+        @Test
+        @DisplayName("Linux accepts the fixture confinement options of the runtime")
+        void linuxFixtureOptions() throws Exception {
+            var kernel = new FakeKernel(3);
+            var write = Files.createDirectories(temp.resolve("fixture-write"));
+            var read = Files.createDirectories(temp.resolve("fixture-read"));
+            var denied = Files.createDirectories(temp.resolve("fixture-denied"));
+
+            int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check", "--write", write.toString(),
+                    "--read", read.toString(), "--deny-read", denied.toString(), "--listed-read"));
+
+            assertEquals(0, exit, err());
+            assertTrue(out().contains("\"filesystem\":\"enforced\""), out());
+            assertTrue(kernel.rules.stream().anyMatch(rule -> rule.path().equals(write)), kernel.rules.toString());
+            assertTrue(kernel.rules.stream().anyMatch(rule -> rule.path().equals(read)), kernel.rules.toString());
         }
     }
 
@@ -112,7 +223,9 @@ class LauncherTest {
             assertTrue(lines.getFirst().startsWith("{\"pm_exec\":\"launched\",\"pid\":" + ProcessHandle.current().pid()
                     + ",\"process_started_at\":\""), lines.getFirst());
             assertTrue(lines.getFirst().endsWith(
-                    ",\"confinement\":\"unavailable\",\"landlock_abi\":null,\"no_new_privs\":false}"), lines.getFirst());
+                    ",\"confinement\":\"unavailable\",\"landlock_abi\":null,\"no_new_privs\":false,"
+                            + "\"seccomp\":\"unavailable\",\"egress\":\"unenforced\","
+                            + "\"git_metadata\":\"unenforced\"}"), lines.getFirst());
             assertEquals("{\"pm_exec\":\"error\",\"stage\":\"execve\",\"errno\":2,"
                     + "\"message\":\"cannot execute /bin/echo\"}", lines.get(1));
         }
@@ -126,8 +239,25 @@ class LauncherTest {
             launcher(Os.LINUX, kernel).run(List.of("--deny-read", base.toString(), "--", "/bin/true"));
 
             assertEquals(List.of("prctl", "abi", "create:7fff", "restrict:100", "setpgid", "execve"), kernel.calls);
-            assertTrue(err().lines().findFirst().orElseThrow()
-                    .endsWith(",\"confinement\":\"confined\",\"landlock_abi\":3,\"no_new_privs\":true}"));
+            assertTrue(err().lines().findFirst().orElseThrow().endsWith(
+                    ",\"confinement\":\"confined\",\"landlock_abi\":3,\"no_new_privs\":true,"
+                            + "\"seccomp\":\"unavailable\",\"egress\":\"unenforced\","
+                            + "\"git_metadata\":\"unenforced\"}"));
+        }
+
+        @Test
+        @DisplayName("Linux ABI 2: the report says partial(abi=2) and still applies the ruleset")
+        void linuxAbi2Partial() throws Exception {
+            var base = Files.createDirectories(temp.toRealPath().resolve(Generators.letterStrings(4, 10).next()));
+            var kernel = new FakeKernel(2);
+
+            launcher(Os.LINUX, kernel).run(List.of("--deny-read", base.toString(), "--", "/bin/true"));
+
+            assertTrue(kernel.calls.contains("restrict:100"), kernel.calls.toString());
+            assertTrue(err().lines().findFirst().orElseThrow().endsWith(
+                    ",\"confinement\":\"partial(abi=2)\",\"landlock_abi\":2,\"no_new_privs\":true,"
+                            + "\"seccomp\":\"unavailable\",\"egress\":\"unenforced\","
+                            + "\"git_metadata\":\"unenforced\"}"));
         }
 
         @Test
@@ -154,7 +284,9 @@ class LauncherTest {
             assertEquals(0xdL, kernel.accessOf(sibling));
             assertEquals(0xdL, kernel.accessOf(systemd));
             assertTrue(err().lines().findFirst().orElseThrow().endsWith(
-                    ",\"confinement\":\"confined\",\"landlock_abi\":3,\"no_new_privs\":true}"));
+                    ",\"confinement\":\"confined\",\"landlock_abi\":3,\"no_new_privs\":true,"
+                            + "\"seccomp\":\"unavailable\",\"egress\":\"unenforced\","
+                            + "\"git_metadata\":\"unenforced\"}"));
         }
 
         @Test

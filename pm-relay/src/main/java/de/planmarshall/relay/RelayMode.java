@@ -10,30 +10,18 @@
 package de.planmarshall.relay;
 
 /**
- * The identity a relay carries: a host session (declared client and workspace) or a worker (its
- * generation).
+ * The identity a worker relay carries: its generation.
  *
  * @param job        {@code true} for a worker relay
- * @param client     the declared client of a session relay, {@code null} for a worker
- * @param workspace  the workspace of a session relay, {@code null} for a worker
  * @param generation the generation, {@code null} while unknown
  */
-record RelayMode(boolean job, String client, String workspace, String generation) {
-
-    /**
-     * @param client    the declared client
-     * @param workspace the workspace
-     * @return a session relay
-     */
-    static RelayMode session(String client, String workspace) {
-        return new RelayMode(false, client, workspace, null);
-    }
+record RelayMode(boolean job, String generation) {
 
     /**
      * @param generation the worker's generation ({@code PM_MCP_JOB_ID})
      * @return a worker relay
      */
     static RelayMode worker(String generation) {
-        return new RelayMode(true, null, null, generation);
+        return new RelayMode(true, generation);
     }
 }

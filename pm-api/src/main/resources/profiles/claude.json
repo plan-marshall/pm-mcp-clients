@@ -92,7 +92,7 @@
   "worker": {
     "eligible": true,
     "restricted_models": [ "*" ],
-    "ack_deadline_seconds": null,
+    "ack_deadline_seconds": 15,
     "ack_informational": false,
     "silence_grace_seconds": 30,
     "idle_wakeups": 3

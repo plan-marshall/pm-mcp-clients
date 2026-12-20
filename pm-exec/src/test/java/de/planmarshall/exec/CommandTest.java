@@ -46,6 +46,40 @@ class CommandTest {
         }
 
         @Test
+        @DisplayName("--self-check alone")
+        void selfCheck() throws Exception {
+            assertInstanceOf(Command.SelfCheck.class, Command.parse(List.of("--self-check")));
+        }
+
+        @Test
+        @DisplayName("--self-check with the fixture confinement options, including the listed read set")
+        void selfCheckWithFixtureOptions() throws Exception {
+            var write = absolutePath("/fixture", "write");
+            var read = absolutePath("/fixture", "read");
+            var denied = absolutePath("/fixture", "denied");
+            var socket = absolutePath("/fixture", "socket");
+
+            var command = assertInstanceOf(Command.SelfCheck.class, Command.parse(List.of(
+                    "--self-check", "--listed-read", "--write", write.toString(), "--read", read.toString(),
+                    "--read-only", read.toString(), "--deny-read", denied.toString(), "--socket", socket.toString())));
+
+            assertEquals(List.of(write), command.writePaths());
+            assertEquals(List.of(read, socket), command.readPaths());
+            assertEquals(List.of(read), command.readOnlyPaths());
+            assertEquals(List.of(denied), command.deniedPaths());
+            assertTrue(command.listedRead());
+        }
+
+        @Test
+        @DisplayName("--self-check after -- is a program argument of the launch")
+        void selfCheckAfterSeparator() throws Exception {
+            var launch = assertInstanceOf(Command.Launch.class,
+                    Command.parse(List.of("--", "/bin/echo", "--self-check")));
+
+            assertEquals(List.of("/bin/echo", "--self-check"), launch.argv());
+        }
+
+        @Test
         @DisplayName("a launch with write, read and deny-read sets")
         void fullLaunch() throws Exception {
             var workPath = absolutePath("/work", "p");
@@ -126,6 +160,34 @@ class CommandTest {
         @DisplayName("an unknown option")
         void unknownOption() {
             assertThrows(UsageException.class, () -> Command.parse(List.of("--probe", "x", "--", "/bin/true")));
+        }
+
+        @Test
+        @DisplayName("--self-check combined with a launch argument")
+        void selfCheckCombined() {
+            var e = assertThrows(UsageException.class,
+                    () -> Command.parse(List.of("--self-check", "--", "/bin/true")));
+            assertTrue(e.getMessage().contains("--self-check"));
+        }
+
+        @Test
+        @DisplayName("--listed-read combined with --deny-read on a launch")
+        void listedReadWithDenyRead() {
+            var e = assertThrows(UsageException.class,
+                    () -> Command.parse(List.of("--listed-read", "--deny-read", "/base", "--", "/bin/true")));
+            assertTrue(e.getMessage().contains("--listed-read"));
+        }
+
+        @Test
+        @DisplayName("--read-only is kept separate from the read and write sets")
+        void readOnlySeparate() throws Exception {
+            var launch = assertInstanceOf(Command.Launch.class, Command.parse(List.of(
+                    "--write", "/work", "--read", "/read", "--read-only", "/work/protected", "--deny-read", "/base",
+                    "--", "/bin/true")));
+
+            assertEquals(List.of(Path.of("/work")), launch.writePaths());
+            assertEquals(List.of(Path.of("/read")), launch.readPaths());
+            assertEquals(List.of(Path.of("/work/protected")), launch.readOnlyPaths());
         }
 
         @Test

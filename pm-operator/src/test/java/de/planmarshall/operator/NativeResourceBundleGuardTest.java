@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -82,6 +83,23 @@ class NativeResourceBundleGuardTest {
         assertTrue(checked > 0, "no bundle handed to picocli was found; the guard would be vacuous");
         assertTrue(violations.isEmpty(), "unregistered ListResourceBundle subclass(es) passed to picocli:\n"
                             + String.join("\n", violations));
+    }
+
+    @Test
+    @DisplayName("the negative control with an unregistered bundle is refused (proves the guard can fail)")
+    void negativeControlUnregisteredBundleFails() throws Exception {
+        var root = repositoryRoot();
+        var fixture = root.resolve("pm-operator/src/test/resources/guard-controls/UnregisteredBundle.java");
+        var indexedRoots = List.of(API_SOURCE_ROOT, "pm-operator/src/main/java");
+        var index = new ClassIndex(root, javaFiles(root, indexedRoots));
+        var registered = registeredBundles(root).getOrDefault("pm-operator", Set.of());
+        var code = stripCommentsAndLiterals(Files.readString(fixture, StandardCharsets.UTF_8));
+        var violations = new ArrayList<String>();
+
+        scanDirectCalls(root, index, registered, fixture, code, violations);
+
+        assertFalse(violations.isEmpty(), "the negative control must trip the guard");
+        assertTrue(violations.getFirst().contains("unregistered ListResourceBundle"), violations.toString());
     }
 
     private static int scanDirectCalls(Path root, ClassIndex index, Set<String> registered, Path file,

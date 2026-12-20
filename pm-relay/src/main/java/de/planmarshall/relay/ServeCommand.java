@@ -9,12 +9,10 @@
  */
 package de.planmarshall.relay;
 
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.Callable;
 
-import de.planmarshall.api.host.HostDetection;
 import de.planmarshall.api.runtime.RuntimeAccess;
 import de.planmarshall.api.runtime.RuntimeClient;
 
@@ -24,11 +22,11 @@ import picocli.CommandLine.Option;
 import picocli.CommandLine.Spec;
 
 /**
- * {@code pm-mcp serve}: the STDIO relay of a host session ({@code --client <client>}, runtime token,
- * on-demand start) or of a worker ({@code --job --socket <path>}, job token and generation from the
- * environment, no file of {@code <PM_MCP_BASE>} read, never a runtime start).
+ * {@code pm-mcp serve}: the STDIO relay of a worker harness ({@code --job --socket <path>}, job
+ * token and generation from the environment, no file of {@code <PM_MCP_BASE>} read, never a runtime
+ * start).
  */
-@Command(name = "serve", description = "STDIO relay between a host or worker and the PM-MCP runtime.")
+@Command(name = "serve", description = "STDIO relay between a worker harness and the PM-MCP runtime.")
 final class ServeCommand implements Callable<Integer> {
 
     /** Exit code of a refused start. */
@@ -44,10 +42,6 @@ final class ServeCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec;
 
-    @Option(names = "--client", paramLabel = "<client>",
-            description = "Client id of the host session: claude, opencode, antigravity, codex, or neutral.")
-    String client;
-
     @Option(names = "--job", description = "Relay of a worker; job token and generation come from the environment.")
     boolean job;
 
@@ -62,32 +56,16 @@ final class ServeCommand implements Callable<Integer> {
     public Integer call() {
         var err = spec.commandLine().getErr();
         var environment = context.environment();
-        RuntimeClient runtime;
-        RelayMode mode;
-        if (job) {
-            var token = environment.get(ENV_JOB_TOKEN);
-            var generation = environment.get(ENV_JOB_ID);
-            if (socket == null || client != null || isBlank(token) || isBlank(generation)) {
-                return refuse("--job needs --socket <path>, no --client, and PM_MCP_JOB_TOKEN and PM_MCP_JOB_ID");
-            }
-            runtime = RuntimeAccess.job(socket, token, Map.of());
-            mode = RelayMode.worker(generation);
-        } else {
-            if (environment.containsKey(ENV_JOB_ID)) {
-                return refuse("PM_MCP_JOB_ID is set: inside a worker only `pm-mcp serve --job` may connect");
-            }
-            if (socket != null || client == null || !HostDetection.clientIds().contains(client)) {
-                return refuse("--client must be one of " + HostDetection.clientIds());
-            }
-            try {
-                runtime = RuntimeAccess.local(environment, context.userHome(), Map.of(), true);
-                mode = RelayMode.session(client, Workspace.resolve(context.workingDirectory()).toString());
-            } catch (IOException e) {
-                err.println("pm-mcp serve: " + e.getMessage());
-                err.flush();
-                return EXIT_FAILURE;
-            }
+        if (!job) {
+            return refuse("serve requires --job");
         }
+        var token = environment.get(ENV_JOB_TOKEN);
+        var generation = environment.get(ENV_JOB_ID);
+        if (socket == null || isBlank(token) || isBlank(generation)) {
+            return refuse("--job needs --socket <path> and PM_MCP_JOB_TOKEN and PM_MCP_JOB_ID");
+        }
+        RuntimeClient runtime = RuntimeAccess.job(socket, token, Map.of());
+        RelayMode mode = RelayMode.worker(generation);
         return new Relay(runtime, mode, context.stdin(), spec.commandLine().getOut(), err).run();
     }
 

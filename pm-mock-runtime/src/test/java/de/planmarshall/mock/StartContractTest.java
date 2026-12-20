@@ -377,7 +377,7 @@ class StartContractTest {
                 var recipeState = fetch(runtime, "ent-3f9a2c41");
                 assertEquals(StartState.RECIPE, recipeState.state());
                 assertFalse(recipeState.recipes().isEmpty());
-                assertNotNull(recipeState.link("sources"), "a recipe choice exposes the source-only alternate");
+                assertNotNull(recipeState.link("back"), "Back at a recipe's choice steps out to start.choose");
                 assertFalse(recipeState.operator().facts().containsKey("no_recipe_reason"),
                         "the project offers recipes, so the no-recipe reason is absent");
 
@@ -398,6 +398,61 @@ class StartContractTest {
         }
 
         @Test
+        @DisplayName("Back at the recipe choice and parameters never lands on the sources")
+        void recipeBackLandsOnChoose() throws Exception {
+            try (var runtime = MockRuntime.start(state("start.recipe"))) {
+                var chosen = linkState(runtime, "choose:code-review");
+                assertEquals(StartState.RECIPE_PARAMETERS, chosen.state());
+                var fromParameters = linkState(runtime, "back");
+                assertEquals(StartState.CHOOSE, fromParameters.state());
+
+                linkState(runtime, "recipe");
+                var fromChoice = linkState(runtime, "back");
+                assertEquals(StartState.CHOOSE, fromChoice.state());
+                assertNull(fromChoice.entry().recipe());
+            }
+        }
+
+        @Test
+        @DisplayName("Back from start.ready follows the entry path: sources, follow-up and request recipe to sources, plain recipe to choose")
+        void readyBackByEntryPath() throws Exception {
+            try (var runtime = MockRuntime.start(state("start.sources"))) {
+                addSource(runtime, "add_description", JsonTree.write(Map.of("text", "Add a provider")));
+                assertEquals(StartState.READY, linkState(runtime, "start").state());
+                assertEquals(StartState.SOURCES, linkState(runtime, "back").state());
+            }
+            try (var runtime = MockRuntime.start(state("start.follow-up"))) {
+                assertEquals(StartState.READY, linkState(runtime, "start").state());
+                assertEquals(StartState.SOURCES, linkState(runtime, "back").state());
+            }
+            try (var runtime = MockRuntime.start(state("start.recipe"))) {
+                var chosen = linkState(runtime, "choose:audit");
+                assertEquals(StartState.RECIPE_PARAMETERS, chosen.state());
+                var ready = client(runtime).send(HttpRequest.json("POST",
+                        "/api/v1/entries/ent-3f9a2c41/links/set",
+                        JsonTree.write(Map.of("parameters", Map.of("modules", "all 9"))))
+                        .withHeader("Authorization", "Bearer " + runtime.token()));
+                assertEquals(200, ready.status(), ready.bodyText());
+                var sources = linkState(runtime, "back");
+                assertEquals(StartState.SOURCES, sources.state());
+                var choose = linkState(runtime, "back");
+                assertEquals(StartState.CHOOSE, choose.state());
+                assertNull(choose.entry().recipe(), "Back at the sources drops the recipe binding");
+            }
+            try (var runtime = MockRuntime.start(state("start.recipe"))) {
+                linkState(runtime, "choose:code-review");
+                var ready = client(runtime).send(HttpRequest.json("POST",
+                        "/api/v1/entries/ent-3f9a2c41/links/set",
+                        JsonTree.write(Map.of("parameters", Map.of("depth", "quick"))))
+                        .withHeader("Authorization", "Bearer " + runtime.token()));
+                assertEquals(200, ready.status(), ready.bodyText());
+                var back = linkState(runtime, "back");
+                assertEquals(StartState.CHOOSE, back.state());
+                assertNull(back.entry().recipe());
+            }
+        }
+
+        @Test
         @DisplayName("choosing another recipe derives its plan id anew")
         void recipeSwitchClearsTheId() throws Exception {
             try (var runtime = MockRuntime.start(state("start.recipe"))) {
@@ -407,9 +462,11 @@ class StartContractTest {
                 assertTrue(RecipePlanId.isRecipePlanId(firstId));
 
                 var back = linkState(runtime, "back");
-                assertEquals(StartState.SOURCES, back.state());
+                assertEquals(StartState.CHOOSE, back.state());
                 assertNull(back.entry().recipe(), "leaving the recipe workflow unbinds the recipe");
 
+                var sources = linkState(runtime, "sources");
+                assertEquals(StartState.SOURCES, sources.state());
                 var recipe = linkState(runtime, "recipe");
                 assertEquals(StartState.RECIPE, recipe.state());
                 var second = linkState(runtime, "choose:no-modules");
