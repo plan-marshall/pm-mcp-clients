@@ -294,11 +294,11 @@ public final class TuiKeyRegistry {
      * @return the group lines, without a box; empty when the level binds nothing
      */
     public static List<String> helpGroups(TuiLevel.Kind kind, String locale) {
-        var cells = new LinkedHashMap<HelpGroup, String>();
+        var cells = new LinkedHashMap<HelpGroup, List<String>>();
         for (var group : HelpGroup.values()) {
-            var actions = groupKeys(kind, group);
-            if (!actions.isEmpty()) {
-                cells.put(group, String.join("   ", actions));
+            var entries = groupCells(kind, group, locale);
+            if (!entries.isEmpty()) {
+                cells.put(group, entries);
             }
         }
         if (cells.isEmpty()) {
@@ -310,39 +310,47 @@ public final class TuiKeyRegistry {
         var labelWidth = labels.stream().mapToInt(TuiLayout::displayWidth).max().orElse(0);
         var lines = new ArrayList<String>();
         int index = 0;
-        for (var keys : cells.values()) {
+        for (var entries : cells.values()) {
             var label = labels.get(index++);
             lines.add(label + " ".repeat(Math.max(1, labelWidth - TuiLayout.displayWidth(label) + 2))
-                                + keys);
+                                + String.join("   ", entries));
         }
         return List.copyOf(lines);
     }
 
     /**
-     * @param kind  the kind of level
-     * @param group the group
-     * @return the keys the level reaches the group with, one cell per action
+     * @param kind   the kind of the level
+     * @param group  the group
+     * @param locale the interface locale
+     * @return one cell per act of the group, each key with the act beside it, merged where two
+     *         actions share one text
      */
-    private static List<String> groupKeys(TuiLevel.Kind kind, HelpGroup group) {
-        var actions = new ArrayList<String>();
+    private static List<String> groupCells(TuiLevel.Kind kind, HelpGroup group, String locale) {
+        var byLabel = new LinkedHashMap<String, LinkedHashSet<String>>();
         for (var action : TuiKeyAction.values()) {
             if (action == TuiKeyAction.BACK && kind == TuiLevel.Kind.OVERVIEW) {
                 // The plans root has no level below it: back does nothing there and is not listed.
                 continue;
             }
-            if (groupOf(action) == group) {
-                var displays = new LinkedHashSet<String>();
-                for (var binding : bindings(kind)) {
-                    if (binding.action() == action) {
-                        displays.add(displayOf(binding.trigger()));
-                    }
-                }
-                if (!displays.isEmpty()) {
-                    actions.add(String.join(" ", displays));
+            if (groupOf(action) != group) {
+                continue;
+            }
+            var displays = new LinkedHashSet<String>();
+            for (var binding : bindings(kind)) {
+                if (binding.action() == action) {
+                    displays.add(displayOf(binding.trigger()));
                 }
             }
+            if (!displays.isEmpty()) {
+                byLabel.computeIfAbsent(label(action, kind, locale, 0), key -> new LinkedHashSet<>())
+                                    .addAll(displays);
+            }
         }
-        return List.copyOf(actions);
+        var cells = new ArrayList<String>(byLabel.size());
+        for (var entry : byLabel.entrySet()) {
+            cells.add(String.join(" ", entry.getValue()) + " " + entry.getKey());
+        }
+        return List.copyOf(cells);
     }
 
     /**
@@ -354,10 +362,10 @@ public final class TuiKeyRegistry {
             case MOVE_UP, MOVE_DOWN, PAGE_UP, PAGE_DOWN, FIRST, LAST -> HelpGroup.MOVE;
             case OPEN, OPEN_OBJECT -> HelpGroup.OPEN;
             case BACK, LEAVE -> HelpGroup.LEAVE;
-            case HELP, SWITCH_VIEW, EPIC, NEXT_BAND -> HelpGroup.VIEWS;
+            case HELP, SWITCH_VIEW, EPIC, NEXT_BAND, ENDED, SYSTEM, REPORTS -> HelpGroup.VIEWS;
             // Every remaining action acts on the selected row or the view; there is no default, so
             // an action added later has to be classified before the build passes.
-            case ACTIONS, WAITS, ENDED, SYSTEM, REPORTS, MARK_READ, MARK_ALL_READ, WINDOW, GROUP_BY,
+            case ACTIONS, WAITS, MARK_READ, MARK_ALL_READ, WINDOW, GROUP_BY,
                 PER_PROJECT, FAVOURITE, MOVE_FAVOURITE_UP, MOVE_FAVOURITE_DOWN, SORT, ADD_PROJECT,
                 ADD_EPIC, ADD_PLAN, RUNNING_WORK, SETUP, CONTINUE, ABANDON, ENROL_AGAIN, FILTER,
                 RELOAD, EXPAND_ALL, WHERE, NON_LANE, TOKENS, CHANGES, PROJECT, COMPLETION, TOGGLE_FOLD,

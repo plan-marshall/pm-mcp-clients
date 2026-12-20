@@ -478,8 +478,11 @@ level.
 |`↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   ? Hilfe   q verlasse   p Projekt   ! was wartet`
 |===
 
-* *The overlay*: `?` draws a box over the view with the level's bindings, grouped as move, open,
-  actions, views and leave, and the details of the selected row; a narrow box wraps a group's keys
+* *The overlay*: `?` draws a box over the view, filling the body to its bottom border with no empty
+  rows below it, with the level's bindings grouped as move, open, actions, views and leave, each
+  key named with its act (a cell of its keys and the act's text; as `E ended work`, `S system`,
+  `R reports` under views), and the details of the selected row, the row in full (wrapped across
+  lines, never cut before its command) and then its details line; a narrow box wraps a group's keys
   under them, and a body too short for all of it drops from the end: the details first, then the
   groups. While it is open the footer shows `Esc close`; the first `Esc` closes the box and leaves
   the level where it was, and only a second `Esc` goes back one level.
@@ -487,11 +490,12 @@ level.
 [source,text]
 ----
 ┌ keys ───────────────────────────────────────────────────────────────────────┐
-│ move     ↑ k   ↓ j   PgUp   PgDn   g   G                                    │
-│ open     Enter → l   ← h                                                    │
-│ actions  *   .   n   t   p   c   a   /   r                                  │
-│ views    e   ?                                                              │
-│ leave    Esc   q                                                            │
+│ move     ↑ k ↓ j move   PgUp PgDn page   g first   G last                   │
+│ open     Enter → l o open                                                   │
+│ actions  Space fold   1 2 3 4 5 6 7 8 9 act on row   ! what waits   / filter│
+│          r reload                                                           │
+│ views    Tab next band   E ended work   S system   R reports   ? help      │
+│ leave    q leave                                                            │
 │                                                                             │
 │     ▶ TASK-003 · implement · claude sonnet · attempt 1 · running · - · 6 m… │
 └─────────────────────────────────────────────────────────────────────────────┘

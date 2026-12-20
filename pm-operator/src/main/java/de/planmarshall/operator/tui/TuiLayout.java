@@ -440,7 +440,10 @@ public final class TuiLayout {
         for (var group : TuiKeyRegistry.helpGroups(screen.kind(), locale)) {
             content.addAll(wrap(text(group), interior));
         }
-        var details = rowDetails(screen).stream().map(this::text).toList();
+        var details = rowDetails(screen).stream()
+                            .map(this::text)
+                            .flatMap(detail -> wrap(detail, interior).stream())
+                            .toList();
         var room = height - 2;
         if (!details.isEmpty() && room > content.size() + 1) {
             content.add("");
@@ -455,10 +458,10 @@ public final class TuiLayout {
         for (var contentLine : content) {
             lines.add(new AttributedString(padLine(text(boxMiddle(contentLine, width)), width)));
         }
-        lines.add(new AttributedString(padLine(text(boxBottom(width)), width)));
-        while (lines.size() < height) {
-            lines.add(blank);
+        while (lines.size() < height - 1) {
+            lines.add(new AttributedString(padLine(text(boxMiddle("", width)), width)));
         }
+        lines.add(new AttributedString(padLine(text(boxBottom(width)), width)));
         return List.copyOf(lines);
     }
 

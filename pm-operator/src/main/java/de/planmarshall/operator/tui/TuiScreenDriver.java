@@ -403,6 +403,7 @@ public final class TuiScreenDriver {
         // next update a full frame.
         if (previous == null || previous.kind() != screen.kind()
                             || previous.rows().size() != screen.rows().size()
+                            || previous.help() != screen.help()
                             || !Objects.equals(previous.menu(), screen.menu())) {
             display.reset();
         }
