@@ -160,7 +160,7 @@ public final class PmConsole {
 
     /** The completer the console installed in its line reader, read back by the pin in the test. */
     private @Nullable ConsoleCompleter installedCompleter;
-    private volatile @Nullable Thread resyncThread;
+    private final AtomicReference<@Nullable Thread> resyncThread = new AtomicReference<>();
 
     private volatile @Nullable String activePairingCode;
     private volatile @Nullable String activePairingUrl;
@@ -321,7 +321,7 @@ public final class PmConsole {
      */
     void stop() {
         running.set(false);
-        var resync = resyncThread;
+        var resync = resyncThread.get();
         if (resync != null) {
             resync.interrupt();
         }
@@ -1146,7 +1146,7 @@ public final class PmConsole {
             }
         }, "pm-console-resync");
         thread.setDaemon(true);
-        resyncThread = thread;
+        resyncThread.set(thread);
         thread.start();
     }
 
@@ -1327,7 +1327,7 @@ public final class PmConsole {
             resyncPending.set(true);
         }
         var notices = noticesOf(locale, eventName, eventMap, style);
-        printNotices(locale, notices, eventMap, reader);
+        printNotices(notices, eventMap, reader);
         if (resyncPending.get() || !notices.isEmpty() || changesWaitingItems(eventName)
                             || NeedsOperatorNotices.isNeedsOperatorChanged(eventName, eventMap)
                             || isRuntimeLifecycleEvent(eventName)) {
@@ -1338,7 +1338,7 @@ public final class PmConsole {
                             ConsoleNotice.payloadOf(eventMap), locale, style, reader);
     }
 
-    private void printNotices(String locale, List<NeedsOperatorNotices.Notice> notices,
+    private void printNotices(List<NeedsOperatorNotices.Notice> notices,
                         Map<String, Object> eventMap, LineReader reader) {
         for (var notice : notices) {
             var category = categoryOf(notice.kind());

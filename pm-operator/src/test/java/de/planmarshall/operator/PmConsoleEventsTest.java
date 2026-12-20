@@ -282,7 +282,7 @@ class PmConsoleEventsTest {
         var streamOpened = new CountDownLatch(1);
         var badgeUpdated = new CountDownLatch(1);
         var release = new CountDownLatch(1);
-        try (AutoCloseable _ = release::countDown) {
+        try (var _ = (AutoCloseable) release::countDown) {
             fixture.start((request, response) -> {
                 if ("/api/v1/status".equals(request.target())) {
                     if (statusReads.getAndIncrement() == 0) {
@@ -347,7 +347,7 @@ class PmConsoleEventsTest {
     @DisplayName("the extra status reads stay within the refresh deadline")
     void extraStatusReadsStayWithinDeadline() throws Exception {
         var release = new CountDownLatch(1);
-        try (AutoCloseable _ = release::countDown) {
+        try (var _ = (AutoCloseable) release::countDown) {
             fixture.start((request, response) -> {
                 if ("/api/v1/status".equals(request.target())) {
                     response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"needs_operator\":{}}");

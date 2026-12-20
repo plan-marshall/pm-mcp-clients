@@ -170,7 +170,7 @@ class PmConsoleTest {
      */
     private String executeConsole(String locale, String... commands) throws Exception {
         var release = new CountDownLatch(1);
-        try (AutoCloseable _ = release::countDown) {
+        try (var _ = (AutoCloseable) release::countDown) {
             fixture.start((request, response) -> {
                 var target = request.target();
                 if ("/api/v1/status".equals(target)) {
