@@ -111,6 +111,7 @@ public final class PlanCommand implements Callable<Integer> {
 
     private static final String KIND = "plan";
     private static final String PLANS_API = "/api/v1/plans/";
+    private static final String PROCESS_PATH = "/process";
 
     private static final String KEY_DURATION = "duration";
     private static final String KEY_TOKENS = "tokens";
@@ -290,7 +291,7 @@ public final class PlanCommand implements Callable<Integer> {
     private int printJson(PrintWriter out) throws IOException {
         var runtime = context.runtime(true);
         var path = planId != null && !planId.isBlank()
-                            ? PLANS_API + OperatorUrlUtil.encodePathSegment(planId) + "/process"
+                            ? PLANS_API + OperatorUrlUtil.encodePathSegment(planId) + PROCESS_PATH
                             : "/api/v1/plans";
         var response = runtime.send(HttpRequest.get(path));
         if (response.status() == 200) {
@@ -309,7 +310,7 @@ public final class PlanCommand implements Callable<Integer> {
         if (activity != null && !activity.isBlank()) {
             return printActivity(out, err, runtime);
         }
-        var path = PLANS_API + OperatorUrlUtil.encodePathSegment(planId) + "/process";
+        var path = PLANS_API + OperatorUrlUtil.encodePathSegment(planId) + PROCESS_PATH;
         if (depth != null) {
             path += "?depth=" + depth;
         }
@@ -558,7 +559,7 @@ public final class PlanCommand implements Callable<Integer> {
     private @Nullable String taskStateOf(RuntimeClient runtime, String planId, String taskId) {
         try {
             var response = runtime.send(HttpRequest.get(PLANS_API + OperatorUrlUtil.encodePathSegment(planId)
-                                + "/process"));
+                                + PROCESS_PATH));
             if (response.status() != 200) {
                 return null;
             }

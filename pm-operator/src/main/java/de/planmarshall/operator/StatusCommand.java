@@ -223,34 +223,47 @@ final class StatusCommand implements Callable<Integer> {
         try {
             var runtime = context.runtime(false);
             int pageNumber = 1;
-            while (true) {
-                var path = pageNumber <= 1 ? MachineApiPaths.NEEDS_OPERATOR
-                                    : MachineApiPaths.NEEDS_OPERATOR + "?page=" + pageNumber;
-                NeedsOperatorPage page;
-                try {
-                    var response = runtime.send(HttpRequest.get(path));
-                    if (response.status() != 200) {
-                        failedPage = pageNumber > 1 ? pageNumber : 0;
-                        break;
-                    }
-                    page = NeedsOperatorPage.fromJson(response.bodyText());
-                } catch (IOException | IllegalArgumentException _) {
+            boolean more = true;
+            while (more) {
+                var page = readNeedsPage(runtime, pageNumber);
+                if (page == null) {
                     failedPage = pageNumber > 1 ? pageNumber : 0;
-                    break;
+                    more = false;
+                } else {
+                    if (pageNumber == 1) {
+                        total = page.total();
+                    }
+                    all.addAll(page.items());
+                    if (hasOlderPage(page, pageNumber)) {
+                        pageNumber++;
+                    } else {
+                        more = false;
+                    }
                 }
-                if (pageNumber == 1) {
-                    total = page.total();
-                }
-                all.addAll(page.items());
-                if (!page.hasOlder() || page.items().isEmpty() || pageNumber >= page.totalPages()) {
-                    break;
-                }
-                pageNumber++;
             }
         } catch (IOException _) {
             // A runtime without the needs list prints the tree alone.
         }
         return new NeedsLoad(all, total, failedPage);
+    }
+
+    private static @Nullable NeedsOperatorPage readNeedsPage(RuntimeClient runtime, int pageNumber)
+                        throws IOException {
+        var path = pageNumber <= 1 ? MachineApiPaths.NEEDS_OPERATOR
+                            : MachineApiPaths.NEEDS_OPERATOR + "?page=" + pageNumber;
+        var response = runtime.send(HttpRequest.get(path));
+        if (response.status() != 200) {
+            return null;
+        }
+        try {
+            return NeedsOperatorPage.fromJson(response.bodyText());
+        } catch (IllegalArgumentException _) {
+            return null;
+        }
+    }
+
+    private static boolean hasOlderPage(NeedsOperatorPage page, int pageNumber) {
+        return page.hasOlder() && !page.items().isEmpty() && pageNumber < page.totalPages();
     }
 
     /**
