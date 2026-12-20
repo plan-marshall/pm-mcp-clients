@@ -4345,9 +4345,6 @@ describe('ProcessDesigner: quiet validation, the band, the gutter, placing and t
       });
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
-    await fireEvent.input(screen.getByTestId('workflow-text'), {
-      target: { value: `${finalizeText}state placed\n` },
-    });
     await fireEvent.click(screen.getByTestId('validate-button'));
     await waitFor(() =>
       expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'),
@@ -4361,7 +4358,7 @@ describe('ProcessDesigner: quiet validation, the band, the gutter, placing and t
       expect.objectContaining({
         project: 'pm-mcp-clients',
         unit_name: 'phase-6-finalize',
-        text: expect.stringContaining('state placed'),
+        text: finalizeText,
       }),
     );
     expect(screen.getByTestId('validation-summary')).toHaveTextContent('1 finding');
@@ -4519,13 +4516,16 @@ describe('ProcessDesigner: quiet validation, the band, the gutter, placing and t
       expect(screen.getByTestId('designer-panel')).toHaveAttribute('data-drawer-open', 'true');
       expect(screen.getByTestId('units-list')).toBeInTheDocument();
       expect(screen.queryByTestId('unit-new-recipe')).toBeNull();
+      await fireEvent.keyDown(screen.getByTestId('designer-panel'), { key: 'Escape' });
+      await tick();
+      expect(screen.getByTestId('designer-panel')).toHaveAttribute('data-drawer-open', 'false');
 
       await fireEvent.click(screen.getByRole('tab', { name: 'Input' }));
       expect(screen.getByTestId('intake-mode-control')).toBeInTheDocument();
 
       await fireEvent.click(screen.getByRole('tab', { name: 'Text' }));
       await fireEvent.click(screen.getByTestId('validate-button'));
-      await waitFor(() => expect(screen.getByTestId('validation-summary')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByTestId('validation-valid')).toBeInTheDocument());
 
       await fireEvent.click(screen.getByRole('tab', { name: 'Flow' }));
       const switchControl = await screen.findByTestId('designer-view-switch');

@@ -56,6 +56,7 @@
   import Icon from './Icon.svelte';
   import WorkflowIcon from './WorkflowIcon.svelte';
   import StatusLabel from './StatusLabel.svelte';
+  import { uniqueId } from '../utils/uniqueId';
 
   interface Props {
     /** The rows of the tree. */
@@ -86,6 +87,16 @@
   let focusedId = $state<string | null>(null);
   /** The tree element, for moving the focus to a row. */
   let treeElement = $state<HTMLUListElement | null>(null);
+  /** The prefix of the row labels' ids, unique to this tree instance. */
+  const labelPrefix = uniqueId('outline');
+
+  /**
+   * @param id a row's id
+   * @returns the id of the row's own label element, which names its treeitem
+   */
+  function labelElementId(id: string): string {
+    return `${labelPrefix}-label-${encodeURIComponent(id)}`;
+  }
 
   /**
    * @param row a row
@@ -294,6 +305,7 @@
       aria-expanded={hasChildren ? expanded : undefined}
       aria-selected={selectedId === row.id}
       aria-current={selectedId === row.id ? 'true' : undefined}
+      aria-labelledby={labelElementId(row.id)}
       tabindex={activeId === row.id ? 0 : -1}
       data-outline-id={row.id}
       data-testid={row.testid}
@@ -332,7 +344,11 @@
         {#if row.iconId}
           <WorkflowIcon id={row.iconId} size={16} />
         {/if}
-        <span class="outline-tree__label" class:outline-tree__label--link={Boolean(row.link)}>
+        <span
+          class="outline-tree__label"
+          class:outline-tree__label--link={Boolean(row.link)}
+          id={labelElementId(row.id)}
+        >
           {#if row.finding}<span class="outline-tree__finding">✗</span>{/if}
           {row.label}
         </span>

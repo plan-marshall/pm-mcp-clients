@@ -2180,16 +2180,34 @@ describe('PlanView component', () => {
         ...styleRulesOf(stylesheetOf(path.resolve(__dirname, 'PlanView.svelte'))),
         ...styleRulesOf(stylesheetOf(path.resolve(__dirname, '../components/FlowRail.svelte'))),
       ];
+      const matchesCompound = (compound: string, element: Element): boolean => {
+        const names = Array.from(compound.matchAll(/\.([A-Za-z0-9_-]+)/g)).map((match) => match[1]);
+        return names.length > 0 && names.every((name) => element.classList.contains(name));
+      };
       const declarationsFor = (element: Element): Record<string, string> => {
-        const classes = new Set(Array.from(element.classList));
         const found: Record<string, string> = {};
         for (const rule of rules) {
           for (const part of rule.selector.split(',')) {
-            const compound = part.trim().split(/\s+/).at(-1) ?? '';
-            const names = Array.from(compound.matchAll(/\.([A-Za-z0-9_-]+)/g)).map(
-              (match) => match[1],
-            );
-            if (names.length === 0 || !names.every((name) => classes.has(name))) continue;
+            const compounds = part.trim().split(/\s+/).filter(Boolean);
+            if (compounds.length === 0 || !matchesCompound(compounds.at(-1) ?? '', element)) continue;
+            let cursor: Element | null = element.parentElement;
+            let matched = true;
+            for (let index = compounds.length - 2; index >= 0; index -= 1) {
+              let ancestorMatched = false;
+              while (cursor) {
+                if (matchesCompound(compounds[index], cursor)) {
+                  ancestorMatched = true;
+                  cursor = cursor.parentElement;
+                  break;
+                }
+                cursor = cursor.parentElement;
+              }
+              if (!ancestorMatched) {
+                matched = false;
+                break;
+              }
+            }
+            if (!matched) continue;
             for (const declaration of rule.body.split(';')) {
               const colon = declaration.indexOf(':');
               if (colon < 0) continue;

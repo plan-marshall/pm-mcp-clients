@@ -146,6 +146,19 @@ class DesignerCatalogueTest {
     }
 
     @Test
+    void shouldPinTheGermanPanelAndPlacingTextsLiterally() {
+        var de = MessageCatalogue.getMessages("de", "designer");
+
+        assertEquals("Details", de.get("designer.panel.about"));
+        assertEquals("Einheiten, Bausteine und Details", de.get("designer.panel.label"));
+        assertEquals("Eingabe", de.get("designer.phone.tab.input"));
+        assertEquals("Ersetzt {level} am Ziel.", de.get("designer.place.replaces"));
+        assertEquals("Erstellt am Ziel eine neue Einheit.", de.get("designer.place.creates"));
+        assertEquals("Der Text nennt {named}; sie wird als {named} platziert, nicht als {opened}.",
+                de.get("designer.place.name_differs"));
+    }
+
+    @Test
     void shouldExposeTheTerminalHelpLineInTheOperatorArea() {
         assertTrue(MessageCatalogue.SUPPORTED_AREAS.contains("operator"),
                 "The operator area must be registered for the terminal's help line");

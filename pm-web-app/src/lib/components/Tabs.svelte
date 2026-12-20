@@ -161,9 +161,11 @@
 <style>
   .tabs {
     display: flex;
+    flex: 0 0 auto;
     flex-wrap: nowrap;
     align-items: flex-end;
     gap: var(--space-4);
+    padding: var(--space-1);
     overflow-x: auto;
     scroll-snap-type: inline proximity;
     scrollbar-width: none;

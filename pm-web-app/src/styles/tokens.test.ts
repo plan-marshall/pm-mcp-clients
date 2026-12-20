@@ -37,6 +37,7 @@ const ALLOWLISTED_LOCAL_TOKENS = new Set([
   '--identity-back-fill', // Component-local back-tile colour token EpicMark binds inline
   '--identity-size', // Component-local tile size ProjectMark and EpicMark bind inline
   '--identity-glyph-url', // Component-local mask-image URL bound inline by the identity marks
+  '--designer-line-height', // Component-local line height shared by the gutter, the text and the scroll
 ]);
 
 /**

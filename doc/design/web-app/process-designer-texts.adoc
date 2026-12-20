@@ -603,7 +603,7 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 
 |`designer.panel.label`
 |Units, building blocks and about
-|Einheiten, Bausteine und Über
+|Einheiten, Bausteine und Details
 
 |`designer.panel.units`
 |Units
@@ -611,11 +611,15 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 
 |`designer.panel.about`
 |About
-|Über
+|Details
 
 |`designer.panel.open`
 |Units
 |Einheiten
+
+|`designer.phone.tab.input`
+|Input
+|Eingabe
 
 |`designer.scope.machine`
 |this machine's projects
@@ -628,6 +632,18 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |`designer.place.disabled_reason`
 |Validate first.
 |Prüfe zuerst.
+
+|`designer.place.name_differs`
+|The text names {named}; it is placed as {named}, not as {opened}.
+|Der Text nennt {named}; sie wird als {named} platziert, nicht als {opened}.
+
+|`designer.place.replaces`
+|Replaces {level} at the target.
+|Ersetzt {level} am Ziel.
+
+|`designer.place.creates`
+|Creates a new unit at the target.
+|Erstellt am Ziel eine neue Einheit.
 
 |`designer.installed.read`
 |Read

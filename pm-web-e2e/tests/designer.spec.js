@@ -267,7 +267,11 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
       '  done -> done',
       '',
     ].join('\n');
-    await page.getByTestId('workflow-text').fill(text);
+    await page.getByRole('tab', { name: 'Input' }).click();
+    await page.getByRole('radio', { name: 'Paste text' }).click();
+    await page.getByTestId('designer-paste').fill(text);
+    await page.getByTestId('designer-paste-open').click();
+    await page.getByRole('tab', { name: 'Text' }).click();
     await page.getByTestId('validate-button').click();
     await page.getByRole('tab', { name: 'Flow' }).click();
     await page
@@ -424,27 +428,28 @@ test.describe('Process Designer: intake, draft, frontmatter, and phone width (UC
   test('keeps the place dialog closed when it is dismissed with Escape during the comparison', async ({
     page,
   }) => {
-    // Hold the comparison's own read open, so the dismissal happens while it is in flight.
-    let releaseComparison;
-    const comparisonHeld = new Promise((resolve) => {
-      releaseComparison = resolve;
-    });
-    await page.route('**/api/v1/projects/*/workflows', async (route) => {
-      await comparisonHeld;
-      await route.continue();
-    });
-
     await page.getByTestId('validate-button').click();
     await expect(page.getByTestId('place-button')).toBeEnabled();
     await page.getByTestId('place-button').click();
     const dialog = page.getByTestId('place-dialog');
     await expect(dialog).toBeVisible();
 
-    // The first project of the target list: the comparison then reads that project's units.
+    // Hold the comparison's own validation open, so the dismissal happens while it is in flight.
+    let releaseComparison;
+    const comparisonHeld = new Promise((resolve) => {
+      releaseComparison = resolve;
+    });
+    await page.route('**/api/v1/workflows/validate', async (route) => {
+      await comparisonHeld;
+      await route.continue();
+    });
+
+    // The first project of the target list: the comparison then validates against that project.
     await dialog.getByRole('radio').nth(1).check();
     const comparisonResponse = page.waitForResponse(
       (response) =>
-        response.url().includes('/api/v1/projects/') && response.url().endsWith('/workflows'),
+        response.request().method() === 'POST' &&
+        response.url().endsWith('/api/v1/workflows/validate'),
     );
     await page.getByTestId('place-compare').click();
     await page.keyboard.press('Escape');
