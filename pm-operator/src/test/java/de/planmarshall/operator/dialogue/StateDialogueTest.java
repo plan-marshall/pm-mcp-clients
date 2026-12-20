@@ -601,7 +601,7 @@ class StateDialogueTest {
 
     @ParameterizedTest(name = "letter key {0} selects {1}")
     @CsvSource({"y,yes", "r,yes_remember", "n,no", "b,back", "l,recheck", "x,leave_out", "o,choose_another",
-                        "d,set_default", "e,edit", "s,ask_steward", "v,dictation", "a,add", "k,continue_without"})
+                        "d,set_default", "e,edit", "s,ask_steward", "v,dictation", "a,add", "w,continue_without"})
     @DisplayName("the letter keys of the design work in an onboarding state")
     void letterKeysWorkInAnOnboardingState(String key, String link) throws Exception {
         var frame = new StateDialogue.Frame("harness.blocked", "operator_wait", 2, 7, null, Map.of(),

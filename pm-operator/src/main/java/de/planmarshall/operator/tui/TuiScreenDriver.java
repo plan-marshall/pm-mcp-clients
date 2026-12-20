@@ -17,9 +17,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jline.keymap.BindingReader;
 import org.jline.keymap.KeyMap;
-import org.jline.reader.EndOfFileException;
-import org.jline.reader.LineReaderBuilder;
-import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Attributes;
 import org.jline.terminal.Terminal;
 import org.jline.utils.Display;
@@ -45,8 +42,9 @@ import de.planmarshall.operator.OperatorContext;
  *
  * <p>The driver knows nothing about the content of a view. A {@link Renderer} supplies the
  * {@link TuiScreen} to draw; a {@link KeyHandler} receives the actions and returns {@code false}
- * to leave. The filtering of the rows reads one line while the view is suspended, which is the
- * hand-off to a dialogue that the design describes.
+ * to leave. Filtering is read in a filter bar inside the view, {@code Esc} cancels it, {@code Ctrl+Z}
+ * restores the terminal before suspending and redraws on resume, and {@code Ctrl+C} returns
+ * {@link Result#INTERRUPTED}.
  */
 public final class TuiScreenDriver {
 
@@ -56,10 +54,12 @@ public final class TuiScreenDriver {
     /** How long an {@code Esc} waits for the rest of a terminal sequence before it acts. */
     static final long AMBIGUOUS_TIMEOUT_MILLIS = 100L;
 
+    private static final String ESCAPE = "\u001b";
     private static final String MENU_CLOSE = "\u0000close";
     private static final String MENU_UP = "\u0000up";
     private static final String MENU_DOWN = "\u0000down";
     private static final String MENU_ENTER = "\u0000enter";
+    private static final String MENU_IGNORE = "\u0000ignore";
 
     /** What a run of the driver ended with. */
     public enum Result {
@@ -68,7 +68,9 @@ public final class TuiScreenDriver {
         /** The terminal is narrower than {@link TuiLayout#MIN_COLUMNS}; nothing was drawn. */
         TOO_NARROW,
         /** The terminal is shorter than {@link TuiLayout#MIN_ROWS}; nothing was drawn. */
-        TOO_SMALL
+        TOO_SMALL,
+        /** The operator interrupted the view with {@code Ctrl+C}. */
+        INTERRUPTED
     }
 
     /** Supplies what the next drawing shows. */
@@ -131,6 +133,12 @@ public final class TuiScreenDriver {
     private final AtomicReference<@Nullable Attributes> savedAttributes = new AtomicReference<>();
     private final AtomicReference<@Nullable Thread> shutdownHook = new AtomicReference<>();
     private final AtomicBoolean suspended = new AtomicBoolean();
+    private final AtomicBoolean redrawRequested = new AtomicBoolean();
+    private final AtomicBoolean interruptRequested = new AtomicBoolean();
+    private final AtomicBoolean stoppingForSignal = new AtomicBoolean();
+    private boolean filterMode;
+    private final StringBuilder filterBuffer = new StringBuilder();
+    private Runnable suspender = TuiScreenDriver::suspendProcess;
 
     /**
      * @param terminal the terminal to draw on
@@ -292,10 +300,12 @@ public final class TuiScreenDriver {
             // The loop resizes and redraws on its next turn; the handler only has to exist so the
             // signal does not reach the default, which would interrupt the process.
         });
+        var previousTstp = terminal.handle(Terminal.Signal.TSTP, _ -> suspendOnSignal());
         boolean alternate = false;
         try {
             alternate = true;
             stopping.set(false);
+            interruptRequested.set(false);
             enterAlternate();
             var display = new Display(terminal, true);
             activeDisplay = display;
@@ -307,8 +317,12 @@ public final class TuiScreenDriver {
             int previousRows = -1;
             boolean running = true;
             while (running && !stopping.get()) {
+                if (redrawRequested.getAndSet(false)) {
+                    previous = null;
+                    display.reset();
+                }
                 display.resize(terminal);
-                var screen = renderer.screen();
+                var screen = renderer.screen().withFilterEditing(filterMode);
                 if (screen.kind() != keyMapKind) {
                     keyMap = keyMap(screen.kind());
                     keyMapKind = screen.kind();
@@ -319,10 +333,8 @@ public final class TuiScreenDriver {
                 previousColumns = columns;
                 previousRows = rows;
                 int peeked = terminal.reader().peek(POLL_MILLIS);
-                if (peeked == NonBlockingReader.EOF) {
-                    running = false;
-                } else if (peeked != NonBlockingReader.READ_EXPIRED) {
-                    var turn = readTurn(reader, display, screen, keyMap, handler, previous);
+                if (peeked != NonBlockingReader.READ_EXPIRED) {
+                    var turn = readInput(peeked, reader, screen, keyMap, handler, previous);
                     previous = turn.previous();
                     running = turn.running();
                 }
@@ -334,25 +346,154 @@ public final class TuiScreenDriver {
             }
             terminal.setAttributes(previousAttributes);
             terminal.handle(Terminal.Signal.WINCH, previousWinch);
+            terminal.handle(Terminal.Signal.TSTP, previousTstp);
             terminal.flush();
         }
-        return Result.LEFT;
+        return interruptRequested.get() ? Result.INTERRUPTED : Result.LEFT;
+    }
+
+    private Turn readInput(int peeked, BindingReader reader, TuiScreen screen, KeyMap<TuiKeyAction> keyMap,
+                        KeyHandler handler, TuiScreen previous) throws IOException {
+        if (peeked == NonBlockingReader.EOF) {
+            return new Turn(previous, false);
+        }
+        if (filterMode) {
+            return readFilterTurn(reader, handler);
+        }
+        if (peeked == 3) {
+            var consumed = terminal.reader().read();
+            interruptRequested.set(consumed == 3);
+            return new Turn(previous, consumed < 0);
+        }
+        if (peeked == 26) {
+            var consumed = terminal.reader().read();
+            if (consumed != 26) {
+                return new Turn(previous, consumed >= 0);
+            }
+            leaveForSuspend();
+            suspender.run();
+            resumeAfterSuspend();
+            return new Turn(null, true);
+        }
+        return readTurn(reader, screen, keyMap, handler, previous);
+    }
+
+    private void leaveForSuspend() {
+        terminal.puts(InfoCmp.Capability.keypad_local);
+        terminal.puts(InfoCmp.Capability.cursor_normal);
+        terminal.puts(InfoCmp.Capability.exit_ca_mode);
+        terminal.flush();
+        alternateActive.set(false);
+        restoreAttributes();
+    }
+
+    private void resumeAfterSuspend() {
+        var raw = terminal.enterRawMode();
+        savedAttributes.set(raw);
+        enterAlternate();
+        var display = activeDisplay;
+        if (display != null) {
+            display.reset();
+        }
+        redrawRequested.set(true);
+    }
+
+    private void suspendOnSignal() {
+        if (!stoppingForSignal.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            leaveForSuspend();
+            terminal.handle(Terminal.Signal.TSTP, Terminal.SignalHandler.SIG_DFL);
+            suspender.run();
+        } finally {
+            terminal.handle(Terminal.Signal.TSTP, _ -> suspendOnSignal());
+            resumeAfterSuspend();
+            stoppingForSignal.set(false);
+        }
+    }
+
+    private Turn readFilterTurn(BindingReader reader, KeyHandler handler) throws IOException {
+        int character = reader.readCharacter();
+        if (character == 3) {
+            filterMode = false;
+            interruptRequested.set(true);
+            return new Turn(null, false);
+        }
+        if (character == 26) {
+            filterMode = false;
+            handler.filter("");
+            leaveForSuspend();
+            suspender.run();
+            resumeAfterSuspend();
+            return new Turn(null, true);
+        }
+        if (character == 27) {
+            return filterEscapeTurn(handler);
+        }
+        if (character == '\r' || character == '\n') {
+            filterMode = false;
+            handler.filter(filterBuffer.toString());
+            return new Turn(null, true);
+        }
+        if (character == 127 || character == 8) {
+            deleteFilterCharacter(handler);
+            return new Turn(null, true);
+        }
+        if (character >= 32) {
+            filterBuffer.appendCodePoint(character);
+            handler.filter(filterBuffer.toString());
+        }
+        return new Turn(null, true);
+    }
+
+    private Turn filterEscapeTurn(KeyHandler handler) throws IOException {
+        if (terminal.reader().peek(20) >= 0) {
+            consumeEscapeSequence();
+            return new Turn(null, true);
+        }
+        filterMode = false;
+        handler.filter("");
+        return new Turn(null, true);
+    }
+
+    private void deleteFilterCharacter(KeyHandler handler) {
+        if (filterBuffer.isEmpty()) {
+            return;
+        }
+        filterBuffer.deleteCharAt(filterBuffer.length() - 1);
+        if (!filterBuffer.isEmpty()
+                            && Character.isHighSurrogate(filterBuffer.charAt(filterBuffer.length() - 1))) {
+            filterBuffer.deleteCharAt(filterBuffer.length() - 1);
+        }
+        handler.filter(filterBuffer.toString());
+    }
+
+    private void consumeEscapeSequence() throws IOException {
+        var first = terminal.reader().read();
+        if (first != '[' && first != 'O') {
+            return;
+        }
+        while (terminal.reader().peek(20) >= 0) {
+            var next = terminal.reader().read();
+            if (next >= 64 && next <= 126) {
+                return;
+            }
+        }
     }
 
     /**
      * Reads and dispatches one turn of the view: an open menu owns the keys, otherwise the level's
-     * key map does. The filter hands the terminal to a dialogue and leaves the alternate screen, so
-     * the next turn draws a full frame; a handler that suspends the view does the same.
+     * key map does. A handler that suspends the view draws a full frame next.
      *
      * @param reader   the binding reader of the terminal
-     * @param display  the display of the view
      * @param screen   the screen of the turn
      * @param keyMap   the key map of the level
      * @param handler  the receiver of the keys
      * @param previous the screen drawn before, or {@code null}
      * @return the screen to remember and whether the view stays open
      */
-    private Turn readTurn(BindingReader reader, Display display, TuiScreen screen,
+    private Turn readTurn(BindingReader reader, TuiScreen screen,
                         KeyMap<TuiKeyAction> keyMap, KeyHandler handler, @Nullable TuiScreen previous) {
         var menu = screen.menu();
         if (menu != null) {
@@ -365,13 +506,13 @@ public final class TuiScreenDriver {
             return new Turn(suspended.get() ? null : previous, keep);
         }
         var action = reader.readBinding(keyMap, null, false);
-        if (action == null || !boundOn(screen.kind(), action)) {
+        if (action == null || action == TuiKeyAction.IGNORE || !boundOn(screen.kind(), action)) {
             return new Turn(previous, true);
         }
         if (action == TuiKeyAction.FILTER) {
-            suspend(display);
-            filter(handler);
-            resume(display);
+            filterMode = true;
+            filterBuffer.setLength(0);
+            filterBuffer.append(screen.filter());
             return new Turn(null, true);
         }
         suspended.set(false);
@@ -403,21 +544,12 @@ public final class TuiScreenDriver {
         // next update a full frame.
         if (previous == null || previous.kind() != screen.kind()
                             || previous.rows().size() != screen.rows().size()
+                            || previous.help() != screen.help()
                             || !Objects.equals(previous.menu(), screen.menu())) {
             display.reset();
         }
         display.update(rendered, 0);
         return screen;
-    }
-
-    private void filter(KeyHandler handler) {
-        try {
-            var lineReader = LineReaderBuilder.builder().terminal(terminal).build();
-            var text = lineReader.readLine("/ ");
-            handler.filter(text == null ? "" : text);
-        } catch (EndOfFileException | UserInterruptException _) {
-            handler.filter("");
-        }
     }
 
     private void enterAlternate() {
@@ -586,11 +718,26 @@ public final class TuiScreenDriver {
         for (var entry : menu.entries()) {
             map.bindIfNotBound(entry.trigger(), entry.trigger());
         }
-        map.bind(MENU_CLOSE, "\u001b");
+        bindAltSequences(map, MENU_IGNORE);
+        map.bind(MENU_CLOSE, ESCAPE);
         map.bindIfNotBound(MENU_CLOSE, "a");
         map.bind(MENU_ENTER, "\r");
         map.bindIfNotBound(MENU_ENTER, "\n");
         return map;
+    }
+
+    private static void bindAltSequences(KeyMap<String> map, String ignored) {
+        for (char letter = 'a'; letter <= 'z'; letter++) {
+            map.bind(ignored, ESCAPE + letter);
+            map.bind(ignored, ESCAPE + Character.toUpperCase(letter));
+        }
+    }
+
+    private static void bindAltSequences(TuiKeyAction ignored, KeyMap<TuiKeyAction> map) {
+        for (char letter = 'a'; letter <= 'z'; letter++) {
+            map.bind(ignored, ESCAPE + letter);
+            map.bind(ignored, ESCAPE + Character.toUpperCase(letter));
+        }
     }
 
     private void bindMenuCapability(KeyMap<String> map, String target, InfoCmp.Capability capability) {
@@ -605,6 +752,7 @@ public final class TuiScreenDriver {
             case MENU_CLOSE -> handler.menu("");
             case MENU_UP -> handler.menuNavigate(-1);
             case MENU_DOWN -> handler.menuNavigate(1);
+            case MENU_IGNORE -> true;
             case MENU_ENTER -> {
                 var selected = menu.selected();
                 yield selected == null || handler.menu(selected.trigger());
@@ -630,6 +778,7 @@ public final class TuiScreenDriver {
         for (var binding : TuiKeyRegistry.bindings(kind)) {
             map.bindIfNotBound(binding.action(), binding.trigger());
         }
+        bindAltSequences(TuiKeyAction.IGNORE, map);
         return map;
     }
 
@@ -637,6 +786,25 @@ public final class TuiScreenDriver {
         var sequence = KeyMap.key(terminal, capability);
         if (sequence != null && !sequence.isEmpty()) {
             map.bind(action, sequence);
+        }
+    }
+
+    /**
+     * Replaces the suspend action of {@code Ctrl+Z}, which by default stops this process with
+     * {@code SIGTSTP} and returns when the operator resumes it with {@code fg}.
+     *
+     * @param suspender the suspend action
+     */
+    void setSuspender(Runnable suspender) {
+        this.suspender = Objects.requireNonNull(suspender, "suspender");
+    }
+
+    private static void suspendProcess() {
+        try {
+            new ProcessBuilder("/bin/kill", "-TSTP", String.valueOf(ProcessHandle.current().pid()))
+                                .inheritIO().start().waitFor();
+        } catch (IOException | InterruptedException _) {
+            Thread.currentThread().interrupt();
         }
     }
 

@@ -171,20 +171,67 @@ public final class TuiKeyRegistry {
     }
 
     /**
+     * Renders the footer of a level without the actions the level does not offer in its current
+     * state, in the given language.
+     *
+     * @param kind         the kind of level
+     * @param locale       the interface locale
+     * @param reportsCount the number of unread reports, for the {@code R} entry
+     * @param omitted      the actions whose footer cells this level does not offer now
+     * @return the footer line, without a leading or trailing separator
+     */
+    public static String footer(TuiLevel.Kind kind, String locale, int reportsCount,
+                        Set<TuiKeyAction> omitted) {
+        return String.join(FOOTER_SEPARATOR, footerCells(kind, locale, reportsCount, omitted, Map.of()));
+    }
+
+    /**
+     * Renders the footer of a level without the actions the level does not offer in its current
+     * state and with labels that depend on that state (for example the system view's grouping).
+     *
+     * @param kind         the kind of level
+     * @param locale       the interface locale
+     * @param reportsCount the number of unread reports, for the {@code R} entry
+     * @param omitted      the actions whose footer cells this level does not offer now
+     * @param labels       replacement labels by action, applied after the omitted cells are left
+     *                     out
+     * @return the footer line, without a leading or trailing separator
+     */
+    public static String footer(TuiLevel.Kind kind, String locale, int reportsCount,
+                        Set<TuiKeyAction> omitted, Map<TuiKeyAction, String> labels) {
+        return String.join(FOOTER_SEPARATOR,
+                            footerCells(kind, locale, reportsCount, omitted, labels));
+    }
+
+    /**
      * @param kind         the kind of level
      * @param locale       the interface locale
      * @param reportsCount the number of unread reports
      * @return the cells of the footer, in the order they are drawn
      */
     private static List<String> footerCells(TuiLevel.Kind kind, String locale, int reportsCount) {
+        return footerCells(kind, locale, reportsCount, Set.of(), Map.of());
+    }
+
+    /**
+     * @param kind         the kind of level
+     * @param locale       the interface locale
+     * @param reportsCount the number of unread reports
+     * @param omitted      the actions not offered in the footer now
+     * @param labels       replacement labels by action
+     * @return the cells of the footer, in the order they are drawn
+     */
+    private static List<String> footerCells(TuiLevel.Kind kind, String locale, int reportsCount,
+                        Set<TuiKeyAction> omitted, Map<TuiKeyAction, String> labels) {
         var parts = new ArrayList<String>();
         for (var entry : footerEntries(kind)) {
-            if (entry.action() == TuiKeyAction.REPORTS && kind == TuiLevel.Kind.OVERVIEW
-                                && reportsCount == 0) {
-                // The overview names the reports only while there are unread ones.
-                continue;
+            var hiddenReports = entry.action() == TuiKeyAction.REPORTS && kind == TuiLevel.Kind.OVERVIEW
+                                && reportsCount == 0;
+            if (!omitted.contains(entry.action()) && !hiddenReports) {
+                var actionLabel = labels.getOrDefault(entry.action(),
+                                    label(entry.action(), kind, locale, reportsCount));
+                parts.add(entry.display() + ' ' + actionLabel);
             }
-            parts.add(entry.display() + ' ' + label(entry.action(), kind, locale, reportsCount));
         }
         return List.copyOf(parts);
     }
@@ -202,6 +249,22 @@ public final class TuiKeyRegistry {
      */
     public static String footer(TuiLevel.Kind kind, String locale, int reportsCount, int width) {
         return fit(footerCells(kind, locale, reportsCount), width, locale);
+    }
+
+    /**
+     * Renders a footer without the actions omitted in the current state into the width the
+     * terminal offers.
+     *
+     * @param kind         the kind of level
+     * @param locale       the interface locale
+     * @param reportsCount the number of unread reports
+     * @param width        the columns the footer may use
+     * @param omitted      the actions not offered in the footer now
+     * @return the footer line, without a leading or trailing separator
+     */
+    public static String footer(TuiLevel.Kind kind, String locale, int reportsCount, int width,
+                        Set<TuiKeyAction> omitted) {
+        return fit(footerCells(kind, locale, reportsCount, omitted, Map.of()), width, locale);
     }
 
     /**
@@ -227,11 +290,11 @@ public final class TuiKeyRegistry {
      * @return the group lines, without a box; empty when the level binds nothing
      */
     public static List<String> helpGroups(TuiLevel.Kind kind, String locale) {
-        var cells = new LinkedHashMap<HelpGroup, String>();
+        var cells = new LinkedHashMap<HelpGroup, List<String>>();
         for (var group : HelpGroup.values()) {
-            var actions = groupKeys(kind, group);
-            if (!actions.isEmpty()) {
-                cells.put(group, String.join("   ", actions));
+            var entries = groupCells(kind, group, locale);
+            if (!entries.isEmpty()) {
+                cells.put(group, entries);
             }
         }
         if (cells.isEmpty()) {
@@ -243,35 +306,54 @@ public final class TuiKeyRegistry {
         var labelWidth = labels.stream().mapToInt(TuiLayout::displayWidth).max().orElse(0);
         var lines = new ArrayList<String>();
         int index = 0;
-        for (var keys : cells.values()) {
+        for (var entries : cells.values()) {
             var label = labels.get(index++);
             lines.add(label + " ".repeat(Math.max(1, labelWidth - TuiLayout.displayWidth(label) + 2))
-                                + keys);
+                                + String.join("   ", entries));
         }
         return List.copyOf(lines);
     }
 
     /**
-     * @param kind  the kind of level
-     * @param group the group
-     * @return the keys the level reaches the group with, one cell per action
+     * @param kind   the kind of the level
+     * @param group  the group
+     * @param locale the interface locale
+     * @return one cell per act of the group, each key with the act beside it, merged where two
+     *         actions share one text
      */
-    private static List<String> groupKeys(TuiLevel.Kind kind, HelpGroup group) {
-        var actions = new ArrayList<String>();
+    private static List<String> groupCells(TuiLevel.Kind kind, HelpGroup group, String locale) {
+        var byLabel = new LinkedHashMap<String, LinkedHashSet<String>>();
         for (var action : TuiKeyAction.values()) {
-            if (groupOf(action) == group) {
-                var displays = new LinkedHashSet<String>();
-                for (var binding : bindings(kind)) {
-                    if (binding.action() == action) {
-                        displays.add(displayOf(binding.trigger()));
-                    }
-                }
-                if (!displays.isEmpty()) {
-                    actions.add(String.join(" ", displays));
-                }
+            addGroupCell(byLabel, kind, group, locale, action);
+        }
+        var cells = new ArrayList<String>(byLabel.size());
+        for (var entry : byLabel.entrySet()) {
+            cells.add(String.join(" ", entry.getValue()) + " " + entry.getKey());
+        }
+        return List.copyOf(cells);
+    }
+
+    private static void addGroupCell(Map<String, LinkedHashSet<String>> byLabel, TuiLevel.Kind kind,
+                        HelpGroup group, String locale, TuiKeyAction action) {
+        var hiddenBack = action == TuiKeyAction.BACK && kind == TuiLevel.Kind.OVERVIEW;
+        if (hiddenBack || groupOf(action) != group) {
+            return;
+        }
+        var displays = displaysOf(kind, action);
+        if (!displays.isEmpty()) {
+            byLabel.computeIfAbsent(label(action, kind, locale, 0), key -> new LinkedHashSet<>())
+                                .addAll(displays);
+        }
+    }
+
+    private static Set<String> displaysOf(TuiLevel.Kind kind, TuiKeyAction action) {
+        var displays = new LinkedHashSet<String>();
+        for (var binding : bindings(kind)) {
+            if (binding.action() == action) {
+                displays.add(displayOf(binding.trigger()));
             }
         }
-        return List.copyOf(actions);
+        return displays;
     }
 
     /**
@@ -281,16 +363,17 @@ public final class TuiKeyRegistry {
     static HelpGroup groupOf(TuiKeyAction action) {
         return switch (action) {
             case MOVE_UP, MOVE_DOWN, PAGE_UP, PAGE_DOWN, FIRST, LAST -> HelpGroup.MOVE;
-            case OPEN, CLOSE, OPEN_OBJECT -> HelpGroup.OPEN;
+            case OPEN, OPEN_OBJECT -> HelpGroup.OPEN;
             case BACK, LEAVE -> HelpGroup.LEAVE;
-            case HELP, SWITCH_VIEW, EPIC, NEXT_BAND -> HelpGroup.VIEWS;
+            case HELP, SWITCH_VIEW, EPIC, NEXT_BAND, ENDED, SYSTEM, REPORTS -> HelpGroup.VIEWS;
             // Every remaining action acts on the selected row or the view; there is no default, so
             // an action added later has to be classified before the build passes.
-            case ACTIONS, WAITS, ENDED, SYSTEM, REPORTS, MARK_READ, MARK_ALL_READ, WINDOW, GROUP_BY,
+            case ACTIONS, WAITS, MARK_READ, MARK_ALL_READ, WINDOW, GROUP_BY,
                 PER_PROJECT, FAVOURITE, MOVE_FAVOURITE_UP, MOVE_FAVOURITE_DOWN, SORT, ADD_PROJECT,
                 ADD_EPIC, ADD_PLAN, RUNNING_WORK, SETUP, CONTINUE, ABANDON, ENROL_AGAIN, FILTER,
                 RELOAD, EXPAND_ALL, WHERE, NON_LANE, TOKENS, CHANGES, PROJECT, COMPLETION, TOGGLE_FOLD,
-                DIGIT_1, DIGIT_2, DIGIT_3, DIGIT_4, DIGIT_5, DIGIT_6, DIGIT_7, DIGIT_8, DIGIT_9 -> HelpGroup.ACT;
+                IGNORE, DIGIT_1, DIGIT_2, DIGIT_3, DIGIT_4, DIGIT_5, DIGIT_6, DIGIT_7, DIGIT_8,
+                DIGIT_9 -> HelpGroup.ACT;
         };
     }
 
@@ -491,7 +574,6 @@ public final class TuiKeyRegistry {
         }
         var key = switch (action) {
             case OPEN -> "operator.plan.keys.open";
-            case CLOSE -> "operator.plan.keys.close";
             case EXPAND_ALL -> "operator.plan.keys.all";
             case WHERE -> "operator.plan.keys.where";
             case NON_LANE -> "operator.plan.keys.not_in_plan";
@@ -547,8 +629,8 @@ public final class TuiKeyRegistry {
     private static String systemKey(TuiKeyAction action) {
         var key = switch (action) {
             case WINDOW -> "operator.system.keys.window";
-            case GROUP_BY -> "operator.system.keys.by";
-            case PER_PROJECT -> "operator.system.keys.per_project";
+            case GROUP_BY -> "operator.system.keys.group_by";
+            case PER_PROJECT -> "operator.system.keys.project_scope";
             default -> null;
         };
         return key != null ? key : action.textKey();
@@ -634,7 +716,6 @@ public final class TuiKeyRegistry {
         overviewNavigation.add(new Binding("9", TuiKeyAction.DIGIT_9));
         registry.put(TuiLevel.Kind.OVERVIEW, level(overviewNavigation,
                             footer(MOVE_LABEL, TuiKeyAction.MOVE_UP), footer(ENTER_LABEL, TuiKeyAction.OPEN),
-                            footer("!", TuiKeyAction.WAITS),
                             footer("E", TuiKeyAction.ENDED), footer("R", TuiKeyAction.REPORTS),
                             footer("/", TuiKeyAction.FILTER), footer("?", TuiKeyAction.HELP),
                             footer("q", TuiKeyAction.LEAVE)));
@@ -679,17 +760,21 @@ public final class TuiKeyRegistry {
         var planNavigation = planNavigation();
         registry.put(TuiLevel.Kind.PLAN, level(planNavigation,
                             footer(MOVE_LABEL, TuiKeyAction.MOVE_UP), footer(ENTER_LABEL, TuiKeyAction.OPEN),
-                            footer(Glyphs.ARROW_RIGHT, TuiKeyAction.OPEN),
-                            footer(Glyphs.ARROW_LEFT, TuiKeyAction.CLOSE),
-                            footer(".", TuiKeyAction.WHERE), footer("*", TuiKeyAction.EXPAND_ALL),
+                            footer(ESC_LABEL, TuiKeyAction.BACK),
+                            footer("a", TuiKeyAction.ACTIONS),
+                            footer("?", TuiKeyAction.HELP), footer("q", TuiKeyAction.LEAVE),
+                            footer("e", TuiKeyAction.EPIC),
+                            footer("c", TuiKeyAction.COMPLETION),
+                            footer("p", TuiKeyAction.PROJECT),
+                            footer("Space", TuiKeyAction.TOGGLE_FOLD),
+                            footer(".", TuiKeyAction.WHERE),
+                            footer("*", TuiKeyAction.EXPAND_ALL),
                             footer("n", TuiKeyAction.NON_LANE), footer("t", TuiKeyAction.TOKENS),
-                            footer("d", TuiKeyAction.CHANGES),
-                            footer("p", TuiKeyAction.PROJECT), footer("e", TuiKeyAction.EPIC),
-                            footer("c", TuiKeyAction.COMPLETION), footer("a", TuiKeyAction.ACTIONS),
-                            footer(ESC_LABEL, TuiKeyAction.BACK), footer("q", TuiKeyAction.LEAVE)));
+                            footer("d", TuiKeyAction.CHANGES)));
 
         var activityNavigation = new ArrayList<>(navigation);
         activityNavigation.add(new Binding("a", TuiKeyAction.ACTIONS));
+        activityNavigation.add(new Binding("E", TuiKeyAction.ENDED));
         activityNavigation.add(new Binding("S", TuiKeyAction.SYSTEM));
         activityNavigation.add(new Binding("R", TuiKeyAction.REPORTS));
         registry.put(TuiLevel.Kind.PLAN_ACTIVITY, level(activityNavigation,
@@ -712,6 +797,10 @@ public final class TuiKeyRegistry {
         epicLevel.add(new Binding("p", TuiKeyAction.PROJECT));
         epicLevel.add(new Binding("!", TuiKeyAction.WAITS));
         epicLevel.add(new Binding("*", TuiKeyAction.EXPAND_ALL));
+        epicLevel.add(new Binding("E", TuiKeyAction.ENDED));
+        epicLevel.add(new Binding("S", TuiKeyAction.SYSTEM));
+        epicLevel.add(new Binding("R", TuiKeyAction.REPORTS));
+        epicLevel.add(new Binding(" ", TuiKeyAction.TOGGLE_FOLD));
         registry.put(TuiLevel.Kind.EPIC, level(epicLevel,
                             footer(MOVE_LABEL, TuiKeyAction.MOVE_UP), footer(ENTER_LABEL, TuiKeyAction.OPEN),
                             footer("a", TuiKeyAction.ACTIONS), footer("p", TuiKeyAction.PROJECT),
@@ -721,6 +810,7 @@ public final class TuiKeyRegistry {
 
         var endedNavigation = new ArrayList<>(navigation);
         endedNavigation.add(new Binding("a", TuiKeyAction.ACTIONS));
+        endedNavigation.add(new Binding("E", TuiKeyAction.ENDED));
         endedNavigation.add(new Binding("S", TuiKeyAction.SYSTEM));
         endedNavigation.add(new Binding("R", TuiKeyAction.REPORTS));
         registry.put(TuiLevel.Kind.ENDED, level(endedNavigation,
@@ -730,7 +820,9 @@ public final class TuiKeyRegistry {
                             footer("q", TuiKeyAction.LEAVE)));
 
         var reportsNavigation = new ArrayList<>(navigation);
+        reportsNavigation.add(new Binding("E", TuiKeyAction.ENDED));
         reportsNavigation.add(new Binding("S", TuiKeyAction.SYSTEM));
+        reportsNavigation.add(new Binding("R", TuiKeyAction.REPORTS));
         reportsNavigation.add(new Binding("m", TuiKeyAction.MARK_READ));
         reportsNavigation.add(new Binding("M", TuiKeyAction.MARK_ALL_READ));
         reportsNavigation.add(new Binding("p", TuiKeyAction.PROJECT));
@@ -744,6 +836,8 @@ public final class TuiKeyRegistry {
                             footer("q", TuiKeyAction.LEAVE)));
 
         var systemNavigation = new ArrayList<>(navigation);
+        systemNavigation.add(new Binding("E", TuiKeyAction.ENDED));
+        systemNavigation.add(new Binding("S", TuiKeyAction.SYSTEM));
         systemNavigation.add(new Binding("R", TuiKeyAction.REPORTS));
         systemNavigation.add(new Binding("a", TuiKeyAction.ACTIONS));
         systemNavigation.add(new Binding("w", TuiKeyAction.WINDOW));
@@ -782,8 +876,8 @@ public final class TuiKeyRegistry {
         bindings.add(new Binding(NEWLINE, TuiKeyAction.OPEN));
         bindings.add(new Binding(RIGHT, TuiKeyAction.OPEN));
         bindings.add(new Binding("l", TuiKeyAction.OPEN));
-        bindings.add(new Binding(LEFT, TuiKeyAction.CLOSE));
-        bindings.add(new Binding("h", TuiKeyAction.CLOSE));
+        bindings.add(new Binding(LEFT, TuiKeyAction.BACK));
+        bindings.add(new Binding("h", TuiKeyAction.BACK));
         bindings.add(new Binding(ESC, TuiKeyAction.BACK));
         bindings.add(new Binding("/", TuiKeyAction.FILTER));
         bindings.add(new Binding("r", TuiKeyAction.RELOAD));
@@ -801,8 +895,10 @@ public final class TuiKeyRegistry {
         bindings.add(new Binding("c", TuiKeyAction.COMPLETION));
         // The keys of the overview hold here too (16-plan-view.adoc#full-screen-keys): what waits
         // in the plan, and the system and reports levels, which the registry binds on every level.
-        // E and Tab do not: the registry binds them on the projects root and the project levels.
+        // Tab does not: the registry binds it on the overview root and the project levels.
+        bindings.add(new Binding(" ", TuiKeyAction.TOGGLE_FOLD));
         bindings.add(new Binding("!", TuiKeyAction.WAITS));
+        bindings.add(new Binding("E", TuiKeyAction.ENDED));
         bindings.add(new Binding("S", TuiKeyAction.SYSTEM));
         bindings.add(new Binding("R", TuiKeyAction.REPORTS));
         return bindings;
@@ -844,8 +940,10 @@ public final class TuiKeyRegistry {
         bindings.add(new Binding("u", TuiKeyAction.SETUP));
         bindings.add(new Binding("c", TuiKeyAction.CONTINUE));
         bindings.add(new Binding("x", TuiKeyAction.ABANDON));
-        bindings.add(new Binding("a", TuiKeyAction.ENROL_AGAIN));
+        bindings.add(new Binding("n", TuiKeyAction.ENROL_AGAIN));
         bindings.add(new Binding("E", TuiKeyAction.ENDED));
+        bindings.add(new Binding("S", TuiKeyAction.SYSTEM));
+        bindings.add(new Binding("R", TuiKeyAction.REPORTS));
         return bindings;
     }
 

@@ -508,6 +508,98 @@ class OverviewReturnLevelsTest {
         assertFalse(header.contains(secondTask), header);
     }
 
+    @Test
+    @DisplayName("E on the plan, activity and changes levels opens the ended work from the held plan without a project-detail cache")
+    void endedLevelOfPlanActivityAndChangesUsesTheHeldPlan() throws Exception {
+        var plan = first + "-plan";
+        var task = first + "-task";
+        bodyOf.put("/api/v1/projects", "{\"projects\":[" + summary(first) + "]}");
+        bodyOf.put("/api/v1/plans/" + plan + "/process", processWithTask(plan, first, task));
+        bodyOf.put("/api/v1/plans/" + plan + "/tasks/" + task + "/activity", activity(task));
+        bodyOf.put("/api/v1/plans/" + plan + "/changes", "{\"plan_id\":\"" + plan
+                            + "\",\"state\":\"captured\",\"head\":\"9f3c2ab41d7e\",\"base_ref\":\"main\",\"files\":[]}");
+        bodyOf.put("/api/v1/projects/" + first + "/ended?page=1", endedPage(first, 1, false, first + "-old"));
+        open(OverviewFullScreenApp.InitialSelection.plan(plan));
+
+        assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind());
+        keys.handle(TuiKeyAction.ENDED);
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind()),
+                            () -> assertTrue(app.buildScreen().breadcrumb().contains(first),
+                                                app.buildScreen().breadcrumb()));
+
+        keys.handle(TuiKeyAction.BACK);
+        keys.handle(TuiKeyAction.OPEN);
+        assertEquals(TuiLevel.Kind.PLAN_ACTIVITY, app.stack().level().kind());
+        keys.handle(TuiKeyAction.ENDED);
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind()),
+                            () -> assertTrue(app.buildScreen().breadcrumb().contains(first),
+                                                app.buildScreen().breadcrumb()));
+
+        keys.handle(TuiKeyAction.BACK);
+        keys.handle(TuiKeyAction.BACK);
+        assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind());
+        keys.handle(TuiKeyAction.CHANGES);
+        assertEquals(TuiLevel.Kind.PLAN_CHANGES, app.stack().level().kind());
+        keys.handle(TuiKeyAction.ENDED);
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind()),
+                            () -> assertTrue(app.buildScreen().breadcrumb().contains(first),
+                                                app.buildScreen().breadcrumb()));
+    }
+
+    @Test
+    @DisplayName("E on a report or a completion report opens that report's project, while a system report opens nothing")
+    void endedLevelOfReportsUsesTheSelectedReportsProject() throws Exception {
+        var endedPlan = second + "-plan";
+        bodyOf.put("/api/v1/projects", "{\"projects\":[" + summary(first) + "]}");
+        bodyOf.put("/api/v1/reports", "{\"items\":[" + endedReport("rep-1", second, endedPlan) + ","
+                            + endedReport("rep-sys", "system", "system-plan")
+                            + "],\"unread_count\":2,\"has_older\":false,\"older_count\":0}");
+        bodyOf.put("/api/v1/plans/" + endedPlan + "/completion", completion(endedPlan, second));
+        bodyOf.put("/api/v1/projects/" + second + "/ended?page=1", endedPage(second, 1, false, second + "-old"));
+        open(OverviewFullScreenApp.InitialSelection.DEFAULT);
+        keys.handle(TuiKeyAction.REPORTS);
+        app.stack().select(ReportsLevel.REPORT_PREFIX + "rep-1");
+
+        keys.handle(TuiKeyAction.ENDED);
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind()),
+                            () -> assertTrue(app.buildScreen().breadcrumb().contains(second),
+                                                app.buildScreen().breadcrumb()));
+
+        keys.handle(TuiKeyAction.BACK);
+        app.stack().select(ReportsLevel.REPORT_PREFIX + "rep-1");
+        keys.handle(TuiKeyAction.OPEN);
+        assertEquals(TuiLevel.Kind.PLAN_COMPLETION, app.stack().level().kind());
+        keys.handle(TuiKeyAction.ENDED);
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind()),
+                            () -> assertTrue(app.buildScreen().breadcrumb().contains(second),
+                                                app.buildScreen().breadcrumb()));
+
+        keys.handle(TuiKeyAction.BACK);
+        keys.handle(TuiKeyAction.BACK);
+        assertEquals(TuiLevel.Kind.REPORTS, app.stack().level().kind());
+        app.stack().select(ReportsLevel.REPORT_PREFIX + "rep-sys");
+        keys.handle(TuiKeyAction.ENDED);
+        assertEquals(TuiLevel.Kind.REPORTS, app.stack().level().kind());
+    }
+
+    @Test
+    @DisplayName("E on the system level is a no-op when the level names no project")
+    void endedLevelOfSystemIsANoOp() throws Exception {
+        bodyOf.put("/api/v1/projects", "{\"projects\":[" + summary(first) + "]}");
+        open(OverviewFullScreenApp.InitialSelection.DEFAULT);
+        keys.handle(TuiKeyAction.SYSTEM);
+        assertEquals(TuiLevel.Kind.SYSTEM, app.stack().level().kind());
+
+        keys.handle(TuiKeyAction.ENDED);
+
+        assertEquals(TuiLevel.Kind.SYSTEM, app.stack().level().kind());
+    }
+
     private void openEpicOfPlan() throws IOException {
         var epic = "epic-" + Generators.letterStrings(4, 8).next().toLowerCase();
         var plan = first + "-plan";
@@ -524,20 +616,20 @@ class OverviewReturnLevelsTest {
     }
 
     @Test
-    @DisplayName("close on a plan of an epic moves to its workstream, closes it there, and * opens it again")
-    void closeAndExpandInTheEpic() throws Exception {
+    @DisplayName("Space folds a workstream, unfolds it again, and * opens every level")
+    void foldAndExpandInTheEpic() throws Exception {
         openEpicOfPlan();
         var planRow = EpicViewLevel.PLAN_PREFIX + first + "-plan";
         var workstream = EpicViewLevel.WORKSTREAM_PREFIX + "WS-1";
-        app.stack().select(planRow);
+        app.stack().select(workstream);
 
-        assertTrue(keys.handle(TuiKeyAction.CLOSE));
-        assertEquals(workstream, app.stack().selected().id());
-        assertTrue(rowIds().contains(planRow), rowIds().toString());
-
-        keys.handle(TuiKeyAction.CLOSE);
+        assertTrue(keys.handle(TuiKeyAction.TOGGLE_FOLD));
         assertEquals(workstream, app.stack().selected().id());
         assertFalse(rowIds().contains(planRow), rowIds().toString());
+
+        assertTrue(keys.handle(TuiKeyAction.TOGGLE_FOLD));
+        assertEquals(workstream, app.stack().selected().id());
+        assertTrue(rowIds().contains(planRow), rowIds().toString());
 
         keys.handle(TuiKeyAction.EXPAND_ALL);
         assertTrue(rowIds().contains(planRow), rowIds().toString());

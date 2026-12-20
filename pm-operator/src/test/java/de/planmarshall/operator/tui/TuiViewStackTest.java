@@ -165,7 +165,7 @@ class TuiViewStackTest {
         stack.move(1);
         assertEquals("c", stack.selected().id());
         stack.first();
-        stack.page(1);
+        stack.page(1, 10);
         assertEquals("c", stack.selected().id());
     }
 
@@ -200,7 +200,7 @@ class TuiViewStackTest {
             empty.move(1);
             empty.first();
             empty.last();
-            empty.page(1);
+            empty.page(1, 10);
             empty.filter("x");
             empty.toggleHelp();
             empty.closeHelp();

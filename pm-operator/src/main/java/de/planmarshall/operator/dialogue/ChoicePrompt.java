@@ -890,6 +890,7 @@ public final class ChoicePrompt {
                 parts.add(key + ") " + choice.label());
             }
         }
+        parts.add(leaveKey() + ") " + MessageCatalogue.format(locale, "operator.dialogue.leave", Map.of()));
         parts.add("?");
         return String.join("   ", parts) + StartPrompt.SUFFIX;
     }
@@ -1176,6 +1177,7 @@ public final class ChoicePrompt {
                 appendPart(offered, key);
             }
         }
+        appendPart(offered, leaveKey());
         return offered.toString();
     }
 

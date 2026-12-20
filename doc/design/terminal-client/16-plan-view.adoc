@@ -39,21 +39,21 @@ What the plan view shows, level by level, is link:../shared/plan-view.adoc[Plan 
   ○ planned        envelope-close
   ○ planned     phase finalize
  ─────────────────────────────────────────────────────────────────────────────
- ↑↓ move   Enter details   → open   Esc back   a actions   q leave   ? more
+ ↑↓ move   Enter open   Esc back   a actions   q leave   e epic   ? more
 ----
 
-The footer line above is the live plan view's fitted line at 80 columns (`PlanViewLevel.footer`, English); at 120
-columns it is `↑↓ move   Enter details   → open   Esc back   a actions   q leave   e epic   p project   ← close   ? more`
-(`e` for a plan of an epic, `c completion report` only for an ended plan).
+The footer line above is the live plan view's fitted line at 80 columns (`TuiKeyRegistry.footer`, English); at 120
+columns it is `↑↓ move   Enter open   Esc back   a actions   q leave   e epic   p project   Space fold   . where it is   ? more`
+(`e` for a plan of an epic, `c completion report` only for an ended plan; every footer is built from the registry).
 
-* The plan view is a tree: `▸` a closed node, `▾` an open one; `→` (`l`) opens the selected node one level, `←` (`h`) closes it or moves to its parent.
+* The plan view is a tree: `▸` a closed node, `▾` an open one; `→` (`l`) and `Enter` open the selected node one level and never toggle it; `Space` is the fold toggle, folding and unfolding the selected node; `←` (`h`) and `Esc` are one level back and never close or fold a node.
 * It opens with the path to the plan's current position open and the selection on the running leaf; `.` jumps there again from anywhere.
 * The header starts with the product name and then the path from the plan's project and its epic to the plan and on to the selected node (`plan-marshall  pm-mcp-clients › Relay Hardening › Fix Relay Transport › execute`; a plan of no epic `plan-marshall  pm-mcp-clients › Docs typo › execute`; link:../shared/plan-view.adoc#way-out[Plan View, Its Project and Its Epic]), and below it the plan's line: the plan by its title, its phase, its state, since when it runs, and its own pull request by its number (a terminal hyperlink, OSC 8, where the terminal shows one). A plan is shown by its title; its id is added in brackets only where two entries in the same view share a title.
 * `p` opens the plan's project in the overview, its plans and epics (xref:15-overview.adoc#full-screen-project[A Project]); `e` opens its epic's view (xref:19-actions.adoc#epic-view[An Epic's View]), and for a plan opened there goes back to it. A plan of no epic has no `e`: the key line leaves it out. Both are one step from wherever the plan view was opened (the overview, an epic's view, ended work), and `Esc` still goes back to that place; an ended plan leads the same way.
 * *The state* is one of the closed list of link:../shared/plan-overview.adoc#texts[Plan Overview, Texts]: `running`, `pausing after the task` or `pausing after the phase`, `paused`, `waiting for you`, `held`. A held plan names its hold after it, with its kind and since when (`execute · held · holds: a condition since 14:02`), and `a` offers its acts (xref:19-actions.adoc#holds[What Holds a Plan]).
 * *Tokens so far*: the line below the plan's line (link:../shared/plan-view.adoc#tokens[Plan View, Tokens So Far]): the total with its split, a floor with `≥` and the count of tasks not measured where there are any, `none yet` before the first model call; never money or a limit. `t` shows below the header the same figure by phase and by role, each line with its raw components as the harnesses reported them; `t` again hides it.
 * `a` opens the plan's actions below the header (xref:19-actions.adoc#full-screen[Actions]).
-* `Enter` on a leaf shows its details below it (<<full-screen-leaf>>); on a node that waits for the operator it leaves the view and opens the decision, as `answer` does.
+* `Enter` on a task of a leaf opens what its worker does (<<activity>>); on a node that waits for the operator it leaves the view and opens the decision, as `answer` does.
 
 [#full-screen-sub]
 === Sub-Workflows
@@ -109,7 +109,7 @@ columns it is `↑↓ move   Enter details   → open   Esc back   a actions   q
 
 * The head, the entries and their kinds, the gap where entries gave way to the journal's bound (`plan.activity.gap`), and a harness without an event stream (`plan.activity.server_only`) are those of the shared design; every text and target is printed after the control sequences are removed (xref:04-console.adoc#output-safety[Output Safety]). A link event prints what the link does and the target's title, never the relation word followed by the id; a target without a title falls back to its id, and the id is added in brackets where two targets share a title.
 * *Off track*: the head and the entry name the signal (`repeating`, `no_progress`, `failing_again`, `edit_churn`, `agent_started`), its value and threshold, and what the server did (`show`, `nudge`, `yield`, `restart`); it needs no act and is never a badge of what needs the operator. A `yield` or a `restart` is also the report `task.off_track` (xref:24-reports.adoc[Reports]).
-* The stream is opened only while the level is shown and closed when it is left.
+* `Enter` on an entry opens it: its full text is drawn wrapped below the row, never cut before its command, so a question the worker asked is readable in full; the footer offers `Enter open` only while an entry is selected. The stream is opened only while the level is shown and closed when it is left.
 
 [#changes]
 === The Changes
@@ -119,20 +119,23 @@ columns it is `↑↓ move   Enter details   → open   Esc back   a actions   q
 [#full-screen-keys]
 === Keys
 
-The keys of the overview hold here too (xref:15-overview.adoc#full-screen-keys[Keys]); those of this table replace them where both name a key: `→` (`l`) and `←` (`h`) open and close nodes instead of moving between levels, and `Enter` shows a leaf's details instead of opening a row. `Esc` goes back to where the plan view was opened: the project, an epic's view, ended work, or the reports.
+The keys of the overview hold here too (xref:15-overview.adoc#full-screen-keys[Keys]); those of this table replace them where both name a key: `→` (`l`) and `Enter` open nodes and never toggle them, while `Space` is the fold toggle, and `←` (`h`) and `Esc` are one level back and never close or fold a node. `Esc` goes back to where the plan view was opened: the project, an epic's view, ended work, or the reports.
 
 [cols="1,3",options="header"]
 |===
 |Key |Action
 
-|`→`, `l`
-|open the selected node one level (replaces _open_ of the overview)
+|`→`, `l`, `Enter`
+|open the selected node one level and never toggle it (replaces _open_ of the overview)
+
+|`Space`
+|fold or unfold the selected node
 
 |`←`, `h`
-|close the selected node, or move to its parent (replaces _back_ of the overview)
+|one level back, never close or fold a node (the overview's _back_)
 
-|`Enter`
-|on a leaf, its details; on a task of a leaf, what its worker does (<<activity>>); on a node that waits for the operator, the decision (replaces _open_ of the overview)
+|`Esc`
+|one level back, never close or fold a node (the overview's _back_)
 
 |`a`
 |the plan's actions, below the header; on a node that holds, the acts of the hold
@@ -223,10 +226,6 @@ The texts of the nodes are those of link:../shared/plan-view.adoc#texts[Plan Vie
 |`operator.plan.keys.open`
 |open
 |öffne
-
-|`operator.plan.keys.close`
-|close
-|schließe
 
 |`operator.plan.keys.details`
 |details

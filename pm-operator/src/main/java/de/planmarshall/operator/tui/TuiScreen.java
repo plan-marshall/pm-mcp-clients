@@ -32,10 +32,12 @@ import org.jspecify.annotations.Nullable;
  * @param needsCount    how many items need the operator, for the header's counts
  * @param runsCount     how many plans run, for the header's counts
  * @param pausedCount   how many plans are paused, for the header's counts
+ * @param filterEditing whether the filter bar is being edited, even with an empty buffer
  */
 public record TuiScreen(String breadcrumb, TuiLevel.Kind kind, List<TuiRow> rows, int selectedIndex,
 String filter, boolean help, boolean connected, int reportsCount, @Nullable String footerText,
-@Nullable TuiMenu menu, @Nullable String banner, int needsCount, int runsCount, int pausedCount) {
+@Nullable TuiMenu menu, @Nullable String banner, int needsCount, int runsCount, int pausedCount,
+boolean filterEditing) {
 
     /**
      * @param breadcrumb    the header's left side
@@ -50,7 +52,7 @@ String filter, boolean help, boolean connected, int reportsCount, @Nullable Stri
     public TuiScreen(String breadcrumb, TuiLevel.Kind kind, List<TuiRow> rows, int selectedIndex,
                         String filter, boolean help, boolean connected, int reportsCount) {
         this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, null, null, null,
-                            0, 0, 0);
+                            0, 0, 0, false);
     }
 
     /**
@@ -68,7 +70,7 @@ String filter, boolean help, boolean connected, int reportsCount, @Nullable Stri
                         String filter, boolean help, boolean connected, int reportsCount,
                         @Nullable String footerText) {
         this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, footerText, null,
-                            null, 0, 0, 0);
+                            null, 0, 0, 0, false);
     }
 
     /**
@@ -87,7 +89,7 @@ String filter, boolean help, boolean connected, int reportsCount, @Nullable Stri
                         String filter, boolean help, boolean connected, int reportsCount,
                         @Nullable String footerText, @Nullable TuiMenu menu) {
         this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, footerText, menu, null,
-                            0, 0, 0);
+                            0, 0, 0, false);
     }
 
     /**
@@ -107,7 +109,19 @@ String filter, boolean help, boolean connected, int reportsCount, @Nullable Stri
                         String filter, boolean help, boolean connected, int reportsCount,
                         @Nullable String footerText, @Nullable TuiMenu menu, @Nullable String banner) {
         this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, footerText, menu,
-                            banner, 0, 0, 0);
+                            banner, 0, 0, 0, false);
+    }
+
+    /**
+     * @param editing whether the filter bar is being edited
+     * @return this screen with the filter editing flag set
+     */
+    public TuiScreen withFilterEditing(boolean editing) {
+        if (filterEditing == editing) {
+            return this;
+        }
+        return new TuiScreen(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount,
+                            footerText, menu, banner, needsCount, runsCount, pausedCount, editing);
     }
 
     /**

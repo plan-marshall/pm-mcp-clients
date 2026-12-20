@@ -307,7 +307,7 @@ class OverviewExplorerKeysTest {
         void endedWorkFromMenu() {
             select(ProjectsExplorerLevel.GROUP_ALL, released);
             keys.handle(TuiKeyAction.OPEN);
-            assertEquals(List.of("a", "E"), triggers());
+            assertEquals(List.of("n", "E"), triggers());
 
             keys.menu("E");
 
@@ -381,9 +381,9 @@ class OverviewExplorerKeysTest {
         }
 
         @Test
-        @DisplayName("a on a released project enrols it again")
+        @DisplayName("n on a released project enrols it again")
         void enrolAgain() {
-            runEntry(ProjectsExplorerLevel.GROUP_ALL, released, "a");
+            runEntry(ProjectsExplorerLevel.GROUP_ALL, released, "n");
 
             assertFalse(sent(released).isEmpty(), calls.toString());
         }

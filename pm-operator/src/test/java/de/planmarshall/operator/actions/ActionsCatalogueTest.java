@@ -185,9 +185,8 @@ class ActionsCatalogueTest {
                 // The cancel of a held subject is its hold's end/abort, which the menu shows instead.
                 continue;
             }
-            assertTrue(present.contains(action) || menu.droppedActions().contains(action),
-                                locale + " lost " + action + " in " + menu.entries() + " dropped="
-                                                    + menu.droppedActions());
+            assertTrue(present.contains(action),
+                                locale + " lost " + action + " in " + menu.entries());
         }
     }
 

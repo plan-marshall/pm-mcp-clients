@@ -206,24 +206,6 @@ public final class EpicViewLevel {
 
     /**
      * @param locale the interface locale
-     * @return the footer of the epic view
-     */
-    public String footer(String locale) {
-        var parts = new ArrayList<String>();
-        // Priority order: a narrower terminal drops the tail, never a key that matters more.
-        parts.add(Glyphs.ARROW_UP + Glyphs.ARROW_DOWN + " " + MessageCatalogue.format(locale, "operator.overview.keys.move", Map.of()));
-        parts.add("Enter/" + Glyphs.ARROW_RIGHT + " " + MessageCatalogue.format(locale, "operator.epic.keys.open", Map.of()));
-        parts.add("Esc " + MessageCatalogue.format(locale, "operator.overview.keys.back", Map.of()));
-        parts.add("a " + MessageCatalogue.format(locale, "operator.epic.keys.actions", Map.of()));
-        parts.add("? " + MessageCatalogue.format(locale, "operator.overview.keys.help", Map.of()));
-        parts.add("q " + MessageCatalogue.format(locale, "operator.overview.keys.leave", Map.of()));
-        parts.add("p " + MessageCatalogue.format(locale, "operator.epic.keys.project", Map.of()));
-        parts.add(Glyphs.ARROW_LEFT + " " + MessageCatalogue.format(locale, "operator.epic.keys.close", Map.of()));
-        return String.join("   ", parts);
-    }
-
-    /**
-     * @param locale the interface locale
      * @return the rows of the epic's view
      */
     public List<TuiRow> rows(String locale) {
@@ -256,6 +238,31 @@ public final class EpicViewLevel {
         appendTokens(rows, locale);
         appendEvents(rows, locale);
         return rows;
+    }
+
+    /**
+     * Opens the row one level; an already open row stays open, never toggles closed.
+     *
+     * @param rowId the row
+     * @return the row to select after opening, or {@code null}
+     */
+    public @Nullable String open(@Nullable String rowId) {
+        if (rowId == null) {
+            return null;
+        }
+        if (rowId.startsWith(PLAN_PREFIX)) {
+            var planId = rowId.substring(PLAN_PREFIX.length());
+            var row = rowsById.get(planId);
+            if (row == null || !STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
+                return null;
+            }
+            return expanded.add(planId) ? rowId : null;
+        }
+        if (SOURCES_ID.equals(rowId) || LANDINGS_ID.equals(rowId) || TOKENS_ID.equals(rowId)
+                            || rowId.startsWith(WORKSTREAM_PREFIX)) {
+            return expanded.add(rowId) ? rowId : null;
+        }
+        return null;
     }
 
     /**

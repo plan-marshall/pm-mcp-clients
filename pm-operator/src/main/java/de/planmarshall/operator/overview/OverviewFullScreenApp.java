@@ -102,6 +102,7 @@ import de.planmarshall.operator.system.SystemView;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiKeyAction;
+import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiMenu;
@@ -370,6 +371,9 @@ public final class OverviewFullScreenApp {
             activeDriver = driver;
             consoleOut = out;
             var result = driver.run(this::buildScreen, new OverviewKeyHandler());
+            if (result == Result.INTERRUPTED) {
+                interrupted.set(true);
+            }
             openPendingDecision(out);
             return result;
         } finally {
@@ -454,22 +458,37 @@ public final class OverviewFullScreenApp {
         if (lvl == null) {
             return null;
         }
-        var kind = lvl.kind();
-        if (kind == TuiLevel.Kind.PLAN) {
-            var view = currentPlanView.get();
-            return view != null ? view.footer(locale) : null;
+        return switch (lvl.kind()) {
+            case PLAN -> planFooter();
+            case EPIC -> TuiKeyRegistry.footer(TuiLevel.Kind.EPIC, locale, 0);
+            case PLAN_ACTIVITY -> activityFooter();
+            case SYSTEM -> systemFooter();
+            default -> null;
+        };
+    }
+
+    private String planFooter() {
+        var view = currentPlanView.get();
+        var omitted = EnumSet.noneOf(TuiKeyAction.class);
+        if (view == null || view.epicId() == null) {
+            omitted.add(TuiKeyAction.EPIC);
         }
-        if (kind == TuiLevel.Kind.EPIC) {
-            var view = currentEpicView.get();
-            return view != null ? view.footer(locale) : null;
+        if (view == null || !view.isEnded()) {
+            omitted.add(TuiKeyAction.COMPLETION);
         }
-        if (kind == TuiLevel.Kind.SYSTEM) {
-            var view = currentSystem.get();
-            if (view != null && SystemLevel.sectionOf(lvl.id()) == SystemLevel.Section.ROOT) {
-                return view.footer(locale);
-            }
-        }
-        return null;
+        return TuiKeyRegistry.footer(TuiLevel.Kind.PLAN, locale, 0, omitted);
+    }
+
+    private String activityFooter() {
+        var selected = stack.selected();
+        var omitted = selected != null && WorkerActivityLevel.isEntryRowId(selected.id())
+                            ? Set.<TuiKeyAction>of() : Set.of(TuiKeyAction.OPEN);
+        return TuiKeyRegistry.footer(TuiLevel.Kind.PLAN_ACTIVITY, locale, 0, omitted);
+    }
+
+    private @Nullable String systemFooter() {
+        var view = currentSystem.get();
+        return view != null ? view.footer(locale) : null;
     }
 
     /**
@@ -1112,23 +1131,12 @@ public final class OverviewFullScreenApp {
             }
         } else if (kind == TuiLevel.Kind.BAND && overviewModel != null && lvl.id() != null) {
             stack.refresh(overviewModel.bandRows(lvl.id(), locale, clock, viewColumns()));
+        } else if (kind == TuiLevel.Kind.PLAN_ACTIVITY) {
+            refreshActivityRows();
         }
         var counts = overviewHeaderCounts(overviewModel);
-        var rows = stack.visibleRows();
-        if (statusMessage != null && !statusMessage.isBlank()) {
-            var withStatus = new ArrayList<TuiRow>(rows.size() + 1);
-            withStatus.addAll(rows);
-            withStatus.add(TuiRow.leaf(STATUS_ROW_ID, "  " + statusMessage));
-            rows = withStatus;
-        }
-        TuiMenu menu = null;
-        if (projectMenu != null) {
-            menu = projectMenu;
-        } else if (runtimeMenu != null) {
-            menu = runtimeMenu;
-        } else if (actionsMenu != null) {
-            menu = actionsMenu.screenMenu();
-        }
+        var rows = visibleRowsWithStatus();
+        TuiMenu menu = currentMenu();
         return new TuiScreen(
                             breadcrumb,
                             kind,
@@ -1143,8 +1151,40 @@ public final class OverviewFullScreenApp {
                             kind == TuiLevel.Kind.SYSTEM ? systemBanner : null,
                             counts[0],
                             counts[1],
-                            counts[2]
+                            counts[2],
+                            false
         );
+    }
+
+    private void refreshActivityRows() {
+        var activityModel = currentActivity.get();
+        if (activityModel != null) {
+            stack.refresh(activityModel.rows(locale, viewColumns()));
+        }
+    }
+
+    private List<TuiRow> visibleRowsWithStatus() {
+        var rows = stack.visibleRows();
+        if (statusMessage == null || statusMessage.isBlank()) {
+            return rows;
+        }
+        var withStatus = new ArrayList<TuiRow>(rows.size() + 1);
+        withStatus.addAll(rows);
+        withStatus.add(TuiRow.leaf(STATUS_ROW_ID, "  " + statusMessage));
+        return withStatus;
+    }
+
+    private @Nullable TuiMenu currentMenu() {
+        if (projectMenu != null) {
+            return projectMenu;
+        }
+        if (runtimeMenu != null) {
+            return runtimeMenu;
+        }
+        if (actionsMenu != null) {
+            return actionsMenu.screenMenu();
+        }
+        return null;
     }
 
     static int[] overviewHeaderCounts(@Nullable ProjectsOverviewLevel overview) {
@@ -1412,7 +1452,6 @@ public final class OverviewFullScreenApp {
         menuEpic = null;
         menuDecision = openDecision;
         actionsMenu = ActionMenus.plan(locale, actions, hold, openDecision, rowId);
-        reportDroppedActions(actionsMenu);
         if (decisionUnreadable) {
             statusMessage = MessageCatalogue.format(locale, "operator.actions.decision_unreadable",
                                 Map.of("plan", planId));
@@ -1450,7 +1489,6 @@ public final class OverviewFullScreenApp {
                                                 resource != null ? resource.findings().newCount() : 0,
                                                 resource != null ? resource.watches().open() : 0),
                             rowId);
-        reportDroppedActions(actionsMenu);
     }
 
     private void openLandingActions(String unit, String rowId) {
@@ -1468,14 +1506,6 @@ public final class OverviewFullScreenApp {
         menuEpic = null;
         actionsMenu = ActionMenus.landing(locale, unit,
                             landing != null ? landing.holdKind() : null, rowId);
-    }
-
-    private void reportDroppedActions(ActionsMenu menu) {
-        if (menu.droppedActions().isEmpty()) {
-            return;
-        }
-        statusMessage = MessageCatalogue.format(locale, "operator.actions.dropped",
-                            Map.of("actions", String.join(", ", menu.droppedActions())));
     }
 
     /**
@@ -1959,7 +1989,7 @@ public final class OverviewFullScreenApp {
                     return;
                 }
                 view.update(fresh, taskState);
-                var rows = view.rows(locale);
+                var rows = view.rows(locale, viewColumns());
                 boolean follow = activityFollow.get();
                 stack.refresh(rows);
                 if (follow && !rows.isEmpty()) {
@@ -2565,14 +2595,16 @@ public final class OverviewFullScreenApp {
                     if (isActivityLevel()) {
                         activityFollow.set(false);
                     }
-                    stack.page(-1);
+                    stack.page(-1, TuiLayout.pageRows(viewRows(),
+                                        stack.level().kind() == TuiLevel.Kind.SYSTEM ? systemBanner : null));
                     skipExplorerHeaders(-1);
                     skipReportHeadings(-1);
                     skipOverviewHeadings(-1);
                     checkEndedPagination();
                 }
                 case PAGE_DOWN -> {
-                    stack.page(1);
+                    stack.page(1, TuiLayout.pageRows(viewRows(),
+                                        stack.level().kind() == TuiLevel.Kind.SYSTEM ? systemBanner : null));
                     skipExplorerHeaders(1);
                     skipReportHeadings(1);
                     skipOverviewHeadings(1);
@@ -2618,11 +2650,11 @@ public final class OverviewFullScreenApp {
                 case DIGIT_8 -> handleDigit(8);
                 case DIGIT_9 -> handleDigit(9);
                 case NEXT_BAND -> nextBand();
-                case CLOSE -> closeSelected();
                 case ENDED -> openEndedLevel();
                 case RELOAD -> refreshActiveLevels();
                 case BACK -> {
-                    return handleBack();
+                    handleBack();
+                    return true;
                 }
                 case LEAVE -> {
                     return false;
@@ -2949,7 +2981,15 @@ public final class OverviewFullScreenApp {
             if (kind == TuiLevel.Kind.EPIC) {
                 return epicOpenSelected(selectedId);
             }
-            if (kind == TuiLevel.Kind.PLAN_ACTIVITY || kind == TuiLevel.Kind.PLAN_COMPLETION) {
+            if (kind == TuiLevel.Kind.PLAN_ACTIVITY) {
+                var activity = currentActivity.get();
+                if (activity != null && activity.openRow(selectedId)) {
+                    stack.refresh(activity.rows(locale, viewColumns()));
+                    stack.select(selectedId);
+                }
+                return true;
+            }
+            if (kind == TuiLevel.Kind.PLAN_COMPLETION) {
                 return true;
             }
             if (kind == TuiLevel.Kind.PLAN_CHANGES) {
@@ -3000,7 +3040,16 @@ public final class OverviewFullScreenApp {
         }
 
         private void toggleFoldSelected() {
-            if (level().kind() != TuiLevel.Kind.OVERVIEW) {
+            var kind = level().kind();
+            if (kind == TuiLevel.Kind.PLAN) {
+                planToggleFoldSelected();
+                return;
+            }
+            if (kind == TuiLevel.Kind.EPIC) {
+                epicToggleFoldSelected();
+                return;
+            }
+            if (kind != TuiLevel.Kind.OVERVIEW) {
                 return;
             }
             var selected = stack.selected();
@@ -3431,28 +3480,30 @@ public final class OverviewFullScreenApp {
                     // fall back to the row's details
                 }
             }
-            if (view.openable(rowId)) {
-                view.toggle(rowId, locale);
+            if (view.openable(rowId) && view.open(rowId) != null) {
                 stack.refresh(view.rows(locale));
             }
             return true;
         }
 
-        private void closeSelected() {
-            if (level().kind() == TuiLevel.Kind.EPIC) {
-                var view = currentEpicView.get();
-                if (view == null) {
-                    return;
-                }
-                var selected = stack.selected();
-                var parent = view.closeRow(selected != null ? selected.id() : null);
-                stack.refresh(view.rows(locale));
-                if (parent != null) {
-                    stack.select(parent);
-                }
+        private void planToggleFoldSelected() {
+            var view = planView();
+            var selected = stack.selected();
+            if (selected != null && view.toggleFoldRow(selected.id())) {
+                refreshPlanRows();
+            }
+        }
+
+        private void epicToggleFoldSelected() {
+            var view = currentEpicView.get();
+            var selected = stack.selected();
+            if (view == null || selected == null) {
                 return;
             }
-            closePlanRow();
+            if (view.toggle(selected.id(), locale) != null) {
+                stack.refresh(view.rows(locale));
+                stack.select(selected.id());
+            }
         }
 
         private void expandSelected() {
@@ -3516,7 +3567,7 @@ public final class OverviewFullScreenApp {
                 activities.put(levelId, activity);
                 activityFollow.set(true);
                 var level = TuiLevel.of(TuiLevel.Kind.PLAN_ACTIVITY, levelId, activity.breadcrumb());
-                var rows = activity.rows(locale);
+                var rows = activity.rows(locale, viewColumns());
                 stack.push(level, rows, rows.isEmpty() ? null : rows.getLast().id());
                 return true;
             } catch (IOException | IllegalArgumentException _) {
@@ -3726,19 +3777,6 @@ public final class OverviewFullScreenApp {
             }
         }
 
-        private void closePlanRow() {
-            var view = currentPlanView.get();
-            var selected = stack.selected();
-            if (view == null || selected == null) {
-                return;
-            }
-            var parent = view.closeRow(selected.id());
-            refreshPlanRows();
-            if (parent != null) {
-                stack.select(parent);
-            }
-        }
-
         /**
          * The model of the plan level the plan's own keys act on: {@code .}, {@code n}, {@code t}
          * and {@code c} are bound on the plan level alone, and a plan level is pushed and restored
@@ -3848,13 +3886,58 @@ public final class OverviewFullScreenApp {
          * @return the project id the ended work is scoped to, or {@code null} when the level names none
          */
         private @Nullable String scopeProjectIdOf(TuiLevel lvl, TuiLevel.Kind kind) {
-            if (kind == TuiLevel.Kind.OVERVIEW) {
-                return overviewScopeProjectId();
+            return switch (kind) {
+                case OVERVIEW -> overviewScopeProjectId();
+                case PROJECT_BY_PLAN, PROJECT_BY_EPIC -> lvl.id();
+                case EPIC -> scopeEpicProjectId();
+                case PLAN -> scopePlanProjectId(lvl.id());
+                case PLAN_COMPLETION -> scopeCompletionProjectId(lvl.id());
+                case PLAN_CHANGES -> projectOfPlanLevel(lvl.id());
+                case PLAN_ACTIVITY -> scopeActivityProjectId(lvl.id());
+                case REPORTS -> scopeReportsProjectId();
+                case SYSTEM -> scopeSystemProjectId();
+                default -> null;
+            };
+        }
+
+        private @Nullable String scopeEpicProjectId() {
+            var epic = currentEpicView.get();
+            return epic != null ? epic.projectId() : null;
+        }
+
+        private @Nullable String scopePlanProjectId(@Nullable String id) {
+            var held = id != null ? projectOfPlanLevel(id) : null;
+            if (held != null) {
+                return held;
             }
-            if (kind == TuiLevel.Kind.PROJECT_BY_PLAN || kind == TuiLevel.Kind.PROJECT_BY_EPIC) {
-                return lvl.id();
+            var plan = currentPlanView.get();
+            return plan != null && (id == null || plan.planId().equals(id)) ? plan.projectId() : null;
+        }
+
+        private @Nullable String scopeCompletionProjectId(@Nullable String id) {
+            var completion = id != null ? completions.get(id) : null;
+            var project = completion != null ? completion.report().from().projectId() : null;
+            return project != null ? project : projectOfPlanLevel(id);
+        }
+
+        private @Nullable String scopeActivityProjectId(@Nullable String id) {
+            if (id == null) {
+                return null;
             }
-            return null;
+            var slash = id.indexOf('/');
+            return projectOfPlanLevel(slash > 0 ? id.substring(0, slash) : id);
+        }
+
+        private @Nullable String scopeReportsProjectId() {
+            var reports = currentReports.get();
+            var selected = stack.selected();
+            var report = reports != null && selected != null ? reports.reportOf(selected.id()) : null;
+            return report != null && !report.from().isSystem() ? report.from().projectId() : null;
+        }
+
+        private @Nullable String scopeSystemProjectId() {
+            var system = currentSystem.get();
+            return system != null ? system.projectId() : null;
         }
 
         /**
@@ -3914,6 +3997,17 @@ public final class OverviewFullScreenApp {
                 return cached.projects().getFirst().projectId();
             }
             return selectedId;
+        }
+
+        private @Nullable String projectOfPlanLevel(@Nullable String planId) {
+            if (planId == null) {
+                return null;
+            }
+            var held = planViews.get(planId);
+            if (held != null) {
+                return held.projectId();
+            }
+            return projectOfPlan(planId);
         }
 
         private @Nullable String projectOfPlan(String planId) {
@@ -4671,37 +4765,35 @@ public final class OverviewFullScreenApp {
         }
 
         /**
-         * @return {@code true} to keep the view open, {@code false} to leave it
+         * The act of {@code Esc}/{@code ←}/{@code h}: closes help or the filter, closes an open
+         * file of the changes level, or pops one level; on a root it stays there.
          */
-        private boolean handleBack() {
+        private void handleBack() {
             if (stack.helpVisible()) {
                 stack.toggleHelp();
                 refreshHelpRows();
-                return true;
-            }
-            if (!stack.filter().isEmpty()) {
+            } else if (!stack.filter().isEmpty()) {
                 stack.back();
-                return true;
+            } else {
+                closeChangesOrPop();
             }
+        }
+
+        private void closeChangesOrPop() {
             // On the changes level Esc closes an open file's hunks first, then the level.
             var current = stack.level();
             if (current != null && current.kind() == TuiLevel.Kind.PLAN_CHANGES) {
                 var changes = currentChanges.get();
                 if (changes != null && changes.hasOpenFile()) {
                     changesCloseFile();
-                    return true;
+                    return;
                 }
             }
             if (stack.depth() > 1) {
                 stack.back();
                 refreshPoppedLevel();
-                return true;
             }
-            var lvl = level();
-            // Esc on a root stays there: the overview root and the projects root never pop or
-            // turn into another root (15-overview.adoc#full-screen-levels); q leaves the view.
-            // A plan opened by name is the whole view; there is no caller to return to.
-            return lvl.kind() != TuiLevel.Kind.PLAN;
+            // On a root, Esc/←/h stay there; q is the key that leaves the view.
         }
     }
 }

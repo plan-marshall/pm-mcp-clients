@@ -54,8 +54,6 @@ public enum TuiKeyAction {
     DIGIT_9(TextNames.ACT_ROW),
     /** Move to the first row of the next band. */
     NEXT_BAND("next_band"),
-    /** Close the selected node, or move to its parent. */
-    CLOSE("close"),
     /** Back one level, or clear the filter or the help overlay. */
     BACK("back"),
     /** Open every level below the selected node. */
@@ -126,6 +124,8 @@ public enum TuiKeyAction {
     ENROL_AGAIN("enrol_again"),
     /** Show the keys and the selected row's details. */
     HELP("help"),
+    /** Consumes a sequence that is not a command, such as an {@code Alt+letter} key. */
+    IGNORE("ignore"),
     /** Leave the view to the prompt. */
     LEAVE("leave");
 

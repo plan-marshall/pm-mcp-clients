@@ -327,7 +327,7 @@ class ActionsFullScreenTest {
             select(virtual, "Relay Cursor Order");
             virtual.type("a");
             ControlFixture.await(() -> ControlFixture.shows(virtual, "Accept the change\u2026"));
-            virtual.type("c");
+            virtual.type("i");
             ControlFixture.await(() -> out.toString().contains("y) yes"));
             assertFalse(app.interrupted(), out.toString());
 
@@ -362,7 +362,7 @@ class ActionsFullScreenTest {
             select(virtual, "Relay Cursor Order");
             virtual.type("a");
             ControlFixture.await(() -> ControlFixture.shows(virtual, "Accept the change\u2026"));
-            virtual.type("c");
+            virtual.type("i");
             ControlFixture.await(() -> out.toString().contains("y) yes"));
 
             var deadline = System.nanoTime() + 5_000_000_000L;
