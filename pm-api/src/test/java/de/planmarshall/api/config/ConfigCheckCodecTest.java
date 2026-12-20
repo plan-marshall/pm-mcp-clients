@@ -11,8 +11,12 @@ package de.planmarshall.api.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -58,5 +62,30 @@ class ConfigCheckCodecTest {
         assertEquals(2, decoded.findings().stream().filter(f -> f.classification().refusing()).count());
         assertFalse(decoded.findings().getLast().classification().refusing());
         assertEquals("{\"root\":\"/a\"}", new ConfigCheckRequest("/a").toJson());
+    }
+
+    @Test
+    @DisplayName("refuses malformed findings, results and requests")
+    void refusesMalformedInputs() {
+        var missingFile = Map.<String, Object>of("reason", "x", "class", "degrade");
+        var missingReason = Map.<String, Object>of("file", "a.yaml", "class", "degrade");
+        var unknownClass = Map.<String, Object>of("file", "a.yaml", "reason", "x", "class", "other");
+        var invalidLine = Map.<String, Object>of("file", "a.yaml", "reason", "x", "class", "degrade",
+                "line", 0);
+
+        assertThrows(IllegalArgumentException.class, () -> new ConfigCheckFinding("", null, null, "x",
+                ConfigFindingClass.DEGRADE));
+        assertThrows(IllegalArgumentException.class,
+                () -> new ConfigCheckFinding("a", null, 0, "x", ConfigFindingClass.DEGRADE));
+        assertThrows(IllegalArgumentException.class, () -> new ConfigCheckRequest(" "));
+        assertThrows(IOException.class, () -> ConfigCheckFinding.fromMap(missingFile));
+        assertThrows(IOException.class, () -> ConfigCheckFinding.fromMap(missingReason));
+        assertThrows(IOException.class, () -> ConfigCheckFinding.fromMap(unknownClass));
+        assertThrows(IOException.class, () -> ConfigCheckFinding.fromMap(invalidLine));
+        assertThrows(IOException.class, () -> ConfigCheckFinding.fromJson("[]"));
+        assertThrows(IOException.class, () -> ConfigCheckResult.fromJson("[]"));
+        assertThrows(IOException.class, () -> ConfigCheckResult.fromJson("{}"));
+        assertThrows(IOException.class, () -> ConfigCheckResult.fromJson("{\"findings\":[1]}"));
+        assertNull(ConfigFindingClass.fromWireOrNull("unknown"));
     }
 }

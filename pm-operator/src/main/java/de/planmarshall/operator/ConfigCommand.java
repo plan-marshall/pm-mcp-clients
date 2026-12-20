@@ -1146,7 +1146,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 out.println(MessageCatalogue.format(locale, "operator.config.check.row", Map.of(
                                     "file", finding.file(),
                                     "locator", locator(finding),
-                                    "reason", finding.reason(),
+                                    REASON, finding.reason(),
                                     "class", finding.classification().wire())));
             }
             out.println(MessageCatalogue.format(locale, "operator.config.check.count", Map.of(
@@ -1156,8 +1156,9 @@ public final class ConfigCommand implements Callable<Integer> {
         }
 
         private static String locator(ConfigCheckFinding finding) {
-            if (finding.pointer() != null) {
-                return finding.pointer();
+            var pointer = finding.pointer();
+            if (pointer != null) {
+                return pointer;
             }
             return finding.line() != null ? finding.line().toString() : "";
         }
