@@ -14,7 +14,6 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -734,7 +733,8 @@ public final class OverviewFormatting {
     private static String renderPrintedNeedsRow(PrintedNeedParts part, PrintedNeedsColumns columns,
                         boolean ascii) {
         var cells = new ArrayList<String>();
-        cells.add(String.format(Locale.ROOT, "%" + columns.numberWidth() + "d", part.number()));
+        var number = Integer.toString(part.number());
+        cells.add(" ".repeat(Math.max(0, columns.numberWidth() - number.length())) + number);
         cells.add(padPrinted(part.act(), columns.actWidth(), ascii));
         if (columns.id()) {
             cells.add(padPrinted(part.id(), 6, ascii));
