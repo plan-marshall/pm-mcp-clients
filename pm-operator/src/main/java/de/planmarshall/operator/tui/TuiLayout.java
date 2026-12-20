@@ -884,7 +884,7 @@ public final class TuiLayout {
         if (indicators) {
             int above = rowsAbove(lines, offset);
             view.add(new AttributedString(padLine(text(above > 0
-                                ? indicator("operator.overview.more_above", above) : ""), width)));
+                                ? indicator("operator.overview.more_above", above, width) : ""), width)));
         }
         for (int i = 0; i < inner; i++) {
             view.add(lines.get(offset + i).text);
@@ -892,7 +892,7 @@ public final class TuiLayout {
         if (indicators) {
             int below = rowsBelow(lines, offset + inner, total);
             view.add(new AttributedString(padLine(text(below > 0
-                                ? indicator("operator.overview.more_below", below) : ""), width)));
+                                ? indicator("operator.overview.more_below", below, width) : ""), width)));
         }
         return view;
     }
@@ -951,8 +951,15 @@ public final class TuiLayout {
         return Math.clamp(offset, 0, total - inner);
     }
 
-    private String indicator(String key, int count) {
-        return MessageCatalogue.format(locale, key, Map.of("count", count));
+    private String indicator(String key, int count, int width) {
+        var words = text(MessageCatalogue.format(locale, key, Map.of("count", count)));
+        if (displayWidth(words) <= width) {
+            return words;
+        }
+        var arrowKey = key + "_arrow";
+        return MessageCatalogue.hasKey(locale, arrowKey)
+                            ? text(MessageCatalogue.format(locale, arrowKey, Map.of("count", count)))
+                            : words;
     }
 
     private static int rowsAbove(List<BodyLine> lines, int offset) {

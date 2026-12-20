@@ -99,8 +99,12 @@ class ConsoleTextsTest {
             assertNotEquals(key, en, key);
             assertNotEquals(key, de, key);
         }
-        assertEquals("2 more", MessageCatalogue.format("en", "operator.overview.more_above", Map.of("count", 2)));
-        assertEquals("2 weitere", MessageCatalogue.format("de", "operator.overview.more_below", Map.of("count", 2)));
+        assertEquals("2 more above", MessageCatalogue.format("en", "operator.overview.more_above", Map.of("count", 2)));
+        assertEquals("2 weitere unten", MessageCatalogue.format("de", "operator.overview.more_below", Map.of("count", 2)));
+        assertEquals("\u2191 2 more",
+                            MessageCatalogue.format("en", "operator.overview.more_above_arrow", Map.of("count", 2)));
+        assertEquals("\u2193 2 weitere",
+                            MessageCatalogue.format("de", "operator.overview.more_below_arrow", Map.of("count", 2)));
         assertEquals("5 reports", MessageCatalogue.format("en", "operator.overview.keys.reports", Map.of("count", 5)));
         assertEquals("5 Berichte", MessageCatalogue.format("de", "operator.overview.keys.reports", Map.of("count", 5)));
     }

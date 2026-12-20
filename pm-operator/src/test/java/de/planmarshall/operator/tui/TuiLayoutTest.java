@@ -310,8 +310,8 @@ class TuiLayoutTest {
         var text = String.join("\n", lines.stream().map(Object::toString).toList());
         assertAll(
                             () -> assertTrue(text.contains("more"), text),
-                            () -> assertTrue(text.contains("\u2191"), text),
-                            () -> assertTrue(text.contains("\u2193"), text)
+                            () -> assertTrue(text.contains("more above"), text),
+                            () -> assertTrue(text.contains("more below"), text)
         );
     }
 
