@@ -311,6 +311,43 @@ class ProjectSelectorTest {
     }
 
     @Test
+    @DisplayName("the German plan prompt's v leaves the selector instead of reading the next answer")
+    void germanPlanPromptLeavesOnV() throws Exception {
+        try (var fixture = RuntimeFixture.create();
+             var borrowed = VirtualScreenTerminal.create(120, 30)) {
+            PmOperatorTest.writeLiveRecord(fixture);
+            fixture.start((request, response) -> {
+                if ("/api/v1/plans".equals(request.target())) {
+                    response.json(200, "{\"plans\":["
+                                        + "{\"id\":\"fix-relay\",\"title\":\"Fix Relay\",\"project\":\"pm-mcp-clients\","
+                                        + "\"phase\":\"execute\",\"state\":\"running\"}]}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var environment = fixture.environment();
+            var context = new OperatorContext(environment, fixture.base().getParent(), true,
+                                new ClientEnvironment("de", false, List.of(), Map.of()), () -> {
+                                    throw new IllegalStateException("a scoped terminal must be used");
+                                }, null);
+            context.useTerminal(borrowed.terminal());
+            borrowed.type("v\n2\n");
+            var out = new StringWriter();
+            var err = new StringWriter();
+
+            var outcome = ProjectSelector.rewrite(context, new PrintWriter(out), new PrintWriter(err),
+                                new String[]{"config", "roles", "--plan", "?"});
+
+            assertAll(
+                                () -> assertFalse(outcome.proceed(), err.toString()),
+                                () -> assertEquals(0, outcome.exitCode(), err.toString()),
+                                () -> assertFalse(err.toString().contains("is not a plan"),
+                                                    "v was refused as an answer: " + err)
+            );
+        }
+    }
+
+    @Test
     @DisplayName("--project . in a linked worktree resolves to the enrolled project of the main checkout")
     void projectDotResolvesFromLinkedWorktree() throws Exception {
         var main = tempDir.resolve("checkout").resolve("pm-mcp-clients");
