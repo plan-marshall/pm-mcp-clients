@@ -890,6 +890,7 @@ public final class ChoicePrompt {
                 parts.add(key + ") " + choice.label());
             }
         }
+        parts.add(leaveKey() + ") " + MessageCatalogue.format(locale, "operator.dialogue.leave", Map.of()));
         parts.add("?");
         return String.join("   ", parts) + StartPrompt.SUFFIX;
     }
@@ -1163,6 +1164,10 @@ public final class ChoicePrompt {
             if (line.equalsIgnoreCase(choice.id())) {
                 return choice;
             }
+            if ("yes".equals(choice.id()) && "y".equalsIgnoreCase(line)) {
+                // The design's typed y is accepted beside the language's own yes letter.
+                return choice;
+            }
         }
         return null;
     }
@@ -1176,6 +1181,7 @@ public final class ChoicePrompt {
                 appendPart(offered, key);
             }
         }
+        appendPart(offered, leaveKey());
         return offered.toString();
     }
 

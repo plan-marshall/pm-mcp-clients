@@ -663,8 +663,13 @@ public final class StateDialogue {
     private List<ChoicePrompt.StateChoice> stateChoices(Frame frame) {
         var choices = new ArrayList<ChoicePrompt.StateChoice>();
         for (var link : frame.links()) {
+            var key = linkKey(link);
+            if (key != null && "Enter".equalsIgnoreCase(key) && !link.preselected()) {
+                // Enter always takes the primary link; a second link carries its number.
+                key = null;
+            }
             choices.add(new ChoicePrompt.StateChoice(link.id(), label(frame, link.id()),
-                                linkKey(link), link.preselected()));
+                                key, link.preselected()));
         }
         return choices;
     }
