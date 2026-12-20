@@ -145,8 +145,15 @@ public final class NeedsCommand implements Callable<Integer> {
         for (var item : items) {
             out.println(OverviewFormatting.printedNeedsRow(number++, item, locale, context.clock(), 80, ascii));
         }
+        context.needsListSession().record(items, java.time.LocalTime.now(context.clock()), all ? 1 : page, all);
         if (!all) {
             printShowMore(out, list, locale, style);
+        }
+        if (list.hasOlder() && !all) {
+            out.println(MessageCatalogue.format(locale, "operator.needs.more_numbered",
+                                Map.of("count", Math.max(1, list.total() - items.size()))));
+        } else {
+            out.println(MessageCatalogue.format(locale, "operator.needs.numbers_hint", Map.of()));
         }
         out.flush();
     }

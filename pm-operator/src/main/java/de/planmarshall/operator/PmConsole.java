@@ -40,14 +40,18 @@ import org.jline.reader.impl.completer.StringsCompleter;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.MachineApiPaths;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.SseEvent;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.OnboardingSource;
 import de.planmarshall.operator.dialogue.StateDialogue;
+import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TerminalCapability;
@@ -523,12 +527,184 @@ public final class PmConsole {
         if (OperatorActs.isAct(line) && !checkAct(out)) {
             return;
         }
+        var resolved = resolveNumberedArgument(command, out, reader, terminal);
+        if (resolved == null) {
+            return;
+        }
+        command = resolved;
         switch (verb) {
             case "help" -> printHelp(out, parts);
-            case "web" -> handleWebCommand(line, out, parts, reader, terminal);
+            case "web" -> handleWebCommand(command, out, parts, reader, terminal);
             default -> runOperatorVerb(command, out, reader, terminal);
         }
         out.flush();
+    }
+
+    /**
+     * Resolves a number typed after {@code answer}, {@code plan} or {@code plan resolve} against
+     * the needs list printed last in this console session: an unchanged list substitutes the id,
+     * a changed list is refused with the three texts and printed again, and a number without a
+     * list in this session is refused the same way over a fresh print.
+     *
+     * @param line     the command line as typed
+     * @param out      the console's writer
+     * @param reader   the line reader
+     * @param terminal the console's terminal
+     * @return the line to run, the original line when no number was addressed, or {@code null}
+     *         when the verb was refused and handled here
+     */
+    @Nullable
+    String resolveNumberedArgument(String line, PrintWriter out, LineReader reader, Terminal terminal) {
+        List<String> args;
+        try {
+            args = parseArgs(line);
+        } catch (RuntimeException _) {
+            return line;
+        }
+        if (args.isEmpty()) {
+            return line;
+        }
+        int index = numberedArgumentIndex(args);
+        if (index < 0) {
+            return line;
+        }
+        int number;
+        try {
+            number = Integer.parseInt(args.get(index));
+        } catch (NumberFormatException _) {
+            return line;
+        }
+        if (number <= 0) {
+            return line;
+        }
+        var session = context.needsListSession();
+        var snapshot = session.snapshot();
+        if (snapshot == null) {
+            return refuseStaleAndReprint(null, null, number, out, reader, terminal);
+        }
+        var live = readLiveNeeds(snapshot.page(), snapshot.all());
+        if (live == null) {
+            return line;
+        }
+        if (session.isStale(live)) {
+            return refuseStaleAndReprint(snapshot, live, number, out, reader, terminal);
+        }
+        var entry = snapshot.entry(number);
+        if (entry == null) {
+            return line;
+        }
+        var item = entry.item();
+        if ("answer".equals(args.getFirst())) {
+            var derived = OverviewFormatting.needsItemCommand(item);
+            if (derived.size() < 2 || !"answer".equals(derived.getFirst())) {
+                return line;
+            }
+            args.set(index, derived.get(1));
+        } else {
+            var planId = item.plan() != null && !item.plan().id().isBlank()
+                                ? item.plan().id()
+                                : NeedsListSession.idOf(item);
+            if (planId.isBlank()) {
+                return line;
+            }
+            args.set(index, planId);
+        }
+        return joinArgs(args);
+    }
+
+    private static int numberedArgumentIndex(List<String> args) {
+        if ("answer".equals(args.getFirst()) && args.size() >= 2 && isNumber(args.get(1))) {
+            return 1;
+        }
+        if ("plan".equals(args.getFirst()) && args.size() >= 2) {
+            if ("resolve".equals(args.get(1)) && args.size() >= 3 && isNumber(args.get(2))) {
+                return 2;
+            }
+            if (isNumber(args.get(1))) {
+                return 1;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean isNumber(String text) {
+        if (text == null || text.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < text.length(); i++) {
+            if (!Character.isDigit(text.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static String joinArgs(List<String> args) {
+        var line = new StringBuilder();
+        for (var arg : args) {
+            if (!line.isEmpty()) {
+                line.append(' ');
+            }
+            if (arg.isEmpty() || arg.chars().anyMatch(c -> Character.isWhitespace(c) || c == '"' || c == '\\')) {
+                line.append('"').append(arg.replace("\\", "\\\\").replace("\"", "\\\"")).append('"');
+            } else {
+                line.append(arg);
+            }
+        }
+        return line.toString();
+    }
+
+    private @Nullable String refuseStaleAndReprint(NeedsListSession.@Nullable Snapshot snapshot,
+                        @Nullable List<NeedsOperatorItem> live, int number,
+                        PrintWriter out, LineReader reader, Terminal terminal) {
+        var locale = locale();
+        var style = OperatorStyle.of(context, terminal);
+        int changed = snapshot == null || live == null ? 0 : context.needsListSession().changedCount(live);
+        out.println(style.paint(Style.Role.DANGER,
+                            Glyphs.CROSS + " " + MessageCatalogue.format(locale, "operator.needs.stale.title", Map.of())));
+        if (snapshot == null) {
+            out.println("  " + MessageCatalogue.format(locale, "operator.needs.stale.none", Map.of()));
+        } else {
+            out.println("  " + MessageCatalogue.format(locale, "operator.needs.stale.cause",
+                                Map.of("count", changed, "time", snapshot.printedAt().format(TIME_FORMATTER))));
+        }
+        var entry = snapshot == null ? null : snapshot.entry(number);
+        var id = entry != null ? NeedsListSession.idOf(entry.item()) : "";
+        if (id.isBlank()) {
+            id = MessageCatalogue.format(locale, "common.unknown", Map.of());
+        }
+        out.println("  " + style.paint(Style.Role.RUNNING,
+                            Glyphs.ARROW_RIGHT + " " + MessageCatalogue.format(locale, "operator.needs.stale.fix",
+                                                Map.of("id", id))));
+        out.flush();
+        var needsLine = snapshot == null ? "needs"
+                            : snapshot.all() ? "needs --all"
+                                            : snapshot.page() > 1 ? "needs --page " + snapshot.page() : "needs";
+        runOperatorVerb(needsLine, out, reader, terminal);
+        return null;
+    }
+
+    private @Nullable List<NeedsOperatorItem> readLiveNeeds(int page, boolean all) {
+        try {
+            var runtime = context.runtime(false);
+            var items = new ArrayList<NeedsOperatorItem>();
+            int current = all ? 1 : page;
+            NeedsOperatorPage result;
+            do {
+                var path = current <= 1 ? MachineApiPaths.NEEDS_OPERATOR
+                                    : MachineApiPaths.NEEDS_OPERATOR + "?page=" + current;
+                var response = runtime.send(HttpRequest.get(path));
+                if (response.status() != 200) {
+                    return null;
+                }
+                result = NeedsOperatorPage.fromJson(response.bodyText());
+                items.addAll(result.items());
+                current++;
+            } while (all && result.hasOlder() && !result.items().isEmpty() && current <= result.totalPages());
+            return List.copyOf(items);
+        } catch (IOException _) {
+            return null;
+        }
     }
 
     /**
