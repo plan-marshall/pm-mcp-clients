@@ -429,13 +429,7 @@ public final class TuiScreenDriver {
             return new Turn(null, true);
         }
         if (character == 27) {
-            if (terminal.reader().peek(20) >= 0) {
-                consumeEscapeSequence();
-                return new Turn(null, true);
-            }
-            filterMode = false;
-            handler.filter("");
-            return new Turn(null, true);
+            return filterEscapeTurn(handler);
         }
         if (character == '\r' || character == '\n') {
             filterMode = false;
@@ -443,14 +437,7 @@ public final class TuiScreenDriver {
             return new Turn(null, true);
         }
         if (character == 127 || character == 8) {
-            if (!filterBuffer.isEmpty()) {
-                filterBuffer.deleteCharAt(filterBuffer.length() - 1);
-                if (!filterBuffer.isEmpty()
-                                    && Character.isHighSurrogate(filterBuffer.charAt(filterBuffer.length() - 1))) {
-                    filterBuffer.deleteCharAt(filterBuffer.length() - 1);
-                }
-                handler.filter(filterBuffer.toString());
-            }
+            deleteFilterCharacter(handler);
             return new Turn(null, true);
         }
         if (character >= 32) {
@@ -458,6 +445,28 @@ public final class TuiScreenDriver {
             handler.filter(filterBuffer.toString());
         }
         return new Turn(null, true);
+    }
+
+    private Turn filterEscapeTurn(KeyHandler handler) throws IOException {
+        if (terminal.reader().peek(20) >= 0) {
+            consumeEscapeSequence();
+            return new Turn(null, true);
+        }
+        filterMode = false;
+        handler.filter("");
+        return new Turn(null, true);
+    }
+
+    private void deleteFilterCharacter(KeyHandler handler) {
+        if (filterBuffer.isEmpty()) {
+            return;
+        }
+        filterBuffer.deleteCharAt(filterBuffer.length() - 1);
+        if (!filterBuffer.isEmpty()
+                            && Character.isHighSurrogate(filterBuffer.charAt(filterBuffer.length() - 1))) {
+            filterBuffer.deleteCharAt(filterBuffer.length() - 1);
+        }
+        handler.filter(filterBuffer.toString());
     }
 
     private void consumeEscapeSequence() throws IOException {

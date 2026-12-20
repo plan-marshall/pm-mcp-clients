@@ -241,7 +241,7 @@ class WorkerActivityLevelTest {
                             () -> assertNotNull(narrow.details()),
                             () -> assertNotEquals(wide.details(), narrow.details()),
                             () -> assertTrue(narrow.details().lines()
-                                                .allMatch(line -> TuiLayout.displayWidth(line) <= 34),
+                                                                    .allMatch(line -> TuiLayout.displayWidth(line) <= 34),
                                                 narrow.details()),
                             () -> assertNotNull(row(level.rows("en", 120), "activity:entry:0").details()),
                             () -> assertNull(row(level.rows("en", 120), "activity:entry:2").details())

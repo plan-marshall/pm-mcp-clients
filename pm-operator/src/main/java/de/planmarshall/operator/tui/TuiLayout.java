@@ -436,8 +436,9 @@ public final class TuiLayout {
         if (screen.filterEditing() || !screen.filter().isEmpty()) {
             lines.add(new BodyLine(new AttributedString(padLine(text("/ " + screen.filter()), width)), -1));
         }
-        if (screen.menu() != null && screen.kind() == TuiLevel.Kind.PLAN) {
-            appendMenu(lines, screen.menu(), width, -1);
+        var menu = screen.menu();
+        if (menu != null && screen.kind() == TuiLevel.Kind.PLAN) {
+            appendMenu(lines, menu, width, -1);
             lines.add(new BodyLine(new AttributedString(padLine("", width)), -1));
         }
         return lines;

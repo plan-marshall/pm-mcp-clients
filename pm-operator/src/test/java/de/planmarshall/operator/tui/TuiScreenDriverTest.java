@@ -29,6 +29,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.awaitility.Awaitility;
@@ -261,7 +262,7 @@ class TuiScreenDriverTest {
                                 && virtual.screen().lines().stream().noneMatch(line -> line.startsWith("/")));
             virtual.type("q");
             join(thread);
-            assertTrue(thread.getState() == Thread.State.TERMINATED);
+            assertEquals("", stack.filter());
         }
     }
 
@@ -271,7 +272,7 @@ class TuiScreenDriverTest {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {
             var stack = stack(3);
             var driver = new TuiScreenDriver(virtual.terminal(), "en");
-            var suspensions = new java.util.concurrent.atomic.AtomicInteger();
+            var suspensions = new AtomicInteger();
             driver.setSuspender(suspensions::incrementAndGet);
             var thread = new Thread(() -> {
                 try {

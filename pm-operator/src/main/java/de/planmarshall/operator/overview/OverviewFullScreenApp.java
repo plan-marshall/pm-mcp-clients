@@ -1132,27 +1132,11 @@ public final class OverviewFullScreenApp {
         } else if (kind == TuiLevel.Kind.BAND && overviewModel != null && lvl.id() != null) {
             stack.refresh(overviewModel.bandRows(lvl.id(), locale, clock, viewColumns()));
         } else if (kind == TuiLevel.Kind.PLAN_ACTIVITY) {
-            var activityModel = currentActivity.get();
-            if (activityModel != null) {
-                stack.refresh(activityModel.rows(locale, viewColumns()));
-            }
+            refreshActivityRows();
         }
         var counts = overviewHeaderCounts(overviewModel);
-        var rows = stack.visibleRows();
-        if (statusMessage != null && !statusMessage.isBlank()) {
-            var withStatus = new ArrayList<TuiRow>(rows.size() + 1);
-            withStatus.addAll(rows);
-            withStatus.add(TuiRow.leaf(STATUS_ROW_ID, "  " + statusMessage));
-            rows = withStatus;
-        }
-        TuiMenu menu = null;
-        if (projectMenu != null) {
-            menu = projectMenu;
-        } else if (runtimeMenu != null) {
-            menu = runtimeMenu;
-        } else if (actionsMenu != null) {
-            menu = actionsMenu.screenMenu();
-        }
+        var rows = visibleRowsWithStatus();
+        TuiMenu menu = currentMenu();
         return new TuiScreen(
                             breadcrumb,
                             kind,
@@ -1170,6 +1154,37 @@ public final class OverviewFullScreenApp {
                             counts[2],
                             false
         );
+    }
+
+    private void refreshActivityRows() {
+        var activityModel = currentActivity.get();
+        if (activityModel != null) {
+            stack.refresh(activityModel.rows(locale, viewColumns()));
+        }
+    }
+
+    private List<TuiRow> visibleRowsWithStatus() {
+        var rows = stack.visibleRows();
+        if (statusMessage == null || statusMessage.isBlank()) {
+            return rows;
+        }
+        var withStatus = new ArrayList<TuiRow>(rows.size() + 1);
+        withStatus.addAll(rows);
+        withStatus.add(TuiRow.leaf(STATUS_ROW_ID, "  " + statusMessage));
+        return withStatus;
+    }
+
+    private @Nullable TuiMenu currentMenu() {
+        if (projectMenu != null) {
+            return projectMenu;
+        }
+        if (runtimeMenu != null) {
+            return runtimeMenu;
+        }
+        if (actionsMenu != null) {
+            return actionsMenu.screenMenu();
+        }
+        return null;
     }
 
     static int[] overviewHeaderCounts(@Nullable ProjectsOverviewLevel overview) {
@@ -3871,57 +3886,58 @@ public final class OverviewFullScreenApp {
          * @return the project id the ended work is scoped to, or {@code null} when the level names none
          */
         private @Nullable String scopeProjectIdOf(TuiLevel lvl, TuiLevel.Kind kind) {
-            if (kind == TuiLevel.Kind.OVERVIEW) {
-                return overviewScopeProjectId();
+            return switch (kind) {
+                case OVERVIEW -> overviewScopeProjectId();
+                case PROJECT_BY_PLAN, PROJECT_BY_EPIC -> lvl.id();
+                case EPIC -> scopeEpicProjectId();
+                case PLAN -> scopePlanProjectId(lvl.id());
+                case PLAN_COMPLETION -> scopeCompletionProjectId(lvl.id());
+                case PLAN_CHANGES -> projectOfPlanLevel(lvl.id());
+                case PLAN_ACTIVITY -> scopeActivityProjectId(lvl.id());
+                case REPORTS -> scopeReportsProjectId();
+                case SYSTEM -> scopeSystemProjectId();
+                default -> null;
+            };
+        }
+
+        private @Nullable String scopeEpicProjectId() {
+            var epic = currentEpicView.get();
+            return epic != null ? epic.projectId() : null;
+        }
+
+        private @Nullable String scopePlanProjectId(@Nullable String id) {
+            var held = id != null ? projectOfPlanLevel(id) : null;
+            if (held != null) {
+                return held;
             }
-            if (kind == TuiLevel.Kind.PROJECT_BY_PLAN || kind == TuiLevel.Kind.PROJECT_BY_EPIC) {
-                return lvl.id();
+            var plan = currentPlanView.get();
+            return plan != null && (id == null || plan.planId().equals(id)) ? plan.projectId() : null;
+        }
+
+        private @Nullable String scopeCompletionProjectId(@Nullable String id) {
+            var completion = id != null ? completions.get(id) : null;
+            var project = completion != null ? completion.report().from().projectId() : null;
+            return project != null ? project : projectOfPlanLevel(id);
+        }
+
+        private @Nullable String scopeActivityProjectId(@Nullable String id) {
+            if (id == null) {
+                return null;
             }
-            if (kind == TuiLevel.Kind.EPIC) {
-                var epic = currentEpicView.get();
-                return epic != null ? epic.projectId() : null;
-            }
-            if (kind == TuiLevel.Kind.PLAN) {
-                var id = lvl.id();
-                var held = id != null ? projectOfPlanLevel(id) : null;
-                if (held != null) {
-                    return held;
-                }
-                var plan = currentPlanView.get();
-                return plan != null && (id == null || plan.planId().equals(id)) ? plan.projectId() : null;
-            }
-            if (kind == TuiLevel.Kind.PLAN_COMPLETION) {
-                var id = lvl.id();
-                var completion = completions.get(id);
-                var project = completion != null ? completion.report().from().projectId() : null;
-                if (project != null) {
-                    return project;
-                }
-                return id != null ? projectOfPlanLevel(id) : null;
-            }
-            if (kind == TuiLevel.Kind.PLAN_CHANGES) {
-                return projectOfPlanLevel(lvl.id());
-            }
-            if (kind == TuiLevel.Kind.PLAN_ACTIVITY) {
-                var id = lvl.id();
-                if (id == null) {
-                    return null;
-                }
-                var slash = id.indexOf('/');
-                var planId = slash > 0 ? id.substring(0, slash) : id;
-                return projectOfPlanLevel(planId);
-            }
-            if (kind == TuiLevel.Kind.REPORTS) {
-                var reports = currentReports.get();
-                var selected = stack.selected();
-                var report = reports != null && selected != null ? reports.reportOf(selected.id()) : null;
-                return report != null && !report.from().isSystem() ? report.from().projectId() : null;
-            }
-            if (kind == TuiLevel.Kind.SYSTEM) {
-                var system = currentSystem.get();
-                return system != null ? system.projectId() : null;
-            }
-            return null;
+            var slash = id.indexOf('/');
+            return projectOfPlanLevel(slash > 0 ? id.substring(0, slash) : id);
+        }
+
+        private @Nullable String scopeReportsProjectId() {
+            var reports = currentReports.get();
+            var selected = stack.selected();
+            var report = reports != null && selected != null ? reports.reportOf(selected.id()) : null;
+            return report != null && !report.from().isSystem() ? report.from().projectId() : null;
+        }
+
+        private @Nullable String scopeSystemProjectId() {
+            var system = currentSystem.get();
+            return system != null ? system.projectId() : null;
         }
 
         /**
