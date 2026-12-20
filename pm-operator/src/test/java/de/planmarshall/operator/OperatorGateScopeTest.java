@@ -232,7 +232,9 @@ class OperatorGateScopeTest {
 
         assertAll(
                             () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err()),
-                            () -> assertTrue(result.err().contains(refusalText("en")), result.err()),
+                            () -> assertTrue(TestText.plain(result.err()).contains("Operator acts are refused here"),
+                                                result.err()),
+                            () -> assertTrue(TestText.plain(result.err()).contains("CLAUDECODE is set"), result.err()),
                             () -> assertTrue(requests.isEmpty(),
                                                 "the gate must refuse the act before any list read: " + requests)
         );
@@ -243,7 +245,14 @@ class OperatorGateScopeTest {
     void actRefusalNamesTheMarker() {
         var result = run(true, "runtime", "stop");
 
-        assertEquals(refusalText("en"), lastLine(result.err()), result.err());
+        assertAll(
+                            () -> assertTrue(TestText.plain(result.err()).contains("Operator acts are refused here"),
+                                                result.err()),
+                            () -> assertTrue(TestText.plain(result.err()).contains("CLAUDECODE is set"), result.err()),
+                            () -> assertTrue(TestText.plain(lastLine(result.err()))
+                                                                    .startsWith("\u2192 Run pm-operator in a terminal of your own."),
+                                                result.err())
+        );
     }
 
     @ParameterizedTest
@@ -291,7 +300,7 @@ class OperatorGateScopeTest {
         var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err));
 
         assertNotEquals(OperatorGate.EXIT_OPERATOR_CHECKS, code, err.toString());
-        assertFalse(err.toString().contains(refusalText("en")), err.toString());
+        assertFalse(err.toString().contains("Operator acts are refused here"), err.toString());
         assertTrue(err.toString().contains("no terminal in this test"), "the console was not entered: " + err);
     }
 
@@ -314,7 +323,7 @@ class OperatorGateScopeTest {
         var text = runConsole(requests, "web pair\nexit\n");
 
         assertAll(
-                            () -> assertTrue(text.contains(refusalText("en")), text),
+                            () -> assertTrue(TestText.plain(text).contains("Operator acts are refused here"), text),
                             () -> assertFalse(requests.stream()
                                                                     .anyMatch(r -> r.contains("pairings")),
                                                 requests.toString()),

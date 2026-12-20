@@ -239,7 +239,7 @@ class NeedsOneCountTest {
                                                                     Map.of("kind", "credential",
                                                                                         "link", "/api/v1/credentials/github")))));
         assertEquals(1, addition.size());
-        assertTrue(addition.getFirst().text().contains("Credential github needs attention"),
+        assertTrue(addition.getFirst().text().contains("Renew  github  \u2192  credentials"),
                             addition.getFirst().text());
 
         var cleanup = differ.noticesOf("en", "needs_operator.changed",
@@ -250,7 +250,7 @@ class NeedsOneCountTest {
                                                                     Map.of("kind", "cleanup_due",
                                                                                         "link", "/api/v1/system/cleanup")))));
         assertEquals(1, cleanup.size());
-        assertTrue(cleanup.getFirst().text().contains("Cleanup is due"), cleanup.getFirst().text());
+        assertTrue(cleanup.getFirst().text().contains("Clean up  \u2192  cleanup"), cleanup.getFirst().text());
 
         // A credential without a key names the catalogue's own word, never an English literal.
         var noKeyDiffer = new NeedsOperatorNotices();

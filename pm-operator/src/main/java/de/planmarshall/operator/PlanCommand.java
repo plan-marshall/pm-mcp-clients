@@ -57,6 +57,7 @@ import de.planmarshall.api.report.TokenBreakdownItem;
 import de.planmarshall.api.report.TokenComponentRecord;
 import de.planmarshall.api.report.TokenFormat;
 import de.planmarshall.api.report.TokenUsageRecord;
+import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
@@ -135,6 +136,7 @@ public final class PlanCommand implements Callable<Integer> {
 
     private final OperatorContext context;
     private @Nullable FullScreenAvailability pendingUnavailable;
+    private int pendingUnavailableColumns;
 
     @Spec
     CommandSpec spec = CommandSpec.create();
@@ -319,12 +321,21 @@ public final class PlanCommand implements Callable<Integer> {
             if (pendingUnavailable != null) {
                 var unavailable = pendingUnavailable;
                 pendingUnavailable = null;
-                TuiScreenDriver.printUnavailable(context, err, unavailable);
+                TuiScreenDriver.printUnavailable(context, err, unavailable, TuiLayout.View.PLAN,
+                                    pendingUnavailableColumns);
             }
             printProcess(out, response.bodyText());
             return 0;
         }
         if (response.status() == 404) {
+            var refusal = new OperatorRefusedException("plan", response);
+            if (refusal.code() == ApiErrorCode.SCOPE_NOT_FOUND
+                                || "scope_not_found".equals(refusal.rawCode())) {
+                RefusalRenderer.renderParts(err, context.locale(), OperatorStyle.of(context),
+                                    "operator.plan.not_found",
+                                    Map.of("id", TerminalSanitizer.sanitizeLine(planId == null ? "" : planId)));
+                return 1;
+            }
             return refuseRead(err, context.locale(), "plan", response);
         }
         throw new OperatorRefusedException("plan " + planId, response);
@@ -410,10 +421,12 @@ public final class PlanCommand implements Callable<Integer> {
         var ownsTerminal = context.ownsTerminal(terminal);
         context.useTerminal(terminal);
         try {
-            var availability = TuiScreenDriver.availability(context, terminal, TuiLayout.MIN_COLUMNS);
+            var availability = TuiScreenDriver.availability(context, terminal,
+                                TuiLayout.needed(TuiLayout.View.PLAN));
             if (!availability.available()) {
                 // A plan that does not exist must be refused before the fallback notice is shown.
                 pendingUnavailable = availability;
+                pendingUnavailableColumns = terminal.getColumns();
                 return null;
             }
             var app = new OverviewFullScreenApp(

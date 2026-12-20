@@ -31,7 +31,14 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
+import org.jline.reader.Reference;
 import org.jline.reader.UserInterruptException;
 import org.jline.reader.impl.LineReaderImpl;
 import org.jline.terminal.impl.DumbTerminal;
@@ -162,30 +169,42 @@ class PmConsoleTest {
      * @return the console's whole output
      */
     private String executeConsole(String locale, String... commands) throws Exception {
-        fixture.start((request, response) -> {
-            var target = request.target();
-            if ("/api/v1/status".equals(target)) {
-                response.json(200, """
-                                    {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":false,"port":7420}}
-                                    """);
-            } else if ("/api/v1/web/devices".equals(target)) {
-                response.json(200, "[]");
-            } else if ("/api/v1/reports".equals(target)) {
-                response.json(200, "{\"unread_count\":0,\"items\":[]}");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-        var input = new ByteArrayInputStream((String.join("\n", commands) + "\n")
-                            .getBytes(StandardCharsets.UTF_8));
-        var rendered = new ByteArrayOutputStream();
-        var context = new OperatorContext(fixture.environment(), tempDir, true,
-                            new ClientEnvironment(locale, false, List.of(), Map.of()),
-                            () -> new DumbTerminal(input, rendered), null);
+        var release = new CountDownLatch(1);
+        try (var _ = (AutoCloseable) release::countDown) {
+            fixture.start((request, response) -> {
+                var target = request.target();
+                if ("/api/v1/status".equals(target)) {
+                    response.json(200, """
+                                        {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":false,"port":7420}}
+                                        """);
+                } else if ("/api/v1/web/devices".equals(target)) {
+                    response.json(200, "[]");
+                } else if ("/api/v1/reports".equals(target)) {
+                    response.json(200, "{\"unread_count\":0,\"items\":[]}");
+                } else if ("/api/v1/events".equals(target)) {
+                    var stream = response.events(200);
+                    stream.chunk(": keepalive\n\n");
+                    try {
+                        release.await();
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                    stream.close();
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var input = new ByteArrayInputStream((String.join("\n", commands) + "\n")
+                                .getBytes(StandardCharsets.UTF_8));
+            var rendered = new ByteArrayOutputStream();
+            var context = new OperatorContext(fixture.environment(), tempDir, true,
+                                new ClientEnvironment(locale, false, List.of(), Map.of()),
+                                () -> new DumbTerminal(input, rendered), null);
 
-        assertEquals(0, new PmConsole(context).run());
+            assertEquals(0, new PmConsole(context).run());
 
-        return rendered.toString(StandardCharsets.UTF_8);
+            return rendered.toString(StandardCharsets.UTF_8);
+        }
     }
 
     @Test
@@ -205,6 +224,11 @@ class PmConsoleTest {
                                                                     "help <verb> shows")),
                             () -> assertTrue(output.contains("tui"), output),
                             () -> assertTrue(output.contains("! is the alias"), output),
+                            () -> assertTrue(TestText.plain(output).contains(MessageCatalogue.format("en",
+                                                                    "operator.console.help.body", Map.of()).lines()
+                                                                    .filter(line -> line.stripLeading().startsWith("plans"))
+                                                                    .findFirst().orElseThrow()),
+                                                "help preserves the aligned command column: " + output),
                             () -> assertTrue(output.contains("Usage: pm-operator plan"), output),
                             () -> assertTrue(output.contains("--changes"), output),
                             () -> assertFalse(output.contains("Help for plan"), output),
@@ -236,8 +260,8 @@ class PmConsoleTest {
 
     @ParameterizedTest(name = "{0}: quit is an unknown verb and exit ends the console")
     @CsvSource(delimiter = '|', value = {
-                        "en_US.UTF-8 | is not a verb. \u2192 pm-operator --help lists them.",
-                        "de_DE.UTF-8 | ist kein Verb. \u2192 pm-operator --help listet sie auf."})
+                        "en_US.UTF-8 | is not a verb. \u2192 help lists them.",
+                        "de_DE.UTF-8 | ist kein Verb. \u2192 help listet sie auf."})
     @DisplayName("quit is an unknown verb while exit leaves the console, in English and German")
     void quitIsUnknownVerbAndExitEndsConsole(String locale, String expectedSuffix) throws Exception {
         var between = "probe-" + Generators.letterStrings(6, 10).next();
@@ -587,6 +611,253 @@ class PmConsoleTest {
                             () -> assertFalse(output.contains(", valid until "), output));
     }
 
+    @Test
+    @DisplayName("the reverse-search widget shows the catalogue label and fills the matched history entry")
+    void reverseSearchWidgetFillsTheMatch() throws Exception {
+        var rendered = new ByteArrayOutputStream();
+        var input = new ByteArrayInputStream("\u0012hel\r\r".getBytes(StandardCharsets.UTF_8));
+        try (var terminal = new DumbTerminal(input, rendered)) {
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            reader.getHistory().add("status");
+            reader.getHistory().add("help");
+            var context = new OperatorContext(fixture.environment(), tempDir, true,
+                                ClientEnvironment.capture(fixture.environment()), () -> terminal, null);
+            reader.getWidgets().put(ConsoleHistorySearch.NAME, new ConsoleHistorySearch(context, reader));
+            var mainKeyMap = reader.getKeyMaps().get(LineReader.MAIN);
+            if (mainKeyMap != null) {
+                mainKeyMap.bind(new Reference(ConsoleHistorySearch.NAME), "\u0012");
+            }
+
+            var line = reader.readLine("pm \u203a ");
+
+            assertAll(
+                                () -> assertEquals("help", line),
+                                () -> assertTrue(rendered.toString(StandardCharsets.UTF_8).contains("reverse search: "),
+                                                    rendered.toString(StandardCharsets.UTF_8)));
+        }
+    }
+
+    @Test
+    @DisplayName("Ctrl+R walks to the older match and Enter selects it")
+    void reverseSearchWidgetKeepsTheOlderMatch() throws Exception {
+        var rendered = new ByteArrayOutputStream();
+        var input = new ByteArrayInputStream("\u0012s\u0012\r\r".getBytes(StandardCharsets.UTF_8));
+        try (var terminal = new DumbTerminal(input, rendered)) {
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            reader.getHistory().add("status one");
+            reader.getHistory().add("status two");
+            var context = new OperatorContext(fixture.environment(), tempDir, true,
+                                ClientEnvironment.capture(fixture.environment()), () -> terminal, null);
+            reader.getWidgets().put(ConsoleHistorySearch.NAME, new ConsoleHistorySearch(context, reader));
+            var mainKeyMap = reader.getKeyMaps().get(LineReader.MAIN);
+            if (mainKeyMap != null) {
+                mainKeyMap.bind(new Reference(ConsoleHistorySearch.NAME), "\u0012");
+            }
+
+            var line = reader.readLine("pm \u203a ");
+
+            assertEquals("status one", line);
+        }
+    }
+
+    @Test
+    @DisplayName("on TERM=dumb Ctrl+R prints the catalogue history-search notice and emits no escape sequence")
+    void dumbConsoleHistorySearchPrintsNotice() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"0.9.0\","
+                                    + "\"web\":{\"enabled\":false,\"port\":7420}}");
+            } else if ("/api/v1/reports".equals(request.target())) {
+                response.json(200, "{\"unread_count\":0}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("TERM", "dumb");
+        environment.put("LANG", "en_US.UTF-8");
+        var rendered = new ByteArrayOutputStream();
+        var input = new ByteArrayInputStream("help\n\u0012\nexit\n".getBytes(StandardCharsets.UTF_8));
+        var context = new OperatorContext(environment, tempDir, true,
+                            ClientEnvironment.capture(environment),
+                            () -> new DumbTerminal(input, rendered), null);
+
+        assertEquals(0, new PmConsole(context).run());
+
+        var output = rendered.toString(StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertTrue(output.contains(
+                                                                    "History search is not available on this terminal; use Up and Down."),
+                                                output),
+                            () -> assertFalse(output.contains("\u001b["), output));
+    }
+
+    @Test
+    @DisplayName("a reconnect sends Last-Event-ID and prints the reconnect line")
+    void reconnectSendsLastEventIdAndPrintsTheLine() throws Exception {
+        var eventsOpened = new AtomicInteger();
+        var statusReads = new AtomicInteger();
+        var reconnectHeader = new AtomicReference<String>();
+        var reconnect = new CountDownLatch(1);
+        var reconnectedLine = new CountDownLatch(1);
+        fixture.start((request, response) -> {
+            if ("/api/v1/status".equals(request.target())) {
+                statusReads.incrementAndGet();
+                response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"0.9.0\","
+                                    + "\"needs_operator\":{\"question\":1}}");
+            } else if ("/api/v1/project-onboardings".equals(request.target())) {
+                response.json(200, "{\"onboardings\":[]}");
+            } else if ("/api/v1/events".equals(request.target())) {
+                if (eventsOpened.getAndIncrement() == 0) {
+                    var stream = response.events(200);
+                    stream.chunk("id: 41\ndata: {}\n\n");
+                    stream.close();
+                } else {
+                    reconnectHeader.set(request.header("Last-Event-ID"));
+                    reconnect.countDown();
+                    response.events(200).close();
+                }
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var rendered = new ByteArrayOutputStream() {
+            @Override
+            public synchronized void write(byte[] bytes, int offset, int length) {
+                super.write(bytes, offset, length);
+                if (TestText.plain(toString(StandardCharsets.UTF_8)).contains("Reconnected:")) {
+                    reconnectedLine.countDown();
+                }
+            }
+
+            @Override
+            public synchronized void write(int b) {
+                super.write(b);
+                if (TestText.plain(toString(StandardCharsets.UTF_8)).contains("Reconnected:")) {
+                    reconnectedLine.countDown();
+                }
+            }
+        };
+        try (var terminal = new DumbTerminal("xterm", "xterm-256color",
+                                 new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var context = new OperatorContext(fixture.environment(), tempDir, true,
+                                ClientEnvironment.capture(fixture.environment()), () -> terminal, null);
+            var console = new PmConsole(context);
+            var thread = console.startEventListener(reader, terminal);
+            try {
+                assertTrue(reconnect.await(5, TimeUnit.SECONDS), "the stream reconnected");
+                assertTrue(reconnectedLine.await(5, TimeUnit.SECONDS), "the reconnect line was printed");
+            } finally {
+                console.stop();
+                thread.interrupt();
+            }
+        }
+        assertAll(
+                            () -> assertEquals("41", reconnectHeader.get(), "Last-Event-ID on reconnect"),
+                            () -> assertTrue(statusReads.get() >= 2, "the reconnect read the status again"),
+                            () -> assertTrue(TestText.plain(rendered.toString(StandardCharsets.UTF_8))
+                                                                    .contains("Reconnected:"),
+                                                rendered.toString(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    @DisplayName("keeps the retry interval the stream named when reading the stream fails")
+    void keepsRetryIntervalAfterAStreamFailure() throws Exception {
+        var eventsOpened = new AtomicInteger();
+        var secondOpen = new CountDownLatch(1);
+        var openedAt = new AtomicReference<Long>();
+        var reconnectedLine = new CountDownLatch(1);
+        fixture.start((request, response) -> {
+            if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"0.9.0\","
+                                    + "\"needs_operator\":{}}");
+            } else if ("/api/v1/project-onboardings".equals(request.target())) {
+                response.json(200, "{\"onboardings\":[]}");
+            } else if ("/api/v1/events".equals(request.target())) {
+                if (eventsOpened.getAndIncrement() == 0) {
+                    openedAt.set(System.nanoTime());
+                    var stream = response.events(200);
+                    stream.chunk("retry:100\n\n");
+                    response.raw("ZZZ\r\n");
+                } else {
+                    secondOpen.countDown();
+                    response.events(200).close();
+                }
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var rendered = new ByteArrayOutputStream() {
+            @Override
+            public synchronized void write(byte[] bytes, int offset, int length) {
+                super.write(bytes, offset, length);
+                if (TestText.plain(toString(StandardCharsets.UTF_8)).contains("Reconnected:")) {
+                    reconnectedLine.countDown();
+                }
+            }
+
+            @Override
+            public synchronized void write(int b) {
+                super.write(b);
+                if (TestText.plain(toString(StandardCharsets.UTF_8)).contains("Reconnected:")) {
+                    reconnectedLine.countDown();
+                }
+            }
+        };
+        try (var terminal = new DumbTerminal("xterm", "xterm-256color",
+                                 new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var context = new OperatorContext(fixture.environment(), tempDir, true,
+                                ClientEnvironment.capture(fixture.environment()), () -> terminal, null);
+            var console = new PmConsole(context);
+            var thread = console.startEventListener(reader, terminal);
+            try {
+                assertTrue(secondOpen.await(5, TimeUnit.SECONDS), "the stream reconnected");
+                assertTrue(reconnectedLine.await(5, TimeUnit.SECONDS), "the reconnect line was printed");
+                var elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - openedAt.get());
+                assertTrue(elapsed < 700, "the named 100 ms retry replaced the 1 s default: " + elapsed + " ms");
+                console.stop();
+                thread.join(1000);
+            } finally {
+                console.stop();
+                thread.interrupt();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a keyed refusal is styled from the active dumb terminal, not from TERM alone")
+    void refusalStylingUsesTheActiveTerminal() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"0.9.0\","
+                                    + "\"needs_operator\":{},\"web\":{\"enabled\":false}}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("TERM", "xterm-256color");
+        environment.put("CLAUDECODE", "1");
+        environment.put("LANG", "en_US.UTF-8");
+        var inStream = new ByteArrayInputStream("web pair\nexit\n".getBytes(StandardCharsets.UTF_8));
+        var outStream = new ByteArrayOutputStream();
+        var context = new OperatorContext(environment, tempDir, true,
+                            ClientEnvironment.capture(environment),
+                            () -> new DumbTerminal("dumb", "dumb", inStream, outStream, StandardCharsets.UTF_8),
+                            null);
+
+        new PmConsole(context).run();
+
+        var output = outStream.toString(StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertTrue(TestText.plain(output).contains("Operator acts are refused here"), output),
+                            () -> assertTrue(output.contains("\u2717 Operator acts are refused here: web"), output),
+                            () -> assertTrue(output.contains("\n! 0 need you"), output)
+        );
+    }
+
     private OperatorContext consoleContext(String typed, ByteArrayOutputStream outStream) {
         var inStream = new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8));
         return new OperatorContext(
@@ -758,5 +1029,51 @@ class PmConsoleTest {
 
         var historyFile = context.stateDirectory().historyFile();
         assertTrue(Files.exists(historyFile), "History file should exist");
+    }
+}
+
+@DisplayName("PmConsole reconnect backoff")
+class PmConsoleReconnectDelayTest {
+
+    @Test
+    @DisplayName("starts at one second with at most a quarter jitter and doubles to the cap")
+    void exponentialBackoffWithJitter() {
+        var zeroJitter = new Random(0) {
+            @Override
+            public long nextLong(long bound) {
+                return 0;
+            }
+        };
+        var maxJitter = new Random(0) {
+            @Override
+            public long nextLong(long bound) {
+                return bound - 1;
+            }
+        };
+
+        assertEquals(1000L, PmConsole.reconnectDelayMillis(1, 0, zeroJitter));
+        assertEquals(2000L, PmConsole.reconnectDelayMillis(2, 0, zeroJitter));
+        assertEquals(30_000L, PmConsole.reconnectDelayMillis(10, 0, zeroJitter));
+        var jittered = PmConsole.reconnectDelayMillis(1, 0, maxJitter);
+        assertTrue(jittered >= 1000L && jittered <= 1250L, "jitter within a quarter: " + jittered);
+        var named = PmConsole.reconnectDelayMillis(1, 5000L, zeroJitter);
+        assertEquals(5000L, named);
+        assertEquals(30_000L, PmConsole.reconnectDelayMillis(2, Long.MAX_VALUE, zeroJitter),
+                            "an extreme retry interval is clamped before the shift, never negative");
+    }
+
+    @Test
+    @DisplayName("the window title takes whole badges that fit and never cuts one mid-word")
+    void titleFitsWholeBadges() {
+        var badges = List.of("1 question", "2 waiver requests", "setup repo 2/10");
+
+        assertEquals("pm-operator [1 question \u00b7 2 waiver requests \u00b7 setup repo 2/10]",
+                            PmConsole.fitTitle(badges, 120));
+        var atSixty = PmConsole.fitTitle(badges, 60);
+        assertTrue(atSixty.endsWith("]"), atSixty);
+        assertTrue(atSixty.length() <= 60, atSixty);
+        assertTrue(atSixty.contains("2 waiver requests"), atSixty);
+        assertTrue(badges.stream().anyMatch(atSixty::contains), atSixty);
+        assertEquals("pm-operator", PmConsole.fitTitle(badges, 12));
     }
 }

@@ -115,6 +115,14 @@ public final class ConfigCommand implements Callable<Integer> {
     private static final String COUNT = "count";
     private static final String KEEP_CURRENT = "operator.actions.key.keep_current";
     private static final String DEVICES_PATH = "/api/v1/web/devices";
+
+    /**
+     * @return the URI of the paired-device list, shared with the web command
+     */
+    static String webDevicesPath() {
+        return DEVICES_PATH;
+    }
+
     private static final String WEB_VERB = "web";
     private static final String DEVICES_VERB = "devices";
     private static final String NO_EXPLANATION = "operator.dialogue.no_explanation";
@@ -780,6 +788,17 @@ public final class ConfigCommand implements Callable<Integer> {
         return PmOperator.EXIT_FAILURE;
     }
 
+    private static int refuseAspectOwned(OperatorContext context, PrintWriter err, String locale, String key,
+                        String aspect) {
+        var command = MessageCatalogue.format(locale,
+                            context.isConsoleActive() ? "operator.command.config_aspect"
+                                                : "operator.command.pm_operator_config_aspect",
+                            Map.of(ASPECT, aspect));
+        RefusalRenderer.renderParts(err, locale, OperatorStyle.of(context), "operator.config.set_refused",
+                            Map.of("key", key, ASPECT, aspect, "command", command));
+        return PmOperator.EXIT_FAILURE;
+    }
+
     /**
      * The parts of one plain-key change that its two steps share.
      *
@@ -1214,8 +1233,7 @@ public final class ConfigCommand implements Callable<Integer> {
             var out = spec.commandLine().getOut();
             var err = spec.commandLine().getErr();
             if (isAspectOwned(key)) {
-                return refuse(err, MessageCatalogue.format(locale, "operator.config.set_refused",
-                                    Map.of("key", key, ASPECT, getOwningAspect(key))));
+                return refuseAspectOwned(context, err, locale, key, getOwningAspect(key));
             }
             if (plan != null && plan.isBlank()) {
                 return blankPlan(context, err);
@@ -1272,8 +1290,7 @@ public final class ConfigCommand implements Callable<Integer> {
             var out = spec.commandLine().getOut();
             var err = spec.commandLine().getErr();
             if (isAspectOwned(key)) {
-                return refuse(err, MessageCatalogue.format(locale, "operator.config.set_refused",
-                                    Map.of("key", key, ASPECT, getOwningAspect(key))));
+                return refuseAspectOwned(context, err, locale, key, getOwningAspect(key));
             }
             if (plan != null && plan.isBlank()) {
                 return blankPlan(context, err);

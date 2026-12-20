@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -22,13 +23,18 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jline.reader.LineReaderBuilder;
+import org.jline.reader.impl.LineReaderImpl;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.http.SseEvent;
@@ -126,19 +132,20 @@ class PmConsoleEventsTest {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var console = new PmConsole(context(rendered));
             console.refreshSetupBadge("en", terminal);
-            var before = rendered.size();
             console.handleEmptyEnter(new PrintWriter(rendered, true), reader, terminal);
+            var printed = rendered.toString(StandardCharsets.UTF_8);
             assertAll(
                                 () -> assertTrue(console.currentBadges().contains("setup " + checkout + " 2/10"),
                                                     console.currentBadges().toString()),
                                 () -> assertFalse(addressed.get(), "a badge without an address continues nothing"),
-                                () -> assertEquals(before, rendered.size(), "Enter prints nothing either")
+                                () -> assertTrue(printed.contains("pm-mcpd"), "Enter reprints the status block: " + printed)
             );
         }
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"decision.withdrawn", "hold.cleared", "condition.resolved", "needs_operator.changed"})
+    @ValueSource(strings = {"decision.withdrawn", "hold.cleared", "condition.resolved", "needs_operator.changed",
+                        "report.read"})
     @DisplayName("an event that can change what waits reads the badges again, even when it prints no notice")
     void aChangeOfWhatWaitsReadsTheBadges(String eventName) throws Exception {
         var statusReads = new AtomicInteger();
@@ -162,6 +169,215 @@ class PmConsoleEventsTest {
                                 () -> assertEquals(1, statusReads.get(), "only the change of what waits reads the state"),
                                 () -> assertEquals(List.of("1 question"), console.currentBadges())
             );
+        }
+    }
+
+    @Test
+    @DisplayName("a runtime lifecycle event reads the status again and puts the lifecycle into the prompt")
+    void aRuntimeLifecycleEventChangesThePrompt() throws Exception {
+        var statusReads = new AtomicInteger();
+        fixture.start((request, response) -> {
+            if ("/api/v1/status".equals(request.target())) {
+                statusReads.incrementAndGet();
+                response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"lifecycle_state\":\"draining\","
+                                    + "\"needs_operator\":{}}");
+            } else if ("/api/v1/project-onboardings".equals(request.target())) {
+                response.json(200, "{\"onboardings\":[]}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var rendered = new ByteArrayOutputStream();
+        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
+            var prompts = new AtomicReference<String>();
+            var reader = new LineReaderImpl(terminal) {
+                @Override
+                public String readLine(String prompt) {
+                    prompts.set(TestText.plain(prompt));
+                    return "exit";
+                }
+            };
+            var console = new PmConsole(context(rendered));
+            console.applyConsoleEvent("runtime.draining", Map.of("who", "you", "remaining_count", 1), reader);
+            var line = console.readCommand(reader, new PrintWriter(rendered, true), "en");
+
+            assertAll(
+                                () -> assertEquals("exit", line),
+                                () -> assertEquals(1, statusReads.get(), "the lifecycle event read the status"),
+                                () -> assertTrue(prompts.get().contains("[stopping]"), prompts.get()));
+        }
+    }
+
+    @Test
+    @DisplayName("a refusal of the operator checks lets a replayed pairing event ask for no fresh code")
+    void refusedPairingEventAsksNoFreshCode() throws Exception {
+        var pairings = new AtomicInteger();
+        fixture.start((request, response) -> {
+            if ("/api/v1/web/pairings".equals(request.target())) {
+                pairings.incrementAndGet();
+                response.json(201, "{\"code\":\"FRESH-CODE\",\"url\":\"http://127.0.0.1:7420/pair#code=FRESH-CODE\"}");
+            } else if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"0.9.0\","
+                                    + "\"needs_operator\":{}}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("CLAUDECODE", "1");
+        var rendered = new ByteArrayOutputStream();
+        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var context = new OperatorContext(environment, tempDir, true,
+                                ClientEnvironment.capture(environment), () -> terminal, null);
+            new PmConsole(context).applyConsoleEvent("device.paired",
+                                Map.of("device_id", "dev-1", "label", "Firefox"), reader);
+        }
+        var text = TestText.plain(rendered.toString(StandardCharsets.UTF_8));
+        assertAll(
+                            () -> assertEquals(0, pairings.get(), "no code is requested under a refused gate"),
+                            () -> assertFalse(text.contains("FRESH-CODE"), text),
+                            () -> assertFalse(text.contains("New code"), text)
+        );
+    }
+
+    @Test
+    @DisplayName("a reset event keeps resynchronization pending until a status read succeeds")
+    void resetEventRetriesStatusUntilItSucceeds() throws Exception {
+        var failStatus = new AtomicBoolean(true);
+        var statusReads = new AtomicInteger();
+        fixture.start((request, response) -> {
+            if ("/api/v1/status".equals(request.target())) {
+                statusReads.incrementAndGet();
+                if (failStatus.get()) {
+                    response.send(500, null, "");
+                } else {
+                    response.json(200, "{\"status\":\"ready\",\"onboarded\":true,"
+                                        + "\"needs_operator\":{\"question\":1}}");
+                }
+            } else if ("/api/v1/project-onboardings".equals(request.target())) {
+                response.json(200, "{\"onboardings\":[]}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var rendered = new ByteArrayOutputStream();
+        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var console = new PmConsole(context(rendered));
+            console.applyConsoleEvent("reset", Map.of(), reader);
+            assertTrue(console.currentBadges().isEmpty(), console.currentBadges().toString());
+            failStatus.set(false);
+            console.applyConsoleEvent("reset", Map.of(), reader);
+            assertAll(
+                                () -> assertEquals(2, statusReads.get()),
+                                () -> assertEquals(List.of("1 question"), console.currentBadges())
+            );
+        }
+    }
+
+    @Test
+    @DisplayName("a pending resync retries on a quiet stream without another event")
+    void pendingResyncRetriesOnAQuietStream() throws Exception {
+        var statusReads = new AtomicInteger();
+        var streamOpened = new CountDownLatch(1);
+        var badgeUpdated = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var _ = (AutoCloseable) release::countDown) {
+            fixture.start((request, response) -> {
+                if ("/api/v1/status".equals(request.target())) {
+                    if (statusReads.getAndIncrement() == 0) {
+                        response.send(500, null, "");
+                    } else {
+                        response.json(200, "{\"status\":\"ready\",\"onboarded\":true,"
+                                            + "\"needs_operator\":{\"question\":1}}");
+                    }
+                } else if ("/api/v1/project-onboardings".equals(request.target())) {
+                    response.json(200, "{\"onboardings\":[]}");
+                } else if ("/api/v1/events".equals(request.target())) {
+                    var stream = response.events(200);
+                    stream.chunk(": keepalive\n\n");
+                    streamOpened.countDown();
+                    awaitRelease(release);
+                    stream.close();
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var rendered = new ByteArrayOutputStream() {
+                @Override
+                public synchronized void write(byte[] bytes, int offset, int length) {
+                    super.write(bytes, offset, length);
+                    if (toString(StandardCharsets.UTF_8).contains("pm-operator [1 question]")) {
+                        badgeUpdated.countDown();
+                    }
+                }
+
+                @Override
+                public synchronized void write(int b) {
+                    super.write(b);
+                    if (toString(StandardCharsets.UTF_8).contains("pm-operator [1 question]")) {
+                        badgeUpdated.countDown();
+                    }
+                }
+            };
+            var environment = new HashMap<>(fixture.environment());
+            environment.put("TERM", "xterm-256color");
+            try (var terminal = new DumbTerminal("xterm", "xterm-256color",
+                                     new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
+                var reader = LineReaderBuilder.builder().terminal(terminal).build();
+                var context = new OperatorContext(environment, tempDir, true,
+                                    ClientEnvironment.capture(environment), () -> terminal, null);
+                var console = new PmConsole(context);
+                var thread = console.startEventListener(reader, terminal);
+                try {
+                    assertTrue(streamOpened.await(5, TimeUnit.SECONDS), "the quiet stream opened");
+                    assertTrue(badgeUpdated.await(5, TimeUnit.SECONDS),
+                                        "the pending resync retried without an event: " + rendered);
+                    assertTrue(statusReads.get() >= 2, "status was read again: " + statusReads);
+                    assertEquals(List.of("1 question"), console.currentBadges());
+                } finally {
+                    console.stop();
+                    thread.interrupt();
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("the extra status reads stay within the refresh deadline")
+    void extraStatusReadsStayWithinDeadline() throws Exception {
+        var release = new CountDownLatch(1);
+        try (var _ = (AutoCloseable) release::countDown) {
+            fixture.start((request, response) -> {
+                if ("/api/v1/status".equals(request.target())) {
+                    response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"needs_operator\":{}}");
+                } else if ("/api/v1/project-onboardings".equals(request.target())) {
+                    response.json(200, "{\"onboardings\":[]}");
+                } else if ("/api/v1/plans".equals(request.target()) || "/api/v1/reports".equals(request.target())) {
+                    awaitRelease(release);
+                    response.json(200, "{}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var rendered = new ByteArrayOutputStream();
+            try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
+                var context = context(rendered);
+                var console = new PmConsole(context, new EntryFlow(context), Duration.ofMillis(300));
+                var started = System.nanoTime();
+                assertTimeoutPreemptively(Duration.ofSeconds(4), () -> console.refreshSetupBadge("en", terminal));
+                var elapsed = Duration.ofNanos(System.nanoTime() - started);
+                assertTrue(elapsed.compareTo(Duration.ofMillis(1800)) < 0, elapsed.toString());
+            }
+        }
+    }
+
+    private static void awaitRelease(CountDownLatch release) {
+        try {
+            release.await(30, TimeUnit.SECONDS);
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
         }
     }
 

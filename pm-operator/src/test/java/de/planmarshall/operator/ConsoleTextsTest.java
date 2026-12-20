@@ -16,11 +16,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.List;
 import java.util.Map;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.NeedsOperatorKind;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiKeyAction;
 
 import org.junit.jupiter.api.DisplayName;
@@ -184,15 +186,100 @@ class ConsoleTextsTest {
     }
 
     @Test
-    @DisplayName("the prompt, the truncation, and the reconnecting line render in both languages")
+    @DisplayName("the prompt, the reconnecting line and the badges render in both languages")
     void prompts() {
-        assertEquals("pm \u203a ", ConsolePrompt.format("de", null, false));
-        assertEquals("pm (verbinde neu) \u203a ", ConsolePrompt.format("de", null, true));
-        assertEquals("pm [2 Fragen \u00b7 1 Waiver-Anfrage] \u203a ",
-                            ConsolePrompt.format("de", List.of("2 Fragen", "1 Waiver-Anfrage"), false));
-        assertEquals("pm [a \u00b7 b \u00b7 c \u00b7 +2] \u203a ",
-                            ConsolePrompt.format("en", List.of("a", "b", "c", "d", "e"), false));
+        var plain = new Style(false, false);
+        assertEquals("pm \u203a ", ConsolePrompt.format("de", 0, null, false, plain));
+        assertEquals("pm \u2717 verbinde neu \u203a ", ConsolePrompt.format("de", 0, null, true, plain));
+        assertEquals("pm !2 \u203a ", ConsolePrompt.format("de", 2, null, false, plain));
+        assertEquals("pm !2 \u203a ", ConsolePrompt.format("en", 2, "running", false, plain));
         assertEquals("Einrichtung 3/7", ConsolePrompt.formatMachineSetupBadge("de", 3, 7));
         assertEquals("Einrichtung pm 5/9", ConsolePrompt.formatProjectSetupBadge("de", "pm", 5, 9));
+    }
+}
+
+@EnableGeneratorController
+@DisplayName("ConsoleStatusBlock")
+class ConsoleStatusBlockTest {
+
+    private static final Style PLAIN = new Style(false, false);
+
+    private static Map<String, Object> status(String lifecycle) {
+        return Map.of(
+                            "version", "0.9.1",
+                            "lifecycle_state", lifecycle,
+                            "web", Map.of("enabled", true, "port", 7420),
+                            "paired_devices_count", 1,
+                            "needs_operator", Map.of(
+                                                "decision", 8,
+                                                "findings", 2,
+                                                "held", 5,
+                                                "setup", 3));
+    }
+
+    @Test
+    @DisplayName("renders the two-line status block with the breakdown at 120 columns")
+    void rendersStatusBlockAt120() {
+        var block = ConsoleStatusBlock.format("en", status("running"), 3, 2, 7, 120, PLAIN);
+        var lines = block.split("\n");
+
+        assertEquals(2, lines.length, block);
+        assertEquals("pm-mcpd 0.9.1 running · web paired · 7 unread reports", lines[0]);
+        assertEquals("! 18 need you   ▶ 3 run   ‖ 2 paused   : 8 decide · 2 review · 5 unblock · 3 machine",
+                            lines[1]);
+    }
+
+    @Test
+    @DisplayName("measures the breakdown on the visible line, without the SGR sequences of its style")
+    void styledBreakdownIsMeasuredWithoutSgr() {
+        var styled = new Style(true, true);
+        var block = ConsoleStatusBlock.format("en", status("running"), 3, 2, 7, 100, styled);
+
+        assertTrue(block.contains("decide"), block);
+    }
+
+    @Test
+    @DisplayName("omits the breakdown whole at 80 columns")
+    void omitsBreakdownAt80() {
+        var block = ConsoleStatusBlock.format("en", status("running"), 3, 2, 7, 80, PLAIN);
+        var second = block.split("\n")[1];
+
+        assertFalse(second.contains("decide"), block);
+        assertTrue(second.length() <= 80, block);
+    }
+
+    @Test
+    @DisplayName("renders the German block and the lifecycle state")
+    void rendersGermanAndLifecycle() {
+        var stopped = ConsoleStatusBlock.format("de", status("stopped"), 0, 0, 0, 120, PLAIN);
+        var lines = stopped.split("\n");
+
+        assertTrue(lines[0].startsWith("pm-mcpd 0.9.1 beendet · Web gekoppelt · 0 ungelesene Berichte"), stopped);
+        assertTrue(lines[1].startsWith("! 18 brauchen dich   ▶ 0 laufen   ‖ 0 pausiert"), stopped);
+        assertTrue(lines[1].contains("8 entscheiden · 2 prüfen · 5 lösen · 3 Maschine"), stopped);
+    }
+
+    @Test
+    @DisplayName("counts all needs across the alias spellings")
+    void countsNeeds() {
+        var combined = Map.<String, Object>of("needs_operator", Map.of("waiver_request", 2, "decision", 3,
+                            "cleanup_due", 1));
+
+        assertEquals(6, ConsoleStatusBlock.needsCount(combined));
+        assertEquals(0, ConsoleStatusBlock.needsCount(null));
+    }
+
+    @Test
+    @DisplayName("reports the web state as paired, not paired or off")
+    void webStates() {
+        var unpaired = ConsoleStatusBlock.format("en", Map.of("version", "0.9.1",
+                            "lifecycle_state", "running",
+                            "web", Map.of("enabled", true), "paired_devices_count", 0), 0, 0, 0, 120, PLAIN);
+        var off = ConsoleStatusBlock.format("en", Map.of("version", "0.9.1",
+                            "lifecycle_state", "running",
+                            "web", Map.of("enabled", false)), 0, 0, 0, 120, PLAIN);
+
+        assertTrue(unpaired.contains("web not paired"), unpaired);
+        assertTrue(off.contains("web off"), off);
     }
 }

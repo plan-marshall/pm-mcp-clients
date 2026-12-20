@@ -192,9 +192,11 @@ public final class SystemCommand implements Callable<Integer> {
         var ownsTerminal = context.ownsTerminal(terminal);
         context.useTerminal(terminal);
         try {
-            var availability = TuiScreenDriver.availability(context, terminal, TuiLayout.MIN_COLUMNS);
+            var availability = TuiScreenDriver.availability(context, terminal,
+                                TuiLayout.needed(TuiLayout.View.SYSTEM));
             if (!availability.available()) {
-                TuiScreenDriver.printUnavailable(context, spec.commandLine().getErr(), availability);
+                TuiScreenDriver.printUnavailable(context, spec.commandLine().getErr(), availability,
+                                    TuiLayout.View.SYSTEM, terminal.getColumns());
                 return null;
             }
             var app = new OverviewFullScreenApp(context, terminal,

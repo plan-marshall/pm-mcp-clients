@@ -392,7 +392,7 @@ class TuiCapabilityIT {
 
             assertEquals(0, session.exitCode(), session.rawOutput());
             assertEquals(0, session.alternateScreenEntries(), session.rawOutput());
-            assertTrue(session.rawOutput().contains("too narrow"), session.rawOutput());
+            assertTrue(session.rawOutput().contains("needs 60 columns, this terminal has 50"), session.rawOutput());
             assertTrue(session.rawOutput().contains("pm-mcp-clients"), session.rawOutput());
         }
     }
@@ -855,7 +855,7 @@ class TuiCapabilityIT {
         try (var session = start(List.of(), Map.of(), 120, 30)) {
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
             var greeting = session.screenText();
-            assertTrue(greeting.contains("Runtime running (pm-mcpd"), greeting);
+            assertTrue(greeting.contains("pm-mcpd 0.9.1 running"), greeting);
             assertFalse(greeting.contains("plan-marshall  " + Glyphs.RUNNING + " Runtime running"),
                                 "the greeting is not the brand line: " + greeting);
 
@@ -908,13 +908,13 @@ class TuiCapabilityIT {
             }
         }
 
-        // ConsolePrompt on FULLY_ONBOARDED (badged prompt converted with '-' and '>')
+        // ConsolePrompt on FULLY_ONBOARDED (needs-count prompt converted with '!' and '>')
         try (var session = start(List.of(), langC, 120, 30)) {
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
-            assertTrue(session.awaitText("] >", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("!5 >", TIMEOUT), session.rawOutput());
             var screen = session.screenText();
-            assertNoHighByte("ConsolePrompt unbadged", screen);
-            assertTrue(screen.contains("] >"), screen);
+            assertNoHighByte("ConsolePrompt", screen);
+            assertTrue(screen.contains("pm !5 >"), screen);
             session.send("exit\n");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
         }
@@ -944,8 +944,8 @@ class TuiCapabilityIT {
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
             var screen = session.screenText();
             assertNoHighByte("ConsolePrompt and ConsoleNotice", screen);
-            assertTrue(screen.contains("+ Runtime running"), screen);
-            assertTrue(screen.contains("pm ["), screen);
+            assertTrue(screen.contains("pm-mcpd 0.9.1 running"), screen);
+            assertTrue(screen.contains("pm !18 >"), screen);
             session.send("exit\n");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
         }

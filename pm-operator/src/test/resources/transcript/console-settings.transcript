@@ -15,7 +15,9 @@ plan-marshall is running. This machine is not set up yet.
     7  Plans        how plans run unless a project says otherwise
 
 Where do you want to set it up?   w) in the web app [Enter]   h) here, in the te rminal   ?   › q
-pm [setup 0/7 · setup cui-parent 2/10] › config
+pm-mcpd unknown running · web paired · 7 unread reports
+! 0 need you   ▶ 0 run   ‖ 0 paused
+pm › config
 Settings · How this machine is set up
   Aspects
    1) Language              English, models English
@@ -33,14 +35,14 @@ Settings · How this machine is set up
   12) Paired devices        3 devices · network listener on
   13) Cleanup               <duration>, reminder <duration>
 Open: 1-13   q) leave   ?   › q
-pm [setup 0/7 · setup cui-parent 2/10] › web devices
+pm › web devices
 Paired devices · The browsers that can act on this machine
     1) Firefox on mbp-oliver   dev-1   paired 12 May from loopback   last used <ago>
     2) Safari on iPad   dev-2   paired 20 May from network   last used <ago>
     3) Chrome on build-box   dev-3   paired 2 Jun from loopback   last used <ago>
 The console needs no pairing and is not listed. Network listener: on.
 act on one: web devices revoke <n>
-pm [setup 0/7 · setup cui-parent 2/10] › config consents
+pm › config consents
 The consents you said not to ask again
     1) look for harnesses    scan_harnesses
          <timestamp> · terminal
@@ -49,4 +51,4 @@ The consents you said not to ask again
 
 A withdrawn consent is asked again the next time its action runs.
 Withdraw: 1-2   q) leave   ?   › q
-pm [setup 0/7 · setup cui-parent 2/10] › exit
+pm › exit

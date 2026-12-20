@@ -169,11 +169,14 @@ class OperatorDialogueAndCommandRolesTest {
         var noColor = runConsolePrompt(true, false);
         var dumb = runConsolePrompt(true, true);
 
+        var textOnly = coloured.replace("\u001b[33m!\u001b[0m", "!").replace("\u001b[31m✗\u001b[0m", "✗");
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[1mpm\u001b[0m"),
-                                                "expected PLACE (1m) on pm: " + coloured),
-                            () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
-                                                "badges without a leading glyph stay default: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[1mpm\u001b[0m \u001b[33m!\u001b[0m1 › "),
+                                                "expected PLACE on pm and ATTENTION on the needs glyph: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[31m✗\u001b[0m reconnecting › "),
+                                                "expected DANGER on the lost-connection glyph: " + coloured),
+                            () -> assertFalse(COLOUR_SGR.matcher(textOnly).find(),
+                                                "only the glyph carries a role colour: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
@@ -188,12 +191,13 @@ class OperatorDialogueAndCommandRolesTest {
         assertAll(
                             () -> assertTrue(coloured.contains("\u001b[32m✓\u001b[0m Paired: Firefox"),
                                                 "expected DONE on the check glyph: " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[31m◆\u001b[0m Epic ep-1"),
-                                                "expected DANGER on the hold glyph: " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m◆\u001b[0m Question Q-7"),
+                            () -> assertTrue(coloured.contains("\u001b[33m!\u001b[0m \u001b[1mRetry\u001b[0m  ep-1 · conflict "),
+                                                "expected ATTENTION on the notice glyph and PLACE on the act: "
+                                                                    + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[33m!\u001b[0m \u001b[1mDecide Q-7\u001b[0m  Continue? · unknown "),
                                                 "expected ATTENTION on the question glyph: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
-                            () -> assertTrue(TestText.plain(coloured).contains("the landing failed: conflict"),
+                            () -> assertTrue(TestText.plain(coloured).contains("conflict"),
                                                 "detail stays visible and plain: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
@@ -806,8 +810,8 @@ class OperatorDialogueAndCommandRolesTest {
     private String runConsolePrompt(boolean noColor, boolean dumb) {
         var env = env(Map.of(), noColor, dumb);
         var style = OperatorStyle.of(new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env)));
-        return ConsolePrompt.format("en", List.of("1 question", "setup 2/7"), false, style) + "\n"
-                            + ConsolePrompt.format("en", List.of(), true, style);
+        return ConsolePrompt.format("en", 1, null, false, style) + "\n"
+                            + ConsolePrompt.format("en", 0, null, true, style);
     }
 
     private String runConsoleNotice(boolean noColor, boolean dumb) throws Exception {

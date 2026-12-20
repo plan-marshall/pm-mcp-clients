@@ -74,11 +74,13 @@ class ScreenCaptureIT {
     private static final Duration READY_TIMEOUT = Duration.ofSeconds(40);
     private static final Duration POLL = Duration.ofMillis(50);
 
-    /** The console prompt's two forms: the bare one and the one carrying the runtime's badges. */
+    /** The console prompt's forms: bare, needs count, lifecycle, legacy badges, and ASCII. */
     private static final String CONSOLE_PROMPT = "pm \u203a";
     private static final String CONSOLE_PROMPT_ASCII = "pm >";
     private static final String ASCII_SUFFIX = "  > ";
     private static final String BADGED_CONSOLE_PROMPT = "pm [";
+    private static final String NEEDS_CONSOLE_PROMPT = "pm !";
+    private static final String LIFECYCLE_CONSOLE_PROMPT = "pm (";
 
     /** How long a broadcast may take to draw before a capture settles without it. */
     private static final Duration BROADCAST_GRACE = Duration.ofSeconds(3);
@@ -312,7 +314,8 @@ class ScreenCaptureIT {
         if (plain.contains(StartPrompt.SUFFIX) || plain.contains(ASCII_SUFFIX)
                             || plain.stripTrailing().endsWith("\u203a")
                             || (console && (plain.contains(CONSOLE_PROMPT) || plain.contains(CONSOLE_PROMPT_ASCII)
-                            || plain.contains(BADGED_CONSOLE_PROMPT)))) {
+                            || plain.contains(BADGED_CONSOLE_PROMPT) || plain.contains(NEEDS_CONSOLE_PROMPT)
+                            || plain.contains(LIFECYCLE_CONSOLE_PROMPT)))) {
             return System.nanoTime() - start >= MIN_WAIT.toNanos();
         }
         return session.screen().alternateScreenActive();

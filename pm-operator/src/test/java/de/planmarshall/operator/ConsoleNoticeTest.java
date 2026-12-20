@@ -24,6 +24,7 @@ import java.util.Map;
 
 import de.planmarshall.api.event.EventKind;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.tui.Style;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -263,7 +264,9 @@ class ConsoleNoticeTest {
             assertAll(
                                 () -> assertNotNull(ConsoleNotice.fromEventMap(qEvent)),
                                 () -> assertNotNull(wrNotice),
-                                () -> assertTrue(wrNotice.contains("◆ Waiver request WR-1 · plan fix-relay"), wrNotice)
+                                () -> assertTrue(wrNotice.contains("! Waive WR-1"), wrNotice),
+                                () -> assertTrue(wrNotice.contains("plan fix-relay"), wrNotice),
+                                () -> assertTrue(wrNotice.contains("→  answer WR-1"), wrNotice)
             );
         }
 
@@ -389,9 +392,11 @@ class ConsoleNoticeTest {
 
             assertAll(
                                 () -> assertNotNull(notice),
-                                () -> assertTrue(notice.contains("◆ Question Q-007 · plan fix-relay · blocks the plan"), notice),
+                                () -> assertTrue(notice.startsWith("! Decide Q-007  "), notice),
                                 () -> assertTrue(notice.contains("The change conflicts with main in RelayServer.java."), notice),
-                                () -> assertTrue(notice.contains("Recommended: 2) Rebase onto main"), notice)
+                                () -> assertTrue(notice.contains("blocks the plan"), notice),
+                                () -> assertTrue(notice.contains("2) Rebase onto main"), notice),
+                                () -> assertTrue(notice.contains("→  answer Q-007"), notice)
             );
         }
 
@@ -408,9 +413,8 @@ class ConsoleNoticeTest {
 
             assertAll(
                                 () -> assertNotNull(notice),
-                                () -> assertTrue(notice.contains(
-                                                                        "◆ Waiver request WR-2 · plan fix-relay · gate CI check · integration-tests"),
-                                                    notice),
+                                () -> assertTrue(notice.startsWith("! Waive WR-2  plan fix-relay"), notice),
+                                () -> assertTrue(notice.contains("gate CI check · integration-tests"), notice),
                                 () -> assertTrue(notice.contains("answer WR-2"), notice)
             );
         }
@@ -449,7 +453,97 @@ class ConsoleNoticeTest {
 
             var notice = ConsoleNotice.fromEventMap("en", "hold.opened", event);
 
-            assertEquals("◆ Plan fix-relay stalled: worker died", notice);
+            assertEquals("! Restart  fix-relay · worker died  →  plan fix-relay", notice);
+        }
+
+        @Test
+        @DisplayName("sanitizes a recommendation label in the one-line question notice")
+        void questionRecommendationIsSanitized() {
+            var event = Map.<String, Object>of("event", "decision.opened",
+                                "data", Map.of("decision", Map.of(
+                                                    "id", "Q-022",
+                                                    "subject", "plan fix-relay",
+                                                    "blocks", "plan",
+                                                    "description", "The change conflicts with main.",
+                                                    "parts", List.of(Map.of(
+                                                                        "recommendation", "2",
+                                                                        "options", List.of(
+                                                                                            Map.of("key", "1", "label", "Keep"),
+                                                                                            Map.of("key", "2",
+                                                                                                                "label",
+                                                                                                                "Rebase\nonto main\u0007")))))));
+            var notice = ConsoleNotice.fromEventMap("en", "decision.opened", event);
+
+            assertAll(
+                                () -> assertNotNull(notice),
+                                () -> assertFalse(notice.contains("\n"), notice),
+                                () -> assertFalse(notice.contains("\u0007"), notice),
+                                () -> assertTrue(notice.contains("2) Rebase onto main"), notice)
+            );
+        }
+
+        @Test
+        @DisplayName("omits the recommendation of a costly or irreversible decision")
+        void irreversibleDecisionHidesRecommendation() {
+            for (var reversibility : List.of("irreversible", "costly")) {
+                var event = Map.<String, Object>of("event", "decision.opened",
+                                    "data", Map.of("decision", Map.of(
+                                                        "id", "Q-020",
+                                                        "subject", "plan fix-relay",
+                                                        "blocks", "plan",
+                                                        "reversibility", reversibility,
+                                                        "title", "Delete the store",
+                                                        "parts", List.of(Map.of(
+                                                                            "recommendation", "2",
+                                                                            "options", List.of(Map.of("key", "2",
+                                                                                                                    "label", "Delete"),
+                                                                                                Map.of("key", "1",
+                                                                                                                    "label", "Keep")))))));
+                var notice = ConsoleNotice.fromEventMap("en", "decision.opened", event);
+
+                assertAll(
+                                    () -> assertNotNull(notice),
+                                    () -> assertTrue(notice.contains("! Decide Q-020"), notice),
+                                    () -> assertTrue(notice.contains("Delete the store"), notice),
+                                    () -> assertFalse(notice.contains("2) Delete"), notice)
+                );
+            }
+        }
+
+        @Test
+        @DisplayName("prints the catalogue's scope word, not the wire word, in German")
+        void questionNoticeUsesCatalogueScopeWord() {
+            var event = Map.<String, Object>of("event", "decision.opened",
+                                "data", Map.of("decision", Map.of(
+                                                    "id", "Q-021",
+                                                    "scope", "plan",
+                                                    "subject", "plan fix-relay",
+                                                    "blocks", "plan")));
+
+            var german = ConsoleNotice.fromEventMap("de", "decision.opened", event);
+
+            assertAll(
+                                () -> assertNotNull(german),
+                                () -> assertTrue(german.contains("Plan fix-relay"), german),
+                                () -> assertFalse(german.contains(" plan fix-relay"), german)
+            );
+        }
+
+        @Test
+        @DisplayName("carries the waiver's reason and the stalled notice's command line")
+        void waiverReasonAndStalledCommand() {
+            var waiver = ConsoleNotice.formatWaiverRequest("en", "WR-2", "plan fix-relay",
+                                "ci_check:integration-tests", "the flaky check is unrelated",
+                                new Style(false, false));
+            var stalled = ConsoleNotice.fromEventMap("en", "hold.opened", Map.of(
+                                "subject_id", "fix-relay", "subject_kind", "plan", "kind", "stalled",
+                                "reason", "worker died"));
+
+            assertAll(
+                                () -> assertTrue(waiver.contains("plan fix-relay"), waiver),
+                                () -> assertTrue(waiver.contains("Reason: the flaky check is unrelated"), waiver),
+                                () -> assertEquals("! Restart  fix-relay · worker died  →  plan fix-relay", stalled)
+            );
         }
 
         @Test
@@ -474,18 +568,14 @@ class ConsoleNoticeTest {
             var eventLandingNotice = ConsoleNotice.fromEventMap("en", "landing.failed", eventLanding);
             var actsNotice = ConsoleNotice.fromEventMap("en", "landing.failed", actsRemoval);
 
+            var expected = "! Retry  storage-v2 · git conflict  →  epic storage-v2";
             assertAll(
-                                () -> assertEquals("◆ Epic storage-v2: the landing failed: git conflict", notice),
-                                () -> assertEquals("◆ Epic storage-v2: the removal from git failed: git conflict",
-                                                    removalNotice),
-                                () -> assertEquals("◆ Epic storage-v2: the removal from git failed: git conflict",
-                                                    eventWhatNotice),
-                                () -> assertEquals("◆ Epic storage-v2: the removal from git failed: git conflict",
-                                                    payloadLandingNotice),
-                                () -> assertEquals("◆ Epic storage-v2: the removal from git failed: git conflict",
-                                                    eventLandingNotice),
-                                () -> assertEquals("◆ Epic storage-v2: the removal from git failed: git conflict",
-                                                    actsNotice));
+                                () -> assertEquals(expected, notice),
+                                () -> assertEquals(expected, removalNotice),
+                                () -> assertEquals(expected, eventWhatNotice),
+                                () -> assertEquals(expected, payloadLandingNotice),
+                                () -> assertEquals(expected, eventLandingNotice),
+                                () -> assertEquals(expected, actsNotice));
         }
 
         @Test
@@ -515,12 +605,12 @@ class ConsoleNoticeTest {
                                 "is_waiver", true, "waiver_gate", "sonar"));
 
             assertAll(
-                                () -> assertEquals("◆ Plan fix-relay stalled: worker died", unnamed),
-                                () -> assertEquals("◆ Plan fix-relay waits for you: token approval", wait),
+                                () -> assertEquals("! Restart  fix-relay · worker died  →  plan fix-relay", unnamed),
+                                () -> assertEquals("! Answer  plan fix-relay · token approval  →  plan fix-relay", wait),
                                 () -> assertNotNull(unknownName),
-                                () -> assertTrue(unknownName.contains("◆ Question Q-001 · plan fix-relay"), unknownName),
+                                () -> assertTrue(unknownName.startsWith("! Decide Q-001  plan fix-relay"), unknownName),
                                 () -> assertNotNull(unnamedWaiver),
-                                () -> assertTrue(unnamedWaiver.contains("◆ Waiver request WR-2"), unnamedWaiver)
+                                () -> assertTrue(unnamedWaiver.contains("! Waive WR-2"), unnamedWaiver)
             );
         }
 
@@ -549,10 +639,13 @@ class ConsoleNoticeTest {
                                 "detail", "token approval"));
 
             assertAll(
-                                () -> assertEquals("◆ Epic storage-v2 waits for you: the decomposition", fromHold),
-                                () -> assertEquals("◆ Epic storage-v2 waits for you: the decomposition", fromEnvelope),
-                                () -> assertEquals("◆ Epic storage-v2 wartet auf dich: die Zerlegung", german),
-                                () -> assertEquals("◆ Plan fix-relay waits for you: token approval", plan)
+                                () -> assertEquals("! Answer  epic storage-v2 · the decomposition  →  epic storage-v2",
+                                                    fromHold),
+                                () -> assertEquals("! Answer  epic storage-v2 · the decomposition  →  epic storage-v2",
+                                                    fromEnvelope),
+                                () -> assertEquals("! Antworten  epic storage-v2 · die Zerlegung  →  epic storage-v2",
+                                                    german),
+                                () -> assertEquals("! Answer  plan fix-relay · token approval  →  plan fix-relay", plan)
             );
         }
 
@@ -575,11 +668,12 @@ class ConsoleNoticeTest {
                                 "data", Map.of("kind", "cleanup_due")));
 
             assertAll(
-                                () -> assertEquals("◆ Plan fix-relay stalled: worker died", byId),
-                                () -> assertEquals("◆ Project pm-mcp-clients: the setup needs you: a credential", byProject),
-                                () -> assertEquals("◆ Project pm-mcp-clients: the setup needs you: a credential",
+                                () -> assertEquals("! Restart  fix-relay · worker died  →  plan fix-relay", byId),
+                                () -> assertEquals("! Set up  pm-mcp-clients · a credential  →  project setup pm-mcp-clients",
+                                                    byProject),
+                                () -> assertEquals("! Set up  pm-mcp-clients · a credential  →  project setup pm-mcp-clients",
                                                     byTopLevelProject),
-                                () -> assertEquals("◆ Cleanup is due", none)
+                                () -> assertEquals("! Clean up  →  cleanup", none)
             );
         }
 
@@ -594,9 +688,9 @@ class ConsoleNoticeTest {
                                 "type", "credential", "link", "/api/v1/projects/pm-mcp-clients"));
 
             assertAll(
-                                () -> assertEquals("◆ Credential sonar needs attention", byLink),
-                                () -> assertEquals("◆ Credential github needs attention", byDetail),
-                                () -> assertEquals("◆ Credential unknown needs attention", unnamed)
+                                () -> assertEquals("! Renew  sonar  →  credentials", byLink),
+                                () -> assertEquals("! Renew  github  →  credentials", byDetail),
+                                () -> assertEquals("! Renew  unknown  →  credentials", unnamed)
             );
         }
 
@@ -620,8 +714,9 @@ class ConsoleNoticeTest {
                                 () -> assertEquals("– Q-007 was answered in the mobile: Rebase. Nothing was sent from here.",
                                                     answered),
                                 () -> assertNotNull(question),
-                                () -> assertTrue(question.contains("◆ Question Q-008 · epic storage-v2 · unknown"), question),
-                                () -> assertTrue(question.contains("Recommended: rebase"), question),
+                                () -> assertTrue(question.startsWith("! Decide Q-008  epic storage-v2"), question),
+                                () -> assertTrue(question.contains("unknown"), question),
+                                () -> assertTrue(question.contains("rebase"), question),
                                 () -> assertNull(noAnswerChannel)
             );
         }
@@ -643,7 +738,7 @@ class ConsoleNoticeTest {
                                 () -> assertNotNull(absent),
                                 () -> assertTrue(absent.contains("unknown"), absent),
                                 () -> assertFalse(absent.contains("Needs a word"), absent),
-                                () -> assertFalse(absent.contains("A title"), absent),
+                                () -> assertTrue(absent.contains("A title"), absent),
                                 () -> assertNotNull(absentDe),
                                 () -> assertTrue(absentDe.contains("unbekannt"), absentDe));
         }

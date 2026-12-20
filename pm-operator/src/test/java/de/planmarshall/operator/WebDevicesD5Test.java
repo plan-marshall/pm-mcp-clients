@@ -206,7 +206,7 @@ class WebDevicesD5Test {
             final int exitCode = code;
             assertAll(
                                 () -> assertEquals(2, exitCode, errText),
-                                () -> assertTrue(errText.contains("revoke requires <deviceId>, --others, or --all"),
+                                () -> assertTrue(errText.contains("revoke requires a device id or a list position <n>, --others, or --all"),
                                                     errText),
                                 () -> assertTrue(deletes.isEmpty(), deletes.toString()));
         }
