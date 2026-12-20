@@ -29,7 +29,7 @@
   import { isLoopbackSession } from '../utils/loopback';
   import ErrorState from '../components/ErrorState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { dayOf, formatDay, formatLastUsed, formatTime } from '../display/format';
+  import { formatDay, formatLastUsed, formatTime, isTodayClock } from '../display/format';
   import {
     runtimeStore,
     navigateTo,
@@ -485,10 +485,7 @@
    *   generic age form otherwise
    */
   function lastUsedKey(rawDate?: string): string {
-    const now = new Date(clock);
-    const day = dayOf(rawDate, now);
-    const today = dayOf(now.toISOString(), now);
-    return day !== null && today !== null && day.getTime() === today.getTime()
+    return isTodayClock(rawDate, new Date(clock))
       ? 'devices.list.last_used_at'
       : 'devices.list.last_used';
   }
@@ -1501,6 +1498,7 @@
             <CredentialEntry
               credentialKey="github"
               label={$t('web.settings.credentials.provider.github')}
+              on:saved={() => void loadSettings()}
             />
           {:else}
             <ul class="credential-list list-rows">

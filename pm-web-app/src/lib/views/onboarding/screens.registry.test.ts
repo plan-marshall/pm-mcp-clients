@@ -106,7 +106,7 @@ describe('the onboarding screen registry', () => {
 
   it('names no file under pm-web-app/src after the retired roles-proposal screen', () => {
     const retired = ['Roles', 'Propose'].join('') + 'Screen';
-    const src = path.resolve(__dirname, '../../../..');
+    const src = path.resolve(__dirname, '../../..');
     const naming: string[] = [];
     const walk = (directory: string): void => {
       for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {

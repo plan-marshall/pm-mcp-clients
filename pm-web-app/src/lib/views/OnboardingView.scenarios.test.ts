@@ -1083,6 +1083,48 @@ describe('OnboardingView against the mock runtime states', () => {
     );
   });
 
+  it('marks a role changed by hand after rejecting its departure', async () => {
+    arrange(
+      onboardingState({
+        state: 'roles.review',
+        summary: 'Give every role a harness and a model',
+        roles: [
+          {
+            role: 'qgate',
+            class: 'read_only',
+            phase: 'review',
+            harness_id: 'opencode',
+            model_id: 'qwen-coder-32b',
+            effort: '',
+            origin: 'steward',
+            default: { harness_id: 'claude', model_id: 'sonnet-5.5', effort: 'medium' },
+            departure: {
+              harness_id: 'opencode',
+              model_id: 'qwen-coder-32b',
+              effort: '',
+              reason: 'reads only; a fast model suffices',
+            },
+          },
+        ],
+        links: { accept: { href: '/api/v1/onboarding/roles/validate', next: 'store.choose' } },
+      }),
+    );
+
+    render(OnboardingView);
+
+    await fireEvent.click(screen.getByTestId('role-departure-reject-qgate'));
+    const row = screen.getByTestId('role-row-qgate');
+    expect(row).toHaveTextContent('Default');
+
+    await fireEvent.click(screen.getByTestId('role-change-qgate'));
+    await fireEvent.input(screen.getByTestId('role-model-qgate'), {
+      target: { value: 'custom-model' },
+    });
+
+    expect(row).toHaveTextContent('Changed');
+    expect(row).toHaveTextContent('claude · custom-model');
+  });
+
   it('marks a role the validation refused with its reason', () => {
     arrange(
       onboardingState({

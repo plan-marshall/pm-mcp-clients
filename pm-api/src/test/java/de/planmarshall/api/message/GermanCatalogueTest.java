@@ -196,6 +196,8 @@ class GermanCatalogueTest {
             Map.entry("overview.needs.short.findings", "Befunde"),
             Map.entry("overview.needs.findings", "neue Befunde"),
             Map.entry("overview.epic.findings", "Befunde"),
+            Map.entry("overview.epic.findings_counts",
+                    "{new, plural, one {# neuer} other {# neue}} · {open, plural, one {# offener} other {# offene}} · {kept, plural, one {# behaltener} other {# behaltene}}"),
             Map.entry("overview.epic.new_findings",
                     "{count, plural, one {# neuer Befund} other {# neue Befunde}}"),
             Map.entry("overview.epic.tokens_scope",

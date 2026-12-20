@@ -196,6 +196,26 @@ describe('NodeNarrative component', () => {
     expect(status?.querySelector('.status-label')).not.toBeNull();
   });
 
+  it('gives a waiting task the attention dot on its state label', () => {
+    render(NodeNarrative, {
+      props: {
+        node: {
+          ...execute,
+          leaf_tasks: [{ ...execute.leaf_tasks[0], status: 'waiting' }],
+        },
+        plan,
+        onSelectTask: vi.fn(),
+        onSelectNode: vi.fn(),
+      },
+    });
+
+    const status = screen
+      .getByTestId('node-child-task-TASK-001')
+      .querySelector('.child-task__status .status-label');
+    expect(status).not.toBeNull();
+    expect(status).toHaveClass('status-label--attention');
+  });
+
   it('says one run in the singular', () => {
     render(NodeNarrative, {
       props: { node: donePhase, plan, onSelectTask: vi.fn(), onSelectNode: vi.fn() },

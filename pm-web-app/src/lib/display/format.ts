@@ -216,6 +216,22 @@ function shortText(date: Date, locale: Locale, distance: number): string {
 }
 
 /**
+ * Whether a last-used instant is a moment of today that has already happened, so it reads as a
+ * clock rather than an age. A future instant on today's date stays on the age wording.
+ *
+ * @param iso the instant the runtime sends
+ * @param now the instant "now" means, so a test can pin it
+ * @returns `true` for a moment of today at or before `now`
+ */
+export function isTodayClock(
+  iso: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  const date = parseInstant(iso);
+  return date !== null && date.getTime() <= now.getTime() && dayDistance(now, date) === 0;
+}
+
+/**
  * Renders when a device was last used: today's moment as its clock (`12:13`), an older moment as
  * its age (`9 d ago`). The catalogue puts the word before it ("last used at 12:13").
  *
@@ -231,8 +247,7 @@ export function formatLastUsed(
 ): string {
   const date = parseInstant(iso);
   if (!date) return '';
-  const distance = dayDistance(now, date);
-  if (distance === 0 && date.getTime() <= now.getTime()) {
+  if (isTodayClock(iso, now)) {
     return clockText(date, locale);
   }
   return ageText(Math.max(0, now.getTime() - date.getTime()), locale);

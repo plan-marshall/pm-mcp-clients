@@ -3,26 +3,36 @@
  * project onboarding view.
  */
 
-/** The catalogue key tail of each setup step, in the order the runtime counts them. */
-export const PROJECT_STEP_KEYS = [
-  'checkout',
-  'identity',
-  'enrolment',
-  'own',
-  'team',
-  'architecture',
-  'landing',
-  'roles',
-  'descriptions',
-  'commit',
-] as const;
+/** One step of the setup, as the design's step line names it. */
+export interface ProjectStepDefinition {
+  step: number;
+  key: string;
+  state: string;
+}
+
+/** The ten setup steps in the order the runtime counts them. */
+export const PROJECT_STEPS: readonly ProjectStepDefinition[] = [
+  { step: 1, key: 'checkout', state: 'project.checkout' },
+  { step: 2, key: 'identity', state: 'project.identity' },
+  { step: 3, key: 'enrolment', state: 'project.enrolment' },
+  { step: 4, key: 'own', state: 'project.operator' },
+  { step: 5, key: 'team', state: 'setup.project-settings' },
+  { step: 6, key: 'architecture', state: 'setup.detect-domains' },
+  { step: 7, key: 'landing', state: 'setup.select-providers' },
+  { step: 8, key: 'roles', state: 'setup.qualify-consent' },
+  { step: 9, key: 'descriptions', state: 'setup.enrich-consent' },
+  { step: 10, key: 'commit', state: 'setup.commit-changes' },
+];
+
+/** The catalogue key tail of each setup step. */
+export const PROJECT_STEP_KEYS: readonly string[] = PROJECT_STEPS.map((step) => step.key);
 
 /**
  * @param step the step's number, 1-based
  * @returns the catalogue key of the step's name
  */
 export function projectStepKeyOfNumber(step: number): string {
-  return `project.step.${PROJECT_STEP_KEYS[step - 1] ?? 'checkout'}`;
+  return `project.step.${PROJECT_STEPS[step - 1]?.key ?? PROJECT_STEPS[0].key}`;
 }
 
 /**
@@ -31,9 +41,7 @@ export function projectStepKeyOfNumber(step: number): string {
  */
 export function projectStepKeyOfName(name: string | null | undefined): string | null {
   const folded = (name ?? '').trim().toLowerCase();
-  return (PROJECT_STEP_KEYS as readonly string[]).includes(folded)
-    ? `project.step.${folded}`
-    : null;
+  return PROJECT_STEP_KEYS.includes(folded) ? `project.step.${folded}` : null;
 }
 
 /**

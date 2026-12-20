@@ -17,6 +17,7 @@ import {
   formatSplit,
   formatTime,
   formatTokens,
+  isTodayClock,
 } from './format';
 
 /**
@@ -93,6 +94,17 @@ describe('formatLastUsed', () => {
       (locale) => formatLastUsed(at(10, 7, 12, 0), locale, NOW),
       '9 d ago',
       'vor 9 T',
+    );
+  });
+
+  it('keeps a future moment of today off the clock wording', () => {
+    const future = at(10, 16, 13, 0);
+    expect(isTodayClock(future, NOW)).toBe(false);
+    expect(isTodayClock(at(10, 16, 11, 25), NOW)).toBe(true);
+    expectBothLocales(
+      (locale) => formatLastUsed(future, locale, NOW),
+      'just now',
+      'gerade eben',
     );
   });
 });

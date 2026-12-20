@@ -21,7 +21,12 @@
     StartStateResource,
   } from '../api/client';
   import { navigateTo, runtimeStore } from '../stores/runtime';
-  import { projectStepKeyOfNumber, projectStepLabelOfNumber } from './projectSteps';
+  import {
+    PROJECT_STEPS,
+    projectStepKeyOfNumber,
+    projectStepLabelOfNumber,
+    type ProjectStepDefinition,
+  } from './projectSteps';
 
   /**
    * A project's onboarding (UC-PRJ-1): its ten steps, the build environment the terminal client
@@ -37,26 +42,6 @@
   }
 
   let { projectId = null, onboardingId = null }: Props = $props();
-
-  /** One step of the setup, as the design's step line names it. */
-  interface StepDefinition {
-    step: number;
-    key: string;
-    state: string;
-  }
-
-  const STEPS: StepDefinition[] = [
-    { step: 1, key: 'checkout', state: 'project.checkout' },
-    { step: 2, key: 'identity', state: 'project.identity' },
-    { step: 3, key: 'enrolment', state: 'project.enrolment' },
-    { step: 4, key: 'own', state: 'project.operator' },
-    { step: 5, key: 'team', state: 'setup.project-settings' },
-    { step: 6, key: 'architecture', state: 'setup.detect-domains' },
-    { step: 7, key: 'landing', state: 'setup.select-providers' },
-    { step: 8, key: 'roles', state: 'setup.qualify-consent' },
-    { step: 9, key: 'descriptions', state: 'setup.enrich-consent' },
-    { step: 10, key: 'commit', state: 'setup.commit-changes' },
-  ];
 
   /** A value the operator wanted to change while another client changed it first. */
   interface OnboardingConflict {
@@ -259,7 +244,7 @@
    */
   function stepOf(value: ProjectOnboardingState | null): number {
     const step = Number(value?.step);
-    if (Number.isInteger(step) && step >= 1 && step <= STEPS.length) {
+    if (Number.isInteger(step) && step >= 1 && step <= PROJECT_STEPS.length) {
       return step;
     }
     return 1;
@@ -275,12 +260,12 @@
   function buildStepRows(
     value: ProjectOnboardingState | null,
     active: number,
-  ): Array<StepDefinition & { status: ProjectOnboardingStepStatus }> {
+  ): Array<ProjectStepDefinition & { status: ProjectOnboardingStepStatus }> {
     const reported = new Map<number, ProjectOnboardingStep>();
     for (const step of value?.steps ?? []) {
       reported.set(step.step, step);
     }
-    return STEPS.map((definition) => {
+    return PROJECT_STEPS.map((definition) => {
       const entry = reported.get(definition.step);
       const status = entry?.status ?? statusOf(definition.step, active);
       return { ...definition, status };
@@ -476,7 +461,7 @@
       checkout_path: entry.checkout_path,
       step,
       total_steps: Number(entryState.total_steps ?? entry.total_steps),
-      state: String(entryState.state ?? STEPS[step - 1]?.state ?? 'project.checkout'),
+      state: String(entryState.state ?? PROJECT_STEPS[step - 1]?.state ?? 'project.checkout'),
       summary: entry.current_step,
       chat_available: false,
       build_environment:
@@ -650,7 +635,7 @@
           <p class="project-onboarding__progress">
             {$t('project.adding.step', {
               step: currentStep,
-              total: run.total_steps ?? STEPS.length,
+              total: run.total_steps ?? PROJECT_STEPS.length,
               name: projectStepLabelOfNumber(currentStep, $t),
             })}
           </p>

@@ -103,6 +103,7 @@
     switch (state) {
       case 'running':
         return 'running';
+      case 'waiting':
       case 'waiting_for_you':
         return 'attention';
       case 'failed':

@@ -163,6 +163,27 @@ describe('SettingsView component', () => {
     expect(screen.getByTestId('devices-section-acts')).toBeInTheDocument();
   });
 
+  it('keeps a future last-used instant on the age wording, never the clock key', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 20, 9, 0, 0));
+    try {
+      vi.spyOn(apiClient, 'getDevices').mockResolvedValue([
+        {
+          ...mockDevices[0],
+          last_used_at: new Date(2026, 9, 20, 10, 30, 0).toISOString(),
+        },
+      ]);
+      render(SettingsView);
+
+      await waitFor(() => expect(screen.getByText('Firefox on mbp-oliver')).toBeInTheDocument());
+      const row = deviceRow('dev-1');
+      expect(row).toHaveTextContent('last used');
+      expect(row).not.toHaveTextContent('last used at');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('draws the access marker as the neutral marker, never a brand pill', async () => {
     render(SettingsView);
 
@@ -918,11 +939,20 @@ describe('the machine settings panels of the one settings view', () => {
     expect(screen.getByText(/GitHub · Fine-grained/)).toBeInTheDocument();
   });
 
-  it('offers the add act at the empty credential list and posts the credential', async () => {
-    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({
-      ...settings,
-      credentials: [],
-    });
+  it('offers the add act at the empty credential list, posts the credential and reloads the list', async () => {
+    const getSettings = vi.spyOn(apiClient, 'getMachineSettings')
+      .mockResolvedValueOnce({
+        ...settings,
+        credentials: [],
+      })
+      .mockResolvedValueOnce({
+        ...settings,
+        credentials: [settings.credentials[0]],
+      })
+      .mockResolvedValue({
+        ...settings,
+        credentials: [settings.credentials[0]],
+      });
     const setCredentialSpy = vi.spyOn(apiClient, 'setCredential').mockResolvedValue();
     render(SettingsView);
     await openTab('Credentials');
@@ -942,6 +972,9 @@ describe('the machine settings panels of the one settings view', () => {
     await fireEvent.click(screen.getByRole('button', { name: /store the secret/i }));
 
     await waitFor(() => expect(setCredentialSpy).toHaveBeenCalledWith('github', 'ghp_secret'));
+    await waitFor(() => expect(getSettings).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByTestId('credential-entry')).toBeNull());
+    expect(screen.getByTestId('rotate-github')).toBeInTheDocument();
   });
 
   it('offers no second credential entry for the stored credential’s key', async () => {
