@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.stream.Collectors;
 
 import de.planmarshall.api.http.HttpRequest;
@@ -284,7 +285,7 @@ class WorkerActivityLevelTest {
         var de = level.rows("de").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
         var kindColumn = en.stream().filter(line -> line.contains("wrote") || line.contains("tool")
                             || line.contains("changed") || line.contains("asked"))
-                            .map(line -> line.indexOf(line.replaceAll(".*?(wrote|tool|changed|asked).*", "$1")))
+                            .map(WorkerActivityLevelTest::kindColumnOf)
                             .distinct().toList();
         assertAll(
                             () -> assertTrue(en.get(0).contains("running 6 min"), en.get(0)),
@@ -324,5 +325,16 @@ class WorkerActivityLevelTest {
                                 () -> assertTrue(deText.contains("Agent gestartet"), deText),
                                 () -> assertTrue(deText.contains("neu gestartet"), deText));
         }
+    }
+
+    private static int kindColumnOf(String line) {
+        int column = -1;
+        for (var marker : List.of("wrote", "tool", "changed", "asked")) {
+            int index = line.indexOf(marker);
+            if (index >= 0 && (column < 0 || index < column)) {
+                column = index;
+            }
+        }
+        return column;
     }
 }

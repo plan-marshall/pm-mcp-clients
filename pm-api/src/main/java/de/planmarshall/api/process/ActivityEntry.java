@@ -134,59 +134,47 @@ public record ActivityEntry(
 
     public static ActivityEntry fromMap(Map<String, Object> map) {
         Objects.requireNonNull(map, "map");
+        var kind = JsonTree.string(map, "kind");
+        return new ActivityEntry(
+                timestampOf(map),
+                kind != null ? kind : "text",
+                JsonTree.string(map, "tool_name"),
+                JsonTree.string(map, "tool_target"),
+                Boolean.TRUE.equals(map.get("tool_failed")),
+                JsonTree.string(map, "content"),
+                JsonTree.string(map, "size"),
+                stringsOf(map.get("files")),
+                stringsOf(map.get("questions")),
+                JsonTree.string(map, "launch_model"),
+                JsonTree.string(map, "served_model"),
+                targetTitleOf(map)
+        );
+    }
+
+    private static String timestampOf(Map<String, Object> map) {
         var timestamp = JsonTree.string(map, TIMESTAMP_KEY);
         if (timestamp == null) {
             timestamp = JsonTree.string(map, "time");
         }
-        if (timestamp == null) {
-            timestamp = "";
-        }
-        var kind = JsonTree.string(map, "kind");
-        if (kind == null) {
-            kind = "text";
-        }
-        var toolName = JsonTree.string(map, "tool_name");
-        var toolTarget = JsonTree.string(map, "tool_target");
-        var toolFailed = Boolean.TRUE.equals(map.get("tool_failed"));
-        var content = JsonTree.string(map, "content");
-        var size = JsonTree.string(map, "size");
+        return timestamp != null ? timestamp : "";
+    }
 
-        List<String> files = new ArrayList<>();
-        if (map.get("files") instanceof List<?> list) {
-            for (var item : list) {
-                if (item != null) {
-                    files.add(item.toString());
-                }
-            }
-        }
-
-        List<String> questions = new ArrayList<>();
-        if (map.get("questions") instanceof List<?> list) {
-            for (var item : list) {
-                if (item != null) {
-                    questions.add(item.toString());
-                }
-            }
-        }
-
+    private static @Nullable String targetTitleOf(Map<String, Object> map) {
         var targetTitle = JsonTree.string(map, "target_title");
-        if (targetTitle == null) {
-            targetTitle = JsonTree.string(map, "tool_target_title");
+        return targetTitle != null ? targetTitle : JsonTree.string(map, "tool_target_title");
+    }
+
+    private static List<String> stringsOf(@Nullable Object value) {
+        if (!(value instanceof List<?> list)) {
+            return List.of();
         }
-        return new ActivityEntry(
-                timestamp,
-                kind,
-                toolName,
-                toolTarget,
-                toolFailed,
-                content,
-                size,
-                files,
-                questions,
-                JsonTree.string(map, "launch_model"),
-                JsonTree.string(map, "served_model"),
-                targetTitle
-        );
+        var values = new ArrayList<String>();
+        for (var item : list) {
+            if (item != null) {
+                values.add(item.toString());
+            }
+        }
+        return values;
     }
 
     public static ActivityEntry fromJson(String json) throws IOException {

@@ -21,9 +21,9 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import org.jline.utils.AttributedString;
 
-import org.junit.jupiter.api.DisplayName;
-
 import de.planmarshall.api.message.MessageCatalogue;
+
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 

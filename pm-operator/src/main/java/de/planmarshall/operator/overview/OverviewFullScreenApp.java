@@ -122,6 +122,8 @@ public final class OverviewFullScreenApp {
 
     private static final String PROJECTS_API_PREFIX = "/api/v1/projects/";
     private static final String PLANS_API_PREFIX = "/api/v1/plans/";
+    private static final String ENDED_FIRST_PAGE = "/ended?page=1";
+    private static final String SETUP_PREFIX = "setup:";
     private static final String PROJECT_VERB = "project";
     private static final String VERB_ANSWER = "answer";
     private static final String VERB_SETUP = "setup";
@@ -654,7 +656,7 @@ public final class OverviewFullScreenApp {
                 // The other projects still fill their rows.
             }
             try {
-                var response = runtime.send(HttpRequest.get(PROJECTS_API_PREFIX + segment + "/ended?page=1"));
+                var response = runtime.send(HttpRequest.get(PROJECTS_API_PREFIX + segment + ENDED_FIRST_PAGE));
                 if (response.status() == 200) {
                     ended.add(EndedWorkPage.fromJson(response.bodyText()));
                 }
@@ -818,7 +820,7 @@ public final class OverviewFullScreenApp {
             return;
         }
         try {
-            var path = PROJECTS_API_PREFIX + OperatorUrlUtil.encodePathSegment(projectId) + "/ended?page=1";
+            var path = PROJECTS_API_PREFIX + OperatorUrlUtil.encodePathSegment(projectId) + ENDED_FIRST_PAGE;
             var response = runtime.send(HttpRequest.get(path));
             if (response.status() == 200) {
                 var endedResponse = EndedWorkPage.fromJson(response.bodyText());
@@ -1756,7 +1758,7 @@ public final class OverviewFullScreenApp {
 
     static @Nullable EndedWorkPage fetchTargetEnded(RuntimeClient runtime, TuiLevel.Kind kind, @Nullable String projectId) throws IOException {
         if (kind == TuiLevel.Kind.ENDED && projectId != null) {
-            var response = runtime.send(HttpRequest.get(PROJECTS_API_PREFIX + OperatorUrlUtil.encodePathSegment(projectId) + "/ended?page=1"));
+            var response = runtime.send(HttpRequest.get(PROJECTS_API_PREFIX + OperatorUrlUtil.encodePathSegment(projectId) + ENDED_FIRST_PAGE));
             if (response.status() == 200) {
                 return EndedWorkPage.fromJson(response.bodyText());
             }
@@ -2636,8 +2638,8 @@ public final class OverviewFullScreenApp {
          * @param selectedId the selected row's id
          */
         private void openProjectWait(String selectedId) {
-            if (selectedId.startsWith("setup:")) {
-                runVerb(PROJECT_VERB, VERB_SETUP, selectedId.substring("setup:".length()));
+            if (selectedId.startsWith(SETUP_PREFIX)) {
+                runVerb(PROJECT_VERB, VERB_SETUP, selectedId.substring(SETUP_PREFIX.length()));
                 return;
             }
             var detail = currentProjectDetail.get();
@@ -2972,36 +2974,34 @@ public final class OverviewFullScreenApp {
                 return;
             }
             int current = stack.selectedIndex();
-            int heading = -1;
-            for (int index = current + 1; index < rows.size(); index++) {
-                if (rows.get(index).id().startsWith(ProjectsOverviewLevel.BAND_PREFIX)) {
-                    heading = index;
-                    break;
-                }
-            }
+            int heading = nextBandHeading(rows, current + 1);
             if (heading < 0) {
-                for (int index = 0; index < rows.size(); index++) {
-                    if (rows.get(index).id().startsWith(ProjectsOverviewLevel.BAND_PREFIX)) {
-                        heading = index;
-                        break;
-                    }
-                }
+                heading = nextBandHeading(rows, 0);
             }
             if (heading < 0) {
                 return;
             }
-            int target = heading;
-            for (int index = heading + 1; index < rows.size(); index++) {
-                var candidate = rows.get(index);
-                if (candidate.id().startsWith(ProjectsOverviewLevel.BAND_PREFIX)) {
-                    break;
-                }
-                if (!ProjectsOverviewLevel.isHeading(candidate.id())) {
-                    target = index;
-                    break;
+            stack.select(rows.get(firstRowAfterHeading(rows, heading)).id());
+        }
+
+        private static int nextBandHeading(List<TuiRow> rows, int from) {
+            int index = from;
+            while (index < rows.size() && !rows.get(index).id().startsWith(ProjectsOverviewLevel.BAND_PREFIX)) {
+                index++;
+            }
+            return index < rows.size() ? index : -1;
+        }
+
+        private static int firstRowAfterHeading(List<TuiRow> rows, int heading) {
+            for (int index = heading + 1;
+                 index < rows.size()
+                                     && !rows.get(index).id().startsWith(ProjectsOverviewLevel.BAND_PREFIX);
+                 index++) {
+                if (!ProjectsOverviewLevel.isHeading(rows.get(index).id())) {
+                    return index;
                 }
             }
-            stack.select(rows.get(target).id());
+            return heading;
         }
 
         private void openObjectSelected() {
@@ -3017,43 +3017,59 @@ public final class OverviewFullScreenApp {
             if (overview == null || ProjectsOverviewLevel.isHeading(selected.id())) {
                 return;
             }
-            var group = ProjectsOverviewLevel.groupOfRowId(selected.id());
+            if (openNeedsObjectSelected(overview, selected.id())) {
+                return;
+            }
+            openSelectedObject(selected.id());
+        }
+
+        private boolean openNeedsObjectSelected(ProjectsOverviewLevel overview, String selectedId) {
+            var group = ProjectsOverviewLevel.groupOfRowId(selectedId);
             if (group != null) {
                 var oldest = overview.oldestItem(group);
                 if (oldest != null) {
                     openObjectOfNeedsItem(oldest);
                 }
-                return;
+                return true;
             }
-            var item = overview.needsItemOf(selected.id());
+            var item = overview.needsItemOf(selectedId);
             if (item != null) {
                 openObjectOfNeedsItem(item);
-                return;
+                return true;
             }
-            var selectedId = selected.id();
+            return false;
+        }
+
+        private void openSelectedObject(String selectedId) {
             if (selectedId.startsWith(ProjectsOverviewLevel.ENDED_PREFIX)) {
                 var planId = endedPlanId(selectedId.substring(ProjectsOverviewLevel.ENDED_PREFIX.length()));
                 if (planId != null) {
                     openEndedPlanById(planId);
                 }
-                return;
+            } else if (planKnown(selectedId)) {
+                openKnownPlan(selectedId);
+            } else {
+                openCachedProject(selectedId);
             }
-            if (planKnown(selectedId)) {
-                try {
-                    var refusal = readPlan(context.runtime(true), selectedId, null);
-                    if (refusal != null) {
-                        statusMessage = refusal.line();
-                    }
-                } catch (IOException _) {
-                    statusMessage = LoadRefusal.unreachable(locale, PLAN_LEVEL).line();
+        }
+
+        private void openKnownPlan(String planId) {
+            try {
+                var refusal = readPlan(context.runtime(true), planId, null);
+                if (refusal != null) {
+                    statusMessage = refusal.line();
                 }
-                return;
+            } catch (IOException _) {
+                statusMessage = LoadRefusal.unreachable(locale, PLAN_LEVEL).line();
             }
+        }
+
+        private void openCachedProject(String projectId) {
             var cached = cachedProjects.get();
             if (cached != null && cached.projects().stream()
-                                .anyMatch(project -> project.projectId().equals(selectedId))) {
+                                .anyMatch(project -> project.projectId().equals(projectId))) {
                 try {
-                    openProject(context.runtime(true), selectedId, false, null);
+                    openProject(context.runtime(true), projectId, false, null);
                 } catch (IOException refused) {
                     statusMessage = OutputSafety.stripControlSequences(
                                         OperatorRefusedException.screenText(refused, locale));
@@ -3215,7 +3231,10 @@ public final class OverviewFullScreenApp {
                     if (!item.id().equals(planId)) {
                         continue;
                     }
-                    var outcome = item.outcome() != null ? item.outcome() : STATUS_COMPLETED;
+                    var outcome = item.outcome();
+                    if (outcome == null) {
+                        outcome = STATUS_COMPLETED;
+                    }
                     var info = new EndedInfo(outcome, item.reason(),
                                         OverviewFormatting.formatEndedTime(locale, item.endedAt(), clock));
                     try {
@@ -3676,8 +3695,8 @@ public final class OverviewFullScreenApp {
         }
 
         private void drillDownWorkItem(String itemId) {
-            if (itemId.startsWith("setup:")) {
-                runVerb(PROJECT_VERB, VERB_SETUP, itemId.substring("setup:".length()));
+            if (itemId.startsWith(SETUP_PREFIX)) {
+                runVerb(PROJECT_VERB, VERB_SETUP, itemId.substring(SETUP_PREFIX.length()));
                 return;
             }
             var detail = currentProjectDetail.get();

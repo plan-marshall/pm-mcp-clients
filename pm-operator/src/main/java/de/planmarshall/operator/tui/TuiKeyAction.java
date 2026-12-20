@@ -35,23 +35,23 @@ public enum TuiKeyAction {
     /** Fold or unfold the selected need group. */
     TOGGLE_FOLD("fold"),
     /** Run the act of the first numbered need row or select the first group. */
-    DIGIT_1("act_row"),
+    DIGIT_1(actRow()),
     /** Run the act of the second numbered need row or select the second group. */
-    DIGIT_2("act_row"),
+    DIGIT_2(actRow()),
     /** Run the act of the third numbered need row or select the third group. */
-    DIGIT_3("act_row"),
+    DIGIT_3(actRow()),
     /** Run the act of the fourth numbered need row or select the fourth group. */
-    DIGIT_4("act_row"),
+    DIGIT_4(actRow()),
     /** Run the act of the fifth numbered need row. */
-    DIGIT_5("act_row"),
+    DIGIT_5(actRow()),
     /** Run the act of the sixth numbered need row. */
-    DIGIT_6("act_row"),
+    DIGIT_6(actRow()),
     /** Run the act of the seventh numbered need row. */
-    DIGIT_7("act_row"),
+    DIGIT_7(actRow()),
     /** Run the act of the eighth numbered need row. */
-    DIGIT_8("act_row"),
+    DIGIT_8(actRow()),
     /** Run the act of the ninth numbered need row. */
-    DIGIT_9("act_row"),
+    DIGIT_9(actRow()),
     /** Move to the first row of the next band. */
     NEXT_BAND("next_band"),
     /** Close the selected node, or move to its parent. */
@@ -147,5 +147,9 @@ public enum TuiKeyAction {
      */
     public String textKey() {
         return "operator.overview.keys." + textName;
+    }
+
+    private static String actRow() {
+        return "act_row";
     }
 }

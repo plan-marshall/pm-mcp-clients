@@ -251,7 +251,8 @@ class ProjectsOverviewLevelTest {
                                                     "heading and count stay: " + runSlice),
                                 () -> assertTrue(itemRows.size() >= 3, "at least three rows: " + runSlice),
                                 () -> assertEquals(1, moreRows.size(), "one N more row: " + runSlice),
-                                () -> assertTrue(moreRows.getFirst().line().matches(".*\\d+ more.*"),
+                                () -> assertTrue(moreRows.getFirst().line().chars().anyMatch(Character::isDigit)
+                                                    && moreRows.getFirst().line().contains(" more"),
                                                     moreRows.getFirst().line()),
                                 () -> assertTrue(lines.size() <= size[1] - 4,
                                                     "body fits " + size[0] + "x" + size[1] + ": " + rows.size()),

@@ -601,44 +601,57 @@ public final class OverviewFormatting {
         var reserve = command.isEmpty() ? 0 : TuiLayout.displayWidth(command) + 1;
         var available = Math.max(2, target - numberPart.length() - reserve);
         var subjectMin = subject.isBlank() ? 0 : 6;
-        var actMax = Math.min(12, Math.max(1, available - 1 - subjectMin));
+        var actMax = Math.clamp(available - 1 - subjectMin, 1, 12);
         var actShown = TuiLayout.truncate(act, actMax);
         var used = numberPart.length() + TuiLayout.displayWidth(actShown) + 1;
         var remaining = Math.max(0, target - reserve - used);
-        var includeId = !id.isBlank() && remaining - (6 + 1) >= subjectMin;
-        if (includeId) {
-            remaining -= 7;
-        }
-        var includeScope = !scope.isBlank() && remaining - (8 + 1) >= subjectMin;
-        if (includeScope) {
-            remaining -= 9;
-        }
-        var includeAge = !age.isBlank() && remaining - (6 + 1) >= subjectMin;
-        if (includeAge) {
-            remaining -= 7;
-        }
+        var fields = fitPrintedFields(id, scope, age, remaining, subjectMin);
         var line = new StringBuilder(numberPart).append(actShown);
-        if (includeId) {
-            line.append(' ').append(TuiLayout.pad(TuiLayout.truncate(id, 6), 6));
+        if (fields.id()) {
+            appendPrintedField(line, id, 6);
         }
-        if (includeScope) {
-            line.append(' ').append(TuiLayout.pad(TuiLayout.truncate(scope, 8), 8));
+        if (fields.scope()) {
+            appendPrintedField(line, scope, 8);
         }
-        if (remaining > 0) {
-            var shown = TuiLayout.truncate(subject, remaining);
+        if (fields.remaining() > 0) {
+            var shown = TuiLayout.truncate(subject, fields.remaining());
             line.append(' ').append(shown);
-            var padding = remaining - TuiLayout.displayWidth(shown);
+            var padding = fields.remaining() - TuiLayout.displayWidth(shown);
             if (padding > 0) {
                 line.append(" ".repeat(padding));
             }
         }
-        if (includeAge) {
+        if (fields.age()) {
             line.append(' ').append(String.format("%6s", TuiLayout.truncate(age, 6)));
         }
         if (!command.isEmpty()) {
             line.append(' ').append(command);
         }
         return line.toString();
+    }
+
+    private record PrintedFields(boolean id, boolean scope, boolean age, int remaining) {
+    }
+
+    private static PrintedFields fitPrintedFields(String id, String scope, String age, int remaining,
+                        int subjectMin) {
+        boolean includeId = !id.isBlank() && remaining - (6 + 1) >= subjectMin;
+        if (includeId) {
+            remaining -= 7;
+        }
+        boolean includeScope = !scope.isBlank() && remaining - (8 + 1) >= subjectMin;
+        if (includeScope) {
+            remaining -= 9;
+        }
+        boolean includeAge = !age.isBlank() && remaining - (6 + 1) >= subjectMin;
+        if (includeAge) {
+            remaining -= 7;
+        }
+        return new PrintedFields(includeId, includeScope, includeAge, remaining);
+    }
+
+    private static void appendPrintedField(StringBuilder line, String value, int width) {
+        line.append(' ').append(TuiLayout.pad(TuiLayout.truncate(value, width), width));
     }
 
     /**
@@ -660,7 +673,7 @@ public final class OverviewFormatting {
      * @return the line, whole when it fits
      */
     public static String fitPrintedLine(String line, int maxColumns) {
-        if (line == null || maxColumns <= 0) {
+        if (maxColumns <= 0) {
             return "";
         }
         if (visibleWidth(line) <= maxColumns) {
@@ -682,16 +695,16 @@ public final class OverviewFormatting {
                 int end = escapeEnd(line, index);
                 out.append(line, index, end);
                 index = end;
-                continue;
+            } else {
+                int codePoint = line.codePointAt(index);
+                int cells = Math.max(0, WCWidth.wcwidth(codePoint));
+                if (used + cells > budget) {
+                    break;
+                }
+                out.appendCodePoint(codePoint);
+                used += cells;
+                index += Character.charCount(codePoint);
             }
-            int codePoint = line.codePointAt(index);
-            int cells = Math.max(0, WCWidth.wcwidth(codePoint));
-            if (used + cells > budget) {
-                break;
-            }
-            out.appendCodePoint(codePoint);
-            used += cells;
-            index += Character.charCount(codePoint);
         }
         out.append(suffix);
         if (hadEscape) {
@@ -722,29 +735,37 @@ public final class OverviewFormatting {
         }
         char next = line.charAt(start + 1);
         if (next == '[') {
-            int index = start + 2;
-            while (index < line.length()) {
-                char ch = line.charAt(index++);
-                if (ch >= '@' && ch <= '~') {
-                    return index;
-                }
-            }
-            return line.length();
+            return csiEnd(line, start + 2);
         }
         if (next == ']') {
-            int index = start + 2;
-            while (index < line.length()) {
-                char ch = line.charAt(index++);
-                if (ch == '\u0007') {
-                    return index;
-                }
-                if (ch == '\u001b' && index < line.length() && line.charAt(index) == '\\') {
-                    return index + 1;
-                }
-            }
-            return line.length();
+            return oscEnd(line, start + 2);
         }
         return Math.min(line.length(), start + 2);
+    }
+
+    private static int csiEnd(String line, int start) {
+        int index = start;
+        while (index < line.length()) {
+            char ch = line.charAt(index++);
+            if (ch >= '@' && ch <= '~') {
+                return index;
+            }
+        }
+        return line.length();
+    }
+
+    private static int oscEnd(String line, int start) {
+        int index = start;
+        while (index < line.length()) {
+            char ch = line.charAt(index++);
+            if (ch == '\u0007') {
+                return index;
+            }
+            if (ch == '\u001b' && index < line.length() && line.charAt(index) == '\\') {
+                return index + 1;
+            }
+        }
+        return line.length();
     }
 
     private static String printedId(NeedsOperatorItem item) {

@@ -356,7 +356,7 @@ class OverviewKeysTest {
         assertEquals(List.of(List.of("project", "setup", PROJECT)), ran, ran.toString());
     }
 
-    private OperatorContext appContext() throws IOException {
+    private OperatorContext appContext() {
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", "en_US.UTF-8");
         return new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), virtual::terminal, null);

@@ -151,15 +151,11 @@ public final class WorkerActivityLevel {
     private Set<String> sharedLinkTitles() {
         var idsByTitle = new HashMap<String, Set<String>>();
         for (var entry : activity.entries()) {
-            if (ActivityEntryKind.fromValue(entry.kind()) != ActivityEntryKind.LINK) {
-                continue;
-            }
             var title = safe(entry.targetTitle());
-            if (title.isEmpty()) {
-                continue;
+            if (ActivityEntryKind.fromValue(entry.kind()) == ActivityEntryKind.LINK && !title.isEmpty()) {
+                var targetId = linkTargetId(entry);
+                idsByTitle.computeIfAbsent(title, key -> new HashSet<>()).add(targetId);
             }
-            var targetId = linkTargetId(entry);
-            idsByTitle.computeIfAbsent(title, key -> new HashSet<>()).add(targetId);
         }
         var shared = new HashSet<String>();
         idsByTitle.forEach((title, ids) -> {

@@ -240,26 +240,7 @@ public final class TuiLayout {
     private AttributedString header(TuiScreen screen, int width) {
         var brand = text(MessageCatalogue.format(locale, "operator.overview.brand", Map.of())) + "  ";
         var place = text(screen.breadcrumb());
-        List<HeaderRun> right;
-        if (!screen.connected()) {
-            var reconnect = text(MessageCatalogue.format(locale, "operator.frame.reconnecting", Map.of()));
-            right = reconnect.isEmpty() ? List.of()
-                                : List.of(new HeaderRun(reconnect, Style.Role.DANGER,
-                                displayWidth(RECONNECTING)));
-        } else {
-            right = countRuns(screen);
-        }
-        // The counts are shown only when the place and three spaces still fit beside them; the
-        // place wins, and the right side steps aside before the place is cut further.
-        if (screen.connected() && !right.isEmpty()) {
-            var needed = displayWidth(brand) + displayWidth(place) + 3 + rightWidth(right);
-            if (needed > width) {
-                right = List.of();
-            }
-        }
-        if (!right.isEmpty() && rightWidth(right) >= width) {
-            right = List.of();
-        }
+        var right = headerRight(screen, brand, place, width);
         var rightWidth = rightWidth(right);
         var gap = right.isEmpty() ? 0 : 3;
         var room = Math.max(0, width - rightWidth - gap);
@@ -271,19 +252,47 @@ public final class TuiLayout {
         }
         var builder = new AttributedStringBuilder();
         appendStyled(builder, left, Style.Role.PLACE, false, 0);
-        int used = displayWidth(left);
-        if (!right.isEmpty()) {
-            var spaces = Math.max(1, width - used - rightWidth);
-            appendStyled(builder, " ".repeat(spaces), null, false, 0);
-            for (var run : right) {
-                appendStyled(builder, run.text(), run.role(), false, run.glyphEnd());
-            }
-            used += spaces + rightWidth;
-        }
+        int used = appendHeaderRight(builder, right, width, displayWidth(left));
         if (used < width) {
             appendStyled(builder, " ".repeat(width - used), null, false, 0);
         }
         return builder.toAttributedString();
+    }
+
+    private List<HeaderRun> headerRight(TuiScreen screen, String brand, String place, int width) {
+        var right = rawHeaderRight(screen);
+        if (right.isEmpty()) {
+            return right;
+        }
+        // The counts are shown only when the place and three spaces still fit beside them; the
+        // place wins, and the right side steps aside before the place is cut further.
+        if (screen.connected()
+                            && displayWidth(brand) + displayWidth(place) + 3 + rightWidth(right) > width) {
+            return List.of();
+        }
+        return rightWidth(right) >= width ? List.of() : right;
+    }
+
+    private List<HeaderRun> rawHeaderRight(TuiScreen screen) {
+        if (screen.connected()) {
+            return countRuns(screen);
+        }
+        var reconnect = text(MessageCatalogue.format(locale, "operator.frame.reconnecting", Map.of()));
+        return reconnect.isEmpty() ? List.of()
+                            : List.of(new HeaderRun(reconnect, Style.Role.DANGER, displayWidth(RECONNECTING)));
+    }
+
+    private int appendHeaderRight(AttributedStringBuilder builder, List<HeaderRun> right, int width, int used) {
+        if (right.isEmpty()) {
+            return used;
+        }
+        var rightWidth = rightWidth(right);
+        var spaces = Math.max(1, width - used - rightWidth);
+        appendStyled(builder, " ".repeat(spaces), null, false, 0);
+        for (var run : right) {
+            appendStyled(builder, run.text(), run.role(), false, run.glyphEnd());
+        }
+        return used + spaces + rightWidth;
     }
 
     private static int rightWidth(List<HeaderRun> runs) {

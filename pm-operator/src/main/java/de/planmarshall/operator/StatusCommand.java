@@ -84,6 +84,7 @@ final class StatusCommand implements Callable<Integer> {
 
     /** The state word of what runs: a plan, a landing, the runtime itself. */
     private static final String RUNNING = "running";
+    private static final String TOTAL = "total";
 
     private final OperatorContext context;
 
@@ -192,7 +193,7 @@ final class StatusCommand implements Callable<Integer> {
                 return;
             }
             out.println(MessageCatalogue.format(locale, "operator.needs.title",
-                                Map.of("total", page.total())));
+                                Map.of(TOTAL, page.total())));
             int number = 1;
             for (var item : page.items()) {
                 out.println(OverviewFormatting.printedNeedsRow(number++, item, locale, context.clock()));
@@ -475,7 +476,7 @@ final class StatusCommand implements Callable<Integer> {
                             "time", runningSince,
                             "workers", workers,
                             "slots", slots,
-                            "total", total
+                            TOTAL, total
         ));
         out.println(header);
         out.println();
@@ -613,7 +614,7 @@ final class StatusCommand implements Callable<Integer> {
         }
         if (plan.tasksTotal() > 0) {
             details.add(MessageCatalogue.format(locale, "overview.progress.tasks",
-                                Map.of("done", plan.tasksDone(), "total", plan.tasksTotal())));
+                                Map.of("done", plan.tasksDone(), TOTAL, plan.tasksTotal())));
         }
         if (plan.offTrackSignal() != null) {
             details.add(MessageCatalogue.format(locale, "overview.plan.off_track",

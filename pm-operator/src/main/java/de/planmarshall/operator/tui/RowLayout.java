@@ -183,6 +183,22 @@ public final class RowLayout {
         return cells;
     }
 
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (!(obj instanceof RowLayout other)) {
+            return false;
+        }
+        return factsReserve == other.factsReserve && cells.equals(other.cells) && order.equals(other.order);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(cells, order, factsReserve);
+    }
+
     /**
      * @return the row's visible text with one space between the cells, in the row's declared cell
      *         order and never truncated
@@ -270,103 +286,131 @@ public final class RowLayout {
      * @param ascii   whether the locale is not UTF-8
      * @return the rendered runs in their order
      */
+    private record CommandCells(@Nullable Cell command, @Nullable Cell number, @Nullable Cell act,
+    @Nullable Cell id, @Nullable Cell scope, @Nullable Cell age, @Nullable Cell title) {
+    }
+
+    private record CommandWidths(int actWidth, int titleWidth, boolean includeId, boolean includeScope,
+    boolean includeAge) {
+    }
+
     private List<Piece> commandLine(int columns, String suffix, boolean ascii) {
-        var commandCell = cellOf(cells, Kind.COMMAND);
+        var cellsForLine = new CommandCells(cellOf(cells, Kind.COMMAND), cellOf(cells, Kind.NUMBER),
+                            cellOf(cells, Kind.NEED), cellOf(cells, Kind.ID_FIELD), cellOf(cells, Kind.SCOPE),
+                            cellOf(cells, Kind.AGE), cellOf(cells, Kind.TITLE));
+        var commandCell = cellsForLine.command();
         var commandText = commandCell == null ? "" : cellText(commandCell, ascii);
         var commandWidth = TuiLayout.displayWidth(commandText);
         var reserved = commandWidth > 0 ? commandWidth + 1 : 0;
-        var available = Math.max(0, columns - reserved);
-        var numberCell = cellOf(cells, Kind.NUMBER);
-        var actCell = cellOf(cells, Kind.NEED);
-        var idCell = cellOf(cells, Kind.ID_FIELD);
-        var scopeCell = cellOf(cells, Kind.SCOPE);
-        var ageCell = cellOf(cells, Kind.AGE);
-        var titleCell = cellOf(cells, Kind.TITLE);
-
-        var numbered = numberCell != null;
-        var numberWidth = numbered ? NUMBER_COLUMNS : 0;
-        var actWidth = actCell != null ? NEED_COLUMNS : 0;
-        var titleMin = titleCell != null ? COMPACT_TITLE_MIN_COLUMNS : 0;
-        var mandatory = numberWidth + actWidth + (numbered ? 1 : 0) + (actCell != null && numbered ? 1 : 0);
-        if (titleCell != null) {
-            mandatory += 1;
+        var widths = commandWidths(Math.max(0, columns - reserved), cellsForLine);
+        var line = new ArrayList<Piece>();
+        for (var kind : order) {
+            append(line, commandPieces(kind, cellsForLine, widths, commandText, commandWidth, suffix, ascii));
         }
+        return List.copyOf(line);
+    }
+
+    private static CommandWidths commandWidths(int available, CommandCells cells) {
+        var numberWidth = cells.number() != null ? NUMBER_COLUMNS : 0;
+        var actWidth = cells.act() != null ? NEED_COLUMNS : 0;
+        var titleMin = cells.title() != null ? COMPACT_TITLE_MIN_COLUMNS : 0;
+        var mandatory = fixedMandatory(cells, numberWidth, actWidth);
         while (actWidth > 1 && mandatory + titleMin > available) {
             actWidth--;
             mandatory--;
         }
-        int titleWidth = titleCell == null ? 0 : Math.max(0, available - mandatory);
+        int titleWidth = cells.title() == null ? 0 : Math.max(0, available - mandatory);
+        return optionalCommandWidths(cells, titleWidth, titleMin, actWidth);
+    }
+
+    private static int fixedMandatory(CommandCells cells, int numberWidth, int actWidth) {
+        boolean numbered = cells.number() != null;
+        int mandatory = numberWidth + actWidth;
+        if (numbered) {
+            mandatory += 1;
+        }
+        if (cells.act() != null && numbered) {
+            mandatory += 1;
+        }
+        if (cells.title() != null) {
+            mandatory += 1;
+        }
+        return mandatory;
+    }
+
+    private static CommandWidths optionalCommandWidths(CommandCells cells, int titleWidth, int titleMin,
+                        int actWidth) {
         // Include each optional field while the title still keeps its minimum width.
         var includeId = false;
         var includeScope = false;
         var includeAge = false;
         var optionalUsed = 0;
-        if (idCell != null && titleWidth - (ID_FIELD_COLUMNS + 1) >= titleMin) {
+        if (cells.id() != null && titleWidth - (ID_FIELD_COLUMNS + 1) >= titleMin) {
             includeId = true;
             optionalUsed += ID_FIELD_COLUMNS + 1;
         }
-        if (scopeCell != null && titleWidth - optionalUsed - (SCOPE_COLUMNS + 1) >= titleMin) {
+        if (cells.scope() != null && titleWidth - optionalUsed - (SCOPE_COLUMNS + 1) >= titleMin) {
             includeScope = true;
             optionalUsed += SCOPE_COLUMNS + 1;
         }
-        if (ageCell != null && titleWidth - optionalUsed - (AGE_COLUMNS + 1) >= titleMin) {
+        if (cells.age() != null && titleWidth - optionalUsed - (AGE_COLUMNS + 1) >= titleMin) {
             includeAge = true;
             optionalUsed += AGE_COLUMNS + 1;
         }
-        titleWidth -= optionalUsed;
-
-        var line = new ArrayList<Piece>();
-        for (var kind : order) {
-            switch (kind) {
-                case NUMBER -> {
-                    if (numbered) {
-                        append(line, fixedRendered(numberCell, suffix, ascii, true));
-                    }
-                }
-                case NEED -> {
-                    if (actCell != null) {
-                        append(line, List.of(truncatedCell(actCell, actWidth, suffix, ascii, false)));
-                    }
-                }
-                case ID_FIELD -> {
-                    if (includeId) {
-                        append(line, List.of(truncatedCell(idCell, ID_FIELD_COLUMNS, suffix, ascii, false)));
-                    }
-                }
-                case SCOPE -> {
-                    if (includeScope) {
-                        append(line, List.of(truncatedCell(scopeCell, SCOPE_COLUMNS, suffix, ascii, false)));
-                    }
-                }
-                case AGE -> {
-                    if (includeAge) {
-                        append(line, List.of(truncatedCell(ageCell, AGE_COLUMNS, suffix, ascii, true)));
-                    }
-                }
-                case TITLE -> {
-                    if (titleCell != null) {
-                        var shown = truncatedCell(titleCell, titleWidth, suffix, ascii, false);
-                        append(line, List.of(shown));
-                        var written = TuiLayout.displayWidth(shown.text());
-                        if (written < titleWidth) {
-                            line.add(plainPiece(SEPARATOR.repeat(titleWidth - written)));
-                        }
-                    }
-                }
-                case COMMAND -> {
-                    if (commandWidth > 0) {
-                        append(line, List.of(textPiece(commandText, roleOf(commandCell))));
-                    }
-                }
-                default -> {
-                    // A need row carries none of the other fixed columns.
-                }
-            }
-        }
-        return List.copyOf(line);
+        return new CommandWidths(actWidth, titleWidth - optionalUsed, includeId, includeScope, includeAge);
     }
 
-    private Piece truncatedCell(Cell cell, int width, String suffix, boolean ascii, boolean rightAlign) {
+    private List<Piece> commandPieces(Kind kind, CommandCells cells, CommandWidths widths,
+                        String commandText, int commandWidth, String suffix, boolean ascii) {
+        return switch (kind) {
+            case NUMBER -> numberPieces(cells, suffix, ascii);
+            case NEED -> commandCellPieces(cells.act(), widths.actWidth(), suffix, ascii, false);
+            case ID_FIELD -> includedCommandCell(cells.id(), widths.includeId(), ID_FIELD_COLUMNS, suffix,
+                                ascii, false);
+            case SCOPE -> includedCommandCell(cells.scope(), widths.includeScope(), SCOPE_COLUMNS, suffix,
+                                ascii, false);
+            case AGE -> includedCommandCell(cells.age(), widths.includeAge(), AGE_COLUMNS, suffix, ascii,
+                                true);
+            case TITLE -> titleCommandPieces(cells.title(), widths.titleWidth(), suffix, ascii);
+            case COMMAND -> commandVerbPieces(commandText, commandWidth, cells.command());
+            default -> List.of();
+        };
+    }
+
+    private static List<Piece> numberPieces(CommandCells cells, String suffix, boolean ascii) {
+        return cells.number() == null ? List.of() : fixedRendered(cells.number(), suffix, ascii, true);
+    }
+
+    private static List<Piece> commandCellPieces(@Nullable Cell cell, int width, String suffix,
+                        boolean ascii, boolean rightAlign) {
+        return cell == null ? List.of() : List.of(truncatedCell(cell, width, suffix, ascii, rightAlign));
+    }
+
+    private static List<Piece> includedCommandCell(@Nullable Cell cell, boolean included, int width,
+                        String suffix, boolean ascii, boolean rightAlign) {
+        return included ? commandCellPieces(cell, width, suffix, ascii, rightAlign) : List.of();
+    }
+
+    private static List<Piece> titleCommandPieces(@Nullable Cell titleCell, int titleWidth, String suffix,
+                        boolean ascii) {
+        return titleCell == null ? List.of() : titlePieces(titleCell, titleWidth, suffix, ascii);
+    }
+
+    private static List<Piece> commandVerbPieces(String commandText, int commandWidth,
+                        @Nullable Cell commandCell) {
+        return commandWidth > 0 ? List.of(textPiece(commandText, roleOf(commandCell))) : List.of();
+    }
+
+    private static List<Piece> titlePieces(Cell titleCell, int titleWidth, String suffix, boolean ascii) {
+        var shown = truncatedCell(titleCell, titleWidth, suffix, ascii, false);
+        var written = TuiLayout.displayWidth(shown.text());
+        if (written < titleWidth) {
+            return List.of(shown, plainPiece(SEPARATOR.repeat(titleWidth - written)));
+        }
+        return List.of(shown);
+    }
+
+    private static Piece truncatedCell(Cell cell, int width, String suffix, boolean ascii, boolean rightAlign) {
         if (width <= 0) {
             return plainPiece("");
         }
@@ -701,7 +745,10 @@ public final class RowLayout {
         return ascii ? Glyphs.ascii(text) : text;
     }
 
-    private static Style.@Nullable Role roleOf(Cell cell) {
+    private static Style.@Nullable Role roleOf(@Nullable Cell cell) {
+        if (cell == null) {
+            return null;
+        }
         for (var segment : cell.segments()) {
             if (segment.role() != null) {
                 return segment.role();

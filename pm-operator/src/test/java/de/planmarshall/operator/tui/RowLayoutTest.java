@@ -12,6 +12,7 @@ package de.planmarshall.operator.tui;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -179,6 +180,24 @@ class RowLayoutTest {
         var drawn = text(row(need, title, facts).compose(120, false));
         assertFalse(drawn.contains("  "), "no grid padding: " + drawn);
         assertTrue(drawn.startsWith(need + " ✓ done " + title + " " + facts), drawn);
+    }
+
+    @Test
+    @DisplayName("two layouts with the same cells, order and reserve are equal")
+    void valueEquality() {
+        var title = word();
+        var facts = word();
+        var first = RowLayout.builder().title(title).facts(facts).build();
+        var second = RowLayout.builder().title(title).facts(facts).build();
+        var third = RowLayout.builder().title(title).facts(facts).factsReserve(4).build();
+        assertAll(
+                            () -> assertEquals(first, first),
+                            () -> assertEquals(first, second),
+                            () -> assertEquals(first.hashCode(), second.hashCode()),
+                            () -> assertNotEquals(first, third),
+                            () -> assertFalse(first.equals(null)),
+                            () -> assertNotEquals(first, title)
+        );
     }
 
     @Test

@@ -423,9 +423,9 @@ class NeedsCommandTest {
                             () -> assertTrue(output.toString().contains("plan " + longPlan), output.toString()),
                             () -> assertTrue(output.toString().contains("cleanup"), output.toString()),
                             () -> assertTrue(output.toString().contains("credentials"), output.toString()),
-                            () -> assertTrue(lines.stream().anyMatch(line -> line.matches("^\\s*1\\s+.*"))),
-                            () -> assertTrue(lines.stream().anyMatch(line -> line.matches("^\\s*2\\s+.*"))),
-                            () -> assertTrue(lines.stream().anyMatch(line -> line.matches("^\\s*3\\s+.*")))
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.stripLeading().startsWith("1 "))),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.stripLeading().startsWith("2 "))),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.stripLeading().startsWith("3 ")))
         );
     }
 }

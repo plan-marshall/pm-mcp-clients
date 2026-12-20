@@ -94,36 +94,37 @@ public final class NeedsCommand implements Callable<Integer> {
             return 0;
         }
 
-        return printPage(out, list, locale, list.items(), 1);
+        printPage(out, list, locale, list.items(), 1);
+        return 0;
     }
 
     private int executeAllPages(RuntimeSender sender, PrintWriter out, String locale) throws IOException {
         var items = new ArrayList<NeedsOperatorItem>();
-        NeedsOperatorPage first = null;
+        var first = readPage(sender, 1);
+        items.addAll(first.items());
+        var page = first;
         int pageNumber = 1;
-        while (true) {
-            var path = pageNumber <= 1 ? MachineApiPaths.NEEDS_OPERATOR
-                                : MachineApiPaths.NEEDS_OPERATOR + "?page=" + pageNumber;
-            var response = sender.send(HttpRequest.get(path));
-            if (response.status() != 200) {
-                throw new OperatorRefusedException("needs", response);
-            }
-            var list = NeedsOperatorPage.fromJson(response.bodyText());
-            if (first == null) {
-                first = list;
-            }
-            items.addAll(list.items());
-            if (!list.hasOlder() || list.items().isEmpty() || pageNumber >= list.totalPages()) {
-                break;
-            }
+        while (page.hasOlder() && !page.items().isEmpty() && pageNumber < page.totalPages()) {
             pageNumber++;
+            page = readPage(sender, pageNumber);
+            items.addAll(page.items());
         }
-        var total = first != null ? first.total() : 0;
-        var combined = new NeedsOperatorPage(1, 1, false, false, total, items);
-        return printPage(out, combined, locale, items, 1);
+        var combined = new NeedsOperatorPage(1, 1, false, false, first.total(), items);
+        printPage(out, combined, locale, items, 1);
+        return 0;
     }
 
-    private int printPage(PrintWriter out, NeedsOperatorPage list, String locale,
+    private static NeedsOperatorPage readPage(RuntimeSender sender, int pageNumber) throws IOException {
+        var path = pageNumber <= 1 ? MachineApiPaths.NEEDS_OPERATOR
+                            : MachineApiPaths.NEEDS_OPERATOR + "?page=" + pageNumber;
+        var response = sender.send(HttpRequest.get(path));
+        if (response.status() != 200) {
+            throw new OperatorRefusedException("needs", response);
+        }
+        return NeedsOperatorPage.fromJson(response.bodyText());
+    }
+
+    private void printPage(PrintWriter out, NeedsOperatorPage list, String locale,
                         List<NeedsOperatorItem> items, int startNumber) {
         var style = OperatorStyle.of(context);
         if (items.isEmpty()) {
@@ -132,7 +133,7 @@ public final class NeedsCommand implements Callable<Integer> {
                                 : "overview.needs.empty";
             out.println(MessageCatalogue.format(locale, emptyKey, Map.of()));
             out.flush();
-            return 0;
+            return;
         }
 
         out.println(style.paint(Style.Role.PLACE,
@@ -146,7 +147,6 @@ public final class NeedsCommand implements Callable<Integer> {
             printShowMore(out, list, locale, style);
         }
         out.flush();
-        return 0;
     }
 
     /**
