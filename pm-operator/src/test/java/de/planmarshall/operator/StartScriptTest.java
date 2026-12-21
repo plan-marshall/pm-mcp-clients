@@ -113,7 +113,8 @@ class StartScriptTest {
         if (handle != null) {
             handle.descendants().toList().forEach(ProcessHandle::destroy);
             handle.destroy();
-            assertTrue(handle.onExit().get(15, TimeUnit.SECONDS) != null,
+            handle.onExit().get(15, TimeUnit.SECONDS);
+            assertFalse(handle.isAlive(),
                                 "the background process has ended before the temporary tree is removed");
         }
     }

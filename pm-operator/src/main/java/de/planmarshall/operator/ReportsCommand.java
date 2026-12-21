@@ -441,12 +441,13 @@ public final class ReportsCommand implements Callable<Integer> {
                 printLine(out, locale, "operator.reports.detail_unreadable");
                 return 0;
             }
-            if (item.detail() == null || item.detail().isBlank()) {
+            var detail = item.detail();
+            if (detail == null || detail.isBlank()) {
                 markRead(safeId);
                 printLine(out, locale, "operator.reports.no_detail");
                 return 0;
             }
-            var args = detailArgs(item.detail());
+            var args = detailArgs(detail);
             var refused = refusedDetail(args);
             if (refused != null) {
                 err.println(MessageCatalogue.format(locale, "operator.reports.open_refused",

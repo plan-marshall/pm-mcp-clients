@@ -152,12 +152,10 @@ final class NativeKernel implements Kernel {
         try {
             if (Files.isDirectory(path)) {
                 try (var entries = Files.list(path)) {
-                    entries.findFirst();
+                    return entries.findAny().map(_ -> true).orElse(true);
                 }
-                return true;
             }
-            Files.readAllBytes(path);
-            return true;
+            return Files.readAllBytes(path).length >= 0;
         } catch (IOException _) {
             return false;
         }

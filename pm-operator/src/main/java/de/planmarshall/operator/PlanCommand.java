@@ -112,6 +112,7 @@ import picocli.CommandLine.TypeConversionException;
 public final class PlanCommand implements Callable<Integer> {
 
     private static final String KIND = "plan";
+    private static final String RUNNING_STATE = "running";
     private static final String PLANS_API = "/api/v1/plans/";
     private static final String PROCESS_PATH = "/process";
 
@@ -618,7 +619,7 @@ public final class PlanCommand implements Callable<Integer> {
                             "model", OutputSafety.stripControlSequences(act.model()),
                             "attempt", act.attempt(),
                             KEY_STATE_ROW, PlanViewFormatting.shortTaskState(locale,
-                                                taskState != null ? taskState : "running"),
+                                                taskState != null ? taskState : RUNNING_STATE),
                             KEY_DURATION, duration,
                             KEY_TOKENS, tokensStr)));
 
@@ -1357,7 +1358,7 @@ public final class PlanCommand implements Callable<Integer> {
             var response = context.runtime(true).send(
                                 HttpRequest.get(PLANS_API + OperatorUrlUtil.encodePathSegment(planId) + "/completion"));
             if (response.status() == 409) {
-                var state = "running";
+                var state = RUNNING_STATE;
                 try {
                     var parsed = JsonTree.parse(response.body());
                     if (parsed instanceof Map<?, ?> map && map.get(KEY_STATE) != null) {
@@ -1403,7 +1404,7 @@ public final class PlanCommand implements Callable<Integer> {
 
         private static @Nullable String stateKey(String state) {
             return switch (state.toLowerCase(Locale.ROOT)) {
-                case "running" -> "overview.state.running";
+                case RUNNING_STATE -> "overview.state.running";
                 case "paused" -> "overview.state.paused";
                 case "pausing" -> "overview.state.short.pausing";
                 case "waiting", "waiting_for_you", "waiting_for_operator" -> "overview.state.waiting_for_you";

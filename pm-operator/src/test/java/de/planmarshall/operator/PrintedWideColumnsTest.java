@@ -75,7 +75,6 @@ class PrintedWideColumnsTest {
         int scopeStart = idStart + 6 + 1;
         int subjectStart = scopeStart + 8 + 1;
         int ageStart = subjectStart + subjectWidth + 1;
-        int commandStart = ageStart + 6 + 1;
 
         assertAll(
                             () -> assertTrue(subjectWidth > 0));
