@@ -433,7 +433,7 @@ A colour never carries a meaning alone: every state also has its word and, where
 |`held`, `! stalled`, `! overdue`, `! integrity hold`
 |===
 
-A row carries at most one tag of each type; its reason stands first in its right-hand group, before its phase and its state (link:components-tags.adoc#tag-places[Tags and Kinds, One Fixed Place]). The `! n` in a group head is the operator's one count of what needs them (link:../shared/plan-overview.adoc#item-rows[Plan Overview, A Plan, an Epic]); the reports entry's count is unread reports only, neutral, and never mixes with it. A check that has not run says so; nothing is shown as done that was not checked.
+A row carries at most one tag of each type; its reason stands first in its right-hand group, before its phase and its state; a project row is the exception, where the counts and the age stand before the reason (link:components-tags.adoc#tag-places[Tags and Kinds, One Fixed Place]). The `! n` in a group head is the operator's one count of what needs them (link:../shared/plan-overview.adoc#item-rows[Plan Overview, A Plan, an Epic]); the reports entry's count is unread reports only, neutral, and never mixes with it. A check that has not run says so; nothing is shown as done that was not checked.
 
 [#themes]
 === Light and Dark Themes
