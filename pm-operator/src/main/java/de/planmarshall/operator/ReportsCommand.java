@@ -31,6 +31,7 @@ import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 
+import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
@@ -60,6 +61,11 @@ public final class ReportsCommand implements Callable<Integer> {
     private static final int TARGET_WIDTH = 19;
     private static final String STATUS = "status";
     private static final List<String> ALLOWED_VERBS = List.of("plan", "epic", "needs", STATUS, "reports");
+    private static final List<List<String>> ALLOWED_DETAIL_HIERARCHIES = List.of(
+                        List.of("plan"), List.of("plan", "report"), List.of("plan", "findings"),
+                        List.of("plan", "watches"), List.of("plan", "timeline"), List.of("plan", "settings"),
+                        List.of("epic"), List.of("epic", "findings"), List.of("epic", "watches"),
+                        List.of("needs"), List.of(STATUS), List.of("reports"));
 
     private final OperatorContext context;
 
@@ -474,7 +480,7 @@ public final class ReportsCommand implements Callable<Integer> {
             out.flush();
         }
 
-        private static @Nullable String refusedDetail(List<String> args) {
+        private @Nullable String refusedDetail(List<String> args) {
             if (args.isEmpty()) {
                 return "";
             }
@@ -486,7 +492,7 @@ public final class ReportsCommand implements Callable<Integer> {
             if (flag != null) {
                 return flag;
             }
-            return forbiddenAct(verb, args);
+            return forbiddenAct(args);
         }
 
         private static @Nullable String forbiddenFlag(List<String> args) {
@@ -498,30 +504,34 @@ public final class ReportsCommand implements Callable<Integer> {
             return null;
         }
 
-        private static @Nullable String forbiddenAct(String verb, List<String> args) {
-            if ("needs".equals(verb) || STATUS.equals(verb)) {
-                return null;
-            }
-            if ("reports".equals(verb)) {
-                for (var arg : args.subList(1, args.size())) {
-                    if (!arg.startsWith("-")) {
-                        // reports read and reports open are operator acts; a bare reports is the read
-                        return arg;
+        private @Nullable String forbiddenAct(List<String> args) {
+            var out = spec.commandLine().getOut();
+            var err = spec.commandLine().getErr();
+            try {
+                var parsed = PmOperator.rootCommandLine(context, out, err)
+                                    .parseArgs(args.toArray(String[]::new));
+                var path = new ArrayList<String>();
+                var selected = parsed.subcommand();
+                while (selected != null) {
+                    path.add(selected.commandSpec().name());
+                    selected = selected.subcommand();
+                }
+                if (path.isEmpty()) {
+                    return args.getFirst();
+                }
+                if (path.equals(List.of("plan", "settings"))) {
+                    var node = parsed.subcommand().subcommand();
+                    if (node.hasMatchedOption("--set") || node.hasMatchedOption("--remove")) {
+                        return node.hasMatchedOption("--set") ? "--set" : "--remove";
                     }
                 }
-                return null;
-            }
-            var readSubcommands = "plan".equals(verb) ? List.of("report", "findings", "watches", "timeline")
-                                : List.of("findings", "watches");
-            for (var arg : args.subList(1, args.size())) {
-                if (arg.startsWith("-")) {
-                    continue;
+                if (ALLOWED_DETAIL_HIERARCHIES.contains(path)) {
+                    return null;
                 }
-                // The first positional is the subcommand: a read subcommand passes, and what
-                // follows is a plan or epic id even when it spells an operator act.
-                return readSubcommands.contains(arg) ? null : arg;
+                return path.getLast();
+            } catch (CommandLine.ParameterException _) {
+                return args.getFirst();
             }
-            return null;
         }
     }
 }

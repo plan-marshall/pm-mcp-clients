@@ -434,7 +434,7 @@ public final class RuntimeCommand implements Callable<Integer> {
             }
             var body = JsonTree.asObject(JsonTree.parse(response.bodyText()));
             var found = body != null ? JsonTree.string(body, PARAM_VERSION) : null;
-            var available = body != null ? JsonTree.bool(body, "available") : null;
+            var available = body != null && body.get("available") instanceof Boolean value ? value : null;
             var releaseDate = body != null ? JsonTree.string(body, "release_date") : null;
             var date = releaseDate != null ? releaseDate : "";
             var installed = installedVersion();
@@ -444,7 +444,9 @@ public final class RuntimeCommand implements Callable<Integer> {
             final String line;
             if (Boolean.TRUE.equals(available) && found != null) {
                 line = MessageCatalogue.format(locale, "operator.runtime.upgrade.check_available",
-                                    Map.of(PARAM_VERSION, found, "date", date, PARAM_INSTALLED, installed));
+                                    Map.of(PARAM_VERSION, TerminalSanitizer.sanitizeLine(found),
+                                                        "date", TerminalSanitizer.sanitizeLine(date),
+                                                        PARAM_INSTALLED, installed));
             } else if (Boolean.FALSE.equals(available)) {
                 line = MessageCatalogue.format(locale, "operator.runtime.upgrade.check_current",
                                     Map.of(PARAM_INSTALLED, installed));
@@ -500,6 +502,7 @@ public final class RuntimeCommand implements Callable<Integer> {
         }
 
         private void rememberConsent() throws IOException {
+            context.gate().verify();
             var revision = 0;
             try {
                 var settings = new ConfigCommand(context).readSettingsQuiet();

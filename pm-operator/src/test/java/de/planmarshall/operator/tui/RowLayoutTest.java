@@ -162,6 +162,43 @@ class RowLayoutTest {
     }
 
     @Test
+    @DisplayName("the worker state column does not move with the facts length")
+    void workerStateColumnIsIndependentOfFactsLength() {
+        var label = word();
+        var harness = word();
+        var model = word();
+        var state = word();
+        var shortRow = RowLayout.builder()
+                            .label(label)
+                            .subLabel(harness)
+                            .state(state, Style.Role.RUNNING)
+                            .title(model)
+                            .facts(word())
+                            .order(RowLayout.Kind.LABEL, RowLayout.Kind.SUB_LABEL, RowLayout.Kind.TITLE,
+                                                RowLayout.Kind.STATE, RowLayout.Kind.FACTS)
+                            .build()
+                            .indented(8);
+        var longRow = RowLayout.builder()
+                            .label(label)
+                            .subLabel(harness)
+                            .state(state, Style.Role.RUNNING)
+                            .title(model)
+                            .facts(word() + "-" + word() + "-" + word())
+                            .order(RowLayout.Kind.LABEL, RowLayout.Kind.SUB_LABEL, RowLayout.Kind.TITLE,
+                                                RowLayout.Kind.STATE, RowLayout.Kind.FACTS)
+                            .build()
+                            .indented(8);
+        var shortDrawn = text(shortRow.compose(77, true));
+        var longDrawn = text(longRow.compose(77, true));
+
+        assertAll(
+                            () -> assertEquals(shortDrawn.indexOf(state), longDrawn.indexOf(state),
+                                                shortDrawn + " / " + longDrawn),
+                            () -> assertTrue(TuiLayout.displayWidth(shortDrawn) <= 77, shortDrawn),
+                            () -> assertTrue(TuiLayout.displayWidth(longDrawn) <= 77, longDrawn));
+    }
+
+    @Test
     @DisplayName("the title is cut only when nothing else gives way")
     void titleCutLast() {
         var title = String.join(" ", word(), word(), word(), word(), word(), word(), word(), word(),

@@ -156,16 +156,18 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
         for (var report : reports) {
             byProject.computeIfAbsent(projectKey(report), _ -> new ArrayList<>()).add(report);
         }
+        var timeReserve = reports.stream().mapToInt(report -> TuiLayout.displayWidth(timeText(locale, report, clock)))
+                            .max().orElse(0);
         for (var projectEntry : byProject.entrySet()) {
             rows.add(TuiRow.leaf(PROJECT_GROUP_PREFIX + projectEntry.getKey(),
                                 sanitize(projectTitle(locale, projectEntry.getValue()))));
-            appendProject(rows, locale, projectEntry.getKey(), projectEntry.getValue(), clock);
+            appendProject(rows, locale, projectEntry.getKey(), projectEntry.getValue(), clock, timeReserve);
         }
         return rows;
     }
 
     private void appendProject(List<TuiRow> rows, String locale, String projectKey, List<ReportItem> projectReports,
-                        Clock clock) {
+                        Clock clock, int timeReserve) {
         var byEpic = new LinkedHashMap<String, List<ReportItem>>();
         var planOnly = new ArrayList<ReportItem>();
         var projectLevel = new ArrayList<ReportItem>();
@@ -185,18 +187,27 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
             rows.add(TuiRow.leaf(EPIC_GROUP_PREFIX + projectKey + "/" + epicEntry.getKey(),
                                 PROJECT_INDENT + EPIC_GLYPH + sanitize(epicEntry.getKey())));
             for (var report : epicEntry.getValue()) {
-                rows.add(reportRow(locale, report, REPORT_INDENT, clock));
+                rows.add(reportRow(locale, report, REPORT_INDENT, clock, timeReserve));
             }
         }
         for (var report : planOnly) {
-            rows.add(reportRow(locale, report, PROJECT_INDENT, clock));
+            rows.add(reportRow(locale, report, PROJECT_INDENT, clock, timeReserve));
         }
         for (var report : projectLevel) {
-            rows.add(reportRow(locale, report, PROJECT_INDENT, clock));
+            rows.add(reportRow(locale, report, PROJECT_INDENT, clock, timeReserve));
         }
     }
 
-    private static TuiRow reportRow(String locale, ReportItem report, String indent, Clock clock) {
+    private static String timeText(String locale, ReportItem report, Clock clock) {
+        var created = sanitize(report.localizedCreated(locale, clock));
+        var sent = sanitize(report.localizedSent(locale, clock));
+        if (report.isSentLater() && !sent.equals(created)) {
+            return created + DOT + MessageCatalogue.format(locale, "report.list.sent_at", Map.of("time", sent));
+        }
+        return created;
+    }
+
+    private static TuiRow reportRow(String locale, ReportItem report, String indent, Clock clock, int timeReserve) {
         var plan = trimToNull(report.from().planId());
         var epic = trimToNull(report.from().epicId());
         String name;
@@ -208,12 +219,7 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
             name = MessageCatalogue.format(locale, "report.list.project_level", Map.of());
         }
         var glyph = plan == null && epic == null ? PROJECT_GLYPH : PLAN_GLYPH;
-        var created = sanitize(report.localizedCreated(locale, clock));
-        var time = created;
-        var sent = sanitize(report.localizedSent(locale, clock));
-        if (report.isSentLater() && !sent.equals(created)) {
-            time += DOT + MessageCatalogue.format(locale, "report.list.sent_at", Map.of("time", sent));
-        }
+        var time = timeText(locale, report, clock);
         return TuiRow.laidOut(REPORT_PREFIX + report.id(),
                             RowLayout.builder()
                                                 .id(indent + glyph + sanitize(name))
@@ -222,7 +228,7 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
                                                 .idColumns(ID_COLUMN)
                                                 .titleColumns(SUBJECT_COLUMN)
                                                 .facts(time)
-                                                .factsReserve(TuiLayout.displayWidth(time))
+                                                .factsReserve(timeReserve)
                                                 .build(),
                             details(report), false, true);
     }

@@ -259,11 +259,15 @@ class OperatorD4FindingsTest {
         });
 
         int list = execute("sweep", "old-app", "--machine");
+        var listText = TestText.plain(out.toString());
+        out.getBuffer().setLength(0);
         int apply = execute("sweep", "old-app", "--machine", "--apply");
 
         assertAll(
-                            () -> assertEquals(0, list, out + err.toString()),
+                            () -> assertEquals(0, list, listText + err.toString()),
                             () -> assertEquals(0, apply, out + err.toString()),
+                            () -> assertTrue(listText.contains("pm-operator sweep 'old-app' --machine --apply"),
+                                                listText),
                             () -> assertTrue(requests.contains("GET /api/v1/operator/sweep?project=old-app&machine=true"),
                                                 requests.toString()),
                             () -> assertTrue(requests.contains("POST /api/v1/operator/sweep?project=old-app&machine=true"),

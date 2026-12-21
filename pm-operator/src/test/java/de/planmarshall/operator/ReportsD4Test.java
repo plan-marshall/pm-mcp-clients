@@ -127,6 +127,54 @@ class ReportsD4Test {
     }
 
     @Test
+    @DisplayName("reports open runs a positional plan read (TE-212)")
+    void openRunsPositionalPlanRead() throws Exception {
+        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"plan fix-relay\"}",
+                            "{\"marked_count\":1}");
+
+        execute("reports", "open", "rep-1");
+
+        assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString());
+    }
+
+    @Test
+    @DisplayName("reports open runs a positional epic read (TE-212)")
+    void openRunsPositionalEpicRead() throws Exception {
+        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"epic relay-hardening\"}",
+                            "{\"marked_count\":1}");
+
+        execute("reports", "open", "rep-1");
+
+        assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString());
+    }
+
+    @Test
+    @DisplayName("reports open runs reports with its project option (TE-212)")
+    void openRunsReportsWithProjectOption() throws Exception {
+        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\","
+                            + "\"detail\":\"reports --project my-project\"}", "{\"marked_count\":1}");
+
+        execute("reports", "open", "rep-1");
+
+        assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString());
+    }
+
+    @Test
+    @DisplayName("reports open refuses an option value that looks like a read subcommand (TE-212)")
+    void openRefusesOptionValueLookalike() throws Exception {
+        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\","
+                            + "\"detail\":\"plan --task report cancel fix-relay\"}", "{\"marked_count\":1}");
+
+        int code = execute("reports", "open", "rep-1");
+        var text = TestText.plain(out.toString() + err.toString());
+
+        assertAll(
+                            () -> assertEquals(1, code, text),
+                            () -> assertTrue(text.contains("plan") || text.contains("cancel"), text),
+                            () -> assertTrue(requests.stream().noneMatch(r -> r.contains("/read")), requests.toString()));
+    }
+
+    @Test
     @DisplayName("reports open runs a status read detail and marks the report read (TE-212)")
     void openRunsStatusDetail() throws Exception {
         stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"status\"}",

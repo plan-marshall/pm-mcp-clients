@@ -91,6 +91,32 @@ class ReportsTimeColumnD4Test {
     }
 
     @Test
+    @DisplayName("an immediate and a delayed-delivery row start their time at the same column (TE-225)")
+    void mixedImmediateAndDelayedTimesShareOneColumn() {
+        var immediate = new ReportItem("rep-1", new ReportFrom("pm-mcp-clients", null, null), ReportKind.PLAN_ENDED,
+                            "ended: merged", Map.of(), null, Instant.parse("2026-10-16T11:20:00Z"),
+                            Instant.parse("2026-10-16T11:20:00Z"), null, null, null, null);
+        var delayed = new ReportItem("rep-2", new ReportFrom("pm-mcp-clients", null, null), ReportKind.PLAN_ENDED,
+                            "ended: merged", Map.of(), null, Instant.parse("2026-10-16T11:20:00Z"),
+                            Instant.parse("2026-10-16T11:25:00Z"), null, null, null, null);
+        var rows = new ReportsLevel(List.of(immediate, delayed), 2).rows("en", Clock.fixed(NOW, ZoneOffset.UTC));
+        var first = rows.stream().filter(row -> "report:rep-1".equals(row.id())).findFirst().orElseThrow()
+                            .layout().compose(77, true, false).stream().map(TuiSegment::text)
+                            .reduce("", String::concat);
+        var second = rows.stream().filter(row -> "report:rep-2".equals(row.id())).findFirst().orElseThrow()
+                            .layout().compose(77, true, false).stream().map(TuiSegment::text)
+                            .reduce("", String::concat);
+
+        assertAll(
+                            () -> assertTrue(first.contains("today 11:20"), first),
+                            () -> assertTrue(second.contains("sent 11:25"), second),
+                            () -> assertEquals(first.indexOf("today 11:20"), second.indexOf("today 11:20"),
+                                                first + " / " + second),
+                            () -> assertTrue(TuiLayout.displayWidth(first) <= 77, first),
+                            () -> assertTrue(TuiLayout.displayWidth(second) <= 77, second));
+    }
+
+    @Test
     @DisplayName("the created and sent time stay whole at 80 columns beside a long subject (TE-205, TE-225)")
     void timeColumnStaysWholeAtEighty() {
         var longSubject = "ended: merged with a much longer subject that fills the subject cell";

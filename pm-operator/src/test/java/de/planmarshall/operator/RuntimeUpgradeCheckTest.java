@@ -21,6 +21,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -166,8 +167,81 @@ class RuntimeUpgradeCheckTest {
     }
 
     @Test
+    @DisplayName("a non-boolean availability string is not read as the newest version")
+    void stringAvailabilityIsNotNewest() throws Exception {
+        stubCheckWith("""
+                            {"version":"0.10.0","available":"false","release_date":"2026-10-11"}
+                            """);
+        var code = execute("runtime", "upgrade", "--check", "--consent", "check_updates");
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err.toString()),
+                            () -> assertTrue(out.toString().contains("Version check completed"), out.toString()),
+                            () -> assertFalse(out.toString().contains("is the newest version"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("release values with control sequences are sanitized before printing")
+    void releaseValuesAreSanitized() throws Exception {
+        stubCheckWith("""
+                            {"version":"0.10.0\\u001b[31m","available":true,
+                             "release_date":"2026-10-11\\u001b]0;title\\u0007"}
+                            """);
+        var code = execute("runtime", "upgrade", "--check", "--consent", "check_updates");
+        var text = TestText.plain(out.toString());
+
+        assertAll(
+                            () -> assertEquals(0, code, text + err.toString()),
+                            () -> assertFalse(text.contains("\u001b"), text),
+                            () -> assertFalse(text.contains("\u0007"), text),
+                            () -> assertTrue(text.contains("0.10.0"), text),
+                            () -> assertTrue(text.contains("2026-10-11"), text));
+    }
+
+    private void stubCheckWith(String checkResponse) throws IOException {
+        fixture.close();
+        fixture = RuntimeFixture.create();
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            if ("/api/v1/operator/runtime/upgrade/check".equals(request.target())) {
+                checks.incrementAndGet();
+                response.json(200, checkResponse);
+            } else if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"version\":\"0.9.1\"}");
+            } else if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, "{\"revision\":1,\"consents\":[]}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("German invalid input lists the displayed remember key m (TE-204)")
+    void germanInvalidFeedbackListsRememberKey() throws Exception {
+        var code = executeWithLocale("de_DE.UTF-8", "x\nm\n", "runtime", "upgrade", "--check");
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err.toString()),
+                            () -> assertEquals(1, checks.get()),
+                            () -> assertTrue(out.toString().contains("j, m, n, v, ?"), out.toString()),
+                            () -> assertTrue(out.toString().contains("0.10.0 verf\u00fcgbar"), out.toString()));
+    }
+
+    private int executeWithLocale(String language, String input, String... args) throws IOException {
+        stubCheck("[]");
+        var env = new HashMap<>(fixture.environment());
+        env.put("LANG", language);
+        var terminal = new DumbTerminal(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)),
+                            new ByteArrayOutputStream());
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
+                            new OperatorContext.Seams(() -> terminal, null, null));
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
+    @Test
     @DisplayName("a remembered check_updates consent prints the remembered line and runs the check without a prompt")
-    void rememberedConsentSkipsPrompt() throws IOException {
+    void rememberedConsentSkipsPrompt() throws Exception {
         stubCheck("[{\"kind\":\"check_updates\",\"status\":\"remembered\",\"remember\":true}]");
 
         var code = execute("runtime", "upgrade", "--check");
@@ -182,7 +256,7 @@ class RuntimeUpgradeCheckTest {
 
     @Test
     @DisplayName("empty and unknown consent answers ask again and accept a valid answer")
-    void emptyAndUnknownAnswersAskAgain() throws IOException {
+    void emptyAndUnknownAnswersAskAgain() throws Exception {
         var code = executeWithInput("\nfoo\ny\n", "runtime", "upgrade", "--check");
 
         assertAll(
@@ -194,7 +268,7 @@ class RuntimeUpgradeCheckTest {
 
     @Test
     @DisplayName("--no-input without a remembered consent stops and names --consent")
-    void noInputWithoutConsentStops() throws IOException {
+    void noInputWithoutConsentStops() throws Exception {
         var code = executeWithInput("", "runtime", "upgrade", "--check", "--no-input");
 
         assertAll(

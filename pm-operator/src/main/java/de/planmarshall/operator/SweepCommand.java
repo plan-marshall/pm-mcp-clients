@@ -106,9 +106,26 @@ public final class SweepCommand implements Callable<Integer> {
             var padding = Math.max(1, 37 - label.length());
             out.println("  " + label + " ".repeat(padding) + figures);
         }
-        out.println("  " + MessageCatalogue.format(locale, "operator.cleanup.sweep_apply_hint", Map.of()));
+        out.println("  " + MessageCatalogue.format(locale, "operator.cleanup.sweep_apply_hint",
+                            Map.of("options", applyArguments())));
         out.flush();
         return 0;
+    }
+
+    private String applyArguments() {
+        var parts = new ArrayList<String>();
+        if (project != null && !project.isBlank() && !".".equals(project)) {
+            parts.add(shellQuote(OutputSafety.stripControlSequences(project)));
+        }
+        if (machine) {
+            parts.add("--machine");
+        }
+        parts.add("--apply");
+        return String.join(" ", parts);
+    }
+
+    private static String shellQuote(String value) {
+        return "'" + value.replace("'", "'\\''") + "'";
     }
 
     private int applySweep(PrintWriter out, String locale, String query) throws IOException {

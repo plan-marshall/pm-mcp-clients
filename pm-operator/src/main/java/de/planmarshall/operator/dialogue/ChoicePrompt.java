@@ -460,7 +460,13 @@ public final class ChoicePrompt {
             printLine("operator.dialogue.consent.type_ynr", Map.of());
             return;
         }
-        printNotOffered(line, isGerman() ? "j, r, n, v, ?" : "y, r, n, q, ?");
+        printNotOffered(line, rememberableOffered());
+    }
+
+    private String rememberableOffered() {
+        return String.join(", ", catalogueKey("operator.key.yes", "y"),
+                            catalogueKey("operator.key.yes_remember", "r"),
+                            catalogueKey("operator.key.no", "n"), leaveKey(), "?");
     }
 
     private static @Nullable ConsentChoice rememberableConsentAnswer(String line) {
