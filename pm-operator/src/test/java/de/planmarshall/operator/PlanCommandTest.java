@@ -1096,6 +1096,50 @@ class PlanCommandTest {
     }
 
     @Test
+    @DisplayName("plan report names a paused plan with the catalogue word in en and de, never the wire token (TE-218)")
+    void planReportPausedNamesCatalogueWord() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/plans/fix-relay/completion".equals(request.target())) {
+                response.json(409, "{\"error\":\"act_not_available\",\"state\":\"paused\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var english = executeWithLocale("en_US.UTF-8", "plan", "report", "fix-relay");
+        var englishErr = err.toString();
+        err.getBuffer().setLength(0);
+        var german = executeWithLocale("de_DE.UTF-8", "plan", "report", "fix-relay");
+        var germanErr = err.toString();
+
+        assertAll(
+                            () -> assertEquals(1, english, englishErr),
+                            () -> assertTrue(englishErr.contains("fix-relay is paused;"), englishErr),
+                            () -> assertEquals(1, german, germanErr),
+                            () -> assertTrue(germanErr.contains("fix-relay ist angehalten;"), germanErr),
+                            () -> assertFalse(germanErr.contains("ist paused"), germanErr));
+    }
+
+    @Test
+    @DisplayName("plan report prints an unknown state under a catalogue label, never bare (TE-218)")
+    void planReportUnknownStateCarriesCatalogueLabel() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/plans/fix-relay/completion".equals(request.target())) {
+                response.json(409, "{\"error\":\"act_not_available\",\"state\":\"quiescing\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = executeWithLocale("en_US.UTF-8", "plan", "report", "fix-relay");
+        var text = err.toString();
+
+        assertAll(
+                            () -> assertEquals(1, code, text),
+                            () -> assertTrue(text.contains("in state quiescing"), text));
+    }
+
+    @Test
     @DisplayName("plan report reports 404 when plan not found")
     void planReportNotFound() throws Exception {
         fixture.start((request, response) -> response.send(404, null, "{\"error\":\"scope_not_found\"}"));
