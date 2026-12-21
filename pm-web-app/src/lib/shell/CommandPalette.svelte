@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { get } from 'svelte/store';
   import { t } from '../i18n';
+  import { registerShortcuts, isTextEntryTarget } from '../components/shortcuts';
   import {
     closeCommandPalette,
     commandPaletteOpen,
@@ -74,6 +75,8 @@
 
   /** The control the focus returns to when the panel leaves the document. */
   let returnFocus: HTMLElement | null = null;
+  /** Whether the panel closed by opening a navigation result (VA-49: focus moves to the heading). */
+  let navigated = false;
 
   /** @param value a title the runtime serves @returns it as plain text, without control sequences */
   function plain(value: string | null | undefined): string {
@@ -203,6 +206,21 @@
     selectedKey = rows[next]?.key ?? null;
   }
 
+  /** Moves focus to the opened view's main heading after palette navigation (VA-49). */
+  async function focusOpenedHeading(): Promise<void> {
+    await tick();
+    const heading =
+      document.querySelector<HTMLElement>('#main-content h1') ??
+      document.querySelector<HTMLElement>('main h1') ??
+      document.querySelector<HTMLElement>('h1');
+    if (heading) {
+      if (!heading.hasAttribute('tabindex')) {
+        heading.setAttribute('tabindex', '-1');
+      }
+      heading.focus();
+    }
+  }
+
   /**
    * Opens a row: an act starts a plan in its project, a match opens where it belongs.
    *
@@ -212,31 +230,33 @@
     if (!row) {
       return;
     }
+    navigated = true;
     close();
     if (row.kind === 'act') {
       pushRoute('start', { projectId: row.projectId });
+      void focusOpenedHeading();
       return;
     }
     const match = row.match;
     switch (match.kind) {
       case 'project':
         openProjectInExplorer(match.project?.id ?? match.id);
-        return;
+        break;
       case 'epic':
         openEpicView(match.id);
-        return;
+        break;
       case 'plan':
         if (match.ended) {
           openEndedPlanView({ plan_id: match.id, outcome: match.outcome ?? null });
         } else {
           openPlanView(match.id);
         }
-        return;
+        break;
       case 'decision':
         // The decision id is its scope and its first question (`doc/design/shared/decisions.adoc`),
         // so the id alone addresses the decision from any plan; the plan adds nothing to the route.
         pushRoute('decision', { decisionId: match.id });
-        return;
+        break;
       case 'report':
         if (match.id) {
           pushRoute('report', { reportId: match.id });
@@ -245,7 +265,9 @@
         } else {
           pushRoute('reports');
         }
+        break;
     }
+    void focusOpenedHeading();
   }
 
   /** Closes the panel, forgets the search, and leaves the view where it was. */
@@ -334,53 +356,44 @@
       destroy(): void {
         panel = undefined;
         root.style.overflow = previousOverflow;
-        returnFocus?.focus();
+        if (!navigated) {
+          returnFocus?.focus();
+        }
+        navigated = false;
         returnFocus = null;
       },
     };
   }
 
-  /** @param target the element that received the key press @returns whether it takes typed text */
-  function isTextTarget(target: EventTarget | null): boolean {
-    const element = target as HTMLElement | null;
-    if (!element) {
-      return false;
-    }
-    return element.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName);
-  }
-
   onMount(() => {
-    const onWindowKeydown = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented) {
-        return;
-      }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        openCommandPalette();
-        return;
-      }
-      // `/` is the second way in, and only where nothing in a field has the focus. It is taken
-      // before the views' own `/` shortcuts (a filter's focus key), so one key has one meaning —
-      // and while the panel is open it can never reach the view behind it.
-      if (event.key === '/') {
-        if (get(commandPaletteOpen)) {
-          if (!isTextTarget(event.target)) {
-            event.preventDefault();
-            event.stopPropagation();
-            field?.focus();
+    return registerShortcuts([
+      {
+        id: 'global.palette',
+        scope: 'global',
+        keys: 'Mod+K',
+        labelKey: 'shortcuts.action.palette',
+        handler: () => {
+          openCommandPalette();
+        },
+      },
+      {
+        id: 'global.find',
+        scope: 'global',
+        keys: '/',
+        labelKey: 'shortcuts.action.find_or_filter',
+        handler: (event) => {
+          if (get(commandPaletteOpen)) {
+            if (!isTextEntryTarget(event.target)) {
+              event.stopPropagation();
+              field?.focus();
+            }
+            return;
           }
-          return;
-        }
-        if (!isTextTarget(event.target)) {
-          event.preventDefault();
           event.stopPropagation();
           openCommandPalette();
-        }
-      }
-    };
-    // The capture phase is what lets the panel claim `/` ahead of a view's bubble-phase shortcut.
-    window.addEventListener('keydown', onWindowKeydown, true);
-    return () => window.removeEventListener('keydown', onWindowKeydown, true);
+        },
+      },
+    ]);
   });
 </script>
 

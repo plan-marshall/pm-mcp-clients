@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, tick, untrack } from 'svelte';
+  import { registerShortcut } from '../components/shortcuts';
   import { t, currentLocale, messagesStore, hasMessage } from '../i18n';
   import { formatTime } from '../display/format';
   import { displayUnit, hasUnitName } from '../display';
@@ -11,7 +12,6 @@
   import Icon from '../components/Icon.svelte';
   import OutlineTree, { type OutlineTreeRow } from '../components/OutlineTree.svelte';
   import FlowRail, {
-    isAltOKey,
     type FlowRailNode,
     type FlowRailPill,
   } from '../components/FlowRail.svelte';
@@ -1651,20 +1651,6 @@
   }
 
   /**
-   * Whether a key press happens inside a text field, where an Alt-only key composes a character
-   * and never fires a shortcut.
-   *
-   * @param target the event's target
-   * @returns whether the target is a text entry
-   */
-  function isTextEntryTarget(target: EventTarget | null): boolean {
-    return (
-      target instanceof HTMLElement &&
-      Boolean(target.closest('input, textarea, select, [contenteditable="true"]'))
-    );
-  }
-
-  /**
    * Toggles the Flow / Outline switch and keeps the focus in the host when the view replaced the
    * focused node.
    *
@@ -1682,33 +1668,27 @@
   }
 
   /**
-   * The Flow / Outline switch's key: `Alt`+`O` toggles the view from the rail and from the
-   * outline, never from a text field (the handler sits on the flow pane, not on the document).
-   *
-   * @param event the key press inside the flow pane
+   * Registers the Flow / Outline switch (`Alt+O`) through the shared shortcut registry (lens
+   * scope; Alt-only never fires in text fields).
    */
-  function onFlowPaneKeydown(event: KeyboardEvent): void {
-    if (isTextEntryTarget(event.target)) return;
-    if (isAltOKey(event)) {
-      toggleProcessViewWithKey(event, event.currentTarget as HTMLElement | null);
-    }
-  }
+  onMount(() =>
+    registerShortcut({
+      id: 'designer.toggle_flow_outline',
+      scope: 'lens',
+      keys: 'Alt+O',
+      labelKey: 'shortcuts.action.toggle_flow_outline',
+      handler: (event) => {
+        const host =
+          event.target instanceof Element
+            ? event.target.closest<HTMLElement>('[data-testid="designer-flow"], [data-testid="designer-panel"]')
+            : null;
+        toggleProcessViewWithKey(event, host ?? panelElement);
+      },
+    }),
+  );
 
   /**
-   * Binds the Flow / Outline key on the flow pane's element.
-   *
-   * @param node the flow pane's element
-   * @returns the cleanup
-   */
-  function attachFlowKeydown(node: HTMLElement): () => void {
-    const listener = (event: KeyboardEvent) => onFlowPaneKeydown(event);
-    node.addEventListener('keydown', listener);
-    return () => node.removeEventListener('keydown', listener);
-  }
-
-  /**
-   * The left panel's keys: `Escape` closes the open drawer, and `Alt`+`O` fires the Flow / Outline
-   * switch with its one meaning, never from a text field.
+   * The left panel's keys: `Escape` closes the open drawer (element widget key, stays here).
    *
    * @param event the key press inside the panel
    */
@@ -1722,11 +1702,6 @@
       void tick().then(() => {
         if (opener?.isConnected) opener.focus();
       });
-      return;
-    }
-    if (isTextEntryTarget(event.target)) return;
-    if (isAltOKey(event)) {
-      toggleProcessViewWithKey(event, panelElement);
     }
   }
 
@@ -2768,7 +2743,6 @@
       class="designer__flow"
       role="group"
       data-testid="designer-flow"
-      {@attach attachFlowKeydown}
     >
       <div class="designer__flow-head">
         <h2 class="designer__structure-title">{$t('designer.pane.structure')}</h2>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, afterUpdate, type Snippet } from 'svelte';
   import SideColumn from './SideColumn.svelte';
+  import { registerShortcut } from '../components/shortcuts';
   import { MEASURE_FALLBACK, pageInset, windowFor } from './columnWindow';
 
   /**
@@ -59,19 +60,16 @@
     return () => observer.disconnect();
   });
 
-  /**
-   * @param event the key press on the page
-   */
-  function onKeydown(event: KeyboardEvent): void {
-    // An Escape the page's own dialog or menu already handled stays its key.
-    if (event.defaultPrevented) {
-      return;
-    }
-    if (event.key === 'Escape' && sideOpen && side !== undefined) {
-      event.preventDefault();
-      onHideSide();
-    }
-  }
+  onMount(() =>
+    registerShortcut({
+      id: 'wizardpage.escape',
+      scope: 'sheet',
+      keys: 'Escape',
+      labelKey: 'shortcuts.action.close',
+      when: () => sideOpen && side !== undefined,
+      handler: () => onHideSide(),
+    }),
+  );
 
   /** Whether the chat held the space at the last update, so a takeover is seen once. */
   let sideTaken = false;
@@ -104,12 +102,10 @@
   });
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="wizard-page"
   data-testid="wizard-page"
   style:--wizard-inset={`${pageInset(container)}px`}
-  onkeydown={onKeydown}
   bind:this={frame}
 >
   <div class="wizard-page__layout">

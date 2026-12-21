@@ -29,7 +29,8 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { isTextEntryTarget, registerShortcuts } from '../components/shortcuts';
   import KindMark, { KIND_WORD_KEYS } from '../components/KindMark.svelte';
   import GapStrip from './GapStrip.svelte';
   import SideColumn from './SideColumn.svelte';
@@ -214,17 +215,6 @@
   });
 
   /** The element tags that hold the focus as a field, where the column keys stay with the field. */
-  const FIELD_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
-
-  /**
-   * @param target the event's target
-   * @returns whether the focus is in a field, where `[` and `]` are the field's own keys
-   */
-  function isField(target: EventTarget | null): boolean {
-    const element = target as HTMLElement | null;
-    return element !== null && (FIELD_TAGS.has(element.tagName) || element.isContentEditable);
-  }
-
   /**
    * Moves the focus to the heading of a rendered column, and gives the column the focus when it
    * carries no heading of its own.
@@ -466,35 +456,60 @@
     }
   });
 
-  /**
-   * @param event the key press on the window or one of its columns
-   */
-  function onKeydown(event: KeyboardEvent): void {
-    // An Escape the page's own dialog or menu already handled stays its key.
-    if (event.defaultPrevented) {
-      return;
-    }
-    if (event.key === 'Escape' && sideOpen && side !== undefined) {
-      event.preventDefault();
-      onHideSide();
-      return;
-    }
-    if (isField(event.target)) {
-      return;
-    }
-    // The brackets belong to the app only as the bare key: Cmd+[ and Cmd+] are the browser's Back
-    // and Forward, and a German keyboard types `[` as AltGr+8. The arrows take Ctrl alone, never
-    // with Alt or Meta.
-    const bare = !event.ctrlKey && !event.altKey && !event.metaKey;
-    const ctrlOnly = event.ctrlKey && !event.altKey && !event.metaKey;
-    const back = (event.key === '[' && bare) || (event.key === 'ArrowLeft' && ctrlOnly);
-    const forward = (event.key === ']' && bare) || (event.key === 'ArrowRight' && ctrlOnly);
-    if (!back && !forward) {
-      return;
-    }
-    event.preventDefault();
-    void moveFocus(back ? -1 : 1);
-  }
+  onMount(() =>
+    registerShortcuts([
+      {
+        id: 'triage.escape',
+        scope: 'sheet',
+        keys: 'Escape',
+        labelKey: 'shortcuts.action.close',
+        when: () => sideOpen && side !== undefined,
+        handler: () => onHideSide(),
+      },
+      {
+        id: 'triage.column_prev.ctrl',
+        scope: 'lens',
+        keys: 'Ctrl+ArrowLeft',
+        labelKey: 'shortcuts.action.column_prev',
+        when: () => frame !== null,
+        whenEvent: (event) => !isTextEntryTarget(event.target),
+        handler: () => {
+          void moveFocus(-1);
+        },
+      },
+      {
+        id: 'triage.column_next.ctrl',
+        scope: 'lens',
+        keys: 'Ctrl+ArrowRight',
+        labelKey: 'shortcuts.action.column_next',
+        when: () => frame !== null,
+        whenEvent: (event) => !isTextEntryTarget(event.target),
+        handler: () => {
+          void moveFocus(1);
+        },
+      },
+      {
+        id: 'triage.column_prev.bracket',
+        scope: 'lens',
+        keys: '[',
+        labelKey: 'shortcuts.action.column_prev',
+        when: () => frame !== null,
+        handler: () => {
+          void moveFocus(-1);
+        },
+      },
+      {
+        id: 'triage.column_next.bracket',
+        scope: 'lens',
+        keys: ']',
+        labelKey: 'shortcuts.action.column_next',
+        when: () => frame !== null,
+        handler: () => {
+          void moveFocus(1);
+        },
+      },
+    ]),
+  );
 </script>
 
 <div
@@ -503,7 +518,6 @@
   style:--triage-inset={`${pageInset(container)}px`}
   bind:this={frame}
 >
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div
     class="triage-page__window"
     role="group"
@@ -511,7 +525,6 @@
     data-columns={layout.columns}
     data-start={layout.start}
     bind:this={windowEl}
-    onkeydown={onKeydown}
   >
     {#if layout.strip !== 'none'}
       <GapStrip

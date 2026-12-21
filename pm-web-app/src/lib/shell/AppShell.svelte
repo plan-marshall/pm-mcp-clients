@@ -1,11 +1,13 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
+  import { t } from '../i18n';
   import { runtimeStore } from '../stores/runtime';
   import { sideColumnStore } from '../stores/sideColumn';
   import NavRail from './NavRail.svelte';
   import TopBar from './TopBar.svelte';
   import BottomBar from './BottomBar.svelte';
   import CommandPalette from './CommandPalette.svelte';
+  import Link from '../components/Link.svelte';
   import { readRailCollapsed, writeRailCollapsed } from './nav';
 
   interface Props {
@@ -28,6 +30,13 @@
   let phone = $state(false);
   /** The shell itself, whose regions the phone chat makes inert. */
   let shell = $state<HTMLElement | null>(null);
+  /** The main content landmark, target of the skip link (VA-50, WCAG 2.4.1). */
+  let mainElement = $state<HTMLElement | null>(null);
+
+  /** Moves keyboard focus straight to the main content landmark (WCAG 2.4.1). */
+  function skipToMain(): void {
+    mainElement?.focus();
+  }
 
   onMount(() => {
     if (typeof window.matchMedia !== 'function') {
@@ -68,6 +77,14 @@
 </script>
 
 <div class="app-shell" bind:this={shell}>
+  <Link
+    href="#main-content"
+    look="bare"
+    class="skip-link"
+    testid="skip-link"
+    label={$t('shortcuts.skip_to_main')}
+    onactivate={skipToMain}
+  />
   <NavRail {collapsed} onToggle={toggle} />
 
   <div class="app-shell__main">
@@ -75,7 +92,9 @@
     {#if notices}
       {@render notices()}
     {/if}
-    <main class="app-body">{@render content()}</main>
+    <main id="main-content" class="app-body" tabindex="-1" bind:this={mainElement}>
+      {@render content()}
+    </main>
   </div>
 
   <BottomBar />
@@ -93,6 +112,34 @@
     min-block-size: 100vh;
     min-inline-size: 0;
     background-color: var(--color-bg-app);
+  }
+
+  .app-shell :global(.skip-link) {
+    position: absolute;
+    inset-block-start: var(--space-2);
+    inset-inline-start: var(--space-2);
+    z-index: var(--layer-dialog);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background-color: var(--color-bg-surface);
+    color: var(--color-text-primary);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-decoration: none;
+    clip-path: inset(50%);
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    white-space: nowrap;
+  }
+
+  .app-shell :global(.skip-link:focus-visible) {
+    clip-path: none;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    outline: 2px solid transparent;
+    box-shadow: var(--focus-ring), var(--shadow-2);
   }
 
   .app-shell__main {

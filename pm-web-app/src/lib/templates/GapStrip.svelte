@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import KindMark, { KIND_WORD_KEYS, type Kind } from '../components/KindMark.svelte';
   import IconButton from '../components/IconButton.svelte';
   import Button from '../components/Button.svelte';
+  import { registerShortcut } from '../components/shortcuts';
   import { t } from '../i18n';
   import { uniqueId } from '../utils/uniqueId';
 
@@ -108,17 +110,20 @@
     onPeek(index);
   }
 
-  /**
-   * @param event the key press in the strip
-   */
-  function onKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && popoverOpen) {
-      event.preventDefault();
-      event.stopPropagation();
-      popoverOpen = false;
-      namesButton?.focus();
-    }
-  }
+  onMount(() =>
+    registerShortcut({
+      id: `gapstrip.escape.${popoverId}`,
+      scope: 'dialog',
+      keys: 'Escape',
+      labelKey: 'shortcuts.action.close_popover',
+      when: () => popoverOpen,
+      handler: (event) => {
+        event.stopPropagation();
+        popoverOpen = false;
+        namesButton?.focus();
+      },
+    }),
+  );
 </script>
 
 <svelte:document onpointerdown={onPointerDown} />
@@ -139,13 +144,11 @@
     </span>
   </div>
 {:else}
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div
     class="gap-strip gap-strip--start"
     role="group"
     aria-label={label}
     style:inline-size={`${width}px`}
-    onkeydown={onKeydown}
     onfocusout={onFocusOut}
   >
     {#each hidden as entry (entry.index)}

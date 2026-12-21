@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
+  import { registerShortcut } from '../components/shortcuts';
   import { t, currentLocale } from '../i18n';
   import { formatTime } from '../display/format';
   import { blockWordText } from '../display/decisionBlocks';
@@ -1717,36 +1718,39 @@
     openDecision(id);
   }
 
-  /**
-   * `Enter` decides a decision with a chosen option (`navigation.adoc#keys`).
-   *
-   * The key keeps every meaning a control of its own gives it: a field, a button or a link under the
-   * focus handles its own `Enter`, and only the decision's own surface decides. An option radio is
-   * the exception: it is a control, but it stands for the decision's own choice, so `Enter` there
-   * decides once every part is answered.
-   *
-   * @param event the key press in the object column
-   */
-  function onDetailKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.isComposing || event.key !== 'Enter') return;
-    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-    const target = event.target as HTMLElement | null;
-    if (target !== null) {
-      const control = target.closest('button, a, input, textarea, select, summary');
-      const isOptionRadio =
-        control instanceof HTMLInputElement &&
-        control.type === 'radio' &&
-        control.closest('[data-testid^="options-"]') !== null;
-      if ((control !== null && !isOptionRadio) || target.isContentEditable) {
-        return;
-      }
-    }
+  /** Whether the decision detail container owns the keyboard target for Enter-to-decide. */
+  function canDecideWithEnter(target: EventTarget | null): boolean {
     const dec = activeDecision;
-    if (dec === null || dec.is_waiver || answersHeld(dec) || isSubmittingDecision(dec)) return;
-    if (!allPartsAnswered(dec)) return;
-    event.preventDefault();
-    void submitDecision(dec);
+    if (dec === null || dec.is_waiver || answersHeld(dec) || isSubmittingDecision(dec)) return false;
+    if (!allPartsAnswered(dec)) return false;
+    const detail = document.querySelector<HTMLElement>('[data-testid="decision-detail"]');
+    if (!detail || !(target instanceof HTMLElement) || !detail.contains(target)) return false;
+    const control = target.closest('button, a, input, textarea, select, summary');
+    const isOptionRadio =
+      control instanceof HTMLInputElement &&
+      control.type === 'radio' &&
+      control.closest('[data-testid^="options-"]') !== null;
+    if ((control !== null && !isOptionRadio) || target.isContentEditable) {
+      return false;
+    }
+    return true;
   }
+
+  onMount(() =>
+    registerShortcut({
+      id: 'decision.decide',
+      scope: 'sheet',
+      keys: 'Enter',
+      labelKey: 'shortcuts.action.decide',
+      whenEvent: (event) => canDecideWithEnter(event.target),
+      handler: () => {
+        const dec = activeDecision;
+        if (dec !== null) {
+          void submitDecision(dec);
+        }
+      },
+    }),
+  );
 </script>
 
 {#snippet outcomeLine()}
@@ -1925,7 +1929,6 @@
       data-decision-id={activeDecision.id}
       role="group"
       aria-label={displayTitle(activeDecision)}
-      onkeydown={onDetailKeydown}
     >
       {#if inPlace && errorMessage}
         <!-- A failed act's explanation stands in the object column when it is alone: an in-place

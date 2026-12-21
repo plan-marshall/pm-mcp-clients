@@ -346,4 +346,45 @@ describe('the command palette listbox', () => {
       Element.prototype.scrollIntoView = original;
     }
   });
+
+  it('moves focus to the opened view heading after Enter opens a result (VA-49)', async () => {
+    const opener = document.createElement('button');
+    opener.textContent = 'Search';
+    const main = document.createElement('main');
+    main.id = 'main-content';
+    const heading = document.createElement('h1');
+    heading.textContent = 'Fix Relay Transport';
+    main.appendChild(heading);
+    document.body.appendChild(opener);
+    document.body.appendChild(main);
+    opener.focus();
+
+    try {
+      openPalette({
+        text: 'fix',
+        matches: [PLAN_MATCH],
+        status: 'done',
+      });
+      render(CommandPalette);
+
+      const field = screen.getByTestId('command-palette-field');
+      await fireEvent.keyDown(field, { key: 'Enter' });
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('command-palette')).toBeNull();
+        expect(document.activeElement).toBe(heading);
+      });
+    } finally {
+      opener.remove();
+      main.remove();
+    }
+  });
+
+  it('opens on physical KeyK even when event.key is non-Latin', async () => {
+    render(CommandPalette);
+
+    await fireEvent.keyDown(document.body, { key: 'л', code: 'KeyK', ctrlKey: true });
+
+    expect(await screen.findByTestId('command-palette')).toBeInTheDocument();
+  });
 });

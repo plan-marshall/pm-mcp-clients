@@ -13,6 +13,7 @@
   import { afterUpdate, onMount } from 'svelte';
   import { uniqueId } from '../utils/uniqueId';
   import { portal } from '../utils/portal';
+  import { registerShortcut } from './shortcuts';
 
   /**
    * The dialog of the design system (VD-P-05, VD-S-03): radius 12 px, `--shadow-overlay`, the
@@ -175,25 +176,9 @@
       .sort((first, second) => rank(first) - rank(second));
   }
 
-  /** @param event the key press anywhere while the dialog is open */
+  /** @param event the key press anywhere while the dialog is open (Tab focus trap) */
   function onKeydown(event: KeyboardEvent): void {
     if (!open || panel === undefined || openPanels[openPanels.length - 1] !== panel) {
-      return;
-    }
-    if (event.key === 'Escape') {
-      if (event.defaultPrevented || event.isComposing) {
-        return;
-      }
-      // The Escape yields to the menu that holds the keyboard: that menu closes itself on this
-      // press. A menu that merely lies somewhere in the dialog is no reason to swallow the Escape.
-      const focused = document.activeElement instanceof Element ? document.activeElement : null;
-      if (focused?.closest('[role="menu"]')) {
-        return;
-      }
-      // Captured before the page's own Escape handlers, so the dialog closes on its own.
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
       return;
     }
     if (event.key !== 'Tab') {
@@ -224,11 +209,31 @@
     (event.shiftKey ? last : first).focus();
   }
 
-  // A capture listener on the window is the first stop of every key press: the dialog sees Escape
-  // before a view's own handler, and stops its propagation there.
+  // Escape goes through the shortcut registry's dialog scope (capture phase); Tab focus trapping
+  // stays as a capture listener on the window.
   onMount(() => {
+    const unregisterEscape = registerShortcut({
+      id: `dialog.escape.${titleId}`,
+      scope: 'dialog',
+      keys: 'Escape',
+      labelKey: 'shortcuts.action.close',
+      when: () => {
+        if (!open || panel === undefined || openPanels[openPanels.length - 1] !== panel) {
+          return false;
+        }
+        const focused = document.activeElement instanceof Element ? document.activeElement : null;
+        return !focused?.closest('[role="menu"]');
+      },
+      handler: (event) => {
+        event.stopPropagation();
+        onClose();
+      },
+    });
     window.addEventListener('keydown', onKeydown, true);
-    return () => window.removeEventListener('keydown', onKeydown, true);
+    return () => {
+      unregisterEscape();
+      window.removeEventListener('keydown', onKeydown, true);
+    };
   });
 
   // An act that goes away takes the focus with it — the footer of a stage that ends, an act that a

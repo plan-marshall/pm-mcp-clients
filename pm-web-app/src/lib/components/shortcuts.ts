@@ -38,6 +38,8 @@ export interface ShortcutBinding {
   handler: (event: KeyboardEvent) => void;
   /** Optional guard predicate; when false the binding is skipped for this event. */
   when?: () => boolean;
+  /** Optional event-aware guard predicate; when false the binding is skipped without preventing default. */
+  whenEvent?: (event: KeyboardEvent) => boolean;
   /** Optional target element: if disabled or `aria-disabled="true"`, focus moves there instead. */
   element?: () => HTMLElement | null;
   /** Optional override for SC 2.1.4 single-key classification. */
@@ -326,6 +328,8 @@ export function isSingleKeyShortcut(keys: string): boolean {
   return first.key.length === 1 && !MODIFIER_NAMES.has(first.key.toLowerCase());
 }
 
+const NON_TEXT_INPUT_TYPES = new Set(['radio', 'checkbox', 'button', 'submit', 'reset']);
+
 /**
  * @param target an event target
  * @returns whether the target takes typed text (`input`, `textarea`, `select`, `contenteditable`)
@@ -335,8 +339,11 @@ export function isTextEntryTarget(target: EventTarget | null): boolean {
     return false;
   }
   const tag = target.tagName;
+  if (tag === 'INPUT') {
+    const inputType = ((target as HTMLInputElement).type || 'text').toLowerCase();
+    return !NON_TEXT_INPUT_TYPES.has(inputType);
+  }
   return (
-    tag === 'INPUT' ||
     tag === 'TEXTAREA' ||
     tag === 'SELECT' ||
     target.isContentEditable ||
@@ -485,7 +492,12 @@ function eventMatchesStep(step: ParsedStep, event: KeyboardEvent, allowShift: bo
     }
   }
   if (step.code !== null) {
-    return event.code === step.code;
+    // Match physical `event.code` whenever provided (non-Latin layouts); fall back to `event.key`
+    // only for synthetic events where `event.code` is empty.
+    return (
+      event.code === step.code ||
+      (event.code === '' && event.key.toLowerCase() === step.key.toLowerCase())
+    );
   }
   if (step.key.length === 1) {
     return event.key.toLowerCase() === step.key.toLowerCase();
@@ -520,11 +532,14 @@ function runEntry(entry: InternalEntry, event: KeyboardEvent): void {
  * @param entry registry entry
  * @returns whether eligible
  */
-function isEntryActive(entry: InternalEntry): boolean {
+function isEntryActive(entry: InternalEntry, event?: KeyboardEvent): boolean {
   if (entry.singleKey && !get(singleKeyShortcutsEnabled)) {
     return false;
   }
   if (entry.binding.when && !entry.binding.when()) {
+    return false;
+  }
+  if (event && entry.binding.whenEvent && !entry.binding.whenEvent(event)) {
     return false;
   }
   return true;
@@ -540,7 +555,7 @@ function isEntryActive(entry: InternalEntry): boolean {
  */
 function tryDispatchSequence(scope: ShortcutScope, event: KeyboardEvent, now: number): boolean {
   const sequenceEntries = entries.filter(
-    (entry) => entry.binding.scope === scope && entry.steps.length === 2 && isEntryActive(entry),
+    (entry) => entry.binding.scope === scope && entry.steps.length === 2 && isEntryActive(entry, event),
   );
   if (sequenceEntries.length === 0) {
     return false;
@@ -597,7 +612,7 @@ function higherScopeMatches(scope: ShortcutScope, event: KeyboardEvent): boolean
     const higher = SCOPE_PRIORITY[i];
     if (!higher) continue;
     const found = entries.some((entry) => {
-      if (entry.binding.scope !== higher || !isEntryActive(entry)) return false;
+      if (entry.binding.scope !== higher || !isEntryActive(entry, event)) return false;
       if (entry.steps.length !== 1 || !entry.steps[0]) return false;
       if (!stepAllowedInTarget(entry.steps[0], event.target)) return false;
       return eventMatchesStep(entry.steps[0], event, Boolean(entry.binding.allowShift));
@@ -635,7 +650,7 @@ export function dispatchShortcutEvent(scope: ShortcutScope, event: KeyboardEvent
   const scoped = entriesForScope(scope);
   for (const entry of scoped) {
     if (entry.steps.length !== 1 || !entry.steps[0]) continue;
-    if (!isEntryActive(entry)) continue;
+    if (!isEntryActive(entry, event)) continue;
     if (!stepAllowedInTarget(entry.steps[0], event.target)) continue;
     if (!eventMatchesStep(entry.steps[0], event, Boolean(entry.binding.allowShift))) continue;
     event.preventDefault();

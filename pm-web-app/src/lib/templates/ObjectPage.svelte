@@ -1,6 +1,7 @@
 <script lang="ts">
   import { afterUpdate, onMount, type Snippet } from 'svelte';
   import SideColumn from './SideColumn.svelte';
+  import { registerShortcut } from '../components/shortcuts';
   import { MEASURE_FALLBACK, windowFor, type ColumnWindow } from './columnWindow';
 
   /**
@@ -160,22 +161,18 @@
     }
   }
 
-  /**
-   * @param event the key press in the page
-   */
-  function onKeydown(event: KeyboardEvent): void {
-    // An Escape the page's own dialog or menu already handled stays its key.
-    if (event.defaultPrevented) {
-      return;
-    }
-    if (event.key === 'Escape' && sideShown) {
-      event.preventDefault();
-      onHideSide();
-    }
-  }
+  onMount(() =>
+    registerShortcut({
+      id: 'objectpage.escape',
+      scope: 'sheet',
+      keys: 'Escape',
+      labelKey: 'shortcuts.action.close',
+      when: () => sideShown,
+      handler: () => onHideSide(),
+    }),
+  );
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="object-page"
   class:object-page--compact={compact}
@@ -183,7 +180,6 @@
   class:object-page--side={sideShown}
   data-testid="object-page"
   bind:this={frame}
-  onkeydown={onKeydown}
 >
   <div
     class="object-page__main"
