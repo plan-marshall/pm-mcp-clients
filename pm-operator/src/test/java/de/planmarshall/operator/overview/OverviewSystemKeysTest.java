@@ -216,6 +216,14 @@ class OverviewSystemKeysTest {
             assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
             assertEquals(1, app.stack().depth());
         }
+
+        @Test
+        @DisplayName("Enter on Work opens the overview filtered to the running state (TE-217)")
+        void workOpensFilteredToRunning() {
+            enterOn(SystemLevel.ROW_WORK);
+
+            assertEquals("running", app.stack().filter());
+        }
     }
 
     @Test
