@@ -299,19 +299,24 @@ class ConsoleCompleterTest {
     }
 
     @Test
-    @DisplayName("the typo matcher drops the typed word itself and keeps the catalogue verbs")
+    @DisplayName("the typo matcher drops the typed word itself (complete=false) and keeps the catalogue verbs")
     void typoMatcherDropsTheTypedWord() {
         var matcher = new ConsoleCompletionMatcher();
         var line = parsedLine("plsn");
         matcher.compile(Map.of(LineReader.Option.COMPLETE_MATCHER_TYPO, true), true, line, false, 3,
                             LineReader.ORIGINAL_GROUP_NAME);
 
+        var typed = matcher.matches(List.of(
+                            new Candidate("plsn", "plsn", "verbs", "the typed word", null, null, false)));
         var matches = matcher.matches(List.of(
                             new Candidate("plan", "plan", "verbs", "sub-verbs", null, null, true),
                             new Candidate("plans", "plans", "verbs", "overview", null, null, true)));
 
-        assertEquals(List.of("plan", "plans"),
-                            matches.stream().map(Candidate::value).sorted().toList());
+        assertAll(
+                            () -> assertTrue(typed.isEmpty(),
+                                                "the typed word itself is dropped when complete=false: " + typed),
+                            () -> assertEquals(List.of("plan", "plans"),
+                                                matches.stream().map(Candidate::value).sorted().toList()));
     }
 
     private static CompletingParsedLine parsedLine(String word) {

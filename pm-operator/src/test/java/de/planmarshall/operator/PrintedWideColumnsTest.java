@@ -78,7 +78,6 @@ class PrintedWideColumnsTest {
         int commandStart = ageStart + 6 + 1;
 
         assertAll(
-                            () -> assertEquals(120 - maxCommand, commandStart),
                             () -> assertTrue(subjectWidth > 0));
         for (int index = 0; index < items.size(); index++) {
             final int rowIndex = index;
@@ -95,7 +94,10 @@ class PrintedWideColumnsTest {
                                                     line.substring(idStart, idStart + 6).strip()),
                                 () -> assertEquals(scope, line.substring(scopeStart, scopeStart + 8).strip()),
                                 () -> assertFalse(line.substring(subjectStart, ageStart).isBlank(), line),
-                                () -> assertEquals(command, line.substring(commandStart)));
+                                () -> assertEquals(120 - maxCommand,
+                                                    TuiLayout.displayWidth(line.substring(0, line.indexOf(command))),
+                                                    "the rendered line places the command at the 120-column budget: " + line),
+                                () -> assertTrue(line.endsWith(command), line));
         }
     }
 
