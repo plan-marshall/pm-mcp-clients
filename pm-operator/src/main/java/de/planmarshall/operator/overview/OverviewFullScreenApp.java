@@ -974,15 +974,7 @@ public final class OverviewFullScreenApp {
             return null;
         }
         try {
-            var hold = actionsClient().hold(planId);
-            if (hold == null) {
-                return null;
-            }
-            var kindKey = "control.hold.kind." + hold.kind();
-            var kind = hold.kind() != null && MessageCatalogue.hasKey(locale, kindKey)
-                                ? MessageCatalogue.format(locale, kindKey, Map.of())
-                                : OverviewFormatting.clean(hold.kind());
-            return MessageCatalogue.format(locale, "plan.view.holds", Map.of("kind", kind));
+            return OverviewFormatting.holdText(locale, actionsClient().hold(planId));
         } catch (IOException _) {
             return null;
         }
@@ -1566,7 +1558,11 @@ public final class OverviewFullScreenApp {
      * @param item the item of the selected row
      */
     public void openNeedsItemAct(NeedsOperatorItem item) {
+        var depth = stack.depth();
         runVerb(OverviewFormatting.needsItemCommand(item).toArray(String[]::new));
+        while (stack.depth() > depth) {
+            stack.back();
+        }
     }
 
     private Thread startEventListener() {
