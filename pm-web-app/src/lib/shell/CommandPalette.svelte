@@ -212,19 +212,79 @@
     selectedKey = rows[next]?.key ?? null;
   }
 
-  /** Moves focus to the opened view's main heading after palette navigation (VA-49). */
-  async function focusOpenedHeading(): Promise<void> {
-    await tick();
-    const heading =
+  /** Cancels any pending heading-focus observer from a previous palette navigation. */
+  let pendingHeadingCleanup: (() => void) | null = null;
+
+  /**
+   * Focuses a view heading element, making it programmatically focusable when needed.
+   *
+   * @param heading the heading to focus
+   */
+  function focusHeadingElement(heading: HTMLElement): void {
+    if (!heading.hasAttribute('tabindex')) {
+      heading.setAttribute('tabindex', '-1');
+    }
+    heading.focus();
+  }
+
+  /**
+   * Finds the primary heading of the active view.
+   *
+   * @returns the view's `<h1>` element, or `null` while an async view is still loading
+   */
+  function findViewHeading(): HTMLElement | null {
+    return (
       document.querySelector<HTMLElement>('#main-content h1') ??
       document.querySelector<HTMLElement>('main h1') ??
-      document.querySelector<HTMLElement>('h1');
-    if (heading) {
-      if (!heading.hasAttribute('tabindex')) {
-        heading.setAttribute('tabindex', '-1');
-      }
-      heading.focus();
+      document.querySelector<HTMLElement>('h1')
+    );
+  }
+
+  /**
+   * Moves focus to the opened view's main heading after palette navigation (VA-49).
+   *
+   * Views that fetch their record asynchronously render a skeleton before their `<h1>` mounts, so
+   * watch the main region until a heading appears when none is present on the first tick.
+   */
+  async function focusOpenedHeading(): Promise<void> {
+    pendingHeadingCleanup?.();
+    pendingHeadingCleanup = null;
+
+    await tick();
+    const immediate = findViewHeading();
+    if (immediate) {
+      focusHeadingElement(immediate);
+      return;
     }
+
+    if (typeof MutationObserver === 'undefined') {
+      return;
+    }
+
+    const root =
+      document.querySelector('#main-content') ?? document.querySelector('main') ?? document.body;
+
+    const stop = (): void => {
+      observer.disconnect();
+      document.removeEventListener('pointerdown', stop, true);
+      document.removeEventListener('keydown', stop, true);
+      if (pendingHeadingCleanup === stop) {
+        pendingHeadingCleanup = null;
+      }
+    };
+
+    const observer = new MutationObserver(() => {
+      const heading = findViewHeading();
+      if (heading) {
+        stop();
+        focusHeadingElement(heading);
+      }
+    });
+
+    pendingHeadingCleanup = stop;
+    observer.observe(root, { childList: true, subtree: true });
+    document.addEventListener('pointerdown', stop, true);
+    document.addEventListener('keydown', stop, true);
   }
 
   /**
@@ -372,7 +432,7 @@
   }
 
   onMount(() => {
-    return registerShortcuts([
+    const unregister = registerShortcuts([
       {
         id: 'global.palette',
         scope: 'global',
@@ -400,6 +460,11 @@
         },
       },
     ]);
+    return () => {
+      pendingHeadingCleanup?.();
+      pendingHeadingCleanup = null;
+      unregister();
+    };
   });
 </script>
 

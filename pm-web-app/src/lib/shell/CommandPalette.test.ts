@@ -384,6 +384,38 @@ describe('the command palette listbox', () => {
     }
   });
 
+  it('moves focus to a heading that mounts asynchronously after palette Enter (VA-49)', async () => {
+    const main = document.createElement('main');
+    main.id = 'main-content';
+    document.body.appendChild(main);
+
+    try {
+      openPalette({
+        text: 'fix',
+        matches: [PLAN_MATCH],
+        status: 'done',
+      });
+      render(CommandPalette);
+
+      const field = screen.getByTestId('command-palette-field');
+      await fireEvent.keyDown(field, { key: 'Enter' });
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('command-palette')).toBeNull();
+      });
+
+      const heading = document.createElement('h1');
+      heading.textContent = 'Fix Relay Transport';
+      main.appendChild(heading);
+
+      await waitFor(() => {
+        expect(document.activeElement).toBe(heading);
+      });
+    } finally {
+      main.remove();
+    }
+  });
+
   it('opens on physical KeyK even when event.key is non-Latin', async () => {
     render(CommandPalette);
 

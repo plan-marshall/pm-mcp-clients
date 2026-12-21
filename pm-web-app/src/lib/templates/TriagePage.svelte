@@ -464,6 +464,7 @@
         keys: 'Escape',
         labelKey: 'shortcuts.action.close',
         when: () => sideOpen && side !== undefined,
+        whenEvent: (event) => frame !== null && event.target instanceof Node && frame.contains(event.target),
         handler: () => onHideSide(),
       },
       {
@@ -472,7 +473,11 @@
         keys: 'Ctrl+ArrowLeft',
         labelKey: 'shortcuts.action.column_prev',
         when: () => frame !== null,
-        whenEvent: (event) => !isTextEntryTarget(event.target),
+        whenEvent: (event) =>
+          !isTextEntryTarget(event.target) &&
+          frame !== null &&
+          event.target instanceof Node &&
+          frame.contains(event.target),
         handler: () => {
           void moveFocus(-1);
         },
@@ -483,7 +488,11 @@
         keys: 'Ctrl+ArrowRight',
         labelKey: 'shortcuts.action.column_next',
         when: () => frame !== null,
-        whenEvent: (event) => !isTextEntryTarget(event.target),
+        whenEvent: (event) =>
+          !isTextEntryTarget(event.target) &&
+          frame !== null &&
+          event.target instanceof Node &&
+          frame.contains(event.target),
         handler: () => {
           void moveFocus(1);
         },
@@ -494,6 +503,8 @@
         keys: '[',
         labelKey: 'shortcuts.action.column_prev',
         when: () => frame !== null,
+        whenEvent: (event) =>
+          frame !== null && event.target instanceof Node && frame.contains(event.target),
         handler: () => {
           void moveFocus(-1);
         },
@@ -504,6 +515,8 @@
         keys: ']',
         labelKey: 'shortcuts.action.column_next',
         when: () => frame !== null,
+        whenEvent: (event) =>
+          frame !== null && event.target instanceof Node && frame.contains(event.target),
         handler: () => {
           void moveFocus(1);
         },
