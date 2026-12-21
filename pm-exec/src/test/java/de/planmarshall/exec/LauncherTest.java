@@ -194,8 +194,8 @@ class LauncherTest {
 
             assertEquals(0, exit);
             assertAll(
-                                () -> assertTrue(out().contains("\"filesystem\":\"not_established\""), out()),
-                                () -> assertFalse(out().contains("\"filesystem\":\"enforced\""), out()));
+                    () -> assertTrue(out().contains("\"filesystem\":\"not_established\""), out()),
+                    () -> assertFalse(out().contains("\"filesystem\":\"enforced\""), out()));
         }
 
         @Test

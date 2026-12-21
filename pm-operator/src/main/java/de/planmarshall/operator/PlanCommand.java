@@ -1398,7 +1398,7 @@ public final class PlanCommand implements Callable<Integer> {
             return key != null
                                 ? MessageCatalogue.format(locale, key, Map.of())
                                 : MessageCatalogue.format(locale, "operator.reports.state_unknown",
-                                                    Map.of(KEY_STATE, state));
+                                Map.of(KEY_STATE, state));
         }
 
         private static @Nullable String stateKey(String state) {

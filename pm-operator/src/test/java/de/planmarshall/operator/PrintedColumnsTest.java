@@ -186,7 +186,7 @@ class PrintedColumnsTest {
                             () -> assertEquals(items.size(), rows.size(), String.join("\n", lines)),
                             () -> assertTrue(subjectWidth > 0, "the subject keeps room"),
                             () -> assertTrue(items.stream().allMatch(item -> rows.stream().anyMatch(line ->
-                                                line.indexOf(OverviewFormatting.formatNeedsItemCommand(item)) > 0)),
+                                                                    line.indexOf(OverviewFormatting.formatNeedsItemCommand(item)) > 0)),
                                                 String.join("\n", lines)));
         for (int index = 0; index < items.size(); index++) {
             final int rowIndex = index;
