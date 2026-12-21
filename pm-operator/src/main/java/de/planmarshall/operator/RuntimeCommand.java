@@ -24,6 +24,7 @@ import de.planmarshall.api.interaction.OperatorText;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.ConsentKind;
+import de.planmarshall.api.onboarding.MachineSettingsUpdateRequest;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.runtime.RuntimeUnavailableException;
 import de.planmarshall.api.system.RuntimeLifecycleState;
@@ -433,7 +434,7 @@ public final class RuntimeCommand implements Callable<Integer> {
             }
             var body = JsonTree.asObject(JsonTree.parse(response.bodyText()));
             var found = body != null ? JsonTree.string(body, PARAM_VERSION) : null;
-            var available = body != null && Boolean.TRUE.equals(JsonTree.bool(body, "available"));
+            var available = body != null ? JsonTree.bool(body, "available") : null;
             var releaseDate = body != null ? JsonTree.string(body, "release_date") : null;
             var date = releaseDate != null ? releaseDate : "";
             var installed = installedVersion();
@@ -441,12 +442,14 @@ public final class RuntimeCommand implements Callable<Integer> {
                 installed = MessageCatalogue.format(locale, "common.unknown", Map.of());
             }
             final String line;
-            if (available && found != null) {
+            if (Boolean.TRUE.equals(available) && found != null) {
                 line = MessageCatalogue.format(locale, "operator.runtime.upgrade.check_available",
                                     Map.of(PARAM_VERSION, found, "date", date, PARAM_INSTALLED, installed));
-            } else {
+            } else if (Boolean.FALSE.equals(available)) {
                 line = MessageCatalogue.format(locale, "operator.runtime.upgrade.check_current",
                                     Map.of(PARAM_INSTALLED, installed));
+            } else {
+                line = MessageCatalogue.get(locale, "operator.runtime.upgrade.check_completed");
             }
             out.println(OperatorStyle.of(context).paint(Style.Role.DONE, line));
             out.flush();
@@ -478,17 +481,39 @@ public final class RuntimeCommand implements Callable<Integer> {
             var choice = new ChoicePrompt(prompt, CONSENT_STATE);
             choice.title(MessageCatalogue.format(locale, "operator.runtime.update-consent", Map.of()));
             try {
-                if (choice.askConsent()) {
-                    return null;
+                var answer = choice.askRememberableConsent();
+                if (answer == ChoicePrompt.ConsentChoice.NO) {
+                    out.println(MessageCatalogue.format(locale, "common.consent.nothing_done", Map.of()));
+                    out.flush();
+                    return 0;
                 }
-                out.println(MessageCatalogue.format(locale, "common.consent.nothing_done", Map.of()));
-                out.flush();
-                return 0;
+                if (answer == ChoicePrompt.ConsentChoice.REMEMBER) {
+                    rememberConsent();
+                }
+                return null;
             } catch (StartPrompt.MissingInputException _) {
                 out.println(MessageCatalogue.format(locale, "operator.common.needs_choice",
                                     Map.of("option", "--consent " + CHECK_UPDATES)));
                 out.flush();
                 return StartDialogue.EXIT_MISSING_INPUT;
+            }
+        }
+
+        private void rememberConsent() throws IOException {
+            var revision = 0;
+            try {
+                var settings = new ConfigCommand(context).readSettingsQuiet();
+                if (settings != null) {
+                    revision = settings.revision();
+                }
+            } catch (OperatorRefusedException _) {
+                // The update still records the choice best-effort against revision zero.
+            }
+            var body = new MachineSettingsUpdateRequest("consent:" + CHECK_UPDATES, "true", revision).toJson();
+            var response = context.runtime(true).send(
+                                HttpRequest.json("PUT", ConfigCommand.MACHINE_SETTINGS_PATH, body));
+            if (response.status() != 200 && response.status() != 204) {
+                throw new OperatorRefusedException("runtime upgrade --check", response);
             }
         }
 

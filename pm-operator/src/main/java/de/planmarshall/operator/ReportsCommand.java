@@ -59,12 +59,6 @@ public final class ReportsCommand implements Callable<Integer> {
     private static final int ID_WIDTH = 10;
     private static final int TARGET_WIDTH = 19;
     private static final List<String> ALLOWED_VERBS = List.of("plan", "epic", "needs", "status", "reports");
-    private static final List<String> PLAN_ACTS = List.of("pause", "start", "cancel", "abandon", "chat", "add",
-                        "resolve", "settings", "accept-edit", "drop-capture", "discharge-owed", "waive", "decline",
-                        "unwaive", "grant-access", "remove");
-    private static final List<String> EPIC_ACTS = List.of("next", "auto", "decompose", "archive", "review",
-                        "instruct", "cancel", "chat", "add");
-    private static final List<String> REPORT_ACTS = List.of("read", "open");
 
     private final OperatorContext context;
 
@@ -504,20 +498,27 @@ public final class ReportsCommand implements Callable<Integer> {
         }
 
         private static @Nullable String forbiddenAct(String verb, List<String> args) {
-            final List<String> acts;
-            if ("plan".equals(verb)) {
-                acts = PLAN_ACTS;
-            } else if ("epic".equals(verb)) {
-                acts = EPIC_ACTS;
-            } else if ("reports".equals(verb)) {
-                acts = REPORT_ACTS;
-            } else {
-                acts = List.of();
+            if ("needs".equals(verb) || "status".equals(verb)) {
+                return null;
             }
-            for (var arg : args.subList(1, args.size())) {
-                if (!arg.startsWith("-") && acts.contains(arg)) {
-                    return arg;
+            if ("reports".equals(verb)) {
+                for (var arg : args.subList(1, args.size())) {
+                    if (!arg.startsWith("-")) {
+                        // reports read and reports open are operator acts; a bare reports is the read
+                        return arg;
+                    }
                 }
+                return null;
+            }
+            var readSubcommands = "plan".equals(verb) ? List.of("report", "findings", "watches", "timeline")
+                                : List.of("findings", "watches");
+            for (var arg : args.subList(1, args.size())) {
+                if (arg.startsWith("-")) {
+                    continue;
+                }
+                // The first positional is the subcommand: a read subcommand passes, and what
+                // follows is a plan or epic id even when it spells an operator act.
+                return readSubcommands.contains(arg) ? null : arg;
             }
             return null;
         }

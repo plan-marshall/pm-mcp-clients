@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
@@ -20,6 +21,8 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jline.terminal.impl.DumbTerminal;
 
@@ -41,6 +44,7 @@ class RuntimeUpgradeCheckTest {
     private StringWriter out;
     private StringWriter err;
     private final AtomicInteger checks = new AtomicInteger();
+    private final List<String> settingsWrites = new CopyOnWriteArrayList<>();
 
     @BeforeEach
     void setUp() throws IOException {
@@ -62,7 +66,12 @@ class RuntimeUpgradeCheckTest {
             if ("/api/v1/status".equals(request.target())) {
                 response.json(200, "{\"version\":\"0.9.1\"}");
             } else if ("/api/v1/machine/settings".equals(request.target())) {
-                response.json(200, "{\"revision\":1,\"consents\":" + consents + "}");
+                if ("PUT".equals(request.method())) {
+                    settingsWrites.add(request.bodyText());
+                    response.json(200, "{\"applied\":true,\"revision\":2}");
+                } else {
+                    response.json(200, "{\"revision\":1,\"consents\":" + consents + "}");
+                }
             } else if ("/api/v1/operator/runtime/upgrade/check".equals(request.target())) {
                 checks.incrementAndGet();
                 response.json(200, """
@@ -73,6 +82,11 @@ class RuntimeUpgradeCheckTest {
                 response.send(404, null, "");
             }
         });
+    }
+
+    private int execute(String... args) {
+        var context = new OperatorContext(fixture.environment(), tempDir, true);
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
 
     private int executeWithInput(String input, String... args) throws IOException {
@@ -109,6 +123,46 @@ class RuntimeUpgradeCheckTest {
                             () -> assertEquals(1, checks.get()),
                             () -> assertTrue(out.toString().contains("0.10.0 available (2026-10-11)"), out.toString()),
                             () -> assertTrue(out.toString().contains("installed 0.9.1"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("r offers and remembers the consent, persists it and still prints both versions")
+    void rememberAnswerProceeds() throws Exception {
+        var code = executeWithInput("r\n", "runtime", "upgrade", "--check");
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err.toString()),
+                            () -> assertEquals(1, checks.get()),
+                            () -> assertTrue(out.toString().contains("0.10.0 available"), out.toString()),
+                            () -> assertEquals(1, settingsWrites.size(), settingsWrites.toString()),
+                            () -> assertTrue(settingsWrites.getFirst().contains("consent:check_updates"),
+                                                settingsWrites.getFirst()),
+                            () -> assertTrue(settingsWrites.getFirst().contains("\"revision\":1"),
+                                                settingsWrites.getFirst()));
+    }
+
+    @Test
+    @DisplayName("a response without an availability result is reported as a completed check, never as newest")
+    void missingAvailabilityIsNotNewest() throws Exception {
+        stubCheck("[]");
+        fixture.close();
+        fixture = RuntimeFixture.create();
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            if ("/api/v1/operator/runtime/upgrade/check".equals(request.target())) {
+                response.json(200, "{\"checked\":true}");
+            } else if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"version\":\"0.9.1\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var code = execute("runtime", "upgrade", "--check", "--consent", "check_updates");
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err.toString()),
+                            () -> assertTrue(out.toString().contains("Version check completed"), out.toString()),
+                            () -> assertFalse(out.toString().contains("is the newest version"), out.toString()));
     }
 
     @Test

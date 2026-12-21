@@ -169,14 +169,14 @@ class OperatorD4FindingsTest {
     @Test
     @DisplayName("sweep lists what the next pass removes and --apply reports what it removed (TE-210)")
     void sweepListsAndApplies() throws Exception {
-        var cleanup = "{\"open\":false,\"next_check_at\":\"tomorrow 03:00\",\"residue\":["
+        var candidates = "{\"next_check_at\":\"tomorrow 03:00\",\"items\":["
                             + "{\"step\":\"temp\",\"count\":37,\"bytes\":54525952},"
                             + "{\"step\":\"workers\",\"count\":2,\"bytes\":146800640},"
                             + "{\"step\":\"rows\",\"count\":48,\"bytes\":0}]}";
         fixture.start((request, response) -> {
-            if ("GET".equals(request.method()) && "/api/v1/system/cleanup".equals(request.target())) {
-                response.json(200, cleanup);
-            } else if ("POST".equals(request.method()) && request.target().endsWith("/actions/sweep")) {
+            if ("GET".equals(request.method()) && "/api/v1/operator/sweep".equals(request.target())) {
+                response.json(200, candidates);
+            } else if ("POST".equals(request.method()) && "/api/v1/operator/sweep".equals(request.target())) {
                 response.json(200, "{\"items\":[{\"step\":\"temp\",\"count\":37,\"bytes\":54525952},"
                                     + "{\"step\":\"workers\",\"count\":2,\"bytes\":146800640},"
                                     + "{\"step\":\"rows\",\"count\":48,\"bytes\":0}],\"freed_bytes\":201326592}");
@@ -200,6 +200,36 @@ class OperatorD4FindingsTest {
                             () -> assertEquals(0, apply, applyText + err.toString()),
                             () -> assertTrue(applyText.contains("Removed"), applyText),
                             () -> assertTrue(applyText.contains("192 MB freed"), applyText));
+    }
+
+    @Test
+    @DisplayName("sweep passes the project and machine scope to the preview and apply reads (TE-210)")
+    void sweepPassesScope() throws Exception {
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            if ("/api/v1/operator/sweep?project=old-app&machine=true".equals(request.target())) {
+                if ("GET".equals(request.method())) {
+                    response.json(200, "{\"next_check_at\":\"tomorrow 03:00\",\"items\":[]}");
+                } else if ("POST".equals(request.method())) {
+                    response.json(200, "{\"items\":[],\"freed_bytes\":0}");
+                } else {
+                    response.send(404, null, "");
+                }
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int list = execute("sweep", "old-app", "--machine");
+        int apply = execute("sweep", "old-app", "--machine", "--apply");
+
+        assertAll(
+                            () -> assertEquals(0, list, out + err.toString()),
+                            () -> assertEquals(0, apply, out + err.toString()),
+                            () -> assertTrue(requests.contains("GET /api/v1/operator/sweep?project=old-app&machine=true"),
+                                                requests.toString()),
+                            () -> assertTrue(requests.contains("POST /api/v1/operator/sweep?project=old-app&machine=true"),
+                                                requests.toString()));
     }
 
     @Test

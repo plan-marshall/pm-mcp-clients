@@ -23,7 +23,9 @@ import java.util.Map;
 import de.planmarshall.api.report.ReportFrom;
 import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.api.report.ReportKind;
+import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -58,8 +60,8 @@ class ReportsTimeColumnD4Test {
     }
 
     @Test
-    @DisplayName("a sent age that repeats the created age is not printed twice (TE-225)")
-    void repeatedSentAgeIsOmitted() {
+    @DisplayName("the sent time is shown as a clock time, never repeating the created age (TE-225)")
+    void sentTimeDoesNotRepeatTheCreatedAge() {
         var item = new ReportItem("rep-1", new ReportFrom("pm-mcp-clients", null, null), ReportKind.PLAN_ENDED,
                             "ended: merged", Map.of(), null, Instant.parse("2026-08-03T10:00:00Z"),
                             Instant.parse("2026-08-03T10:05:00Z"), null, null, null, null);
@@ -68,6 +70,41 @@ class ReportsTimeColumnD4Test {
                             .filter(row -> "report:rep-1".equals(row.id())).findFirst().orElseThrow().line();
 
         assertAll(
+                            () -> assertTrue(line.contains("sent 10:05"), line),
+                            () -> assertFalse(line.contains("sent last month"), line),
                             () -> assertFalse(line.contains("sent 59 d ago"), line));
+    }
+
+    @Test
+    @DisplayName("a sent time that displays the same as the created time is not repeated (TE-225)")
+    void repeatedDisplayedSentTimeIsOmitted() {
+        var item = new ReportItem("rep-1", new ReportFrom("pm-mcp-clients", null, null), ReportKind.PLAN_ENDED,
+                            "ended: merged", Map.of(), null, Instant.parse("2026-10-16T11:20:00Z"),
+                            Instant.parse("2026-10-16T11:25:00Z"), null, null, null, null, null, "today 11:20");
+        var line = new ReportsLevel(List.of(item), 1)
+                            .rows("en", Clock.fixed(NOW, ZoneOffset.UTC)).stream()
+                            .filter(row -> "report:rep-1".equals(row.id())).findFirst().orElseThrow().line();
+
+        assertAll(
+                            () -> assertTrue(line.contains("today 11:20"), line),
+                            () -> assertFalse(line.contains("sent "), line));
+    }
+
+    @Test
+    @DisplayName("the created and sent time stay whole at 80 columns beside a long subject (TE-205, TE-225)")
+    void timeColumnStaysWholeAtEighty() {
+        var longSubject = "ended: merged with a much longer subject that fills the subject cell";
+        var item = new ReportItem("rep-1", new ReportFrom("pm-mcp-clients", null, null), ReportKind.PLAN_ENDED,
+                            longSubject, Map.of(), null, Instant.parse("2026-10-16T11:20:00Z"),
+                            Instant.parse("2026-10-16T11:25:00Z"), null, null, null, null);
+        var row = new ReportsLevel(List.of(item), 1).rows("en", Clock.fixed(NOW, ZoneOffset.UTC)).stream()
+                            .filter(candidate -> "report:rep-1".equals(candidate.id())).findFirst().orElseThrow();
+        var rendered = row.layout().compose(77, true, false).stream().map(TuiSegment::text)
+                            .reduce("", String::concat);
+
+        assertAll(
+                            () -> assertTrue(rendered.contains("today 11:20"), rendered),
+                            () -> assertTrue(rendered.contains("sent 11:25"), rendered),
+                            () -> assertTrue(TuiLayout.displayWidth(rendered) <= 77, rendered));
     }
 }

@@ -240,6 +240,28 @@ public final class RowLayout {
         return text.toString().stripTrailing();
     }
 
+    /**
+     * @return the row's complete visible text with one space between the cells, never truncated
+     */
+    public String fullText() {
+        var text = new StringBuilder();
+        if (indent > 0) {
+            text.append(" ".repeat(indent));
+        }
+        for (var kind : order) {
+            for (var cell : cells) {
+                if (cell.kind() != kind || cell.text().isEmpty()) {
+                    continue;
+                }
+                if (!text.isEmpty() && !text.toString().isBlank()) {
+                    text.append(SEPARATOR);
+                }
+                text.append(cell.text());
+            }
+        }
+        return text.toString();
+    }
+
     private String fixedCellText(Cell cell) {
         final int width;
         if (cell.kind() == Kind.ID) {
@@ -303,18 +325,19 @@ public final class RowLayout {
         if (columns <= 0) {
             return List.of();
         }
+        var contentColumns = Math.max(0, columns - indent);
         var suffix = ascii ? ASCII_SUFFIX : Glyphs.ELLIPSIS;
         List<Piece> pieces;
         if (!select(Kind.COMMAND).isEmpty()) {
-            pieces = commandLine(columns, suffix, ascii);
+            pieces = commandLine(contentColumns, suffix, ascii);
         } else {
             var id = fixedGroup(select(Kind.ID), ascii, idColumns, suffix);
             var title = fixedGroup(select(Kind.TITLE), ascii, titleColumns, suffix);
             var head = concat(id, title);
             var facts = group(select(Kind.FACTS), ascii);
             pieces = grid
-                                ? gridLine(id, title, head, facts, columns, suffix, ascii)
-                                : plainLine(id, title, head, facts, columns, suffix, ascii);
+                                ? gridLine(id, title, head, facts, contentColumns, suffix, ascii)
+                                : plainLine(id, title, head, facts, contentColumns, suffix, ascii);
         }
         if (indent <= 0) {
             return pieces;
@@ -609,7 +632,7 @@ public final class RowLayout {
         // width, so the cells after it start where they start on every row, and a longer title is
         // cut inside that width.
         if (fixedAfterHead()) {
-            return Math.min(TITLE_MIN_COLUMNS, room);
+            return Math.min(TITLE_MIN_COLUMNS, Math.max(0, room - width(facts)));
         }
         return facts.isEmpty() ? room : Math.clamp(width(head), Math.min(TITLE_MIN_COLUMNS, room), room);
     }

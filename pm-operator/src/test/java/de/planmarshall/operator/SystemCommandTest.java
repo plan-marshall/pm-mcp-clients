@@ -223,11 +223,14 @@ class SystemCommandTest {
         });
 
         int code = execute("system", "--window", "today", "--by", "role");
-        var footer = out.toString().lines().filter(line -> line.contains("plans")).findFirst().orElse("");
+        var lines = out.toString().lines().filter(line -> !line.isBlank()).toList();
+        var footer = TestText.plain(lines.getLast());
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(footer.contains("plans"), footer),
+                            () -> assertTrue(footer.contains("plans \u00b7 cleanup"), footer),
+                            () -> assertTrue(footer.contains("system --window 7d"), footer),
+                            () -> assertTrue(footer.contains("system --by model"), footer),
                             () -> assertFalse(footer.contains("system --window today"), footer),
                             () -> assertFalse(footer.contains("system --by role"), footer));
     }

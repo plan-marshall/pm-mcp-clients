@@ -499,6 +499,8 @@ class ExitCodesTest {
                 response.json(200, "[]");
             } else if ("/api/v1/system/cleanup/kept".equals(target)) {
                 response.json(200, "[]");
+            } else if (target.startsWith("/api/v1/operator/sweep")) {
+                response.json(200, "{\"next_check_at\":\"tomorrow 03:00\",\"items\":[]}");
             } else if (target.startsWith("/api/v1/system/release-notes")) {
                 response.send(200, null, "release notes");
             } else if (target.startsWith("/api/v1/harnesses/") && get) {

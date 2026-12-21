@@ -639,7 +639,7 @@ public final class ProjectCommand implements Callable<Integer> {
                 var prompt = text(locale, "project.release.reason") + "  " + Glyphs.CHEVRON + " ";
                 var line = readLineSafe(reader, context, prompt);
                 return line != null && !line.isBlank() ? line.trim() : defaultReason;
-            } catch (IOException | StartPrompt.InterruptException _) {
+            } catch (IOException _) {
                 return defaultReason;
             }
         }

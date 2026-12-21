@@ -127,6 +127,20 @@ class ReportsD4Test {
     }
 
     @Test
+    @DisplayName("reports open runs plan report when the plan id spells an operator act (TE-212)")
+    void openRunsPlanReportForPlanNamedLikeAct() throws Exception {
+        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\","
+                            + "\"detail\":\"plan report cancel\"}", "{\"marked_count\":1}");
+
+        execute("reports", "open", "rep-1");
+
+        assertAll(
+                            () -> assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString()),
+                            () -> assertTrue(requests.contains("GET /api/v1/plans/cancel/completion"),
+                                                requests.toString()));
+    }
+
+    @Test
     @DisplayName("reports open refuses a detail carrying --yes and sends no read (TE-212)")
     void openRefusesYes() throws Exception {
         stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"plan fix-relay --yes\"}",
@@ -171,8 +185,8 @@ class ReportsD4Test {
     }
 
     @Test
-    @DisplayName("printed reports omit a sent time that repeats the created age (TE-225)")
-    void printedReportsOmitRepeatedSentAge() throws Exception {
+    @DisplayName("printed reports show the sent time as a clock time, not the created age (TE-225)")
+    void printedReportsShowSentAsClockTime() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/reports".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, """
@@ -192,7 +206,9 @@ class ReportsD4Test {
 
         assertAll(
                             () -> assertEquals(0, code, text + err.toString()),
+                            () -> assertTrue(text.contains("sent 10:05"), text),
                             () -> assertFalse(text.contains("sent 59 d ago"), text),
+                            () -> assertFalse(text.contains("sent last month"), text),
                             () -> assertTrue(text.contains("last month"), text));
     }
 }

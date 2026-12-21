@@ -27,6 +27,7 @@ import de.planmarshall.operator.tui.Style;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
+import picocli.CommandLine.Parameters;
 import picocli.CommandLine.Spec;
 
 /**
@@ -36,14 +37,23 @@ import picocli.CommandLine.Spec;
 @Command(name = "sweep", description = "Lists or runs the periodic technical residue sweep.")
 public final class SweepCommand implements Callable<Integer> {
 
-    private static final String CLEANUP_API = "/api/v1/system/cleanup";
-    private static final String SWEEP_ACTION = "/api/v1/system/actions/sweep";
+    private static final String SWEEP_API = "/api/v1/operator/sweep";
+    private static final String KEY_CANDIDATES = "items";
+    private static final String KEY_RESIDUE = "residue";
+    private static final String KEY_NEXT_CHECK = "next_check_at";
 
     @Spec
     CommandSpec spec = CommandSpec.create();
 
     @Option(names = "--apply", description = "Runs the sweep now")
     boolean apply;
+
+    @Option(names = "--machine", description = "Adds the machine categories to the sweep")
+    boolean machine;
+
+    @Parameters(index = "0", arity = "0..1", description = "Project ID scope")
+    @Nullable
+    String project;
 
     private final OperatorContext context;
 
@@ -58,28 +68,36 @@ public final class SweepCommand implements Callable<Integer> {
         }
         var out = spec.commandLine().getOut();
         var locale = context.clientEnvironment().locale();
-        var state = readCleanup(locale);
-        return apply ? applySweep(out, locale) : listSweep(out, locale, state);
+        var query = scopeQuery();
+        return apply ? applySweep(out, locale, query) : listSweep(out, locale, query);
     }
 
-    private Map<String, Object> readCleanup(String locale) throws IOException {
-        var response = context.runtime(true).send(HttpRequest.get(CLEANUP_API));
+    private String scopeQuery() {
+        var parts = new ArrayList<String>();
+        if (project != null && !project.isBlank() && !".".equals(project)) {
+            parts.add("project=" + OperatorUrlUtil.encodeQueryValue(project));
+        }
+        if (machine) {
+            parts.add("machine=true");
+        }
+        return parts.isEmpty() ? "" : "?" + String.join("&", parts);
+    }
+
+    private int listSweep(PrintWriter out, String locale, String query) throws IOException {
+        var response = context.runtime(true).send(HttpRequest.get(SWEEP_API + query));
         if (response.status() != 200) {
             throw new OperatorRefusedException("sweep", response);
         }
-        var parsed = JsonTree.asObject(JsonTree.parse(response.bodyText()));
-        if (parsed == null) {
-            throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                "operator.cleanup.state_no_object", Map.of("verb", "sweep")));
+        var body = response.bodyText().isBlank() ? null : JsonTree.asObject(JsonTree.parse(response.bodyText()));
+        if (body == null || !body.containsKey(KEY_CANDIDATES) && !body.containsKey(KEY_RESIDUE)) {
+            out.println(MessageCatalogue.get(locale, "operator.cleanup.sweep_unavailable"));
+            out.flush();
+            return 1;
         }
-        return parsed;
-    }
-
-    private int listSweep(PrintWriter out, String locale, Map<String, Object> state) throws IOException {
-        var nextCheck = JsonTree.string(state, "next_check_at");
+        var nextCheck = JsonTree.string(body, KEY_NEXT_CHECK);
         out.println(MessageCatalogue.format(locale, "operator.cleanup.sweep_would",
                             Map.of("time", nextCheck != null ? OutputSafety.stripControlSequences(nextCheck) : "")));
-        for (var residue : residues(state)) {
+        for (var residue : parseItems(body, KEY_CANDIDATES, KEY_RESIDUE)) {
             var label = stepLabel(locale, residue.step());
             var figures = new StringBuilder().append(residue.count());
             if (residue.bytes() > 0) {
@@ -93,34 +111,43 @@ public final class SweepCommand implements Callable<Integer> {
         return 0;
     }
 
-    private int applySweep(PrintWriter out, String locale) throws IOException {
-        var response = context.runtime(true).send(HttpRequest.json("POST", SWEEP_ACTION, "{}"));
+    private int applySweep(PrintWriter out, String locale, String query) throws IOException {
+        var response = context.runtime(true).send(HttpRequest.json("POST", SWEEP_API + query, "{}"));
         if (response.status() != 200 && response.status() != 202 && response.status() != 204) {
             throw new OperatorRefusedException("sweep --apply", response);
         }
-        var body = response.bodyText().isBlank() ? null : JsonTree.asObject(JsonTree.parse(response.bodyText()));
-        var items = parseItems(body);
-        var freed = parseFreed(body, items);
+        var body = response.status() == 200 && !response.bodyText().isBlank()
+                            ? JsonTree.asObject(JsonTree.parse(response.bodyText())) : null;
+        var items = body == null ? List.<CleanupResidue>of() : parseItems(body, KEY_CANDIDATES, KEY_RESIDUE);
+        var freed = parseFreed(body);
+        if (response.status() != 200 || freed == null && items.isEmpty()) {
+            out.println(MessageCatalogue.get(locale, "operator.cleanup.sweep_accepted"));
+            out.flush();
+            return 0;
+        }
+        var freedBytes = freed != null ? freed
+                            : items.stream().mapToLong(CleanupResidue::bytes).sum();
         var what = new ArrayList<String>(items.size());
         for (var item : items) {
             what.add(item.count() + " " + stepLabel(locale, item.step()));
         }
         var line = MessageCatalogue.format(locale, "operator.cleanup.sweep_done",
                             Map.of("what", String.join(", ", what),
-                                                "size", SystemCommand.formatBytes(locale, freed)));
+                                                "size", SystemCommand.formatBytes(locale, freedBytes)));
         out.println(OperatorStyle.of(context).paint(Style.Role.DONE, Glyphs.CHECK + " " + line));
         out.flush();
         return 0;
     }
 
-    private static List<CleanupResidue> parseItems(@Nullable Map<String, Object> body) throws IOException {
+    private static List<CleanupResidue> parseItems(@Nullable Map<String, Object> body, String firstKey,
+                        String secondKey) throws IOException {
         var items = new ArrayList<CleanupResidue>();
         if (body == null) {
             return items;
         }
-        var array = JsonTree.asArray(body.get("items"));
+        var array = JsonTree.asArray(body.get(firstKey));
         if (array == null) {
-            array = JsonTree.asArray(body.get("removed"));
+            array = JsonTree.asArray(body.get(secondKey));
         }
         if (array != null) {
             for (var element : array) {
@@ -133,42 +160,18 @@ public final class SweepCommand implements Callable<Integer> {
         return items;
     }
 
-    private static long parseFreed(@Nullable Map<String, Object> body, List<CleanupResidue> items) {
-        long freed = 0L;
-        if (body != null) {
-            var number = JsonTree.number(body, "freed_bytes");
-            if (number == null) {
-                number = JsonTree.number(body, "bytes_freed");
-            }
-            if (number != null) {
-                freed = number.longValue();
-            }
+    private static @Nullable Long parseFreed(@Nullable Map<String, Object> body) {
+        if (body == null) {
+            return null;
         }
-        if (freed == 0L) {
-            freed = items.stream().mapToLong(CleanupResidue::bytes).sum();
+        var number = JsonTree.number(body, "freed_bytes");
+        if (number == null) {
+            number = JsonTree.number(body, "bytes_freed");
         }
-        return freed;
-    }
-
-    private static List<CleanupResidue> residues(Map<String, Object> state) throws IOException {
-        var entries = JsonTree.asArray(state.get("residue"));
-        var residues = new ArrayList<CleanupResidue>();
-        if (entries != null) {
-            for (var entry : entries) {
-                var object = JsonTree.asObject(entry);
-                if (object != null) {
-                    residues.add(CleanupResidue.fromMap(object));
-                }
-            }
-        }
-        return residues;
+        return number != null ? number.longValue() : null;
     }
 
     static String stepLabel(String locale, String step) {
         return MessageCatalogue.format(locale, "system.cleanup.residue.step", Map.of("step", step));
-    }
-
-    private static @Nullable String unused() {
-        return null;
     }
 }

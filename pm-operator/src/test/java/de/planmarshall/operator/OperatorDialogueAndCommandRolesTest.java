@@ -744,7 +744,7 @@ class OperatorDialogueAndCommandRolesTest {
         var dumb = runRuntimeCommand(true, true);
 
         assertAll(
-                            () -> assertTrue(coloured.contains("\u001b[32m✓\u001b[0m unknown is the newest version."),
+                            () -> assertTrue(coloured.contains("\u001b[32m✓\u001b[0m Version check completed"),
                                                 "expected DONE on the check glyph: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[31m"),
                                                 "danger text without a leading glyph stays default: " + coloured),

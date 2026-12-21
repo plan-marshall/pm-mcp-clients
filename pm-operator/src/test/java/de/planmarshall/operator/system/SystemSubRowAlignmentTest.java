@@ -12,6 +12,7 @@ package de.planmarshall.operator.system;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
 import java.util.List;
 
 import de.planmarshall.operator.tui.TuiLayout;
@@ -54,13 +55,17 @@ class SystemSubRowAlignmentTest {
                                     locale + " " + columns + ": detail not at the sub-row column: " + trimmed);
             }
         }
-        for (var section : List.of(SystemLevel.Section.WORKERS, SystemLevel.Section.JOBS,
-                            SystemLevel.Section.MODELS, SystemLevel.Section.CLEANUP)) {
+        for (var section : Arrays.stream(SystemLevel.Section.values())
+                            .filter(candidate -> candidate != SystemLevel.Section.ROOT).toList()) {
             var rows = level.rows(locale, section);
             var layout = new TuiLayout(locale);
             var screen = new TuiScreen(level.breadcrumb(locale, section), TuiLevel.Kind.SYSTEM, rows, -1,
                                 "", false, true, 0);
             var lines = layout.render(screen, columns, 60).stream().map(Object::toString).toList();
+            if (section == SystemLevel.Section.WORKERS && "de".equals(locale) && columns == 80) {
+                assertTrue(lines.stream().anyMatch(line -> line.contains("besch\u00e4ftigt")),
+                                    "the German worker state is cut at 80: " + String.join("\n", lines));
+            }
             for (var row : rows) {
                 var trimmed = row.line().strip();
                 var probe = trimmed.substring(0, Math.min(5, trimmed.length()));

@@ -22,6 +22,7 @@ import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
+import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiRow;
 
 /**
@@ -221,6 +222,7 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
                                                 .idColumns(ID_COLUMN)
                                                 .titleColumns(SUBJECT_COLUMN)
                                                 .facts(time)
+                                                .factsReserve(TuiLayout.displayWidth(time))
                                                 .build(),
                             details(report), false, true);
     }
