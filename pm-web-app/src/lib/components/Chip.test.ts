@@ -195,4 +195,15 @@ describe('Chip', () => {
     await fireEvent.click(screen.getByRole('button'));
     expect(region?.textContent).toBe('Copied');
   });
+
+  it('lists the prefix label before the external description in aria-describedby (D7)', () => {
+    render(Chip, {
+      props: { value: 'machine-1', prefix: 'Machine:', describedBy: 'conn-desc' },
+    });
+    const chip = screen.getByRole('button');
+    const prefixEl = chip.querySelector('.sr-only');
+    expect(prefixEl).not.toBeNull();
+    const ids = (chip.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+    expect(ids).toEqual([prefixEl!.id, 'conn-desc']);
+  });
 });

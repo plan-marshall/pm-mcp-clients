@@ -235,7 +235,8 @@
     flex: 0 1 auto;
     align-items: center;
     min-inline-size: 0;
-    overflow: hidden;
+    padding: var(--space-1);
+    overflow: visible;
   }
 
   .sr-only {
