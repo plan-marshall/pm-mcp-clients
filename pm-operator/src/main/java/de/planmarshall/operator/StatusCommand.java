@@ -66,6 +66,7 @@ import picocli.CommandLine.Spec;
  * guard, and the keys no longer rest on a class-wide suppression.
  */
 @Command(name = "status", description = "Shows the runtime status; never starts the runtime.")
+@ReadVerb
 final class StatusCommand implements Callable<Integer> {
 
     /** The option path the refusals of the ended read name. */

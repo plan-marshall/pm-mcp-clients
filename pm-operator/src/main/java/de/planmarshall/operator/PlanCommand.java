@@ -108,6 +108,7 @@ import picocli.CommandLine.TypeConversionException;
                                         PlanCommand.ReportCommand.class
                     })
 @OperatorVerb
+@ReadVerb
 public final class PlanCommand implements Callable<Integer> {
 
     private static final String KIND = "plan";
@@ -1206,6 +1207,7 @@ public final class PlanCommand implements Callable<Integer> {
 
     @Command(name = "findings", description = "Displays findings of a plan.")
     @OperatorVerb
+    @ReadVerb
     static final class FindingsCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
@@ -1234,6 +1236,7 @@ public final class PlanCommand implements Callable<Integer> {
 
     @Command(name = "watches", description = "Displays watches/listeners on a plan.")
     @OperatorVerb
+    @ReadVerb
     static final class WatchesCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
@@ -1325,6 +1328,7 @@ public final class PlanCommand implements Callable<Integer> {
 
     @Command(name = "report", description = "Renders a plan's completion report.")
     @OperatorVerb
+    @ReadVerb
     static final class ReportCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
@@ -1823,6 +1827,7 @@ public final class PlanCommand implements Callable<Integer> {
 
     @Command(name = "settings", description = "Shows or changes a plan's own settings values (UC-CTL-5).")
     @OperatorVerb
+    @ReadVerb
     static final class SettingsCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();

@@ -48,6 +48,7 @@ import picocli.CommandLine.Spec;
                                         ReportsCommand.OpenCommand.class
                     })
 @OperatorVerb
+@ReadVerb
 public final class ReportsCommand implements Callable<Integer> {
 
     private static final String REPORTS_API = "/api/v1/reports/";
@@ -60,12 +61,6 @@ public final class ReportsCommand implements Callable<Integer> {
     private static final int ID_WIDTH = 10;
     private static final int TARGET_WIDTH = 19;
     private static final String STATUS = "status";
-    private static final List<String> ALLOWED_VERBS = List.of("plan", "epic", "needs", STATUS, "reports");
-    private static final List<List<String>> ALLOWED_DETAIL_HIERARCHIES = List.of(
-                        List.of("plan"), List.of("plan", "report"), List.of("plan", "findings"),
-                        List.of("plan", "watches"), List.of("plan", "timeline"), List.of("plan", "settings"),
-                        List.of("epic"), List.of("epic", "findings"), List.of("epic", "watches"),
-                        List.of("needs"), List.of(STATUS), List.of("reports"));
 
     private final OperatorContext context;
 
@@ -484,10 +479,6 @@ public final class ReportsCommand implements Callable<Integer> {
             if (args.isEmpty()) {
                 return "";
             }
-            var verb = args.getFirst();
-            if (!ALLOWED_VERBS.contains(verb)) {
-                return verb;
-            }
             var flag = forbiddenFlag(args);
             if (flag != null) {
                 return flag;
@@ -511,24 +502,28 @@ public final class ReportsCommand implements Callable<Integer> {
                 var parsed = PmOperator.rootCommandLine(context, out, err)
                                     .parseArgs(args.toArray(String[]::new));
                 var path = new ArrayList<String>();
-                var selected = parsed.subcommand();
-                while (selected != null) {
-                    path.add(selected.commandSpec().name());
-                    selected = selected.subcommand();
+                var leaf = parsed.subcommand();
+                while (leaf != null) {
+                    path.add(leaf.commandSpec().name());
+                    var next = leaf.subcommand();
+                    if (next == null) {
+                        break;
+                    }
+                    leaf = next;
                 }
-                if (path.isEmpty()) {
+                if (leaf == null || path.isEmpty()) {
                     return args.getFirst();
                 }
+                var command = leaf.commandSpec().userObject();
+                if (!command.getClass().isAnnotationPresent(ReadVerb.class)) {
+                    return path.getLast();
+                }
                 if (path.equals(List.of("plan", "settings"))) {
-                    var node = parsed.subcommand().subcommand();
-                    if (node.hasMatchedOption("--set") || node.hasMatchedOption("--remove")) {
-                        return node.hasMatchedOption("--set") ? "--set" : "--remove";
+                    if (leaf.hasMatchedOption("--set") || leaf.hasMatchedOption("--remove")) {
+                        return leaf.hasMatchedOption("--set") ? "--set" : "--remove";
                     }
                 }
-                if (ALLOWED_DETAIL_HIERARCHIES.contains(path)) {
-                    return null;
-                }
-                return path.getLast();
+                return null;
             } catch (CommandLine.ParameterException _) {
                 return args.getFirst();
             }

@@ -188,14 +188,15 @@ class RuntimeUpgradeCheckTest {
                              "release_date":"2026-10-11\\u001b]0;title\\u0007"}
                             """);
         var code = execute("runtime", "upgrade", "--check", "--consent", "check_updates");
-        var text = TestText.plain(out.toString());
+        var raw = out.toString();
 
         assertAll(
-                            () -> assertEquals(0, code, text + err.toString()),
-                            () -> assertFalse(text.contains("\u001b"), text),
-                            () -> assertFalse(text.contains("\u0007"), text),
-                            () -> assertTrue(text.contains("0.10.0"), text),
-                            () -> assertTrue(text.contains("2026-10-11"), text));
+                            () -> assertEquals(0, code, raw + err.toString()),
+                            () -> assertFalse(raw.contains("\u001b[31m"), raw),
+                            () -> assertFalse(raw.contains("\u001b]"), raw),
+                            () -> assertFalse(raw.contains("\u0007"), raw),
+                            () -> assertTrue(raw.contains("0.10.0"), raw),
+                            () -> assertTrue(raw.contains("2026-10-11"), raw));
     }
 
     private void stubCheckWith(String checkResponse) throws IOException {

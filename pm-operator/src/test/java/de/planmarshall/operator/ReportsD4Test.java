@@ -134,7 +134,10 @@ class ReportsD4Test {
 
         execute("reports", "open", "rep-1");
 
-        assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString());
+        assertAll(
+                            () -> assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString()),
+                            () -> assertTrue(requests.stream().anyMatch(r -> r.startsWith("GET ")
+                                                && !r.contains("/reports/")), requests.toString()));
     }
 
     @Test
@@ -145,7 +148,10 @@ class ReportsD4Test {
 
         execute("reports", "open", "rep-1");
 
-        assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString());
+        assertAll(
+                            () -> assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString()),
+                            () -> assertTrue(requests.stream().anyMatch(r -> r.startsWith("GET ")
+                                                && !r.contains("/reports/")), requests.toString()));
     }
 
     @Test
@@ -156,7 +162,8 @@ class ReportsD4Test {
 
         execute("reports", "open", "rep-1");
 
-        assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString());
+        assertTrue(requests.stream().anyMatch(r -> r.startsWith("GET /api/v1/reports?project=my-project")),
+                            requests.toString());
     }
 
     @Test
