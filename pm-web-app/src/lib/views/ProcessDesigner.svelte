@@ -161,6 +161,8 @@
   let lastValidatedText: string | null = null;
   /** The last completed validation answer, restored when an edited text returns to that text. */
   let lastValidatedResult: WorkflowValidationResult | null = null;
+  /** The project scope the last completed validation belonged to, so its cache is not reused elsewhere. */
+  let lastValidatedProject: string | null = null;
   /** The project the shown result was validated against, so the band names that scope. */
   let resultProject = $state<string | null>(null);
   let isPlacing = $state(false);
@@ -942,6 +944,7 @@
         structureStaleLine = null;
         lastValidatedText = null;
         lastValidatedResult = null;
+        lastValidatedProject = null;
         dirty = true;
         touched = true;
         const existing = units.find((unit) => unit.name === unitName);
@@ -1000,6 +1003,7 @@
     structureStaleLine = null;
     lastValidatedText = null;
     lastValidatedResult = null;
+    lastValidatedProject = null;
     outdated = false;
     placeMessage = '';
     placeStage = 'idle';
@@ -1055,6 +1059,7 @@
     structureStaleLine = null;
     lastValidatedText = null;
     lastValidatedResult = null;
+    lastValidatedProject = null;
     outdated = false;
     placeMessage = '';
     placeStage = 'idle';
@@ -1094,6 +1099,7 @@
     structureStaleLine = null;
     lastValidatedText = null;
     lastValidatedResult = null;
+    lastValidatedProject = null;
     outdated = false;
     placeMessage = '';
     placeStage = 'idle';
@@ -1417,6 +1423,7 @@
     structureStaleLine = null;
     lastValidatedText = null;
     lastValidatedResult = null;
+    lastValidatedProject = null;
     placeReplaces = false;
     outdated = false;
     touched = false;
@@ -1531,11 +1538,35 @@
       stateRanges.find((range) => bounded - 1 >= range.start && bounded - 1 <= range.end)?.id ??
       null;
     if (!textareaElement) return;
+    applyCursorToTextarea(bounded);
+  }
+
+  /**
+   * Applies the current cursor line to the textarea's selection and vertical scroll.
+   *
+   * @param line the 1-based line
+   */
+  function applyCursorToTextarea(line: number): void {
+    if (!textareaElement) return;
+    const bounded = Math.max(1, Math.min(line, lines.length));
     const offset = lines.slice(0, bounded - 1).join('\n').length + (bounded > 1 ? 1 : 0);
     textareaElement.setSelectionRange(offset, offset);
     const lineHeight = editorLineHeight();
     textareaElement.scrollTop = Math.max(0, (bounded - 3) * lineHeight);
     if (gutterElement) gutterElement.scrollTop = textareaElement.scrollTop;
+  }
+
+  /**
+   * Switches the phone tab; opening Text applies the line the header already shows, without
+   * taking the focus from where the choice was made.
+   *
+   * @param id the chosen phone tab
+   */
+  function selectPhoneTab(id: string): void {
+    phoneTab = id as PhoneTab;
+    if (phoneTab === 'text') {
+      void tick().then(() => applyCursorToTextarea(cursorLine));
+    }
   }
 
   /**
@@ -1914,7 +1945,7 @@
    */
   async function runValidation(mode: 'explicit' | 'quiet'): Promise<void> {
     if (mode === 'explicit') cancelQuietValidation();
-    else if (text === lastValidatedText) {
+    else if (text === lastValidatedText && projectId === lastValidatedProject) {
       if (lastValidatedResult) {
         marksResult = lastValidatedResult;
         structure = lastValidatedResult.structure ?? structure;
@@ -1954,6 +1985,7 @@
       if (!stillCurrent) return;
       lastValidatedText = submittedText;
       lastValidatedResult = validated;
+      lastValidatedProject = submittedProjectId;
       structure = validated.structure ?? structure;
       marksResult = validated;
       structureStaleLine = parseFailureLine(validated);
@@ -2079,6 +2111,7 @@
         // A finding returns to the editor with its marks; only a valid unit reaches the confirmation.
         lastValidatedText = submittedText;
         lastValidatedResult = validated;
+        lastValidatedProject = target;
         result = validated;
         resultProject = target;
         marksResult = validated;
@@ -2865,7 +2898,7 @@
         tabs={phoneTabs}
         active={phoneTab}
         label={$t('designer.view.title')}
-        onSelect={(id) => (phoneTab = id as PhoneTab)}
+        onSelect={selectPhoneTab}
       />
     </div>
     <WorkflowValidationResults
