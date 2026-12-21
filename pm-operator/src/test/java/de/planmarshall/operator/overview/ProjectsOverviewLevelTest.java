@@ -540,6 +540,9 @@ class ProjectsOverviewLevelTest {
 
         assertAll(
                             () -> assertTrue(rows.size() <= 4, "body fits 8 rows: " + rows),
+                            () -> assertEquals(3, rows.size(), "below MIN_ROWS the budget clamps to the band headings: " + rows),
+                            () -> assertTrue(rows.stream().allMatch(row -> row.id().startsWith(ProjectsOverviewLevel.BAND_PREFIX)),
+                                                rows.toString()),
                             () -> assertTrue(rows.stream().anyMatch(row -> row.id()
                                                 .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_NEEDS)))),
                             () -> assertTrue(rows.stream().anyMatch(row -> row.id()
@@ -571,6 +574,10 @@ class ProjectsOverviewLevelTest {
                                                 .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_RUNS)))),
                             () -> assertTrue(tight.stream().anyMatch(row -> row.id()
                                                 .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_ENDED)))),
+                            () -> assertTrue(tight.stream().anyMatch(row -> row.line().contains("Running plan 1")),
+                                                "the 20-row body keeps at least one running plan: " + tight),
+                            () -> assertTrue(tight.stream().anyMatch(row -> row.line().contains("Ended plan 1")),
+                                                "the 20-row body keeps at least one ended work item: " + tight),
                             () -> assertTrue(extreme.stream().anyMatch(row -> row.id()
                                                 .equals(ProjectsOverviewLevel.bandRowId(ProjectsOverviewLevel.BAND_RUNS)))),
                             () -> assertTrue(extreme.stream().anyMatch(row -> row.id()

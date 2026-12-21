@@ -1,0 +1,20 @@
+# Screen captures for PLAN-31: PLAN-21's overview and plan-view bands at 80x24, 120x40 and
+# 200x50 in en and de, and the degradation at 80x24 with TERM=dumb.
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys
+
+PLAN-31-overview-80x24-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | - | -
+PLAN-31-overview-120x40-en | running-work | - | plans | q | 120x40 | en_US.UTF-8 | - | -
+PLAN-31-overview-200x50-en | running-work | - | plans | q | 200x50 | en_US.UTF-8 | - | -
+PLAN-31-overview-80x24-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | - | -
+PLAN-31-overview-120x40-de | running-work | - | plans | q | 120x40 | de_DE.UTF-8 | - | -
+PLAN-31-overview-200x50-de | running-work | - | plans | q | 200x50 | de_DE.UTF-8 | - | -
+
+PLAN-31-plan-80x24-en | running-work | - | plan fix-relay | q | 80x24 | en_US.UTF-8 | - | -
+PLAN-31-plan-120x40-en | running-work | - | plan fix-relay | q | 120x40 | en_US.UTF-8 | - | -
+PLAN-31-plan-200x50-en | running-work | - | plan fix-relay | q | 200x50 | en_US.UTF-8 | - | -
+PLAN-31-plan-80x24-de | running-work | - | plan fix-relay | q | 80x24 | de_DE.UTF-8 | - | -
+PLAN-31-plan-120x40-de | running-work | - | plan fix-relay | q | 120x40 | de_DE.UTF-8 | - | -
+PLAN-31-plan-200x50-de | running-work | - | plan fix-relay | q | 200x50 | de_DE.UTF-8 | - | -
+
+PLAN-31-overview-dumb-80x24-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | TERM=dumb | -
+PLAN-31-plan-dumb-80x24-en | running-work | - | plan fix-relay | q | 80x24 | en_US.UTF-8 | TERM=dumb | -
