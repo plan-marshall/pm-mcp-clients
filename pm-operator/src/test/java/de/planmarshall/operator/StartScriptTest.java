@@ -108,10 +108,15 @@ class StartScriptTest {
                             () -> assertTrue(Files.readString(pidFile()).strip().matches("\\d+"),
                                                 Files.readString(pidFile()))
         );
-        ProcessHandle.of(Long.parseLong(Files.readString(pidFile()).strip()))
-                            .filter(handle -> handle.info().commandLine()
+        var pid = Long.parseLong(Files.readString(pidFile()).strip());
+        var handle = ProcessHandle.of(pid)
+                            .filter(candidate -> candidate.info().commandLine()
                                                 .map(line -> line.contains("PmOperator")).orElse(false))
-                            .ifPresent(ProcessHandle::destroy);
+                            .orElseThrow(() -> new AssertionError("the background process " + pid + " is gone"));
+        handle.descendants().toList().forEach(ProcessHandle::destroy);
+        handle.destroy();
+        assertTrue(handle.onExit().get(15, TimeUnit.SECONDS) != null,
+                            "the background process has ended before the temporary tree is removed");
     }
 
     /**

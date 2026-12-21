@@ -307,7 +307,9 @@ class PmConsoleBehaviourTest {
             } finally {
                 console.stop();
                 thread.interrupt();
+                thread.join(1_000);
             }
+            assertFalse(thread.isAlive(), "the SSE thread has ended before the terminal closes");
         }
         assertTrue(rendered.toString(StandardCharsets.UTF_8).contains("pm-operator [2 questions]"),
                             rendered.toString(StandardCharsets.UTF_8));
