@@ -348,6 +348,7 @@
             {#each node.calls as call, index (`${call.name}:${index}`)}
               <div
                 class="flow-rail__call"
+                role="group"
                 aria-label={$t('designer.flow.call', { unit: call.name })}
               >
                 <WorkflowIcon id={call.iconId} size={16} />
@@ -372,7 +373,11 @@
           {/if}
 
           {#if node.job}
-            <div class="flow-rail__job" aria-label={$t('designer.flow.job', { job: node.job.name })}>
+            <div
+              class="flow-rail__job"
+              role="group"
+              aria-label={$t('designer.flow.job', { job: node.job.name })}
+            >
               <WorkflowIcon id={node.job.iconId} size={16} />
               <span class="flow-rail__job-name">{node.job.name}</span>
             </div>
@@ -587,6 +592,8 @@
   }
 
   .flow-rail__label {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     font-family: var(--font-mono, monospace);
     font-size: var(--text-sm);
     font-weight: var(--weight-semibold);
@@ -622,8 +629,15 @@
     color: var(--color-text-secondary);
   }
 
-  .flow-rail__call-name,
+  .flow-rail__call-name {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    font-family: var(--font-mono, monospace);
+  }
+
   .flow-rail__job-name {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     font-family: var(--font-mono, monospace);
   }
 
@@ -658,6 +672,7 @@
   }
 
   .flow-rail__outcome {
+    overflow-wrap: anywhere;
     font-family: var(--font-mono, monospace);
   }
 

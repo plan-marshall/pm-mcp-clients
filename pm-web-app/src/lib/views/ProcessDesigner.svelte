@@ -148,9 +148,23 @@
   let digest = $state<string | null>(null);
 
   let result = $state<WorkflowValidationResult | null>(null);
+  /** The latest validation answer (explicit or quiet) whose findings mark the gutter and the flow. */
+  let marksResult = $state<WorkflowValidationResult | null>(null);
   let structure = $state<WorkflowStructure | null>(null);
+  /** The line from which the text does not parse, while the structure keeps its last parse. */
+  let structureStaleLine = $state<number | null>(null);
   let outdated = $state(false);
   let isValidating = $state(false);
+  /** The pending quiet-validation timer, restarted on every edit. */
+  let validationTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The text of the last completed validation, so an unchanged text sends no request again. */
+  let lastValidatedText: string | null = null;
+  /** The last completed validation answer, restored when an edited text returns to that text. */
+  let lastValidatedResult: WorkflowValidationResult | null = null;
+  /** The project scope the last completed validation belonged to, so its cache is not reused elsewhere. */
+  let lastValidatedProject: string | null = null;
+  /** The project the shown result was validated against, so the band names that scope. */
+  let resultProject = $state<string | null>(null);
   let isPlacing = $state(false);
   let notice = $state('');
   /** Whether the notice is a neutral status message rather than a danger alert. */
@@ -212,6 +226,37 @@
   /** The active tab of the left panel. */
   type PanelTab = 'units' | 'blocks' | 'about';
   let activePanel = $state<PanelTab>('units');
+  /** The active tab of the phone layout. */
+  type PhoneTab = 'input' | 'text' | 'flow' | 'about';
+  let phoneTab = $state<PhoneTab>('text');
+
+  /** The four tabs at phone width, read only. */
+  const phoneTabs = $derived<TabItem[]>([
+    {
+      id: 'input',
+      label: $t('designer.phone.tab.input'),
+      tabId: 'designer-phone-tab-input',
+      panelId: 'designer-phone-panel-input',
+    },
+    {
+      id: 'text',
+      label: $t('designer.pane.text'),
+      tabId: 'designer-phone-tab-text',
+      panelId: 'designer-phone-panel-text',
+    },
+    {
+      id: 'flow',
+      label: $t('designer.view.flow'),
+      tabId: 'designer-phone-tab-flow',
+      panelId: 'designer-phone-panel-flow',
+    },
+    {
+      id: 'about',
+      label: $t('designer.panel.about'),
+      tabId: 'designer-phone-tab-about',
+      panelId: 'designer-phone-panel-about',
+    },
+  ]);
   /** Whether the left panel is open as a drawer below the 64rem container breakpoint. */
   let drawerOpen = $state(false);
   let panelElement = $state<HTMLElement | null>(null);
@@ -263,6 +308,8 @@
   let placeDiff = $state<LineDiff | null>(null);
   /** The digest of the unit at the chosen level, which the placing replaces. */
   let placeDigest = $state<string | null>(null);
+  /** Whether the target level holds a unit at the header's name, which the placing replaces. */
+  let placeReplaces = $state(false);
   let conflictDiff = $state<LineDiff | null>(null);
   let landingSteps = $state<string[]>([]);
   let landingError = $state('');
@@ -301,16 +348,19 @@
   let isRemoving = $state(false);
   /** The installed-units heading: the focus goes there once a removed row is gone. */
 
+  /** The unit name the text's header gives; the placing uses it over the opened unit's name. */
+  let placedName = $derived(unitNameOf(text) ?? unitName);
+
   const placeTitle = $derived.by(() => {
-    if (placeStage === 'target') return $t('designer.place.question', { unit: unitName });
+    if (placeStage === 'target') return $t('designer.place.question', { unit: placedName });
     if (placeStage === 'diff') {
       return $t('designer.confirm.title', {
-        unit: unitName,
+        unit: placedName,
         target: placeTargetProject ? 'project' : 'machine',
         project: placeTargetProject ?? '',
       });
     }
-    if (placeStage === 'progress') return $t('designer.place.progress', { unit: unitName });
+    if (placeStage === 'progress') return $t('designer.place.progress', { unit: placedName });
     return $t('designer.place.action');
   });
 
@@ -414,9 +464,8 @@
 
   /** The lines a validation finding marks in the gutter. */
   let findingLines = $derived.by<Record<number, string>>(() => {
-    if (outdated) return {};
     const marked: Record<number, string> = {};
-    for (const finding of result?.findings ?? []) {
+    for (const finding of marksResult?.findings ?? []) {
       marked[finding.line] = finding.rule;
     }
     return marked;
@@ -427,8 +476,7 @@
     // A state id may be any word, `constructor` included: a null-prototype map keeps an absent
     // finding absent instead of handing back an inherited value.
     const found = Object.create(null) as Record<string, string>;
-    if (outdated) return found;
-    const findings = result?.findings ?? [];
+    const findings = marksResult?.findings ?? [];
     for (const range of stateRanges) {
       const finding = findings.find(
         (entry) => entry.line - 1 >= range.start && entry.line - 1 <= range.end,
@@ -692,6 +740,7 @@
   onDestroy(() => {
     mediaQuery?.removeEventListener('change', onMediaChange);
     window.removeEventListener('beforeunload', onBeforeUnload);
+    cancelQuietValidation();
     // A read or placement that returns after the view closed owns no address, editor or draft.
     destroyed = true;
     editorSession += 1;
@@ -889,7 +938,13 @@
         text = draft.text;
         digest = null;
         result = null;
+        resultProject = null;
+        marksResult = null;
         structure = null;
+        structureStaleLine = null;
+        lastValidatedText = null;
+        lastValidatedResult = null;
+        lastValidatedProject = null;
         dirty = true;
         touched = true;
         const existing = units.find((unit) => unit.name === unitName);
@@ -942,7 +997,13 @@
     text = '';
     digest = null;
     result = null;
+    resultProject = null;
+    marksResult = null;
     structure = null;
+    structureStaleLine = null;
+    lastValidatedText = null;
+    lastValidatedResult = null;
+    lastValidatedProject = null;
     outdated = false;
     placeMessage = '';
     placeStage = 'idle';
@@ -992,10 +1053,17 @@
     text = level?.text ?? '';
     digest = level?.digest ?? null;
     result = null;
+    resultProject = null;
+    marksResult = null;
     structure = null;
+    structureStaleLine = null;
+    lastValidatedText = null;
+    lastValidatedResult = null;
+    lastValidatedProject = null;
     outdated = false;
     placeMessage = '';
     placeStage = 'idle';
+    placeReplaces = false;
     touched = false;
     dirty = false;
     signatureDropped = false;
@@ -1003,6 +1071,7 @@
     appliedRouteUnitId = unit.name;
     appliedRouteLevel = openedLevel ? designerLevelOfWireLevel(openedLevel) : null;
     replaceDesignerRoute(projectId, unit.name, appliedRouteLevel, intent);
+    closeDrawerAfterAct();
   }
 
   /**
@@ -1024,10 +1093,17 @@
     text = defaultLevel.text;
     digest = null;
     result = null;
+    resultProject = null;
+    marksResult = null;
     structure = null;
+    structureStaleLine = null;
+    lastValidatedText = null;
+    lastValidatedResult = null;
+    lastValidatedProject = null;
     outdated = false;
     placeMessage = '';
     placeStage = 'idle';
+    placeReplaces = false;
     touched = false;
     dirty = true;
     signatureDropped = false;
@@ -1036,6 +1112,7 @@
     appliedRouteUnitId = unit.name;
     appliedRouteLevel = null;
     replaceDesignerRoute(projectId, unit.name, null, 'replace');
+    closeDrawerAfterAct();
   }
 
   /**
@@ -1160,13 +1237,16 @@
   /** Marks the result out of date, the draft changed, and keeps the draft. */
   function afterEdit(): void {
     invalidateValidation();
+    marksResult = null;
     outdated = result !== null;
     placeMessage = '';
     placeDiff = null;
     placeDigest = null;
+    placeReplaces = false;
     dirty = true;
     saveDraft();
     updateCursorFromTextarea();
+    scheduleQuietValidation();
   }
 
   /**
@@ -1337,10 +1417,17 @@
     text = content;
     digest = null;
     result = null;
+    resultProject = null;
+    marksResult = null;
     structure = null;
+    structureStaleLine = null;
+    lastValidatedText = null;
+    lastValidatedResult = null;
+    lastValidatedProject = null;
+    placeReplaces = false;
     outdated = false;
     touched = false;
-    dirty = true;
+    dirty = !isPhone;
     signatureDropped = false;
     notice = '';
     noticeNeutral = false;
@@ -1349,7 +1436,7 @@
     appliedRouteUnitId = name;
     appliedRouteLevel = null;
     replaceDesignerRoute(projectId, name, null, 'replace');
-    saveDraft();
+    if (!isPhone) saveDraft();
   }
 
   /** @param event the chosen file */
@@ -1451,11 +1538,46 @@
       stateRanges.find((range) => bounded - 1 >= range.start && bounded - 1 <= range.end)?.id ??
       null;
     if (!textareaElement) return;
+    applyCursorToTextarea(bounded);
+  }
+
+  /**
+   * Applies the current cursor line to the textarea's selection and vertical scroll.
+   *
+   * @param line the 1-based line
+   */
+  function applyCursorToTextarea(line: number): void {
+    if (!textareaElement) return;
+    const bounded = Math.max(1, Math.min(line, lines.length));
     const offset = lines.slice(0, bounded - 1).join('\n').length + (bounded > 1 ? 1 : 0);
     textareaElement.setSelectionRange(offset, offset);
-    const lineHeight = 1.6 * 14;
+    const lineHeight = editorLineHeight();
     textareaElement.scrollTop = Math.max(0, (bounded - 3) * lineHeight);
     if (gutterElement) gutterElement.scrollTop = textareaElement.scrollTop;
+  }
+
+  /**
+   * Switches the phone tab; opening Text applies the line the header already shows, without
+   * taking the focus from where the choice was made.
+   *
+   * @param id the chosen phone tab
+   */
+  function selectPhoneTab(id: string): void {
+    phoneTab = id as PhoneTab;
+    if (phoneTab === 'text') {
+      void tick().then(() => applyCursorToTextarea(cursorLine));
+    }
+  }
+
+  /**
+   * @returns the editor's line height, read from the one custom property the gutter, the text
+   *   and the scroll share
+   */
+  function editorLineHeight(): number {
+    if (!textareaElement) return 20;
+    const raw = getComputedStyle(textareaElement).getPropertyValue('--designer-line-height').trim();
+    const parsed = Number.parseFloat(raw);
+    return Number.isFinite(parsed) ? parsed : 20;
   }
 
   /**
@@ -1466,6 +1588,21 @@
   function selectLine(line: number): void {
     moveCursorToLine(line);
     textareaElement?.focus();
+  }
+
+  /**
+   * Jumps to a validation finding's line; on the phone the Text tab opens first so the source
+   * line is mounted, then the line is selected and focused.
+   *
+   * @param line the 1-based line
+   */
+  function selectLineFromBand(line: number): void {
+    if (!isPhone) {
+      selectLine(line);
+      return;
+    }
+    phoneTab = 'text';
+    void tick().then(() => selectLine(line));
   }
 
   /**
@@ -1650,6 +1787,15 @@
     });
   }
 
+  /** Closes the open drawer after a unit act and gives the focus back to its opener. */
+  function closeDrawerAfterAct(): void {
+    if (!drawerOpen) return;
+    drawerOpen = false;
+    void tick().then(() => {
+      if (panelOpenButton?.isConnected) panelOpenButton.focus();
+    });
+  }
+
   /**
    * Opens the unit a call names in the designer, at its level in force, one step down.
    *
@@ -1730,7 +1876,7 @@
         onclick: () => guardDraft(() => startFromCopy(unit)),
       });
     }
-    if (!(unit.name === unitName && isCompiledLevel)) {
+    if (!isPhone && !(unit.name === unitName && isCompiledLevel)) {
       items.push({
         id: `unit-remove-${unit.name}`,
         label: $t('designer.remove.action'),
@@ -1747,24 +1893,80 @@
     }
   }
 
+  /** Cancels a pending quiet-validation timer. */
+  function cancelQuietValidation(): void {
+    if (validationTimer !== null) {
+      clearTimeout(validationTimer);
+      validationTimer = null;
+    }
+  }
+
+  /** Schedules the quiet validation one second after the last edit. */
+  function scheduleQuietValidation(): void {
+    cancelQuietValidation();
+    validationTimer = setTimeout(() => {
+      validationTimer = null;
+      void runValidation('quiet');
+    }, 1000);
+  }
+
+  /**
+   * @param validated a validation answer
+   * @returns the line from which the text does not parse, or null when the parse passed
+   */
+  function parseFailureLine(validated: WorkflowValidationResult): number | null {
+    const parseStage = validated.stages?.find((stage) => stage.name === 'parse');
+    const parseFailed = parseStage
+      ? parseStage.status === 'failed'
+      : validated.findings.some((finding) => finding.stage === 'parse');
+    if (!parseFailed) return null;
+    const finding =
+      validated.findings.find((entry) => entry.stage === 'parse') ?? validated.findings[0];
+    return finding?.line ?? 1;
+  }
+
   /** Retires a running validation so its late answer can never become the current result. */
   function invalidateValidation(): void {
+    cancelQuietValidation();
     validationToken += 1;
     isValidating = false;
   }
 
+  /** The explicit Validate: announces its result through the band and unlocks placing. */
   async function validate(): Promise<void> {
+    await runValidation('explicit');
+  }
+
+  /**
+   * Sends the text to the validate request. The explicit mode announces and becomes the result
+   * that enables placing; the quiet mode only refreshes the structure and the line marks.
+   *
+   * @param mode whether the operator pressed Validate or the quiet timer fired
+   */
+  async function runValidation(mode: 'explicit' | 'quiet'): Promise<void> {
+    if (mode === 'explicit') cancelQuietValidation();
+    else if (text === lastValidatedText && projectId === lastValidatedProject) {
+      if (lastValidatedResult) {
+        marksResult = lastValidatedResult;
+        structure = lastValidatedResult.structure ?? structure;
+        structureStaleLine = parseFailureLine(lastValidatedResult);
+      }
+      return;
+    }
     const token = ++validationToken;
     const submittedText = text;
-    const submittedUnitName = unitName;
+    const submittedUnitName = placedName;
+    const submittedOpenedUnit = unitName;
     const submittedUnitKind = unitKind;
     const submittedProjectId = projectId;
-    const submittedDigest = digest;
+    const submittedDigest = placedName === unitName ? digest : null;
     const submittedOpenedLevel = openedLevel;
     const submittedCopied = copiedDraft;
-    isValidating = true;
-    notice = '';
-    noticeNeutral = false;
+    if (mode === 'explicit') {
+      isValidating = true;
+      notice = '';
+      noticeNeutral = false;
+    }
     try {
       const validated = await apiClient.validateWorkflow({
         text: submittedText,
@@ -1776,28 +1978,36 @@
       const stillCurrent =
         token === validationToken &&
         text === submittedText &&
-        unitName === submittedUnitName &&
+        unitName === submittedOpenedUnit &&
         projectId === submittedProjectId &&
         openedLevel === submittedOpenedLevel &&
         copiedDraft === submittedCopied;
       if (!stillCurrent) return;
-      result = validated;
+      lastValidatedText = submittedText;
+      lastValidatedResult = validated;
+      lastValidatedProject = submittedProjectId;
       structure = validated.structure ?? structure;
-      outdated = false;
+      marksResult = validated;
+      structureStaleLine = parseFailureLine(validated);
+      if (mode === 'explicit') {
+        result = validated;
+        resultProject = submittedProjectId;
+        outdated = false;
+      }
     } catch {
       const stillCurrent =
         token === validationToken &&
         text === submittedText &&
-        unitName === submittedUnitName &&
+        unitName === submittedOpenedUnit &&
         projectId === submittedProjectId &&
         openedLevel === submittedOpenedLevel &&
         copiedDraft === submittedCopied;
-      if (stillCurrent) {
+      if (stillCurrent && mode === 'explicit') {
         notice = $t('designer.validate.failed');
         noticeNeutral = false;
       }
     } finally {
-      if (token === validationToken) isValidating = false;
+      if (mode === 'explicit' && token === validationToken) isValidating = false;
     }
   }
 
@@ -1809,6 +2019,7 @@
     landingError = '';
     landingSteps = [];
     placeDigest = null;
+    placeReplaces = false;
   }
 
   /**
@@ -1840,18 +2051,24 @@
     text: string;
     level: string;
     digest: string | null;
+    replaces: boolean;
   } {
-    const existing = targetUnits.find((unit) => unit.name === unitName);
+    const existing = targetUnits.find((unit) => unit.name === placedName);
     const wanted = target ? 'project' : 'machine';
-    if (!existing) return { text: '', level: wanted, digest: null };
+    if (!existing) return { text: '', level: wanted, digest: null, replaces: false };
     const exact = existing.levels.find((entry) => entry.level === wanted);
-    if (exact) return { text: exact.text, level: wanted, digest: exact.digest };
+    if (exact) return { text: exact.text, level: wanted, digest: exact.digest, replaces: true };
     // The target level has no copy: the comparison falls back to the level in force there, but
     // the placing creates a copy and replaces nothing.
     const inForce =
       existing.levels.find((entry) => entry.level === existing.level_in_force) ??
       existing.levels[0];
-    return { text: inForce?.text ?? '', level: inForce?.level ?? wanted, digest: null };
+    return {
+      text: inForce?.text ?? '',
+      level: inForce?.level ?? wanted,
+      digest: null,
+      replaces: false,
+    };
   }
 
   /**
@@ -1869,20 +2086,60 @@
     // answer that arrives afterwards is dropped instead of reopening a dialogue nobody sees.
     const token = ++placeCompareToken;
     const target = placeTargetProject;
+    const submittedText = text;
+    const submittedName = placedName;
+    const validationAtStart = validationToken;
     isComparing = true;
     landingError = '';
     placeDiff = null;
     placeOutcomeUnknown = false;
     try {
+      const validated = await apiClient.validateWorkflow({
+        text: submittedText,
+        unit_name: submittedName,
+        unit_kind: unitKind,
+        project: target,
+      });
+      if (
+        token !== placeCompareToken ||
+        text !== submittedText ||
+        validationToken !== validationAtStart
+      ) {
+        return;
+      }
+      if (!validated.valid) {
+        // A finding returns to the editor with its marks; only a valid unit reaches the confirmation.
+        lastValidatedText = submittedText;
+        lastValidatedResult = validated;
+        lastValidatedProject = target;
+        result = validated;
+        resultProject = target;
+        marksResult = validated;
+        outdated = false;
+        structure = validated.structure ?? structure;
+        structureStaleLine = parseFailureLine(validated);
+        placeStage = 'idle';
+        placeDiff = null;
+        placeDigest = null;
+        placeReplaces = false;
+        return;
+      }
       const targetUnits = await placementUnits(target);
-      if (token !== placeCompareToken) return;
+      if (token !== placeCompareToken || text !== submittedText) return;
       const baseline = baselineOf(targetUnits, target);
       placeAgainst = $t(`designer.level.${baseline.level}`);
       placeComparedTarget = target;
       placeDigest = baseline.digest;
+      placeReplaces = baseline.replaces;
       placeDiff = diffLines(baseline.text, text);
     } catch (err: unknown) {
-      if (token !== placeCompareToken) return;
+      if (
+        token !== placeCompareToken ||
+        text !== submittedText ||
+        validationToken !== validationAtStart
+      ) {
+        return;
+      }
       placeFailure = 'compare';
       landingError = actFailureReason(err, $t('system.action.failed'));
       placeStage = 'failed';
@@ -1912,11 +2169,14 @@
 
   /** @returns the path a placing writes, for the progress lines */
   function targetPath(): string {
-    return placeComparedTarget ? `.marshall/config/${unitName}.pmwf` : `workflows/${unitName}.pmwf`;
+    return placeComparedTarget
+      ? `.marshall/config/${placedName}.pmwf`
+      : `workflows/${placedName}.pmwf`;
   }
 
   /**
-   * Places the open unit at the chosen level; the dialogue opens only for a valid, current result.
+   * Places the unit under the header's name at the chosen level; the dialogue opens only for a
+   * valid, current result.
    */
   async function place(): Promise<void> {
     // The text can still be edited behind the open dialogue: only a valid, current result is placed,
@@ -1928,7 +2188,7 @@
       return;
     }
     const submittedTarget = placeComparedTarget;
-    const submittedUnitName = unitName;
+    const submittedUnitName = placedName;
     const submittedUnitKind = unitKind;
     const submittedText = text;
     const submittedDigest = placeDigest;
@@ -2169,6 +2429,387 @@
   {/if}
 {/snippet}
 
+{#snippet intakeSection()}
+  <section class="designer__intake" aria-labelledby="designer-intake-title">
+    <h2 id="designer-intake-title" class="designer__intake-title">
+      {$t('designer.open.title')}
+    </h2>
+    <SegmentedControl
+      options={intakeOptions}
+      value={intakeMode}
+      label={$t('designer.open.question')}
+      onChange={(id) => {
+        intakeMode = id as IntakeMode;
+      }}
+      data-testid="intake-mode-control"
+    />
+
+    {#if intakeMode === 'upload'}
+      <div class="intake-panel">
+        <TextField
+          id="designer-file"
+          label={$t('designer.input.upload')}
+          hint={$t('designer.input.upload_hint', { limit: $t('designer.input.limit') })}
+          type="file"
+          accept=".pmwf,.txt,text/plain"
+          look="bare"
+          class="intake-file"
+          onchange={handleFile}
+          testid="designer-file-input"
+        />
+      </div>
+    {:else if intakeMode === 'paste'}
+      <div class="intake-panel">
+        <TextArea
+          id="designer-paste"
+          label={$t('designer.input.paste')}
+          bind:value={pasteText}
+          spellcheck={false}
+          rows={4}
+          testid="designer-paste"
+        />
+        <Button variant="secondary" onclick={openPastedText} data-testid="designer-paste-open">
+          {$t('designer.input.open_paste')}
+        </Button>
+      </div>
+    {:else if intakeMode === 'template'}
+      <div class="intake-panel">
+        <p class="text-muted text-sm">{$t('designer.input.template_hint')}</p>
+        <Button variant="secondary" onclick={startFromTemplate} data-testid="designer-template">
+          {$t('designer.input.open_template')}
+        </Button>
+      </div>
+    {:else}
+      <p class="text-muted text-sm">{$t('designer.input.installed_hint')}</p>
+    {/if}
+
+    {#if intakeError}
+      <p class="designer__notice" role="alert" data-testid="designer-intake-error">
+        {intakeError}
+      </p>
+    {/if}
+  </section>
+{/snippet}
+
+{#snippet aboutPanel(prefix: string)}
+  {#if hasFrontmatter}
+    <section class="frontmatter" aria-labelledby={`${prefix}frontmatter-title`}>
+      <h2 id={`${prefix}frontmatter-title`} class="designer__structure-title">
+        {$t('designer.frontmatter.title')}
+      </h2>
+
+      {#if needsAuthor && !isPhone}
+        <div class="frontmatter__author-ask">
+          <TextField
+            id={`${prefix}designer-author`}
+            label={$t('designer.frontmatter.author')}
+            bind:value={authorDraft}
+            testid="designer-author-input"
+          />
+          <Button
+            variant="secondary"
+            onclick={rememberAuthor}
+            data-testid="designer-author-save"
+          >
+            {$t('designer.frontmatter.author_save')}
+          </Button>
+        </div>
+      {/if}
+
+      <TextField
+        label={$t('designer.frontmatter.name')}
+        value={frontmatter.displayName}
+        readonly={isReadOnly}
+        oninput={(event) => setField('displayName', event.currentTarget.value)}
+        testid="frontmatter-name"
+      />
+      {@render fieldFinding('name', frontmatterFieldLines.displayName)}
+      <TextField
+        label={$t('designer.frontmatter.description')}
+        value={frontmatter.description}
+        readonly={isReadOnly}
+        oninput={(event) => setField('description', event.currentTarget.value)}
+        testid="frontmatter-description"
+      />
+      {@render fieldFinding('description', frontmatterFieldLines.description)}
+      <TextField
+        label={$t('designer.frontmatter.type')}
+        value={frontmatter.type}
+        readonly={isReadOnly || isReplacing}
+        oninput={(event) => setField('type', event.currentTarget.value)}
+        testid="frontmatter-type"
+      />
+      {@render fieldFinding('type', frontmatterFieldLines.type)}
+      {#if isReplacing}
+        <p class="frontmatter__kept text-muted text-xs">
+          {$t('designer.frontmatter.interface_kept')}
+        </p>
+      {/if}
+      <Field id={`${prefix}designer-icon`} label={$t('designer.frontmatter.icon')}>
+        <div class="frontmatter__icon">
+          <WorkflowIcon id={currentIcon} size={20} />
+          <TextField
+            inline
+            look="bare"
+            class="frontmatter__input"
+            id={`${prefix}designer-icon`}
+            value={frontmatter.icon}
+            readonly={isReadOnly}
+            oninput={(event) => setField('icon', event.currentTarget.value)}
+            data-dsl-token="true"
+            testid="frontmatter-icon"
+          />
+        </div>
+      </Field>
+      {@render fieldFinding('icon', frontmatterFieldLines.icon)}
+      <TextField
+        label={$t('designer.frontmatter.entries')}
+        value={frontmatter.entries.map((entry) => entry.id).join(', ')}
+        readonly={isReadOnly || isReplacing}
+        oninput={(event) => setInterface('entries', event.currentTarget.value)}
+        testid="frontmatter-entries"
+      />
+      {#if frontmatter.entries.length > 0}
+        <ul class="frontmatter__interface" data-testid="frontmatter-entries-rows">
+          {#each frontmatter.entries as entry, index (`${index}:${entry.id}`)}
+            {@const rowSuffix = frontmatter.entries.some(
+              (other, otherIndex) => other.id === entry.id && otherIndex !== index,
+            )
+              ? `-${index}`
+              : ''}
+            <li
+              class="frontmatter__interface-row"
+              data-testid={`frontmatter-entry-${entry.id}${rowSuffix}`}
+            >
+              <code id={`${prefix}frontmatter-entry-id-${index}`}>{entry.id}</code>
+              <TextArea
+                inline
+                look="bare"
+                rows={1}
+                class="frontmatter__description"
+                aria-labelledby={`${prefix}frontmatter-entry-id-${index}`}
+                value={entry.description ?? ''}
+                readonly={isReadOnly || isReplacing}
+                oninput={(event) =>
+                  setInterfaceDescription('entries', entry.id, index, event.currentTarget.value)}
+                testid={`frontmatter-entry-description-${entry.id}${rowSuffix}`}
+              />
+              {@render fieldFinding(
+                `entry-${entry.id}`,
+                frontmatterFieldLines[`entry:${entry.id}`],
+              )}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <TextField
+        label={$t('designer.frontmatter.exits')}
+        value={frontmatter.exits.map((entry) => entry.id).join(', ')}
+        readonly={isReadOnly || isReplacing}
+        oninput={(event) => setInterface('exits', event.currentTarget.value)}
+        testid="frontmatter-exits"
+      />
+      {#if frontmatter.exits.length > 0}
+        <ul class="frontmatter__interface" data-testid="frontmatter-exits-rows">
+          {#each frontmatter.exits as entry, index (`${index}:${entry.id}`)}
+            {@const rowSuffix = frontmatter.exits.some(
+              (other, otherIndex) => other.id === entry.id && otherIndex !== index,
+            )
+              ? `-${index}`
+              : ''}
+            <li
+              class="frontmatter__interface-row"
+              data-testid={`frontmatter-exit-${entry.id}${rowSuffix}`}
+            >
+              <code id={`${prefix}frontmatter-exit-id-${index}`}>{entry.id}</code>
+              <TextArea
+                inline
+                look="bare"
+                rows={1}
+                class="frontmatter__description"
+                aria-labelledby={`${prefix}frontmatter-exit-id-${index}`}
+                value={entry.description ?? ''}
+                readonly={isReadOnly || isReplacing}
+                oninput={(event) =>
+                  setInterfaceDescription('exits', entry.id, index, event.currentTarget.value)}
+                testid={`frontmatter-exit-description-${entry.id}${rowSuffix}`}
+              />
+              {@render fieldFinding(
+                `exit-${entry.id}`,
+                frontmatterFieldLines[`exit:${entry.id}`],
+              )}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <TextField
+        label={$t('designer.frontmatter.author_label')}
+        value={frontmatter.author}
+        readonly={isReadOnly}
+        oninput={(event) => setField('author', event.currentTarget.value)}
+        testid="frontmatter-author"
+      />
+      {@render fieldFinding('author', frontmatterFieldLines.author)}
+      <TextField
+        label={$t('designer.frontmatter.modified')}
+        value={frontmatter.modified}
+        readonly={isReadOnly}
+        oninput={(event) => setField('modified', event.currentTarget.value)}
+        testid="frontmatter-modified"
+      />
+      {@render fieldFinding('modified', frontmatterFieldLines.modified)}
+      <TextField
+        label={$t('designer.frontmatter.release')}
+        value={frontmatter.release}
+        readonly={isReadOnly}
+        oninput={(event) => setField('release', event.currentTarget.value)}
+        testid="frontmatter-release"
+      />
+      {@render fieldFinding('release', frontmatterFieldLines.release)}
+      <p class="frontmatter__signature text-muted text-xs">
+        {$t('designer.frontmatter.signature')}:
+        {frontmatter.signature || $t('designer.frontmatter.signature_none')}
+      </p>
+      {#if frontmatterRange}
+        <p
+          class="frontmatter__written text-muted text-xs"
+          data-testid="frontmatter-written-at"
+        >
+          {$t('designer.about.written_at', {
+            from: frontmatterRange.from,
+            to: frontmatterRange.to,
+          })}
+        </p>
+      {/if}
+    </section>
+  {:else}
+    <div class="frontmatter__missing">
+      <p class="text-muted text-sm">{$t('designer.frontmatter.add')}</p>
+      {#if !isReadOnly}
+        <Button variant="secondary" onclick={addFrontmatter} data-testid="frontmatter-add">
+          {$t('designer.frontmatter.add_action')}
+        </Button>
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet textPane()}
+  <section class="designer__text-pane" aria-label={$t('designer.pane.text')}>
+    <div class="designer__text-head">
+      <Button
+        look="bare"
+        class="designer__panel-open"
+        onclick={openDrawer}
+        aria-expanded={drawerOpen}
+        aria-controls="designer-panel"
+        bind:buttonElement={panelOpenButton}
+        data-testid="panel-open"
+      >
+        {$t('designer.panel.open')}
+      </Button>
+      <h2 class="designer__pane-title">{$t('designer.pane.text')}</h2>
+      <span class="text-muted text-xs">{cursorLine} / {lines.length}</span>
+    </div>
+    <div class="designer__editor-wrap">
+      <div
+        class="designer__gutter"
+        aria-hidden="true"
+        bind:this={gutterElement}
+        data-testid="designer-gutter"
+      >
+        {#each lines as _, index}
+          <Button
+            look="bare"
+            class="gutter-line {cursorLine === index + 1 ? 'gutter-line--active' : ''} {findingLines[
+              index + 1
+            ]
+              ? 'gutter-line--finding'
+              : ''}"
+            tabindex="-1"
+            onclick={() => selectLine(index + 1)}
+          >
+            {#if findingLines[index + 1]}<Icon name="state.error" size={16} />{/if}{index + 1}
+          </Button>
+        {/each}
+      </div>
+      <TextArea
+        inline
+        look="bare"
+        class="designer__editor"
+        bind:element={textareaElement}
+        bind:value={text}
+        oninput={onTextEdited}
+        onclick={updateCursorFromTextarea}
+        onkeyup={updateCursorFromTextarea}
+        onscroll={syncGutterScroll}
+        readonly={isReadOnly}
+        spellcheck={false}
+        data-code-editor="true"
+        testid="workflow-text"
+        aria-label={$t('designer.pane.text')}
+      />
+    </div>
+  </section>
+{/snippet}
+
+{#snippet flowPane()}
+  <section
+    class="designer__structure"
+    aria-label={$t('designer.pane.structure')}
+    data-testid="structure-pane"
+  >
+    {#if structureStaleLine !== null}
+      <p class="designer__structure-stale" data-testid="structure-stale">
+        {$t('designer.structure.not_parsed', { line: structureStaleLine })}
+      </p>
+    {/if}
+    <div
+      class="designer__flow"
+      role="group"
+      data-testid="designer-flow"
+      {@attach attachFlowKeydown}
+    >
+      <div class="designer__flow-head">
+        <h2 class="designer__structure-title">{$t('designer.pane.structure')}</h2>
+        <SegmentedControl
+          options={viewOptions}
+          value={processView}
+          label={$t('designer.view.switch')}
+          onChange={(id) => setProcessView(id as FlowView)}
+          data-testid="designer-view-switch"
+        />
+      </div>
+      {#if structure}
+        {#if processView === 'flow'}
+          <FlowRail
+            nodes={flowNodes}
+            entries={flowEntries}
+            exits={flowExits}
+            label={$t('designer.flow.name', {
+              unit: structure.display_name || unitName,
+            })}
+            selectedId={activeStateId}
+            note={$t('designer.flow.first_step')}
+            onSelect={selectRailNode}
+            onOpenCall={openCalledUnit}
+          />
+        {:else}
+          <OutlineTree
+            rows={structureOutline}
+            label={$t('designer.pane.structure')}
+            selectedId={activeStateId ? `state:${activeStateId}` : null}
+            onSelect={selectOutlineRow}
+            onActivate={(row) => openCalledUnit(row.label)}
+          />
+        {/if}
+      {:else}
+        <p class="designer__structure-empty">—</p>
+      {/if}
+    </div>
+  </section>
+{/snippet}
+
 <svelte:window onclick={onDrawerWindowClick} />
 
 <div class="designer" data-testid="process-designer">
@@ -2250,68 +2891,29 @@
   {/if}
 
   {#if !isPhone}
-    <section class="designer__intake" aria-labelledby="designer-intake-title">
-      <h2 id="designer-intake-title" class="designer__intake-title">
-        {$t('designer.open.title')}
-      </h2>
-      <SegmentedControl
-        options={intakeOptions}
-        value={intakeMode}
-        label={$t('designer.open.question')}
-        onChange={(id) => {
-          intakeMode = id as IntakeMode;
-        }}
-        data-testid="intake-mode-control"
+    {@render intakeSection()}
+  {:else}
+    <div class="designer__phone-tabs" data-testid="designer-phone-tabs">
+      <Tabs
+        tabs={phoneTabs}
+        active={phoneTab}
+        label={$t('designer.view.title')}
+        onSelect={selectPhoneTab}
       />
-
-      {#if intakeMode === 'upload'}
-        <div class="intake-panel">
-          <TextField
-            id="designer-file"
-            label={$t('designer.input.upload')}
-            hint={$t('designer.input.upload_hint', { limit: $t('designer.input.limit') })}
-            type="file"
-            accept=".pmwf,.txt,text/plain"
-            look="bare"
-            class="intake-file"
-            onchange={handleFile}
-            testid="designer-file-input"
-          />
-        </div>
-      {:else if intakeMode === 'paste'}
-        <div class="intake-panel">
-          <TextArea
-            id="designer-paste"
-            label={$t('designer.input.paste')}
-            bind:value={pasteText}
-            spellcheck={false}
-            rows={4}
-            testid="designer-paste"
-          />
-          <Button variant="secondary" onclick={openPastedText} data-testid="designer-paste-open">
-            {$t('designer.input.open_paste')}
-          </Button>
-        </div>
-      {:else if intakeMode === 'template'}
-        <div class="intake-panel">
-          <p class="text-muted text-sm">{$t('designer.input.template_hint')}</p>
-          <Button variant="secondary" onclick={startFromTemplate} data-testid="designer-template">
-            {$t('designer.input.open_template')}
-          </Button>
-        </div>
-      {:else}
-        <p class="text-muted text-sm">{$t('designer.input.installed_hint')}</p>
-      {/if}
-
-      {#if intakeError}
-        <p class="designer__notice" role="alert" data-testid="designer-intake-error">
-          {intakeError}
-        </p>
-      {/if}
-    </section>
+    </div>
+    <WorkflowValidationResults
+      {result}
+      projectLabel={resultProject ?? ''}
+      {outdated}
+      onPreview={() => (previewOpen = true)}
+      onSelectLine={selectLineFromBand}
+    />
   {/if}
 
-  <div class="designer__workspace">
+  <div
+    class="designer__workspace"
+    class:designer__workspace--phone={isPhone}
+  >
     <aside
       class="designer__panel"
       class:designer__panel--drawer-open={drawerOpen}
@@ -2322,12 +2924,14 @@
       onfocusout={onPanelFocusOut}
       {@attach attachPanelKeydown}
     >
-      <Tabs
-        tabs={panelTabs}
-        active={activePanel}
-        label={$t('designer.panel.label')}
-        onSelect={(id) => (activePanel = id as PanelTab)}
-      />
+      {#if !isPhone || drawerOpen}
+        <Tabs
+          tabs={panelTabs}
+          active={activePanel}
+          label={$t('designer.panel.label')}
+          onSelect={(id) => (activePanel = id as PanelTab)}
+        />
+      {/if}
 
       <div
         class="designer__panel-body designer__panel-body--units"
@@ -2448,324 +3052,47 @@
         hidden={activePanel !== 'about'}
         data-testid="panel-about"
       >
-        {#if hasFrontmatter}
-          <section class="frontmatter" aria-labelledby="frontmatter-title">
-            <h2 id="frontmatter-title" class="designer__structure-title">
-              {$t('designer.frontmatter.title')}
-            </h2>
-
-            {#if needsAuthor && !isPhone}
-              <div class="frontmatter__author-ask">
-                <TextField
-                  id="designer-author"
-                  label={$t('designer.frontmatter.author')}
-                  bind:value={authorDraft}
-                  testid="designer-author-input"
-                />
-                <Button
-                  variant="secondary"
-                  onclick={rememberAuthor}
-                  data-testid="designer-author-save"
-                >
-                  {$t('designer.frontmatter.author_save')}
-                </Button>
-              </div>
-            {/if}
-
-            <TextField
-              label={$t('designer.frontmatter.name')}
-              value={frontmatter.displayName}
-              readonly={isReadOnly}
-              oninput={(event) => setField('displayName', event.currentTarget.value)}
-              testid="frontmatter-name"
-            />
-            {@render fieldFinding('name', frontmatterFieldLines.displayName)}
-            <TextField
-              label={$t('designer.frontmatter.description')}
-              value={frontmatter.description}
-              readonly={isReadOnly}
-              oninput={(event) => setField('description', event.currentTarget.value)}
-              testid="frontmatter-description"
-            />
-            {@render fieldFinding('description', frontmatterFieldLines.description)}
-            <TextField
-              label={$t('designer.frontmatter.type')}
-              value={frontmatter.type}
-              readonly={isReadOnly || isReplacing}
-              oninput={(event) => setField('type', event.currentTarget.value)}
-              testid="frontmatter-type"
-            />
-            {@render fieldFinding('type', frontmatterFieldLines.type)}
-            {#if isReplacing}
-              <p class="frontmatter__kept text-muted text-xs">
-                {$t('designer.frontmatter.interface_kept')}
-              </p>
-            {/if}
-            <Field id="designer-icon" label={$t('designer.frontmatter.icon')}>
-              <div class="frontmatter__icon">
-                <WorkflowIcon id={currentIcon} size={20} />
-                <TextField
-                  inline
-                  look="bare"
-                  class="frontmatter__input"
-                  id="designer-icon"
-                  value={frontmatter.icon}
-                  readonly={isReadOnly}
-                  oninput={(event) => setField('icon', event.currentTarget.value)}
-                  data-dsl-token="true"
-                  testid="frontmatter-icon"
-                />
-              </div>
-            </Field>
-            {@render fieldFinding('icon', frontmatterFieldLines.icon)}
-            <TextField
-              label={$t('designer.frontmatter.entries')}
-              value={frontmatter.entries.map((entry) => entry.id).join(', ')}
-              readonly={isReadOnly || isReplacing}
-              oninput={(event) => setInterface('entries', event.currentTarget.value)}
-              testid="frontmatter-entries"
-            />
-            {#if frontmatter.entries.length > 0}
-              <ul class="frontmatter__interface" data-testid="frontmatter-entries-rows">
-                {#each frontmatter.entries as entry, index (`${index}:${entry.id}`)}
-                  {@const rowSuffix = frontmatter.entries.some(
-                    (other, otherIndex) => other.id === entry.id && otherIndex !== index,
-                  )
-                    ? `-${index}`
-                    : ''}
-                  <li
-                    class="frontmatter__interface-row"
-                    data-testid={`frontmatter-entry-${entry.id}${rowSuffix}`}
-                  >
-                    <code id={`frontmatter-entry-id-${index}`}>{entry.id}</code>
-                    <TextArea
-                      inline
-                      look="bare"
-                      rows={1}
-                      class="frontmatter__description"
-                      aria-labelledby={`frontmatter-entry-id-${index}`}
-                      value={entry.description ?? ''}
-                      readonly={isReadOnly || isReplacing}
-                      oninput={(event) =>
-                        setInterfaceDescription('entries', entry.id, index, event.currentTarget.value)}
-                      testid={`frontmatter-entry-description-${entry.id}${rowSuffix}`}
-                    />
-                    {@render fieldFinding(
-                      `entry-${entry.id}`,
-                      frontmatterFieldLines[`entry:${entry.id}`],
-                    )}
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-            <TextField
-              label={$t('designer.frontmatter.exits')}
-              value={frontmatter.exits.map((entry) => entry.id).join(', ')}
-              readonly={isReadOnly || isReplacing}
-              oninput={(event) => setInterface('exits', event.currentTarget.value)}
-              testid="frontmatter-exits"
-            />
-            {#if frontmatter.exits.length > 0}
-              <ul class="frontmatter__interface" data-testid="frontmatter-exits-rows">
-                {#each frontmatter.exits as entry, index (`${index}:${entry.id}`)}
-                  {@const rowSuffix = frontmatter.exits.some(
-                    (other, otherIndex) => other.id === entry.id && otherIndex !== index,
-                  )
-                    ? `-${index}`
-                    : ''}
-                  <li
-                    class="frontmatter__interface-row"
-                    data-testid={`frontmatter-exit-${entry.id}${rowSuffix}`}
-                  >
-                    <code id={`frontmatter-exit-id-${index}`}>{entry.id}</code>
-                    <TextArea
-                      inline
-                      look="bare"
-                      rows={1}
-                      class="frontmatter__description"
-                      aria-labelledby={`frontmatter-exit-id-${index}`}
-                      value={entry.description ?? ''}
-                      readonly={isReadOnly || isReplacing}
-                      oninput={(event) =>
-                        setInterfaceDescription('exits', entry.id, index, event.currentTarget.value)}
-                      testid={`frontmatter-exit-description-${entry.id}${rowSuffix}`}
-                    />
-                    {@render fieldFinding(
-                      `exit-${entry.id}`,
-                      frontmatterFieldLines[`exit:${entry.id}`],
-                    )}
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-            <TextField
-              label={$t('designer.frontmatter.author_label')}
-              value={frontmatter.author}
-              readonly={isReadOnly}
-              oninput={(event) => setField('author', event.currentTarget.value)}
-              testid="frontmatter-author"
-            />
-            {@render fieldFinding('author', frontmatterFieldLines.author)}
-            <TextField
-              label={$t('designer.frontmatter.modified')}
-              value={frontmatter.modified}
-              readonly={isReadOnly}
-              oninput={(event) => setField('modified', event.currentTarget.value)}
-              testid="frontmatter-modified"
-            />
-            {@render fieldFinding('modified', frontmatterFieldLines.modified)}
-            <TextField
-              label={$t('designer.frontmatter.release')}
-              value={frontmatter.release}
-              readonly={isReadOnly}
-              oninput={(event) => setField('release', event.currentTarget.value)}
-              testid="frontmatter-release"
-            />
-            {@render fieldFinding('release', frontmatterFieldLines.release)}
-            <p class="frontmatter__signature text-muted text-xs">
-              {$t('designer.frontmatter.signature')}:
-              {frontmatter.signature || $t('designer.frontmatter.signature_none')}
-            </p>
-            {#if frontmatterRange}
-              <p
-                class="frontmatter__written text-muted text-xs"
-                data-testid="frontmatter-written-at"
-              >
-                {$t('designer.about.written_at', {
-                  from: frontmatterRange.from,
-                  to: frontmatterRange.to,
-                })}
-              </p>
-            {/if}
-          </section>
-        {:else}
-          <div class="frontmatter__missing">
-            <p class="text-muted text-sm">{$t('designer.frontmatter.add')}</p>
-            {#if !isReadOnly}
-              <Button variant="secondary" onclick={addFrontmatter} data-testid="frontmatter-add">
-                {$t('designer.frontmatter.add_action')}
-              </Button>
-            {/if}
-          </div>
+        {#if !isPhone || (drawerOpen && activePanel === 'about')}
+          {@render aboutPanel(isPhone ? 'phone-panel-' : '')}
         {/if}
       </div>
     </aside>
 
-    <section class="designer__text-pane" aria-label={$t('designer.pane.text')}>
-      <div class="designer__text-head">
-        <Button
-          look="bare"
-          class="designer__panel-open"
-          onclick={openDrawer}
-          aria-expanded={drawerOpen}
-          aria-controls="designer-panel"
-          bind:buttonElement={panelOpenButton}
-          data-testid="panel-open"
-        >
-          {$t('designer.panel.open')}
-        </Button>
-        <h2 class="designer__pane-title">{$t('designer.pane.text')}</h2>
-        <span class="text-muted text-xs">{cursorLine} / {lines.length}</span>
-      </div>
-      <div class="designer__editor-wrap">
-        <div
-          class="designer__gutter"
-          aria-hidden="true"
-          bind:this={gutterElement}
-          data-testid="designer-gutter"
-        >
-          {#each lines as _, index}
-            <Button
-              look="bare"
-              class="gutter-line {cursorLine === index + 1 ? 'gutter-line--active' : ''} {findingLines[
-                index + 1
-              ]
-                ? 'gutter-line--finding'
-                : ''}"
-              tabindex="-1"
-              onclick={() => selectLine(index + 1)}
-            >
-              {#if findingLines[index + 1]}<Icon name="state.error" size={16} />{/if}{index + 1}
-            </Button>
-          {/each}
-        </div>
-        <TextArea
-          inline
-          look="bare"
-          class="designer__editor"
-          bind:element={textareaElement}
-          bind:value={text}
-          oninput={onTextEdited}
-          onclick={updateCursorFromTextarea}
-          onkeyup={updateCursorFromTextarea}
-          onscroll={syncGutterScroll}
-          readonly={isReadOnly}
-          spellcheck={false}
-          data-code-editor="true"
-          testid="workflow-text"
-          aria-label={$t('designer.pane.text')}
-        />
-      </div>
-    </section>
-
-    <section
-      class="designer__structure"
-      aria-label={$t('designer.pane.structure')}
-      data-testid="structure-pane"
-    >
+    {#if !isPhone}
+      {@render textPane()}
+      {@render flowPane()}
+    {:else}
       <div
-        class="designer__flow"
-        role="group"
-        data-testid="designer-flow"
-        {@attach attachFlowKeydown}
+        class="designer__phone-panel"
+        role="tabpanel"
+        id={`designer-phone-panel-${phoneTab}`}
+        aria-labelledby={`designer-phone-tab-${phoneTab}`}
+        data-testid={`designer-phone-panel-${phoneTab}`}
       >
-        <div class="designer__flow-head">
-          <h2 class="designer__structure-title">{$t('designer.pane.structure')}</h2>
-          <SegmentedControl
-            options={viewOptions}
-            value={processView}
-            label={$t('designer.view.switch')}
-            onChange={(id) => setProcessView(id as FlowView)}
-            data-testid="designer-view-switch"
-          />
-        </div>
-        {#if structure}
-          {#if processView === 'flow'}
-            <FlowRail
-              nodes={flowNodes}
-              entries={flowEntries}
-              exits={flowExits}
-              label={$t('designer.flow.name', {
-                unit: structure.display_name || unitName,
-              })}
-              selectedId={activeStateId}
-              note={$t('designer.flow.first_step')}
-              onSelect={selectRailNode}
-              onOpenCall={openCalledUnit}
-            />
-          {:else}
-            <OutlineTree
-              rows={structureOutline}
-              label={$t('designer.pane.structure')}
-              selectedId={activeStateId ? `state:${activeStateId}` : null}
-              onSelect={selectOutlineRow}
-              onActivate={(row) => openCalledUnit(row.label)}
-            />
-          {/if}
+        {#if phoneTab === 'input'}
+          {@render intakeSection()}
+        {:else if phoneTab === 'text'}
+          {@render textPane()}
+        {:else if phoneTab === 'flow'}
+          {@render flowPane()}
         {:else}
-          <p class="designer__structure-empty">—</p>
+          <div class="designer__phone-about">
+            {@render aboutPanel('phone-')}
+          </div>
         {/if}
       </div>
-    </section>
+    {/if}
   </div>
 
-  <WorkflowValidationResults
-    {result}
-    {projectLabel}
-    {outdated}
-    onPreview={() => (previewOpen = true)}
-    onSelectLine={selectLine}
-  />
+  {#if !isPhone}
+    <WorkflowValidationResults
+      {result}
+      projectLabel={resultProject ?? ''}
+      {outdated}
+      onPreview={() => (previewOpen = true)}
+      onSelectLine={selectLineFromBand}
+    />
+  {/if}
 
   {#if previewOpen && result?.composed}
     {@const composed = result.composed}
@@ -2843,7 +3170,7 @@
 >
   {#if placeStage === 'target'}
     <RadioGroup
-      legend={$t('designer.place.question', { unit: unitName })}
+      legend={$t('designer.place.question', { unit: placedName })}
       legendHidden
       name="placeTarget"
       variant="card"
@@ -2854,6 +3181,11 @@
         placeTargetProject = value === '' ? null : value;
       }}
     />
+    {#if placedName !== unitName}
+      <p class="designer__note" data-testid="place-name-differs">
+        {$t('designer.place.name_differs', { named: placedName, opened: unitName })}
+      </p>
+    {/if}
     <p class="text-muted text-sm">{$t('designer.place.order')}</p>
   {:else if placeStage === 'diff' && placeDiff}
     <p class="text-muted text-sm">
@@ -2863,6 +3195,20 @@
         removed: placeDiff.removed,
       })}
     </p>
+    {#if placedName !== unitName}
+      <p class="designer__note" data-testid="place-name-differs">
+        {$t('designer.place.name_differs', { named: placedName, opened: unitName })}
+      </p>
+    {/if}
+    {#if placeReplaces}
+      <p class="designer__note" data-testid="place-replaces">
+        {$t('designer.place.replaces', {
+          level: $t(placeTargetProject ? 'designer.level.project' : 'designer.level.machine'),
+        })}
+      </p>
+    {:else}
+      <p class="designer__note" data-testid="place-creates">{$t('designer.place.creates')}</p>
+    {/if}
     {@render diffTable(placeDiff.rows, 'designer-diff')}
     <p class="text-muted text-sm">
       {$t('designer.confirm.projects', {
@@ -2894,7 +3240,7 @@
     </p>
   {:else if placeStage === 'conflict' && conflictDiff}
     <p class="designer__notice" role="alert" data-testid="designer-place-conflict">
-      {$t('designer.place.conflict', { unit: unitName })}
+      {$t('designer.place.conflict', { unit: placedName })}
     </p>
     <div class="designer__diff--conflict">
       {@render diffTable(conflictDiff.rows, 'designer-conflict-diff')}
@@ -2980,11 +3326,13 @@
     contain: size;
     container-name: designer;
     container-type: inline-size;
+    --designer-line-height: 20px;
     background-color: var(--color-bg-app);
   }
 
   .designer__head {
     display: flex;
+    flex: 0 0 auto;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
@@ -3063,6 +3411,7 @@
 
   .designer__note,
   .designer__placed {
+    flex: 0 0 auto;
     margin: 0;
     padding: var(--space-2) var(--space-6);
     background-color: var(--color-success-subtle);
@@ -3134,6 +3483,39 @@
     padding: var(--space-3);
     background-color: var(--color-bg-surface);
     overflow-y: auto;
+  }
+
+  .designer__workspace--phone {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-block-size: 0;
+    overflow-y: auto;
+  }
+
+  .designer__phone-tabs {
+    flex: 0 0 auto;
+    background-color: var(--color-bg-surface);
+    padding-inline: var(--space-3);
+  }
+
+  .designer__phone-panel {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    background-color: var(--color-bg-surface);
+  }
+
+  .designer__phone-panel > :global(*) {
+    flex: 1 1 auto;
+    min-block-size: 0;
+  }
+
+  .designer__phone-about {
+    overflow-y: auto;
+    padding: var(--space-3);
   }
 
   .designer__panel-body {
@@ -3281,6 +3663,7 @@
     display: grid;
     grid-template-columns: auto 1fr;
     overflow: hidden;
+    line-height: var(--designer-line-height);
     background-color: var(--color-bg-subtle);
   }
 
@@ -3292,7 +3675,7 @@
     text-align: right;
     font-family: var(--font-mono, monospace);
     font-size: var(--text-sm);
-    line-height: 1.6;
+    line-height: var(--designer-line-height);
     color: var(--color-text-muted);
     user-select: none;
   }
@@ -3324,7 +3707,9 @@
     resize: none;
     font-family: var(--font-mono, monospace);
     font-size: var(--text-sm);
-    line-height: 1.6;
+    line-height: var(--designer-line-height);
+    white-space: pre;
+    overflow-x: auto;
     background-color: var(--color-bg-subtle);
     color: var(--color-text-primary);
   }
@@ -3348,6 +3733,12 @@
     letter-spacing: 0.05em;
     color: var(--color-text-secondary);
     margin-bottom: var(--space-2);
+  }
+
+  .designer__structure-stale {
+    margin: 0 0 var(--space-2) 0;
+    color: var(--color-attention-text);
+    font-size: var(--text-sm);
   }
 
   .designer__flow {
@@ -3609,8 +4000,31 @@
   }
 
   @media (max-width: 767px) {
+    .designer__head {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--space-2);
+      padding: var(--space-2) var(--space-3);
+    }
+
+    .designer__head-left {
+      align-items: baseline;
+    }
+
     .designer__head-right {
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      inline-size: 100%;
+    }
+
+    .designer__head-right :global(.field) {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      min-width: 0;
+    }
+
+    :global(.designer__panel-open) {
+      min-block-size: 44px;
+      min-inline-size: 44px;
     }
 
     .designer__intake {

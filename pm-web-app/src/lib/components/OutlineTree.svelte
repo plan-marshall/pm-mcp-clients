@@ -56,6 +56,7 @@
   import Icon from './Icon.svelte';
   import WorkflowIcon from './WorkflowIcon.svelte';
   import StatusLabel from './StatusLabel.svelte';
+  import { uniqueId } from '../utils/uniqueId';
 
   interface Props {
     /** The rows of the tree. */
@@ -86,6 +87,24 @@
   let focusedId = $state<string | null>(null);
   /** The tree element, for moving the focus to a row. */
   let treeElement = $state<HTMLUListElement | null>(null);
+  /** The prefix of the row labels' ids, unique to this tree instance. */
+  const labelPrefix = uniqueId('outline');
+
+  /**
+   * @param id a row's id
+   * @returns the id of the row's own label element, which names its treeitem
+   */
+  function labelElementId(id: string): string {
+    return `${labelPrefix}-label-${encodeURIComponent(id)}`;
+  }
+
+  /**
+   * @param id a row's id
+   * @returns the id of the row's metadata element, which describes its treeitem
+   */
+  function metaElementId(id: string): string {
+    return `${labelPrefix}-meta-${encodeURIComponent(id)}`;
+  }
 
   /**
    * @param row a row
@@ -294,6 +313,8 @@
       aria-expanded={hasChildren ? expanded : undefined}
       aria-selected={selectedId === row.id}
       aria-current={selectedId === row.id ? 'true' : undefined}
+      aria-labelledby={labelElementId(row.id)}
+      aria-describedby={metaElementId(row.id)}
       tabindex={activeId === row.id ? 0 : -1}
       data-outline-id={row.id}
       data-testid={row.testid}
@@ -332,33 +353,39 @@
         {#if row.iconId}
           <WorkflowIcon id={row.iconId} size={16} />
         {/if}
-        <span class="outline-tree__label" class:outline-tree__label--link={Boolean(row.link)}>
+        <span
+          class="outline-tree__label"
+          class:outline-tree__label--link={Boolean(row.link)}
+          id={labelElementId(row.id)}
+        >
           {#if row.finding}<span class="outline-tree__finding">✗</span>{/if}
           {row.label}
         </span>
-        {#if row.glyph}
-          <span class="outline-tree__glyph" data-testid={row.glyphTestid}
-            ><Icon name={row.glyph} size={16} /></span
-          >
-        {/if}
-        {#if row.finding}
-          <span class="outline-tree__rule">{row.finding}</span>
-        {/if}
-        {#if row.line !== undefined && row.line > 0}
-          <span class="outline-tree__line" aria-hidden="true">{row.line}</span>
-        {/if}
-        {#if row.secondary}
-          <span class="outline-tree__secondary">{row.secondary}</span>
-        {/if}
-        {#if row.duration}
-          <span class="outline-tree__duration">{row.duration}</span>
-        {/if}
-        {#if row.status}
-          <StatusLabel tone={row.status.tone} label={row.status.label} />
-        {/if}
-        {#if row.note}
-          <span class="outline-tree__note">{row.note}</span>
-        {/if}
+        <span class="outline-tree__meta" id={metaElementId(row.id)}>
+          {#if row.glyph}
+            <span class="outline-tree__glyph" data-testid={row.glyphTestid}
+              ><Icon name={row.glyph} size={16} /></span
+            >
+          {/if}
+          {#if row.finding}
+            <span class="outline-tree__rule">{row.finding}</span>
+          {/if}
+          {#if row.line !== undefined && row.line > 0}
+            <span class="outline-tree__line" aria-hidden="true">{row.line}</span>
+          {/if}
+          {#if row.secondary}
+            <span class="outline-tree__secondary">{row.secondary}</span>
+          {/if}
+          {#if row.duration}
+            <span class="outline-tree__duration">{row.duration}</span>
+          {/if}
+          {#if row.status}
+            <StatusLabel tone={row.status.tone} label={row.status.label} />
+          {/if}
+          {#if row.note}
+            <span class="outline-tree__note">{row.note}</span>
+          {/if}
+        </span>
       </div>
       {#if expanded && row.children}
         <ul class="outline-tree__group" role="group">
@@ -454,6 +481,10 @@
     color: var(--color-text-secondary);
     font-size: var(--text-xs);
     flex: 0 0 auto;
+  }
+
+  .outline-tree__meta {
+    display: contents;
   }
 
   .outline-tree__glyph {

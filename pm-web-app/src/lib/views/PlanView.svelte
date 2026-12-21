@@ -3102,6 +3102,7 @@
     display: flex;
     flex: 1;
     overflow: hidden;
+    padding: var(--space-1);
   }
 
   .plan-tree-panel {
