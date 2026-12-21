@@ -438,6 +438,7 @@ describe('ProcessDesigner view', () => {
 
     await waitFor(() => expect(screen.getByTestId('validation-summary')).toBeInTheDocument());
     expect(screen.getByTestId('validation-summary')).toHaveTextContent('1 finding');
+    await fireEvent.click(screen.getByTestId('validation-toggle'));
     expect(screen.getByTestId('validation-findings')).toHaveTextContent(
       'INV-FIN-1 · line 42, column 3: a mandatory finalize step is missing',
     );
@@ -888,6 +889,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
       render(ProcessDesigner);
       await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
       await fireEvent.click(screen.getByTestId('validate-button'));
+      await fireEvent.click(screen.getByRole('tab', { name: 'Flow' }));
 
       const switchControl = await screen.findByTestId('designer-view-switch');
       expect(within(switchControl).getByRole('radio', { name: 'Outline' })).toHaveAttribute(
@@ -1050,6 +1052,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
     await fireEvent.click(screen.getByTestId('validate-button'));
+    await fireEvent.click(await screen.findByTestId('validation-toggle'));
     await fireEvent.click(await screen.findByTestId('preview-button'));
 
     const preview = screen.getByTestId('composed-preview');
@@ -1083,6 +1086,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
     await fireEvent.click(screen.getByTestId('validate-button'));
+    await fireEvent.click(await screen.findByTestId('validation-toggle'));
     await fireEvent.click(await screen.findByTestId('preview-button'));
 
     expect(screen.getByTestId('composed-preview')).toHaveTextContent(
@@ -1110,6 +1114,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
     await fireEvent.click(screen.getByTestId('validate-button'));
+    await fireEvent.click(await screen.findByTestId('validation-toggle'));
 
     const findingRow = await screen.findByTestId('finding-0');
     await fireEvent.click(findingRow.querySelector('button') as HTMLButtonElement);
@@ -1552,6 +1557,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
     await fireEvent.click(screen.getByTestId('validate-button'));
+    await fireEvent.click(await screen.findByTestId('validation-toggle'));
     await fireEvent.click(await screen.findByTestId('preview-button'));
 
     expect(screen.getByTestId('composed-preview')).toHaveTextContent(
@@ -3073,8 +3079,9 @@ describe('ProcessDesigner: the route, the ways in and call addresses (PLAN-14 D1
       signed: false,
     },
     levels: [
-      { level: 'machine', text: machineText, revision: 1, digest: 'sha256:gcp-m1' },
+      { level: 'project', text: 'workflow git.commit_and_push version 9 format 1\n', revision: 9, digest: 'sha256:gcp-p9' },
       { level: 'default', text: 'workflow git.commit_and_push version 0 format 1\n', revision: 0, digest: 'sha256:gcp-d0' },
+      { level: 'machine', text: machineText, revision: 1, digest: 'sha256:gcp-m1' },
     ],
   };
 
@@ -3831,13 +3838,31 @@ describe('ProcessDesigner texts (PLAN-14 D6)', () => {
     const en = loadMessages('en');
     const de = loadMessages('de');
     expect(en['designer.panel.label']).toBe('Units, building blocks and about');
-    expect(de['designer.panel.label']).toBe('Einheiten, Bausteine und Über');
+    expect(de['designer.panel.label']).toBe('Einheiten, Bausteine und Details');
     expect(en['designer.panel.units']).toBe('Units');
     expect(de['designer.panel.units']).toBe('Einheiten');
     expect(en['designer.panel.about']).toBe('About');
-    expect(de['designer.panel.about']).toBe('Über');
+    expect(de['designer.panel.about']).toBe('Details');
     expect(en['designer.panel.open']).toBe('Units');
     expect(de['designer.panel.open']).toBe('Einheiten');
+    expect(en['designer.phone.tab.input']).toBe('Input');
+    expect(de['designer.phone.tab.input']).toBe('Eingabe');
+    expect(en['designer.place.name_differs']).toBe(
+      'The text names {named}; it is placed as {named}, not as {opened}.',
+    );
+    expect(de['designer.place.name_differs']).toBe(
+      'Der Text nennt {named}; sie wird als {named} platziert, nicht als {opened}.',
+    );
+    expect(en['designer.place.replaces']).toBe('Replaces {level} at the target.');
+    expect(de['designer.place.replaces']).toBe('Ersetzt {level} am Ziel.');
+    expect(en['designer.place.creates']).toBe('Creates a new unit at the target.');
+    expect(de['designer.place.creates']).toBe('Erstellt am Ziel eine neue Einheit.');
+    expect(en['designer.view.flow']).toBe('Flow');
+    expect(de['designer.view.flow']).toBe('Ablauf');
+    expect(en['designer.view.outline']).toBe('Outline');
+    expect(de['designer.view.outline']).toBe('Gliederung');
+    expect(en['designer.view.switch']).toBe('Show as');
+    expect(de['designer.view.switch']).toBe('Zeige als');
     expect(en['designer.scope.machine']).toBe("this machine's projects");
     expect(de['designer.scope.machine']).toBe('die Projekte dieser Maschine');
     expect(en['designer.about.written_at']).toBe('Changed in the text, lines {from}–{to}.');
@@ -3998,3 +4023,626 @@ describe('ProcessDesigner: the rail and outline through the designer (PLAN-14 D8
   });
 });
 
+
+describe('ProcessDesigner: quiet validation, the band, the gutter, placing and the phone (PLAN-15)', () => {
+  const stylesheet = stylesheetOf(path.resolve(__dirname, 'ProcessDesigner.svelte'));
+
+  beforeEach(() => {
+    localStorage.clear();
+    window.history.replaceState(null, '', '/');
+    vi.restoreAllMocks();
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue(units);
+    vi.spyOn(apiClient, 'getWorkflowCatalogue').mockResolvedValue(catalogue);
+    vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
+      favourites: [],
+      recent: [],
+      all_projects: [
+        {
+          project_id: 'pm-mcp-clients',
+          display_name: 'pm-mcp-clients',
+          readiness: 'ready',
+          needs_operator_count: 0,
+          active_plans_count: 0,
+          active_epics_count: 0,
+          is_favourite: false,
+          is_released: false,
+        },
+      ],
+      being_added: [],
+    });
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue(validResult);
+    vi.spyOn(apiClient, 'placeWorkflowUnit').mockResolvedValue({
+      unit: 'phase-6-finalize',
+      target: 'machine',
+      status: 'landed',
+      steps: ['written', 'committed', 'landed'],
+      digest: 'sha256:placed',
+    });
+    vi.spyOn(apiClient, 'removeWorkflowUnit').mockResolvedValue({
+      unit: 'phase-6-finalize',
+      target: 'machine',
+      status: 'landed',
+      steps: ['written'],
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('validates quietly one second after the last key and restarts the timer on a second key', async () => {
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    const validateSpy = vi.mocked(apiClient.validateWorkflow);
+    validateSpy.mockClear();
+    vi.useFakeTimers();
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+
+    await fireEvent.input(editor, { target: { value: `${finalizeText}\nstate first\n` } });
+    await vi.advanceTimersByTimeAsync(999);
+    expect(validateSpy).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(validateSpy).toHaveBeenCalledTimes(1);
+
+    await fireEvent.input(editor, { target: { value: `${finalizeText}\nstate second\n` } });
+    await vi.advanceTimersByTimeAsync(600);
+    await fireEvent.input(editor, { target: { value: `${finalizeText}\nstate third\n` } });
+    await vi.advanceTimersByTimeAsync(999);
+    expect(validateSpy).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(validateSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops an answer older than the latest request and shows the newer one', async () => {
+    const resolvers: Array<(value: WorkflowValidationResult) => void> = [];
+    const validateSpy = vi
+      .spyOn(apiClient, 'validateWorkflow')
+      .mockImplementation(
+        () =>
+          new Promise<WorkflowValidationResult>((resolve) => {
+            resolvers.push(resolve);
+          }),
+      );
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    vi.useFakeTimers();
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+
+    await fireEvent.input(editor, { target: { value: `${finalizeText}\nstate older\n` } });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(resolvers).toHaveLength(1);
+
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    expect(resolvers).toHaveLength(2);
+
+    const newer = {
+      ...validResult,
+      structure: {
+        display_name: 'Finalize',
+        entries: [],
+        exits: [],
+        states: [{ id: 'newer.state', kind: 'state', outcomes: [], calls: [] }],
+      },
+    };
+    const older = {
+      ...validResult,
+      structure: {
+        display_name: 'Finalize',
+        entries: [],
+        exits: [],
+        states: [{ id: 'older.state', kind: 'state', outcomes: [], calls: [] }],
+      },
+    };
+    resolvers[1](newer);
+    await vi.advanceTimersByTimeAsync(0);
+    await tick();
+    expect(screen.getByTestId('rail-node-newer.state')).toBeInTheDocument();
+
+    resolvers[0](older);
+    await vi.advanceTimersByTimeAsync(0);
+    await tick();
+    expect(screen.getByTestId('rail-node-newer.state')).toBeInTheDocument();
+    expect(screen.queryByTestId('rail-node-older.state')).toBeNull();
+    expect(validateSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends no quiet request while the text equals the last validated text', async () => {
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    const validateSpy = vi.mocked(apiClient.validateWorkflow);
+    validateSpy.mockClear();
+    vi.useFakeTimers();
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+
+    await fireEvent.input(editor, { target: { value: `${finalizeText}\nstate first\n` } });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(validateSpy).toHaveBeenCalledTimes(1);
+    const validatedText = (screen.getByTestId('workflow-text') as HTMLTextAreaElement).value;
+
+    await fireEvent.input(editor, { target: { value: `${validatedText}\nstate second\n` } });
+    await vi.advanceTimersByTimeAsync(600);
+    await fireEvent.input(editor, { target: { value: validatedText } });
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(validateSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the structure stale with the parse line and keeps its last parse', async () => {
+    const validateSpy = vi.mocked(apiClient.validateWorkflow);
+    validateSpy.mockResolvedValueOnce(validResult);
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    expect(await screen.findByTestId('rail-node-finalize.review')).toBeInTheDocument();
+
+    vi.useFakeTimers();
+    validateSpy.mockResolvedValueOnce({
+      valid: false,
+      stages: [
+        { name: 'parse', status: 'failed' },
+        { name: 'rules', status: 'not_run' },
+      ],
+      findings: [
+        {
+          stage: 'parse',
+          rule: 'Rule 1',
+          line: 7,
+          column: 1,
+          severity: 'error',
+          message: 'the first line must be workflow <name> version <n> format <n>',
+        },
+      ],
+      structure: null,
+    });
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+    await fireEvent.input(editor, { target: { value: 'this is not a workflow' } });
+    await vi.advanceTimersByTimeAsync(1000);
+    await tick();
+
+    expect(screen.getByTestId('structure-stale')).toHaveTextContent(
+      'The text does not parse from line 7: the structure shows its last parse.',
+    );
+    expect(screen.getByTestId('rail-node-finalize.review')).toBeInTheDocument();
+  });
+
+  it('keeps a quiet answer silent and leaves Place and Compare disabled until the explicit Validate announces and unlocks them', async () => {
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await waitFor(() => expect(screen.getByTestId('validation-valid')).toBeInTheDocument());
+    expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true');
+
+    vi.useFakeTimers();
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+    await fireEvent.input(editor, { target: { value: `${finalizeText}\nstate quiet\n` } });
+    await tick();
+    const status = screen.getByTestId('validation-status');
+    const afterEdit = status.textContent;
+    expect(afterEdit).toContain('The text changed since: validate again.');
+    expect(screen.getByTestId('place-button')).toHaveAttribute('aria-disabled', 'true');
+
+    await vi.advanceTimersByTimeAsync(1000);
+    await tick();
+    expect(status.textContent).toBe(afterEdit);
+    expect(screen.getByTestId('place-button')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByTestId('place-compare')).toBeNull();
+
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await vi.advanceTimersByTimeAsync(0);
+    await tick();
+    expect(status.textContent).toContain('Valid: the runtime would load it.');
+    expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('does not wrap the editor and serves the gutter, the text and the scroll from one line-height property', () => {
+    const designer = ruleOf(stylesheet, '.designer');
+    expect(designer).toMatch(/--designer-line-height:\s*20px\s*;/);
+
+    const gutter = ruleOf(stylesheet, '.designer__gutter');
+    expect(gutter).toMatch(/line-height:\s*var\(--designer-line-height\)\s*;/);
+
+    const editor = ruleOf(stylesheet, ':global(.designer__editor)');
+    expect(editor).toMatch(/line-height:\s*var\(--designer-line-height\)\s*;/);
+    expect(editor).toMatch(/white-space:\s*pre\s*;/);
+    expect(editor).toMatch(/overflow-x:\s*auto\s*;/);
+
+    const scroll = ruleOf(stylesheet, '.designer__editor-wrap');
+    expect(scroll).toMatch(/line-height:\s*var\(--designer-line-height\)\s*;/);
+  });
+
+  it('renders each gutter line as a bare button that selects its line and carries the active and finding classes', async () => {
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      valid: false,
+      findings: [
+        {
+          stage: 'rules',
+          rule: 'INV-FIN-1',
+          line: 2,
+          column: 1,
+          severity: 'error',
+          message: 'a finding on line two',
+        },
+      ],
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await waitFor(() => expect(screen.getByTestId('validation-summary')).toBeInTheDocument());
+
+    const gutter = screen.getByTestId('designer-gutter');
+    const lines = Array.from(gutter.querySelectorAll<HTMLButtonElement>('button.gutter-line'));
+    expect(lines).toHaveLength(finalizeText.split('\n').length);
+    expect(lines[0]).toHaveAttribute('tabindex', '-1');
+    expect(lines[1]).toHaveClass('gutter-line--finding');
+    expect(lines[1].querySelector('[data-icon="state.error"]')).not.toBeNull();
+    expect(lines[0]).toHaveClass('gutter-line--active');
+
+    await fireEvent.click(lines[2]);
+    await tick();
+    expect(lines[2]).toHaveClass('gutter-line--active');
+    expect(lines[0]).not.toHaveClass('gutter-line--active');
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+    expect(editor.value.slice(0, editor.selectionStart).split('\n')).toHaveLength(3);
+  });
+
+  it('opens the validation band with aria-expanded and returns the focus to its opener on Close', async () => {
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...validResult,
+      valid: false,
+      findings: [
+        {
+          stage: 'rules',
+          rule: 'INV-FIN-1',
+          line: 9,
+          column: 1,
+          severity: 'error',
+          message: 'a mandatory finalize step is missing',
+        },
+      ],
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await waitFor(() => expect(screen.getByTestId('validation-summary')).toBeInTheDocument());
+
+    const opener = screen.getByTestId('validation-toggle');
+    expect(opener).toHaveAttribute('aria-expanded', 'false');
+    await fireEvent.click(opener);
+    expect(opener).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('validation-findings')).toBeInTheDocument();
+
+    await fireEvent.click(screen.getByTestId('validation-close'));
+    expect(opener).toHaveAttribute('aria-expanded', 'false');
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('validates against the target on Compare and returns to the editor with a finding', async () => {
+    const validateSpy = vi
+      .spyOn(apiClient, 'validateWorkflow')
+      .mockResolvedValueOnce(validResult)
+      .mockResolvedValueOnce({
+        valid: false,
+        stages: [
+          { name: 'parse', status: 'passed' },
+          { name: 'rules', status: 'failed' },
+          { name: 'invariants', status: 'not_run' },
+          { name: 'composition', status: 'not_run' },
+        ],
+        findings: [
+          {
+            stage: 'rules',
+            rule: 'INV-FIN-1',
+            line: 9,
+            column: 1,
+            severity: 'error',
+            message: 'a mandatory finalize step is missing',
+          },
+        ],
+        structure: validResult.structure,
+      });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await waitFor(() =>
+      expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'),
+    );
+    await fireEvent.click(screen.getByTestId('place-button'));
+    await fireEvent.click(screen.getByRole('radio', { name: /In the project pm-mcp-clients/ }));
+    await fireEvent.click(screen.getByTestId('place-compare'));
+
+    await waitFor(() => expect(screen.queryByTestId('place-dialog')).toBeNull());
+    expect(validateSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        project: 'pm-mcp-clients',
+        unit_name: 'phase-6-finalize',
+        text: finalizeText,
+      }),
+    );
+    expect(screen.getByTestId('validation-summary')).toHaveTextContent('1 finding');
+    expect(screen.getByTestId('rail-node-finalize.review')).toHaveClass(
+      'flow-rail__node--finding',
+    );
+  });
+
+  it('places under the header name with its note, names the replaced level and sends the header-named digest', async () => {
+    const headerText = finalizeText
+      .replace('workflow phase-6-finalize', 'workflow other.unit')
+      .replace('name: Finalize', 'name: Other');
+    const targetUnits: WorkflowUnit[] = [
+      {
+        ...units[0],
+        name: 'phase-6-finalize',
+        level_in_force: 'project',
+        levels: [
+          {
+            level: 'project',
+            text: 'workflow phase-6-finalize version 1 format 1\n---\nname: Opened\n---\n',
+            revision: 1,
+            digest: 'sha256:opened-target',
+          },
+        ],
+      },
+      {
+        ...units[0],
+        name: 'other.unit',
+        level_in_force: 'project',
+        levels: [
+          {
+            level: 'project',
+            text: 'workflow other.unit version 1 format 1\n---\nname: Old\n---\nstate old\n',
+            revision: 1,
+            digest: 'sha256:header-target',
+          },
+        ],
+      },
+    ];
+    const workflows = vi.spyOn(apiClient, 'getWorkflows').mockImplementation((project) =>
+      Promise.resolve(project === 'pm-mcp-clients' ? targetUnits : units),
+    );
+    const placeSpy = vi.spyOn(apiClient, 'placeWorkflowUnit');
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.input(screen.getByTestId('workflow-text'), { target: { value: headerText } });
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await waitFor(() =>
+      expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(apiClient.validateWorkflow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        unit_name: 'other.unit',
+        text: expect.stringContaining('workflow other.unit'),
+      }),
+    );
+    await fireEvent.click(screen.getByTestId('place-button'));
+    await fireEvent.click(screen.getByRole('radio', { name: /In the project pm-mcp-clients/ }));
+    await fireEvent.click(screen.getByTestId('place-compare'));
+
+    const dialog = await screen.findByTestId('place-dialog');
+    expect(workflows).toHaveBeenCalledWith('pm-mcp-clients');
+    expect(dialog).toHaveTextContent('Place other.unit in pm-mcp-clients?');
+    expect(within(dialog).getByTestId('place-name-differs')).toHaveTextContent(
+      'The text names other.unit; it is placed as other.unit, not as phase-6-finalize.',
+    );
+    expect(within(dialog).getByTestId('place-replaces')).toHaveTextContent(
+      "Replaces the project's copy at the target.",
+    );
+
+    await fireEvent.click(screen.getByTestId('place-confirm'));
+    await waitFor(() => expect(placeSpy).toHaveBeenCalled());
+    expect(placeSpy).toHaveBeenCalledWith(
+      'pm-mcp-clients',
+      'other.unit',
+      expect.objectContaining({
+        unit_name: 'other.unit',
+        digest: 'sha256:header-target',
+      }),
+    );
+  });
+
+  it('drops a Compare answer when the text changed while its validation ran', async () => {
+    let resolveCompare: (value: WorkflowValidationResult) => void = () => {};
+    let calls = 0;
+    vi.spyOn(apiClient, 'validateWorkflow').mockImplementation(() => {
+      calls += 1;
+      if (calls === 1) return Promise.resolve(validResult);
+      return new Promise<WorkflowValidationResult>((resolve) => {
+        resolveCompare = resolve;
+      });
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await waitFor(() =>
+      expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'),
+    );
+    await fireEvent.click(screen.getByTestId('place-button'));
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    await waitFor(() => expect(calls).toBe(2));
+    await fireEvent.input(screen.getByTestId('workflow-text'), {
+      target: { value: `${finalizeText}state changed\n` },
+    });
+    resolveCompare({
+      ...validResult,
+      valid: false,
+      findings: [
+        {
+          stage: 'rules',
+          rule: 'INV-FIN-1',
+          line: 9,
+          column: 1,
+          severity: 'error',
+          message: 'a stale finding',
+        },
+      ],
+    });
+    await tick();
+    await Promise.resolve();
+    await tick();
+
+    expect(screen.queryByTestId('designer-diff')).toBeNull();
+    expect(screen.queryByTestId('validation-summary')).toBeNull();
+    expect(screen.getByTestId('place-button')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('says that placing creates a new unit at the target when the header names none there', async () => {
+    const headerText = finalizeText
+      .replace('workflow phase-6-finalize', 'workflow brand.new')
+      .replace('name: Finalize', 'name: New');
+    const targetUnits: WorkflowUnit[] = [
+      {
+        ...units[0],
+        name: 'phase-6-finalize',
+        level_in_force: 'project',
+        levels: [
+          {
+            level: 'project',
+            text: 'workflow phase-6-finalize version 1 format 1\n---\nname: Opened\n---\n',
+            revision: 1,
+            digest: 'sha256:opened-target',
+          },
+        ],
+      },
+    ];
+    vi.spyOn(apiClient, 'getWorkflows').mockImplementation((project) =>
+      Promise.resolve(project === 'pm-mcp-clients' ? targetUnits : units),
+    );
+    const placeSpy = vi.spyOn(apiClient, 'placeWorkflowUnit');
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.input(screen.getByTestId('workflow-text'), { target: { value: headerText } });
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await waitFor(() =>
+      expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'),
+    );
+    await fireEvent.click(screen.getByTestId('place-button'));
+    await fireEvent.click(screen.getByRole('radio', { name: /In the project pm-mcp-clients/ }));
+    await fireEvent.click(screen.getByTestId('place-compare'));
+
+    const dialog = await screen.findByTestId('place-dialog');
+    expect(within(dialog).getByTestId('place-creates')).toHaveTextContent(
+      'Creates a new unit at the target.',
+    );
+    expect(within(dialog).queryByTestId('place-replaces')).toBeNull();
+
+    await fireEvent.click(screen.getByTestId('place-confirm'));
+    await waitFor(() => expect(placeSpy).toHaveBeenCalled());
+    expect(placeSpy).toHaveBeenCalledWith(
+      'pm-mcp-clients',
+      'brand.new',
+      expect.objectContaining({ unit_name: 'brand.new', digest: null }),
+    );
+  });
+
+  it('lays out four read-only tabs on the phone, opens the drawer read-only and switches Flow to the rail one step away', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(max-width: 767px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(ProcessDesigner);
+      await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual([
+        'Input',
+        'Text',
+        'Flow',
+        'About',
+      ]);
+      expect(screen.queryByTestId('place-button')).toBeNull();
+      expect(screen.queryByTestId('block-insert-git.commit_and_push')).toBeNull();
+
+      await openUnitMenu('phase-6-finalize');
+      expect(screen.queryByTestId('action-unit-copy-phase-6-finalize')).toBeNull();
+      expect(screen.queryByTestId('action-unit-remove-phase-6-finalize')).toBeNull();
+      expect(screen.getByTestId('action-unit-open-phase-6-finalize')).toBeInTheDocument();
+      await fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+
+      await fireEvent.click(screen.getByTestId('panel-open'));
+      expect(screen.getByTestId('designer-panel')).toHaveAttribute('data-drawer-open', 'true');
+      expect(screen.getByTestId('units-list')).toBeInTheDocument();
+      expect(screen.queryByTestId('unit-new-recipe')).toBeNull();
+      await fireEvent.keyDown(screen.getByTestId('designer-panel'), { key: 'Escape' });
+      await tick();
+      expect(screen.getByTestId('designer-panel')).toHaveAttribute('data-drawer-open', 'false');
+
+      await fireEvent.click(screen.getByRole('tab', { name: 'Input' }));
+      expect(screen.getByTestId('intake-mode-control')).toBeInTheDocument();
+
+      await fireEvent.click(screen.getByRole('tab', { name: 'Text' }));
+      await fireEvent.click(screen.getByTestId('validate-button'));
+      await waitFor(() => expect(screen.getByTestId('validation-valid')).toBeInTheDocument());
+
+      await fireEvent.click(screen.getByRole('tab', { name: 'Flow' }));
+      const switchControl = await screen.findByTestId('designer-view-switch');
+      expect(within(switchControl).getByRole('radio', { name: 'Outline' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+      expect(screen.getByRole('tree')).toBeInTheDocument();
+      expect(screen.queryByTestId('flow-rail')).toBeNull();
+
+      await fireEvent.click(within(switchControl).getByRole('radio', { name: 'Flow' }));
+      expect(screen.getByTestId('flow-rail')).toBeInTheDocument();
+
+      await fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+      expect(screen.getByTestId('frontmatter-name')).toHaveAttribute('readonly');
+      expect(screen.queryByTestId('frontmatter-add')).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('closes the drawer after Read, Open and Copy and returns the focus to its opener', async () => {
+    const copyable: WorkflowUnit = {
+      ...units[0],
+      levels: [
+        { level: 'project', text: finalizeText, revision: 4, digest: 'sha256:pf6-p4' },
+        {
+          level: 'default',
+          text: 'workflow phase-6-finalize version 1 format 1\n---\nname: Finalize\n---\n',
+          revision: 1,
+          digest: 'sha256:pf6-d1',
+        },
+      ],
+    };
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([copyable, units[1]]);
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    const opener = screen.getByTestId('panel-open');
+
+    const run = async (unit: string, act: string): Promise<void> => {
+      await fireEvent.click(screen.getByTestId('panel-open'));
+      expect(screen.getByTestId('designer-panel')).toHaveAttribute('data-drawer-open', 'true');
+      await openUnitMenu(unit);
+      await fireEvent.click(await screen.findByTestId(`action-unit-${act}-${unit}`));
+      await waitFor(() =>
+        expect(screen.getByTestId('designer-panel')).toHaveAttribute('data-drawer-open', 'false'),
+      );
+      await waitFor(() => expect(document.activeElement).toBe(opener));
+    };
+
+    await run('epic', 'read');
+    await run('phase-6-finalize', 'open');
+    await run('phase-6-finalize', 'copy');
+  });
+
+  it('reads the drawer rule and the phone rule of the panel from the component style', () => {
+    const drawer = blockOf(stylesheet, '@container designer (max-width: 63.99rem)');
+    expect(ruleOf(drawer, '.designer__panel')).toMatch(/display:\s*none\s*;/);
+    const openDrawer = ruleOf(drawer, '.designer__panel--drawer-open');
+    expect(openDrawer).toMatch(/position:\s*absolute\s*;/);
+    expect(openDrawer).toMatch(/display:\s*flex\s*;/);
+    expect(openDrawer).toMatch(/box-shadow:\s*var\(--shadow-2\)\s*;/);
+
+    const phone = blockOf(stylesheet, '@media (max-width: 767px)');
+    const panelOpen = ruleOf(phone, ':global(.designer__panel-open)');
+    expect(panelOpen).toMatch(/min-block-size:\s*44px\s*;/);
+    expect(panelOpen).toMatch(/min-inline-size:\s*44px\s*;/);
+  });
+});

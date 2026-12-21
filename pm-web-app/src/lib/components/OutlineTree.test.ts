@@ -73,6 +73,21 @@ describe('OutlineTree', () => {
     expect(call).not.toHaveAttribute('aria-expanded');
   });
 
+  it('names a parent row by its own label and never by its subtree text', () => {
+    render(OutlineTree, { props: { rows: rows(), label: 'Structure' } });
+
+    const unit = screen.getByTestId('outline-unit');
+    expect(unit).toHaveAccessibleName('Finalize');
+    expect(unit.getAttribute('aria-labelledby')).toBeTruthy();
+    expect(document.getElementById(unit.getAttribute('aria-labelledby') as string)).toBeTruthy();
+
+    const entry = screen.getByTestId('outline-entry-start');
+    expect(entry).toHaveAccessibleName('start');
+
+    const call = screen.getByTestId('outline-call-finalize.review-git.commit_and_push');
+    expect(call).toHaveAccessibleName('git.commit_and_push');
+  });
+
   it('gives the whole tree one Tab stop and moves the focus with the arrow keys, Home and End', async () => {
     const user = userEvent.setup();
     const { container } = render(OutlineTree, {

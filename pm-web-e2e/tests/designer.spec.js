@@ -1,6 +1,63 @@
 import { test, expect } from '@playwright/test';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
 
+/**
+ * Focuses a control with the keyboard modality and asserts that its focus ring is present and
+ * that no scrolling or clipping ancestor cuts it off, the box inflated by the 4 px ring.
+ *
+ * @param {import('@playwright/test').Page} page the browser page
+ * @param {import('@playwright/test').Locator} locator the control to focus
+ */
+async function expectFocusRing(page, locator) {
+  await page.keyboard.press('Shift');
+  await locator.focus();
+  const result = await locator.evaluate((element) => {
+    // The ring is drawn on the row of an outline item (its children sit below it), or on the
+    // focused control itself.
+    const ringed = element.matches('.outline-tree__item')
+      ? (element.querySelector(':scope > .outline-tree__row') ?? element)
+      : element;
+    const style = getComputedStyle(ringed);
+    const ringPresent = style.boxShadow !== 'none' && style.boxShadow.includes('rgb');
+    const ring = 4;
+    const rect = ringed.getBoundingClientRect();
+    const inflated = {
+      left: rect.left - ring,
+      right: rect.right + ring,
+      top: rect.top - ring,
+      bottom: rect.bottom + ring,
+    };
+    const failures = [];
+    for (let ancestor = ringed.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      const ancestorStyle = getComputedStyle(ancestor);
+      const clips = /(auto|scroll|hidden|clip)/.test(
+        `${ancestorStyle.overflowX} ${ancestorStyle.overflowY}`,
+      );
+      if (!clips) continue;
+      const box = ancestor.getBoundingClientRect();
+      const clip = {
+        left: box.left + (Number.parseFloat(ancestorStyle.borderLeftWidth) || 0),
+        right: box.right - (Number.parseFloat(ancestorStyle.borderRightWidth) || 0),
+        top: box.top + (Number.parseFloat(ancestorStyle.borderTopWidth) || 0),
+        bottom: box.bottom - (Number.parseFloat(ancestorStyle.borderBottomWidth) || 0),
+      };
+      if (
+        inflated.left < clip.left - 1 ||
+        inflated.right > clip.right + 1 ||
+        inflated.top < clip.top - 1 ||
+        inflated.bottom > clip.bottom + 1
+      ) {
+        failures.push(
+          `${ancestor.className || ancestor.tagName}: ${JSON.stringify({ inflated, clip })}`,
+        );
+      }
+    }
+    return { ringPresent, boxShadow: style.boxShadow, failures };
+  });
+  expect(result.ringPresent, `focus ring present: ${result.boxShadow}`).toBe(true);
+  expect(result.failures).toEqual([]);
+}
+
 test.describe('Process Designer Flow (UC-PLN-3)', () => {
   test.beforeEach(async ({ page, request }) => {
     // Switch the mock runtime to the designer scenario
@@ -59,6 +116,7 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
     await expect(page.getByTestId('validation-stage-parse')).toContainText('parses');
     await expect(page.getByTestId('validation-valid')).toContainText('the runtime would load it');
 
+    await page.getByTestId('validation-toggle').click();
     await page.getByTestId('preview-button').click();
     const preview = page.getByTestId('composed-preview');
     await expect(preview).toBeVisible();
@@ -74,6 +132,7 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
 
     await expect(page.getByTestId('validation-stage-parse')).toContainText('parses');
     await expect(page.getByTestId('validation-summary')).toContainText('1 finding');
+    await page.getByTestId('validation-toggle').click();
     await expect(page.getByTestId('validation-findings')).toContainText('workflow <name>');
     await expect(page.getByTestId('place-button')).toBeDisabled();
   });
@@ -127,81 +186,179 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
     page,
   }) => {
     for (const width of [1440, 390]) {
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.goto('/designer');
       await page.evaluate(() => localStorage.removeItem('pm_flow_view'));
       await page.reload();
       await expect(page.getByTestId('workflow-text')).toHaveValue(/workflow landing\.pull-request/);
+
+      if (width >= 768) {
+        for (const name of ['Units', 'Building blocks', 'About']) {
+          await expectFocusRing(page, page.getByTestId('designer-panel').getByRole('tab', { name }));
+        }
+      } else {
+        await page.getByRole('tab', { name: 'Text' }).click();
+        await page.getByTestId('panel-open').click();
+        await expect(page.getByTestId('designer-panel')).toHaveAttribute('data-drawer-open', 'true');
+        for (const name of ['Units', 'Building blocks', 'About']) {
+          await expectFocusRing(
+            page,
+            page.getByTestId('designer-panel').getByRole('tab', { name }),
+          );
+        }
+        await page.getByTestId('designer-panel').getByRole('tab', { name: 'Units' }).press('Escape');
+      }
 
       await page.getByTestId('validate-button').click();
       const rail = page.getByRole('group', { name: /The flow of / });
       const tree = page.getByRole('tree', { name: 'Structure' });
       if (width >= 768) {
         await expect(rail).toBeVisible();
+        await expectFocusRing(page, page.getByTestId('rail-select-landing.open'));
         await page.getByTestId('rail-select-landing.open').focus();
         await page.keyboard.press('Alt+O');
         await expect(tree).toBeVisible();
+        await expectFocusRing(page, page.getByTestId('outline-state-landing.open'));
         await page.keyboard.press('Alt+O');
         await expect(rail).toBeVisible();
-      } else {
+        await page.getByTestId('rail-select-landing.open').focus();
+        await page.keyboard.press('Alt+O');
         await expect(tree).toBeVisible();
+      } else {
+        await page.getByRole('tab', { name: 'Flow' }).click();
+        await expect(tree).toBeVisible();
+        await expectFocusRing(page, page.getByTestId('outline-state-landing.open'));
         await page.getByTestId('outline-state-landing.open').focus();
         await page.keyboard.press('Alt+O');
         await expect(rail).toBeVisible();
-        await page.keyboard.press('Alt+O');
-        await expect(tree).toBeVisible();
-      }
-
-      const focused =
-        width >= 768
-          ? page.getByTestId('rail-select-landing.open')
-          : page.getByTestId('outline-state-landing.open');
-      await focused.focus();
-      const clipped = await page.evaluate(() => {
-        const active = document.activeElement;
-        if (!active) return ['no active element'];
-        // The ring is drawn on the row of an outline item (its children sit below it), or on the
-        // rail's select button itself.
-        const ringed = active.matches('.outline-tree__item')
-          ? (active.querySelector(':scope > .outline-tree__row') ?? active)
-          : active;
-        const rect = ringed.getBoundingClientRect();
-        const failures = [];
-        for (let element = ringed.parentElement; element; element = element.parentElement) {
-          const style = getComputedStyle(element);
-          const scrolls =
-            /(auto|scroll)/.test(style.overflowY) || /(auto|scroll)/.test(style.overflowX);
-          if (!scrolls) continue;
-          const box = element.getBoundingClientRect();
-          if (
-            rect.left < box.left - 1 ||
-            rect.right > box.right + 1 ||
-            rect.top < box.top - 1 ||
-            rect.bottom > box.bottom + 1
-          ) {
-            failures.push(
-              `${element.className}: ${JSON.stringify({ rect: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }, box: { left: box.left, right: box.right, top: box.top, bottom: box.bottom } })}`,
-            );
-          }
-        }
-        return failures;
-      });
-      expect(clipped).toEqual([]);
-
-      if (width >= 768) {
+        await expectFocusRing(page, page.getByTestId('rail-select-landing.open'));
         await page.getByTestId('rail-select-landing.open').focus();
         await page.keyboard.press('Alt+O');
         await expect(tree).toBeVisible();
       }
+
       const call = page.getByTestId('outline-call-landing.open-git.commit_and_push');
       await call.focus();
       await page.keyboard.press('Enter');
+      if (width < 768) {
+        await page.getByRole('tab', { name: 'Text' }).click();
+      }
       await expect(page.getByTestId('workflow-text')).toHaveValue(
         /workflow git\.commit_and_push/,
       );
       await expect(page).toHaveURL(/unit=git\.commit_and_push/);
       await expect(page).toHaveURL(/level=machine/);
     }
+  });
+
+  test('keeps each gutter number beside its source row at 1440 and 390 px', async ({ page }) => {
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.goto('/designer');
+      await page.evaluate(() => localStorage.removeItem('pm_flow_view'));
+      await page.reload();
+      await expect(page.getByTestId('workflow-text')).toHaveValue(/workflow landing\.pull-request/);
+
+      const measured = await page.evaluate(() => {
+        const editor = document.querySelector('[data-testid="workflow-text"]');
+        const gutter = document.querySelector('[data-testid="designer-gutter"]');
+        const lines = Array.from(gutter.querySelectorAll('button.gutter-line'));
+        const editorStyle = getComputedStyle(editor);
+        const gutterStyle = getComputedStyle(gutter);
+        const first = lines[0].getBoundingClientRect();
+        const second = lines[1].getBoundingClientRect();
+        const textTop =
+          editor.getBoundingClientRect().top +
+          Number.parseFloat(editorStyle.paddingTop) +
+          Number.parseFloat(editorStyle.borderTopWidth);
+        const gutterTop =
+          gutter.getBoundingClientRect().top + Number.parseFloat(gutterStyle.paddingTop);
+        return {
+          whiteSpace: editorStyle.whiteSpace,
+          overflowX: editorStyle.overflowX,
+          editorLineHeight: editorStyle.lineHeight,
+          gutterLineHeight: gutterStyle.lineHeight,
+          rowStep: second.top - first.top,
+          topDelta: Math.abs(first.top - gutterTop) + Math.abs(textTop - gutterTop),
+        };
+      });
+      expect(measured.whiteSpace).toBe('pre');
+      expect(measured.overflowX).toBe('auto');
+      expect(measured.editorLineHeight).toBe('20px');
+      expect(measured.gutterLineHeight).toBe('20px');
+      expect(measured.rowStep).toBe(20);
+      expect(measured.topDelta).toBeLessThanOrEqual(1.5);
+    }
+  });
+
+  test('wraps a long dotted id in the rail at 390 px without horizontal overflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/designer');
+    await expect(page.getByTestId('workflow-text')).toHaveValue(/workflow landing\.pull-request/);
+    const longId = 'state.very.long.dotted.identifier.for.the.phone.width.example';
+    const text = [
+      'workflow landing.pull-request version 3 format 1',
+      '---',
+      'name: Long id',
+      'type: subworkflow',
+      'entry start',
+      'exit done',
+      '---',
+      `state ${longId}`,
+      '  done -> done',
+      '',
+    ].join('\n');
+    await page.getByRole('tab', { name: 'Input' }).click();
+    await page.getByRole('radio', { name: 'Paste text' }).click();
+    await page.getByTestId('designer-paste').fill(text);
+    await page.getByTestId('designer-paste-open').click();
+    await page.getByRole('tab', { name: 'Text' }).click();
+    await page.getByTestId('validate-button').click();
+    await page.getByRole('tab', { name: 'Flow' }).click();
+    await page
+      .getByTestId('designer-view-switch')
+      .getByRole('radio', { name: 'Flow' })
+      .click();
+
+    const rail = page.getByTestId('flow-rail');
+    await expect(rail).toBeVisible();
+    const overflow = await rail.evaluate((element) => ({
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+    }));
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
+    const label = page.getByTestId(`rail-node-${longId}`).locator('.flow-rail__label');
+    const labelBox = await label.boundingBox();
+    expect(labelBox?.height).toBeGreaterThan(16);
+  });
+
+  test('keeps the validation result and Show the composed process above the bottom bar at 390 x 844', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/designer');
+    await expect(page.getByTestId('workflow-text')).toHaveValue(/workflow landing\.pull-request/);
+
+    await page.getByTestId('validate-button').click();
+    await expect(page.getByTestId('validation-valid')).toContainText('the runtime would load it');
+    await page.getByTestId('validation-toggle').click();
+    const previewButton = page.getByTestId('preview-button');
+    await expect(previewButton).toBeVisible();
+
+    const bar = await page.getByTestId('bottom-bar').boundingBox();
+    const results = await page.getByTestId('validation-results').boundingBox();
+    const button = await previewButton.boundingBox();
+    expect(bar).not.toBeNull();
+    expect(results).not.toBeNull();
+    expect(button).not.toBeNull();
+    expect(results.y + results.height).toBeLessThanOrEqual(bar.y + 0.5);
+    expect(button.y + button.height).toBeLessThanOrEqual(bar.y + 0.5);
+
+    await previewButton.click();
+    await expect(page.getByTestId('composed-preview')).toBeVisible();
+    await expect(page.getByTestId('composed-preview')).toContainText('If a plan started now');
   });
 });
 
@@ -290,6 +447,7 @@ test.describe('Process Designer: intake, draft, frontmatter, and phone width (UC
       timeout: 15000,
     });
 
+    await page.getByTestId('validation-toggle').click();
     await page.getByTestId('finding-0').getByRole('button').click();
 
     const line = await page.getByTestId('workflow-text').evaluate((element) => {
@@ -313,27 +471,28 @@ test.describe('Process Designer: intake, draft, frontmatter, and phone width (UC
   test('keeps the place dialog closed when it is dismissed with Escape during the comparison', async ({
     page,
   }) => {
-    // Hold the comparison's own read open, so the dismissal happens while it is in flight.
-    let releaseComparison;
-    const comparisonHeld = new Promise((resolve) => {
-      releaseComparison = resolve;
-    });
-    await page.route('**/api/v1/projects/*/workflows', async (route) => {
-      await comparisonHeld;
-      await route.continue();
-    });
-
     await page.getByTestId('validate-button').click();
     await expect(page.getByTestId('place-button')).toBeEnabled();
     await page.getByTestId('place-button').click();
     const dialog = page.getByTestId('place-dialog');
     await expect(dialog).toBeVisible();
 
-    // The first project of the target list: the comparison then reads that project's units.
+    // Hold the comparison's own validation open, so the dismissal happens while it is in flight.
+    let releaseComparison;
+    const comparisonHeld = new Promise((resolve) => {
+      releaseComparison = resolve;
+    });
+    await page.route('**/api/v1/workflows/validate', async (route) => {
+      await comparisonHeld;
+      await route.continue();
+    });
+
+    // The first project of the target list: the comparison then validates against that project.
     await dialog.getByRole('radio').nth(1).check();
     const comparisonResponse = page.waitForResponse(
       (response) =>
-        response.url().includes('/api/v1/projects/') && response.url().endsWith('/workflows'),
+        response.request().method() === 'POST' &&
+        response.url().endsWith('/api/v1/workflows/validate'),
     );
     await page.getByTestId('place-compare').click();
     await page.keyboard.press('Escape');
