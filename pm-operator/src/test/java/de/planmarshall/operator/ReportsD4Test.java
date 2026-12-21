@@ -156,6 +156,32 @@ class ReportsD4Test {
     }
 
     @Test
+    @DisplayName("reports open runs the project view detail and marks the report read (TE-212)")
+    void openRunsProjectsDetail() throws Exception {
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            if ("GET".equals(request.method()) && request.target().startsWith("/api/v1/reports/")) {
+                response.send(200, null, "{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\","
+                                    + "\"detail\":\"projects --filter pm-mcp-core\"}");
+            } else if ("POST".equals(request.method()) && request.target().endsWith("/read")) {
+                response.json(200, "{\"marked_count\":1}");
+            } else if ("GET".equals(request.method()) && "/api/v1/projects".equals(request.target())) {
+                response.json(200, "[]");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("reports", "open", "rep-1");
+        var text = TestText.plain(out.toString() + err.toString());
+
+        assertAll(
+                            () -> assertEquals(0, code, text),
+                            () -> assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString()),
+                            () -> assertTrue(requests.contains("GET /api/v1/projects"), requests.toString()));
+    }
+
+    @Test
     @DisplayName("reports open refuses an option value that looks like a read subcommand (TE-212)")
     void openRefusesOptionValueLookalike() throws Exception {
         stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\","
