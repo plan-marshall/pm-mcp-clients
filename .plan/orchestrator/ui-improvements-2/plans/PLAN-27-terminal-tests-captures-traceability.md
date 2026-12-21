@@ -74,11 +74,11 @@ Done when: (Provenance: folded in 2026-12-16 from the landing analysis of PLAN-7
 ## Claim Labels
 
 - OBSERVED: the findings of this cluster, with their evidence lines, are in `doc/claude_review/ux/terminal-assessment-2026-12.adoc`, walked at `65b6a045` (before PLAN-6 and PLAN-7 landed) and written on `5391324c`; the captures are on the operator's machine and not in the repository
-  - verdict: corroborated | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment doc unchanged since dd782ddc
+  - verdict: corroborated | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment doc has one commit b9e2adf3, unchanged since
 - OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held
-  - verdict: corroborated | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment counts unchanged
+  - verdict: corroborated | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment counts unchanged at :263 and :652
 - Verify-first clause: before each deliverable, re-read the findings it names at HEAD (their cited `file:line`); a finding the code no longer shows is recorded, not built.
-  - verdict: unverifiable | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause
+  - verdict: unverifiable | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 
@@ -145,6 +145,7 @@ Done when: (Provenance: folded in 2026-12-16 from the landing analysis of PLAN-7
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/CredentialsVerbsTest.java`
 - OBSERVED: `pm-api/src/main/resources/messages/operator.en.properties`
 - OBSERVED: `pm-api/src/main/resources/messages/operator.de.properties`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/ProjectCommandTest.java` (named by the Deliverables; added by the cleanup of 2026-12-21)
 
 ## Dependencies and Sequencing
 

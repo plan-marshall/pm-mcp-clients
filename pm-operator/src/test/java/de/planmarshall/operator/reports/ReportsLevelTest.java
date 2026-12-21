@@ -131,6 +131,22 @@ class ReportsLevelTest {
     }
 
     @Test
+    @DisplayName("the header counts the shown reports plus a suffix naming the older rest (TE-206)")
+    void headerCountsVisibleAndOlder() {
+        var level = new ReportsLevel(sample(), 6);
+
+        var header = level.breadcrumb("en");
+
+        assertAll(
+                            () -> assertTrue(header.contains("4 unread"), header),
+                            () -> assertTrue(header.contains("2 older"), header),
+                            () -> assertFalse(header.contains("6 unread"), header));
+        var all = level.withoutAll(List.of("rep-0142", "rep-0143", "rep-0139", "rep-0131"));
+        assertTrue(all.breadcrumb("en").contains("0 unread"), all.breadcrumb("en"));
+        assertTrue(all.breadcrumb("en").contains("2 older"), all.breadcrumb("en"));
+    }
+
+    @Test
     @DisplayName("an empty level says there is nothing new")
     void showsTheEmptyLine() {
         var rows = new ReportsLevel(List.of(), 0).rows("en");

@@ -70,6 +70,7 @@ import picocli.CommandLine.Spec;
                                         EpicCommand.CancelCommand.class
                     })
 @OperatorVerb
+@ReadVerb
 public final class EpicCommand implements Callable<Integer> {
 
     private static final String KIND = "epic";
@@ -938,6 +939,7 @@ public final class EpicCommand implements Callable<Integer> {
 
     @Command(name = "findings", description = "Displays findings across the epic's plans.")
     @OperatorVerb
+    @ReadVerb
     static final class FindingsCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
@@ -969,6 +971,7 @@ public final class EpicCommand implements Callable<Integer> {
 
     @Command(name = "watches", description = "Displays watches/listeners on an epic.")
     @OperatorVerb
+    @ReadVerb
     static final class WatchesCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();

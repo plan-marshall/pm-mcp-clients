@@ -22,6 +22,7 @@ import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
+import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiRow;
 
 /**
@@ -60,6 +61,8 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
     private static final String EPIC_GLYPH = Glyphs.EPIC + " ";
     private static final String PROJECT_INDENT = "  ";
     private static final String REPORT_INDENT = "    ";
+    private static final int ID_COLUMN = 24;
+    private static final int SUBJECT_COLUMN = 44;
 
     /**
      * @param reports     the unread reports of the page, newest first
@@ -75,6 +78,12 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
      * @return the header of the level
      */
     public String breadcrumb(String locale) {
+        var shown = reports.size();
+        var older = Math.max(0, unreadCount - shown);
+        if (older > 0) {
+            return MessageCatalogue.format(locale, "operator.reports.title_with_older",
+                                Map.of("shown", shown, "older", older));
+        }
         return MessageCatalogue.format(locale, "operator.reports.title", Map.of("count", unreadCount));
     }
 
@@ -147,16 +156,18 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
         for (var report : reports) {
             byProject.computeIfAbsent(projectKey(report), _ -> new ArrayList<>()).add(report);
         }
+        var timeReserve = reports.stream().mapToInt(report -> TuiLayout.displayWidth(timeText(locale, report, clock)))
+                            .max().orElse(0);
         for (var projectEntry : byProject.entrySet()) {
             rows.add(TuiRow.leaf(PROJECT_GROUP_PREFIX + projectEntry.getKey(),
                                 sanitize(projectTitle(locale, projectEntry.getValue()))));
-            appendProject(rows, locale, projectEntry.getKey(), projectEntry.getValue(), clock);
+            appendProject(rows, locale, projectEntry.getKey(), projectEntry.getValue(), clock, timeReserve);
         }
         return rows;
     }
 
     private void appendProject(List<TuiRow> rows, String locale, String projectKey, List<ReportItem> projectReports,
-                        Clock clock) {
+                        Clock clock, int timeReserve) {
         var byEpic = new LinkedHashMap<String, List<ReportItem>>();
         var planOnly = new ArrayList<ReportItem>();
         var projectLevel = new ArrayList<ReportItem>();
@@ -176,18 +187,27 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
             rows.add(TuiRow.leaf(EPIC_GROUP_PREFIX + projectKey + "/" + epicEntry.getKey(),
                                 PROJECT_INDENT + EPIC_GLYPH + sanitize(epicEntry.getKey())));
             for (var report : epicEntry.getValue()) {
-                rows.add(reportRow(locale, report, REPORT_INDENT, clock));
+                rows.add(reportRow(locale, report, REPORT_INDENT, clock, timeReserve));
             }
         }
         for (var report : planOnly) {
-            rows.add(reportRow(locale, report, PROJECT_INDENT, clock));
+            rows.add(reportRow(locale, report, PROJECT_INDENT, clock, timeReserve));
         }
         for (var report : projectLevel) {
-            rows.add(reportRow(locale, report, PROJECT_INDENT, clock));
+            rows.add(reportRow(locale, report, PROJECT_INDENT, clock, timeReserve));
         }
     }
 
-    private static TuiRow reportRow(String locale, ReportItem report, String indent, Clock clock) {
+    private static String timeText(String locale, ReportItem report, Clock clock) {
+        var created = sanitize(report.localizedCreated(locale, clock));
+        var sent = sanitize(report.localizedSent(locale, clock));
+        if (report.isSentLater() && !sent.equals(created)) {
+            return created + DOT + MessageCatalogue.format(locale, "report.list.sent_at", Map.of("time", sent));
+        }
+        return created;
+    }
+
+    private static TuiRow reportRow(String locale, ReportItem report, String indent, Clock clock, int timeReserve) {
         var plan = trimToNull(report.from().planId());
         var epic = trimToNull(report.from().epicId());
         String name;
@@ -199,17 +219,16 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
             name = MessageCatalogue.format(locale, "report.list.project_level", Map.of());
         }
         var glyph = plan == null && epic == null ? PROJECT_GLYPH : PLAN_GLYPH;
-        var time = sanitize(report.localizedCreated(locale, clock));
-        if (report.isSentLater()) {
-            time += DOT + MessageCatalogue.format(locale, "report.list.sent_at",
-                                Map.of("time", sanitize(report.localizedSent(locale, clock))));
-        }
+        var time = timeText(locale, report, clock);
         return TuiRow.laidOut(REPORT_PREFIX + report.id(),
                             RowLayout.builder()
                                                 .id(indent + glyph + sanitize(name))
                                                 .title(sanitize(report.localizedSubject(locale)),
                                                                     ReportRoles.subjectRole(report))
+                                                .idColumns(ID_COLUMN)
+                                                .titleColumns(SUBJECT_COLUMN)
                                                 .facts(time)
+                                                .factsReserve(timeReserve)
                                                 .build(),
                             details(report), false, true);
     }

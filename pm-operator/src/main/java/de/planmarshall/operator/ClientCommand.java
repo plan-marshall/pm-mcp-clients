@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +22,6 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
-import de.planmarshall.api.runtime.RuntimeUnavailableException;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -70,37 +70,73 @@ public final class ClientCommand implements Callable<Integer> {
         public Integer call() throws IOException {
             var out = spec.commandLine().getOut();
             var locale = context.clientEnvironment().locale();
-            try {
-                var response = context.runtime(false).send(HttpRequest.get("/api/v1/client/bundles"));
-                if (response.status() != 200) {
-                    // The refusal is rendered with its cause on stderr by the one handler of every verb.
-                    throw new OperatorRefusedException("client", response);
+            var raw = new DirectFileAccess(context.paths()).readInstallRecords().orElse("");
+            var bundles = new ArrayList<Map<?, ?>>();
+            if (!raw.isBlank()) {
+                try {
+                    collectBundles(JsonTree.parse(raw), bundles);
+                } catch (IOException _) {
+                    // An unreadable record file lists no bundle; the runtime is not asked instead.
                 }
-                var parsed = JsonTree.parse(response.body());
-                if (parsed instanceof List<?> list && !list.isEmpty()) {
-                    printBundles(out, locale, list);
-                } else {
-                    out.println(MessageCatalogue.format(locale, "operator.client.none", Map.of()));
-                }
-            } catch (RuntimeUnavailableException _) {
-                out.println(MessageCatalogue.format(locale, "operator.runtime.status_not_running", Map.of()));
+            }
+            if (!bundles.isEmpty()) {
+                printBundles(out, locale, bundles);
+            } else {
+                out.println(MessageCatalogue.format(locale, "operator.client.none", Map.of()));
             }
             out.flush();
             return 0;
         }
 
-        private void printBundles(PrintWriter out, String locale, List<?> list) {
-            out.println(MessageCatalogue.format(locale, "operator.client.title", Map.of()));
-            for (var item : list) {
-                if (item instanceof Map<?, ?> bundle) {
-                    var version = bundle.get("version");
-                    out.printf("  %-16s %-10s %s%n",
-                                        bundle.get("name"),
-                                        bundle.get("status"),
-                                        version != null ? version : "");
-                } else {
-                    out.println("  " + item);
+        private static void collectBundles(@Nullable Object parsed, List<Map<?, ?>> bundles) {
+            if (parsed instanceof List<?> list) {
+                for (var item : list) {
+                    if (item instanceof Map<?, ?> map) {
+                        bundles.add(map);
+                    }
                 }
+            } else if (parsed instanceof Map<?, ?> root) {
+                if (root.get("bundles") instanceof List<?> list) {
+                    collectBundles(list, bundles);
+                } else if (root.get("bundles") instanceof Map<?, ?> map) {
+                    collectNamed(map, bundles);
+                } else if (root.get("install_records") instanceof List<?> list) {
+                    collectBundles(list, bundles);
+                } else {
+                    collectNamed(root, bundles);
+                }
+            }
+        }
+
+        private static void collectNamed(Map<?, ?> map, List<Map<?, ?>> bundles) {
+            for (var entry : map.entrySet()) {
+                if (entry.getValue() instanceof Map<?, ?> recordMap) {
+                    var copy = new LinkedHashMap<String, Object>();
+                    copy.put("name", entry.getKey());
+                    copy.putAll(stringKeys(recordMap));
+                    bundles.add(copy);
+                }
+            }
+        }
+
+        private static Map<String, Object> stringKeys(Map<?, ?> recordMap) {
+            var copy = new LinkedHashMap<String, Object>();
+            for (var entry : recordMap.entrySet()) {
+                copy.put(String.valueOf(entry.getKey()), entry.getValue());
+            }
+            return copy;
+        }
+
+        private void printBundles(PrintWriter out, String locale, List<Map<?, ?>> list) {
+            out.println(MessageCatalogue.format(locale, "operator.client.title", Map.of()));
+            for (var bundle : list) {
+                var name = bundle.get("name") != null ? bundle.get("name") : bundle.get("harness_id");
+                var status = bundle.get("status") != null ? bundle.get("status") : "installed";
+                var version = bundle.get("version") != null ? bundle.get("version") : bundle.get("bundle_version");
+                out.printf("  %-16s %-10s %s%n",
+                                    name != null ? name : "",
+                                    status,
+                                    version != null ? version : "");
             }
         }
     }

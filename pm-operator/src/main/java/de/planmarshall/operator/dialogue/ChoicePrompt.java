@@ -400,7 +400,7 @@ public final class ChoicePrompt {
         prepare();
         while (true) {
             printTitle();
-            var line = nextLine(renderConsentPrompt());
+            var line = nextLine(renderConsentPrompt(false));
             if (isQuit(line)) {
                 throw left();
             }
@@ -412,6 +412,74 @@ public final class ChoicePrompt {
                 rejectConsent(line);
             }
         }
+    }
+
+    /** The answer to a consent that may also be remembered. */
+    public enum ConsentChoice {
+        /** Consent for this run only. */
+        YES,
+        /** Consent and remember it for the machine. */
+        REMEMBER,
+        /** No consent. */
+        NO
+    }
+
+    /**
+     * Runs a rememberable consent prompt ({@code y}/{@code r}/{@code n}, German {@code j}/{@code r}/{@code n}).
+     *
+     * @return the consent answer
+     */
+    public ConsentChoice askRememberableConsent() {
+        requireInput();
+        prepare();
+        while (true) {
+            printTitle();
+            var line = nextLine(renderConsentPrompt(true));
+            if (isQuit(line)) {
+                throw left();
+            }
+            if (explained(line)) {
+                continue;
+            }
+            var answer = rememberableConsentAnswer(line);
+            if (answer != null) {
+                return answer;
+            }
+            rejectRememberable(line);
+        }
+    }
+
+    private void requireInput() {
+        if (noInput) {
+            throw new StartPrompt.MissingInputException(stateId, "consent", null);
+        }
+    }
+
+    private void rejectRememberable(String line) {
+        if (line.isEmpty()) {
+            printLine("operator.dialogue.consent.type_ynr", Map.of());
+            return;
+        }
+        printNotOffered(line, rememberableOffered());
+    }
+
+    private String rememberableOffered() {
+        return String.join(", ", catalogueKey("operator.key.yes", "y"),
+                            catalogueKey("operator.key.yes_remember", "r"),
+                            catalogueKey("operator.key.no", "n"), leaveKey(), "?");
+    }
+
+    private static @Nullable ConsentChoice rememberableConsentAnswer(String line) {
+        if ("y".equalsIgnoreCase(line) || "j".equalsIgnoreCase(line)) {
+            return ConsentChoice.YES;
+        }
+        if ("r".equalsIgnoreCase(line) || "m".equalsIgnoreCase(line)) {
+            return ConsentChoice.REMEMBER;
+        }
+        if ("n".equalsIgnoreCase(line)) {
+            return ConsentChoice.NO;
+        }
+        return null;
     }
 
     private void rejectConsent(String line) {
@@ -777,9 +845,11 @@ public final class ChoicePrompt {
         }
     }
 
-    private String renderConsentPrompt() {
+    private String renderConsentPrompt(boolean rememberable) {
+        var key = rememberable ? "operator.dialogue.consent.prompt_ynr_choices"
+                            : "operator.dialogue.consent.prompt_yn";
         var question = consentPromptLabel != null ? consentPromptLabel
-                            : MessageCatalogue.format(locale, "operator.dialogue.consent.prompt_yn", Map.of());
+                            : MessageCatalogue.format(locale, key, Map.of());
         if (hasExplanation()) {
             question = question + "   ?";
         }

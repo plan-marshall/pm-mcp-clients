@@ -166,7 +166,6 @@ class RefusalStreamTest {
         var key = "pm.refusal." + Generators.letterStrings(4, 10).next();
         var id = Generators.letterStrings(4, 10).next();
         return Stream.of(
-                            Arguments.of("client status", List.of("client", "status")),
                             Arguments.of("client install", List.of("client", "install")),
                             Arguments.of("config", List.of("config")),
                             Arguments.of("config set", List.of("config", "set", key, id)),

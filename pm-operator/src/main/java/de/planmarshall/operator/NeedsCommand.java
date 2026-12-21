@@ -40,6 +40,7 @@ import picocli.CommandLine.Spec;
  */
 @Command(name = "needs", description = "Shows what needs operator attention across projects.")
 @OperatorVerb
+@ReadVerb
 public final class NeedsCommand implements Callable<Integer> {
 
     private final OperatorContext context;

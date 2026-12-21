@@ -128,7 +128,7 @@ boolean openable, @Nullable RowLayout layout) {
      * @return the text a filter matches against: the line and the details
      */
     public String searchable() {
-        var line = line();
+        var line = layout != null ? layout.fullText() : line();
         return details == null ? line : line + ' ' + details;
     }
 }

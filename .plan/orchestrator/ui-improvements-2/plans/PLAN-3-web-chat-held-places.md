@@ -134,14 +134,14 @@ the ended-work follow-up waits on the epic's chat contract Open Item; `ChatPanel
 
 ## Claim Labels
 
-- OBSERVED: `ProjectOnboardingView` uses no page template and draws its own chat drawer (~`:937-1000`), sending through `applyStep('chat')` (`:578-586`) — read at `3dea04b2` (cleanup 2026-11-25)
-  - verdict: corroborated | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: ProjectOnboardingView.svelte and web src unchanged since dd782ddc
+- OBSERVED: `ProjectOnboardingView` uses no page template and draws its own chat `Dialog` (`:962-1009`), sending through `applyStep('chat', { text })` (`:597`) — re-read at `c65a6abd` (the drawer `:937-1000` and the send `:578-586` at `3dea04b2`)
+  - verdict: contradicted | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: yes | evidence: no page template and no WizardPage still; chat is a Dialog at ProjectOnboardingView.svelte:962-1009, applyStep chat at :597; claim text corrected
 - OBSERVED: `ChatRoutes.java:27-28` leaves the review and decomposition chats out "until the runtime specification names their addresses"; runtime-model `01-processes-and-transport.adoc:179,289-300` lists plan, epic, entry, decision and ended routes only — read at `3dea04b2` / documentation `origin/main`
-  - verdict: corroborated | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: ChatRoutes.java unchanged since dd782ddc; documentation-repo half not readable here
-- OBSERVED: `EpicView.svelte:655-658` reads the review chat through `getChat('epic:'+id)` without the item, and `:693-696` ends it locally only — read at `3dea04b2`
-  - verdict: corroborated | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: EpicView.svelte unchanged since dd782ddc
+  - verdict: corroborated | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: ChatRoutes.java:27-28 unchanged; documentation-repository half not read
+- OBSERVED: `EpicView.svelte:842` reads the review chat through `getChat('epic:'+id)` without the item, and `:877-880` (`endReviewChat`) ends it locally only — re-read at `c65a6abd` (`:655-658` and `:693-696` at `3dea04b2`)
+  - verdict: contradicted | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: yes | evidence: getChat epic:id at EpicView.svelte:842, endReviewChat :877-880 local only; claim text corrected
 - Verify-first clause: before each deliverable, re-read its block; a deliverable whose block still stands is not started and is reported.
-  - verdict: unverifiable | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause
+  - verdict: unverifiable | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 
@@ -188,6 +188,8 @@ the ended-work follow-up waits on the epic's chat contract Open Item; `ChatPanel
 - OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/ChatScenarioTest.java` — present at `8db5a475` (cleanup 2026-12-12, declared surface understated: covers the registry's addresses and `openFollowUp`)
 - OBSERVED: `pm-web-e2e/tests/projects.spec.js` — present at `8db5a475` (cleanup 2026-12-12, declared surface understated: covers the setup Dialog D1 replaces, `:77,:105-152`)
 - OBSERVED: `pm-web-e2e/tests/showroom.spec.js` — present at `8db5a475` (cleanup 2026-12-12, declared surface understated: a comment at `:91` names `ChatPanel`, D4's `git grep` clause)
+- OBSERVED: `pm-web-app/src/lib/templates/ObjectPage.svelte` (named by the Deliverables; added by the cleanup of 2026-12-21)
+- OBSERVED: `pm-web-app/src/lib/components/SourceList.svelte` (named by the Deliverables; added by the cleanup of 2026-12-21)
 
 ## Dependencies and Sequencing
 

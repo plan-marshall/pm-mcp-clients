@@ -19,6 +19,7 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -71,20 +72,19 @@ class ClientCommandTest {
     }
 
     @Test
-    @DisplayName("a refused client status renders the refusal on stderr and exits 1")
+    @DisplayName("an unreadable install record lists no bundles and exits 0 without calling the runtime")
     void clientStatusRefusal() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
-        fixture.start((request, response) -> response.json(500, "{\"error\":\"internal_fault\"}"));
+        Files.createDirectories(fixture.paths().stateDir());
+        Files.writeString(fixture.paths().stateDir().resolve("install-records.json"), "not json");
+        var server = fixture.start((request, response) -> response.json(500, "{\"error\":\"internal_fault\"}"));
 
         int code = execute("client", "status");
 
-        var title = ErrorTexts.title("en", ApiErrorCode.INTERNAL_FAULT);
-        var error = TestText.plain(err.toString());
         assertAll(
-                            () -> assertEquals(1, code),
-                            () -> assertTrue(error.contains("✗ " + title), err.toString()),
-                            () -> assertFalse(out.toString().contains(title), out.toString()),
-                            () -> assertFalse(error.contains("Failed to query"), err.toString()));
+                            () -> assertEquals(0, code),
+                            () -> assertTrue(out.toString().contains("No client bundles installed."), out.toString()),
+                            () -> assertTrue(server.requests().isEmpty(), server.requests().toString()));
     }
 
     @Test
@@ -107,21 +107,13 @@ class ClientCommandTest {
     }
 
     @Test
-    @DisplayName("client status lists client bundles")
+    @DisplayName("client status lists the bundles the install records name, without the runtime")
     void clientStatus() throws Exception {
-        PmOperatorTest.writeLiveRecord(fixture);
-        fixture.start((request, response) -> {
-            if ("/api/v1/client/bundles".equals(request.target())) {
-                response.json(200, """
-                                    [
-                                      {"name":"claude","status":"installed","version":"2.4.1"},
-                                      {"name":"codex","status":"available"}
-                                    ]
-                                    """);
-            } else {
-                response.send(404, null, "");
-            }
-        });
+        Files.createDirectories(fixture.paths().stateDir());
+        Files.writeString(fixture.paths().stateDir().resolve("install-records.json"),
+                            "{\"bundles\":[{\"name\":\"claude\",\"status\":\"installed\",\"version\":\"2.4.1\"},"
+                                                + "{\"name\":\"codex\",\"status\":\"available\"}]}");
+        var server = fixture.start((request, response) -> response.json(500, "{\"error\":\"internal_fault\"}"));
 
         int code = execute("client", "status");
         var output = out.toString();
@@ -130,7 +122,8 @@ class ClientCommandTest {
                             () -> assertTrue(output.contains("Client Bundles:")),
                             () -> assertTrue(output.contains("claude")),
                             () -> assertTrue(output.contains("installed")),
-                            () -> assertTrue(output.contains("codex"))
+                            () -> assertTrue(output.contains("codex")),
+                            () -> assertTrue(server.requests().isEmpty(), server.requests().toString())
         );
     }
 
@@ -207,12 +200,12 @@ class ClientCommandTest {
     }
 
     @Test
-    @DisplayName("client status reports not running when runtime unavailable")
+    @DisplayName("client status reports no bundles when no install record exists, without the runtime")
     void clientStatusWhenNotRunning() {
         int code = execute("client", "status");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("runtime   not running"))
+                            () -> assertTrue(out.toString().contains("No client bundles installed."))
         );
     }
 

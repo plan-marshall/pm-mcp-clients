@@ -92,7 +92,7 @@ class ReadVerbExitCodesTest {
                             Arguments.of("roles show", new String[]{"roles", "show", PLAN_ID}),
                             Arguments.of("config", new String[]{"config"}),
                             Arguments.of("config show", new String[]{"config", "show"}),
-                            Arguments.of("client status", new String[]{"client", "status"}),
+                            Arguments.of("sweep", new String[]{"sweep"}),
                             Arguments.of("cleanup", new String[]{"cleanup"}),
                             Arguments.of("cleanup --kept", new String[]{"cleanup", "--kept"}),
                             Arguments.of("web devices list", new String[]{"web", "devices", "list"}),

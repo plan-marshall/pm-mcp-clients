@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-25",
+  "slug": "terminal-reports-system-cleanup",
+  "workstream": "WS-04",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-25-terminal-reports-system-cleanup",
+  "pr": "910",
+  "landing": "landings/PLAN-25.md",
+  "seq": 25
+}
