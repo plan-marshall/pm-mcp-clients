@@ -121,10 +121,7 @@ public final class SystemCommand implements Callable<Integer> {
      * @return the exit code
      */
     private int followSystem(PrintWriter out) throws IOException {
-        var first = printSystem(out);
-        if (first != 0) {
-            return first;
-        }
+        printSystem(out);
         try (var exchange = context.runtime(false).open(HttpRequest.get("/api/v1/events"))) {
             if (exchange.status() != 200 || !exchange.isEventStream()) {
                 return 0;
@@ -133,9 +130,7 @@ public final class SystemCommand implements Callable<Integer> {
             SseEvent event;
             while ((event = events.next()) != null) {
                 if ("system.update".equals(event.event())) {
-                    if (printSystem(out) != 0) {
-                        break;
-                    }
+                    printSystem(out);
                 }
             }
         } catch (IOException _) {

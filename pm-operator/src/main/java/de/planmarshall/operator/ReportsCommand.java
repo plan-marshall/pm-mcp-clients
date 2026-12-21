@@ -50,6 +50,8 @@ import picocli.CommandLine.Spec;
 public final class ReportsCommand implements Callable<Integer> {
 
     private static final String REPORTS_API = "/api/v1/reports/";
+    private static final String READ_SUFFIX = "/read";
+    private static final String EMPTY_JSON = "{}";
     private static final String GLYPH_CHECK = Glyphs.CHECK + " ";
     private static final String KEY_COUNT = "count";
     private static final String KEY_READ_DONE = "report.read.done";
@@ -338,7 +340,7 @@ public final class ReportsCommand implements Callable<Integer> {
             for (var id : reportIds) {
                 var safeId = OperatorUrlUtil.encodePathSegment(id);
                 var response = context.runtime(true).send(
-                                    HttpRequest.json("POST", REPORTS_API + safeId + "/read", "{}"));
+                                    HttpRequest.json("POST", REPORTS_API + safeId + READ_SUFFIX, EMPTY_JSON));
                 if (response.status() == 200 || response.status() == 204) {
                     if (isAlreadyRead(response.bodyText())) {
                         out.println(MessageCatalogue.format(locale, "operator.reports.already_read",
@@ -376,7 +378,7 @@ public final class ReportsCommand implements Callable<Integer> {
         }
 
         private static boolean isAlreadyRead(String body) {
-            if (body == null || body.isBlank()) {
+            if (body.isBlank()) {
                 return false;
             }
             try {
@@ -386,7 +388,7 @@ public final class ReportsCommand implements Callable<Integer> {
                 }
                 return "already_read".equals(JsonTree.string(map, "status"))
                                     || Integer.valueOf(0).equals(JsonTree.integer(map, "marked_count"))
-                                    && JsonTree.integer(map, "count") != null;
+                                    && JsonTree.integer(map, KEY_COUNT) != null;
             } catch (IOException _) {
                 return false;
             }
@@ -411,59 +413,70 @@ public final class ReportsCommand implements Callable<Integer> {
         public Integer call() throws IOException {
             context.gate().verify();
             var out = spec.commandLine().getOut();
+            var err = spec.commandLine().getErr();
             var safeId = OperatorUrlUtil.encodePathSegment(reportId);
             var locale = context.clientEnvironment().locale();
             var response = context.runtime(true).send(HttpRequest.get(REPORTS_API + safeId));
             if (response.status() == 200) {
-                var bodyText = response.bodyText().trim();
-                ReportItem item = null;
-                if (bodyText.startsWith("{")) {
-                    try {
-                        item = ReportItem.fromJson(bodyText);
-                    } catch (IOException _) {
-                        item = null;
-                    }
-                }
-                if (item == null) {
-                    context.runtime(true).send(HttpRequest.json("POST", REPORTS_API + safeId + "/read", "{}"));
-                    out.println(MessageCatalogue.format(locale, "operator.reports.detail_unreadable",
-                                        Map.of("id", reportId)));
-                    out.flush();
-                    return 0;
-                }
-                if (item.detail() == null || item.detail().isBlank()) {
-                    context.runtime(true).send(HttpRequest.json("POST", REPORTS_API + safeId + "/read", "{}"));
-                    out.println(MessageCatalogue.format(locale, "operator.reports.no_detail",
-                                        Map.of("id", reportId)));
-                    out.flush();
-                    return 0;
-                }
-                var args = PmConsole.parseArgs(item.detail());
-                var refused = refusedDetail(args);
-                if (refused != null) {
-                    var err = spec.commandLine().getErr();
-                    err.println(MessageCatalogue.format(locale, "operator.reports.open_refused",
-                                        Map.of("id", reportId, "verb", refused)));
-                    err.flush();
-                    return 1;
-                }
-                // The detail is read in the same act as the report
-                context.runtime(true).send(HttpRequest.json("POST", REPORTS_API + safeId + "/read", "{}"));
-                return PmOperator.execute(context, out, spec.commandLine().getErr(), args.toArray(new String[0]));
+                return openDetail(out, err, locale, safeId, response.bodyText().trim());
             }
             if (response.status() == 404) {
                 var refusal = new OperatorRefusedException("reports open", response);
                 if (refusal.rawCode() != null || refusal.serverMessage() != null) {
-                    return PlanCommand.refuseRead(spec.commandLine().getErr(),
-                                        context.clientEnvironment().locale(), "reports open", response);
+                    return PlanCommand.refuseRead(err, locale, "reports open", response);
                 }
-                var err = spec.commandLine().getErr();
-                err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                    "operator.reports.not_found", Map.of("id", reportId)));
+                err.println(MessageCatalogue.format(locale, "operator.reports.not_found",
+                                    Map.of("id", reportId)));
                 err.flush();
                 return 1;
             }
             throw new OperatorRefusedException("reports open " + reportId, response);
+        }
+
+        private int openDetail(PrintWriter out, PrintWriter err, String locale, String safeId, String bodyText)
+                        throws IOException {
+            var item = parseItem(bodyText);
+            if (item == null) {
+                markRead(safeId);
+                printLine(out, locale, "operator.reports.detail_unreadable");
+                return 0;
+            }
+            if (item.detail() == null || item.detail().isBlank()) {
+                markRead(safeId);
+                printLine(out, locale, "operator.reports.no_detail");
+                return 0;
+            }
+            var args = PmConsole.parseArgs(item.detail());
+            var refused = refusedDetail(args);
+            if (refused != null) {
+                err.println(MessageCatalogue.format(locale, "operator.reports.open_refused",
+                                    Map.of("id", reportId, "verb", refused)));
+                err.flush();
+                return 1;
+            }
+            // The detail is read in the same act as the report
+            markRead(safeId);
+            return PmOperator.execute(context, out, err, args.toArray(new String[0]));
+        }
+
+        private static @Nullable ReportItem parseItem(String bodyText) {
+            if (!bodyText.startsWith("{")) {
+                return null;
+            }
+            try {
+                return ReportItem.fromJson(bodyText);
+            } catch (IOException _) {
+                return null;
+            }
+        }
+
+        private void markRead(String safeId) throws IOException {
+            context.runtime(true).send(HttpRequest.json("POST", REPORTS_API + safeId + READ_SUFFIX, EMPTY_JSON));
+        }
+
+        private void printLine(PrintWriter out, String locale, String key) {
+            out.println(MessageCatalogue.format(locale, key, Map.of("id", reportId)));
+            out.flush();
         }
 
         private static @Nullable String refusedDetail(List<String> args) {
@@ -474,18 +487,28 @@ public final class ReportsCommand implements Callable<Integer> {
             if (!ALLOWED_VERBS.contains(verb)) {
                 return verb;
             }
+            var flag = forbiddenFlag(args);
+            if (flag != null) {
+                return flag;
+            }
+            return forbiddenAct(verb, args);
+        }
+
+        private static @Nullable String forbiddenFlag(List<String> args) {
             for (var arg : args) {
                 if ("--yes".equals(arg) || "-y".equals(arg) || arg.startsWith("--yes=")) {
                     return arg;
                 }
             }
+            return null;
+        }
+
+        private static @Nullable String forbiddenAct(String verb, List<String> args) {
+            var acts = "plan".equals(verb) ? PLAN_ACTS
+                                : "epic".equals(verb) ? EPIC_ACTS
+                                : "reports".equals(verb) ? REPORT_ACTS : List.<String>of();
             for (var arg : args.subList(1, args.size())) {
-                if (arg.startsWith("-")) {
-                    continue;
-                }
-                if (("plan".equals(verb) && PLAN_ACTS.contains(arg))
-                                    || ("epic".equals(verb) && EPIC_ACTS.contains(arg))
-                                    || ("reports".equals(verb) && REPORT_ACTS.contains(arg))) {
+                if (!arg.startsWith("-") && acts.contains(arg)) {
                     return arg;
                 }
             }

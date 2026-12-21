@@ -40,6 +40,7 @@ import de.planmarshall.api.system.CleanupItemEntry;
 import de.planmarshall.api.system.CleanupJob;
 import de.planmarshall.api.system.CleanupKeptItem;
 import de.planmarshall.api.system.CleanupKind;
+import de.planmarshall.api.system.CleanupProjectItem;
 import de.planmarshall.api.system.CleanupResidue;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.StateDialogue;
@@ -987,29 +988,7 @@ public final class CleanupCommand implements Callable<Integer> {
         int itemIndex = 1;
         boolean filterProject = project != null && !".".equals(project);
         for (var prj : job.projectItems()) {
-            var isUnenrolled = isUnenrolled(prj.projectId());
-            out.println(isUnenrolled ? MessageCatalogue.get(locale, "operator.cleanup.durations.kind.unenrolled")
-                                : OutputSafety.stripControlSequences(prj.projectId()));
-            int shown = 0;
-            int listedPlans = 0;
-            for (var item : prj.items()) {
-                items.add(item);
-                if (CleanupKind.fromValue(item.kind()) == CleanupKind.PLAN) {
-                    listedPlans++;
-                }
-                if (filterProject || shown < PAGE_SIZE) {
-                    printItem(out, item, leftOut, isUnenrolled, itemIndex);
-                    shown++;
-                }
-                itemIndex++;
-            }
-            if (!filterProject) {
-                int beyondPage = Math.max(0, prj.items().size() - PAGE_SIZE);
-                int remaining = Math.max(beyondPage, Math.max(0, prj.plansCount() - listedPlans));
-                if (remaining > 0) {
-                    printMore(out, remaining, prj.projectId());
-                }
-            }
+            itemIndex = printProject(out, locale, prj, filterProject, leftOut, items, itemIndex);
         }
 
         var footer = new StringBuilder(MessageCatalogue.format(locale, "operator.cleanup.kept_hint",
@@ -1024,6 +1003,34 @@ public final class CleanupCommand implements Callable<Integer> {
         out.println(footer);
         out.flush();
         return items;
+    }
+
+    private int printProject(PrintWriter out, String locale, CleanupProjectItem prj, boolean filterProject,
+                        Set<String> leftOut, List<CleanupItemEntry> items, int itemIndex) {
+        var isUnenrolled = isUnenrolled(prj.projectId());
+        out.println(isUnenrolled ? MessageCatalogue.get(locale, "operator.cleanup.durations.kind.unenrolled")
+                            : OutputSafety.stripControlSequences(prj.projectId()));
+        int shown = 0;
+        int listedPlans = 0;
+        for (var item : prj.items()) {
+            items.add(item);
+            if (CleanupKind.fromValue(item.kind()) == CleanupKind.PLAN) {
+                listedPlans++;
+            }
+            if (filterProject || shown < PAGE_SIZE) {
+                printItem(out, item, leftOut, isUnenrolled, itemIndex);
+                shown++;
+            }
+            itemIndex++;
+        }
+        if (!filterProject) {
+            int beyondPage = Math.max(0, prj.items().size() - PAGE_SIZE);
+            int remaining = Math.max(beyondPage, Math.max(0, prj.plansCount() - listedPlans));
+            if (remaining > 0) {
+                printMore(out, remaining, prj.projectId());
+            }
+        }
+        return itemIndex;
     }
 
     private static boolean isUnenrolled(String projectId) {

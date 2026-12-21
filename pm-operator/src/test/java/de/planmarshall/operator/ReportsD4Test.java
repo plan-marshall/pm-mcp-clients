@@ -153,7 +153,7 @@ class ReportsD4Test {
         assertAll(
                             () -> assertEquals(0, code, text + err.toString()),
                             () -> assertTrue(requests.stream().anyMatch(r -> r.contains("/read")), requests.toString()),
-                            () -> assertTrue(requests.stream().anyMatch(r -> "GET /api/v1/reports".equals(r)),
+                            () -> assertTrue(requests.stream().anyMatch("GET /api/v1/reports"::equals),
                                                 requests.toString()));
     }
 

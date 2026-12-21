@@ -4208,13 +4208,13 @@ public final class OverviewFullScreenApp {
          * level sits above one, otherwise the overview opens as a level of its own.
          */
         private void followWorkToOverview() {
-            var running = MessageCatalogue.format(locale, "overview.state.running", Map.of());
+            var runningFilter = MessageCatalogue.format(locale, "overview.state.running", Map.of());
             // levelAt answers null for a root without a level below it
             var below = stack.levelAt(stack.depth() - 2);
             if (below != null && below.kind() == TuiLevel.Kind.OVERVIEW) {
                 stack.back();
                 refreshPoppedLevel();
-                stack.filter(running);
+                stack.filter(runningFilter);
                 return;
             }
             var cached = cachedProjects.get();
@@ -4222,7 +4222,7 @@ public final class OverviewFullScreenApp {
             var levelModel = overviewLevel(projects);
             currentOverviewLevel.set(levelModel);
             stack.push(ProjectsOverviewLevel.level(locale), levelModel.rows(locale, clock), null);
-            stack.filter(running);
+            stack.filter(runningFilter);
         }
 
         private void systemCycleWindow() {

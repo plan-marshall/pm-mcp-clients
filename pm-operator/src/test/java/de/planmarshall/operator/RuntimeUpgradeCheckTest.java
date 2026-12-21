@@ -82,8 +82,7 @@ class RuntimeUpgradeCheckTest {
         var context = new OperatorContext(fixture.environment(), tempDir, true,
                             ClientEnvironment.capture(fixture.environment()),
                             new OperatorContext.Seams(() -> terminal, null, null));
-        var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
-        return code;
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
 
     @Test

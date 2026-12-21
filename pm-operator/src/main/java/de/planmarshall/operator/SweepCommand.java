@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
@@ -38,7 +39,6 @@ public final class SweepCommand implements Callable<Integer> {
 
     private static final String CLEANUP_API = "/api/v1/system/cleanup";
     private static final String SWEEP_ACTION = "/api/v1/system/actions/sweep";
-    private static final String COUNT_PARAM = "count";
 
     @Spec
     CommandSpec spec = CommandSpec.create();
@@ -86,7 +86,7 @@ public final class SweepCommand implements Callable<Integer> {
             if (residue.bytes() > 0) {
                 figures.append(Glyphs.SEP).append(SystemCommand.formatBytes(locale, residue.bytes()));
             }
-            out.println(String.format("  %-36s %s", label, figures));
+            out.println(String.format(Locale.ROOT, "  %-36s %s", label, figures));
         }
         out.println("  " + MessageCatalogue.format(locale, "operator.cleanup.sweep_apply_hint", Map.of()));
         out.flush();
@@ -99,21 +99,41 @@ public final class SweepCommand implements Callable<Integer> {
             throw new OperatorRefusedException("sweep --apply", response);
         }
         var body = response.bodyText().isBlank() ? null : JsonTree.asObject(JsonTree.parse(response.bodyText()));
+        var items = parseItems(body);
+        var freed = parseFreed(body, items);
+        var what = new ArrayList<String>(items.size());
+        for (var item : items) {
+            what.add(item.count() + " " + stepLabel(locale, item.step()));
+        }
+        var line = MessageCatalogue.format(locale, "operator.cleanup.sweep_done",
+                            Map.of("what", String.join(", ", what),
+                                                "size", SystemCommand.formatBytes(locale, freed)));
+        out.println(OperatorStyle.of(context).paint(Style.Role.DONE, Glyphs.CHECK + " " + line));
+        out.flush();
+        return 0;
+    }
+
+    private static List<CleanupResidue> parseItems(@Nullable Map<String, Object> body) throws IOException {
         var items = new ArrayList<CleanupResidue>();
-        if (body != null) {
-            var array = JsonTree.asArray(body.get("items"));
-            if (array == null) {
-                array = JsonTree.asArray(body.get("removed"));
-            }
-            if (array != null) {
-                for (var element : array) {
-                    var map = JsonTree.asObject(element);
-                    if (map != null) {
-                        items.add(CleanupResidue.fromMap(map));
-                    }
+        if (body == null) {
+            return items;
+        }
+        var array = JsonTree.asArray(body.get("items"));
+        if (array == null) {
+            array = JsonTree.asArray(body.get("removed"));
+        }
+        if (array != null) {
+            for (var element : array) {
+                var map = JsonTree.asObject(element);
+                if (map != null) {
+                    items.add(CleanupResidue.fromMap(map));
                 }
             }
         }
+        return items;
+    }
+
+    private static long parseFreed(@Nullable Map<String, Object> body, List<CleanupResidue> items) {
         long freed = 0L;
         if (body != null) {
             var number = JsonTree.number(body, "freed_bytes");
@@ -127,16 +147,7 @@ public final class SweepCommand implements Callable<Integer> {
         if (freed == 0L) {
             freed = items.stream().mapToLong(CleanupResidue::bytes).sum();
         }
-        var what = new ArrayList<String>(items.size());
-        for (var item : items) {
-            what.add(item.count() + " " + stepLabel(locale, item.step()));
-        }
-        var line = MessageCatalogue.format(locale, "operator.cleanup.sweep_done",
-                            Map.of("what", String.join(", ", what),
-                                                "size", SystemCommand.formatBytes(locale, freed)));
-        out.println(OperatorStyle.of(context).paint(Style.Role.DONE, Glyphs.CHECK + " " + line));
-        out.flush();
-        return 0;
+        return freed;
     }
 
     private static List<CleanupResidue> residues(Map<String, Object> state) throws IOException {

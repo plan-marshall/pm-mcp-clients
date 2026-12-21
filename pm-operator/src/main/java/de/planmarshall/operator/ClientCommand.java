@@ -70,11 +70,11 @@ public final class ClientCommand implements Callable<Integer> {
         public Integer call() throws IOException {
             var out = spec.commandLine().getOut();
             var locale = context.clientEnvironment().locale();
-            var records = new DirectFileAccess(context.paths()).readInstallRecords();
+            var raw = new DirectFileAccess(context.paths()).readInstallRecords().orElse("");
             var bundles = new ArrayList<Map<?, ?>>();
-            if (records.isPresent() && !records.get().isBlank()) {
+            if (!raw.isBlank()) {
                 try {
-                    collectBundles(JsonTree.parse(records.get()), bundles);
+                    collectBundles(JsonTree.parse(raw), bundles);
                 } catch (IOException _) {
                     // An unreadable record file lists no bundle; the runtime is not asked instead.
                 }
@@ -110,18 +110,18 @@ public final class ClientCommand implements Callable<Integer> {
 
         private static void collectNamed(Map<?, ?> map, List<Map<?, ?>> bundles) {
             for (var entry : map.entrySet()) {
-                if (entry.getValue() instanceof Map<?, ?> record) {
+                if (entry.getValue() instanceof Map<?, ?> recordMap) {
                     var copy = new LinkedHashMap<String, Object>();
                     copy.put("name", entry.getKey());
-                    copy.putAll(recordMap(record));
+                    copy.putAll(stringKeys(recordMap));
                     bundles.add(copy);
                 }
             }
         }
 
-        private static Map<String, Object> recordMap(Map<?, ?> record) {
+        private static Map<String, Object> stringKeys(Map<?, ?> recordMap) {
             var copy = new LinkedHashMap<String, Object>();
-            for (var entry : record.entrySet()) {
+            for (var entry : recordMap.entrySet()) {
                 copy.put(String.valueOf(entry.getKey()), entry.getValue());
             }
             return copy;

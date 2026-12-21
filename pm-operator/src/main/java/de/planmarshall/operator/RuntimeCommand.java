@@ -56,6 +56,9 @@ public final class RuntimeCommand implements Callable<Integer> {
     private static final String DRAIN = "drain";
     private static final String CHECK_UPDATES = "check_updates";
     private static final String CONSENT_STATE = "runtime.update-consent";
+    private static final String PROGRESS_MARK = "\u25d0 ";
+    private static final String PARAM_INSTALLED = "installed";
+    private static final String PARAM_VERSION = "version";
 
     /** The operator's stop of the runtime (its drain request included), and the withdrawal of its drain. */
     private static final String OPERATOR_STOP = "/api/v1/operator/runtime/stop";
@@ -208,7 +211,7 @@ public final class RuntimeCommand implements Callable<Integer> {
                 if (response.status() != 202 && response.status() != 200) {
                     throw new OperatorRefusedException("runtime stop", response);
                 }
-                printStopProgress(context, out, stopNow);
+                printProgress(out, stopNow);
             } catch (RuntimeUnavailableException _) {
                 var refusal = RuntimeActDialogue.notStopped(context);
                 RuntimeActDialogue.print(context, out, spec.commandLine().getErr(), refusal);
@@ -216,6 +219,23 @@ public final class RuntimeCommand implements Callable<Integer> {
             }
             out.flush();
             return 0;
+        }
+
+        private void printProgress(PrintWriter out, boolean stopNow) {
+            var locale = context.clientEnvironment().locale();
+            var style = OperatorStyle.of(context);
+            var line = stoppingLine(locale, readRuntimeStatus(context));
+            var role = stopNow ? Style.Role.DANGER : Style.Role.ATTENTION;
+            final String fallback;
+            if (stopNow) {
+                fallback = MessageCatalogue.get(locale, "operator.runtime.status_stopping");
+            } else {
+                fallback = MessageCatalogue.get(locale, "operator.runtime.status_draining");
+            }
+            out.println(style.paint(role, PROGRESS_MARK + (line != null ? line : fallback)));
+            out.println(style.paint(Style.Role.MUTED,
+                                MessageCatalogue.get(locale, "operator.runtime.stop_ways")));
+            out.flush();
         }
 
         /**
@@ -312,10 +332,21 @@ public final class RuntimeCommand implements Callable<Integer> {
             var response = context.runtime(true).send(
                                 HttpRequest.json("POST", OPERATOR_STOP, JsonTree.write(body)));
             if (response.status() == 200 || response.status() == 202) {
-                printRestartProgress(context, out);
+                printProgress(out);
                 return 0;
             }
             throw new OperatorRefusedException("runtime restart", response);
+        }
+
+        private void printProgress(PrintWriter out) {
+            var locale = context.clientEnvironment().locale();
+            var style = OperatorStyle.of(context);
+            var line = stoppingLine(locale, readRuntimeStatus(context));
+            var shown = line != null ? line : MessageCatalogue.get(locale, "system.restart.running");
+            out.println(style.paint(Style.Role.RUNNING, PROGRESS_MARK + shown));
+            out.println(style.paint(Style.Role.MUTED,
+                                MessageCatalogue.get(locale, "operator.runtime.restart_ways")));
+            out.flush();
         }
     }
 
@@ -401,20 +432,22 @@ public final class RuntimeCommand implements Callable<Integer> {
                 throw new OperatorRefusedException("runtime upgrade --check", response);
             }
             var body = JsonTree.asObject(JsonTree.parse(response.bodyText()));
-            var found = body != null ? JsonTree.string(body, "version") : null;
+            var found = body != null ? JsonTree.string(body, PARAM_VERSION) : null;
             var available = body != null && Boolean.TRUE.equals(JsonTree.bool(body, "available"));
             var releaseDate = body != null ? JsonTree.string(body, "release_date") : null;
+            var date = releaseDate != null ? releaseDate : "";
             var installed = installedVersion();
             if (installed.isBlank()) {
                 installed = MessageCatalogue.format(locale, "common.unknown", Map.of());
             }
-            var line = available && found != null
-                                ? MessageCatalogue.format(locale, "operator.runtime.upgrade.check_available",
-                                Map.of("version", found,
-                                                    "date", releaseDate != null ? releaseDate : "",
-                                                    "installed", installed))
-                                : MessageCatalogue.format(locale, "operator.runtime.upgrade.check_current",
-                                Map.of("installed", installed));
+            final String line;
+            if (available && found != null) {
+                line = MessageCatalogue.format(locale, "operator.runtime.upgrade.check_available",
+                                    Map.of(PARAM_VERSION, found, "date", date, PARAM_INSTALLED, installed));
+            } else {
+                line = MessageCatalogue.format(locale, "operator.runtime.upgrade.check_current",
+                                    Map.of(PARAM_INSTALLED, installed));
+            }
             out.println(OperatorStyle.of(context).paint(Style.Role.DONE, line));
             out.flush();
             return 0;
@@ -508,10 +541,30 @@ public final class RuntimeCommand implements Callable<Integer> {
             var response = context.runtime(true).send(
                                 HttpRequest.json("POST", "/api/v1/operator/runtime/upgrade", JsonTree.write(body)));
             if (response.status() == 200 || response.status() == 202) {
-                printUpgradeProgress(context, out, target);
+                printProgress(out, target);
                 return 0;
             }
             throw new OperatorRefusedException("runtime upgrade", response);
+        }
+
+        private void printProgress(PrintWriter out, @Nullable String target) {
+            var locale = context.clientEnvironment().locale();
+            var style = OperatorStyle.of(context);
+            var status = readRuntimeStatus(context);
+            var version = target;
+            if (version == null && status != null) {
+                version = status.newerVersion();
+            }
+            final String title;
+            if (version == null || version.isBlank()) {
+                title = MessageCatalogue.get(locale, "operator.runtime.upgrade_progress");
+            } else {
+                title = MessageCatalogue.format(locale, "system.upgrade.title", Map.of(PARAM_VERSION, version));
+            }
+            out.println(style.paint(Style.Role.RUNNING, PROGRESS_MARK + title));
+            out.println(style.paint(Style.Role.MUTED,
+                                MessageCatalogue.get(locale, "operator.runtime.upgrade_ways")));
+            out.flush();
         }
     }
 
@@ -601,45 +654,4 @@ public final class RuntimeCommand implements Callable<Integer> {
         return null;
     }
 
-    private static void printStopProgress(OperatorContext context, PrintWriter out, boolean stopNow) throws IOException {
-        var locale = context.clientEnvironment().locale();
-        var style = OperatorStyle.of(context);
-        var status = readRuntimeStatus(context);
-        var line = stoppingLine(locale, status);
-        var role = stopNow ? Style.Role.DANGER : Style.Role.ATTENTION;
-        out.println(style.paint(role, "\u25d0 " + (line != null ? line
-                            : MessageCatalogue.get(locale, stopNow ? "operator.runtime.status_stopping"
-                            : "operator.runtime.status_draining"))));
-        out.println(style.paint(Style.Role.MUTED,
-                            MessageCatalogue.get(locale, "operator.runtime.stop_ways")));
-        out.flush();
-    }
-
-    private static void printRestartProgress(OperatorContext context, PrintWriter out) throws IOException {
-        var locale = context.clientEnvironment().locale();
-        var style = OperatorStyle.of(context);
-        var status = readRuntimeStatus(context);
-        var line = stoppingLine(locale, status);
-        out.println(style.paint(Style.Role.RUNNING, "\u25d0 "
-                            + (line != null ? line : MessageCatalogue.get(locale, "system.restart.running"))));
-        out.println(style.paint(Style.Role.MUTED,
-                            MessageCatalogue.get(locale, "operator.runtime.restart_ways")));
-        out.flush();
-    }
-
-    private static void printUpgradeProgress(OperatorContext context, PrintWriter out, @Nullable String target)
-                        throws IOException {
-        var locale = context.clientEnvironment().locale();
-        var style = OperatorStyle.of(context);
-        var status = readRuntimeStatus(context);
-        var version = target != null ? target
-                            : status != null && status.newerVersion() != null ? status.newerVersion() : "";
-        var title = version.isBlank()
-                            ? MessageCatalogue.get(locale, "operator.runtime.upgrade_progress")
-                            : MessageCatalogue.format(locale, "system.upgrade.title", Map.of("version", version));
-        out.println(style.paint(Style.Role.RUNNING, "\u25d0 " + title));
-        out.println(style.paint(Style.Role.MUTED,
-                            MessageCatalogue.get(locale, "operator.runtime.upgrade_ways")));
-        out.flush();
-    }
 }

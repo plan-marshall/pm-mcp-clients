@@ -241,8 +241,14 @@ public final class RowLayout {
     }
 
     private String fixedCellText(Cell cell) {
-        int width = cell.kind() == Kind.ID ? idColumns
-                            : cell.kind() == Kind.TITLE ? titleColumns : 0;
+        final int width;
+        if (cell.kind() == Kind.ID) {
+            width = idColumns;
+        } else if (cell.kind() == Kind.TITLE) {
+            width = titleColumns;
+        } else {
+            width = 0;
+        }
         if (width <= 0) {
             return cell.text();
         }

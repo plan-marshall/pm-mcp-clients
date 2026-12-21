@@ -656,7 +656,7 @@ public final class TuiLayout {
             boolean selected = index == screen.selectedIndex();
             var grid = columns >= DETAIL_COLUMNS
                                 || (screen.kind() == TuiLevel.Kind.SYSTEM && columns >= COMPACT_COLUMNS);
-            lines.add(new BodyLine(rowLine(selected, row, width, columns, grid), index));
+            lines.add(new BodyLine(rowLine(selected, row, width, grid), index));
             if (columns >= detailsFromColumns(screen.kind()) && row.details() != null && !row.details().isBlank()) {
                 for (var detail : row.details().split("\n", -1)) {
                     lines.add(new BodyLine(roleLine(text(DETAIL_INDENT + detail), width, Style.Role.MUTED), index));
@@ -743,10 +743,10 @@ public final class TuiLayout {
      * @param selected whether the row is the selected one
      * @param row      the row
      * @param width    the columns of the line
-     * @param columns  the terminal's width, which decides whether the grid applies
+     * @param grid     whether the grid applies
      * @return the drawn line
      */
-    private AttributedString rowLine(boolean selected, TuiRow row, int width, int columns, boolean grid) {
+    private AttributedString rowLine(boolean selected, TuiRow row, int width, boolean grid) {
         var runs = new ArrayList<Run>(row.segments().size() + 4);
         runs.add(new Run(text(cursor(selected)), selected ? Style.Role.RUNNING : null, 0));
         var layout = row.layout();
