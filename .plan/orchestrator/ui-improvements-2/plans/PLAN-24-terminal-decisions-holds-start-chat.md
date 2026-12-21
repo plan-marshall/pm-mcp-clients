@@ -87,6 +87,11 @@ workstream: WS-04
      - TE-200: a one-part decision whose question equals its description prints it once.
      - TE-203: the proposal's summary is not printed in the form of an added `+` line above the real `-`/`+` pair.
    - Done when (the plan as a whole, over the screens of all six deliverables): each deliverable removes the allowlist entries of the screens it fixes from `colour-rule-allowlist.txt` (created by PLAN-26) in its own commit; the colour check is green with those entries gone.
+7. The onboarding key set can go red, and the English catalogue gives two prompts one key (the PLAN-22 leftover, Open Defects G13)
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
+   - Persona: plan-marshall:persona-implementer
+
+Done when: (Provenance: folded in 2026-12-21 from the landing analysis of PLAN-22, PR #902 merged as 809ff2d8, the second major of Open Defects G13; the loop and the catalogue lines were read by the orchestrator at 809ff2d8 and re-read at c65a6abd by the cleanup's locator: `OnboardingKeySetTest.everyStateOffersUniqueKeysInEveryLanguage` (`:61-95`) iterates only the states of the mock scenario `onboarding.json`, where `harness.blocked` offers `choose_again`, `leave_out` and `recheck` and no state offers `choose_another`, so it cannot go red for the duplicate groups; `operator.en.properties:568-569` give `choose_another` and `choose_again` the same key `o` (German `o` and `n`), and `doc/design/terminal-client/03-dialogues.adoc:99-110` lists both for `harness.blocked` and `store.unavailable`.) The test walks the relations the design table lists for each state, in `en` and `de`, and not the mock's states; it fails at c65a6abd for the English `o` pair and passes when the English catalogue gives `choose_another` and `choose_again` two distinct keys that the design table and the German set can follow; `designLetterSetMatchesCatalogue` and the design table are updated in the same commit; a state the design lists but the mock does not offer is read from the table, and the lane records which states that covers (evidence order: `test-first`).
 
 ## Standing Constraints
 
@@ -105,13 +110,13 @@ workstream: WS-04
 ## Claim Labels
 
 - OBSERVED: the findings of this cluster, with their evidence lines, are in `doc/claude_review/ux/terminal-assessment-2026-12.adoc`, walked at `65b6a045` (before PLAN-6 and PLAN-7 landed) and written on `5391324c`; the captures are on the operator's machine and not in the repository
-  - verdict: corroborated | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment doc unchanged since dd782ddc
+  - verdict: corroborated | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment doc has one commit b9e2adf3 (#847), unchanged since
 - OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held
-  - verdict: corroborated | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment counts unchanged
-- OBSERVED (the orchestrator, 2026-12-15, at `7bd903d8`): the declined-waiver line reads "the plan takes its next step without the waiver" at `pm-api/src/main/resources/messages/decisions.en.properties:118` (`operator.decision.declined`), and `pm-operator/.../AnswerCommand.java:575` and `:806` print it; the specification says a decline ends the remediation unit `exhausted` (D9 of Deliverable 6)
-  - verdict: corroborated | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: decisions.en.properties:118 still says the plan takes its next step without the waiver; AnswerCommand.java now prints it at :577 and :808 (drifted from :575/:806); 02-operator-channel.adoc:151 unchanged
+  - verdict: corroborated | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: 245 sections at :263 and 293 findings at :652 of the assessment; the 25 re-read and 22 held part not re-verified
+- OBSERVED (the orchestrator, 2026-12-15, at `7bd903d8`): the declined-waiver line reads "the plan takes its next step without the waiver" at `pm-api/src/main/resources/messages/decisions.en.properties:118` (`operator.decision.declined`), and `pm-operator/.../AnswerCommand.java:588` and `:819` print it (re-read at `c65a6abd`; `:575` and `:806` at `7bd903d8`); the specification says a decline ends the remediation unit `exhausted` (D9 of Deliverable 6)
+  - verdict: contradicted | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: yes | evidence: texts hold (decisions.en.properties:118, decisions.de.properties:120, 02-operator-channel.adoc:151); AnswerCommand prints at :588 and :819, mock records at MockRuntimeEngine.java:12811; claim text corrected to the new lines
 - Verify-first clause: before each deliverable, re-read the findings it names at HEAD (their cited `file:line`); a finding the code no longer shows is recorded, not built.
-  - verdict: unverifiable | checked_at: 96cf3be9ce77e895e4d78b7af339e63d38d2c104 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause
+  - verdict: unverifiable | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 
@@ -147,6 +152,9 @@ workstream: WS-04
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/actions/WorkActionsClient.java`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/ChoicePrompt.java`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/StateDialogue.java`
+- OBSERVED: `doc/Traceability.adoc` (named by the Deliverables; added by the cleanup of 2026-12-21)
+- OBSERVED: `pm-operator/src/test/resources/screen-captures/colour-rule-allowlist.txt` (named by the Deliverables; added by the cleanup of 2026-12-21)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/dialogue/OnboardingKeySetTest.java`
 
 ## Dependencies and Sequencing
 
