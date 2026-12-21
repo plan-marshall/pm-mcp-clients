@@ -296,6 +296,27 @@ function normalizeChordForReserved(chord: string): string {
 }
 
 /**
+ * @param token one chord token
+ * @returns whether `token` matches a reserved combination directly or via `Mod` expansion
+ */
+function isStepReserved(token: string): boolean {
+  const step = parseChord(token);
+  const normalized = normalizeChordForReserved(token);
+  if (RESERVED_COMBOS.has(normalized) || RESERVED_COMBOS.has(token.toLowerCase())) {
+    return true;
+  }
+  if (!step.mod) {
+    return false;
+  }
+  const rest: string[] = [];
+  if (step.alt) rest.push('alt');
+  if (step.shift) rest.push('shift');
+  rest.push(step.key.toLowerCase());
+  const suffix = rest.join('+');
+  return RESERVED_COMBOS.has(`ctrl+${suffix}`) || RESERVED_COMBOS.has(`meta+${suffix}`);
+}
+
+/**
  * @param keys shortcut descriptor string
  * @returns whether any step in `keys` is a browser or OS reserved combination
  */
@@ -304,14 +325,7 @@ export function isReservedCombination(keys: string): boolean {
     .trim()
     .split(/\s+/)
     .filter((token) => token.length > 0);
-  return tokens.some((token) => {
-    const normalized = normalizeChordForReserved(token);
-    if (RESERVED_COMBOS.has(normalized)) {
-      return true;
-    }
-    const stripped = token.toLowerCase();
-    return RESERVED_COMBOS.has(stripped);
-  });
+  return tokens.some(isStepReserved);
 }
 
 /**

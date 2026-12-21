@@ -70,6 +70,26 @@
     activeTab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
 
+  /**
+   * Adjusts only the strip's horizontal scroll position so resize and font-load events never jump
+   * ancestor containers or the page vertically via `scrollIntoView`.
+   */
+  function scrollActiveTabHorizontally(): void {
+    if (!host || host.scrollWidth <= host.clientWidth) return;
+    const activeTab = host.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]');
+    if (!activeTab) return;
+    const padding = Number.parseFloat(getComputedStyle(host).scrollPaddingInlineStart) || 0;
+    const hostRect = host.getBoundingClientRect();
+    const tabRect = activeTab.getBoundingClientRect();
+    const visibleLeft = hostRect.left + padding;
+    const visibleRight = hostRect.right - padding;
+    if (tabRect.left < visibleLeft) {
+      host.scrollLeft += tabRect.left - visibleLeft;
+    } else if (tabRect.right > visibleRight) {
+      host.scrollLeft += tabRect.right - visibleRight;
+    }
+  }
+
   // A one-line tab strip scrolls sideways: every selection change brings the selected tab into view
   // where the strip overflows.
   afterUpdate(() => {
@@ -87,13 +107,13 @@
       return;
     }
     const observer = new ResizeObserver(() => {
-      scrollActiveTabIntoView();
+      scrollActiveTabHorizontally();
     });
     observer.observe(host);
-    document.fonts?.addEventListener('loadingdone', scrollActiveTabIntoView);
+    document.fonts?.addEventListener('loadingdone', scrollActiveTabHorizontally);
     return () => {
       observer.disconnect();
-      document.fonts?.removeEventListener('loadingdone', scrollActiveTabIntoView);
+      document.fonts?.removeEventListener('loadingdone', scrollActiveTabHorizontally);
     };
   });
 

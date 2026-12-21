@@ -250,13 +250,38 @@ describe('Tabs', () => {
     try {
       render(Tabs, { props: { tabs: TABS, active: 'failed', label: LABEL } });
       const tablist = screen.getByRole('tablist', { name: LABEL });
+      const activeTab = screen.getByRole('tab', { name: /Failed/ });
       Object.defineProperty(tablist, 'scrollWidth', { configurable: true, value: 300 });
       Object.defineProperty(tablist, 'clientWidth', { configurable: true, value: 120 });
+      tablist.scrollLeft = 0;
+      vi.spyOn(tablist, 'getBoundingClientRect').mockReturnValue({
+        left: 0,
+        right: 120,
+        top: 0,
+        bottom: 40,
+        width: 120,
+        height: 40,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      });
+      vi.spyOn(activeTab, 'getBoundingClientRect').mockReturnValue({
+        left: 180,
+        right: 260,
+        top: 0,
+        bottom: 40,
+        width: 80,
+        height: 40,
+        x: 180,
+        y: 0,
+        toJSON: () => ({}),
+      });
       scrolled.length = 0;
 
       expect(resizeCallback).toBeDefined();
       resizeCallback?.([], {} as ResizeObserver);
-      expect(scrolled.at(-1)).toBe(screen.getByRole('tab', { name: /Failed/ }));
+      expect(tablist.scrollLeft).toBe(140);
+      expect(scrolled).toHaveLength(0);
     } finally {
       globalThis.ResizeObserver = originalRO;
       HTMLElement.prototype.scrollIntoView = originalScroll;

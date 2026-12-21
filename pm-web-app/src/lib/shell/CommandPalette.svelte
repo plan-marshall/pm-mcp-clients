@@ -239,6 +239,7 @@
       document.querySelector<HTMLElement>('[data-testid="object-page-title"]') ??
       document.querySelector<HTMLElement>('[data-testid="decision-detail"] h1') ??
       document.querySelector<HTMLElement>('[data-testid="report-detail"] h1') ??
+      document.querySelector<HTMLElement>('[data-testid="plan-error"] .error-state__title') ??
       document.querySelector<HTMLElement>('#main-content h1') ??
       document.querySelector<HTMLElement>('main h1') ??
       document.querySelector<HTMLElement>('h1')

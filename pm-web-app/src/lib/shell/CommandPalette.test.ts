@@ -418,6 +418,43 @@ describe('the command palette listbox', () => {
     }
   });
 
+  it('focuses the plan error title when a palette navigation ends in a failed load (VA-49)', async () => {
+    const main = document.createElement('main');
+    main.id = 'main-content';
+    document.body.appendChild(main);
+
+    try {
+      openPalette({
+        text: 'fix',
+        matches: [PLAN_MATCH],
+        status: 'done',
+      });
+      render(CommandPalette);
+
+      const field = screen.getByTestId('command-palette-field');
+      await fireEvent.keyDown(field, { key: 'Enter' });
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('command-palette')).toBeNull();
+      });
+
+      const errorWrap = document.createElement('div');
+      errorWrap.dataset.testid = 'plan-error';
+      const title = document.createElement('h2');
+      title.className = 'error-state__title';
+      title.tabIndex = -1;
+      title.textContent = 'Plan could not be loaded';
+      errorWrap.appendChild(title);
+      main.appendChild(errorWrap);
+
+      await waitFor(() => {
+        expect(document.activeElement).toBe(title);
+      });
+    } finally {
+      main.remove();
+    }
+  });
+
   it('opens on physical KeyK even when event.key is non-Latin', async () => {
     render(CommandPalette);
 

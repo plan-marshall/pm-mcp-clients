@@ -515,6 +515,15 @@ describe('shortcut registry', () => {
       dispatchKey(input, { key: 'Escape', code: 'Escape' });
       expect(close).toHaveBeenCalledTimes(1);
     });
+
+    it('rejects Mod+[ and Mod+] by expanding Mod to both Ctrl and Meta while permitting bare and Ctrl brackets', () => {
+      expect(isReservedCombination('Mod+[')).toBe(true);
+      expect(isReservedCombination('Mod+]')).toBe(true);
+      expect(isReservedCombination('[')).toBe(false);
+      expect(isReservedCombination(']')).toBe(false);
+      expect(isReservedCombination('Ctrl+[')).toBe(false);
+      expect(isReservedCombination('Ctrl+]')).toBe(false);
+    });
   });
 
   describe('disabled acts', () => {
