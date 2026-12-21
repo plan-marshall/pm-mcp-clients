@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-2",
+  "slug": "web-keyboard-shortcuts",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-2-web-keyboard-shortcuts",
+  "pr": "914",
+  "landing": "landings/PLAN-2.md",
+  "seq": 3
+}
