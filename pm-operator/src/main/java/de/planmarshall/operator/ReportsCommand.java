@@ -504,9 +504,16 @@ public final class ReportsCommand implements Callable<Integer> {
         }
 
         private static @Nullable String forbiddenAct(String verb, List<String> args) {
-            var acts = "plan".equals(verb) ? PLAN_ACTS
-                                : "epic".equals(verb) ? EPIC_ACTS
-                                : "reports".equals(verb) ? REPORT_ACTS : List.<String>of();
+            final List<String> acts;
+            if ("plan".equals(verb)) {
+                acts = PLAN_ACTS;
+            } else if ("epic".equals(verb)) {
+                acts = EPIC_ACTS;
+            } else if ("reports".equals(verb)) {
+                acts = REPORT_ACTS;
+            } else {
+                acts = List.of();
+            }
             for (var arg : args.subList(1, args.size())) {
                 if (!arg.startsWith("-") && acts.contains(arg)) {
                     return arg;

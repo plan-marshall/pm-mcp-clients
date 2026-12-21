@@ -504,7 +504,7 @@ public final class RuntimeCommand implements Callable<Integer> {
 
         private String installedVersion() throws IOException {
             var status = StatusCommand.fetch(context.runtime(true));
-            var versionValue = status.get("version");
+            var versionValue = status.get(PARAM_VERSION);
             return versionValue != null ? TerminalSanitizer.sanitizeLine(String.valueOf(versionValue)) : "";
         }
 
@@ -535,7 +535,7 @@ public final class RuntimeCommand implements Callable<Integer> {
             var body = whenBody(upgradeNow);
             var target = answer.target() != null ? answer.target() : version;
             if (target != null) {
-                body.put("version", target);
+                body.put(PARAM_VERSION, target);
             }
 
             var response = context.runtime(true).send(
@@ -551,15 +551,16 @@ public final class RuntimeCommand implements Callable<Integer> {
             var locale = context.clientEnvironment().locale();
             var style = OperatorStyle.of(context);
             var status = readRuntimeStatus(context);
-            var version = target;
-            if (version == null && status != null) {
-                version = status.newerVersion();
+            var targetVersion = target;
+            if (targetVersion == null && status != null) {
+                targetVersion = status.newerVersion();
             }
             final String title;
-            if (version == null || version.isBlank()) {
+            if (targetVersion == null || targetVersion.isBlank()) {
                 title = MessageCatalogue.get(locale, "operator.runtime.upgrade_progress");
             } else {
-                title = MessageCatalogue.format(locale, "system.upgrade.title", Map.of(PARAM_VERSION, version));
+                title = MessageCatalogue.format(locale, "system.upgrade.title",
+                                    Map.of(PARAM_VERSION, targetVersion));
             }
             out.println(style.paint(Style.Role.RUNNING, PROGRESS_MARK + title));
             out.println(style.paint(Style.Role.MUTED,

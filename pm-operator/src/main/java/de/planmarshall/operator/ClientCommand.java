@@ -88,7 +88,7 @@ public final class ClientCommand implements Callable<Integer> {
             return 0;
         }
 
-        private static void collectBundles(Object parsed, List<Map<?, ?>> bundles) {
+        private static void collectBundles(@Nullable Object parsed, List<Map<?, ?>> bundles) {
             if (parsed instanceof List<?> list) {
                 for (var item : list) {
                     if (item instanceof Map<?, ?> map) {

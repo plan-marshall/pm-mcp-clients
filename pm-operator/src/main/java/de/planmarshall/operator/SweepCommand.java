@@ -13,7 +13,6 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
@@ -86,7 +85,8 @@ public final class SweepCommand implements Callable<Integer> {
             if (residue.bytes() > 0) {
                 figures.append(Glyphs.SEP).append(SystemCommand.formatBytes(locale, residue.bytes()));
             }
-            out.println(String.format(Locale.ROOT, "  %-36s %s", label, figures));
+            var padding = Math.max(1, 37 - label.length());
+            out.println("  " + label + " ".repeat(padding) + figures);
         }
         out.println("  " + MessageCatalogue.format(locale, "operator.cleanup.sweep_apply_hint", Map.of()));
         out.flush();
