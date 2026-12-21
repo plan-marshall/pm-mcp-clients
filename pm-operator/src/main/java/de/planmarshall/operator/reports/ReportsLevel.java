@@ -75,6 +75,12 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
      * @return the header of the level
      */
     public String breadcrumb(String locale) {
+        var shown = reports.size();
+        var older = Math.max(0, unreadCount - shown);
+        if (older > 0) {
+            return MessageCatalogue.format(locale, "operator.reports.title_with_older",
+                                Map.of("shown", shown, "older", older));
+        }
         return MessageCatalogue.format(locale, "operator.reports.title", Map.of("count", unreadCount));
     }
 

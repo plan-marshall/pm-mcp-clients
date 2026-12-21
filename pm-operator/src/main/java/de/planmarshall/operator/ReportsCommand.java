@@ -28,6 +28,7 @@ import de.planmarshall.api.report.ReportsPage;
 import de.planmarshall.operator.reports.ReportRoles;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -51,6 +52,9 @@ public final class ReportsCommand implements Callable<Integer> {
     private static final String GLYPH_CHECK = Glyphs.CHECK + " ";
     private static final String KEY_COUNT = "count";
     private static final String KEY_READ_DONE = "report.read.done";
+    private static final int PRINTED_WIDTH = 80;
+    private static final int ID_WIDTH = 10;
+    private static final int TARGET_WIDTH = 19;
 
     private final OperatorContext context;
 
@@ -192,12 +196,27 @@ public final class ReportsCommand implements Callable<Integer> {
                             : created;
 
         var subjectRole = ReportRoles.subjectRole(item);
-        var subjectCol = String.format("%-37s", subject);
-        var styledSubject = subjectRole == null
-                            ? subjectCol
-                            : OperatorStyle.highlight(subjectCol, subject, subjectRole, style, 0);
-        out.println(String.format("%s%-10s %-19s ", indent, id, targetName)
-                            + styledSubject + " " + style.paint(Style.Role.MUTED, timeStr));
+        var prefix = String.format("%s%-" + ID_WIDTH + "s %-" + TARGET_WIDTH + "s ",
+                            indent, TuiLayout.truncate(id, ID_WIDTH),
+                            TuiLayout.truncate(targetName, TARGET_WIDTH));
+        var timeWidth = TuiLayout.displayWidth(timeStr);
+        var prefixWidth = TuiLayout.displayWidth(prefix);
+        var available = Math.max(0, PRINTED_WIDTH - prefixWidth);
+        if (TuiLayout.displayWidth(subject) + 1 + timeWidth <= available) {
+            var subjectRoom = available - timeWidth - 1;
+            var subjectCol = subject + " ".repeat(Math.max(0, subjectRoom - TuiLayout.displayWidth(subject)));
+            var styledSubject = subjectRole == null
+                                ? subjectCol
+                                : OperatorStyle.highlight(subjectCol, subject, subjectRole, style, 0);
+            out.println(prefix + styledSubject + " " + style.paint(Style.Role.MUTED, timeStr));
+        } else {
+            var shown = TuiLayout.truncate(subject, available);
+            var styledSubject = subjectRole == null
+                                ? shown
+                                : OperatorStyle.highlight(shown, shown, subjectRole, style, 0);
+            out.println(prefix + styledSubject);
+            out.println(" ".repeat(Math.max(0, PRINTED_WIDTH - timeWidth)) + style.paint(Style.Role.MUTED, timeStr));
+        }
 
         var body = item.body() != null && !item.body().isBlank() ? ConsoleNotice.stripControlSequences(item.body()) : "";
         var detailHint = item.detail() != null && !item.detail().isBlank()
@@ -212,13 +231,20 @@ public final class ReportsCommand implements Callable<Integer> {
             return;
         }
         var secondIndent = indent + "          ";
+        var room = Math.max(0, PRINTED_WIDTH - TuiLayout.displayWidth(secondIndent));
         String line;
         if (!body.isEmpty() && !detailHint.isEmpty()) {
-            line = String.format("%s%-48s %s", secondIndent, body, detailHint);
+            var hintWidth = TuiLayout.displayWidth(detailHint);
+            var bodyRoom = Math.max(0, room - 1 - hintWidth);
+            var shownBody = TuiLayout.truncate(body, bodyRoom);
+            line = secondIndent + shownBody
+                                + " ".repeat(Math.max(1, bodyRoom + 1 - TuiLayout.displayWidth(shownBody)))
+                                + detailHint;
         } else if (body.isEmpty()) {
-            line = String.format("%s%48s%s", secondIndent, "", detailHint);
+            var hint = TuiLayout.truncate(detailHint, room);
+            line = secondIndent + " ".repeat(Math.max(0, room - TuiLayout.displayWidth(hint))) + hint;
         } else {
-            line = String.format("%s%s", secondIndent, body);
+            line = secondIndent + TuiLayout.truncate(body, room);
         }
         out.println(style.paint(Style.Role.MUTED, line));
     }
