@@ -34,11 +34,13 @@
  * before {@code --} and prints exactly one JSON line to {@code stdout}:
  * {@code {"pm_exec":"self_check","checks":{"filesystem":"<outcome>","egress":"<outcome>",
  * "resolver":"<outcome>","seccomp":"<outcome>","signal":"<outcome>"}}}, where an outcome is
- * {@code enforced}, {@code not_refusing}, {@code control_failed} or {@code not_applicable}. It
- * writes a probe inside the write set and one outside it; the filesystem check is
- * {@code enforced} when the outside write is refused and the inside write succeeds,
- * {@code not_refusing} when the outside write succeeds, {@code control_failed} when the inside
- * write fails and {@code not_applicable} without a Landlock ruleset. The checks for the
+ * {@code enforced}, {@code not_refusing}, {@code control_failed}, {@code not_established} or
+ * {@code not_applicable}. It writes a probe inside the write set and one outside it, establishes
+ * before the confinement that the outside probe is writable ({@code not_established} when it is
+ * not, never {@code enforced}), and checks both the write and the read pair after the
+ * confinement: {@code enforced} when the outside write and read are refused and the inside write
+ * and read succeed, {@code not_refusing} when an outside act succeeds, {@code control_failed}
+ * when an inside act fails and {@code not_applicable} without a Landlock ruleset. The checks for the
  * mechanisms the launcher does not yet install report {@code not_applicable}. The run exits
  * {@code 0} after writing the line; only a usage or setup failure exits non-zero. A launch
  * argument after {@code --} is refused beside {@code --self-check}, while the confinement

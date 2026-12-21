@@ -125,13 +125,18 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
         }
         var inside = Files.createFile(allowed.resolve("pm-exec-self-check-" + UUID.randomUUID()));
         try {
+            if (!kernel.establishOutsideWritable(outside)) {
+                return Outcome.NOT_ESTABLISHED;
+            }
             applyConfinement(check, probe.abi());
             boolean insideOk = kernel.attemptWrite(inside);
-            boolean outsideRefused = !kernel.attemptWrite(outside);
-            if (!insideOk) {
+            boolean insideReadOk = kernel.attemptRead(inside);
+            boolean outsideWriteRefused = !kernel.attemptWrite(outside);
+            boolean outsideReadRefused = !kernel.attemptRead(outside);
+            if (!insideOk || !insideReadOk) {
                 return Outcome.CONTROL_FAILED;
             }
-            return outsideRefused ? Outcome.ENFORCED : Outcome.NOT_REFUSING;
+            return outsideWriteRefused && outsideReadRefused ? Outcome.ENFORCED : Outcome.NOT_REFUSING;
         } finally {
             deleteQuietly(inside);
             deleteQuietly(outside);
@@ -219,7 +224,7 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
 
     private enum Outcome {
         ENFORCED("enforced"), NOT_REFUSING("not_refusing"), CONTROL_FAILED("control_failed"),
-        NOT_APPLICABLE("not_applicable");
+        NOT_ESTABLISHED("not_established"), NOT_APPLICABLE("not_applicable");
 
         private final String wire;
 

@@ -57,8 +57,9 @@ Anchor:: link:../specification/harness-integration/01-harness-detection.adoc#har
 link:../../../plan-marshall-documentation/doc/Requirements.adoc#PM-EXT-9[PM-EXT-9]
 Hazard:: The table is edited by hand and drifts from the profiles it renders, so the specification states signals,
 probes or paths that the code does not use, and a reader takes the table as a second source.
-Guard:: A test renders the table from the shipped profile resources and compares it cell by cell with the table of the
-specification; a difference fails, so a change of a profile changes the table in the same pull request.
+Guard:: A test carries the table's cells as literal expectations beside the shipped profile resources, renders the
+profiles and compares them cell by cell with those literals (ADR 002: a test reads no documentation file); a
+difference fails, so a change of a profile edits the profile, the table and the test's literals in the same commit.
 Source:: design review.
 
 == Embedded Harness Bundle `bundle-manifest.json` Schema
