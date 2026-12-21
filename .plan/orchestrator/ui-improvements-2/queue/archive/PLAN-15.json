@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-15",
+  "slug": "web-designer-text-validation-and-phone",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-15-web-designer-text-validation-and-phone",
+  "pr": "908",
+  "landing": "landings/PLAN-15.md",
+  "seq": 15
+}
