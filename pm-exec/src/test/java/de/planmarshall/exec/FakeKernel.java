@@ -124,7 +124,7 @@ class FakeKernel implements Kernel {
             return false;
         }
         return permitted(path, Files.isDirectory(path) ? Landlock.READ_DIR : Landlock.READ_FILE)
-                            || letForbiddenReadThrough;
+                || letForbiddenReadThrough;
     }
 
     @Override

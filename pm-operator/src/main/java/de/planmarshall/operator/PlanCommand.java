@@ -1404,7 +1404,7 @@ public final class PlanCommand implements Callable<Integer> {
             return MessageCatalogue.hasKey(locale, key)
                                 ? MessageCatalogue.format(locale, key, Map.of())
                                 : MessageCatalogue.format(locale, "operator.reports.state_unknown",
-                                                    Map.of(KEY_STATE, state));
+                                Map.of(KEY_STATE, state));
         }
 
         private void printCompletionReport(PrintWriter out, String body, boolean showTokens, boolean showComponents) throws IOException {

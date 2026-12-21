@@ -566,7 +566,7 @@ public final class ReportsCommand implements Callable<Integer> {
                 }
                 return null;
             } catch (CommandLine.ParameterException _) {
-                return args.getLast();
+                return args.size() == 2 ? args.getLast() : args.getFirst();
             }
         }
     }

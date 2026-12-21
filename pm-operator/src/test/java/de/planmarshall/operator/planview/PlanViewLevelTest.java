@@ -743,8 +743,8 @@ class PlanViewLevelTest {
         assertAll(
                             () -> assertTrue(holdText.contains("holds: a condition"), String.valueOf(holdText)),
                             () -> assertTrue(line.contains("holds: a condition"), line),
-                            () -> assertTrue("holds: mystery".equals(OverviewFormatting.holdText("en", unknownKind))),
-                            () -> assertTrue(OverviewFormatting.holdText("en", null) == null));
+                            () -> assertEquals("holds: mystery", OverviewFormatting.holdText("en", unknownKind)),
+                            () -> assertNull(OverviewFormatting.holdText("en", null)));
     }
 
     @Test
