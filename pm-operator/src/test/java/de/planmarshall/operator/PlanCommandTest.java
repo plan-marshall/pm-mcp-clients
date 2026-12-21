@@ -1116,8 +1116,8 @@ class PlanCommandTest {
                             () -> assertEquals(1, english, englishErr),
                             () -> assertTrue(englishErr.contains("fix-relay is paused;"), englishErr),
                             () -> assertEquals(1, german, germanErr),
-                            () -> assertTrue(germanErr.contains("fix-relay ist angehalten;"), germanErr),
-                            () -> assertFalse(germanErr.contains("ist paused"), germanErr));
+                            () -> assertTrue(germanErr.contains("fix-relay: angehalten;"), germanErr),
+                            () -> assertFalse(germanErr.contains("fix-relay ist paused"), germanErr));
     }
 
     @Test

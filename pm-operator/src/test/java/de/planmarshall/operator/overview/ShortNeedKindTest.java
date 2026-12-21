@@ -29,7 +29,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * The short kind word of every need kind fits the need cell's word columns in both languages and
+ * The short kind word of every need kind fits the ten-cell word bound of the twelve-cell need column in both languages and
  * is the catalogue's short key, never a cut of the long word; the count form keeps the word and
  * fits the twelve-cell need column.
  */

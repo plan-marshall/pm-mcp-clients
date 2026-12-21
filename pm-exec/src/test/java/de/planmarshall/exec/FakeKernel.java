@@ -36,6 +36,7 @@ class FakeKernel implements Kernel {
     boolean letForbiddenThrough;
     boolean letForbiddenReadThrough;
     boolean outsideUnwritable;
+    boolean confined;
     List<String> executed;
 
     private final List<Path> openPaths = new ArrayList<>();
@@ -84,6 +85,7 @@ class FakeKernel implements Kernel {
     @Override
     public void restrictSelf(int rulesetFd) {
         calls.add("restrict:" + rulesetFd);
+        confined = true;
     }
 
     @Override
@@ -108,12 +110,12 @@ class FakeKernel implements Kernel {
 
     @Override
     public boolean attemptWrite(Path path) {
-        return permitted(path, 2L);
+        return !confined || permitted(path, 2L);
     }
 
     @Override
     public boolean attemptRead(Path path) {
-        return permitted(path, 2L) || letForbiddenReadThrough;
+        return !confined || permitted(path, 2L) || letForbiddenReadThrough;
     }
 
     @Override

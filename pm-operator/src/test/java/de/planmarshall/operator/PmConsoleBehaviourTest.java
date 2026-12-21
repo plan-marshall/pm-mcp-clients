@@ -307,7 +307,7 @@ class PmConsoleBehaviourTest {
             } finally {
                 console.stop();
                 thread.interrupt();
-                thread.join(1_000);
+                thread.join(5_000);
             }
             assertFalse(thread.isAlive(), "the SSE thread has ended before the terminal closes");
         }

@@ -150,6 +150,12 @@ final class NativeKernel implements Kernel {
     @Override
     public boolean attemptRead(Path path) {
         try {
+            if (Files.isDirectory(path)) {
+                try (var entries = Files.list(path)) {
+                    entries.findFirst();
+                }
+                return true;
+            }
             Files.readAllBytes(path);
             return true;
         } catch (IOException _) {
