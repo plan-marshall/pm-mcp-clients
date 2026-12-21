@@ -430,9 +430,7 @@ public final class ChoicePrompt {
      * @return the consent answer
      */
     public ConsentChoice askRememberableConsent() {
-        if (noInput) {
-            throw new StartPrompt.MissingInputException(stateId, "consent", null);
-        }
+        requireInput();
         prepare();
         while (true) {
             printTitle();
@@ -440,18 +438,29 @@ public final class ChoicePrompt {
             if (isQuit(line)) {
                 throw left();
             }
-            if (!explained(line)) {
-                var answer = rememberableConsentAnswer(line);
-                if (answer != null) {
-                    return answer;
-                }
-                if (line.isEmpty()) {
-                    printLine("operator.dialogue.consent.type_ynr", Map.of());
-                } else {
-                    printNotOffered(line, isGerman() ? "j, r, n, v, ?" : "y, r, n, q, ?");
-                }
+            if (explained(line)) {
+                continue;
             }
+            var answer = rememberableConsentAnswer(line);
+            if (answer != null) {
+                return answer;
+            }
+            rejectRememberable(line);
         }
+    }
+
+    private void requireInput() {
+        if (noInput) {
+            throw new StartPrompt.MissingInputException(stateId, "consent", null);
+        }
+    }
+
+    private void rejectRememberable(String line) {
+        if (line.isEmpty()) {
+            printLine("operator.dialogue.consent.type_ynr", Map.of());
+            return;
+        }
+        printNotOffered(line, isGerman() ? "j, r, n, v, ?" : "y, r, n, q, ?");
     }
 
     private static @Nullable ConsentChoice rememberableConsentAnswer(String line) {

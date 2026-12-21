@@ -58,7 +58,8 @@ public final class ReportsCommand implements Callable<Integer> {
     private static final int PRINTED_WIDTH = 80;
     private static final int ID_WIDTH = 10;
     private static final int TARGET_WIDTH = 19;
-    private static final List<String> ALLOWED_VERBS = List.of("plan", "epic", "needs", "status", "reports");
+    private static final String STATUS = "status";
+    private static final List<String> ALLOWED_VERBS = List.of("plan", "epic", "needs", STATUS, "reports");
 
     private final OperatorContext context;
 
@@ -380,7 +381,7 @@ public final class ReportsCommand implements Callable<Integer> {
                 if (map == null) {
                     return false;
                 }
-                return "already_read".equals(JsonTree.string(map, "status"))
+                return "already_read".equals(JsonTree.string(map, STATUS))
                                     || Integer.valueOf(0).equals(JsonTree.integer(map, "marked_count"))
                                     && JsonTree.integer(map, KEY_COUNT) != null;
             } catch (IOException _) {
@@ -498,7 +499,7 @@ public final class ReportsCommand implements Callable<Integer> {
         }
 
         private static @Nullable String forbiddenAct(String verb, List<String> args) {
-            if ("needs".equals(verb) || "status".equals(verb)) {
+            if ("needs".equals(verb) || STATUS.equals(verb)) {
                 return null;
             }
             if ("reports".equals(verb)) {
