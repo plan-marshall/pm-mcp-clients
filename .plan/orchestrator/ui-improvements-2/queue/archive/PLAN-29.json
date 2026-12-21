@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-29",
+  "slug": "terminal-overview-rows-minors",
+  "workstream": "WS-04",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-29-terminal-overview-rows-minors",
+  "pr": "905",
+  "landing": "landings/PLAN-29.md",
+  "seq": 29
+}
