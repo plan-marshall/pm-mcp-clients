@@ -452,11 +452,32 @@ public final class WebCommand implements Callable<Integer> {
             var listed = parseDevices(listResponse.body());
             var requested = Objects.requireNonNull(deviceId);
             if (requested.chars().allMatch(Character::isDigit)) {
-                var chosen = listed.get(revokePosition(requested, listed.size(), locale) - 1);
+                var position = revokePosition(requested, listed.size(), locale);
+                var chosen = listed.get(position - 1);
+                var shownId = shownId();
+                if (shownId != null && !chosen.id().equals(shownId)) {
+                    failures.println(MessageCatalogue.format(locale, "operator.devices.revoke_position_changed",
+                                        Map.of("position", position,
+                                                            "expected", TerminalSanitizer.sanitizeLine(shownId),
+                                                            "actual", TerminalSanitizer.sanitizeLine(chosen.id()),
+                                                            LABEL, TerminalSanitizer.sanitizeLine(chosen.label()))));
+                    failures.flush();
+                    return new TargetOutcome(null, 1);
+                }
+                if (shownId == null && yes) {
+                    failures.println(MessageCatalogue.format(locale,
+                                        "operator.devices.revoke_position_needs_id", Map.of("position", position)));
+                    failures.flush();
+                    return new TargetOutcome(null, 1);
+                }
                 return new TargetOutcome(new RevokeTarget(chosen.id(), chosen.label()), 0);
             }
             var match = listed.stream().filter(item -> item.id().equals(requested)).findFirst().orElse(null);
             return new TargetOutcome(new RevokeTarget(requested, match != null ? match.label() : requested), 0);
+        }
+
+        private @Nullable String shownId() {
+            return newLabel == null || newLabel.isBlank() ? null : newLabel;
         }
 
         private int revokePosition(String requested, int size, String locale) {
