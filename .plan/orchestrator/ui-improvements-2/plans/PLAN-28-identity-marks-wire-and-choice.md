@@ -3,7 +3,7 @@
 epic: ui-improvements-2
 workstream: WS-03
 
-> Staged plan spec, one shippable unit (28a). Staged 2026-12-14 as one plan with three deliverables, split from PLAN-6 on the operator's word; split again on 2026-12-21 on the operator's word ("1" at `handle-open` item 2: the rule of 2026-12-15 that the plan is staged as two once core's reply is recorded, and the cap of six deliverables): this plan is **28a**, the wire, the mock and the terminal, and **PLAN-32** is **28b**, the web. The scheme is the operator's decision of 2026-12-13 (two rounds of design boards, written out in PLAN-6 and, for the parts this plan builds, in § The Agreed Scheme below); the boards are a visual reference only, local files of the operator's machine, git-ignored, never committed and never published. This spec is SELF-SUFFICIENT for what it builds. **It adds no dependency.** One deliverable.
+> Staged plan spec, one shippable unit (28a). Staged 2026-12-14 as one plan with three deliverables, split from PLAN-6 on the operator's word; split again on 2026-12-21 on the operator's word ("1" at `handle-open` item 2: the rule of 2026-12-15 that the plan is staged as two once core's reply is recorded, and the cap of six deliverables): this plan is **28a**, the wire, the mock and the terminal, and **PLAN-32** is **28b**, the web. The scheme is the operator's decision of 2026-12-13 (two rounds of design boards, written out in PLAN-6 and, for the parts this plan builds, in § The Agreed Scheme below); the boards are a visual reference only, local files of the operator's machine, git-ignored, never committed and never published. This spec is SELF-SUFFICIENT for what it builds. **It adds no dependency.** Three deliverables: the wire, the mock and the terminal (1), and the two leftovers of the PLAN-31 landing (2 and 3, Open Defects G18, folded in on 2026-12-21).
 >
 > **Core's answer to the filed request (`ui-improvements-orchestrator-002` in `pm-mcp-core-closure`) is recorded in § Core's Answer (2026-12-21); this plan builds to it.** The terminal only prints marks, choosing one is web-only; a restored archived project whose pair is taken is refused until a free pair is chosen, ended marks stay as stored.
 
@@ -95,13 +95,21 @@ names, and which plan of `pm-mcp-core-closure` takes it. What it does not ask: a
    - Done when: the derivation rule is tested with the examples of § The Agreed Scheme, _Letters_ (expected values literal) and generated ids
      (`Generators`); a mock test proves a taken pair is refused with alternatives and an archived project's pair is accepted; a terminal test
      pins `[CL]` in the overview line and no brackets for a project the wire sends without a mark (the web's kind-icon fallback is asserted by PLAN-32, whose skills are the web's); `./mvnw verify -pl pm-api,pm-mock-runtime,pm-operator -am` passes (evidence order: `test-first`).
+2. The launcher reports an outcome the runtime reads (G18 item 1)
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+3. Three tests that prove what they claim (G18 items 2 to 4)
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+
+Done when: `Launcher.checkFilesystem` never prints `not_established`: when the outside path cannot be established the filesystem outcome is `control_failed`, a value of the runtime's closed set (`enforced`, `not_refusing`, `control_failed`, `not_applicable`; `pm-mcp-core/pm-runtime/.../SelfCheckResult.java:114-123`, read at the outline and its line quoted in the landing report), `LauncherTest` pins the literal wire value for the unwritable-outside case and fails at dc76f1b9 where the line prints `not_established`, the enum carries no `NOT_ESTABLISHED`, `package-info.java` names the four values, and the landing report states the value chosen and that no request to the owner of `pm-mcp-core` was needed (evidence order: test-first); `StartScriptTest.backgroundRunWritesPidFile` destroys only a process whose command line contains `PmOperator`, or only the handle the test spawned, and still waits for its exit; the count-form test of `ShortNeedKindTest` asserts the whole count text for the words that fit and a trailing `…` for the words that do not (or the count form is shortened and the test pins it), fails when the cell is cut and the assertion expects the whole word, and its Javadoc says what the cell does; the TE-225 assertions (`ReportsD4Test`, `ReportsTimeColumnD4Test`) and the TE-220 assertions (`OperatorD4FindingsTest`) are each run against `b33f492c^` and rewritten so they fail there, or the landing report records, per assertion, the commit that really closed it (evidence order: mutation-after)
 
 ## Standing Constraints
 
 - **The scheme is decided.** § The Agreed Scheme is the operator's decision of 2026-12-13 (item 8 and 9 of 2026-12-14); it is not reopened at outline. A conflict with core's answer (§ Core's Answer) or with the design documents is reported to the operator, not resolved by changing the scheme.
 - **Built to core's answer.** § Core's Answer records it (2026-12-21); the wire form is a CANDIDATE contract of `pm-api` and `pm-mock-runtime` until the daemon owner confirms it, and the landing report says so. Until core's plan reaches the daemon, the real runtime sends no mark and the clients show the kind icon and print no brackets.
 - **Nothing leaves the machine but the pull requests.** The boards under `.plan/temp/1_plans_epics/` are never committed, uploaded or published (the operator, 2026-12-13); the plan's own pull requests in `pm-mcp-clients` are the only things this plan pushes (core's ledger pull request is the orchestrator's).
-- Build and test through Maven only: the module builds, `./mvnw verify -pl pm-api,pm-mock-runtime,pm-operator -am` (no browser suite: this plan changes no web file), the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `20280`, app `20281` (`AGENTS.md`: `20000 + 10 × NN`; the operator, 2026-12-14: no two plans share a pair).
+- Build and test through Maven only: the module builds, `./mvnw verify -pl pm-api,pm-mock-runtime,pm-operator,pm-exec -am` (no browser suite: this plan changes no web file), the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `20280`, app `20281` (`AGENTS.md`: `20000 + 10 × NN`; the operator, 2026-12-14: no two plans share a pair).
 - **No new dependency or plugin.** Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only, input test data from `Generators` with `@EnableGeneratorController`, contract values literal. No `{@html}` with model or engine text, no timer wait in a test. Pre-1.0: no shim, no deprecation cycle.
 - ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
 - The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer. Above 100 files or 20 000 lines, split the pull request so it gets a bot review.
@@ -136,6 +144,15 @@ names, and which plan of `pm-mcp-core-closure` takes it. What it does not ask: a
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/EpicCommand.java` (the epic lines: `[RH]`)
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/overview/` (`ProjectsOverviewLevel.java`, `ProjectWorkLevel.java`, `EndedWorkLevel.java`, `OverviewFormatting.java`)
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/epicview/` (`EpicViewFormatting.java`, `EpicViewLevel.java`)
+- OBSERVED: `pm-exec/src/main/java/de/planmarshall/exec/Launcher.java`
+- OBSERVED: `pm-exec/src/main/java/de/planmarshall/exec/package-info.java`
+- OBSERVED: `pm-exec/src/test/java/de/planmarshall/exec/LauncherTest.java`
+- OBSERVED: `pm-exec/src/test/java/de/planmarshall/exec/PmExecIT.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/StartScriptTest.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/overview/ShortNeedKindTest.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/OperatorD4FindingsTest.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/ReportsD4Test.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/reports/ReportsTimeColumnD4Test.java`
 
 ## Dependencies and Sequencing
 
