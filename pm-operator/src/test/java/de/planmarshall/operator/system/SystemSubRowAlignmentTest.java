@@ -60,7 +60,7 @@ class SystemSubRowAlignmentTest {
                             SystemLevel.Section.MODELS, SystemLevel.Section.CLEANUP)) {
             var rows = level.rows(locale, section);
             var layout = new TuiLayout(locale);
-            var screen = new TuiScreen(level.breadcrumb(locale, section), TuiLevel.Kind.SYSTEM, rows, 0,
+            var screen = new TuiScreen(level.breadcrumb(locale, section), TuiLevel.Kind.SYSTEM, rows, -1,
                                 "", false, true, 0);
             var lines = layout.render(screen, columns, 60).stream().map(Object::toString).toList();
             for (var row : rows) {

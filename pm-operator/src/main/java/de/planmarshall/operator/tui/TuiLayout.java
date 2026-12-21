@@ -654,7 +654,9 @@ public final class TuiLayout {
         for (int index = 0; index < rows.size(); index++) {
             var row = rows.get(index);
             boolean selected = index == screen.selectedIndex();
-            lines.add(new BodyLine(rowLine(selected, row, width, columns), index));
+            var grid = columns >= DETAIL_COLUMNS
+                                || (screen.kind() == TuiLevel.Kind.SYSTEM && columns >= COMPACT_COLUMNS);
+            lines.add(new BodyLine(rowLine(selected, row, width, columns, grid), index));
             if (columns >= detailsFromColumns(screen.kind()) && row.details() != null && !row.details().isBlank()) {
                 for (var detail : row.details().split("\n", -1)) {
                     lines.add(new BodyLine(roleLine(text(DETAIL_INDENT + detail), width, Style.Role.MUTED), index));
@@ -744,13 +746,13 @@ public final class TuiLayout {
      * @param columns  the terminal's width, which decides whether the grid applies
      * @return the drawn line
      */
-    private AttributedString rowLine(boolean selected, TuiRow row, int width, int columns) {
+    private AttributedString rowLine(boolean selected, TuiRow row, int width, int columns, boolean grid) {
         var runs = new ArrayList<Run>(row.segments().size() + 4);
         runs.add(new Run(text(cursor(selected)), selected ? Style.Role.RUNNING : null, 0));
         var layout = row.layout();
         if (layout != null) {
             for (var piece : layout.composePieces(Math.max(0, width - displayWidth(CURSOR)),
-                                columns >= DETAIL_COLUMNS, ascii)) {
+                                grid, ascii)) {
                 runs.add(new Run(piece.text(), piece.role(), piece.glyphEnd()));
             }
         } else {

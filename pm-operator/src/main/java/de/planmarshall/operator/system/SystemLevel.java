@@ -75,6 +75,7 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
     public static final String LEVEL_ID = "system";
 
     private static final String SECTION_LEVEL_PREFIX = "system:";
+    private static final String SUB_ROW_INDENT = "        ";
     private static final String DOT = Glyphs.SEP;
     private static final String GROUP_MODEL = SystemView.GROUP_MODEL;
     private static final String GROUP_ROLE = SystemView.GROUP_ROLE;
@@ -346,8 +347,8 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
         }
         var rows = new ArrayList<TuiRow>(workers.size());
         for (int index = 0; index < workers.size(); index++) {
-            rows.add(TuiRow.laidOut("sys:workers:" + index,
-                                SystemView.workerLayout(locale, workers.get(index)), null));
+            rows.add(TuiRow.leaf("sys:workers:" + index,
+                                SUB_ROW_INDENT + SystemView.workerLine(locale, workers.get(index))));
         }
         return rows;
     }
@@ -359,10 +360,11 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
         var rows = new ArrayList<TuiRow>(lines.size() + 1);
         for (int index = 0; index < lines.size(); index++) {
             // The id names the kind, so a kind that appears or leaves does not move the selection.
-            rows.add(TuiRow.leaf("sys:jobs:kind:" + SystemView.clean(kinds.get(index)), lines.get(index)));
+            rows.add(TuiRow.leaf("sys:jobs:kind:" + SystemView.clean(kinds.get(index)),
+                                SUB_ROW_INDENT + lines.get(index)));
         }
-        rows.add(new TuiRow(ROW_LOCKS, List.of(TuiSegment.plain(SystemView.locksLine(locale, jobs))), null,
-                            false, true));
+        rows.add(new TuiRow(ROW_LOCKS, List.of(TuiSegment.plain(SUB_ROW_INDENT + SystemView.locksLine(locale, jobs))),
+                            null, false, true));
         return rows;
     }
 
@@ -373,19 +375,19 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
         var line = held == 0
                             ? MessageCatalogue.format(locale, "operator.system.locks.none", Map.of())
                             : SystemView.locksLine(locale, jobs);
-        return List.of(TuiRow.leaf("sys:locks:count", line));
+        return List.of(TuiRow.leaf("sys:locks:count", SUB_ROW_INDENT + line));
     }
 
     private List<TuiRow> modelRows(String locale) {
         var models = requiredSnapshot().models();
         if (models.isEmpty()) {
             return List.of(TuiRow.leaf("sys:models:none",
-                                MessageCatalogue.format(locale, "system.models.none", Map.of())));
+                                SUB_ROW_INDENT + MessageCatalogue.format(locale, "system.models.none", Map.of())));
         }
         var lines = SystemView.modelLines(locale, models, groupBy);
         var rows = new ArrayList<TuiRow>(lines.size());
         for (int index = 0; index < lines.size(); index++) {
-            rows.add(TuiRow.leaf("sys:models:" + index, lines.get(index)));
+            rows.add(TuiRow.leaf("sys:models:" + index, SUB_ROW_INDENT + lines.get(index)));
         }
         return rows;
     }
@@ -393,13 +395,13 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
     private List<TuiRow> cleanupRows(String locale) {
         CleanupSummary cleanup = requiredSnapshot().cleanup();
         var rows = new ArrayList<TuiRow>(4);
-        rows.add(TuiRow.leaf("sys:cleanup:due", SystemView.cleanupLine(locale, cleanup)));
+        rows.add(TuiRow.leaf("sys:cleanup:due", SUB_ROW_INDENT + SystemView.cleanupLine(locale, cleanup)));
         rows.add(TuiRow.leaf("sys:cleanup:freed",
-                            MessageCatalogue.format(locale, "system.cleanup.summary.frees",
+                            SUB_ROW_INDENT + MessageCatalogue.format(locale, "system.cleanup.summary.frees",
                                                 Map.of("size", SystemFormatting.bytes(locale, cleanup.freedBytes())))));
-        rows.add(TuiRow.leaf("sys:cleanup:kept", SystemView.keptLine(locale, cleanup)));
+        rows.add(TuiRow.leaf("sys:cleanup:kept", SUB_ROW_INDENT + SystemView.keptLine(locale, cleanup)));
         rows.add(TuiRow.leaf("sys:cleanup:next",
-                            MessageCatalogue.format(locale, "operator.system.cleanup.next",
+                            SUB_ROW_INDENT + MessageCatalogue.format(locale, "operator.system.cleanup.next",
                                                 Map.of("time", SystemView.clean(cleanup.nextCheckAt())))));
         return rows;
     }
