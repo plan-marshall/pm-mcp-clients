@@ -1,0 +1,107 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator.system;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.system.RuntimeMetrics;
+import de.planmarshall.api.system.SystemSnapshot;
+import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.operator.ClientEnvironment;
+import de.planmarshall.operator.OperatorContext;
+import de.planmarshall.operator.PmOperator;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+@DisplayName("system --watch prints the view again as figures change (TE-209)")
+class SystemWatchD4Test {
+
+    @TempDir
+    Path tempDir;
+
+    private RuntimeFixture fixture;
+    private StringWriter out;
+    private StringWriter err;
+
+    @BeforeEach
+    void setUp() throws IOException {
+        fixture = RuntimeFixture.create();
+        var self = ProcessHandle.current();
+        java.nio.file.Files.createDirectories(fixture.paths().stateDir());
+        java.nio.file.Files.writeString(fixture.paths().runtimeRecord(), "{\"pid\":" + self.pid()
+                            + ",\"start_instant\":\"" + self.info().startInstant().orElseThrow() + "\"}");
+        out = new StringWriter();
+        err = new StringWriter();
+    }
+
+    @AfterEach
+    void tearDown() throws Exception {
+        if (fixture != null) {
+            fixture.close();
+        }
+    }
+
+    private static String snapshotJson(String version) {
+        var base = SystemLevelTest.sampleSnapshot();
+        var rt = base.runtime();
+        var changed = new RuntimeMetrics(version, rt.build(), rt.startedAt(), rt.uptimeSeconds(),
+                            rt.heapUsedBytes(), rt.heapMaxBytes(), rt.residentMemoryBytes(), rt.cpuPercent(),
+                            rt.machineStoreBytes(), rt.diskFreeBytes(), rt.measuredAt(), rt.socketListener(),
+                            rt.loopbackListener(), rt.networkListener(), rt.pairedDevicesCount(),
+                            rt.relaysBehindCount(), rt.relaysBehindVersion(), rt.newerVersion(),
+                            rt.newerVersionDate(), rt.newerVersionCheckedAt(), rt.releaseNotesLink(),
+                            rt.upgradeSupported(), rt.upgradeUnsupportedReason());
+        return JsonTree.write(new SystemSnapshot(changed, base.work(), base.workers(), base.jobs(), base.models(),
+                            base.cleanup(), base.window(), base.project()).toMap());
+    }
+
+    @Test
+    @DisplayName("a system.update event prints the snapshot again")
+    void watchPrintsOnUpdate() throws IOException {
+        var reads = new AtomicInteger();
+        var first = snapshotJson("0.9.1");
+        var second = snapshotJson("0.9.2");
+        fixture.start((request, response) -> {
+            if (request.target().startsWith("/api/v1/system")) {
+                response.json(200, reads.getAndIncrement() == 0 ? first : second);
+            } else if ("/api/v1/events".equals(request.target())) {
+                try (var stream = response.events(200)) {
+                    stream.send("system.update", "{}");
+                }
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var env = fixture.environment();
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env));
+
+        int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "system", "--watch");
+        var text = out.toString();
+
+        assertAll(
+                            () -> assertEquals(0, code, text + err.toString()),
+                            () -> assertTrue(text.contains("0.9.1"), text),
+                            () -> assertTrue(text.contains("0.9.2"), text),
+                            () -> assertTrue(reads.get() >= 2, "reads: " + reads.get()));
+    }
+}
