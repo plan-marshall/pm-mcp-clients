@@ -1045,18 +1045,21 @@ class PmOperatorTest {
         }
 
         @Test
-        @DisplayName("upgrade --check performs version check")
+        @DisplayName("upgrade --check performs version check and names both versions")
         void upgradeCheck() throws Exception {
             runtime((request, response) -> {
                 if ("/api/v1/operator/runtime/upgrade/check".equals(request.target())) {
-                    response.send(200, null, "");
+                    response.send(200, null,
+                                        "{\"version\":\"0.10.0\",\"available\":true,\"release_date\":\"2026-10-11\"}");
+                } else if ("/api/v1/status".equals(request.target())) {
+                    response.send(200, null, "{\"version\":\"0.9.1\"}");
                 } else {
-                    response.send(500, null, "");
+                    response.send(404, null, "");
                 }
             });
 
-            assertEquals(0, run("runtime", "upgrade", "--check"));
-            assertTrue(out.toString().contains("✓ Version check completed"));
+            assertEquals(0, run("runtime", "upgrade", "--check", "--consent", "check_updates"));
+            assertTrue(out.toString().contains("0.10.0 available (2026-10-11), installed 0.9.1"), out.toString());
         }
 
         @Test
@@ -1107,7 +1110,7 @@ class PmOperatorTest {
             runtime((request, response) -> response.send(500, null,
                                 "{\"error\":\"internal_error\",\"message\":\"" + detail + "\"}"));
 
-            assertEquals(1, run("runtime", "upgrade", "--check"));
+            assertEquals(1, run("runtime", "upgrade", "--check", "--consent", "check_updates"));
             assertTrue(err.toString().contains(detail), err.toString());
             assertFalse(err.toString().contains("HTTP"), err.toString());
         }
