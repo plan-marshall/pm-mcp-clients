@@ -539,6 +539,8 @@ public final class ProjectCommand implements Callable<Integer> {
         }
     }
 
+    private static final String DEFAULT_RELEASE_REASON = "project.release.reason_default";
+
     @Command(name = "release", description = "Releases a project: no new work starts in it.")
     @OperatorVerb
     static final class ReleaseCommand implements Callable<Integer> {
@@ -593,7 +595,7 @@ public final class ProjectCommand implements Callable<Integer> {
                     return confirmationExit;
                 }
             } else if (reason == null || reason.isBlank()) {
-                reason = text(locale, "project.release.reason_default");
+                reason = askReleaseReason(out, locale);
             }
 
             var req = new ProjectReleaseRequest(projectId, true, force, reason);
@@ -618,6 +620,30 @@ public final class ProjectCommand implements Callable<Integer> {
             throw new OperatorRefusedException("release project " + sanitizedId, response);
         }
 
+        /**
+         * Asks the release's reason at an interactive console where neither {@code --reason} nor
+         * {@code --no-input} answered it; a run without a terminal falls back to the default reason.
+         *
+         * @param out    the verb's writer
+         * @param locale the interface locale
+         * @return the reason typed, or the default reason when the line is blank or no terminal answers
+         */
+        private String askReleaseReason(PrintWriter out, String locale) {
+            var defaultReason = text(locale, DEFAULT_RELEASE_REASON);
+            try (var lease = context.openTerminal()) {
+                var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
+                var project = interactiveProject();
+                if (project != null) {
+                    printReleaseBlock(out, locale, project);
+                }
+                var prompt = text(locale, "project.release.reason") + "  " + Glyphs.CHEVRON + " ";
+                var line = readLineSafe(reader, context, prompt);
+                return line != null && !line.isBlank() ? line.trim() : defaultReason;
+            } catch (IOException _) {
+                return defaultReason;
+            }
+        }
+
         private @Nullable Integer promptReleaseConfirmation(PrintWriter out, PrintWriter err, String locale)
                             throws IOException {
             var project = interactiveProject();
@@ -635,7 +661,7 @@ public final class ProjectCommand implements Callable<Integer> {
                     var prompt = text(locale, "project.release.reason") + "  " + Glyphs.CHEVRON + " ";
                     var line = readLineSafe(reader, context, prompt);
                     reason = line != null && !line.isBlank() ? line.trim()
-                                        : text(locale, "project.release.reason_default");
+                                        : text(locale, DEFAULT_RELEASE_REASON);
                 }
                 printRow(out, locale, "project.release.afterwards",
                                     MessageCatalogue.format(locale, "project.release.afterwards_release",

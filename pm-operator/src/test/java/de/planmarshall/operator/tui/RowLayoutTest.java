@@ -93,6 +93,156 @@ class RowLayoutTest {
     }
 
     @Test
+    @DisplayName("searchable keeps the full cells while the line fits the fixed columns")
+    void searchableKeepsFullCells() {
+        var planName = Generators.letterStrings(30, 40).next().toLowerCase(Locale.ROOT);
+        var subject = "ended: " + Generators.letterStrings(60, 80).next().toLowerCase(Locale.ROOT) + " tail";
+        var row = TuiRow.laidOut("report:rep-1",
+                            RowLayout.builder()
+                                                .id(planName)
+                                                .title(subject)
+                                                .idColumns(24)
+                                                .titleColumns(44)
+                                                .facts("today 11:20")
+                                                .build(),
+                            null);
+
+        assertAll(
+                            () -> assertTrue(row.line().contains(planName.substring(0, 20)), row.line()),
+                            () -> assertFalse(row.line().contains(" tail"), row.line()),
+                            () -> assertTrue(row.searchable().contains(planName), row.searchable()),
+                            () -> assertTrue(row.searchable().contains(subject), row.searchable()),
+                            () -> assertTrue(row.searchable().contains("today 11:20"), row.searchable()));
+    }
+
+    @Test
+    @DisplayName("an indented row reserves the indent before composing")
+    void indentedRowStaysWithinItsColumns() {
+        var title = String.join(" ", word(), word(), word(), word(), word(), word(), word(), word());
+        var layout = RowLayout.builder()
+                            .label("implementer")
+                            .title(title)
+                            .facts("FACTS " + word())
+                            .indent(8)
+                            .build();
+        var drawn = text(layout.compose(71, true));
+
+        assertAll(
+                            () -> assertTrue(drawn.startsWith("        "), drawn),
+                            () -> assertTrue(TuiLayout.displayWidth(drawn) <= 71, drawn));
+    }
+
+    @Test
+    @DisplayName("the worker columns role, harness, model, state and plan fit at 80 columns")
+    void workerColumnsFitAtEighty() {
+        var label = word();
+        var harness = word();
+        var model = word();
+        var state = word();
+        var plan = word();
+        var layout = RowLayout.builder()
+                            .label(label)
+                            .subLabel(harness)
+                            .state(state, Style.Role.RUNNING)
+                            .title(model)
+                            .facts(plan)
+                            .order(RowLayout.Kind.LABEL, RowLayout.Kind.SUB_LABEL, RowLayout.Kind.TITLE,
+                                                RowLayout.Kind.STATE, RowLayout.Kind.FACTS)
+                            .build()
+                            .indented(8);
+        var drawn = text(layout.compose(77, true));
+
+        assertAll(
+                            () -> assertTrue(TuiLayout.displayWidth(drawn) <= 77, drawn),
+                            () -> assertTrue(drawn.contains(label), drawn),
+                            () -> assertTrue(drawn.contains(harness), drawn),
+                            () -> assertTrue(drawn.contains(model), drawn),
+                            () -> assertTrue(drawn.contains(state), drawn),
+                            () -> assertTrue(drawn.contains(plan), drawn));
+    }
+
+    @Test
+    @DisplayName("the worker state column does not move with the facts length")
+    void workerStateColumnIsIndependentOfFactsLength() {
+        var label = word();
+        var harness = word();
+        var model = word();
+        var state = word();
+        var shortRow = RowLayout.builder()
+                            .label(label)
+                            .subLabel(harness)
+                            .state(state, Style.Role.RUNNING)
+                            .title(model)
+                            .facts(word())
+                            .order(RowLayout.Kind.LABEL, RowLayout.Kind.SUB_LABEL, RowLayout.Kind.TITLE,
+                                                RowLayout.Kind.STATE, RowLayout.Kind.FACTS)
+                            .build()
+                            .indented(8);
+        var longRow = RowLayout.builder()
+                            .label(label)
+                            .subLabel(harness)
+                            .state(state, Style.Role.RUNNING)
+                            .title(model)
+                            .facts(word() + "-" + word() + "-" + word())
+                            .order(RowLayout.Kind.LABEL, RowLayout.Kind.SUB_LABEL, RowLayout.Kind.TITLE,
+                                                RowLayout.Kind.STATE, RowLayout.Kind.FACTS)
+                            .build()
+                            .indented(8);
+        var shortDrawn = text(shortRow.compose(77, true));
+        var longDrawn = text(longRow.compose(77, true));
+
+        assertAll(
+                            () -> assertEquals(shortDrawn.indexOf(state), longDrawn.indexOf(state),
+                                                shortDrawn + " / " + longDrawn),
+                            () -> assertTrue(TuiLayout.displayWidth(shortDrawn) <= 77, shortDrawn),
+                            () -> assertTrue(TuiLayout.displayWidth(longDrawn) <= 77, longDrawn));
+    }
+
+    @Test
+    @DisplayName("the emitted indent is bounded by the column allowance")
+    void indentIsBoundedByColumns() {
+        var drawn = text(RowLayout.builder().title(word()).indent(8).build().compose(4, true));
+
+        assertEquals("    ", drawn);
+    }
+
+    @Test
+    @DisplayName("the worker state column stays aligned when a row has no facts at 81 columns")
+    void workerStateColumnAlignedWithoutFacts() {
+        var label = word();
+        var harness = word();
+        var model = word();
+        var state = word();
+        var withFacts = RowLayout.builder()
+                            .label(label)
+                            .subLabel(harness)
+                            .state(state, Style.Role.RUNNING)
+                            .title(model)
+                            .facts(word())
+                            .order(RowLayout.Kind.LABEL, RowLayout.Kind.SUB_LABEL, RowLayout.Kind.TITLE,
+                                                RowLayout.Kind.STATE, RowLayout.Kind.FACTS)
+                            .build()
+                            .indented(8);
+        var withoutFacts = RowLayout.builder()
+                            .label(label)
+                            .subLabel(harness)
+                            .state(state, Style.Role.RUNNING)
+                            .title(model)
+                            .order(RowLayout.Kind.LABEL, RowLayout.Kind.SUB_LABEL, RowLayout.Kind.TITLE,
+                                                RowLayout.Kind.STATE, RowLayout.Kind.FACTS)
+                            .build()
+                            .indented(8);
+        var withFactsDrawn = text(withFacts.compose(78, true));
+        var withoutFactsDrawn = text(withoutFacts.compose(78, true));
+
+        assertAll(
+                            () -> assertEquals(withFactsDrawn.indexOf(state), withoutFactsDrawn.indexOf(state),
+                                                withFactsDrawn + " / " + withoutFactsDrawn),
+                            () -> assertTrue(TuiLayout.displayWidth(withFactsDrawn) <= 78, withFactsDrawn),
+                            () -> assertTrue(TuiLayout.displayWidth(withoutFactsDrawn) <= 78, withoutFactsDrawn));
+    }
+
+    @Test
     @DisplayName("the title is cut only when nothing else gives way")
     void titleCutLast() {
         var title = String.join(" ", word(), word(), word(), word(), word(), word(), word(), word(),

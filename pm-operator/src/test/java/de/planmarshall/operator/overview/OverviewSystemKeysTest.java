@@ -136,7 +136,9 @@ class OverviewSystemKeysTest {
             response.json(200, projectsJson.get());
         } else if (("/api/v1/projects/" + project).equals(path)) {
             response.json(200, "{\"project_id\":\"" + project + "\",\"display_name\":\"" + project
-                                + "\",\"plans\":[],\"epics\":[],\"alongside_landings\":[]}");
+                                + "\",\"plans\":[{\"plan_id\":\"plan-runs\",\"title\":\"fix-relay\","
+                                + "\"current_phase\":\"implementation\",\"phase_state\":\"running\","
+                                + "\"tasks_done\":1,\"tasks_total\":2}],\"epics\":[],\"alongside_landings\":[]}");
         } else if ("/api/v1/reports".equals(path)) {
             response.json(200, "{\"unread_count\":0,\"items\":[]}");
         } else {
@@ -209,17 +211,29 @@ class OverviewSystemKeysTest {
         }
 
         @Test
-        @DisplayName("the work figure returns to the overview the system level was opened from")
+        @DisplayName("the work figure returns to the overview's running-work band")
         void workBackToOverview() {
             enterOn(SystemLevel.ROW_WORK);
 
-            assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
-            assertEquals(1, app.stack().depth());
+            assertEquals(TuiLevel.Kind.BAND, app.stack().level().kind());
+            assertEquals(ProjectsOverviewLevel.BAND_RUNS, app.stack().level().id());
+            assertEquals(2, app.stack().depth());
+        }
+
+        @Test
+        @DisplayName("Enter on Work opens the running-work band showing the running plans (TE-217)")
+        void workOpensFilteredToRunning() {
+            enterOn(SystemLevel.ROW_WORK);
+
+            assertEquals(TuiLevel.Kind.BAND, app.stack().level().kind());
+            assertEquals(ProjectsOverviewLevel.BAND_RUNS, app.stack().level().id());
+            assertTrue(app.stack().rows().stream().anyMatch(row -> "plan-runs".equals(row.id())),
+                                app.stack().rows().stream().map(TuiRow::id).toList().toString());
         }
     }
 
     @Test
-    @DisplayName("the work figure opens the overview as a level where the system sits above a project")
+    @DisplayName("the work figure opens the overview's running-work band where the system sits above a project")
     void workOpensOverviewAboveProject() throws Exception {
         open();
         assertTrue(app.openProject(context.runtime(false), project, false, null));
@@ -228,9 +242,12 @@ class OverviewSystemKeysTest {
 
         enterOn(SystemLevel.ROW_WORK);
 
-        assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
-        assertEquals(4, app.stack().depth());
-        assertTrue(app.stack().level().title().contains("What needs you"), app.stack().level().title());
+        assertEquals(TuiLevel.Kind.BAND, app.stack().level().kind());
+        assertEquals(ProjectsOverviewLevel.BAND_RUNS, app.stack().level().id());
+        assertTrue(app.stack().level().title().contains("Running work")
+                            || app.stack().level().title().contains(ProjectsOverviewLevel.bandName(
+                            ProjectsOverviewLevel.BAND_RUNS, "en")),
+                            app.stack().level().title());
     }
 
     @Nested

@@ -210,6 +210,32 @@ class SystemCommandTest {
     }
 
     @Test
+    @DisplayName("the printed last line offers only the window and grouping the view does not already show (TE-216)")
+    void footerOffersOnlyOtherChoices() throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        var jsonText = JsonTree.write(sampleSnapshot().toMap());
+        fixture.start((request, response) -> {
+            if (request.target().startsWith("/api/v1/system")) {
+                response.json(200, jsonText);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("system", "--window", "today", "--by", "role");
+        var lines = out.toString().lines().filter(line -> !line.isBlank()).toList();
+        var footer = TestText.plain(lines.getLast());
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(footer.contains("plans \u00b7 cleanup"), footer),
+                            () -> assertTrue(footer.contains("system --window 7d"), footer),
+                            () -> assertTrue(footer.contains("system --by model"), footer),
+                            () -> assertFalse(footer.contains("system --window today"), footer),
+                            () -> assertFalse(footer.contains("system --by role"), footer));
+    }
+
+    @Test
     @DisplayName("system passes --window and --project query parameters")
     void systemWithWindowAndProject() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);

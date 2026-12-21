@@ -64,6 +64,7 @@ import picocli.CommandLine.Option;
                                         ReportsCommand.class,
                                         SystemCommand.class,
                                         CleanupCommand.class,
+                                        SweepCommand.class,
                                         EnrolHarnessCommand.class,
                                         RolesCommand.class,
                                         AcceptEditCommand.class,

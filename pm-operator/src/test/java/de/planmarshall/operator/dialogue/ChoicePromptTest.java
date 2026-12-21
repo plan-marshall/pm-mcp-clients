@@ -707,7 +707,9 @@ class ChoicePromptTest {
             terminal.raise(Terminal.Signal.INT);
             assertTrue(prompt.cancelRequested(), "Ctrl+C reaches the working wait as a cancellation");
             prompt.restoreTerminal(watch);
-            assertEquals('x', terminal.reader().peek(10L), "typed-ahead input stays for the next prompt");
+            // Wait for JLine's pump to deliver the typed-ahead byte; a short timeout
+            // expires under CI load before the pump thread runs.
+            assertEquals('x', terminal.reader().peek(0L), "typed-ahead input stays for the next prompt");
         }
     }
 

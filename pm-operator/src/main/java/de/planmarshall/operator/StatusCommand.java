@@ -18,6 +18,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -65,6 +66,7 @@ import picocli.CommandLine.Spec;
  * guard, and the keys no longer rest on a class-wide suppression.
  */
 @Command(name = "status", description = "Shows the runtime status; never starts the runtime.")
+@ReadVerb
 final class StatusCommand implements Callable<Integer> {
 
     /** The option path the refusals of the ended read name. */
@@ -91,6 +93,7 @@ final class StatusCommand implements Callable<Integer> {
 
     /** The state word of what runs: a plan, a landing, the runtime itself. */
     private static final String RUNNING = "running";
+    private static final String KEY_STATE = "state";
     private static final String TOTAL = "total";
 
     private final OperatorContext context;
@@ -517,6 +520,31 @@ final class StatusCommand implements Callable<Integer> {
         }
     }
 
+    private static String runtimeHeader(String locale, Map<String, Object> status, String version,
+                        String runningSince, Object workers, Object slots, Object total) {
+        var rawState = JsonTree.string(status, KEY_STATE);
+        if (rawState == null) {
+            rawState = JsonTree.string(status, "lifecycle_state");
+        }
+        if (rawState != null && !RUNNING.equalsIgnoreCase(rawState)) {
+            var stateKey = "system.lifecycle." + rawState.toLowerCase(Locale.ROOT);
+            var stateWord = MessageCatalogue.hasKey(locale, stateKey)
+                                ? MessageCatalogue.format(locale, stateKey, Map.of())
+                                : TerminalSanitizer.sanitizeLine(rawState);
+            var remaining = JsonTree.integer(status, "drain_remaining_count");
+            return MessageCatalogue.format(locale, "operator.status.runtime_lifecycle", Map.of(
+                                VERSION, version,
+                                KEY_STATE, stateWord,
+                                "count", remaining != null ? remaining.intValue() : 0));
+        }
+        return MessageCatalogue.format(locale, "operator.status.runtime", Map.of(
+                            VERSION, version,
+                            "time", runningSince,
+                            "workers", workers,
+                            "slots", slots,
+                            TOTAL, total));
+    }
+
     private void renderOverviewTree(PrintWriter out, Map<String, Object> status, List<ProjectSummary> projects) {
         String locale = context.clientEnvironment().locale();
 
@@ -536,14 +564,7 @@ final class StatusCommand implements Callable<Integer> {
         var slots = status.get("build_slots_used") != null ? status.get("build_slots_used") : 0;
         var total = status.get("build_slots_total") != null ? status.get("build_slots_total") : 0;
 
-        var header = MessageCatalogue.format(locale, "operator.status.runtime", Map.of(
-                            VERSION, version,
-                            "time", runningSince,
-                            "workers", workers,
-                            "slots", slots,
-                            TOTAL, total
-        ));
-        out.println(header);
+        out.println(runtimeHeader(locale, status, version, runningSince, workers, slots, total));
         out.println();
         renderNeedsList(out, locale);
 
@@ -929,11 +950,11 @@ final class StatusCommand implements Callable<Integer> {
         if ("removal".equalsIgnoreCase(landing.kind())) {
             var count = landing.count() != null ? landing.count() : 1;
             return MessageCatalogue.format(locale, "overview.landing.removal",
-                                Map.of("count", count, "state", state));
+                                Map.of("count", count, KEY_STATE, state));
         }
         var unitTitle = OutputSafety.stripControlSequences(Display.title(locale, null, landing.unit()));
         return MessageCatalogue.format(locale, "overview.landing.unit",
-                            Map.of("unit", unitTitle, "state", state));
+                            Map.of("unit", unitTitle, KEY_STATE, state));
     }
 
     private static String landingStateWord(String locale, AlongsideLanding landing) {

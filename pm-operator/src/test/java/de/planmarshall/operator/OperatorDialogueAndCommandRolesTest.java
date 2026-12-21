@@ -1177,7 +1177,8 @@ class OperatorDialogueAndCommandRolesTest {
                 }
             });
             var start = executePrinted(fixture.environment(), noColor, dumb, "runtime", "start");
-            var check = executePrinted(fixture.environment(), noColor, dumb, "runtime", "upgrade", "--check");
+            var check = executePrinted(fixture.environment(), noColor, dumb, "runtime", "upgrade", "--check",
+                                "--consent", "check_updates");
             var withdraw = executePrinted(fixture.environment(), noColor, dumb, "runtime", "stop", "--withdraw");
             var conflict = executePrinted(fixture.environment(), noColor, dumb, "runtime", "stop", "--drain", "--now");
             var stopPrompt = executeWithInput(fixture.environment(), noColor, dumb, "k\n", "runtime", "stop");

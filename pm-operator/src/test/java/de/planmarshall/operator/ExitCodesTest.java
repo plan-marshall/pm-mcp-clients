@@ -296,7 +296,11 @@ class ExitCodesTest {
                                                 .refusal(),
                             new Cases("client")
                                                 .success(ExitCodesTest::noRuntime, "status")
-                                                .refusal("status"),
+                                                .refusal(ExitCodesTest::refuseEverything,
+                                                                    test -> List.of(MessageCatalogue.format(test.locale(),
+                                                                                        "operator.client.install_failed",
+                                                                                        Map.of("reason", test.refusalTitle()))),
+                                                                    "install"),
                             new Cases("plan")
                                                 .success(ExitCodesTest::serveReads, "watches", ID)
                                                 .refusal(ID)
@@ -336,6 +340,9 @@ class ExitCodesTest {
                                                 .success(ExitCodesTest::serveReads, "--kept")
                                                 .refusal()
                                                 .refusal("--kept"),
+                            new Cases("sweep")
+                                                .success(ExitCodesTest::serveReads)
+                                                .refusal(),
                             new Cases("enrol-harness")
                                                 .success(ExitCodesTest::serveReadsWithHarness, CLIENT, "--yes")
                                                 .refusal(ExitCodesTest::refuseEverythingWithHarness, null, CLIENT),
@@ -492,6 +499,8 @@ class ExitCodesTest {
                 response.json(200, "[]");
             } else if ("/api/v1/system/cleanup/kept".equals(target)) {
                 response.json(200, "[]");
+            } else if (target.startsWith("/api/v1/operator/sweep")) {
+                response.json(200, "{\"next_check_at\":\"tomorrow 03:00\",\"items\":[]}");
             } else if (target.startsWith("/api/v1/system/release-notes")) {
                 response.send(200, null, "release notes");
             } else if (target.startsWith("/api/v1/harnesses/") && get) {

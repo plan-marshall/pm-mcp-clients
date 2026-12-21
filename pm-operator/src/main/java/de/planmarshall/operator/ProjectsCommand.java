@@ -47,6 +47,7 @@ import picocli.CommandLine.Spec;
  */
 @Command(name = "projects", description = "Explores and lists projects on this machine.")
 @OperatorVerb
+@ReadVerb
 public final class ProjectsCommand implements Callable<Integer> {
 
     private static final String KEY_COUNT = "count";

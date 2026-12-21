@@ -201,6 +201,24 @@ class InterruptExitCodeTest {
     }
 
     @Test
+    @DisplayName("project release --yes: the reason prompt interrupted leaves with 130 and sends nothing")
+    void projectReleaseReasonInterrupt() throws Exception {
+        var server = fixture.start((request, response) -> {
+            if ("GET".equals(request.method()) && ("/api/v1/projects/" + project).equals(request.target())) {
+                response.json(200, "{\"project_id\":\"" + project + "\",\"display_name\":\"" + project + "\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = interruptedAt("What stays", () -> PmOperator.execute(context, new PrintWriter(out),
+                            new PrintWriter(new StringWriter()), "project", "release", project, "--yes"));
+
+        assertEquals(130, code, out.toString());
+        assertNoAct(server);
+    }
+
+    @Test
     @DisplayName("plan cancel: the end reason interrupted leaves with 130")
     void planCancelReasonInterrupt() throws Exception {
         var server = fixture.start((request, response) -> response.send(404, null, ""));

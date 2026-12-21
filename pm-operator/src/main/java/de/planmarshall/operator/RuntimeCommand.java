@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -22,8 +23,14 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.interaction.OperatorText;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.onboarding.ConsentKind;
+import de.planmarshall.api.onboarding.MachineSettingsUpdateRequest;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.runtime.RuntimeUnavailableException;
+import de.planmarshall.api.system.RuntimeLifecycleState;
+import de.planmarshall.api.system.RuntimeStatus;
+import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
 import picocli.CommandLine.Command;
@@ -41,11 +48,18 @@ import picocli.CommandLine.Spec;
                                         RuntimeCommand.StartCommand.class,
                                         RuntimeCommand.StopCommand.class,
                                         RuntimeCommand.RestartCommand.class,
-                                        RuntimeCommand.UpgradeCommand.class
+                                        RuntimeCommand.UpgradeCommand.class,
+                                        RuntimeCommand.InstallCommand.class,
+                                        RuntimeCommand.UninstallCommand.class
                     })
 public final class RuntimeCommand implements Callable<Integer> {
 
     private static final String DRAIN = "drain";
+    private static final String CHECK_UPDATES = "check_updates";
+    private static final String CONSENT_STATE = "runtime.update-consent";
+    private static final String PROGRESS_MARK = "\u25d0 ";
+    private static final String PARAM_INSTALLED = "installed";
+    private static final String PARAM_VERSION = "version";
 
     /** The operator's stop of the runtime (its drain request included), and the withdrawal of its drain. */
     private static final String OPERATOR_STOP = "/api/v1/operator/runtime/stop";
@@ -198,10 +212,7 @@ public final class RuntimeCommand implements Callable<Integer> {
                 if (response.status() != 202 && response.status() != 200) {
                     throw new OperatorRefusedException("runtime stop", response);
                 }
-                var statusKey = stopNow ? "operator.runtime.status_stopping" : "operator.runtime.status_draining";
-                var role = stopNow ? Style.Role.DANGER : Style.Role.ATTENTION;
-                out.println(OperatorStyle.of(context).paint(role,
-                                    MessageCatalogue.get(context.clientEnvironment().locale(), statusKey)));
+                printProgress(out, stopNow);
             } catch (RuntimeUnavailableException _) {
                 var refusal = RuntimeActDialogue.notStopped(context);
                 RuntimeActDialogue.print(context, out, spec.commandLine().getErr(), refusal);
@@ -209,6 +220,23 @@ public final class RuntimeCommand implements Callable<Integer> {
             }
             out.flush();
             return 0;
+        }
+
+        private void printProgress(PrintWriter out, boolean stopNow) {
+            var locale = context.clientEnvironment().locale();
+            var style = OperatorStyle.of(context);
+            var line = stoppingLine(locale, readRuntimeStatus(context));
+            var role = stopNow ? Style.Role.DANGER : Style.Role.ATTENTION;
+            final String fallback;
+            if (stopNow) {
+                fallback = MessageCatalogue.get(locale, "operator.runtime.status_stopping");
+            } else {
+                fallback = MessageCatalogue.get(locale, "operator.runtime.status_draining");
+            }
+            out.println(style.paint(role, PROGRESS_MARK + (line != null ? line : fallback)));
+            out.println(style.paint(Style.Role.MUTED,
+                                MessageCatalogue.get(locale, "operator.runtime.stop_ways")));
+            out.flush();
         }
 
         /**
@@ -305,13 +333,21 @@ public final class RuntimeCommand implements Callable<Integer> {
             var response = context.runtime(true).send(
                                 HttpRequest.json("POST", OPERATOR_STOP, JsonTree.write(body)));
             if (response.status() == 200 || response.status() == 202) {
-                out.println(OperatorStyle.of(context).paint(Style.Role.RUNNING,
-                                    MessageCatalogue.get(context.clientEnvironment().locale(),
-                                                        "operator.runtime.status_restarting")));
-                out.flush();
+                printProgress(out);
                 return 0;
             }
             throw new OperatorRefusedException("runtime restart", response);
+        }
+
+        private void printProgress(PrintWriter out) {
+            var locale = context.clientEnvironment().locale();
+            var style = OperatorStyle.of(context);
+            var line = stoppingLine(locale, readRuntimeStatus(context));
+            var shown = line != null ? line : MessageCatalogue.get(locale, "system.restart.running");
+            out.println(style.paint(Style.Role.RUNNING, PROGRESS_MARK + shown));
+            out.println(style.paint(Style.Role.MUTED,
+                                MessageCatalogue.get(locale, "operator.runtime.restart_ways")));
+            out.flush();
         }
     }
 
@@ -347,6 +383,10 @@ public final class RuntimeCommand implements Callable<Integer> {
         @Option(names = "--no-input", description = "Non-interactive mode")
         boolean noInput;
 
+        @Option(names = "--consent", description = "Grant consent for operation")
+        @Nullable
+        List<String> consent;
+
         UpgradeCommand(OperatorContext context) {
             this.context = context;
         }
@@ -368,26 +408,136 @@ public final class RuntimeCommand implements Callable<Integer> {
         }
 
         private int showNotes(PrintWriter out) throws IOException {
-            var url = "/api/v1/system/release-notes" + (version != null ? "?version=" + version : "");
+            var encoded = version != null ? OperatorUrlUtil.encodeQueryValue(version) : null;
+            var url = "/api/v1/system/release-notes" + (encoded != null ? "?version=" + encoded : "");
             var response = context.runtime(false).send(HttpRequest.get(url));
             if (response.status() != 200) {
                 throw new OperatorRefusedException("runtime upgrade --notes", response);
             }
-            out.println(response.bodyText());
+            for (var line : response.bodyText().split("\\R", -1)) {
+                out.println(TerminalSanitizer.sanitizeLine(line));
+            }
             out.flush();
             return 0;
         }
 
         private int runCheck(PrintWriter out) throws IOException {
-            var response = context.runtime(true).send(HttpRequest.json("POST", "/api/v1/operator/runtime/upgrade/check", "{}"));
             var locale = context.clientEnvironment().locale();
+            var consentAnswer = checkConsent(out, locale);
+            if (consentAnswer != null) {
+                return consentAnswer;
+            }
+            var response = context.runtime(true).send(
+                                HttpRequest.json("POST", "/api/v1/operator/runtime/upgrade/check", "{}"));
             if (response.status() != 200) {
                 throw new OperatorRefusedException("runtime upgrade --check", response);
             }
-            out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
-                                MessageCatalogue.get(locale, "operator.runtime.upgrade.check_completed")));
+            var body = JsonTree.asObject(JsonTree.parse(response.bodyText()));
+            var found = body != null ? JsonTree.string(body, PARAM_VERSION) : null;
+            var available = body != null && body.get("available") instanceof Boolean value ? value : null;
+            var releaseDate = body != null ? JsonTree.string(body, "release_date") : null;
+            var date = releaseDate != null ? releaseDate : "";
+            var installed = installedVersion();
+            if (installed.isBlank()) {
+                installed = MessageCatalogue.format(locale, "common.unknown", Map.of());
+            }
+            final String line;
+            if (Boolean.TRUE.equals(available) && found != null) {
+                line = MessageCatalogue.format(locale, "operator.runtime.upgrade.check_available",
+                                    Map.of(PARAM_VERSION, TerminalSanitizer.sanitizeLine(found),
+                                                        "date", TerminalSanitizer.sanitizeLine(date),
+                                                        PARAM_INSTALLED, installed));
+            } else if (Boolean.FALSE.equals(available)) {
+                line = MessageCatalogue.format(locale, "operator.runtime.upgrade.check_current",
+                                    Map.of(PARAM_INSTALLED, installed));
+            } else {
+                line = MessageCatalogue.get(locale, "operator.runtime.upgrade.check_completed");
+            }
+            out.println(OperatorStyle.of(context).paint(Style.Role.DONE, line));
             out.flush();
             return 0;
+        }
+
+        /**
+         * Asks the {@code check_updates} consent where it is not remembered and no option answered
+         * it for this run.
+         *
+         * @param out    the verb's output
+         * @param locale the interface locale
+         * @return {@code null} to go on with the check, or the exit code of a run that stopped
+         */
+        private @Nullable Integer checkConsent(PrintWriter out, String locale) throws IOException {
+            var remembered = isConsentRemembered();
+            if (remembered) {
+                out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
+                                    Glyphs.CHECK + " " + MessageCatalogue.format(locale, "common.consent.remembered",
+                                                        Map.of("action", MessageCatalogue.format(locale,
+                                                                            "common.consent.kind.check_updates", Map.of())))));
+                out.flush();
+                return null;
+            }
+            if (consent != null && consent.contains(CHECK_UPDATES)) {
+                return null;
+            }
+            var prompt = new StartPrompt(context, out, spec.commandLine().getErr(), locale, noInput);
+            var choice = new ChoicePrompt(prompt, CONSENT_STATE);
+            choice.title(MessageCatalogue.format(locale, "operator.runtime.update-consent", Map.of()));
+            try {
+                var answer = choice.askRememberableConsent();
+                if (answer == ChoicePrompt.ConsentChoice.NO) {
+                    out.println(MessageCatalogue.format(locale, "common.consent.nothing_done", Map.of()));
+                    out.flush();
+                    return 0;
+                }
+                if (answer == ChoicePrompt.ConsentChoice.REMEMBER) {
+                    rememberConsent();
+                }
+                return null;
+            } catch (StartPrompt.MissingInputException _) {
+                out.println(MessageCatalogue.format(locale, "operator.common.needs_choice",
+                                    Map.of("option", "--consent " + CHECK_UPDATES)));
+                out.flush();
+                return StartDialogue.EXIT_MISSING_INPUT;
+            }
+        }
+
+        private void rememberConsent() throws IOException {
+            context.gate().verify();
+            var revision = 0;
+            try {
+                var settings = new ConfigCommand(context).readSettingsQuiet();
+                if (settings != null) {
+                    revision = settings.revision();
+                }
+            } catch (OperatorRefusedException _) {
+                // The update still records the choice best-effort against revision zero.
+            }
+            var body = new MachineSettingsUpdateRequest("consent:" + CHECK_UPDATES, "true", revision).toJson();
+            var response = context.runtime(true).send(
+                                HttpRequest.json("PUT", ConfigCommand.MACHINE_SETTINGS_PATH, body));
+            if (response.status() != 200 && response.status() != 204) {
+                throw new OperatorRefusedException("runtime upgrade --check", response);
+            }
+        }
+
+        private boolean isConsentRemembered() throws IOException {
+            try {
+                var settings = new ConfigCommand(context).readSettingsQuiet();
+                return settings != null && settings.consents().stream()
+                                    .anyMatch(c -> c.kind() == ConsentKind.CHECK_UPDATES);
+            } catch (OperatorRefusedException _) {
+                return false;
+            }
+        }
+
+        private String installedVersion() {
+            try {
+                var status = StatusCommand.fetch(context.runtime(true));
+                var versionValue = status.get(PARAM_VERSION);
+                return versionValue != null ? TerminalSanitizer.sanitizeLine(String.valueOf(versionValue)) : "";
+            } catch (IOException | IllegalArgumentException _) {
+                return "";
+            }
         }
 
         private int withdrawUpgrade(PrintWriter out) throws IOException {
@@ -417,19 +567,124 @@ public final class RuntimeCommand implements Callable<Integer> {
             var body = whenBody(upgradeNow);
             var target = answer.target() != null ? answer.target() : version;
             if (target != null) {
-                body.put("version", target);
+                body.put(PARAM_VERSION, target);
             }
 
             var response = context.runtime(true).send(
                                 HttpRequest.json("POST", "/api/v1/operator/runtime/upgrade", JsonTree.write(body)));
             if (response.status() == 200 || response.status() == 202) {
-                out.println(OperatorStyle.of(context).paint(Style.Role.RUNNING,
-                                    MessageCatalogue.get(context.clientEnvironment().locale(),
-                                                        "operator.runtime.status_upgrading")));
-                out.flush();
+                printProgress(out, target);
                 return 0;
             }
             throw new OperatorRefusedException("runtime upgrade", response);
         }
+
+        private void printProgress(PrintWriter out, @Nullable String target) {
+            var locale = context.clientEnvironment().locale();
+            var style = OperatorStyle.of(context);
+            var status = readRuntimeStatus(context);
+            var targetVersion = target;
+            if (targetVersion == null && status != null) {
+                targetVersion = status.newerVersion();
+            }
+            final String title;
+            if (targetVersion == null || targetVersion.isBlank()) {
+                title = MessageCatalogue.get(locale, "operator.runtime.upgrade_progress");
+            } else {
+                title = MessageCatalogue.format(locale, "system.upgrade.title",
+                                    Map.of(PARAM_VERSION, TerminalSanitizer.sanitizeLine(targetVersion)));
+            }
+            out.println(style.paint(Style.Role.RUNNING, PROGRESS_MARK + title));
+            out.println(style.paint(Style.Role.MUTED,
+                                MessageCatalogue.get(locale, "operator.runtime.upgrade_ways")));
+            out.flush();
+        }
     }
+
+    @Command(name = "install", description = "Installs the per-user service unit for the runtime.")
+    @OperatorVerb
+    static final class InstallCommand implements Callable<Integer> {
+        @Spec
+        CommandSpec spec = CommandSpec.create();
+        private final OperatorContext context;
+
+        InstallCommand(OperatorContext context) {
+            this.context = context;
+        }
+
+        @Override
+        public Integer call() throws IOException {
+            context.gate().verify();
+            var response = context.runtime(true).send(
+                                HttpRequest.json("POST", "/api/v1/operator/runtime/service", "{}"));
+            if (response.status() != 200 && response.status() != 201 && response.status() != 202
+                                && response.status() != 204) {
+                throw new OperatorRefusedException("runtime install", response);
+            }
+            var out = spec.commandLine().getOut();
+            out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
+                                MessageCatalogue.get(context.clientEnvironment().locale(),
+                                                    "operator.runtime.service_installed")));
+            out.flush();
+            return 0;
+        }
+    }
+
+    @Command(name = "uninstall", description = "Removes the per-user service unit of the runtime.")
+    @OperatorVerb
+    static final class UninstallCommand implements Callable<Integer> {
+        @Spec
+        CommandSpec spec = CommandSpec.create();
+        private final OperatorContext context;
+
+        UninstallCommand(OperatorContext context) {
+            this.context = context;
+        }
+
+        @Override
+        public Integer call() throws IOException {
+            context.gate().verify();
+            var response = context.runtime(true).send(
+                                HttpRequest.delete("/api/v1/operator/runtime/service"));
+            if (response.status() != 200 && response.status() != 202 && response.status() != 204) {
+                throw new OperatorRefusedException("runtime uninstall", response);
+            }
+            var out = spec.commandLine().getOut();
+            out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
+                                MessageCatalogue.get(context.clientEnvironment().locale(),
+                                                    "operator.runtime.service_uninstalled")));
+            out.flush();
+            return 0;
+        }
+    }
+
+    private static @Nullable RuntimeStatus readRuntimeStatus(OperatorContext context) {
+        try {
+            var response = context.runtime(false).send(HttpRequest.get("/api/v1/status"));
+            if (response.status() == 200) {
+                return RuntimeStatus.fromJson(response.bodyText());
+            }
+        } catch (IOException | IllegalArgumentException _) {
+            // no status available; the verb falls back to its own line
+        }
+        return null;
+    }
+
+    private static @Nullable String stoppingLine(String locale, @Nullable RuntimeStatus status) {
+        if (status == null) {
+            return null;
+        }
+        if ((status.state() == RuntimeLifecycleState.DRAINING
+                            || status.state() == RuntimeLifecycleState.STOPPING)
+                            && status.drainRemainingCount() > 0) {
+            var what = status.drainRemainingItems().isEmpty()
+                                ? MessageCatalogue.format(locale, "common.unknown", Map.of())
+                                : String.join(", ", status.drainRemainingItems().stream()
+                                .map(TerminalSanitizer::sanitizeLine).toList());
+            return MessageCatalogue.format(locale, "system.stopping.line",
+                                Map.of("count", status.drainRemainingCount(), "what", what));
+        }
+        return null;
+    }
+
 }

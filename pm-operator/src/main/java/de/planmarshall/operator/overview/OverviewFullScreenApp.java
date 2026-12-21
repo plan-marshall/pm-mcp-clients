@@ -4213,13 +4213,18 @@ public final class OverviewFullScreenApp {
             if (below != null && below.kind() == TuiLevel.Kind.OVERVIEW) {
                 stack.back();
                 refreshPoppedLevel();
-                return;
+            } else {
+                var cached = cachedProjects.get();
+                var projects = cached != null ? cached.projects() : List.<ProjectSummary>of();
+                var levelModel = overviewLevel(projects);
+                currentOverviewLevel.set(levelModel);
+                stack.push(ProjectsOverviewLevel.level(locale), levelModel.rows(locale, clock), null);
             }
-            var cached = cachedProjects.get();
-            var projects = cached != null ? cached.projects() : List.<ProjectSummary>of();
-            var levelModel = overviewLevel(projects);
-            currentOverviewLevel.set(levelModel);
-            stack.push(ProjectsOverviewLevel.level(locale), levelModel.rows(locale, clock), null);
+            if (currentOverviewLevel.get() == null) {
+                var cached = cachedProjects.get();
+                currentOverviewLevel.set(overviewLevel(cached != null ? cached.projects() : List.of()));
+            }
+            openBandLevel(ProjectsOverviewLevel.BAND_RUNS);
         }
 
         private void systemCycleWindow() {
