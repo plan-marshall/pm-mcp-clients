@@ -749,9 +749,9 @@ class PmConsoleTest {
                 assertTrue(reconnect.await(5, TimeUnit.SECONDS), "the stream reconnected");
                 assertTrue(reconnectedLine.await(5, TimeUnit.SECONDS), "the reconnect line was printed");
             } finally {
-                console.stop();
-                thread.interrupt();
+                console.stopAndJoin(thread, 5_000L);
             }
+            assertFalse(thread.isAlive(), "the SSE thread stopped before closing the terminal");
         }
         assertAll(
                             () -> assertEquals("41", reconnectHeader.get(), "Last-Event-ID on reconnect"),
@@ -817,12 +817,10 @@ class PmConsoleTest {
                 assertTrue(reconnectedLine.await(5, TimeUnit.SECONDS), "the reconnect line was printed");
                 var elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - openedAt.get());
                 assertTrue(elapsed < 700, "the named 100 ms retry replaced the 1 s default: " + elapsed + " ms");
-                console.stop();
-                thread.join(1000);
             } finally {
-                console.stop();
-                thread.interrupt();
+                console.stopAndJoin(thread, 5_000L);
             }
+            assertFalse(thread.isAlive(), "the SSE thread stopped before closing the terminal");
         }
     }
 

@@ -10,6 +10,7 @@
 package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -337,9 +338,10 @@ class PmConsoleEventsTest {
                     assertTrue(statusReads.get() >= 2, "status was read again: " + statusReads);
                     assertEquals(List.of("1 question"), console.currentBadges());
                 } finally {
-                    console.stop();
-                    thread.interrupt();
+                    release.countDown();
+                    console.stopAndJoin(thread, 5_000L);
                 }
+                assertFalse(thread.isAlive(), "the SSE thread stopped before closing the terminal");
             }
         }
     }
@@ -447,6 +449,20 @@ class PmConsoleEventsTest {
         var copied = new String(Base64.getDecoder().decode(text.substring(start, text.indexOf('\u0007', start))),
                             StandardCharsets.UTF_8);
         assertEquals("ssh -L 7420:127.0.0.1:7420 " + user + "@" + host, copied);
+    }
+
+    @Test
+    @DisplayName("printAboveIfOpen ignores a closed terminal once the console has stopped")
+    void printAboveIfOpenIgnoresClosedTerminalAfterStop() throws Exception {
+        var rendered = new ByteArrayOutputStream();
+        DumbTerminal terminal = new DumbTerminal("xterm", "xterm-256color",
+                            new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8);
+        var reader = LineReaderBuilder.builder().terminal(terminal).build();
+        var console = new PmConsole(context(rendered));
+        var line = Generators.strings().next();
+        terminal.close();
+        console.stop();
+        assertDoesNotThrow(() -> console.printAboveIfOpen(reader, line));
     }
 
     private static int occurrences(String text, String part) {
