@@ -191,4 +191,24 @@ describe('AppShell', () => {
       filter.unmount();
     }
   });
+
+  it('jumps to a rail lens on g then its 1-based position (D5)', async () => {
+    arrange(true);
+    const { container } = render(AppShell, { props: { content } });
+
+    // Inside a text input, g 3 does nothing.
+    const input = document.createElement('input');
+    container.appendChild(input);
+    input.focus();
+    await fireEvent.keyDown(input, { key: 'g', code: 'KeyG' });
+    await fireEvent.keyDown(input, { key: '3', code: 'Digit3' });
+    expect(window.location.pathname).not.toBe('/projects');
+
+    // Outside a text input, g 3 navigates to Projects (rail item 3).
+    const main = container.querySelector<HTMLElement>('main#main-content');
+    main?.focus();
+    await fireEvent.keyDown(document.body, { key: 'g', code: 'KeyG' });
+    await fireEvent.keyDown(document.body, { key: '3', code: 'Digit3' });
+    expect(window.location.pathname).toBe('/projects');
+  });
 });

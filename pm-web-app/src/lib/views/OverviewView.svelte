@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
+  import { registerShortcuts } from '../components/shortcuts';
   import { get } from 'svelte/store';
   import { t, currentLocale } from '../i18n';
   import Button from '../components/Button.svelte';
@@ -898,6 +899,35 @@
       await loadEndedWork(selectedProjectId, 1);
     }
   }
+
+  onMount(() =>
+    registerShortcuts([
+      {
+        id: 'overview.page_prev',
+        scope: 'lens',
+        keys: 'Alt+ArrowLeft',
+        labelKey: 'shortcuts.action.page_prev',
+        when: () => Boolean(selectedProjectId && endedPage?.has_newer && currentEndedPage > 1),
+        handler: () => {
+          if (selectedProjectId) {
+            void loadEndedWork(selectedProjectId, currentEndedPage - 1);
+          }
+        },
+      },
+      {
+        id: 'overview.page_next',
+        scope: 'lens',
+        keys: 'Alt+ArrowRight',
+        labelKey: 'shortcuts.action.page_next',
+        when: () => Boolean(selectedProjectId && endedPage?.has_older),
+        handler: () => {
+          if (selectedProjectId) {
+            void loadEndedWork(selectedProjectId, currentEndedPage + 1);
+          }
+        },
+      },
+    ]),
+  );
 
   async function loadEndedWork(projectId: string, page: number, background = false) {
     const requestGeneration = ++endedRequestGeneration;

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
+  import { registerShortcut } from '../components/shortcuts';
   import { t, currentLocale } from '../i18n';
   import { formatDay, formatTime as formatInstant } from '../display/format';
   import Button from '../components/Button.svelte';
@@ -235,6 +236,19 @@
 
   let measured = $state(0);
   let viewportWidth = $state(typeof window !== 'undefined' ? window.innerWidth : 0);
+  onMount(() =>
+    registerShortcut({
+      id: 'reports.page_next',
+      scope: 'lens',
+      keys: 'Alt+ArrowRight',
+      labelKey: 'shortcuts.action.page_next',
+      when: () => hasOlder && !isLoadingOlder && loadError === null,
+      handler: () => {
+        void loadOlder();
+      },
+    }),
+  );
+
   /** The page's own container, which the layout is measured on. */
   let frame = $state<HTMLElement | null>(null);
   /**

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
-  import { registerShortcut } from '../components/shortcuts';
+  import { registerShortcut, registerShortcuts } from '../components/shortcuts';
   import { t, currentLocale } from '../i18n';
   import { formatTime } from '../display/format';
   import { blockWordText } from '../display/decisionBlocks';
@@ -1736,20 +1736,66 @@
     return true;
   }
 
+  /** Picks the 1-based option of the first available single-choice part (UX-P-06). */
+  function pickOptionByDigit(digit: number): boolean {
+    const dec = activeDecision;
+    if (dec === null || dec.is_waiver || answersHeld(dec) || isSubmittingDecision(dec)) {
+      return false;
+    }
+    const partIndex = dec.parts.findIndex(
+      (part, idx) =>
+        partAvailable(dec, part, idx) && (!part.answer_type || part.answer_type === 'one_option'),
+    );
+    if (partIndex < 0) return false;
+    const part = dec.parts[partIndex];
+    if (!part) return false;
+    const options = optionsOf(dec, part);
+    const chosen = options[digit - 1];
+    if (!chosen) return false;
+    selectOption(dec, part, partIndex, chosen.value);
+    return true;
+  }
+
   onMount(() =>
-    registerShortcut({
-      id: 'decision.decide',
-      scope: 'sheet',
-      keys: 'Enter',
-      labelKey: 'shortcuts.action.decide',
-      whenEvent: (event) => canDecideWithEnter(event.target),
-      handler: () => {
-        const dec = activeDecision;
-        if (dec !== null) {
-          void submitDecision(dec);
-        }
+    registerShortcuts([
+      {
+        id: 'decision.decide',
+        scope: 'sheet',
+        keys: 'Enter',
+        labelKey: 'shortcuts.action.decide',
+        whenEvent: (event) => canDecideWithEnter(event.target),
+        handler: () => {
+          const dec = activeDecision;
+          if (dec !== null) {
+            void submitDecision(dec);
+          }
+        },
       },
-    }),
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((digit) => ({
+        id: `decision.pick.${digit}`,
+        scope: 'sheet' as const,
+        keys: String(digit),
+        labelKey: 'shortcuts.action.pick_option',
+        labelArgs: { number: digit },
+        when: () => {
+          const dec = activeDecision;
+          if (dec === null || dec.is_waiver || answersHeld(dec) || isSubmittingDecision(dec)) {
+            return false;
+          }
+          const partIndex = dec.parts.findIndex(
+            (part, idx) =>
+              partAvailable(dec, part, idx) &&
+              (!part.answer_type || part.answer_type === 'one_option'),
+          );
+          if (partIndex < 0) return false;
+          const part = dec.parts[partIndex];
+          return Boolean(part && optionsOf(dec, part)[digit - 1]);
+        },
+        handler: () => {
+          pickOptionByDigit(digit);
+        },
+      })),
+    ]),
   );
 </script>
 

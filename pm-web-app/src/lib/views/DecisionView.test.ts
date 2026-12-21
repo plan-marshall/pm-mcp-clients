@@ -2729,4 +2729,22 @@ describe('DecisionView component', () => {
       expect(apiClient.withdrawDecision).not.toHaveBeenCalled();
     });
   });
+
+  describe('digit shortcut (UX-P-06, D5)', () => {
+    it('selects the option matching the pressed digit and ignores digits inside text fields', async () => {
+      const detail = await renderOpen('dec-101');
+      const radios = within(detail).getAllByRole('radio') as HTMLInputElement[];
+      expect(radios.length).toBeGreaterThanOrEqual(2);
+
+      // Press '2' outside text fields: picks the second option.
+      await fireEvent.keyDown(detail, { key: '2', code: 'Digit2' });
+      await waitFor(() => expect(radios[1].checked).toBe(true));
+
+      // Press '1' inside own-words textarea: must not change selection.
+      await fireEvent.click(within(detail).getByText('In my own words'));
+      const textarea = screen.getByTestId('own-words-dec-101-0');
+      await fireEvent.keyDown(textarea, { key: '1', code: 'Digit1' });
+      expect(radios[0].checked).toBe(false);
+    });
+  });
 });

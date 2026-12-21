@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { registerShortcut } from '../components/shortcuts';
   import { t, currentLocale, hasMessage } from '../i18n';
   import { formatTime } from '../display/format';
   import { displayState } from '../display';
@@ -967,6 +968,19 @@
     if (status === 'needs_repair') return $t('project.onboarding.step_waiting');
     return $t('project.onboarding.step_current');
   }
+
+  onMount(() =>
+    registerShortcut({
+      id: 'lens.create',
+      scope: 'lens',
+      keys: 'c',
+      labelKey: 'shortcuts.action.create',
+      when: () => !isEmptyList,
+      handler: () => {
+        handleStartOnboarding();
+      },
+    }),
+  );
 </script>
 
 {#snippet projectRow(project: EnrolledProject, index: number, draggable: boolean)}
@@ -1078,7 +1092,12 @@
         <div class="explorer-header__title-row">
           <h1 class="explorer-title" id="projects-list-title">{$t('project.explorer.title')}</h1>
           {#if !isEmptyList}
-            <Button variant="primary" on:click={handleStartOnboarding} data-testid="add-project-btn">
+            <Button
+              variant="primary"
+              shortcut="lens.create"
+              on:click={handleStartOnboarding}
+              data-testid="add-project-btn"
+            >
               + {$t('project.explorer.add')}
             </Button>
           {/if}

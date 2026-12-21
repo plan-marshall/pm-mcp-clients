@@ -9,7 +9,9 @@
   import CommandPalette from './CommandPalette.svelte';
   import ShortcutHelp from '../components/ShortcutHelp.svelte';
   import Link from '../components/Link.svelte';
-  import { readRailCollapsed, writeRailCollapsed } from './nav';
+  import { ALL_NAV_ITEMS, readRailCollapsed, writeRailCollapsed } from './nav';
+  import { activateNavItem } from './navActions';
+  import { registerShortcuts } from '../components/shortcuts';
 
   interface Props {
     /** The notices above the view (a drain, a stop), when the frame has one. */
@@ -40,8 +42,21 @@
   }
 
   onMount(() => {
+    // Register go-to-lens sequences (`g` + `1`..`8`) following the rail's configured order.
+    const unregisterNav = registerShortcuts(
+      ALL_NAV_ITEMS.slice(0, 9).map((item, index) => ({
+        id: `nav.lens.${index + 1}`,
+        scope: 'global' as const,
+        keys: `g ${index + 1}`,
+        labelKey: item.labelKey,
+        when: () => $runtimeStore.isPaired && $runtimeStore.isOnboarded && !$runtimeStore.isRevoked,
+        handler: () => {
+          activateNavItem(item);
+        },
+      })),
+    );
     if (typeof window.matchMedia !== 'function') {
-      return;
+      return unregisterNav;
     }
     const media = window.matchMedia('(max-width: 767px)');
     const update = () => {
@@ -49,7 +64,10 @@
     };
     update();
     media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
+    return () => {
+      unregisterNav();
+      media.removeEventListener('change', update);
+    };
   });
 
   $effect(() => {
