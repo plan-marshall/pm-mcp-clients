@@ -197,6 +197,16 @@ class OverviewKeysTest {
     }
 
     @Test
+    @DisplayName("reports need 70 columns and stay out of the level below that")
+    void reportsNeedSeventyColumns() throws Exception {
+        open(65, 30);
+
+        keys.handle(TuiKeyAction.REPORTS);
+
+        assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
+    }
+
+    @Test
     @DisplayName("Enter on a need runs its printed command and returns to the overview")
     void enterOnANeedRunsItsAct() throws Exception {
         open(120, 30);

@@ -199,6 +199,19 @@ class LauncherTest {
         }
 
         @Test
+        @DisplayName("a failing inside read positive control reports control_failed")
+        void insideReadControlFails() throws Exception {
+            var kernel = new FakeKernel(3);
+            kernel.refuseReadsAfterConfinement = true;
+            var write = Files.createDirectories(temp.resolve("allowed"));
+
+            int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check", "--write", write.toString()));
+
+            assertEquals(0, exit);
+            assertTrue(out().contains("\"filesystem\":\"control_failed\""), out());
+        }
+
+        @Test
         @DisplayName("a failing positive control reports filesystem control_failed")
         void positiveControlFailed() throws Exception {
             var kernel = new FakeKernel(3) {

@@ -37,6 +37,7 @@ class FakeKernel implements Kernel {
     boolean letForbiddenThrough;
     boolean letForbiddenReadThrough;
     boolean outsideUnwritable;
+    boolean refuseReadsAfterConfinement;
     boolean confined;
     List<String> executed;
 
@@ -118,6 +119,9 @@ class FakeKernel implements Kernel {
     public boolean attemptRead(Path path) {
         if (!confined) {
             return true;
+        }
+        if (refuseReadsAfterConfinement) {
+            return false;
         }
         return permitted(path, Files.isDirectory(path) ? Landlock.READ_DIR : Landlock.READ_FILE)
                             || letForbiddenReadThrough;

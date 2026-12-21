@@ -590,7 +590,32 @@ class ReportsCommandTest {
                                                 ReportsCommand.OpenCommand.detailArgs("/api/v1/projects/pm-mcp-clients")),
                             () -> assertEquals(List.of("/api/v1/system/cleanup"),
                                                 ReportsCommand.OpenCommand.detailArgs("/api/v1/system/cleanup")),
+                            () -> assertEquals(List.of("plan", "fix-relay"),
+                                                ReportsCommand.OpenCommand.detailArgs("/api/v1/plans/fix-relay/")),
+                            () -> assertEquals(List.of("plan", "report", "fix-relay"),
+                                                ReportsCommand.OpenCommand.detailArgs(
+                                                                    "/api/v1/plans/fix-relay/completion?view=1")),
                             () -> assertEquals(List.of("status"), ReportsCommand.OpenCommand.detailArgs("status")));
+    }
+
+    @Test
+    @DisplayName("reports open accepts a 204 mark-read answer")
+    void reportsOpenAcceptsNoContentMarkRead() throws Exception {
+        fixture.start((request, response) -> {
+            if ("GET".equals(request.method()) && "/api/v1/reports/rep-8".equals(request.target())) {
+                response.json(200, "{\"id\":\"rep-8\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"status\"}");
+            } else if ("POST".equals(request.method()) && "/api/v1/reports/rep-8/read".equals(request.target())) {
+                response.send(204, null, "");
+            } else if ("GET".equals(request.method()) && "/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"status\":\"ok\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("reports", "open", "rep-8");
+
+        assertEquals(0, code, out + err.toString());
     }
 
     @Test
