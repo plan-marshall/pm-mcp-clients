@@ -268,6 +268,7 @@ public class Glyphs {
                         Map.entry((int) '\u21bb', "~"),
                         Map.entry((int) '\u25c6', "<>"),
                         Map.entry((int) '\u25aa', "*"),
+                        Map.entry((int) '\u25d0', "~"),
                         Map.entry((int) '\u2212', "-"),
                         Map.entry((int) '\u2839', "|"),
                         Map.entry((int) '\u2500', "-"),

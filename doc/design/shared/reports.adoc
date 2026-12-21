@@ -187,7 +187,12 @@ A report is read in one of two ways, by the operator's act only:
 [#detail]
 == The Detail
 
-A report's detail is the view its kind leads to (<<kinds>>): opening it reads the report and shows that view where it is, as if opened from the overview, so that its way out (to its project, its epic) and its actions are those of the view.
+[#wire-detail]
+=== The Wire Shape of a Report's Detail (candidate)
+
+The detail travels on the wire as a reference to the view it opens: the mock runtime's scenarios carry `detail_link` as an API path — `/api/v1/plans/<plan_id>/completion` for a plan's completion report, `/api/v1/plans/<plan_id>` for a plan, `/api/v1/epics/<epic_id>` for an epic, `/api/v1/projects/<project_id>` for a project — and the terminal client maps that path to the read verb of the same view (`plan report <id>`, `plan <id>`, `epic <id>`, `projects --filter <id>`). `ReportItem` also reads a `detail` member as command text when `detail_link` is absent, the shape the older fixtures use. This is a candidate recorded for the daemon owner to confirm; no new wire field is invented, and a client accepts both shapes.
+
+A report's detail is the view its kind leads to (<<kinds>>): opening it reads the report and shows that view where it is, as if opened from the overview, so that its way out (to its project, its epic) and its actions are those of the view. In the terminal client only a read verb of the allow-list of `reports open` runs (`plan`, `epic`, `needs`, `status`, `reports`, `projects`); a detail that is an operator act — `cleanup` for a `system.cleanup_due` report among them — is refused and the report stays unread (link:../terminal-client/24-reports.adoc#commands[Terminal Client, Reports]).
 
 * *A plan that ended* leads to its completion report, from which its plan view as it ended is one step (link:completion-report.adoc[Completion Report]).
 * *A subject that has ended since* (a report of a plan's start, read after the plan has ended): the detail opens as it ended, read-only, from the archive (link:plan-view.adoc#ended[An Ended Plan], link:epic-view.adoc#layout[Epic View]), with the line `relay-docs has ended (merged, 2 d ago); this is how it ended.` (`overview.ended.as_it_ended`).

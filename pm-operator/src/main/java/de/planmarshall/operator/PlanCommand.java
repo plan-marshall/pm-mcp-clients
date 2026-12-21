@@ -1368,7 +1368,7 @@ public final class PlanCommand implements Callable<Integer> {
                 }
                 var err = spec.commandLine().getErr();
                 err.println(MessageCatalogue.format(context.locale(), "operator.reports.not_ended",
-                                    Map.of("plan", planId, KEY_STATE, state)));
+                                    Map.of("plan", planId, KEY_STATE, stateWord(context.locale(), state))));
                 err.flush();
                 return 1;
             }
@@ -1391,6 +1391,28 @@ public final class PlanCommand implements Callable<Integer> {
                 return 0;
             }
             throw new OperatorRefusedException("plan report", response);
+        }
+
+        private static String stateWord(String locale, String state) {
+            var key = stateKey(state);
+            return key != null
+                                ? MessageCatalogue.format(locale, key, Map.of())
+                                : MessageCatalogue.format(locale, "operator.reports.state_unknown",
+                                                    Map.of(KEY_STATE, state));
+        }
+
+        private static @Nullable String stateKey(String state) {
+            return switch (state.toLowerCase(Locale.ROOT)) {
+                case "running" -> "overview.state.running";
+                case "paused" -> "overview.state.paused";
+                case "pausing" -> "overview.state.short.pausing";
+                case "waiting", "waiting_for_you", "waiting_for_operator" -> "overview.state.waiting_for_you";
+                case "held" -> "overview.state.held";
+                case "done" -> "plan.node.state.done";
+                case "failed" -> "plan.node.state.failed";
+                case "planned" -> "plan.node.state.planned";
+                default -> null;
+            };
         }
 
         private void printCompletionReport(PrintWriter out, String body, boolean showTokens, boolean showComponents) throws IOException {
