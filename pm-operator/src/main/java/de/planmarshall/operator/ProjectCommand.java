@@ -593,7 +593,7 @@ public final class ProjectCommand implements Callable<Integer> {
                     return confirmationExit;
                 }
             } else if (reason == null || reason.isBlank()) {
-                reason = text(locale, "project.release.reason_default");
+                reason = askReleaseReason(out, locale);
             }
 
             var req = new ProjectReleaseRequest(projectId, true, force, reason);
@@ -616,6 +616,32 @@ public final class ProjectCommand implements Callable<Integer> {
                 return 1;
             }
             throw new OperatorRefusedException("release project " + sanitizedId, response);
+        }
+
+        /**
+         * Asks the release's reason at an interactive console where neither {@code --reason} nor
+         * {@code --no-input} answered it; a run without a terminal falls back to the default reason.
+         *
+         * @param out    the verb's writer
+         * @param locale the interface locale
+         * @return the reason typed, or the default reason when the line is blank or no terminal answers
+         */
+        private String askReleaseReason(PrintWriter out, String locale) {
+            try (var lease = context.openTerminal()) {
+                var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
+                var project = interactiveProject();
+                if (project != null) {
+                    printReleaseBlock(out, locale, project);
+                }
+                var prompt = text(locale, "project.release.reason") + "  " + Glyphs.CHEVRON + " ";
+                var line = readLineSafe(reader, context, prompt);
+                return line != null && !line.isBlank() ? line.trim()
+                                    : text(locale, "project.release.reason_default");
+            } catch (IOException _) {
+                return text(locale, "project.release.reason_default");
+            } catch (StartPrompt.InterruptException _) {
+                return text(locale, "project.release.reason_default");
+            }
         }
 
         private @Nullable Integer promptReleaseConfirmation(PrintWriter out, PrintWriter err, String locale)

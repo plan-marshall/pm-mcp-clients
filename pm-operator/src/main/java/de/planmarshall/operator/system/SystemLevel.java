@@ -347,8 +347,8 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
         }
         var rows = new ArrayList<TuiRow>(workers.size());
         for (int index = 0; index < workers.size(); index++) {
-            rows.add(TuiRow.leaf("sys:workers:" + index,
-                                SUB_ROW_INDENT + SystemView.workerLine(locale, workers.get(index))));
+            rows.add(TuiRow.laidOut("sys:workers:" + index,
+                                SystemView.workerLayout(locale, workers.get(index)).indented(8), null));
         }
         return rows;
     }

@@ -543,7 +543,9 @@ class ReportsCommandTest {
         int code = execute("reports", "open", reportId);
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("Report Detail: " + reportId + " fix-relay merged"))
+                            () -> assertTrue(out.toString().contains("Report " + reportId
+                                                + " has a detail this client cannot read.")),
+                            () -> assertFalse(out.toString().contains("Report Detail:"))
         );
     }
 

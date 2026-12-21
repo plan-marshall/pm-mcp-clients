@@ -210,14 +210,14 @@ class PmOperatorTest {
     class CommandTree {
 
         /**
-         * The registered verbs, stated as the contract expectation: the 26 subcommands of
+         * The registered verbs, stated as the contract expectation: the 27 subcommands of
          * {@code PmOperator}'s {@code @Command}. The test keeps its own copy rather than reading the
          * design document (ADR 002), as the specification of the command line asks.
          */
         private static final Set<String> CONTRACT_VERBS = Set.of(
                             "status", "plans", "web", "runtime", "drain", "config", "credentials",
                             "project", "projects", "client", "plan", "epic", "recipe", "lesson",
-                            "questions", "answer", "reports", "system", "cleanup", "enrol-harness",
+                            "questions", "answer", "reports", "system", "cleanup", "sweep", "enrol-harness",
                             "roles", "accept-edit", "needs", "find", "catalogue", "completion");
 
         private List<String> registeredVerbs() {
@@ -227,7 +227,7 @@ class PmOperatorTest {
         }
 
         @Test
-        @DisplayName("registers exactly the 26 verbs of the contract")
+        @DisplayName("registers exactly the 27 verbs of the contract")
         void registersTheContractVerbs() {
             assertEquals(CONTRACT_VERBS, new TreeSet<>(registeredVerbs()));
         }
@@ -791,7 +791,8 @@ class PmOperatorTest {
             assertTrue(server.requests().stream()
                                                     .noneMatch(recorded -> "/api/v1/runtime/stop".equals(recorded.target())),
                                 "no stop request goes to the legacy path");
-            assertEquals("runtime   stopping", out.toString().strip());
+            assertTrue(out.toString().contains("runtime   stopping"), out.toString());
+            assertTrue(out.toString().contains("runtime stop --now"), out.toString());
         }
 
         @Test
@@ -803,7 +804,8 @@ class PmOperatorTest {
             var req = server.awaitRequest(Duration.ofSeconds(1));
             assertEquals("/api/v1/operator/runtime/stop", req.target(), "the drain request takes the operator path");
             assertTrue(req.bodyText().contains("\"drain\":true"));
-            assertEquals("runtime   draining", out.toString().strip());
+            assertTrue(out.toString().contains("runtime   draining"), out.toString());
+            assertTrue(out.toString().contains("runtime stop --withdraw"), out.toString());
         }
 
         private String runtimeEndpoint(RuntimeActDialogue.Act act) {
@@ -836,7 +838,7 @@ class PmOperatorTest {
             assertTrue(req.bodyText().contains("\"now\":true"), req.bodyText());
             assertTrue(req.bodyText().contains("\"when\":\"now\""), req.bodyText());
             if (act == RuntimeActDialogue.Act.STOP) {
-                assertEquals("runtime   stopping", out.toString().strip());
+                assertTrue(out.toString().contains("runtime   stopping"), out.toString());
             }
         }
 
@@ -859,7 +861,7 @@ class PmOperatorTest {
             assertTrue(req.bodyText().contains("\"when\":\"drain\""), req.bodyText());
             assertFalse(req.bodyText().contains("\"now\":true"), req.bodyText());
             if (act == RuntimeActDialogue.Act.STOP) {
-                assertEquals("runtime   draining", out.toString().strip());
+                assertTrue(out.toString().contains("runtime   draining"), out.toString());
             }
         }
 
@@ -1003,7 +1005,8 @@ class PmOperatorTest {
             });
 
             assertEquals(0, run("runtime", "restart", "--drain"));
-            assertTrue(out.toString().contains("runtime   restarting"));
+            assertTrue(out.toString().contains("Restarting"), out.toString());
+            assertFalse(out.toString().contains("runtime   restarting"), out.toString());
             var req = server.awaitRequest(Duration.ofSeconds(1));
             assertTrue(req.bodyText().contains("\"then\":\"restart\""));
             assertTrue(req.bodyText().contains("\"drain\":true"));
@@ -1021,7 +1024,8 @@ class PmOperatorTest {
             });
 
             assertEquals(0, run("runtime", "upgrade", "1.5.0", "--drain"));
-            assertTrue(out.toString().contains("runtime   upgrading"));
+            assertTrue(out.toString().contains("Upgrading to 1.5.0"), out.toString());
+            assertFalse(out.toString().contains("runtime   upgrading"), out.toString());
             var req = server.awaitRequest(Duration.ofSeconds(1));
             assertTrue(req.bodyText().contains("\"version\":\"1.5.0\""));
             assertTrue(req.bodyText().contains("\"drain\":true"));

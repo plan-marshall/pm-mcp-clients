@@ -163,11 +163,26 @@ public final class RowLayout {
     private final List<Cell> cells;
     private final List<Kind> order;
     private final int factsReserve;
+    private final int idColumns;
+    private final int titleColumns;
+    private final int indent;
 
-    private RowLayout(List<Cell> cells, List<Kind> order, int factsReserve) {
+    private RowLayout(List<Cell> cells, List<Kind> order, int factsReserve, int idColumns, int titleColumns,
+                        int indent) {
         this.cells = List.copyOf(cells);
         this.order = List.copyOf(order);
         this.factsReserve = factsReserve;
+        this.idColumns = idColumns;
+        this.titleColumns = titleColumns;
+        this.indent = indent;
+    }
+
+    /**
+     * @param columns the extra leading indent in cells
+     * @return this row with that leading indent
+     */
+    public RowLayout indented(int columns) {
+        return new RowLayout(cells, order, factsReserve, idColumns, titleColumns, Math.max(0, columns));
     }
 
     /**
@@ -192,12 +207,14 @@ public final class RowLayout {
         if (!(obj instanceof RowLayout other)) {
             return false;
         }
-        return factsReserve == other.factsReserve && cells.equals(other.cells) && order.equals(other.order);
+        return factsReserve == other.factsReserve && idColumns == other.idColumns
+                            && titleColumns == other.titleColumns && indent == other.indent
+                            && cells.equals(other.cells) && order.equals(other.order);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(cells, order, factsReserve);
+        return Objects.hash(cells, order, factsReserve, idColumns, titleColumns, indent);
     }
 
     /**
@@ -206,18 +223,35 @@ public final class RowLayout {
      */
     public String line() {
         var text = new StringBuilder();
+        if (indent > 0) {
+            text.append(" ".repeat(indent));
+        }
         for (var kind : order) {
             for (var cell : cells) {
                 if (cell.kind() != kind || cell.text().isEmpty()) {
                     continue;
                 }
-                if (!text.isEmpty()) {
+                if (!text.isEmpty() && !(text.toString().isBlank())) {
                     text.append(SEPARATOR);
                 }
-                text.append(cell.text());
+                text.append(fixedCellText(cell));
             }
         }
         return text.toString().stripTrailing();
+    }
+
+    private String fixedCellText(Cell cell) {
+        int width = cell.kind() == Kind.ID ? idColumns
+                            : cell.kind() == Kind.TITLE ? titleColumns : 0;
+        if (width <= 0) {
+            return cell.text();
+        }
+        var raw = cell.text();
+        var fitted = TuiLayout.displayWidth(raw) > width
+                            ? TuiLayout.truncate(raw, width)
+                            : raw;
+        var missing = width - TuiLayout.displayWidth(fitted);
+        return missing > 0 ? fitted + " ".repeat(missing) : fitted;
     }
 
     /**
@@ -264,16 +298,40 @@ public final class RowLayout {
             return List.of();
         }
         var suffix = ascii ? ASCII_SUFFIX : Glyphs.ELLIPSIS;
+        List<Piece> pieces;
         if (!select(Kind.COMMAND).isEmpty()) {
-            return commandLine(columns, suffix, ascii);
+            pieces = commandLine(columns, suffix, ascii);
+        } else {
+            var id = fixedGroup(select(Kind.ID), ascii, idColumns, suffix);
+            var title = fixedGroup(select(Kind.TITLE), ascii, titleColumns, suffix);
+            var head = concat(id, title);
+            var facts = group(select(Kind.FACTS), ascii);
+            pieces = grid
+                                ? gridLine(id, title, head, facts, columns, suffix, ascii)
+                                : plainLine(id, title, head, facts, columns, suffix, ascii);
         }
-        var id = group(select(Kind.ID), ascii);
-        var title = group(select(Kind.TITLE), ascii);
-        var head = concat(id, title);
-        var facts = group(select(Kind.FACTS), ascii);
-        return grid
-                            ? gridLine(id, title, head, facts, columns, suffix, ascii)
-                            : plainLine(id, title, head, facts, columns, suffix, ascii);
+        if (indent <= 0) {
+            return pieces;
+        }
+        var indented = new ArrayList<Piece>(pieces.size() + 1);
+        indented.add(plainPiece(" ".repeat(indent)));
+        indented.addAll(pieces);
+        return List.copyOf(indented);
+    }
+
+    private static List<Piece> fixedGroup(List<Cell> cells, boolean ascii, int width, String suffix) {
+        var grouped = group(cells, ascii);
+        if (width <= 0 || grouped.isEmpty()) {
+            return grouped;
+        }
+        var text = new StringBuilder();
+        for (var piece : grouped) {
+            text.append(piece.text());
+        }
+        var fitted = truncateText(text.toString(), width, suffix);
+        var padded = fitted + SEPARATOR.repeat(Math.max(0, width - TuiLayout.displayWidth(fitted)));
+        var first = grouped.getFirst();
+        return List.of(new Piece(padded, first.role(), fittedPiece(first, fitted).glyphEnd()));
     }
 
     /**
@@ -922,6 +980,36 @@ public final class RowLayout {
 
     /** Builds one row's cells. */
     public static final class Builder {
+        private int idColumns;
+        private int titleColumns;
+        private int indent;
+
+        /**
+         * @param columns the fixed width of the id cell, or 0 for its natural width
+         * @return this builder
+         */
+        public Builder idColumns(int columns) {
+            this.idColumns = Math.max(0, columns);
+            return this;
+        }
+
+        /**
+         * @param columns the fixed width of the title cell, or 0 for its natural width
+         * @return this builder
+         */
+        public Builder titleColumns(int columns) {
+            this.titleColumns = Math.max(0, columns);
+            return this;
+        }
+
+        /**
+         * @param columns the leading indent in cells
+         * @return this builder
+         */
+        public Builder indent(int columns) {
+            this.indent = Math.max(0, columns);
+            return this;
+        }
 
         private final List<Cell> cells = new ArrayList<>(5);
         private @Nullable List<Kind> order;
@@ -1146,7 +1234,8 @@ public final class RowLayout {
          * @return the row
          */
         public RowLayout build() {
-            return new RowLayout(cells, order == null ? DEFAULT_ORDER : order, factsReserve);
+            return new RowLayout(cells, order == null ? DEFAULT_ORDER : order, factsReserve, idColumns,
+                                titleColumns, indent);
         }
     }
 }

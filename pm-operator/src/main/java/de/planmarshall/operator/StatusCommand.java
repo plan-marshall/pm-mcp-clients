@@ -14,6 +14,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Locale;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -536,13 +537,29 @@ final class StatusCommand implements Callable<Integer> {
         var slots = status.get("build_slots_used") != null ? status.get("build_slots_used") : 0;
         var total = status.get("build_slots_total") != null ? status.get("build_slots_total") : 0;
 
-        var header = MessageCatalogue.format(locale, "operator.status.runtime", Map.of(
-                            VERSION, version,
-                            "time", runningSince,
-                            "workers", workers,
-                            "slots", slots,
-                            TOTAL, total
-        ));
+        var rawState = JsonTree.string(status, "state");
+        if (rawState == null) {
+            rawState = JsonTree.string(status, "lifecycle_state");
+        }
+        final String header;
+        if (rawState != null && !"running".equalsIgnoreCase(rawState)) {
+            var stateKey = "system.lifecycle." + rawState.toLowerCase(Locale.ROOT);
+            var stateWord = MessageCatalogue.hasKey(locale, stateKey)
+                                ? MessageCatalogue.format(locale, stateKey, Map.of())
+                                : TerminalSanitizer.sanitizeLine(rawState);
+            var remaining = JsonTree.integer(status, "drain_remaining_count");
+            header = MessageCatalogue.format(locale, "operator.status.runtime_lifecycle", Map.of(
+                                VERSION, version,
+                                "state", stateWord,
+                                "count", remaining != null ? remaining.intValue() : 0));
+        } else {
+            header = MessageCatalogue.format(locale, "operator.status.runtime", Map.of(
+                                VERSION, version,
+                                "time", runningSince,
+                                "workers", workers,
+                                "slots", slots,
+                                TOTAL, total));
+        }
         out.println(header);
         out.println();
         renderNeedsList(out, locale);

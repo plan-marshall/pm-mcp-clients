@@ -34,7 +34,6 @@ import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.runtime.RuntimeClient;
-import de.planmarshall.api.runtime.RuntimeUnavailableException;
 import de.planmarshall.api.system.CleanupDecidedEvent;
 import de.planmarshall.api.system.CleanupDurations;
 import de.planmarshall.api.system.CleanupItemEntry;
@@ -240,10 +239,6 @@ public final class CleanupCommand implements Callable<Integer> {
         } catch (StartPrompt.StartLeftException _) {
             // q left the dialogue: what it printed says that nothing was sent
             return 0;
-        } catch (RuntimeUnavailableException _) {
-            out.println(MessageCatalogue.get(context.clientEnvironment().locale(), "operator.runtime.status_not_running"));
-            out.flush();
-            return 0;
         }
     }
 
@@ -255,7 +250,7 @@ public final class CleanupCommand implements Callable<Integer> {
     }
 
     private int showKept(PrintWriter out) throws IOException {
-        var items = keptItems(context.runtime(false), "cleanup --kept");
+        var items = keptItems(context.runtime(true), "cleanup --kept");
         var locale = context.clientEnvironment().locale();
         if (items.isEmpty()) {
             out.println(MessageCatalogue.format(locale, "system.cleanup.kept.none", Map.of()));
@@ -695,7 +690,7 @@ public final class CleanupCommand implements Callable<Integer> {
         var path = project != null && !project.isBlank() && !".".equals(project)
                             ? CLEANUP_API + "?project=" + OperatorUrlUtil.encodePathSegment(project)
                             : CLEANUP_API;
-        var state = cleanupState(context.runtime(false), path, "cleanup");
+        var state = cleanupState(context.runtime(true), path, "cleanup");
         durations = durationsOf(state);
         if (isNothingDue(state)) {
             printNothingDue(out, state);
@@ -996,16 +991,24 @@ public final class CleanupCommand implements Callable<Integer> {
             out.println(isUnenrolled ? MessageCatalogue.get(locale, "operator.cleanup.durations.kind.unenrolled")
                                 : OutputSafety.stripControlSequences(prj.projectId()));
             int shown = 0;
+            int listedPlans = 0;
             for (var item : prj.items()) {
                 items.add(item);
+                if (CleanupKind.fromValue(item.kind()) == CleanupKind.PLAN) {
+                    listedPlans++;
+                }
                 if (filterProject || shown < PAGE_SIZE) {
                     printItem(out, item, leftOut, isUnenrolled, itemIndex);
                     shown++;
                 }
                 itemIndex++;
             }
-            if (!filterProject && prj.items().size() > PAGE_SIZE) {
-                printMore(out, prj.items().size() - PAGE_SIZE, prj.projectId());
+            if (!filterProject) {
+                int beyondPage = Math.max(0, prj.items().size() - PAGE_SIZE);
+                int remaining = Math.max(beyondPage, Math.max(0, prj.plansCount() - listedPlans));
+                if (remaining > 0) {
+                    printMore(out, remaining, prj.projectId());
+                }
             }
         }
 

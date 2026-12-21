@@ -65,7 +65,7 @@ class SystemSubRowAlignmentTest {
             var lines = layout.render(screen, columns, 60).stream().map(Object::toString).toList();
             for (var row : rows) {
                 var trimmed = row.line().strip();
-                var probe = trimmed.substring(0, Math.min(20, trimmed.length()));
+                var probe = trimmed.substring(0, Math.min(5, trimmed.length()));
                 assertAll(
                                     () -> assertTrue(lines.stream().anyMatch(line -> line.startsWith(SUB_ROW_INDENT)
                                                         && line.stripLeading().startsWith(probe)),

@@ -52,6 +52,7 @@ class OperatorD4FindingsTest {
     private StringWriter out;
     private StringWriter err;
     private final CopyOnWriteArrayList<String> requests = new CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<String> bodies = new CopyOnWriteArrayList<>();
 
     @BeforeEach
     void setUp() throws IOException {
@@ -91,6 +92,7 @@ class OperatorD4FindingsTest {
             if ("GET".equals(request.method()) && "/api/v1/projects/old-app".equals(request.target())) {
                 response.json(200, "{\"project_id\":\"old-app\",\"display_name\":\"old-app\"}");
             } else if ("/api/v1/projects/old-app/release".equals(request.target())) {
+                bodies.add(request.bodyText());
                 response.json(200, "{\"status\":\"released\"}");
             } else {
                 response.send(404, null, "");
@@ -98,14 +100,11 @@ class OperatorD4FindingsTest {
         });
 
         int code = executeWithInput(reason + "\n", "project", "release", "old-app", "--yes");
-        var body = requests.stream().filter(r -> r.startsWith("POST /api/v1/projects/old-app/release"))
-                            .map(r -> "")
-                            .toList();
 
         assertAll(
                             () -> assertEquals(0, code, out + err.toString()),
-                            () -> assertTrue(out.toString().contains("Reason"), out.toString()),
-                            () -> assertFalse(requests.isEmpty()));
+                            () -> assertEquals(1, bodies.size(), requests.toString()),
+                            () -> assertTrue(bodies.getFirst().contains(reason), bodies.getFirst()));
     }
 
     @Test

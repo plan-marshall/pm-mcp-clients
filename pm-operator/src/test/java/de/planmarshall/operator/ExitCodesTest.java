@@ -296,7 +296,11 @@ class ExitCodesTest {
                                                 .refusal(),
                             new Cases("client")
                                                 .success(ExitCodesTest::noRuntime, "status")
-                                                .refusal("status"),
+                                                .refusal(ExitCodesTest::refuseEverything,
+                                                                    test -> List.of(MessageCatalogue.format(test.locale(),
+                                                                                        "operator.client.install_failed",
+                                                                                        Map.of("reason", test.refusalTitle()))),
+                                                                    "install"),
                             new Cases("plan")
                                                 .success(ExitCodesTest::serveReads, "watches", ID)
                                                 .refusal(ID)
@@ -336,6 +340,9 @@ class ExitCodesTest {
                                                 .success(ExitCodesTest::serveReads, "--kept")
                                                 .refusal()
                                                 .refusal("--kept"),
+                            new Cases("sweep")
+                                                .success(ExitCodesTest::serveReads)
+                                                .refusal(),
                             new Cases("enrol-harness")
                                                 .success(ExitCodesTest::serveReadsWithHarness, CLIENT, "--yes")
                                                 .refusal(ExitCodesTest::refuseEverythingWithHarness, null, CLIENT),

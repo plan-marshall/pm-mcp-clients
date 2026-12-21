@@ -125,12 +125,12 @@ class CleanupCommandTest {
     }
 
     @Test
-    @DisplayName("cleanup reports not running when runtime is absent")
+    @DisplayName("cleanup asks for the runtime to start and prints no not-running line of its own")
     void cleanupNotRunning() {
         int code = execute("cleanup");
         assertAll(
-                            () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("runtime   not running"))
+                            () -> assertEquals(1, code),
+                            () -> assertFalse(out.toString().contains("runtime   not running"), out.toString())
         );
     }
 

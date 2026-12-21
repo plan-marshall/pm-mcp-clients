@@ -116,7 +116,7 @@ class RuntimeStopDialogueIT {
             DialogueHarness.type(session, "1\n");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
-            assertTrue(session.screenText().contains("runtime   draining"), session.screenText());
+            assertTrue(session.screenText().contains("runtime stop --now"), session.screenText());
             assertEquals(0, session.exitCode(), session.rawOutput());
             harness.assertAct("POST", "/api/v1/operator/runtime/stop");
         }
@@ -132,7 +132,7 @@ class RuntimeStopDialogueIT {
             DialogueHarness.type(session, "\n");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
-            assertTrue(session.screenText().contains("runtime   draining"), session.screenText());
+            assertTrue(session.screenText().contains("runtime stop --now"), session.screenText());
             assertEquals(0, session.exitCode(), session.rawOutput());
             harness.assertAct("POST", "/api/v1/operator/runtime/stop");
         }

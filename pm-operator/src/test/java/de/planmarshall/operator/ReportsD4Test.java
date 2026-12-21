@@ -178,7 +178,7 @@ class ReportsD4Test {
                 response.json(200, """
                                     {"items":[{"id":"rep-1","from":{"project_id":"pm-mcp-clients"},
                                       "kind":"plan.ended","subject":"ended: merged","subject_params":{"plan":"p","outcome":"merged"},
-                                      "created_at":"2026-08-01T10:00:00Z","sent_at":"2026-08-01T10:05:00Z"}],
+                                      "created_at":"2026-08-03T10:00:00Z","sent_at":"2026-08-03T10:05:00Z"}],
                                      "unread_count":1,"has_older":false,"older_count":0}
                                     """);
             } else {
@@ -192,7 +192,7 @@ class ReportsD4Test {
 
         assertAll(
                             () -> assertEquals(0, code, text + err.toString()),
-                            () -> assertTrue(text.contains("59 d ago"), text),
-                            () -> assertFalse(text.contains("sent 59 d ago"), text));
+                            () -> assertFalse(text.contains("sent 59 d ago"), text),
+                            () -> assertTrue(text.contains("last month"), text));
     }
 }

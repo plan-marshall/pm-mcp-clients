@@ -20,6 +20,7 @@ import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.report.ReadReportsRequest;
 import de.planmarshall.api.report.ReadReportsResponse;
@@ -55,6 +56,13 @@ public final class ReportsCommand implements Callable<Integer> {
     private static final int PRINTED_WIDTH = 80;
     private static final int ID_WIDTH = 10;
     private static final int TARGET_WIDTH = 19;
+    private static final List<String> ALLOWED_VERBS = List.of("plan", "epic", "needs", "status", "reports");
+    private static final List<String> PLAN_ACTS = List.of("pause", "start", "cancel", "abandon", "chat", "add",
+                        "resolve", "settings", "accept-edit", "drop-capture", "discharge-owed", "waive", "decline",
+                        "unwaive", "grant-access", "remove");
+    private static final List<String> EPIC_ACTS = List.of("next", "auto", "decompose", "archive", "review",
+                        "instruct", "cancel", "chat", "add");
+    private static final List<String> REPORT_ACTS = List.of("read", "open");
 
     private final OperatorContext context;
 
@@ -190,9 +198,10 @@ public final class ReportsCommand implements Callable<Integer> {
         var targetName = resolveTargetName(item, locale);
         var subject = ConsoleNotice.stripControlSequences(item.localizedSubject(locale));
         var created = ConsoleNotice.stripControlSequences(item.localizedCreated(locale, clock));
-        var timeStr = item.isSentLater()
+        var sent = ConsoleNotice.stripControlSequences(item.localizedSent(locale, clock));
+        var timeStr = item.isSentLater() && !sent.equals(created)
                             ? created + Glyphs.SEP + MessageCatalogue.format(locale, "report.list.sent_at",
-                            Map.of("time", ConsoleNotice.stripControlSequences(item.localizedSent(locale, clock))))
+                            Map.of("time", sent))
                             : created;
 
         var subjectRole = ReportRoles.subjectRole(item);
@@ -331,7 +340,13 @@ public final class ReportsCommand implements Callable<Integer> {
                 var response = context.runtime(true).send(
                                     HttpRequest.json("POST", REPORTS_API + safeId + "/read", "{}"));
                 if (response.status() == 200 || response.status() == 204) {
-                    marked++;
+                    if (isAlreadyRead(response.bodyText())) {
+                        out.println(MessageCatalogue.format(locale, "operator.reports.already_read",
+                                            Map.of("id", id)));
+                        out.flush();
+                    } else {
+                        marked++;
+                    }
                     continue;
                 }
                 // The runtime refused this id: every refusal names its cause on stderr, the ids
@@ -359,6 +374,23 @@ public final class ReportsCommand implements Callable<Integer> {
             }
             return refused ? 1 : 0;
         }
+
+        private static boolean isAlreadyRead(String body) {
+            if (body == null || body.isBlank()) {
+                return false;
+            }
+            try {
+                var map = JsonTree.asObject(JsonTree.parse(body));
+                if (map == null) {
+                    return false;
+                }
+                return "already_read".equals(JsonTree.string(map, "status"))
+                                    || Integer.valueOf(0).equals(JsonTree.integer(map, "marked_count"))
+                                    && JsonTree.integer(map, "count") != null;
+            } catch (IOException _) {
+                return false;
+            }
+        }
     }
 
     @Command(name = "open", description = "Opens a report's detail and marks it read.")
@@ -380,25 +412,44 @@ public final class ReportsCommand implements Callable<Integer> {
             context.gate().verify();
             var out = spec.commandLine().getOut();
             var safeId = OperatorUrlUtil.encodePathSegment(reportId);
+            var locale = context.clientEnvironment().locale();
             var response = context.runtime(true).send(HttpRequest.get(REPORTS_API + safeId));
             if (response.status() == 200) {
-                // Also mark as read in the same act
-                context.runtime(true).send(HttpRequest.json("POST", REPORTS_API + safeId + "/read", "{}"));
                 var bodyText = response.bodyText().trim();
+                ReportItem item = null;
                 if (bodyText.startsWith("{")) {
                     try {
-                        var item = ReportItem.fromJson(bodyText);
-                        if (item.detail() != null && !item.detail().isBlank()) {
-                            var args = PmConsole.parseArgs(item.detail());
-                            return PmOperator.execute(context, out, spec.commandLine().getErr(), args.toArray(new String[0]));
-                        }
+                        item = ReportItem.fromJson(bodyText);
                     } catch (IOException _) {
-                        // ignore and fall through to text printing
+                        item = null;
                     }
                 }
-                out.println(bodyText);
-                out.flush();
-                return 0;
+                if (item == null) {
+                    context.runtime(true).send(HttpRequest.json("POST", REPORTS_API + safeId + "/read", "{}"));
+                    out.println(MessageCatalogue.format(locale, "operator.reports.detail_unreadable",
+                                        Map.of("id", reportId)));
+                    out.flush();
+                    return 0;
+                }
+                if (item.detail() == null || item.detail().isBlank()) {
+                    context.runtime(true).send(HttpRequest.json("POST", REPORTS_API + safeId + "/read", "{}"));
+                    out.println(MessageCatalogue.format(locale, "operator.reports.no_detail",
+                                        Map.of("id", reportId)));
+                    out.flush();
+                    return 0;
+                }
+                var args = PmConsole.parseArgs(item.detail());
+                var refused = refusedDetail(args);
+                if (refused != null) {
+                    var err = spec.commandLine().getErr();
+                    err.println(MessageCatalogue.format(locale, "operator.reports.open_refused",
+                                        Map.of("id", reportId, "verb", refused)));
+                    err.flush();
+                    return 1;
+                }
+                // The detail is read in the same act as the report
+                context.runtime(true).send(HttpRequest.json("POST", REPORTS_API + safeId + "/read", "{}"));
+                return PmOperator.execute(context, out, spec.commandLine().getErr(), args.toArray(new String[0]));
             }
             if (response.status() == 404) {
                 var refusal = new OperatorRefusedException("reports open", response);
@@ -413,6 +464,32 @@ public final class ReportsCommand implements Callable<Integer> {
                 return 1;
             }
             throw new OperatorRefusedException("reports open " + reportId, response);
+        }
+
+        private static @Nullable String refusedDetail(List<String> args) {
+            if (args.isEmpty()) {
+                return "";
+            }
+            var verb = args.getFirst();
+            if (!ALLOWED_VERBS.contains(verb)) {
+                return verb;
+            }
+            for (var arg : args) {
+                if ("--yes".equals(arg) || "-y".equals(arg) || arg.startsWith("--yes=")) {
+                    return arg;
+                }
+            }
+            for (var arg : args.subList(1, args.size())) {
+                if (arg.startsWith("-")) {
+                    continue;
+                }
+                if (("plan".equals(verb) && PLAN_ACTS.contains(arg))
+                                    || ("epic".equals(verb) && EPIC_ACTS.contains(arg))
+                                    || ("reports".equals(verb) && REPORT_ACTS.contains(arg))) {
+                    return arg;
+                }
+            }
+            return null;
         }
     }
 }

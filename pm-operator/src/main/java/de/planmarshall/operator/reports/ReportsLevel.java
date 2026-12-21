@@ -60,6 +60,8 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
     private static final String EPIC_GLYPH = Glyphs.EPIC + " ";
     private static final String PROJECT_INDENT = "  ";
     private static final String REPORT_INDENT = "    ";
+    private static final int ID_COLUMN = 24;
+    private static final int SUBJECT_COLUMN = 44;
 
     /**
      * @param reports     the unread reports of the page, newest first
@@ -205,16 +207,19 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
             name = MessageCatalogue.format(locale, "report.list.project_level", Map.of());
         }
         var glyph = plan == null && epic == null ? PROJECT_GLYPH : PLAN_GLYPH;
-        var time = sanitize(report.localizedCreated(locale, clock));
-        if (report.isSentLater()) {
-            time += DOT + MessageCatalogue.format(locale, "report.list.sent_at",
-                                Map.of("time", sanitize(report.localizedSent(locale, clock))));
+        var created = sanitize(report.localizedCreated(locale, clock));
+        var time = created;
+        var sent = sanitize(report.localizedSent(locale, clock));
+        if (report.isSentLater() && !sent.equals(created)) {
+            time += DOT + MessageCatalogue.format(locale, "report.list.sent_at", Map.of("time", sent));
         }
         return TuiRow.laidOut(REPORT_PREFIX + report.id(),
                             RowLayout.builder()
                                                 .id(indent + glyph + sanitize(name))
                                                 .title(sanitize(report.localizedSubject(locale)),
                                                                     ReportRoles.subjectRole(report))
+                                                .idColumns(ID_COLUMN)
+                                                .titleColumns(SUBJECT_COLUMN)
                                                 .facts(time)
                                                 .build(),
                             details(report), false, true);

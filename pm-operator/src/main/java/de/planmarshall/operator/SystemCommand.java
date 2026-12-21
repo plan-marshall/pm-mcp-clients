@@ -29,6 +29,7 @@ import de.planmarshall.api.runtime.RuntimeUnavailableException;
 import de.planmarshall.api.system.RuntimeLifecycleState;
 import de.planmarshall.api.system.RuntimeStatus;
 import de.planmarshall.api.system.SystemSnapshot;
+import de.planmarshall.api.system.SystemWindow;
 import de.planmarshall.api.system.WorkerMetric;
 import de.planmarshall.api.system.WorkerState;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
@@ -55,8 +56,6 @@ import picocli.CommandLine.Spec;
 @Command(name = "system", description = "Shows the system view; never starts the runtime.")
 public final class SystemCommand implements Callable<Integer> {
 
-    private static final String FOOTER = "plans" + Glyphs.SEP + "cleanup" + Glyphs.SEP + "system --window today"
-                        + Glyphs.SEP + "system --by role";
     private static final String KEY_COUNT = "count";
 
     private final OperatorContext context;
@@ -104,10 +103,44 @@ public final class SystemCommand implements Callable<Integer> {
         }
 
         try {
+            if (watch) {
+                return followSystem(out);
+            }
             return printSystem(out);
         } catch (RuntimeUnavailableException _) {
             return printNotRunning(out);
         }
+    }
+
+    /**
+     * Prints the view and prints it again on each {@code system.update} event of the runtime's
+     * stream, as {@code status --watch} does ({@code 25-system.adoc#commands}).
+     *
+     * @param out the verb's output
+     * @return the exit code
+     */
+    private int followSystem(PrintWriter out) throws IOException {
+        var first = printSystem(out);
+        if (first != 0) {
+            return first;
+        }
+        try (var exchange = context.runtime(false).open(HttpRequest.get("/api/v1/events"))) {
+            if (exchange.status() != 200 || !exchange.isEventStream()) {
+                return 0;
+            }
+            var events = exchange.events();
+            de.planmarshall.api.http.SseEvent event;
+            while ((event = events.next()) != null) {
+                if ("system.update".equals(event.event())) {
+                    if (printSystem(out) != 0) {
+                        break;
+                    }
+                }
+            }
+        } catch (IOException _) {
+            // the stream ended or could not be opened; the printed view stands
+        }
+        return 0;
     }
 
     /**
@@ -253,7 +286,29 @@ public final class SystemCommand implements Callable<Integer> {
         for (var figure : SystemView.root(snapshot, locale, snapshot.window(), by)) {
             printFigure(out, snapshot, figure, locale, style);
         }
-        out.println(style.paint(Style.Role.MUTED, FOOTER));
+        out.println(style.paint(Style.Role.MUTED, footer(snapshot)));
+    }
+
+    /**
+     * The last line names the figures that lead somewhere and only the window and grouping the
+     * view does not already show ({@code 25-system.adoc#print}).
+     *
+     * @param snapshot the snapshot the view shows
+     * @return the footer line
+     */
+    private String footer(SystemSnapshot snapshot) {
+        var effectiveWindow = window != null && !window.isBlank()
+                            ? SystemWindow.fromValue(window)
+                            : snapshot.window();
+        var nextWindow = switch (effectiveWindow) {
+            case HOUR -> SystemWindow.TODAY;
+            case TODAY -> SystemWindow.SEVEN_DAYS;
+            case SEVEN_DAYS -> SystemWindow.HOUR;
+        };
+        var effectiveBy = by != null ? by : SystemView.GROUP_MODEL;
+        var nextBy = SystemView.GROUP_ROLE.equals(effectiveBy) ? SystemView.GROUP_MODEL : SystemView.GROUP_ROLE;
+        return "plans" + Glyphs.SEP + "cleanup" + Glyphs.SEP + "system --window " + nextWindow.value()
+                            + Glyphs.SEP + "system --by " + nextBy;
     }
 
     private static void printFigure(PrintWriter out, SystemSnapshot snapshot, SystemView.Figure figure,
