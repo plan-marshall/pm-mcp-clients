@@ -159,6 +159,10 @@
   let validationTimer: ReturnType<typeof setTimeout> | null = null;
   /** The text of the last completed validation, so an unchanged text sends no request again. */
   let lastValidatedText: string | null = null;
+  /** The last completed validation answer, restored when an edited text returns to that text. */
+  let lastValidatedResult: WorkflowValidationResult | null = null;
+  /** The project the shown result was validated against, so the band names that scope. */
+  let resultProject = $state<string | null>(null);
   let isPlacing = $state(false);
   let notice = $state('');
   /** Whether the notice is a neutral status message rather than a danger alert. */
@@ -932,10 +936,12 @@
         text = draft.text;
         digest = null;
         result = null;
+        resultProject = null;
         marksResult = null;
         structure = null;
         structureStaleLine = null;
         lastValidatedText = null;
+        lastValidatedResult = null;
         dirty = true;
         touched = true;
         const existing = units.find((unit) => unit.name === unitName);
@@ -988,10 +994,12 @@
     text = '';
     digest = null;
     result = null;
+    resultProject = null;
     marksResult = null;
     structure = null;
     structureStaleLine = null;
     lastValidatedText = null;
+    lastValidatedResult = null;
     outdated = false;
     placeMessage = '';
     placeStage = 'idle';
@@ -1041,10 +1049,12 @@
     text = level?.text ?? '';
     digest = level?.digest ?? null;
     result = null;
+    resultProject = null;
     marksResult = null;
     structure = null;
     structureStaleLine = null;
     lastValidatedText = null;
+    lastValidatedResult = null;
     outdated = false;
     placeMessage = '';
     placeStage = 'idle';
@@ -1078,10 +1088,12 @@
     text = defaultLevel.text;
     digest = null;
     result = null;
+    resultProject = null;
     marksResult = null;
     structure = null;
     structureStaleLine = null;
     lastValidatedText = null;
+    lastValidatedResult = null;
     outdated = false;
     placeMessage = '';
     placeStage = 'idle';
@@ -1399,14 +1411,16 @@
     text = content;
     digest = null;
     result = null;
+    resultProject = null;
     marksResult = null;
     structure = null;
     structureStaleLine = null;
     lastValidatedText = null;
+    lastValidatedResult = null;
     placeReplaces = false;
     outdated = false;
     touched = false;
-    dirty = true;
+    dirty = !isPhone;
     signatureDropped = false;
     notice = '';
     noticeNeutral = false;
@@ -1415,7 +1429,7 @@
     appliedRouteUnitId = name;
     appliedRouteLevel = null;
     replaceDesignerRoute(projectId, name, null, 'replace');
-    saveDraft();
+    if (!isPhone) saveDraft();
   }
 
   /** @param event the chosen file */
@@ -1543,6 +1557,21 @@
   function selectLine(line: number): void {
     moveCursorToLine(line);
     textareaElement?.focus();
+  }
+
+  /**
+   * Jumps to a validation finding's line; on the phone the Text tab opens first so the source
+   * line is mounted, then the line is selected and focused.
+   *
+   * @param line the 1-based line
+   */
+  function selectLineFromBand(line: number): void {
+    if (!isPhone) {
+      selectLine(line);
+      return;
+    }
+    phoneTab = 'text';
+    void tick().then(() => selectLine(line));
   }
 
   /**
@@ -1885,14 +1914,21 @@
    */
   async function runValidation(mode: 'explicit' | 'quiet'): Promise<void> {
     if (mode === 'explicit') cancelQuietValidation();
-    else if (text === lastValidatedText) return;
+    else if (text === lastValidatedText) {
+      if (lastValidatedResult) {
+        marksResult = lastValidatedResult;
+        structure = lastValidatedResult.structure ?? structure;
+        structureStaleLine = parseFailureLine(lastValidatedResult);
+      }
+      return;
+    }
     const token = ++validationToken;
     const submittedText = text;
     const submittedUnitName = placedName;
     const submittedOpenedUnit = unitName;
     const submittedUnitKind = unitKind;
     const submittedProjectId = projectId;
-    const submittedDigest = digest;
+    const submittedDigest = placedName === unitName ? digest : null;
     const submittedOpenedLevel = openedLevel;
     const submittedCopied = copiedDraft;
     if (mode === 'explicit') {
@@ -1917,11 +1953,13 @@
         copiedDraft === submittedCopied;
       if (!stillCurrent) return;
       lastValidatedText = submittedText;
+      lastValidatedResult = validated;
       structure = validated.structure ?? structure;
       marksResult = validated;
       structureStaleLine = parseFailureLine(validated);
       if (mode === 'explicit') {
         result = validated;
+        resultProject = submittedProjectId;
         outdated = false;
       }
     } catch {
@@ -2040,7 +2078,9 @@
       if (!validated.valid) {
         // A finding returns to the editor with its marks; only a valid unit reaches the confirmation.
         lastValidatedText = submittedText;
+        lastValidatedResult = validated;
         result = validated;
+        resultProject = target;
         marksResult = validated;
         outdated = false;
         structure = validated.structure ?? structure;
@@ -2830,10 +2870,10 @@
     </div>
     <WorkflowValidationResults
       {result}
-      {projectLabel}
+      projectLabel={resultProject ?? ''}
       {outdated}
       onPreview={() => (previewOpen = true)}
-      onSelectLine={selectLine}
+      onSelectLine={selectLineFromBand}
     />
   {/if}
 
@@ -3014,10 +3054,10 @@
   {#if !isPhone}
     <WorkflowValidationResults
       {result}
-      {projectLabel}
+      projectLabel={resultProject ?? ''}
       {outdated}
       onPreview={() => (previewOpen = true)}
-      onSelectLine={selectLine}
+      onSelectLine={selectLineFromBand}
     />
   {/if}
 
