@@ -367,7 +367,8 @@ public final class OverviewFormatting {
         if (marker.isEmpty()) {
             return "";
         }
-        var label = shortKindWord(locale, fullKey);
+        var parsed = NeedsOperatorKind.fromValue(kind);
+        var label = parsed != null ? shortNeedsItemKind(parsed, locale) : shortKindWord(locale, fullKey);
         if (count != null && count > 1) {
             return MessageCatalogue.format(locale, NEEDS_COUNT_KEY, Map.of(KEY_COUNT, count))
                                 + Glyphs.SEP + label;

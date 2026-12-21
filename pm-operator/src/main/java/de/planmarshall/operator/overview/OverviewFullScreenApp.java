@@ -351,7 +351,8 @@ public final class OverviewFullScreenApp {
      * @throws IOException on terminal or network error
      */
     public @Nullable Result run(PrintWriter out) throws IOException {
-        if (!TuiScreenDriver.canOpenFullScreen(context, terminal, TuiLayout.MIN_COLUMNS)) {
+        if (!TuiScreenDriver.canOpenFullScreen(context, terminal,
+                            TuiLayout.needed(TuiLayout.View.OVERVIEW))) {
             var driver = new TuiScreenDriver(terminal, locale, ascii, style);
             return driver.run(this::buildScreen, _ -> false);
         }
