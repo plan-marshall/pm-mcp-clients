@@ -632,7 +632,7 @@ public final class RowLayout {
         // width, so the cells after it start where they start on every row, and a longer title is
         // cut inside that width.
         if (fixedAfterHead()) {
-            return Math.clamp(room - width(facts), 0, TITLE_MIN_COLUMNS);
+            return Math.clamp((long) room - width(facts), 0, TITLE_MIN_COLUMNS);
         }
         return facts.isEmpty() ? room : Math.clamp(width(head), Math.min(TITLE_MIN_COLUMNS, room), room);
     }

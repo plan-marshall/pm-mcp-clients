@@ -127,6 +127,32 @@ class ReportsD4Test {
     }
 
     @Test
+    @DisplayName("reports open runs a status read detail and marks the report read (TE-212)")
+    void openRunsStatusDetail() throws Exception {
+        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"status\"}",
+                            "{\"marked_count\":1}");
+
+        execute("reports", "open", "rep-1");
+
+        assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString());
+    }
+
+    @Test
+    @DisplayName("reports open refuses an operator act under the reports verb (TE-212)")
+    void openRefusesReportsAct() throws Exception {
+        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\","
+                            + "\"detail\":\"reports read rep-2\"}", "{\"marked_count\":1}");
+
+        int code = execute("reports", "open", "rep-1");
+        var text = TestText.plain(out.toString() + err.toString());
+
+        assertAll(
+                            () -> assertEquals(1, code, text),
+                            () -> assertTrue(text.contains("read"), text),
+                            () -> assertTrue(requests.stream().noneMatch(r -> r.contains("/read")), requests.toString()));
+    }
+
+    @Test
     @DisplayName("reports open runs plan report when the plan id spells an operator act (TE-212)")
     void openRunsPlanReportForPlanNamedLikeAct() throws Exception {
         stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\","

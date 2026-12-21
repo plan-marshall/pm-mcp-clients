@@ -203,6 +203,44 @@ class OperatorD4FindingsTest {
     }
 
     @Test
+    @DisplayName("sweep reports a runtime answer without candidates as unavailable (TE-210)")
+    void sweepUnavailableCandidates() throws Exception {
+        fixture.start((request, response) -> {
+            if ("GET".equals(request.method()) && "/api/v1/operator/sweep".equals(request.target())) {
+                response.json(200, "{}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("sweep");
+        var text = TestText.plain(out.toString());
+
+        assertAll(
+                            () -> assertEquals(1, code, text + err.toString()),
+                            () -> assertTrue(text.contains("did not report the sweep's candidates"), text));
+    }
+
+    @Test
+    @DisplayName("sweep --apply reports an accepted pass without a completed result (TE-210)")
+    void sweepApplyAcceptedWithoutResult() throws Exception {
+        fixture.start((request, response) -> {
+            if ("POST".equals(request.method()) && "/api/v1/operator/sweep".equals(request.target())) {
+                response.json(202, "{}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("sweep", "--apply");
+        var text = TestText.plain(out.toString());
+
+        assertAll(
+                            () -> assertEquals(0, code, text + err.toString()),
+                            () -> assertTrue(text.contains("accepted the sweep without a completed result"), text));
+    }
+
+    @Test
     @DisplayName("sweep passes the project and machine scope to the preview and apply reads (TE-210)")
     void sweepPassesScope() throws Exception {
         fixture.start((request, response) -> {

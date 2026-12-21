@@ -166,6 +166,45 @@ class RuntimeUpgradeCheckTest {
     }
 
     @Test
+    @DisplayName("a remembered check_updates consent prints the remembered line and runs the check without a prompt")
+    void rememberedConsentSkipsPrompt() throws IOException {
+        stubCheck("[{\"kind\":\"check_updates\",\"status\":\"remembered\",\"remember\":true}]");
+
+        var code = execute("runtime", "upgrade", "--check");
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err.toString()),
+                            () -> assertEquals(1, checks.get()),
+                            () -> assertTrue(out.toString().contains("Consent remembered"), out.toString()),
+                            () -> assertTrue(out.toString().contains("0.10.0 available"), out.toString()),
+                            () -> assertTrue(settingsWrites.isEmpty(), settingsWrites.toString()));
+    }
+
+    @Test
+    @DisplayName("empty and unknown consent answers ask again and accept a valid answer")
+    void emptyAndUnknownAnswersAskAgain() throws IOException {
+        var code = executeWithInput("\nfoo\ny\n", "runtime", "upgrade", "--check");
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err.toString()),
+                            () -> assertEquals(1, checks.get()),
+                            () -> assertTrue(out.toString().contains("Type y, r or n."), out.toString()),
+                            () -> assertTrue(out.toString().contains("0.10.0 available"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("--no-input without a remembered consent stops and names --consent")
+    void noInputWithoutConsentStops() throws IOException {
+        var code = executeWithInput("", "runtime", "upgrade", "--check", "--no-input");
+
+        assertAll(
+                            () -> assertEquals(StartDialogue.EXIT_MISSING_INPUT, code,
+                                                out.toString() + err.toString()),
+                            () -> assertEquals(0, checks.get()),
+                            () -> assertTrue(out.toString().contains("--consent check_updates"), out.toString()));
+    }
+
+    @Test
     @DisplayName("declining the consent sends no check and prints nothing found")
     void decliningSendsNoCheck() throws Exception {
         var code = executeWithInput("n\n", "runtime", "upgrade", "--check");
