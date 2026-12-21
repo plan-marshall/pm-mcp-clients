@@ -1,0 +1,265 @@
+= Design: Web App, Keyboard Shortcuts
+:toc: left
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
+:nofooter:
+
+link:../README.adoc[Design] » link:README.adoc[Web App] » Keyboard Shortcuts
+
+_Relies on: link:README.adoc#shell[Web App, The App Shell], link:navigation.adoc#keys[Navigation, Keys and Focus], link:interaction-affordances.adoc[Interaction Affordances], link:view-density-and-filtering.adoc#filter-control[View Density and Filtering, The Control]_
+
+Status: `AGREED`. This document is the single design authority for keyboard shortcuts in the web app: the rules the shortcut registry enforces, the reserved browser and operating-system combinations, the four operator decisions, and the one table that assesses every act and lens before a binding is added. The product requirement for keyboard operation belongs to the documentation repository (`plan-marshall-documentation`) and is not restated here.
+
+[#cross-client]
+== Shared Vocabulary with the Terminal Client
+
+A change of a shared key is made in both clients' design documents; the terminal client's key list lives in link:../terminal-client/02-levels.adoc[Terminal Client, Levels] (and the agreed key matrix in link:../../claude_review/ux/terminal-assessment-2026-12.adoc#keys[Terminal Assessment, The Key Matrix]).
+
+`?` (help), `/` (filter) and one press of `Escape` (close / back) carry the same meaning in both clients. Two keys differ by design:
+
+* *`g`*: jumps to the first row of a list in the terminal client; starts the _go to a lens_ sequence (`g` then `1`–`9`) in the web app.
+* *Digits (`1`–`9`)*: act on a group (`1`–`4` below 120 columns) or a numbered row (`1`–`9` from 120 columns) in the terminal overview; name a lens by its position in the navigation rail after `g` in the web app (and pick an option in the decision detail, `UX-P-06`, where the decision detail has focus).
+
+[#decisions]
+== Operator Decisions (2026-12-14)
+
+All four decisions below are taken and binding:
+
+[cols="2,4",options="header"]
+|===
+|Question |Decision
+
+|The help key
+|`?`, switchable off by the single-key shortcuts setting; also reachable from the command palette.
+
+|Where the key-hints switch lives
+|One general setting _Single-key shortcuts_ (default on), browser-local, on the _This browser_ tab of Settings beside theme and language, stored in `preferences.ts`.
+
+|Go to a lens
+|`g`, then the item's position in the rail (`1`–`9`); the same keys in `en` and `de`, following the rail's configured items. Letters of lens names are rejected because they differ per language.
+
+|Closing the help with the keyboard
+|One `Escape` press, always. Two presses are never accepted. No tooltip component is added; the end-to-end suite guards that one `Escape` press closes the help dialog opened by keyboard.
+|===
+
+Save is `Ctrl+Enter` (`⌘Enter` on macOS), and nothing binds `Cmd/Ctrl+S` (operator decision, 2026-12-15). This extends the convention the app already uses for text areas (`handleTextAreaKeyDown` in `pm-web-app/src/lib/forms/index.ts`, which submits on `Enter` with `ctrlKey` or `metaKey`).
+
+[#rules]
+== Rules of the Registry
+
+The single registry lives in `pm-web-app/src/lib/components/shortcuts.ts`. It registers one listener per scope (`global`, `lens`, `sheet`, `dialog`), renders platform-appropriate hints (`⌘` on macOS, `Ctrl` elsewhere) and sets `aria-keyshortcuts` (using platform-independent `Control+` / `Alt+` / `Shift+` tokens as specified by WAI-ARIA 1.2). No hotkey library is used.
+
+. *No firing in text fields without `Cmd`/`Ctrl`.* A binding never fires while focus is inside an `<input>`, `<textarea>`, `<select>` or `contenteditable` element unless the binding carries `Ctrl` or `Meta` (`⌘`).
+. *No `Alt`-only binding in text fields.* On macOS `Option` composes characters (on a German Mac, `Option+L` is `@`, `Option+5` is `[`, `Option+8` is `{`), and editors such as the Process Designer need those characters. An `Alt`-only binding therefore never fires in a text field, whatever the key.
+. *Single-character shortcuts can be switched off (WCAG 2.1 SC 2.1.4).* Any binding whose trigger is a single printable character (including sequences starting with one, such as `g` then `1`–`9`, `?`, `/`, `[`, `]`, `c`, digits) respects the browser-local _Single-key shortcuts_ setting. When the setting is off, the binding does not fire and both its visible hint and its `aria-keyshortcuts` attribute disappear.
+. *No reserved browser or OS combination.* The registry refuses to register a combination reserved by browsers or operating systems (<<reserved>>).
+. *Sequences follow SC 2.1.4.* Multi-key sequences (only `g` followed by `1`–`9` today) have a bounded timeout, cancel on `Escape` or focus into a text field, and turn off with the single-key shortcuts setting.
+. *Disabled acts move focus only.* When a bound act is currently disabled, pressing its shortcut does not run it; it moves focus to the control so the operator can read its disabled reason.
+. *Physical key matching for modified letters.* A binding that modifies a letter key (`Ctrl/Cmd+K`, `Alt+O`) matches `event.code` (`KeyK`, `KeyO`), not `event.key`, so non-Latin keyboard layouts still invoke the binding.
+. *One press of `Escape`.* A dialog closes on the first `Escape` press. Hover advisories remain native `title` attributes and never capture `Escape`.
+
+[#reserved]
+== Reserved Browser and Operating-System Combinations
+
+The registry blocks combinations that browsers or desktop environments reserve (sources: W3C WAI-ARIA Authoring Practices Guide _Keyboard Interface_, MDN Web Docs _KeyboardEvent_, Apple macOS Keyboard Shortcuts, and Chromium/Firefox default shortcut tables):
+
+[cols="2,3",options="header"]
+|===
+|Combination |Why reserved
+
+|`Cmd/Ctrl+N`, `Cmd/Ctrl+T`, `Cmd/Ctrl+W`
+|New window, new tab, close tab (all browsers; uninterceptable in most).
+
+|`Cmd/Ctrl+L`, `Cmd/Ctrl+R`, `Cmd/Ctrl+F`
+|Address bar, reload, browser find-in-page.
+
+|`Cmd/Ctrl+S`
+|Browser Save Page (operator decision 2026-12-15: save is `Ctrl/Cmd+Enter`, never `Cmd/Ctrl+S`).
+
+|`Cmd/Ctrl+Q`, `Cmd/Ctrl+H`, `Cmd/Ctrl+M`, `Cmd/Ctrl+P`
+|Quit, hide/history, minimize, print (macOS and browsers).
+
+|`Cmd/Ctrl+C`, `Cmd/Ctrl+V`, `Cmd/Ctrl+X`, `Cmd/Ctrl+A`, `Cmd/Ctrl+Z`
+|System clipboard, select all and undo.
+
+|`Cmd+[`, `Cmd+]`
+|Browser Back and Forward on macOS (bare `[` and `]` are used for columns instead).
+
+|`Cmd/Ctrl+G`, `Cmd/Ctrl+J`, `Cmd/Ctrl+Shift+T`, `Cmd/Ctrl+Shift+I`, `Cmd/Ctrl+Shift+N`
+|Find next, downloads, reopen tab, DevTools, incognito window.
+
+|`Cmd/Ctrl++`, `Cmd/Ctrl+-`, `Cmd/Ctrl+0`, `Cmd/Ctrl+Tab`
+|Zoom and tab switching.
+|===
+
+[#table]
+== Shortcut Assessment Table
+
+The table starts from the rows of link:navigation.adoc#keys[Navigation, Keys and Focus] and then assesses every lens, shell navigation feature and core act. Each row states its scope, its web shortcut (or `none`), its status (`bound`, `amended`, `existing`, or `none`), the terminal client's agreed key for the same act, and the reason.
+
+*Choices for the three rows in `navigation.adoc:236-258` not previously built across all templates:*
+
+* `Ctrl+←` / `Ctrl+→`: *bound* (already in `TriagePage.svelte`, registered in the registry).
+* `[` / `]`: *bound* (already in `TriagePage.svelte`, registered in the registry; macOS reserves `Ctrl+←/→` for Spaces).
+* `j` / `k`: *amended* (removed from the web design; list columns use native roving focus / arrow keys inside widgets and links, and adding `j`/`k` duplicates navigation while colliding with text mental models).
+
+[cols="2,2,2,1,2,4",options="header"]
+|===
+|Act |Place |Shortcut |Status |Terminal |Why
+
+|Focus previous / next column
+|Triage lens (`TriagePage`)
+|`Ctrl+←` / `Ctrl+→`
+|bound
+|`←` / `→` (back / open)
+|Already in `TriagePage` and `navigation.adoc`; moves focus across the column window and reveals hidden columns.
+
+|Focus previous / next column (single-key alternative)
+|Triage lens (`TriagePage`)
+|`[` / `]`
+|bound
+|—
+|Already in `TriagePage` and `navigation.adoc`; macOS captures `Ctrl+←/→` for Spaces, so bare brackets stay bound (switchable off under SC 2.1.4).
+
+|Next / previous row in focused list column
+|Triage lens (`TriagePage`)
+|none
+|amended
+|`↑` `↓` `k` `j`
+|`j`/`k` from `navigation.adoc` is amended away: lists are standard links/buttons navigated with `Tab` or widget arrows; avoiding `j`/`k` keeps single-key shortcuts minimal and avoids confusion with `g` sequences.
+
+|Focus filter or open find
+|Global / views with filter
+|`/`
+|bound
+|`/`
+|From `navigation.adoc` and VA-48; focuses the view's `FilterInput` when one is mounted, otherwise opens the command palette. Switchable off under SC 2.1.4.
+
+|Open command palette (find)
+|Global
+|`Ctrl/Cmd+K` (no Alt/Shift)
+|bound
+|console verbs
+|From `navigation.adoc`; matches physical `KeyK` so non-Latin layouts work. Always active even in text fields.
+
+|Confirm / activate widget
+|Per widget (rows, buttons, decisions)
+|`Enter`
+|existing
+|`Enter`
+|From `navigation.adoc`; widget-level pattern stays with the element.
+
+|Widget arrow navigation
+|Per widget (trees, `Tabs`, `SegmentedControl`, `RadioGroup`, menus)
+|`←` `→` `↑` `↓`
+|existing
+|`↑` `↓` `←` `→`
+|From `navigation.adoc`; element-level ARIA widget pattern stays with its component.
+
+|Skip to main content (VA-50)
+|Shell (`AppShell`)
+|`Tab` (first focusable link)
+|bound
+|—
+|First focusable element in `AppShell` before `NavRail`; moves focus to `<main id="main-content">` (WCAG 2.4.1).
+
+|Focus after palette navigation (VA-49)
+|Shell (`CommandPalette`)
+|automatic on `Enter`
+|bound
+|—
+|After a palette result opens a route, focus moves to the opened view's main heading (`h1`) rather than falling to `<body>` or returning to the trigger.
+
+|Open shortcut help
+|Global
+|`?` (also in palette)
+|bound
+|`?`
+|Operator decision (2026-12-14); matches the terminal client's help key. Switchable off under SC 2.1.4.
+
+|Close dialog / overlay / menu / peek
+|Dialog, `ActMenu`, `GapStrip`, `CommandPalette`
+|`Escape` (one press)
+|bound
+|`Esc` (one level back)
+|Operator decision (2026-12-14); matches the terminal client. `ChatPanel.svelte`'s `Escape` stays separate per spec.
+
+|Leave view
+|Global
+|none
+|`none`
+|`q`
+|Web apps navigate with the rail, breadcrumb and browser Back; there is no alternate-screen view to quit.
+
+|Go to lens by rail position
+|Global
+|`g` then `1`–`9`
+|bound
+|`E`, `R`, `S` (different: `g` is top of list)
+|Operator decision (2026-12-14); follows the rail's configured order (`1` What waits, `2` Running work, `3` Projects, `4` Decisions, `5` Reports, `6` System, `7` Process Designer, `8` Settings). Switchable off under SC 2.1.4; same in `en` and `de`.
+
+|Create item (add plan / add epic)
+|List columns with a create act (`OverviewView`, `ProjectExplorerView`)
+|`c`
+|bound
+|`a` (actions menu)
+|Frequent primary creation act on list columns; single-key, so disabled in text fields and switchable off under SC 2.1.4.
+
+|Save sheet changes
+|Sheets that save (`SettingsView`, `PlanView` settings, forms)
+|`Ctrl/Cmd+Enter`
+|bound
+|`Enter` (in dialogue)
+|Operator decision (2026-12-15); extends `handleTextAreaKeyDown`. Only fires when the sheet is dirty; never bound to status transitions (submit for review, release) or `Cmd/Ctrl+S`.
+
+|Pick decision option (`UX-P-06`)
+|Decision detail (`DecisionView`)
+|`1`–`9`
+|bound
+|`1`–`9` (numbered rows in overview; options in decision dialogue)
+|Resolves `UX-P-06`: selects the option matching the digit when focus is in the decision detail outside a text field. Switchable off under SC 2.1.4; differs by design from `g` + digit (lens jump).
+
+|Previous / next page
+|Views with a pager (`ReportsView`, ended work in `OverviewView`)
+|`Alt+ArrowLeft` / `Alt+ArrowRight`
+|bound
+|`PgUp` / `PgDn`
+|Moves between pages without colliding with plain arrows, `Ctrl+←/→` column navigation, or browser history (`Cmd+←/→`). Disabled in text fields (Alt-only rule).
+
+|Open row's object
+|Lists
+|none
+|`none`
+|`o`
+|Every row in the web app is already a link activated by `Enter`; a separate `o` shortcut would duplicate it.
+
+|Toggle Flow / Outline in Process Designer
+|Process Designer (`ProcessDesigner`)
+|`Alt+O`
+|bound
+|—
+|Existing PLAN-13 global shortcut moved into the registry; matches physical `KeyO` and never fires in text fields (Alt-only rule).
+
+|Reload view
+|All views
+|none
+|`none`
+|`r`
+|The web app updates live via SSE; manual reload uses the browser's `Cmd/Ctrl+R` (reserved).
+
+|Destructive acts (end, abandon, release, unenrol, delete)
+|All views
+|none
+|`none`
+|— (confirmed via menu)
+|Rare and irreversible; binding them would risk accidental loss. They remain in the overflow menu behind `ConfirmDialog`.
+
+|Status transitions (submit for review, pause, resume, release)
+|Object sheets
+|none
+|`none`
+|`a` (actions menu)
+|Explicitly excluded from save shortcut (operator decision, 2026-12-15) and rare enough not to warrant dedicated keys.
+|===

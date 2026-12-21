@@ -245,7 +245,7 @@ A shorter chain gives its strip's width to its columns: a plan of a project at `
 |The same, while the focus is not in a field; macOS takes `Ctrl+←`/`→` for its own spaces unless the operator frees them, so a Mac always has this pair.
 
 |`j`, `k`
-|The next or the previous row of the focused list column (a replace).
+|_Amended away_ (link:keyboard.adoc#table[Keyboard Shortcuts, Assessment Table]): lists are navigated with standard link/button focus and widget arrow keys.
 
 |`/`, `Ctrl+K`
 |`/` focuses the list filter of the view where it has one (link:view-density-and-filtering.adoc#filter-control[View Density and Filtering, The Control]) and opens find elsewhere; `Ctrl+K` always opens find (link:needs-and-find.adoc#search[What Waits and Find, The Search Button]).
