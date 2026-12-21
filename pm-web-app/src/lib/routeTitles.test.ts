@@ -18,8 +18,8 @@ const SELECTED: TitleState = {
   selectedPlanId: 'drop-legacy-api',
   selectedEpicId: 'relay-hardening',
   startProjectId: 'pm-mcp-clients',
-  selectedOnboardingId: 'pm-mcp-clients',
-  onboardingProjectName: 'pm-mcp-clients',
+  selectedOnboardingId: 'onboard-run-99',
+  onboardingProjectName: 'Acme Project',
 };
 
 /** The same store while an epic's start is open. */
@@ -109,7 +109,7 @@ describe('the names a route title carries', () => {
     });
     expect(ROUTE_TITLES['project-onboarding'](SELECTED)).toEqual({
       key: 'project.onboarding.title',
-      args: { project: 'pm-mcp-clients' },
+      args: { project: 'Acme Project' },
     });
   });
 

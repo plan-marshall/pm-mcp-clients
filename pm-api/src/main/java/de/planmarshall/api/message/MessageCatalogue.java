@@ -63,7 +63,8 @@ public final class MessageCatalogue {
             "intent",
             "operator",
             "enrolment",
-            "error"
+            "error",
+            "shortcuts"
     );
 
     private static final String DEFAULT_LOCALE = "en";

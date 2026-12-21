@@ -16,11 +16,12 @@
 </script>
 
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import CountBadge from './CountBadge.svelte';
   import { uniqueId } from '../utils/uniqueId';
   import { t } from '../i18n';
+  import { registerShortcut } from './shortcuts';
 
   export let items: ActMenuItem[] = [];
   export let label: string;
@@ -175,15 +176,22 @@
     void close(false);
   }
 
-  function onWindowKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && open && !confirmingItem) {
-      event.stopPropagation();
-      void close(true);
-    }
-  }
+  onMount(() => {
+    return registerShortcut({
+      id: `actmenu.escape.${reasonPrefix}`,
+      scope: 'dialog',
+      keys: 'Escape',
+      labelKey: 'shortcuts.action.close',
+      when: () => open && !confirmingItem,
+      handler: (event) => {
+        event.stopPropagation();
+        void close(true);
+      },
+    });
+  });
 </script>
 
-<svelte:window on:click={onWindowClick} on:keydown={onWindowKeydown} />
+<svelte:window on:click={onWindowClick} />
 
 {#if open}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

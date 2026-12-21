@@ -2729,4 +2729,30 @@ describe('DecisionView component', () => {
       expect(apiClient.withdrawDecision).not.toHaveBeenCalled();
     });
   });
+
+  describe('digit shortcut (UX-P-06, D5)', () => {
+    it('selects the option matching the pressed digit and ignores digits inside text fields or the list column', async () => {
+      const detail = await renderOpen('dec-101');
+      const radios = within(detail).getAllByRole('radio') as HTMLInputElement[];
+      expect(radios.length).toBeGreaterThanOrEqual(2);
+      expect(radios[0]).toHaveAttribute('aria-keyshortcuts', '1');
+      expect(radios[1]).toHaveAttribute('aria-keyshortcuts', '2');
+
+      // Press '2' while focus is in the list column: must NOT select option 2.
+      const listPane = document.querySelector('.decisions-list-pane') as HTMLElement;
+      expect(listPane).not.toBeNull();
+      await fireEvent.keyDown(listPane, { key: '2', code: 'Digit2' });
+      expect(radios[1].checked).toBe(false);
+
+      // Press '2' inside decision detail outside text fields: picks the second option.
+      await fireEvent.keyDown(detail, { key: '2', code: 'Digit2' });
+      await waitFor(() => expect(radios[1].checked).toBe(true));
+
+      // Press '1' inside own-words textarea: must not change selection.
+      await fireEvent.click(within(detail).getByText('In my own words'));
+      const textarea = screen.getByTestId('own-words-dec-101-0');
+      await fireEvent.keyDown(textarea, { key: '1', code: 'Digit1' });
+      expect(radios[0].checked).toBe(false);
+    });
+  });
 });

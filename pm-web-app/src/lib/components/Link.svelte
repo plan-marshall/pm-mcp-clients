@@ -35,6 +35,13 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import {
+    formatAriaKeyShortcuts,
+    formatShortcutHint,
+    isSingleKeyShortcut,
+    shortcutsStore,
+    singleKeyShortcutsEnabled,
+  } from './shortcuts';
 
   /**
    * An `<a href>` to a place of the app.
@@ -61,6 +68,8 @@
     testid?: string;
     /** The hover explanation, already localized; the label alone does not explain the action. */
     advisory?: string;
+    /** Optional shortcut binding id registered in `shortcuts.ts` for hint text and `aria-keyshortcuts`. */
+    shortcut?: string;
     /**
      * A same-document action the link performs instead of navigating.
      *
@@ -83,6 +92,7 @@
     children,
     testid,
     advisory,
+    shortcut,
     onactivate,
     class: className,
     ...rest
@@ -93,6 +103,25 @@
   const known = $derived(isAppPath(address));
   /** A fragment of this document: the in-page target an outline criterion links to. */
   const fragment = $derived(/^#[^\s]+$/.test(address));
+  const shortcutEntry = $derived(
+    shortcut ? $shortcutsStore.find((item) => item.id === shortcut) : undefined,
+  );
+  const shortcutActive = $derived(
+    shortcutEntry !== undefined &&
+      ($singleKeyShortcutsEnabled ||
+        !(shortcutEntry.singleKey ?? isSingleKeyShortcut(shortcutEntry.keys))),
+  );
+  const shortcutHint = $derived(
+    shortcutActive && shortcutEntry ? formatShortcutHint(shortcutEntry.keys) : '',
+  );
+  const shortcutAria = $derived(
+    shortcutActive && shortcutEntry
+      ? formatAriaKeyShortcuts(shortcutEntry.keys) || undefined
+      : undefined,
+  );
+  const effectiveTitle = $derived(
+    shortcutHint ? (advisory ? `${advisory} (${shortcutHint})` : shortcutHint) : advisory,
+  );
 
   /**
    * @param event the click on the anchor
@@ -144,7 +173,8 @@
     href={address}
     class={look === 'bare' ? className : `link link--${look}`}
     data-testid={testid}
-    title={advisory}
+    title={effectiveTitle}
+    aria-keyshortcuts={shortcutAria}
     onclick={onclick}
     {...rest}
   >

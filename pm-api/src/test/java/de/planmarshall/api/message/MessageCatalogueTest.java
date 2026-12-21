@@ -241,6 +241,21 @@ class MessageCatalogueTest {
     }
 
     @Test
+    @DisplayName("should serve the area shortcuts as a pack of its own")
+    void shouldServeTheShortcutsArea() {
+        var en = MessageCatalogue.getMessages("en", "shortcuts");
+        var de = MessageCatalogue.getMessages("de", "shortcuts");
+
+        assertAll(
+                () -> assertTrue(MessageCatalogue.SUPPORTED_AREAS.contains("shortcuts"),
+                        "The area shortcuts must be registered"),
+                () -> assertFalse(en.isEmpty(), "The English shortcuts pack must carry its texts"),
+                () -> assertEquals(en.keySet(), de.keySet(), "Both packs must carry the same keys"),
+                () -> assertTrue(en.keySet().stream().allMatch(key -> key.startsWith("shortcuts.")),
+                        "The area's keys all live in the area: " + en.keySet()));
+    }
+
+    @Test
     void shouldFormatParameterizedMessages() {
         var formattedEn = MessageCatalogue.format("en", "web.pair.done.paired_as", Map.of("label", "Firefox"));
         assertEquals("Paired as Firefox", formattedEn);

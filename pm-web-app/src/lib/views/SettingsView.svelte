@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
+  import { registerShortcut } from '../components/shortcuts';
   import { t, currentLocale, hasMessage } from '../i18n';
   import Tabs from '../components/Tabs.svelte';
   import Button from '../components/Button.svelte';
@@ -841,6 +842,27 @@
    * outside the contract (`doc/design/shared/cleanup.adoc`: at least seven days, a reminder of at
    * least one) writes nothing rather than a default the runtime would fill in.
    */
+  onMount(() =>
+    registerShortcut({
+      id: 'sheet.save',
+      scope: 'sheet',
+      keys: 'Mod+Enter',
+      labelKey: 'shortcuts.action.save',
+      element: () =>
+        document.querySelector<HTMLButtonElement>(
+          activeTab === 'setup' ? '[data-testid="save-documents"]' : '[data-testid="save-cleanup"]',
+        ),
+      when: () => activeTab === 'setup' || activeTab === 'retention',
+      handler: () => {
+        if (activeTab === 'setup' && documentsChanged) {
+          void saveDocumentsMode();
+        } else if (activeTab === 'retention' && cleanupChanged) {
+          void saveCleanup();
+        }
+      },
+    }),
+  );
+
   async function saveCleanup(): Promise<void> {
     const days = retentionOf(cleanupDays);
     const remind = Number(cleanupRemindDays);
@@ -1246,7 +1268,9 @@
             </Button>
             <Button
               variant="primary"
+              shortcut="sheet.save"
               disabled={!documentsChanged}
+              disabledReason={documentsChanged ? null : $t('web.settings.form.unchanged')}
               on:click={saveDocumentsMode}
               data-testid="save-documents"
             >
@@ -1669,7 +1693,9 @@
             </Button>
             <Button
               variant="primary"
+              shortcut="sheet.save"
               disabled={!cleanupChanged}
+              disabledReason={cleanupChanged ? null : $t('web.settings.form.unchanged')}
               on:click={saveCleanup}
               data-testid="save-cleanup"
             >

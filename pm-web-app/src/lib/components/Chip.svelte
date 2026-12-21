@@ -21,7 +21,7 @@
 
   /** The id of the hidden prefix, so it reaches the accessible description beside `describedBy`. */
   const prefixId = uniqueId('chip-prefix');
-  $: descriptionIds = [describedBy, prefix ? prefixId : undefined].filter(Boolean).join(' ');
+  $: descriptionIds = [prefix ? prefixId : undefined, describedBy].filter(Boolean).join(' ');
 
   /** How long the confirmation stays beside the value. */
   const COPIED_MS = 2000;

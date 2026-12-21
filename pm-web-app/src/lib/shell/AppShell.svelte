@@ -1,12 +1,17 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
+  import { t } from '../i18n';
   import { runtimeStore } from '../stores/runtime';
   import { sideColumnStore } from '../stores/sideColumn';
   import NavRail from './NavRail.svelte';
   import TopBar from './TopBar.svelte';
   import BottomBar from './BottomBar.svelte';
   import CommandPalette from './CommandPalette.svelte';
-  import { readRailCollapsed, writeRailCollapsed } from './nav';
+  import ShortcutHelp from '../components/ShortcutHelp.svelte';
+  import Link from '../components/Link.svelte';
+  import { ALL_NAV_ITEMS, readRailCollapsed, writeRailCollapsed } from './nav';
+  import { activateNavItem } from './navActions';
+  import { registerShortcuts } from '../components/shortcuts';
 
   interface Props {
     /** The notices above the view (a drain, a stop), when the frame has one. */
@@ -28,10 +33,34 @@
   let phone = $state(false);
   /** The shell itself, whose regions the phone chat makes inert. */
   let shell = $state<HTMLElement | null>(null);
+  /** The main content landmark, target of the skip link (VA-50, WCAG 2.4.1). */
+  let mainElement = $state<HTMLElement | null>(null);
+
+  /** Moves keyboard focus straight to the main content landmark (WCAG 2.4.1). */
+  function skipToMain(): void {
+    mainElement?.focus();
+  }
 
   onMount(() => {
+    // Register go-to-lens sequences (`g` + `1`..`8`) following the rail's configured order.
+    const unregisterNav = registerShortcuts(
+      ALL_NAV_ITEMS.slice(0, 9).map((item, index) => ({
+        id: `nav.lens.${index + 1}`,
+        scope: 'global' as const,
+        keys: `g ${index + 1}`,
+        labelKey: item.labelKey,
+        when: () =>
+          $runtimeStore.isPaired &&
+          $runtimeStore.isOnboarded &&
+          !$runtimeStore.isRevoked &&
+          !($runtimeStore.isListenerClosed && $runtimeStore.currentRoute === 'listener-off'),
+        handler: () => {
+          activateNavItem(item);
+        },
+      })),
+    );
     if (typeof window.matchMedia !== 'function') {
-      return;
+      return unregisterNav;
     }
     const media = window.matchMedia('(max-width: 767px)');
     const update = () => {
@@ -39,7 +68,10 @@
     };
     update();
     media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
+    return () => {
+      unregisterNav();
+      media.removeEventListener('change', update);
+    };
   });
 
   $effect(() => {
@@ -54,7 +86,7 @@
     // alone leaves routes that host none reachable (`navigation.adoc#side-columns`).
     const inert = phone && $sideColumnStore.taken > 0;
     for (const region of root.querySelectorAll(
-      '.nav-rail, [data-testid="top-bar"], [data-testid="bottom-bar"]',
+      '[data-testid="skip-link"], .nav-rail, [data-testid="top-bar"], [data-testid="bottom-bar"]',
     )) {
       region.toggleAttribute('inert', inert);
     }
@@ -68,6 +100,14 @@
 </script>
 
 <div class="app-shell" bind:this={shell}>
+  <Link
+    href="#main-content"
+    look="bare"
+    class="skip-link"
+    testid="skip-link"
+    label={$t('shortcuts.skip_to_main')}
+    onactivate={skipToMain}
+  />
   <NavRail {collapsed} onToggle={toggle} />
 
   <div class="app-shell__main">
@@ -75,7 +115,9 @@
     {#if notices}
       {@render notices()}
     {/if}
-    <main class="app-body">{@render content()}</main>
+    <main id="main-content" class="app-body" tabindex="-1" bind:this={mainElement}>
+      {@render content()}
+    </main>
   </div>
 
   <BottomBar />
@@ -83,6 +125,7 @@
   <!-- The onboarding fills the whole app and offers no search: the palette opens no page yet. -->
   {#if $runtimeStore.isOnboarded}
     <CommandPalette />
+    <ShortcutHelp />
   {/if}
 </div>
 
@@ -93,6 +136,34 @@
     min-block-size: 100vh;
     min-inline-size: 0;
     background-color: var(--color-bg-app);
+  }
+
+  .app-shell :global(.skip-link) {
+    position: absolute;
+    inset-block-start: var(--space-2);
+    inset-inline-start: var(--space-2);
+    z-index: var(--layer-dialog);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background-color: var(--color-bg-surface);
+    color: var(--color-text-primary);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-decoration: none;
+    clip-path: inset(50%);
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    white-space: nowrap;
+  }
+
+  .app-shell :global(.skip-link:focus-visible) {
+    clip-path: none;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    outline: 2px solid transparent;
+    box-shadow: var(--focus-ring), var(--shadow-2);
   }
 
   .app-shell__main {

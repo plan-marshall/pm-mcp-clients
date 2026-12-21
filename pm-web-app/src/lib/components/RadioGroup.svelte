@@ -1,6 +1,13 @@
 <script lang="ts">
   import Marker, { type MarkerKind } from './Marker.svelte';
   import { uniqueId } from '../utils/uniqueId';
+  import {
+    formatAriaKeyShortcuts,
+    formatShortcutHint,
+    isSingleKeyShortcut,
+    shortcutsStore,
+    singleKeyShortcutsEnabled,
+  } from './shortcuts';
 
   export interface RadioOption {
     value: string;
@@ -9,6 +16,7 @@
     disabled?: boolean;
     disabledReason?: string;
     marker?: MarkerKind;
+    shortcut?: string;
   }
 
   /**
@@ -112,6 +120,23 @@
       radios[options.indexOf(target)].focus();
     }
   }
+  function shortcutInfoOf(id: string | undefined): { aria: string | undefined; hint: string } | null {
+    if (!id) {
+      return null;
+    }
+    const entry = $shortcutsStore.find((item) => item.id === id);
+    if (!entry) {
+      return null;
+    }
+    const single = entry.singleKey ?? isSingleKeyShortcut(entry.keys);
+    if (single && !$singleKeyShortcutsEnabled) {
+      return null;
+    }
+    return {
+      aria: formatAriaKeyShortcuts(entry.keys) || undefined,
+      hint: formatShortcutHint(entry.keys),
+    };
+  }
 </script>
 
 <fieldset class="radio-group radio-group--{variant}" data-testid={testid} bind:this={root}>
@@ -121,10 +146,12 @@
     {#each options as opt, i (opt.value)}
       {@const isSelected = value === opt.value}
       {@const isDisabled = disabled || opt.disabled}
+      {@const shortcutInfo = shortcutInfoOf(opt.shortcut)}
       <label
         class="radio-option radio-{variant}"
         class:radio-option--selected={isSelected}
         class:radio-option--disabled={isDisabled}
+        title={shortcutInfo?.hint}
         data-testid={optionTestIdPrefix ? `${optionTestIdPrefix}-${opt.value}` : undefined}
       >
         <div class="radio-option__header">
@@ -137,6 +164,7 @@
             disabled={isDisabled}
             class="radio-option__input"
             aria-describedby={describedByOf(opt, i, isDisabled)}
+            aria-keyshortcuts={shortcutInfo?.aria}
             onchange={() => selectOption(opt)}
             onkeydown={handleKeyDown}
           />

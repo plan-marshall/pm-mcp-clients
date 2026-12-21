@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
+  import { registerShortcuts } from '../components/shortcuts';
   import { get } from 'svelte/store';
   import { t, currentLocale } from '../i18n';
   import Button from '../components/Button.svelte';
@@ -899,6 +900,36 @@
     }
   }
 
+  onMount(() =>
+    registerShortcuts([
+      {
+        id: 'overview.page_prev',
+        scope: 'lens',
+        keys: 'Alt+PageUp',
+        labelKey: 'shortcuts.action.page_prev',
+        when: () =>
+          Boolean(selectedProjectId && endedPage?.has_newer && currentEndedPage > 1 && !isLoadingEnded),
+        handler: () => {
+          if (selectedProjectId) {
+            void loadEndedWork(selectedProjectId, currentEndedPage - 1);
+          }
+        },
+      },
+      {
+        id: 'overview.page_next',
+        scope: 'lens',
+        keys: 'Alt+PageDown',
+        labelKey: 'shortcuts.action.page_next',
+        when: () => Boolean(selectedProjectId && endedPage?.has_older && !isLoadingEnded),
+        handler: () => {
+          if (selectedProjectId) {
+            void loadEndedWork(selectedProjectId, currentEndedPage + 1);
+          }
+        },
+      },
+    ]),
+  );
+
   async function loadEndedWork(projectId: string, page: number, background = false) {
     const requestGeneration = ++endedRequestGeneration;
     if (!background) isLoadingEnded = true;
@@ -1347,6 +1378,7 @@
               <Button
                 variant="secondary"
                 disabled={!endedPage.has_newer || currentEndedPage <= 1}
+                shortcut="overview.page_prev"
                 on:click={() => loadEndedWork(selectedProjectId!, currentEndedPage - 1)}
                 data-advisory={$t('overview.ended.newer.title')}
               >
@@ -1355,6 +1387,7 @@
               <Button
                 variant="secondary"
                 disabled={!endedPage.has_older}
+                shortcut="overview.page_next"
                 on:click={() => loadEndedWork(selectedProjectId!, currentEndedPage + 1)}
                 data-advisory={$t('overview.ended.older.title')}
               >

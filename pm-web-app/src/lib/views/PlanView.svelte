@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, tick, untrack } from 'svelte';
+  import { registerShortcut } from '../components/shortcuts';
   import { CHAT_SUBJECT_KINDS, type ChatSubjectKind } from '../chat/types';
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
@@ -16,7 +17,6 @@
   import BuilderCheckList from '../components/BuilderCheckList.svelte';
   import OutlinePanel from '../components/OutlinePanel.svelte';
   import FlowRail, {
-    isAltOKey,
     type FlowRailNode,
   } from '../components/FlowRail.svelte';
   import OutlineTree, { type OutlineTreeRow } from '../components/OutlineTree.svelte';
@@ -1549,38 +1549,45 @@
     writeFlowView(view);
   }
 
-  /**
-   * The Flow / Outline switch key (`Alt`+`O`) from the rail and from the outline. `Alt`+`←` is
-   * bound to nothing; Escape one step back is the rail's own key, handled where the rail stands.
-   *
-   * @param event the key press inside the process panel
-   */
-  function onProcessKeydown(event: KeyboardEvent): void {
-    if (isAltOKey(event)) {
-      event.preventDefault();
-      const panel = event.currentTarget as HTMLElement | null;
-      setProcessView(processView === 'flow' ? 'outline' : 'flow');
-      // The switch replaces the focused rail or outline: when the focus fell out of the panel
-      // with the removed view, put it on the switch so the next Alt+O still reaches the handler.
-      void tick().then(() => {
-        if (panel && !panel.contains(document.activeElement)) {
-          panel.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
-        }
-      });
-    }
-  }
+  let processPanel: HTMLElement | null = null;
 
   /**
-   * Binds the keyboard handler on the process panel's element: `Alt`+`O` switches the view and
-   * Escape goes one step back out of an opened sub-workflow.
+   * Registers the Flow / Outline switch (`Alt+O`) through the shared shortcut registry.
+   */
+  onMount(() =>
+    registerShortcut({
+      id: 'plan.toggle_flow_outline',
+      scope: 'lens',
+      keys: 'Alt+O',
+      labelKey: 'shortcuts.action.toggle_flow_outline',
+      when: () => plan !== null && activeTab === 'process',
+      handler: () => {
+        setProcessView(processView === 'flow' ? 'outline' : 'flow');
+        const panel = processPanel;
+        // The switch replaces the focused rail or outline: when focus fell out of the panel,
+        // move it onto the active switch radio so repeated Alt+O presses stay inside the panel.
+        void tick().then(() => {
+          if (panel && !panel.contains(document.activeElement)) {
+            panel.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
+          }
+        });
+      },
+    }),
+  );
+
+  /**
+   * Captures the process panel element for focus restoration after `Alt+O`.
    *
    * @param node the process panel's element
    * @returns the cleanup
    */
   function attachProcessKeydown(node: HTMLElement): () => void {
-    const listener = (event: KeyboardEvent) => onProcessKeydown(event);
-    node.addEventListener('keydown', listener);
-    return () => node.removeEventListener('keydown', listener);
+    processPanel = node;
+    return () => {
+      if (processPanel === node) {
+        processPanel = null;
+      }
+    };
   }
 
   /** The nodes opened one step down, outermost first, read from the current tree. */

@@ -305,11 +305,9 @@ class PmConsoleBehaviourTest {
                 assertTrue(reconnectLatch.await(5, TimeUnit.SECONDS), "reconnect status read was performed");
                 assertTrue(redrawnLatch.await(5, TimeUnit.SECONDS), "reconnect redrew the title with updated count");
             } finally {
-                console.stop();
-                thread.interrupt();
-                thread.join(5_000);
+                console.stopAndJoin(thread, 5_000L);
             }
-            assertFalse(thread.isAlive(), "the SSE thread has ended before the terminal closes");
+            assertFalse(thread.isAlive(), "the SSE thread stopped before closing the terminal");
         }
         assertTrue(rendered.toString(StandardCharsets.UTF_8).contains("pm-operator [2 questions]"),
                             rendered.toString(StandardCharsets.UTF_8));

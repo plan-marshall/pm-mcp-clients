@@ -203,6 +203,35 @@ class ProjectsFullScreenTest {
         return virtual.screen().lines().stream().anyMatch(line -> line.contains(text));
     }
 
+    /**
+     * Waits until a single screen snapshot contains all {@code expected} strings, avoiding torn
+     * reads taken mid-flush between the first and subsequent lines of a frame.
+     */
+    private static String awaitScreen(VirtualScreenTerminal virtual, String... expected)
+                        throws InterruptedException {
+        var deadline = System.nanoTime() + 5_000_000_000L;
+        while (true) {
+            var screen = String.join("\n", virtual.screen().lines());
+            var allPresent = true;
+            for (var needle : expected) {
+                if (!screen.contains(needle)) {
+                    allPresent = false;
+                    break;
+                }
+            }
+            if (allPresent) {
+                return screen;
+            }
+            if (System.nanoTime() > deadline) {
+                fail("the view did not reach the expected state in time:\n" + screen);
+            }
+            delay(20L);
+            if (Thread.interrupted()) {
+                throw new InterruptedException();
+            }
+        }
+    }
+
     private static void selectPmMcpClients(VirtualScreenTerminal virtual) throws InterruptedException {
         // The first selectable row is the onboarding run; one move reaches the favourite project.
         virtual.type("j");
@@ -224,21 +253,22 @@ class ProjectsFullScreenTest {
             var thread = start(app(context, virtual), new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "All projects"));
 
-            var screen = String.join("\n", virtual.screen().lines());
-            assertTrue(screen.contains("Being added"), screen);
-            assertTrue(screen.contains("~/git/cui-parent"), screen);
-            assertTrue(screen.contains("Favourites"), screen);
-            assertTrue(screen.contains("\u2605 pm-mcp-clients"), screen);
-            assertTrue(screen.contains("needs you: 2"), screen);
-            assertTrue(screen.contains("3 plans \u00b7 1 epic"), screen);
+            var screen = awaitScreen(virtual,
+                                "Being added",
+                                "~/git/cui-parent",
+                                "Favourites",
+                                "\u2605 pm-mcp-clients",
+                                "needs you: 2",
+                                "3 plans \u00b7 1 epic",
+                                "2 min ago",
+                                "Recent",
+                                "setup needs: credential sonar",
+                                "All projects \u00b7 by name",
+                                "released",
+                                "Enter actions",
+                                "favourite",
+                                "sort");
             assertTrue(screen.contains("2 min ago"), "the age is rendered at the fixed context clock: " + screen);
-            assertTrue(screen.contains("Recent"), screen);
-            assertTrue(screen.contains("setup needs: credential sonar"), screen);
-            assertTrue(screen.contains("All projects \u00b7 by name"), screen);
-            assertTrue(screen.contains("released"), screen);
-            assertTrue(screen.contains("Enter actions"), screen);
-            assertTrue(screen.contains("favourite"), screen);
-            assertTrue(screen.contains("sort"), screen);
 
             virtual.type("q");
             join(thread);
@@ -255,14 +285,13 @@ class ProjectsFullScreenTest {
             selectPmMcpClients(virtual);
 
             virtual.type("\r");
-            await(() -> shows(virtual, "Add an epic"));
-            var screen = String.join("\n", virtual.screen().lines());
-            assertTrue(screen.contains("e  Add an epic"), screen);
-            assertTrue(screen.contains("p  Add a plan"), screen);
-            assertTrue(screen.contains("r  Running work"), screen);
-            assertTrue(screen.contains("u  Setup"), screen);
-            assertTrue(screen.contains("*  Remove from favourites"), screen);
-            assertTrue(screen.contains("\u2191\u2193 choose"), screen);
+            awaitScreen(virtual,
+                                "e  Add an epic",
+                                "p  Add a plan",
+                                "r  Running work",
+                                "u  Setup",
+                                "*  Remove from favourites",
+                                "\u2191\u2193 choose");
 
             leaveMenu(virtual);
             virtual.type("q");
@@ -280,11 +309,10 @@ class ProjectsFullScreenTest {
             selectPmMcpClients(virtual);
             virtual.type("j");
             virtual.type("\r");
-            await(() -> shows(virtual, "Continue the setup"));
-            var screen = String.join("\n", virtual.screen().lines());
-            assertTrue(screen.contains("c  Continue the setup"), screen);
-            assertTrue(screen.contains("e  Add an epic (plan-marshall is not ready: credential sonar)"), screen);
-            assertTrue(screen.contains("p  Add a plan (plan-marshall is not ready: credential sonar)"), screen);
+            awaitScreen(virtual,
+                                "c  Continue the setup",
+                                "e  Add an epic (plan-marshall is not ready: credential sonar)",
+                                "p  Add a plan (plan-marshall is not ready: credential sonar)");
 
             leaveMenu(virtual);
             virtual.type("q");
@@ -301,10 +329,9 @@ class ProjectsFullScreenTest {
             await(() -> virtual.alternateScreenActive() && shows(virtual, "cui-parent"));
 
             virtual.type("\r");
-            await(() -> shows(virtual, "Abandon"));
-            var screen = String.join("\n", virtual.screen().lines());
-            assertTrue(screen.contains("c  Continue"), screen);
-            assertTrue(screen.contains("x  Abandon"), screen);
+            awaitScreen(virtual,
+                                "c  Continue",
+                                "x  Abandon");
 
             leaveMenu(virtual);
             virtual.type("q");
@@ -328,10 +355,9 @@ class ProjectsFullScreenTest {
                                 .map(row -> virtual.screen().lines().get(row))
                                 .anyMatch(line -> line.contains("legacy-portal")));
             virtual.type("\r");
-            await(() -> shows(virtual, "Enrol again"));
-            var screen = String.join("\n", virtual.screen().lines());
-            assertTrue(screen.contains("n  Enrol again"), screen);
-            assertTrue(screen.contains("E  Ended work"), screen);
+            var screen = awaitScreen(virtual,
+                                "n  Enrol again",
+                                "E  Ended work");
             assertFalse(screen.contains("Running work"), screen);
 
             leaveMenu(virtual);
@@ -427,8 +453,7 @@ class ProjectsFullScreenTest {
             selectPmMcpClients(virtual);
 
             virtual.type("r");
-            await(() -> shows(virtual, "Fix the relay"));
-            assertTrue(shows(virtual, "by plan"));
+            awaitScreen(virtual, "Fix the relay", "by plan");
 
             virtual.type("\u001b");
             await(() -> shows(virtual, "Favourites"));
@@ -467,9 +492,7 @@ class ProjectsFullScreenTest {
             selectPmMcpClients(virtual);
 
             virtual.type("\r");
-            await(() -> shows(virtual, "Continue starting"));
-            var screen = String.join("\n", virtual.screen().lines());
-            assertTrue(screen.contains("c  Continue starting (2 sources)"), screen);
+            awaitScreen(virtual, "c  Continue starting (2 sources)");
 
             leaveMenu(virtual);
             virtual.type("q");

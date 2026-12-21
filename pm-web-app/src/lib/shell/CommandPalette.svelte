@@ -1,7 +1,15 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { get } from 'svelte/store';
   import { t } from '../i18n';
+  import {
+    registerShortcuts,
+    isTextEntryTarget,
+    formatShortcutHint,
+    shortcutsStore,
+    singleKeyShortcutsEnabled,
+  } from '../components/shortcuts';
+  import { openShortcutHelp } from '../components/ShortcutHelp.svelte';
   import {
     closeCommandPalette,
     commandPaletteOpen,
@@ -74,6 +82,8 @@
 
   /** The control the focus returns to when the panel leaves the document. */
   let returnFocus: HTMLElement | null = null;
+  /** Whether the panel closed by opening a navigation result (VA-49: focus moves to the heading). */
+  let navigated = false;
 
   /** @param value a title the runtime serves @returns it as plain text, without control sequences */
   function plain(value: string | null | undefined): string {
@@ -203,6 +213,86 @@
     selectedKey = rows[next]?.key ?? null;
   }
 
+  /** Cancels any pending heading-focus observer from a previous palette navigation. */
+  let pendingHeadingCleanup: (() => void) | null = null;
+
+  /**
+   * Focuses a view heading element, making it programmatically focusable when needed.
+   *
+   * @param heading the heading to focus
+   */
+  function focusHeadingElement(heading: HTMLElement): void {
+    if (!heading.hasAttribute('tabindex')) {
+      heading.setAttribute('tabindex', '-1');
+    }
+    heading.focus();
+  }
+
+  /**
+   * Finds the primary heading of the active view.
+   *
+   * @returns the view's `<h1>` element, or `null` while an async view is still loading
+   */
+  function findViewHeading(): HTMLElement | null {
+    return (
+      document.querySelector<HTMLElement>('#project-page-title') ??
+      document.querySelector<HTMLElement>('[data-testid="object-page-title"]') ??
+      document.querySelector<HTMLElement>('[data-testid="decision-detail"] h1') ??
+      document.querySelector<HTMLElement>('[data-testid="report-detail"] h1') ??
+      document.querySelector<HTMLElement>('[data-testid="plan-error"] .error-state__title') ??
+      document.querySelector<HTMLElement>('#main-content h1') ??
+      document.querySelector<HTMLElement>('main h1') ??
+      document.querySelector<HTMLElement>('h1')
+    );
+  }
+
+  /**
+   * Moves focus to the opened view's main heading after palette navigation (VA-49).
+   *
+   * Views that fetch their record asynchronously render a skeleton before their `<h1>` mounts, so
+   * watch the main region until a heading appears when none is present on the first tick.
+   */
+  async function focusOpenedHeading(): Promise<void> {
+    pendingHeadingCleanup?.();
+    pendingHeadingCleanup = null;
+
+    await tick();
+    const immediate = findViewHeading();
+    if (immediate) {
+      focusHeadingElement(immediate);
+      return;
+    }
+
+    if (typeof MutationObserver === 'undefined') {
+      return;
+    }
+
+    const root =
+      document.querySelector('#main-content') ?? document.querySelector('main') ?? document.body;
+
+    const stop = (): void => {
+      observer.disconnect();
+      document.removeEventListener('pointerdown', stop, true);
+      document.removeEventListener('keydown', stop, true);
+      if (pendingHeadingCleanup === stop) {
+        pendingHeadingCleanup = null;
+      }
+    };
+
+    const observer = new MutationObserver(() => {
+      const heading = findViewHeading();
+      if (heading) {
+        stop();
+        focusHeadingElement(heading);
+      }
+    });
+
+    pendingHeadingCleanup = stop;
+    observer.observe(root, { childList: true, subtree: true });
+    document.addEventListener('pointerdown', stop, true);
+    document.addEventListener('keydown', stop, true);
+  }
+
   /**
    * Opens a row: an act starts a plan in its project, a match opens where it belongs.
    *
@@ -212,31 +302,33 @@
     if (!row) {
       return;
     }
+    navigated = true;
     close();
     if (row.kind === 'act') {
       pushRoute('start', { projectId: row.projectId });
+      void focusOpenedHeading();
       return;
     }
     const match = row.match;
     switch (match.kind) {
       case 'project':
         openProjectInExplorer(match.project?.id ?? match.id);
-        return;
+        break;
       case 'epic':
         openEpicView(match.id);
-        return;
+        break;
       case 'plan':
         if (match.ended) {
           openEndedPlanView({ plan_id: match.id, outcome: match.outcome ?? null });
         } else {
           openPlanView(match.id);
         }
-        return;
+        break;
       case 'decision':
         // The decision id is its scope and its first question (`doc/design/shared/decisions.adoc`),
         // so the id alone addresses the decision from any plan; the plan adds nothing to the route.
         pushRoute('decision', { decisionId: match.id });
-        return;
+        break;
       case 'report':
         if (match.id) {
           pushRoute('report', { reportId: match.id });
@@ -245,7 +337,9 @@
         } else {
           pushRoute('reports');
         }
+        break;
     }
+    void focusOpenedHeading();
   }
 
   /** Closes the panel, forgets the search, and leaves the view where it was. */
@@ -334,53 +428,71 @@
       destroy(): void {
         panel = undefined;
         root.style.overflow = previousOverflow;
-        returnFocus?.focus();
+        if (!navigated) {
+          returnFocus?.focus();
+        }
+        navigated = false;
         returnFocus = null;
       },
     };
   }
 
-  /** @param target the element that received the key press @returns whether it takes typed text */
-  function isTextTarget(target: EventTarget | null): boolean {
-    const element = target as HTMLElement | null;
-    if (!element) {
-      return false;
-    }
-    return element.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName);
-  }
+  const helpShortcutKeys = $derived(
+    $shortcutsStore.find((item) => item.id === 'global.help')?.keys ?? null,
+  );
 
   onMount(() => {
-    const onWindowKeydown = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented) {
-        return;
-      }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        openCommandPalette();
-        return;
-      }
-      // `/` is the second way in, and only where nothing in a field has the focus. It is taken
-      // before the views' own `/` shortcuts (a filter's focus key), so one key has one meaning —
-      // and while the panel is open it can never reach the view behind it.
-      if (event.key === '/') {
-        if (get(commandPaletteOpen)) {
-          if (!isTextTarget(event.target)) {
-            event.preventDefault();
-            event.stopPropagation();
-            field?.focus();
-          }
-          return;
-        }
-        if (!isTextTarget(event.target)) {
-          event.preventDefault();
+    const unregister = registerShortcuts([
+      {
+        id: 'global.palette',
+        scope: 'global',
+        keys: 'Mod+K',
+        labelKey: 'shortcuts.action.palette',
+        handler: () => {
+          openCommandPalette();
+        },
+      },
+      {
+        id: 'palette.escape',
+        scope: 'dialog',
+        keys: 'Escape',
+        labelKey: 'shortcuts.action.close',
+        singleKey: false,
+        when: () => get(commandPaletteOpen),
+        handler: (event) => {
+          event.stopPropagation();
+          close();
+        },
+      },
+      {
+        id: 'palette.find',
+        scope: 'dialog',
+        keys: '/',
+        labelKey: 'shortcuts.action.find_or_filter',
+        when: () => get(commandPaletteOpen),
+        whenEvent: (event) => !isTextEntryTarget(event.target),
+        handler: (event) => {
+          event.stopPropagation();
+          field?.focus();
+        },
+      },
+      {
+        id: 'global.find',
+        scope: 'global',
+        keys: '/',
+        labelKey: 'shortcuts.action.find_or_filter',
+        when: () => !get(commandPaletteOpen),
+        handler: (event) => {
           event.stopPropagation();
           openCommandPalette();
-        }
-      }
+        },
+      },
+    ]);
+    return () => {
+      pendingHeadingCleanup?.();
+      pendingHeadingCleanup = null;
+      unregister();
     };
-    // The capture phase is what lets the panel claim `/` ahead of a view's bubble-phase shortcut.
-    window.addEventListener('keydown', onWindowKeydown, true);
-    return () => window.removeEventListener('keydown', onWindowKeydown, true);
   });
 </script>
 
@@ -516,6 +628,23 @@
           </p>
         {/if}
       </div>
+      <div class="command-palette__footer">
+        <Button
+          look="bare"
+          class="command-palette__command"
+          data-testid="command-palette-shortcut-help"
+          shortcut="global.help"
+          onclick={() => {
+            close();
+            openShortcutHelp();
+          }}
+        >
+          <span>{$t('shortcuts.help.open')}</span>
+          {#if $singleKeyShortcutsEnabled && helpShortcutKeys}
+            <kbd class="command-palette__kbd">{formatShortcutHint(helpShortcutKeys)}</kbd>
+          {/if}
+        </Button>
+      </div>
     </div>
   </div>
 {/if}
@@ -647,6 +776,39 @@
     margin: 0;
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
+  }
+
+  .command-palette__footer {
+    display: flex;
+    border-block-start: 1px solid var(--color-border);
+    padding-block-start: var(--space-2);
+  }
+
+  .command-palette__footer :global(.command-palette__command) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    inline-size: 100%;
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+    text-align: start;
+  }
+
+  .command-palette__footer :global(.command-palette__command:hover) {
+    background-color: var(--color-bg-subtle);
+    color: var(--color-text-primary);
+  }
+
+  .command-palette__kbd {
+    padding: 2px var(--space-2);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-bg-subtle);
+    color: var(--color-text-primary);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
   }
 
   .sr-only {

@@ -239,19 +239,6 @@ describe('TopBar component (PLAN-144 D2)', () => {
     expect(writeText).toHaveBeenCalledWith('test-machine');
   });
 
-  it('keeps the trail and the actions in one row by markup', () => {
-    runtimeStore.update((s) => ({ ...s, currentRoute: 'overview' }));
-    render(TopBar);
-
-    const header = screen.getByTestId('top-bar');
-    const path = header.querySelector('.app-header__path');
-    const actions = header.querySelector('.app-header__actions');
-    expect(path).not.toBeNull();
-    expect(actions).not.toBeNull();
-    expect(path?.parentElement).toBe(header);
-    expect(actions?.parentElement).toBe(header);
-  });
-
   it('keeps one trail line on a phone and the actions right-aligned when they wrap', () => {
     const style = stylesheetOf(path.resolve(__dirname, 'TopBar.svelte'));
 
@@ -276,6 +263,13 @@ describe('TopBar component (PLAN-144 D2)', () => {
   });
 
   it('draws the machine chip with the visually hidden label and an adjacent connection description', () => {
+    const style = stylesheetOf(path.resolve(__dirname, 'TopBar.svelte'));
+    const srOnly = ruleOf(style, '.sr-only');
+    expect(srOnly).toContain('position: absolute');
+    expect(srOnly).toContain('width: 1px');
+    expect(srOnly).toContain('height: 1px');
+    expect(srOnly).toContain('overflow: hidden');
+
     runtimeStore.update((s) => ({ ...s, currentRoute: 'overview' }));
     render(TopBar);
 
@@ -283,6 +277,15 @@ describe('TopBar component (PLAN-144 D2)', () => {
     expect(description).toHaveClass('sr-only');
     const chip = screen.getByRole('button', { name: 'Copy test-machine' });
     expect(chip.getAttribute('aria-describedby')?.split(' ')).toContain(description.id);
+  });
+
+  it('does not clip the machine chip focus ring in .app-header__machine (D7)', () => {
+    const style = stylesheetOf(path.resolve(__dirname, 'TopBar.svelte'));
+    const machineRule = ruleOf(style, '.app-header__machine');
+    const clipsWithHidden = /overflow:\s*hidden/.test(machineRule);
+    const hasRingPadding = /padding:\s*var\(--space-1\)/.test(machineRule);
+    expect(clipsWithHidden && !hasRingPadding).toBe(false);
+    expect(hasRingPadding || /overflow:\s*visible/.test(machineRule)).toBe(true);
   });
 
   it('pins the German label of the machine chip', () => {

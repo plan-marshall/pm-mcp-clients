@@ -137,6 +137,9 @@ public final class PmConsole {
 
     private final OperatorContext context;
 
+    /** How long {@link #stopAndJoin(Thread, long)} waits in {@link #run} for background threads. */
+    private static final long THREAD_JOIN_MILLIS = 2_000L;
+
     /** How long one refresh of the badges may take, unless the console is built with its own bound. */
     static final Duration REFRESH_BOUND = Duration.ofSeconds(5);
     private final Duration refreshBound;
@@ -314,8 +317,7 @@ public final class PmConsole {
             runRepl(out, reader, terminal);
         } finally {
             context.setConsoleActive(false);
-            stop();
-            sseThread.interrupt();
+            stopAndJoin(sseThread, THREAD_JOIN_MILLIS);
             out.flush();
         }
 
@@ -331,6 +333,37 @@ public final class PmConsole {
         var resync = resyncThread.get();
         if (resync != null) {
             resync.interrupt();
+        }
+    }
+
+    /**
+     * Stops the console's loops, interrupts the event-stream and resync threads, and waits up to
+     * {@code timeoutMillis} total for both threads to finish before the caller closes the terminal.
+     *
+     * @param sseThread     the thread returned by {@link #startEventListener(LineReader, Terminal)}
+     * @param timeoutMillis the maximum total wait in milliseconds
+     */
+    void stopAndJoin(Thread sseThread, long timeoutMillis) {
+        stop();
+        sseThread.interrupt();
+        var deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis);
+        joinUntil(sseThread, deadlineNanos);
+        var resync = resyncThread.getAndSet(null);
+        if (resync != null) {
+            resync.interrupt();
+            joinUntil(resync, deadlineNanos);
+        }
+    }
+
+    private static void joinUntil(Thread thread, long deadlineNanos) {
+        var remainingMillis = TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime());
+        if (remainingMillis <= 0) {
+            return;
+        }
+        try {
+            thread.join(remainingMillis);
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -1234,10 +1267,13 @@ public final class PmConsole {
             }
             // A stream may have missed every event held before it opened — including answers given
             // while it was unreachable, and the first connection's own: read the state now.
+            if (!running.get()) {
+                return false;
+            }
             refreshBadges(terminal);
             var wasReconnecting = reconnecting.getAndSet(false);
             reconnectAttempts = 0;
-            if (wasReconnecting) {
+            if (wasReconnecting && running.get()) {
                 printReconnected(reader);
             }
             var sseReader = exchange.events();
@@ -1293,7 +1329,20 @@ public final class PmConsole {
                                                 ? TerminalSanitizer.sanitizeLine(version)
                                                 : MessageCatalogue.format(locale(), UNKNOWN, Map.of()),
                             "time", time, "questions", questions, PLANS, runningPlans.get()));
-        reader.printAbove(ascii(line));
+        printAboveIfOpen(reader, line);
+    }
+
+    void printAboveIfOpen(LineReader reader, String line) {
+        if (!running.get()) {
+            return;
+        }
+        try {
+            reader.printAbove(ascii(line));
+        } catch (IllegalStateException exception) {
+            if (running.get()) {
+                throw exception;
+            }
+        }
     }
 
     private static int countKinds(@Nullable Map<String, Object> status,
@@ -1329,7 +1378,7 @@ public final class PmConsole {
                                 PARAM_REASON, reason != null && !reason.isBlank()
                                                     ? TerminalSanitizer.sanitizeLine(reason)
                                                     : MessageCatalogue.format(locale(), UNKNOWN, Map.of())));
-            reader.printAbove(ascii(text));
+            printAboveIfOpen(reader, text);
         }
         reconnectAttempts++;
         var delay = reconnectDelayMillis(reconnectAttempts, retryMillis,
@@ -1413,7 +1462,7 @@ public final class PmConsole {
         for (var notice : notices) {
             var category = categoryOf(notice.kind());
             if (!noticeBuffer.hold(category, countOf(eventMap, category))) {
-                reader.printAbove(ascii(notice.text()));
+                printAboveIfOpen(reader, notice.text());
             }
             notifyOperator(reader.getTerminal(), notice.kind(), eventMap, notice.place());
         }
@@ -1511,7 +1560,7 @@ public final class PmConsole {
             resyncPending.set(!completed);
             badgeRefreshLock.unlock();
         }
-        if (completed) {
+        if (completed && running.get()) {
             updateWindowTitle(terminal);
         }
         return true;

@@ -366,10 +366,13 @@ test.describe('The command palette', () => {
     await expect(palette).toHaveCount(0);
     await expect(page).toHaveURL(/\/overview$/);
 
-    // Ctrl+K opens the same panel from anywhere, and `/` does where no field has the focus.
+    // Ctrl+K opens the same panel from anywhere; on a view with a filter, `/` focuses the filter
+    // instead (VA-48), and on a view without a filter `/` opens the palette.
     await page.keyboard.press('Control+K');
     await expect(palette).toBeVisible();
     await page.keyboard.press('Escape');
+    await page.goto('/settings');
+    await expect(page.getByTestId('top-bar')).toBeVisible();
     await page.keyboard.press('/');
     await expect(palette).toBeVisible();
 
@@ -514,10 +517,13 @@ test.describe('The command palette', () => {
     await page.keyboard.press('Control+K');
 
     const field = page.getByTestId('command-palette-field');
+    const help = page.getByTestId('command-palette-shortcut-help');
     const close = page.getByTestId('command-palette-close');
     await expect(field).toBeFocused();
 
-    // Tab leaves the field for Close, then wraps to the field again; Shift+Tab walks back.
+    // Tab walks the field, shortcut help, Close, then wraps to the field again; Shift+Tab walks back.
+    await page.keyboard.press('Tab');
+    await expect(help).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(close).toBeFocused();
     await page.keyboard.press('Tab');

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
+  import { registerShortcut, registerShortcuts } from '../components/shortcuts';
   import { t, currentLocale } from '../i18n';
   import { formatTime } from '../display/format';
   import { blockWordText } from '../display/decisionBlocks';
@@ -1570,7 +1571,16 @@
    * @returns the cards the choice control draws, each with its support, consequences and dissent
    */
   function optionsOf(dec: DecisionEnvelope, part: DecisionPart): RadioOption[] {
-    return choiceOptionsOf(dec, part) as RadioOption[];
+    const firstSingleIndex = dec.parts.findIndex(
+      (candidate, idx) =>
+        partAvailable(dec, candidate, idx) &&
+        (!candidate.answer_type || candidate.answer_type === 'one_option'),
+    );
+    const isPrimaryChoice = firstSingleIndex >= 0 && dec.parts[firstSingleIndex] === part;
+    return choiceOptionsOf(dec, part).map((option, index) => ({
+      ...option,
+      shortcut: isPrimaryChoice && index < 9 ? `decision.pick.${index + 1}` : undefined,
+    }));
   }
 
   /**
@@ -1717,36 +1727,92 @@
     openDecision(id);
   }
 
-  /**
-   * `Enter` decides a decision with a chosen option (`navigation.adoc#keys`).
-   *
-   * The key keeps every meaning a control of its own gives it: a field, a button or a link under the
-   * focus handles its own `Enter`, and only the decision's own surface decides. An option radio is
-   * the exception: it is a control, but it stands for the decision's own choice, so `Enter` there
-   * decides once every part is answered.
-   *
-   * @param event the key press in the object column
-   */
-  function onDetailKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.isComposing || event.key !== 'Enter') return;
-    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-    const target = event.target as HTMLElement | null;
-    if (target !== null) {
-      const control = target.closest('button, a, input, textarea, select, summary');
-      const isOptionRadio =
-        control instanceof HTMLInputElement &&
-        control.type === 'radio' &&
-        control.closest('[data-testid^="options-"]') !== null;
-      if ((control !== null && !isOptionRadio) || target.isContentEditable) {
-        return;
-      }
-    }
+  /** Whether the decision detail container owns the keyboard target for Enter-to-decide. */
+  function canDecideWithEnter(target: EventTarget | null): boolean {
     const dec = activeDecision;
-    if (dec === null || dec.is_waiver || answersHeld(dec) || isSubmittingDecision(dec)) return;
-    if (!allPartsAnswered(dec)) return;
-    event.preventDefault();
-    void submitDecision(dec);
+    if (dec === null || dec.is_waiver || answersHeld(dec) || isSubmittingDecision(dec)) return false;
+    if (!allPartsAnswered(dec)) return false;
+    const detail = document.querySelector<HTMLElement>('[data-testid="decision-detail"]');
+    if (!detail || !(target instanceof HTMLElement) || !detail.contains(target)) return false;
+    const control = target.closest('button, a, input, textarea, select, summary');
+    const isOptionRadio =
+      control instanceof HTMLInputElement &&
+      control.type === 'radio' &&
+      control.closest('[data-testid^="options-"]') !== null;
+    if ((control !== null && !isOptionRadio) || target.isContentEditable) {
+      return false;
+    }
+    return true;
   }
+
+  /** Returns whether the event target is inside the open decision detail pane. */
+  function isInsideDecisionDetail(target: EventTarget | null): boolean {
+    const detail = document.querySelector<HTMLElement>('[data-testid="decision-detail"]');
+    return detail !== null && target instanceof Node && detail.contains(target);
+  }
+
+  /** Picks the 1-based option of the first available single-choice part (UX-P-06). */
+  function pickOptionByDigit(digit: number): boolean {
+    const dec = activeDecision;
+    if (dec === null || dec.is_waiver || answersHeld(dec) || isSubmittingDecision(dec)) {
+      return false;
+    }
+    const partIndex = dec.parts.findIndex(
+      (part, idx) =>
+        partAvailable(dec, part, idx) && (!part.answer_type || part.answer_type === 'one_option'),
+    );
+    if (partIndex < 0) return false;
+    const part = dec.parts[partIndex];
+    if (!part) return false;
+    const options = optionsOf(dec, part);
+    const chosen = options[digit - 1];
+    if (!chosen) return false;
+    selectOption(dec, part, partIndex, chosen.value);
+    return true;
+  }
+
+  onMount(() =>
+    registerShortcuts([
+      {
+        id: 'decision.decide',
+        scope: 'sheet',
+        keys: 'Enter',
+        labelKey: 'shortcuts.action.decide',
+        whenEvent: (event) => canDecideWithEnter(event.target),
+        handler: () => {
+          const dec = activeDecision;
+          if (dec !== null) {
+            void submitDecision(dec);
+          }
+        },
+      },
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((digit) => ({
+        id: `decision.pick.${digit}`,
+        scope: 'sheet' as const,
+        keys: String(digit),
+        labelKey: 'shortcuts.action.pick_option',
+        labelArgs: { number: digit },
+        when: () => {
+          const dec = activeDecision;
+          if (dec === null || dec.is_waiver || answersHeld(dec) || isSubmittingDecision(dec)) {
+            return false;
+          }
+          const partIndex = dec.parts.findIndex(
+            (part, idx) =>
+              partAvailable(dec, part, idx) &&
+              (!part.answer_type || part.answer_type === 'one_option'),
+          );
+          if (partIndex < 0) return false;
+          const part = dec.parts[partIndex];
+          return Boolean(part && optionsOf(dec, part)[digit - 1]);
+        },
+        whenEvent: (event: KeyboardEvent) => isInsideDecisionDetail(event.target),
+        handler: () => {
+          pickOptionByDigit(digit);
+        },
+      })),
+    ]),
+  );
 </script>
 
 {#snippet outcomeLine()}
@@ -1925,7 +1991,6 @@
       data-decision-id={activeDecision.id}
       role="group"
       aria-label={displayTitle(activeDecision)}
-      onkeydown={onDetailKeydown}
     >
       {#if inPlace && errorMessage}
         <!-- A failed act's explanation stands in the object column when it is alone: an in-place

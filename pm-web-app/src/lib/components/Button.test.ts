@@ -1,8 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import Button, { BUTTON_VARIANTS, BUTTON_SIZES } from './Button.svelte';
+import {
+  clearAllShortcuts,
+  formatAriaKeyShortcuts,
+  formatShortcutHint,
+  registerShortcut,
+  setSingleKeyShortcutsEnabled,
+} from './shortcuts';
 import IconButton from './IconButton.svelte';
 import ButtonOnClickFixture from '../../test/fixtures/ButtonOnClickFixture.svelte';
 import ButtonContentFixture from '../../test/fixtures/ButtonContentFixture.svelte';
@@ -423,5 +430,35 @@ describe('IconButton', () => {
     expect([...buttonIn(container).classList].filter((name) => !name.startsWith('svelte-'))).toEqual([
       'nav-rail__foot-control',
     ]);
+  });
+});
+
+describe('Button shortcut prop (D4)', () => {
+  it('sets aria-keyshortcuts and appends the hint to title, and removes both for single-key shortcuts when off', async () => {
+    clearAllShortcuts();
+    setSingleKeyShortcutsEnabled(true);
+    registerShortcut({
+      id: 'lens.create',
+      scope: 'lens',
+      keys: 'c',
+      labelKey: 'shortcuts.action.create',
+      handler: vi.fn(),
+    });
+
+    const { container } = render(Button, {
+      props: { shortcut: 'lens.create', title: 'Add item' },
+    });
+    const button = buttonIn(container);
+    expect(button).toHaveAttribute('aria-keyshortcuts', formatAriaKeyShortcuts('c'));
+    expect(button.getAttribute('title')).toContain(formatShortcutHint('c'));
+
+    setSingleKeyShortcutsEnabled(false);
+    await waitFor(() => {
+      expect(button).not.toHaveAttribute('aria-keyshortcuts');
+      expect(button.getAttribute('title')).toBe('Add item');
+    });
+
+    clearAllShortcuts();
+    setSingleKeyShortcutsEnabled(true);
   });
 });

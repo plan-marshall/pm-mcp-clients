@@ -5,6 +5,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t } from '../i18n';
+  import { registerShortcut } from './shortcuts';
 
   let {
     value = '',
@@ -30,29 +31,6 @@
   let inputElement = $state<HTMLInputElement | undefined>(undefined);
 
   /**
-   * @param target the event target
-   * @returns whether the target already takes typed text, so `/` must reach it unchanged
-   */
-  function isEditable(target: EventTarget | null): boolean {
-    if (!(target instanceof HTMLElement)) return false;
-    const tag = target.tagName.toLowerCase();
-    return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable;
-  }
-
-  /**
-   * Focuses the filter on `/`, unless the operator is typing somewhere else.
-   *
-   * @param event the window key event
-   */
-  function focusOnSlash(event: KeyboardEvent): void {
-    if (event.key !== '/' || event.defaultPrevented) return;
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (isEditable(event.target)) return;
-    event.preventDefault();
-    inputElement?.focus();
-  }
-
-  /**
    * Clears the filter on `Esc`.
    *
    * @param event the input key event
@@ -65,8 +43,15 @@
   }
 
   onMount(() => {
-    window.addEventListener('keydown', focusOnSlash);
-    return () => window.removeEventListener('keydown', focusOnSlash);
+    return registerShortcut({
+      id: `lens.filter.${inputId}`,
+      scope: 'lens',
+      keys: '/',
+      labelKey: 'shortcuts.action.filter',
+      handler: () => {
+        inputElement?.focus();
+      },
+    });
   });
 </script>
 

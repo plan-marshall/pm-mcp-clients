@@ -319,8 +319,10 @@ describe('the settings panels against the mock runtime states', () => {
     await fireEvent.click(screen.getByLabelText('Copy'));
     await fireEvent.click(screen.getByTestId('save-documents'));
 
-    // The page's read is now the value it saved: no mark, and the Save is held back again.
-    await waitFor(() => expect(screen.getByTestId('save-documents')).toBeDisabled());
+    // The page's read is now the value it saved: no mark, and the Save is held back again (focusable via aria-disabled).
+    await waitFor(() =>
+      expect(screen.getByTestId('save-documents')).toHaveAttribute('aria-disabled', 'true'),
+    );
     expect(screen.queryByTestId('documents-changed')).not.toBeInTheDocument();
   });
 
@@ -637,20 +639,20 @@ describe('the settings panels against the mock runtime states', () => {
     render(SettingsView);
 
     const save = await screen.findByTestId('save-documents');
-    // One Save per form, disabled until something changed, with the reason in the form's line.
-    expect(save).toBeDisabled();
+    // One Save per form, disabled until something changed (focusable via aria-disabled), with the reason in the form's line.
+    expect(save).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId('documents-form-status')).toHaveTextContent('Nothing has changed yet.');
 
     await fireEvent.click(screen.getByLabelText('Copy'));
 
-    expect(save).toBeEnabled();
+    expect(save).not.toHaveAttribute('aria-disabled');
     // The changed field carries its mark beside it.
     expect(screen.getByTestId('documents-changed')).toBeInTheDocument();
 
     // Use the inherited value drops the change and returns to the recorded one.
     await fireEvent.click(screen.getByTestId('documents-reset'));
 
-    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByLabelText('Ask each time')).toBeChecked();
     expect(screen.queryByTestId('documents-changed')).not.toBeInTheDocument();
   });
@@ -660,18 +662,18 @@ describe('the settings panels against the mock runtime states', () => {
     await openTab('Retention');
 
     const save = await screen.findByTestId('save-cleanup');
-    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute('aria-disabled', 'true');
 
     await fireEvent.input(screen.getByTestId('cleanup-days'), { target: { value: '45' } });
 
-    expect(save).toBeEnabled();
+    expect(save).not.toHaveAttribute('aria-disabled');
     expect(screen.getByTestId('cleanup-changed-plans')).toBeInTheDocument();
     // The field the operator did not touch carries no mark.
     expect(screen.queryByTestId('cleanup-changed-remind')).not.toBeInTheDocument();
 
     await fireEvent.click(screen.getByTestId('cleanup-reset'));
 
-    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId('cleanup-days')).toHaveValue(30);
     expect(screen.queryByTestId('cleanup-changed-plans')).not.toBeInTheDocument();
   });

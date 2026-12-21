@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import FilterInput from '../components/FilterInput.svelte';
+import { registerShortcut } from '../components/shortcuts';
 import CommandPalette from './CommandPalette.svelte';
 import { apiClient } from '../api/client';
 import {
@@ -291,7 +293,7 @@ describe('the command palette listbox', () => {
     });
   });
 
-  it('walks the panel’s Tab stops through Close, the field and Retry', async () => {
+  it('walks the panel’s Tab stops through Close, the field, Retry and shortcut help', async () => {
     openPalette({ text: 'relay', matches: [], status: 'failed' });
 
     render(CommandPalette);
@@ -299,12 +301,16 @@ describe('the command palette listbox', () => {
     const field = screen.getByTestId('command-palette-field');
     const close = screen.getByTestId('command-palette-close');
     const retry = screen.getByTestId('command-palette-retry');
+    const help = screen.getByTestId('command-palette-shortcut-help');
     expect(document.activeElement).toBe(field);
 
     await fireEvent.keyDown(field, { key: 'Tab' });
     expect(document.activeElement).toBe(retry);
 
     await fireEvent.keyDown(retry, { key: 'Tab' });
+    expect(document.activeElement).toBe(help);
+
+    await fireEvent.keyDown(help, { key: 'Tab' });
     expect(document.activeElement).toBe(close);
 
     await fireEvent.keyDown(close, { key: 'Tab' });
@@ -345,5 +351,156 @@ describe('the command palette listbox', () => {
     } finally {
       Element.prototype.scrollIntoView = original;
     }
+  });
+
+  it('moves focus to the opened view heading after Enter opens a result (VA-49)', async () => {
+    const opener = document.createElement('button');
+    opener.textContent = 'Search';
+    const main = document.createElement('main');
+    main.id = 'main-content';
+    const heading = document.createElement('h1');
+    heading.textContent = 'Fix Relay Transport';
+    main.appendChild(heading);
+    document.body.appendChild(opener);
+    document.body.appendChild(main);
+    opener.focus();
+
+    try {
+      openPalette({
+        text: 'fix',
+        matches: [PLAN_MATCH],
+        status: 'done',
+      });
+      render(CommandPalette);
+
+      const field = screen.getByTestId('command-palette-field');
+      await fireEvent.keyDown(field, { key: 'Enter' });
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('command-palette')).toBeNull();
+        expect(document.activeElement).toBe(heading);
+      });
+    } finally {
+      opener.remove();
+      main.remove();
+    }
+  });
+
+  it('moves focus to a heading that mounts asynchronously after palette Enter (VA-49)', async () => {
+    const main = document.createElement('main');
+    main.id = 'main-content';
+    document.body.appendChild(main);
+
+    try {
+      openPalette({
+        text: 'fix',
+        matches: [PLAN_MATCH],
+        status: 'done',
+      });
+      render(CommandPalette);
+
+      const field = screen.getByTestId('command-palette-field');
+      await fireEvent.keyDown(field, { key: 'Enter' });
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('command-palette')).toBeNull();
+      });
+
+      const heading = document.createElement('h1');
+      heading.textContent = 'Fix Relay Transport';
+      main.appendChild(heading);
+
+      await waitFor(() => {
+        expect(document.activeElement).toBe(heading);
+      });
+    } finally {
+      main.remove();
+    }
+  });
+
+  it('focuses the plan error title when a palette navigation ends in a failed load (VA-49)', async () => {
+    const main = document.createElement('main');
+    main.id = 'main-content';
+    document.body.appendChild(main);
+
+    try {
+      openPalette({
+        text: 'fix',
+        matches: [PLAN_MATCH],
+        status: 'done',
+      });
+      render(CommandPalette);
+
+      const field = screen.getByTestId('command-palette-field');
+      await fireEvent.keyDown(field, { key: 'Enter' });
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('command-palette')).toBeNull();
+      });
+
+      const errorWrap = document.createElement('div');
+      errorWrap.dataset.testid = 'plan-error';
+      const title = document.createElement('h2');
+      title.className = 'error-state__title';
+      title.tabIndex = -1;
+      title.textContent = 'Plan could not be loaded';
+      errorWrap.appendChild(title);
+      main.appendChild(errorWrap);
+
+      await waitFor(() => {
+        expect(document.activeElement).toBe(title);
+      });
+    } finally {
+      main.remove();
+    }
+  });
+
+  it('opens on physical KeyK even when event.key is non-Latin', async () => {
+    render(CommandPalette);
+
+    await fireEvent.keyDown(document.body, { key: 'л', code: 'KeyK', ctrlKey: true });
+
+    expect(await screen.findByTestId('command-palette')).toBeInTheDocument();
+  });
+
+  it('offers the keyboard shortcuts command with its binding in the palette', () => {
+    const unregister = registerShortcut({
+      id: 'global.help',
+      scope: 'global',
+      keys: '?',
+      labelKey: 'shortcuts.help.open',
+      handler: vi.fn(),
+    });
+    try {
+      openPalette({ text: '', matches: [], status: 'idle' });
+      render(CommandPalette);
+
+      const entry = screen.getByTestId('command-palette-shortcut-help');
+      expect(entry).toHaveTextContent('Show keyboard shortcuts');
+      expect(entry).toHaveTextContent('?');
+    } finally {
+      unregister();
+    }
+  });
+
+  it('keeps / inside the open palette when a FilterInput is mounted behind it', async () => {
+    const filter = render(FilterInput, {
+      label: 'Filter items',
+      onchange: vi.fn(),
+    });
+    const filterInput = filter.getByRole('searchbox');
+
+    openPalette({ text: '', matches: [], status: 'idle' });
+    render(CommandPalette);
+
+    const dialog = screen.getByRole('dialog');
+    const field = screen.getByTestId('command-palette-field');
+    const closeBtn = screen.getByTestId('command-palette-close');
+    closeBtn.focus();
+    expect(document.activeElement).toBe(closeBtn);
+
+    await fireEvent.keyDown(dialog, { key: '/', code: 'Slash' });
+    expect(document.activeElement).toBe(field);
+    expect(document.activeElement).not.toBe(filterInput);
   });
 });

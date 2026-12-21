@@ -19,7 +19,7 @@
 </script>
 
 <script lang="ts">
-  import { afterUpdate } from 'svelte';
+  import { afterUpdate, onMount } from 'svelte';
   import CountBadge from './CountBadge.svelte';
 
   /**
@@ -63,6 +63,33 @@
   /** The selection and tab list last scrolled into view, so an unrelated update does not move it. */
   let scrolledFor = '';
 
+  /** Scrolls the currently selected tab into view when the strip overflows. */
+  function scrollActiveTabIntoView(): void {
+    if (!host || host.scrollWidth <= host.clientWidth) return;
+    const activeTab = host.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]');
+    activeTab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
+
+  /**
+   * Adjusts only the strip's horizontal scroll position so resize and font-load events never jump
+   * ancestor containers or the page vertically via `scrollIntoView`.
+   */
+  function scrollActiveTabHorizontally(): void {
+    if (!host || host.scrollWidth <= host.clientWidth) return;
+    const activeTab = host.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]');
+    if (!activeTab) return;
+    const padding = Number.parseFloat(getComputedStyle(host).scrollPaddingInlineStart) || 0;
+    const hostRect = host.getBoundingClientRect();
+    const tabRect = activeTab.getBoundingClientRect();
+    const visibleLeft = hostRect.left + padding;
+    const visibleRight = hostRect.right - padding;
+    if (tabRect.left < visibleLeft) {
+      host.scrollLeft += tabRect.left - visibleLeft;
+    } else if (tabRect.right > visibleRight) {
+      host.scrollLeft += tabRect.right - visibleRight;
+    }
+  }
+
   // A one-line tab strip scrolls sideways: every selection change brings the selected tab into view
   // where the strip overflows.
   afterUpdate(() => {
@@ -70,8 +97,24 @@
     const key = `${selected}|${tabs.map((tab) => tab.id).join(',')}`;
     if (key === scrolledFor) return;
     scrolledFor = key;
-    const activeTab = host.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]');
-    activeTab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    scrollActiveTabIntoView();
+  });
+
+  // Also bring the active tab into view when the strip itself resizes (viewport change or late
+  // font load) without a selection or tab-list change (D8b).
+  onMount(() => {
+    if (!host || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      scrollActiveTabHorizontally();
+    });
+    observer.observe(host);
+    document.fonts?.addEventListener('loadingdone', scrollActiveTabHorizontally);
+    return () => {
+      observer.disconnect();
+      document.fonts?.removeEventListener('loadingdone', scrollActiveTabHorizontally);
+    };
   });
 
   /** @param id the tab to select */
@@ -166,6 +209,7 @@
     align-items: flex-end;
     gap: var(--space-4);
     padding: var(--space-1);
+    scroll-padding-inline: var(--space-1);
     overflow-x: auto;
     scroll-snap-type: inline proximity;
     scrollbar-width: none;

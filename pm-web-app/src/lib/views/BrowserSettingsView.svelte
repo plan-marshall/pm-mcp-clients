@@ -2,6 +2,8 @@
   import { t } from '../i18n';
   import ThemeChoice from '../shell/ThemeChoice.svelte';
   import LocaleSwitch from '../shell/LocaleSwitch.svelte';
+  import CheckField from '../components/CheckField.svelte';
+  import { chooseSingleKeyShortcuts, singleKeyShortcutsStore } from '../shell/preferences';
 
   /**
    * The settings that belong to this browser alone (the "This browser" tab of the one settings
@@ -23,6 +25,17 @@
       idPrefix="browser"
       variant="choice"
       legend={$t('web.settings.browser.language')}
+    />
+  </section>
+
+  <section class="browser-settings__section">
+    <CheckField
+      id="browser-single-key-shortcuts"
+      label={$t('shortcuts.setting.single_key.label')}
+      description={$t('shortcuts.setting.single_key.description')}
+      checked={$singleKeyShortcutsStore}
+      testid="single-key-shortcuts-toggle"
+      onchange={(enabled) => chooseSingleKeyShortcuts(enabled)}
     />
   </section>
 </div>

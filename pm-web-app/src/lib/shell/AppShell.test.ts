@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, fireEvent } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import AppShell from './AppShell.svelte';
+import FilterInput from '../components/FilterInput.svelte';
 import SideColumn from '../templates/SideColumn.svelte';
 import { runtimeStore } from '../stores/runtime';
+import { commandPaletteOpen } from '../stores/searchIndex';
+import { clearAllShortcuts } from '../components/shortcuts';
 import { makeRuntimeState } from '../test/runtimeState';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
@@ -34,6 +37,8 @@ describe('AppShell', () => {
   beforeEach(() => {
     currentLocale.set('en');
     messagesStore.set(loadMessages('en'));
+    commandPaletteOpen.set(false);
+    clearAllShortcuts();
     vi.restoreAllMocks();
   });
 
@@ -142,5 +147,68 @@ describe('AppShell', () => {
     } finally {
       window.matchMedia = original;
     }
+  });
+
+  it('places the skip link as the first focusable element and moves focus to #main-content', async () => {
+    arrange(true);
+
+    const { container } = render(AppShell, {
+      props: { content },
+    });
+
+    const firstFocusable = container.querySelector<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    expect(firstFocusable).toHaveAttribute('href', '#main-content');
+    expect(firstFocusable).toHaveTextContent('Skip to main content');
+
+    const main = container.querySelector<HTMLElement>('main#main-content');
+    expect(main).not.toBeNull();
+
+    firstFocusable?.focus();
+    await fireEvent.click(firstFocusable!);
+    expect(document.activeElement).toBe(main);
+  });
+
+  it('focuses the view filter on / when present and opens the command palette elsewhere', async () => {
+    arrange(true);
+    render(AppShell, { props: { content } });
+
+    // No filter mounted: `/` opens the command palette (VA-48).
+    await fireEvent.keyDown(document.body, { key: '/', code: 'Slash' });
+    expect(await screen.findByTestId('command-palette')).toBeInTheDocument();
+
+    commandPaletteOpen.set(false);
+    const filter = render(FilterInput, {
+      props: { label: 'Filter plans', onchange: vi.fn() },
+    });
+
+    try {
+      await fireEvent.keyDown(document.body, { key: '/', code: 'Slash' });
+      expect(screen.getByTestId('filter-input')).toHaveFocus();
+      expect(screen.queryByTestId('command-palette')).toBeNull();
+    } finally {
+      filter.unmount();
+    }
+  });
+
+  it('jumps to a rail lens on g then its 1-based position (D5)', async () => {
+    arrange(true);
+    const { container } = render(AppShell, { props: { content } });
+
+    // Inside a text input, g 3 does nothing.
+    const input = document.createElement('input');
+    container.appendChild(input);
+    input.focus();
+    await fireEvent.keyDown(input, { key: 'g', code: 'KeyG' });
+    await fireEvent.keyDown(input, { key: '3', code: 'Digit3' });
+    expect(window.location.pathname).not.toBe('/projects');
+
+    // Outside a text input, g 3 navigates to Projects (rail item 3).
+    const main = container.querySelector<HTMLElement>('main#main-content');
+    main?.focus();
+    await fireEvent.keyDown(document.body, { key: 'g', code: 'KeyG' });
+    await fireEvent.keyDown(document.body, { key: '3', code: 'Digit3' });
+    expect(window.location.pathname).toBe('/projects');
   });
 });
