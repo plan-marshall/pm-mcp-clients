@@ -1,42 +1,42 @@
 Runtime pm-mcpd 0.9.1, running since <time> · 2 workers · 1 of 2 build slots in …
 
 Needs you · 18
- 1 Review epic     Relay Hardening          <duration> … epic findings relay-hardening
- 2 Retry plan     Drop the legacy endpoints          <duration> … epic relay-hardening
- 3 Release plan     Fix Relay Transport              <duration> … epic relay-hardening
- 4 Fix plan     Session log and generations              <duration> … plan session-log
- 5 Restart plan     Profile loader                    <duration> … plan profile-loader
- 6 Accept plan     Relay metrics                       <duration> … plan relay-metrics
- 7 Answer plan     Session log and generations           <duration> … plan session-log
- 8 Waive plan     Fix Relay Transport                           <duration> … questions
- 9 Decide plan     Drop the legacy endpoints                    <duration> … questions
-10 Decide Q-009  plan     Drop the legacy endpoints          <duration> … answer Q-009
-11 Decide Q-012  plan     Storage v2                         <duration> … answer Q-012
-12 Decide Q-031  project  pm-mcp-clients                     <duration> … answer Q-031
-13 Decide Q-015  epic     Relay Hardening                    <duration> … answer Q-015
-14 Waive WR-3   plan     Session log and generations          <duration> … answer WR-3
-15 Clean up machine                                               <duration> … cleanup
-16 Renew machine                                              <duration> … credentials
-17 Set up project  plan-marshall              <duration> … project setup plan-marshall
-18 Decide Q-016  machine  machine                            <duration> … answer Q-016
+ 1 Review          epic     Relay Hardening <duration> … epic findings relay-hardening
+ 2 Retry           plan     Drop the legac… <duration> … epic relay-hardening
+ 3 Release         plan     Fix Relay Tran… <duration> … epic relay-hardening
+ 4 Fix             plan     Session log an… <duration> … plan session-log
+ 5 Restart         plan     Profile loader  <duration> … plan profile-loader
+ 6 Accept          plan     Relay metrics   <duration> … plan relay-metrics
+ 7 Answer          plan     Session log an… <duration> … plan session-log
+ 8 Waive           plan     Fix Relay Tran… <duration> … questions
+ 9 Decide          plan     Drop the legac… <duration> … questions
+10 Decide   Q-009  plan     Drop the legac… <duration> … answer Q-009
+11 Decide   Q-012  plan     Storage v2      <duration> … answer Q-012
+12 Decide   Q-031  project  pm-mcp-clients  <duration> … answer Q-031
+13 Decide   Q-015  epic     Relay Hardening <duration> … answer Q-015
+14 Waive    WR-3   plan     Session log an… <duration> … answer WR-3
+15 Clean up        machine                  <duration> … cleanup
+16 Renew           machine                  <duration> … credentials
+17 Set up          project  plan-marshall   <duration> … project setup plan-marshall
+18 Decide   Q-016  machine  machine         <duration> … answer Q-016
 
 ! 2  pm-mcp-clients · 3 plans · 1 epic
      ! decision plan  Drop the legacy endpoints       finalize · waiting for you
                             4 of 4 tasks
-                plan  Fix Relay Transport              execute · running
+                plan  Fix Relay Transport             execute  · running
                             in epic Relay Hardening · 2 of 3 tasks · off track:…
                             pull request #214
              https://github.com/plan-marshall/pm-mcp-clients/pull/214
-                plan  Relay metrics                    execute · paused
+                plan  Relay metrics                   execute  · paused
                             in epic Relay Hardening · 8 of 8 tasks
      Alongside
      ! landing failed    landing CI failure · failed
                          removing 2 moved documents from git · running
 ! 1  plan-marshall · setup needs you
      pm-mcp-core · 2 plans
-                plan  Session log and generations      execute · running
+                plan  Session log and generations     execute  · running
                             3 of 5 tasks
                             pull request #198
              https://github.com/plan-marshall/pm-mcp-core/pull/198
-                plan  Profile loader                   finalize · paused
+                plan  Profile loader                  finalize · paused
                             8 of 8 tasks

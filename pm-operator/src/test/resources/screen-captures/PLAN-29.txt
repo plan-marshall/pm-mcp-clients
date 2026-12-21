@@ -1,0 +1,20 @@
+# Screen captures for PLAN-29: overview rows, status row, short kind words, German columns,
+# the selection marker and directional scroll indicators.
+#
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys
+
+refused-key-80x24-en | running-work | work.twenty-running | plans --project pm-mcp-clients | q | 80x24 | en_US.UTF-8 | - | \n
+need-cell-120x40-en | running-work | - | plans --project pm-mcp-clients | q | 120x40 | en_US.UTF-8 | -
+need-cell-120x40-de | running-work | - | plans --project pm-mcp-clients | q | 120x40 | de_DE.UTF-8 | -
+need-cell-200x50-en | running-work | - | plans --project pm-mcp-clients | q | 200x50 | en_US.UTF-8 | -
+need-cell-200x50-de | running-work | - | plans --project pm-mcp-clients | q | 200x50 | de_DE.UTF-8 | -
+needs-80x24-de | running-work | - | needs | - | 80x24 | de_DE.UTF-8 | -
+needs-120x40-de | running-work | - | needs | - | 120x40 | de_DE.UTF-8 | -
+status-80x24-de | running-work | - | status | - | 80x24 | de_DE.UTF-8 | -
+status-120x40-de | running-work | - | status | - | 120x40 | de_DE.UTF-8 | -
+selected-running-120x40-en | running-work | - | plan fix-relay | q | 120x40 | en_US.UTF-8 | -
+selected-running-ascii-120x40-en | running-work | - | plan fix-relay | q | 120x40 | C | -
+scroll-middle-80x24-en | running-work | work.long-list | plans --project pm-mcp-clients --by epic | q | 80x24 | en_US.UTF-8 | - | jjjjjjjjjjjjjjjjjjjj
+scroll-middle-60x24-en | running-work | work.long-list | plans --project pm-mcp-clients --by epic | q | 60x24 | en_US.UTF-8 | - | jjjjjjjjjjjjjjjjjjjj
+scroll-middle-80x24-de | running-work | work.long-list | plans --project pm-mcp-clients --by epic | q | 80x24 | de_DE.UTF-8 | - | jjjjjjjjjjjjjjjjjjjj
+scroll-middle-60x24-de | running-work | work.long-list | plans --project pm-mcp-clients --by epic | q | 60x24 | de_DE.UTF-8 | - | jjjjjjjjjjjjjjjjjjjj

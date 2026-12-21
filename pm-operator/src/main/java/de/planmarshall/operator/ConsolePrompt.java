@@ -9,8 +9,7 @@
  */
 package de.planmarshall.operator;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -21,18 +20,18 @@ import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
 /**
- * Formats the terminal client prompt: {@code pm › } when normal,
- * {@code pm [<badges>] › } when items wait for the operator or onboarding is in progress, and
- * {@code pm (reconnecting) › } when reconnecting to the runtime event stream.
+ * Formats the terminal client prompt of the agreed console design: {@code pm › } when nothing
+ * needs the operator, {@code pm !18 › } while items wait, and the lifecycle or connection state
+ * while the runtime is stopping, upgrading, stopped or reconnecting.
  *
- * <p>The prompt is one of the few texts that is the same in every language; the badges are not
- * (04-console.adoc#prompt) and come from the message catalogue, each with its plural.
+ * <p>The prompt itself is the same in every language; the lifecycle and connection words and the
+ * badge texts come from the message catalogue, each with its plural
+ * (04-console.adoc#prompt).
  */
 public final class ConsolePrompt {
 
     static final String PROMPT_BASE = "pm";
     static final String PROMPT_SUFFIX = " " + Glyphs.CHEVRON + " ";
-    static final String PROMPT_SEPARATOR = Glyphs.SEP;
     private static final String DEFAULT_LOCALE = "en";
     private static final String BADGE_QUESTIONS = "operator.console.badge.questions";
     private static final String BADGE_WAIVERS = "operator.console.badge.waivers";
@@ -44,65 +43,56 @@ public final class ConsolePrompt {
     }
 
     /**
-     * Formats the prompt with given badges and reconnection status.
+     * Formats the prompt of the agreed console design: {@code pm › } when nothing needs the
+     * operator, {@code pm !18 › } with the count of what needs the operator, and the lifecycle or
+     * connection state in place of the count while the runtime is stopping, upgrading, stopped or
+     * reconnecting.
      *
-     * @param badges       the badges to display, in order
-     * @param reconnecting {@code true} if reconnecting to the runtime
-     * @return the formatted prompt string
-     */
-    public static String format(@Nullable List<String> badges, boolean reconnecting) {
-        return format(DEFAULT_LOCALE, badges, reconnecting);
-    }
-
-    /**
-     * Formats the prompt with given badges and reconnection status.
-     *
-     * @param locale       the interface locale
-     * @param badges       the badges to display, in order
-     * @param reconnecting {@code true} if reconnecting to the runtime
-     * @return the formatted prompt string
-     */
-    public static String format(String locale, @Nullable List<String> badges, boolean reconnecting) {
-        return format(locale, badges, reconnecting, new Style(false, false));
-    }
-
-    /**
-     * Formats the prompt with given badges, reconnection status, and design roles.
-     *
-     * @param locale       the interface locale
-     * @param badges       the badges to display, in order
-     * @param reconnecting {@code true} if reconnecting to the runtime
+     * @param needs        the count of items that need the operator
+     * @param lifecycle    the runtime's lifecycle state, or {@code null} while it runs
+     * @param reconnecting {@code true} if the event stream is lost
      * @param style        the colour roles and weights the terminal allows
      * @return the formatted prompt string
      */
-    public static String format(String locale, @Nullable List<String> badges, boolean reconnecting, Style style) {
+    public static String format(int needs, @Nullable String lifecycle, boolean reconnecting, Style style) {
+        return format(DEFAULT_LOCALE, needs, lifecycle, reconnecting, style);
+    }
+
+    /**
+     * Formats the prompt of the agreed console design in one interface language.
+     *
+     * @param locale       the interface locale
+     * @param needs        the count of items that need the operator
+     * @param lifecycle    the runtime's lifecycle state, or {@code null} while it runs
+     * @param reconnecting {@code true} if the event stream is lost
+     * @param style        the colour roles and weights the terminal allows
+     * @return the formatted prompt string
+     */
+    public static String format(String locale, int needs, @Nullable String lifecycle, boolean reconnecting,
+                        Style style) {
         Objects.requireNonNull(style, "style");
         var base = style.paint(Style.Role.PLACE, PROMPT_BASE);
         if (reconnecting) {
-            return base + " ("
-                                + style.paint(Style.Role.ATTENTION,
-                                MessageCatalogue.format(locale,
-                                                    "operator.console.badge.reconnecting",
-                                                    Map.of()))
-                                + ")" + PROMPT_SUFFIX;
+            var text = MessageCatalogue.format(locale, "operator.frame.reconnecting", Map.of());
+            return base + " " + style.paint(Style.Role.DANGER, text) + PROMPT_SUFFIX;
         }
-        if (badges == null || badges.isEmpty()) {
+        if (lifecycle != null && !lifecycle.isBlank() && !"running".equalsIgnoreCase(lifecycle)) {
+            var state = lifecycle.toLowerCase(Locale.ROOT);
+            if ("draining".equals(state)) {
+                state = "stopping";
+            }
+            if ("stopped".equals(state)) {
+                return base + " ("
+                                    + MessageCatalogue.format(locale, "operator.system.prompt_stopped", Map.of())
+                                    + ")" + PROMPT_SUFFIX;
+            }
+            var word = MessageCatalogue.format(locale, "operator.system.badge", Map.of("state", state));
+            return base + " [" + word + "]" + PROMPT_SUFFIX;
+        }
+        if (needs <= 0) {
             return base + PROMPT_SUFFIX;
         }
-        var effective = new ArrayList<String>();
-        if (badges.size() <= 3) {
-            for (var badge : badges) {
-                effective.add(style.paint(Style.Role.ATTENTION, badge));
-            }
-        } else {
-            effective.add(style.paint(Style.Role.ATTENTION, badges.get(0)));
-            effective.add(style.paint(Style.Role.ATTENTION, badges.get(1)));
-            effective.add(style.paint(Style.Role.ATTENTION, badges.get(2)));
-            effective.add(style.paint(Style.Role.ATTENTION,
-                                MessageCatalogue.format(locale, "operator.console.badge.more",
-                                                    Map.of(COUNT, badges.size() - 3))));
-        }
-        return base + " [" + String.join(PROMPT_SEPARATOR, effective) + "]" + PROMPT_SUFFIX;
+        return base + " " + style.paint(Style.Role.ATTENTION, "!") + needs + PROMPT_SUFFIX;
     }
 
     /**

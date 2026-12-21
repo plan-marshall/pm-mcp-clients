@@ -42,6 +42,12 @@ public class Glyphs {
     public static final String ELLIPSIS = "\u2026";
     /** The prompt symbol ({@code ›}). */
     public static final String CHEVRON = "\u203a";
+    /**
+     * The selected-row marker ({@code ›}, ASCII {@code >}): it shares the prompt symbol's glyph and
+     * is distinct from every state glyph, so a selected running row reads two characters
+     * ({@code › ▶ running}).
+     */
+    public static final String SELECTION = CHEVRON;
     /** The needs-you glyph ({@code !}). */
     public static final String NEEDS = "!";
     /** A collapsed tree node ({@code ▸}). */
@@ -50,7 +56,7 @@ public class Glyphs {
     public static final String EXPANDED = "\u25be";
     /** A decision node ({@code ◇}). */
     public static final String EPIC = "\u25c7";
-    /** A running state and the selected-row marker ({@code ▶}). */
+    /** A running state ({@code ▶}). */
     public static final String RUNNING = "\u25b6";
     /** A planned or pending state ({@code ○}). */
     public static final String PLANNED = "\u25cb";

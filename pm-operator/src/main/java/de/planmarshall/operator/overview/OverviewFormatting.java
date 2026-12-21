@@ -12,9 +12,11 @@ package de.planmarshall.operator.overview;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.jline.utils.WCWidth;
 import org.jspecify.annotations.Nullable;
 
@@ -66,6 +68,17 @@ public final class OverviewFormatting {
     private static final String DONE = "done";
     private static final String COMPLETED = "completed";
     private static final String MERGED = "merged";
+    private static final Map<String, String> PHASE_GLYPHS = Map.ofEntries(
+                        Map.entry(RUNNING, Glyphs.RUNNING),
+                        Map.entry(DONE, Glyphs.CHECK),
+                        Map.entry(COMPLETED, Glyphs.CHECK),
+                        Map.entry(MERGED, Glyphs.CHECK),
+                        Map.entry(FAILED, Glyphs.CROSS),
+                        Map.entry(WAITING, "!"),
+                        Map.entry(WAITING_FOR_YOU, "!"),
+                        Map.entry(KIND_PAUSED, Glyphs.PAUSED),
+                        Map.entry(PAUSING, Glyphs.PAUSED),
+                        Map.entry(HELD, Glyphs.PAUSED));
     private static final String CMD_ANSWER = "answer";
     private static final String CMD_PLANS = "plans";
     private static final String CMD_PLAN = "plan";
@@ -307,13 +320,14 @@ public final class OverviewFormatting {
         if (phaseState == null || phaseState.isBlank()) {
             return Glyphs.RUNNING;
         }
-        return switch (phaseState) {
-            case DONE, COMPLETED, MERGED -> Glyphs.CHECK;
-            case FAILED -> Glyphs.CROSS;
-            case WAITING, WAITING_FOR_YOU -> "!";
-            case KIND_PAUSED, PAUSING, HELD -> Glyphs.PAUSED;
-            default -> Glyphs.RUNNING;
-        };
+        return PHASE_GLYPHS.getOrDefault(phaseState, Glyphs.RUNNING);
+    }
+
+    /**
+     * @return the phase-state words {@link #stateGlyph(String)} draws a specific glyph for
+     */
+    public static Set<String> stateGlyphPhases() {
+        return PHASE_GLYPHS.keySet();
     }
 
     /**
@@ -353,9 +367,7 @@ public final class OverviewFormatting {
         if (marker.isEmpty()) {
             return "";
         }
-        var shortKey = fullKey.replace("overview.needs.", "overview.needs.short.");
-        var label = MessageCatalogue.format(locale,
-                            MessageCatalogue.hasKey(locale, shortKey) ? shortKey : fullKey, Map.of());
+        var label = shortKindWord(locale, fullKey);
         if (count != null && count > 1) {
             return MessageCatalogue.format(locale, NEEDS_COUNT_KEY, Map.of(KEY_COUNT, count))
                                 + Glyphs.SEP + label;
@@ -366,13 +378,23 @@ public final class OverviewFormatting {
     /**
      * @param locale the target locale
      * @param kind   the needs-operator kind
-     * @return the short kind word the grid's need cell carries, or the kind's own label
+     * @return the short kind word the need cell carries, or the kind's own label
      */
     public static String shortNeedsItemKind(NeedsOperatorKind kind, String locale) {
-        if (kind == NeedsOperatorKind.LANDING_FAILED) {
-            return MessageCatalogue.format(locale, "overview.needs.short.landing_failed", Map.of());
-        }
-        return formatNeedsItemKind(kind, locale);
+        var fullKey = needsKeyForKind(kind.value());
+        return fullKey != null ? shortKindWord(locale, fullKey)
+                            : MessageCatalogue.format(locale, STATE_UNKNOWN_KEY, Map.of());
+    }
+
+    /**
+     * @param locale  the target locale
+     * @param fullKey the catalogue key of the kind's long word
+     * @return the catalogue's short word when it carries one, else the long word
+     */
+    private static String shortKindWord(String locale, String fullKey) {
+        var shortKey = fullKey.replace("overview.needs.", "overview.needs.short.");
+        return MessageCatalogue.format(locale, MessageCatalogue.hasKey(locale, shortKey) ? shortKey : fullKey,
+                            Map.of());
     }
 
     /**
@@ -576,10 +598,41 @@ public final class OverviewFormatting {
     }
 
     /**
+     * Formats the printed need rows for the scrollback ({@code needs}, {@code status} and the
+     * printed epic): each column is sized once from the widest value of the rows printed, so a
+     * later column starts at the same cell offset on every row; the command is always whole. The
+     * subject and optional columns give way first, then the act column when the printed number plus
+     * the command alone leave no room; a command that still exceeds the width stays whole and
+     * overflows.
+     *
+     * @param items       the items in print order
+     * @param firstNumber the number of the first item
+     * @param locale      the interface locale
+     * @param clock       the reference clock
+     * @param width       the maximum columns each line may occupy
+     * @param ascii       whether the output alphabet is ASCII
+     * @return the printed rows in item order
+     */
+    public static List<String> printedNeedsRows(List<NeedsOperatorItem> items, int firstNumber, String locale,
+                        Clock clock, int width, boolean ascii) {
+        var parts = new ArrayList<PrintedNeedParts>(items.size());
+        for (int index = 0; index < items.size(); index++) {
+            parts.add(printedNeedsParts(firstNumber + index, items.get(index), locale, clock, ascii));
+        }
+        var columns = printedNeedsColumns(parts, width);
+        var rows = new ArrayList<String>(parts.size());
+        for (var part : parts) {
+            rows.add(renderPrintedNeedsRow(part, columns, ascii));
+        }
+        return List.copyOf(rows);
+    }
+
+    /**
      * Formats one printed need row for the scrollback ({@code needs}, {@code status} and the printed
      * epic): the number in reserved width, the act verb, the decision or waiver id, the subject,
-     * the scope, the age and the command. Every row fits {@code width} columns without wrapping and
-     * the command is always whole; the subject and optional columns give way first.
+     * the scope, the age and the command. The subject and optional columns give way first, then the
+     * act column when the printed number plus the command alone leave no room; the command is always
+     * whole and overflows only when the number and the command alone exceed the width.
      *
      * @param number the item's number, from 1
      * @param item   the item
@@ -608,6 +661,20 @@ public final class OverviewFormatting {
      */
     public static String printedNeedsRow(int number, NeedsOperatorItem item, String locale, Clock clock,
                         int width, boolean ascii) {
+        var part = printedNeedsParts(number, item, locale, clock, ascii);
+        return renderPrintedNeedsRow(part, printedNeedsColumns(List.of(part), width), ascii);
+    }
+
+    private record PrintedNeedParts(int number, String act, String id, String scope, String subject,
+    String age, String command) {
+    }
+
+    private record PrintedNeedsColumns(int numberWidth, int actWidth, boolean id, boolean scope, boolean age,
+    int subjectWidth) {
+    }
+
+    private static PrintedNeedParts printedNeedsParts(int number, NeedsOperatorItem item, String locale,
+                        Clock clock, boolean ascii) {
         var act = printedText(
                             MessageCatalogue.format(locale, "operator.overview.act." + item.kind().value(), Map.of()),
                             ascii);
@@ -616,62 +683,108 @@ public final class OverviewFormatting {
         var scope = printedText(printedScope(item, locale), ascii);
         var age = printedText(item.since() == null ? "" : Display.duration(locale, item.since(), clock), ascii);
         var command = printedText(formatNeedsItemCommand(item), ascii);
-        var target = Math.max(20, width);
-        var numberPart = String.format("%2d ", number);
-        var reserve = command.isEmpty() ? 0 : TuiLayout.displayWidth(command) + 1;
-        var available = Math.max(2, target - numberPart.length() - reserve);
-        var subjectMin = subject.isBlank() ? 0 : 6;
-        var actMax = Math.clamp((long) available - 1 - subjectMin, 1, 12);
-        var actShown = truncatePrinted(act, actMax, ascii);
-        var used = numberPart.length() + TuiLayout.displayWidth(actShown) + 1;
-        var remaining = Math.max(0, target - reserve - used);
-        var fields = fitPrintedFields(id, scope, age, remaining, subjectMin);
-        var line = new StringBuilder(numberPart).append(actShown);
-        if (fields.id()) {
-            appendPrintedField(line, id, 6, ascii);
+        return new PrintedNeedParts(number, act, id, scope, subject, age, command);
+    }
+
+    private record PrintedNeedMeasure(int numberWidth, int actWidth, int maxCommand, boolean id, boolean scope,
+    boolean age, boolean anySubject) {
+    }
+
+    private record OptionalColumns(boolean id, boolean scope, boolean age) {
+
+        boolean any() {
+            return id || scope || age;
         }
-        if (fields.scope()) {
-            appendPrintedField(line, scope, 8, ascii);
-        }
-        if (fields.remaining() > 0) {
-            var shown = truncatePrinted(subject, fields.remaining(), ascii);
-            line.append(' ').append(shown);
-            var padding = fields.remaining() - TuiLayout.displayWidth(shown);
-            if (padding > 0) {
-                line.append(" ".repeat(padding));
+
+        OptionalColumns dropNext() {
+            if (age) {
+                return new OptionalColumns(id, scope, false);
             }
+            if (scope) {
+                return new OptionalColumns(id, false, false);
+            }
+            return new OptionalColumns(false, false, false);
         }
-        if (fields.age()) {
-            line.append(' ').append(String.format("%6s", truncatePrinted(age, 6, ascii)));
+    }
+
+    private static PrintedNeedsColumns printedNeedsColumns(List<PrintedNeedParts> parts, int width) {
+        int target = Math.max(20, width);
+        var measure = measurePrintedNeeds(parts);
+        var optional = new OptionalColumns(measure.id(), measure.scope(), measure.age());
+        int subjectMin = measure.anySubject() ? 6 : 0;
+        int subject = subjectWidth(target, measure.numberWidth(), measure.actWidth(), optional, measure.maxCommand());
+        while (subject < subjectMin && optional.any()) {
+            optional = optional.dropNext();
+            subject = subjectWidth(target, measure.numberWidth(), measure.actWidth(), optional, measure.maxCommand());
         }
-        if (!command.isEmpty()) {
-            line.append(' ').append(command);
+        int actWidth = measure.actWidth();
+        while (subject < subjectMin && actWidth > 1) {
+            actWidth = Math.max(1, actWidth - (subjectMin - subject));
+            subject = subjectWidth(target, measure.numberWidth(), actWidth, optional, measure.maxCommand());
+        }
+        if (subject < -1 && actWidth > 0) {
+            actWidth = 0;
+            subject = subjectWidth(target, measure.numberWidth(), actWidth, optional, measure.maxCommand());
+        }
+        return new PrintedNeedsColumns(measure.numberWidth(), actWidth, optional.id(), optional.scope(),
+                            optional.age(), Math.max(0, subject));
+    }
+
+    private static PrintedNeedMeasure measurePrintedNeeds(List<PrintedNeedParts> parts) {
+        int numberWidth = 2;
+        int actWidth = 1;
+        int maxCommand = 0;
+        boolean id = false;
+        boolean scope = false;
+        boolean age = false;
+        boolean anySubject = false;
+        for (var part : parts) {
+            numberWidth = Math.max(numberWidth, Integer.toString(part.number()).length());
+            actWidth = Math.max(actWidth, TuiLayout.displayWidth(part.act()));
+            maxCommand = Math.max(maxCommand, TuiLayout.displayWidth(part.command()));
+            id = id || !part.id().isBlank();
+            scope = scope || !part.scope().isBlank();
+            age = age || !part.age().isBlank();
+            anySubject = anySubject || !part.subject().isBlank();
+        }
+        return new PrintedNeedMeasure(numberWidth, actWidth, maxCommand, id, scope, age, anySubject);
+    }
+
+    private static int subjectWidth(int target, int numberWidth, int actWidth, OptionalColumns optional,
+                        int maxCommand) {
+        int widths = (optional.id() ? 6 : 0) + (optional.scope() ? 8 : 0) + (optional.age() ? 6 : 0);
+        int act = actWidth > 0 ? 1 : 0;
+        int columns = 2 + act + (optional.id() ? 1 : 0) + (optional.scope() ? 1 : 0)
+                            + (optional.age() ? 1 : 0);
+        int fixed = numberWidth + Math.max(0, actWidth) + maxCommand + widths + columns;
+        return target - fixed;
+    }
+
+    private static String renderPrintedNeedsRow(PrintedNeedParts part, PrintedNeedsColumns columns,
+                        boolean ascii) {
+        var cells = new ArrayList<String>();
+        var number = Integer.toString(part.number());
+        cells.add(" ".repeat(Math.max(0, columns.numberWidth() - number.length())) + number);
+        if (columns.actWidth() > 0) {
+            cells.add(padPrinted(part.act(), columns.actWidth(), ascii));
+        }
+        if (columns.id()) {
+            cells.add(padPrinted(part.id(), 6, ascii));
+        }
+        if (columns.scope()) {
+            cells.add(padPrinted(part.scope(), 8, ascii));
+        }
+        if (columns.subjectWidth() > 0) {
+            cells.add(padPrinted(part.subject(), columns.subjectWidth(), ascii));
+        }
+        if (columns.age()) {
+            cells.add(padLeftPrinted(part.age(), 6, ascii));
+        }
+        var line = new StringBuilder(String.join(" ", cells));
+        if (!part.command().isEmpty()) {
+            line.append(' ').append(part.command());
         }
         return line.toString();
-    }
-
-    private record PrintedFields(boolean id, boolean scope, boolean age, int remaining) {
-    }
-
-    private static PrintedFields fitPrintedFields(String id, String scope, String age, int remaining,
-                        int subjectMin) {
-        boolean includeId = !id.isBlank() && remaining - (6 + 1) >= subjectMin;
-        if (includeId) {
-            remaining -= 7;
-        }
-        boolean includeScope = !scope.isBlank() && remaining - (8 + 1) >= subjectMin;
-        if (includeScope) {
-            remaining -= 9;
-        }
-        boolean includeAge = !age.isBlank() && remaining - (6 + 1) >= subjectMin;
-        if (includeAge) {
-            remaining -= 7;
-        }
-        return new PrintedFields(includeId, includeScope, includeAge, remaining);
-    }
-
-    private static void appendPrintedField(StringBuilder line, String value, int width, boolean ascii) {
-        line.append(' ').append(padPrinted(value, width, ascii));
     }
 
     private static String printedText(String text, boolean ascii) {
@@ -708,6 +821,12 @@ public final class OverviewFormatting {
         var safe = truncatePrinted(text, width, ascii);
         int padding = width - TuiLayout.displayWidth(safe);
         return padding <= 0 ? safe : safe + " ".repeat(padding);
+    }
+
+    private static String padLeftPrinted(String text, int width, boolean ascii) {
+        var safe = truncatePrinted(text, width, ascii);
+        int padding = width - TuiLayout.displayWidth(safe);
+        return padding <= 0 ? safe : " ".repeat(padding) + safe;
     }
 
     /**

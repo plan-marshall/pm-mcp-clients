@@ -305,8 +305,8 @@ class WebDevicesCommandTest {
     @CsvSource(delimiter = '|', value = {
                         "en | rename | rename requires <deviceId> <newLabel>",
                         "de | rename | rename verlangt <deviceId> <newLabel>",
-                        "en | revoke | revoke requires <deviceId>, --others, or --all",
-                        "de | revoke | revoke verlangt <deviceId>, --others oder --all"})
+                        "en | revoke | revoke requires a device id or a list position <n>, --others, or --all",
+                        "de | revoke | revoke verlangt eine Ger\u00e4te-ID oder eine Listenposition <n>, --others oder --all"})
     @DisplayName("a rename or revoke missing its arguments is a usage error in the operator's language, on stderr with exit 2")
     void usageRefusalInTheOperatorsLanguage(String language, String action, String text) throws Exception {
         seedRuntimeRoutes(true);

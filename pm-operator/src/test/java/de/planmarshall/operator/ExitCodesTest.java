@@ -355,7 +355,16 @@ class ExitCodesTest {
                                                 .refusal(),
                             new Cases("find")
                                                 .success(ExitCodesTest::serveReads, ID, "--print")
-                                                .refusal(ID)
+                                                .refusal(ID),
+                            new Cases("completion")
+                                                .usage("bash", UNKNOWN_OPTION_TOKEN)
+                                                .success(ExitCodesTest::noRuntime, "bash")
+                                                .refusal(ExitCodesTest::noRuntime, test -> RefusalRenderer.linesOf(
+                                                                                        test.locale(), new OperatorRefusedException(
+                                                                                                            MessageCatalogue.format(test.locale(),
+                                                                                                                                "operator.completion.usage.unsupported",
+                                                                                                                                Map.of("shell", "fish")))),
+                                                                    "fish")
         );
         var registry = new LinkedHashMap<String, VerbCases>();
         for (var cases : all) {
@@ -806,7 +815,9 @@ class ExitCodesTest {
 
             assertEquals(2, code, label + " did not exit 2." + streams());
             assertEquals(MessageCatalogue.format(locale(), "operator.cli.unknown_option",
-                                Map.of("option", unknownOption)), err.toString().strip(), label + streams());
+                                                    Map.of("option", unknownOption, "verb", verb, "hint",
+                                                                        "pm-operator " + verb)),
+                                TestText.plain(err.toString()).strip(), label + streams());
         }
     }
 
@@ -845,8 +856,12 @@ class ExitCodesTest {
             var code = execute("runtime", "stop");
 
             assertEquals(4, code, streams());
-            assertEquals("stop: " + MessageCatalogue.format(locale(), OperatorGate.AGENT_REFUSED_KEY,
-                                Map.of(OperatorGate.MARKER_PARAM, marker)), err.toString().strip(), streams());
+            var expected = String.join("\n",
+                                "\u2717 " + MessageCatalogue.format(locale(), "operator.gate.agent.title",
+                                                    Map.of("act", "stop")),
+                                MessageCatalogue.format(locale(), "operator.gate.agent.cause", Map.of("marker", marker)),
+                                "\u2192 " + MessageCatalogue.format(locale(), "operator.gate.agent.fix", Map.of()));
+            assertEquals(expected, TestText.plain(err.toString()).strip(), streams());
             assertEquals("", out.toString(), streams());
         }
 
@@ -869,8 +884,12 @@ class ExitCodesTest {
                                 "runtime", "stop");
 
             assertEquals(4, code, streams());
-            assertEquals("stop: " + MessageCatalogue.format(locale(), OperatorGate.TERMINAL_REFUSED_KEY, Map.of()),
-                                err.toString().strip(), streams());
+            var expected = String.join("\n",
+                                "\u2717 " + MessageCatalogue.format(locale(), "operator.gate.terminal.title",
+                                                    Map.of("act", "stop")),
+                                MessageCatalogue.format(locale(), "operator.gate.terminal.cause", Map.of()),
+                                "\u2192 " + MessageCatalogue.format(locale(), "operator.gate.terminal.fix", Map.of()));
+            assertEquals(expected, TestText.plain(err.toString()).strip(), streams());
             assertEquals("", out.toString(), streams());
         }
     }

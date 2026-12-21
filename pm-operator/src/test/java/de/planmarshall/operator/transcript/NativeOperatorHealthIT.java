@@ -113,6 +113,21 @@ class NativeOperatorHealthIT {
         }
     }
 
+    @Test
+    @DisplayName("completion bash exits 0 and prints the static completion script in the native binary")
+    void completionBashExitsZero() throws Exception {
+        try (var process = run("completion", "bash")) {
+            var exit = process.awaitExit(WAIT);
+            var stdout = new String(process.stdout(), StandardCharsets.UTF_8);
+            assertNotNull(exit, "did not end; stderr: " + process.stderr());
+            assertAll(
+                                () -> assertEquals(0, exit.intValue(), "stderr: " + process.stderr()),
+                                () -> assertTrue(stdout.contains("_complete_pm-operator"), "stdout: " + stdout),
+                                () -> assertEquals("", process.stderr(), "stderr")
+            );
+        }
+    }
+
     private static void requireGraalVmEnvironment() {
         var missing = blank(System.getenv("GRAALVM_HOME")) || blank(System.getenv("JAVA_HOME"));
         if (Boolean.getBoolean("pm.it.native.required")) {

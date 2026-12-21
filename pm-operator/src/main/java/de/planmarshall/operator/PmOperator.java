@@ -15,6 +15,8 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.concurrent.Callable;
@@ -39,7 +41,7 @@ import picocli.CommandLine.Option;
  * nothing else: without a verb the console opens, and what to do first follows from the state of
  * the machine, so there is no verb {@code start} and no verb {@code onboard}. The console commands
  * {@code plans}, {@code plan <plan_id>}, {@code questions} and {@code answer} also run as direct
- * verbs.
+ * verbs, and {@code completion} prints the shell completion script from the same model.
  */
 @Command(name = "pm-operator", mixinStandardHelpOptions = true, versionProvider = PmOperator.Version.class,
                     subcommands = {
@@ -67,13 +69,17 @@ import picocli.CommandLine.Option;
                                         AcceptEditCommand.class,
                                         NeedsCommand.class,
                                         FindCommand.class,
-                                        CatalogueCommand.class
+                                        CatalogueCommand.class,
+                                        CompletionCommand.class
                     })
 @OperatorVerb
 public final class PmOperator implements Callable<Integer> {
 
     /** Exit code of a failed verb. */
     static final int EXIT_FAILURE = 1;
+
+    private static final String PROGRAM_NAME = "pm-operator";
+    private static final String OPERATOR_NAME_SPACE = PROGRAM_NAME + " ";
 
     private final @Nullable OperatorContext context;
 
@@ -85,7 +91,7 @@ public final class PmOperator implements Callable<Integer> {
     static final class Version implements CommandLine.IVersionProvider {
         @Override
         public String[] getVersion() {
-            return new String[]{"pm-operator " + PmVersion.current()};
+            return new String[]{OPERATOR_NAME_SPACE + PmVersion.current()};
         }
     }
 
@@ -128,7 +134,8 @@ public final class PmOperator implements Callable<Integer> {
         var ownsTerminal = context.ownsTerminal(terminal);
         context.useTerminal(terminal);
         try {
-            if (!TuiScreenDriver.availability(context, terminal, TuiLayout.MIN_COLUMNS).available()) {
+            if (!TuiScreenDriver.availability(context, terminal,
+                                TuiLayout.needed(TuiLayout.View.OVERVIEW)).available()) {
                 return null;
             }
             var out = AsciiOutput.of(new PrintWriter(terminal.writer(), true),
@@ -290,9 +297,23 @@ public final class PmOperator implements Callable<Integer> {
         var commandLine = new CommandLine(new PmOperator(context), new Factory(context));
         commandLine.setOut(out);
         commandLine.setErr(err);
+        addSubcommandHelpOptions(commandLine);
         applyResourceBundle(commandLine, MessageCatalogue.resourceBundle(context.locale()));
         applyTerminalCapability(commandLine, context);
         return commandLine;
+    }
+
+    private static void addSubcommandHelpOptions(CommandLine commandLine) {
+        for (var subcommand : commandLine.getSubcommands().values()) {
+            subcommand.addMixin("helpOption", new SubcommandHelp());
+            addSubcommandHelpOptions(subcommand);
+        }
+    }
+
+    /** The explicit help option a verb accepts, localized through the catalogue's standard key. */
+    static final class SubcommandHelp {
+        @Option(names = "--help", usageHelp = true, descriptionKey = "mixinStandardHelpOptions.help")
+        boolean help;
     }
 
     /**
@@ -385,27 +406,44 @@ public final class PmOperator implements Callable<Integer> {
         var text = ex instanceof CommandLine.UnmatchedArgumentException uae && !uae.getUnmatched().isEmpty()
                             ? formatUnmatchedMessage(ex.getCommandLine(),
                             TerminalSanitizer.sanitizeLine(uae.getUnmatched().get(0)).strip(),
-                            context.locale())
+                            context.locale(), context)
                             : TerminalSanitizer.sanitizeLine(ex.getMessage());
         // A usage error is human text, and a run that printed no document is not a machine-readable
         // run: it gets the ASCII table even when its argv says --json. A refusal or a verb's own
         // error stays on the machine-readable stream untouched.
-        writer.println(AsciiOutput.text(context.clientEnvironment().buildEnvironment(), text));
+        var painted = OperatorStyle.paintByLeadingGlyph(text, OperatorStyle.of(context));
+        writer.println(AsciiOutput.text(context.clientEnvironment().buildEnvironment(), painted));
         writer.flush();
         return CommandLine.ExitCode.USAGE;
     }
 
-    private static String formatUnmatchedMessage(CommandLine cmd, String first, String locale) {
+    private static String formatUnmatchedMessage(CommandLine cmd, String first, String locale,
+                        OperatorContext context) {
+        var console = context.isConsoleActive();
+        var prefix = console ? "operator.cli.console." : "operator.cli.";
         if (cmd.getParent() == null) {
             if (!first.startsWith("-")) {
-                return MessageCatalogue.format(locale, "operator.cli.unknown_verb", Map.of("verb", first));
+                return MessageCatalogue.format(locale, prefix + "unknown_verb", Map.of("verb", first));
             }
-            return MessageCatalogue.format(locale, "operator.cli.unknown_option", Map.of("option", first));
+            return MessageCatalogue.format(locale, prefix + "unknown_option",
+                                Map.of("option", first, "verb", PROGRAM_NAME, "hint", PROGRAM_NAME));
         }
+        var verb = commandPath(cmd);
         if (first.startsWith("-")) {
-            return MessageCatalogue.format(locale, "operator.cli.unknown_option", Map.of("option", first));
+            return MessageCatalogue.format(locale, prefix + "unknown_option",
+                                Map.of("option", first, "verb", verb, "hint", PROGRAM_NAME + " " + verb));
         }
-        return MessageCatalogue.format(locale, "operator.cli.unknown_argument", Map.of("argument", first));
+        return MessageCatalogue.format(locale, prefix + "unknown_argument",
+                            Map.of("argument", first, "verb", verb, "hint", PROGRAM_NAME + " " + verb));
+    }
+
+    private static String commandPath(CommandLine command) {
+        var parts = new ArrayDeque<String>();
+        for (var current = command; current != null && current.getParent() != null;
+             current = current.getParent()) {
+            parts.addFirst(current.getCommandName());
+        }
+        return String.join(" ", parts);
     }
 
     private static int handleExecutionException(Exception exception, CommandLine command,
@@ -416,8 +454,14 @@ public final class PmOperator implements Callable<Integer> {
         }
         if (exception instanceof OperatorSecurityException ose) {
             var message = TerminalSanitizer.sanitizeLine(ose.getMessage());
+            var refusalKey = ose.refusalKey();
             if (machineReadable) {
                 RefusalRenderer.renderJsonOperatorChecks(err, message);
+            } else if (refusalKey != null) {
+                var params = new LinkedHashMap<String, Object>(ose.refusalParams());
+                params.put("act", command.getCommandName());
+                RefusalRenderer.renderParts(err, context.locale(),
+                                    OperatorStyle.of(context, null), refusalKey, params);
             } else {
                 err.println(command.getCommandName() + ": " + message);
                 err.flush();

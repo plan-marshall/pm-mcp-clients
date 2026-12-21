@@ -96,7 +96,7 @@ pm › config roles --pro
  ─────────────────────────────────────────────────────────────────────────────
   pm-mcp-clients
     ◇ relay-hardening
-▶     ▸ fix-relay          Ended: merged (#214)            today 11:20
+›     ▸ fix-relay          Ended: merged (#214)            today 11:20
       ▸ relay-token-store  Started by relay-hardening (2 of 3)   11:21
     ▸ docs-typo            Ended: no change                today 09:02 · sent 09:40
   pm-mcp-core

@@ -45,6 +45,7 @@ import de.planmarshall.mock.MockRuntimeConfig;
 import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -379,7 +380,8 @@ class OverviewCommandTest {
 
             var consolePromptBuf = new StringWriter();
             AsciiOutput.of(new PrintWriter(consolePromptBuf, true), Map.of("LANG", "C"))
-                                .print(ConsolePrompt.format("en", List.of("1 question", "setup 2/7"), false));
+                                .print(ConsolePrompt.format("en", 1, null, false,
+                                                    new Style(false, false)));
             assertAsciiOutput("ConsolePrompt", consolePromptBuf.toString());
 
             var reviewDialogue = executeMockLangC(runningWork, "q\n", "epic", "findings", "relay-hardening");
@@ -519,14 +521,16 @@ class OverviewCommandTest {
         assertTrue(output.contains("! 1  plan-marshall · setup needs you"));
 
         // Plans in pm-mcp-clients
-        assertTrue(output.contains("! decision plan  Console history of answers"));
-        assertTrue(output.contains("refine · waiting for you"));
-        assertTrue(output.contains("plan  Overview resource of the runtime"));
-        assertTrue(output.contains("in epic client work · 7 of 12 tasks"));
+        assertTrue(output.lines().anyMatch(line -> line.contains("! decision plan  ")
+                            && line.contains("Console history of a") && line.contains("refine")
+                            && line.contains("waiting for you")), output);
+        assertTrue(output.lines().anyMatch(line -> line.contains("plan  Overview resour")
+                            && line.contains("execute") && line.contains("running")), output);
+        assertTrue(output.contains("in epic client work · 7 of 12 tasks"), output);
         assertTrue(output.contains("pull request #214"), output);
 
         // Off-track signal on Message catalogue
-        assertTrue(output.contains("plan  Message catalogue"));
+        assertTrue(output.contains("plan  Message catalogue"), output);
         assertTrue(output.contains("off track: repeating"));
 
         // Alongside landings
@@ -566,12 +570,12 @@ class OverviewCommandTest {
         var output = out.toString();
         assertTrue(output.contains("epic  client work"));
         assertTrue(output.contains("1 running · 3 staged"), output);
-        assertTrue(output.contains("├─"));
-        assertTrue(output.contains("Overview resource of the runtime"));
-        assertTrue(output.contains("└─"));
+        assertTrue(output.contains("├─"), output);
+        assertTrue(output.contains("Overview resour"), output);
+        assertTrue(output.contains("└─"), output);
         assertTrue(output.contains("Message catalog"), output);
-        assertTrue(output.contains("without epic"));
-        assertTrue(output.contains("Console history of answers"));
+        assertTrue(output.contains("without epic"), output);
+        assertTrue(output.contains("Console history"), output);
     }
 
     @Test

@@ -210,7 +210,7 @@ class PmOperatorTest {
     class CommandTree {
 
         /**
-         * The registered verbs, stated as the contract expectation: the 25 subcommands of
+         * The registered verbs, stated as the contract expectation: the 26 subcommands of
          * {@code PmOperator}'s {@code @Command}. The test keeps its own copy rather than reading the
          * design document (ADR 002), as the specification of the command line asks.
          */
@@ -218,7 +218,7 @@ class PmOperatorTest {
                             "status", "plans", "web", "runtime", "drain", "config", "credentials",
                             "project", "projects", "client", "plan", "epic", "recipe", "lesson",
                             "questions", "answer", "reports", "system", "cleanup", "enrol-harness",
-                            "roles", "accept-edit", "needs", "find", "catalogue");
+                            "roles", "accept-edit", "needs", "find", "catalogue", "completion");
 
         private List<String> registeredVerbs() {
             return Arrays.stream(PmOperator.class.getAnnotation(Command.class).subcommands())
@@ -227,7 +227,7 @@ class PmOperatorTest {
         }
 
         @Test
-        @DisplayName("registers exactly the 25 verbs of the contract")
+        @DisplayName("registers exactly the 26 verbs of the contract")
         void registersTheContractVerbs() {
             assertEquals(CONTRACT_VERBS, new TreeSet<>(registeredVerbs()));
         }
@@ -339,7 +339,7 @@ class PmOperatorTest {
         @DisplayName("bare web prints usage")
         void bareWeb() {
             assertEquals(0, run("web"));
-            assertTrue(out.toString().contains("Usage: pm-operator web"));
+            assertTrue(out.toString().contains("web open"), out.toString());
         }
 
         @Test

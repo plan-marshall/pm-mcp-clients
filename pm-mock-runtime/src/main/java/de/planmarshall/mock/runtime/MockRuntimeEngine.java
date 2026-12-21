@@ -1715,9 +1715,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         // Validate the candidate's fixtures before anything is cleared, so a failed switch leaves
         // the active scenario and every stateful fixture untouched.
         requireObjectRepresentations(scenario);
-        validateRuntimeFixture(scenario);
-        StartRegistry.validateEndedWork(scenario, scenario.start());
-        validateStateFacts(scenario, scenario.start());
+        validateScenarioStart(scenario);
         this.currentScenario.set(scenario);
         this.currentStateId.set(scenario.start());
         this.fixtureStateId.set(scenario.start());
@@ -1738,9 +1736,24 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
+     * Validates a scenario's start state before any store is cleared or the active scenario is
+     * replaced: the runtime fixture, the ended work, the state facts and the designer seed.
+     *
+     * @param scenario the candidate or active scenario
+     */
+    private void validateScenarioStart(Scenario scenario) {
+        requireObjectRepresentations(scenario);
+        validateRuntimeFixture(scenario);
+        StartRegistry.validateEndedWork(scenario, scenario.start());
+        validateStateFacts(scenario, scenario.start());
+        DesignerRegistry.validateSeed(scenario, scenario.start());
+    }
+
+    /**
      * Resets the active scenario back to its start state.
      */
     public synchronized void reset() {
+        validateScenarioStart(currentScenario.get());
         offeredOperatorLinks.clear();
         operatorActs.clear();
         configRoutes.clear();

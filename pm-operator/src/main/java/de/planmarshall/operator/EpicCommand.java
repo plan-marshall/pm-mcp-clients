@@ -150,10 +150,8 @@ public final class EpicCommand implements Callable<Integer> {
     private void printNeeds(PrintWriter out, String locale, String epicId, HashSet<String> planIds) {
         var result = collectEpicNeeds(epicId, planIds);
         var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-        int number = 1;
-        for (var item : result.items()) {
-            out.println("  " + OverviewFormatting.printedNeedsRow(number++, item, locale,
-                                context.clock(), 78, ascii));
+        for (var row : OverviewFormatting.printedNeedsRows(result.items(), 1, locale, context.clock(), 78, ascii)) {
+            out.println("  " + row);
         }
         if (result.failedPage() > 0) {
             out.println("  " + MessageCatalogue.format(locale, "operator.needs.partial",

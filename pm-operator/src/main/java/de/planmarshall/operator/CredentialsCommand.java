@@ -539,7 +539,8 @@ public final class CredentialsCommand implements Callable<Integer> {
             if (line == null) {
                 return Confirmation.NO_INPUT;
             }
-            return "y".equalsIgnoreCase(line.trim()) ? Confirmation.STORE : Confirmation.BACK;
+            var yes = MessageCatalogue.format(locale(), "operator.key.yes", Map.of());
+            return yes.equalsIgnoreCase(line.trim()) ? Confirmation.STORE : Confirmation.BACK;
         } catch (UserInterruptException _) {
             // The interrupt is the exit-code table's 130, not a declined confirmation.
             throw new StartPrompt.InterruptException();

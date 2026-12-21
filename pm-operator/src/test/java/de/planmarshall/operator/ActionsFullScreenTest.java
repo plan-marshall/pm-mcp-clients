@@ -424,18 +424,18 @@ class ActionsFullScreenTest {
                                 && ControlFixture.shows(virtual, "What needs you"));
             for (int step = 0; step < 30; step++) {
                 var selected = virtual.screen().lines().stream()
-                                    .filter(line -> line.startsWith("\u25b6")).findFirst().orElse("");
+                                    .filter(line -> line.startsWith("\u203a")).findFirst().orElse("");
                 if (selected.contains("Fix Relay Transport") && selected.contains("execute")) {
                     break;
                 }
                 var before = selected;
                 virtual.type("j");
                 ControlFixture.await(() -> virtual.screen().lines().stream()
-                                    .filter(line -> line.startsWith("\u25b6")).findFirst()
+                                    .filter(line -> line.startsWith("\u203a")).findFirst()
                                     .map(line -> !line.equals(before)).orElse(false));
             }
             ControlFixture.await(() -> virtual.screen().lines().stream()
-                                .anyMatch(line -> line.startsWith("\u25b6")
+                                .anyMatch(line -> line.startsWith("\u203a")
                                                     && line.contains("Fix Relay Transport") && line.contains("execute")));
             virtual.type("\r");
             ControlFixture.await(() -> ControlFixture.shows(virtual, "phase execute"));
@@ -474,10 +474,10 @@ class ActionsFullScreenTest {
 
     private static void select(VirtualScreenTerminal virtual, String title) throws Exception {
         ControlFixture.await(() -> virtual.screen().lines().stream()
-                            .anyMatch(line -> line.startsWith("\u25b6")));
+                            .anyMatch(line -> line.startsWith("\u203a")));
         for (int step = 0; step < 12; step++) {
             var current = virtual.screen().lines().stream()
-                                .filter(line -> line.startsWith("\u25b6"))
+                                .filter(line -> line.startsWith("\u203a"))
                                 .findFirst()
                                 .orElse("");
             if (current.contains(title)) {
@@ -485,7 +485,7 @@ class ActionsFullScreenTest {
             }
             virtual.type("j");
             ControlFixture.await(() -> virtual.screen().lines().stream()
-                                .filter(line -> line.startsWith("\u25b6"))
+                                .filter(line -> line.startsWith("\u203a"))
                                 .findFirst()
                                 .map(line -> !line.equals(current))
                                 .orElse(false));

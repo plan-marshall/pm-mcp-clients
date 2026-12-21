@@ -237,13 +237,40 @@ public final class TuiScreenDriver {
      * @param availability the verdict of {@link #availability}
      */
     public static void printUnavailable(OperatorContext context, PrintWriter err,
-                        FullScreenAvailability availability) {
+                        FullScreenAvailability availability, TuiLayout.View view, int actualColumns) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(err, "err");
         Objects.requireNonNull(availability, "availability");
-        err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                            availability.messageKey(), Map.of()));
+        err.println(unavailableLine(context.clientEnvironment().locale(), view, availability, actualColumns));
         err.flush();
+    }
+
+    /**
+     * Formats the refusal line of one full-screen view on this terminal: a too-narrow line names
+     * the width the view needs and the width the terminal has; every other reason uses its own
+     * catalogue line.
+     *
+     * @param locale        the interface locale
+     * @param view          the full-screen view
+     * @param availability  the verdict
+     * @param actualColumns the terminal's width in cells
+     * @return the refusal line
+     */
+    public static String unavailableLine(String locale, TuiLayout.View view, FullScreenAvailability availability,
+                        int actualColumns) {
+        Objects.requireNonNull(locale, "locale");
+        Objects.requireNonNull(view, "view");
+        Objects.requireNonNull(availability, "availability");
+        if (availability.reason() != FullScreenAvailability.Reason.TOO_NARROW) {
+            return MessageCatalogue.format(locale, availability.messageKey(), Map.of());
+        }
+        var key = switch (view) {
+            case SYSTEM -> "operator.system.too_narrow";
+            case OVERVIEW -> "operator.overview.too_narrow";
+            default -> "operator.tui.unavailable.too_narrow";
+        };
+        return MessageCatalogue.format(locale, key, Map.of(
+                            "needed", TuiLayout.needed(view), "actual", Math.max(0, actualColumns)));
     }
 
     /**
@@ -281,9 +308,10 @@ public final class TuiScreenDriver {
     public Result run(Renderer renderer, KeyHandler handler) throws IOException {
         Objects.requireNonNull(renderer, "renderer");
         Objects.requireNonNull(handler, "handler");
-        if (terminal.getColumns() < TuiLayout.MIN_COLUMNS) {
-            terminal.writer().println(layout.text(layout.style().paint(Style.Role.ATTENTION,
-                                MessageCatalogue.format(locale, "operator.overview.too_narrow", Map.of()))));
+        if (terminal.getColumns() < TuiLayout.needed(TuiLayout.View.OVERVIEW)) {
+            terminal.writer().println(layout.text(unavailableLine(locale, TuiLayout.View.OVERVIEW,
+                                FullScreenAvailability.refused(FullScreenAvailability.Reason.TOO_NARROW),
+                                terminal.getColumns())));
             terminal.writer().flush();
             return Result.TOO_NARROW;
         }

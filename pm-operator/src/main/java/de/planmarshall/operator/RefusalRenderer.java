@@ -172,6 +172,28 @@ public final class RefusalRenderer {
     }
 
     /**
+     * Prints a refusal written to the three-text rule from its own catalogue keys
+     * {@code <key>.title}, {@code <key>.cause} and {@code <key>.fix}.
+     *
+     * @param out     the writer of the refusal
+     * @param locale  the interface locale
+     * @param style   the colour roles and weights the terminal allows
+     * @param key     the catalogue key prefix of the three texts
+     * @param params  the placeholder arguments of the texts
+     */
+    public static void renderParts(PrintWriter out, @Nullable String locale, Style style, String key,
+                        Map<String, ?> params) {
+        out.println(style.paint(Style.Role.DANGER,
+                            GLYPH_REFUSED + MessageCatalogue.format(locale, key + OperatorRefusedException.PART_TITLE,
+                                                sanitized(params))));
+        out.println(MessageCatalogue.format(locale, key + OperatorRefusedException.PART_CAUSE, sanitized(params)));
+        out.println(style.paint(Style.Role.RUNNING,
+                            GLYPH_FIX + MessageCatalogue.format(locale, key + OperatorRefusedException.PART_FIX,
+                                                sanitized(params))));
+        out.flush();
+    }
+
+    /**
      * Renders the refusal to a writer.
      */
     public static void render(PrintWriter out, @Nullable String locale, @Nullable ApiErrorCode code) {

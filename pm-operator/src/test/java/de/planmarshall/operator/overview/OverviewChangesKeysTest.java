@@ -181,9 +181,8 @@ class OverviewChangesKeysTest {
     }
 
     private String statusText() {
-        return app.buildScreen().rows().stream().map(TuiRow::line)
-                            .filter(line -> line.startsWith("  "))
-                            .reduce("", (all, line) -> all + "\n" + line);
+        var status = app.buildScreen().status();
+        return status == null ? "" : status;
     }
 
     private void selectNaming(String text) {

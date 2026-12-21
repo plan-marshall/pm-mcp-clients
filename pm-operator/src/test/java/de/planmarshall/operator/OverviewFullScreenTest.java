@@ -412,7 +412,7 @@ class OverviewFullScreenTest {
 
             // 3. Move down to second plan (pln-overview-resource, belongs to epc-client-work)
             virtual.type("j");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("▶") && l.contains("Overview resource")));
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("\u203a") && l.contains("Overview resource")));
 
             // 4. Press 'e' -> jumps to parent epic in by epic view!
             virtual.type("e");
@@ -602,7 +602,7 @@ class OverviewFullScreenTest {
 
             // Move to second plan: pln-overview-resource (which has PR #214)
             virtual.type("j");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("▶") && l.contains("Overview resource")));
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("\u203a") && l.contains("Overview resource")));
 
             // Before ?: PR URL not in screen lines
             assertFalse(virtual.screen().lines().stream().anyMatch(l -> l.contains("https://")));
@@ -628,7 +628,7 @@ class OverviewFullScreenTest {
             int exitCode = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "plans");
 
             assertEquals(0, exitCode);
-            assertTrue(err.toString().contains("too narrow"),
+            assertTrue(err.toString().contains("needs 60 columns, this terminal has 50"),
                                 "expected the too-narrow reason; err=" + err);
             assertTrue(out.toString().contains("pm-mcp-clients"),
                                 "expected status tree output; out=" + out);
@@ -673,7 +673,7 @@ class OverviewFullScreenTest {
 
             // Move to second plan: pln-overview-resource
             virtual.type("j");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("▶") && l.contains("Overview resource")));
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("\u203a") && l.contains("Overview resource")));
 
             // Trigger SSE event
             await(() -> activeStream.get() != null);
@@ -691,7 +691,7 @@ class OverviewFullScreenTest {
             delay(100L);
 
             // Selection remains on Overview resource
-            assertTrue(virtual.screen().lines().stream().anyMatch(l -> l.contains("▶") && l.contains("Overview resource")));
+            assertTrue(virtual.screen().lines().stream().anyMatch(l -> l.contains("\u203a") && l.contains("Overview resource")));
 
             virtual.type("q");
             join(thread);

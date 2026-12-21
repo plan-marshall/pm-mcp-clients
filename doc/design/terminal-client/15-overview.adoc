@@ -30,7 +30,7 @@ What the overview of running work shows and in which order is link:../shared/pla
  plan-marshall  Running work · projects                           ● connected
  ─────────────────────────────────────────────────────────────────────────────
  ! 2  [CL] pm-mcp-clients      3 plans · 1 epic                    2 min ago
-▶     [CR] pm-mcp-core         2 plans                                     9 min ago
+›     [CR] pm-mcp-core         2 plans                                     9 min ago
       [MC] plan-marshall-mcp   1 epic                              1 h ago
  ! 1  [PM] plan-marshall       setup needs you
  ─────────────────────────────────────────────────────────────────────────────
@@ -45,7 +45,8 @@ What the overview of running work shows and in which order is link:../shared/pla
 * *Paused glyph*: `‖` (`Glyphs.PAUSED`, U+2016) is the single-cell glyph of the paused, pausing and held states in every layout; `⏸` is not drawn.
 * *Ended today*: plans that ended today from the ended-work API read `shipped HH:mm #N` or `failed HH:mm`; Waiting plans read `paused at <phase> · <reason>`.
 * *Minimum height*: the full-screen view needs at least 20 rows (`TuiLayout.MIN_ROWS`); below 20 rows it does not draw and names the reason `operator.tui.unavailable.too_small`.
-* *List*: one row per project, plan, or epic, the selected one marked `▶` and drawn inverted; it scrolls when it is longer than the screen, with `↑ 3 more` and `↓ 5 more` at its edges. Rows follow a single column grid (<<full-screen-grid>>).
+* *Status row*: a refusal, a disabled reason or a dropped-mnemonic note is drawn in the frame's status row — the last line of the body area, above the footer rule, reserved from the scrolling list so the selection and scroll position never hide it. The row belongs to the frame, never to the list's rows, and the next key the view handles clears it; typing at the filter bar and moving inside an open menu leave it standing until then.
+* *List*: one row per project, plan, or epic, the selected one marked `›` (`Glyphs.SELECTION`; ASCII `>`) and drawn inverted; the selection marker is no state glyph, so a selected running row reads `› ▶ running`; it scrolls when it is longer than the screen, with `3 more above` and `5 more below` at its edges, and below the width that fits the words with `↑ 3 more` and `↓ 5 more` (ASCII `^ 3 more`, `v 5 more`). Rows follow a single column grid (<<full-screen-grid>>).
 * *Mark*: a project's or an epic's letters stand in brackets at the start of its row (`[CL]`, `[RH]`); colour is optional and never needed to tell two apart (link:../web-app/components-identity.adoc#sizes[Identity Marks, Sizes and Forced Colours]).
 * *Footer*: the keys that apply here, filled by priority: `q leave` is kept at the documented widths,
   `? help` is drawn while every cell fits, and otherwise the line ends with `? more`, the same `?` key
@@ -74,7 +75,7 @@ Every row of the overview, the plan view, the reports, the system view, the epic
 
 |marker
 |2
-|`▶` for the selection, else blank
+|`›` for the selection, else blank; the ASCII form is `>`
 
 |need
 |12
@@ -130,7 +131,7 @@ By plan:
 ----
 plan-marshall  Running work · pm-mcp-clients · by plan                                                      ● connected
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-▶ ! decision   ! waiting    ▸ plan  Drop the legacy endpoints        finalize · waiting for you
+› ! decision   ! waiting    ▸ plan  Drop the legacy endpoints        finalize · waiting for you
     53 d 8 h · 53 d 5 h in this phase · 4 of 4 tasks
                ▶ running    ▸ plan  Fix Relay Transport              execute
     53 d 7 h · 53 d 5 h in this phase · 2 of 3 tasks · in ◇ Relay Hardening · off track: repeating · #214
@@ -148,7 +149,7 @@ By epic:
 ----
 plan-marshall  Running work · pm-mcp-clients · by epic                                                      ● connected
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-▶                      [RH] ◇ epic  Relay Hardening                  1 running · 3 staged
+›                      [RH] ◇ epic  Relay Hardening                  1 running · 3 staged
     56 d 23 h · 4 of 9 plans
                ▶ running        └─ ▸ plan  Fix Relay Transport       execute
     54 d 1 h · 53 d 23 h in this phase · 2 of 3 tasks · off track: repeating · #214
@@ -716,7 +717,7 @@ What ended work lists is link:../shared/plan-overview.adoc#ended[Plan Overview, 
 ----
  plan-marshall  Ended work · pm-mcp-clients                       ● connected
  ─────────────────────────────────────────────────────────────────────────────
-▶ merged      ▸ plan  Relay drops events on reconnect   #211 · Mon 18:40
+› merged      ▸ plan  Relay drops events on reconnect   #211 · Mon 18:40
   cancelled   ▸ plan  Fix the relay's event loss        yesterday 18:40
               the approach is replaced by plan relay-v2
   completed   ◇ epic  client bootstrap                  12 Sep, 09:10

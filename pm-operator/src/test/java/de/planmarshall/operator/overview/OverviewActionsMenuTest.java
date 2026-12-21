@@ -148,7 +148,8 @@ class OverviewActionsMenuTest {
     }
 
     private String lastLine() {
-        return app.buildScreen().rows().getLast().line().trim();
+        var status = app.buildScreen().status();
+        return status == null ? "" : status.trim();
     }
 
     private static String endedPage(String projectId, String itemId, String kind) {

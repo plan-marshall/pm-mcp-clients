@@ -37,6 +37,7 @@ import de.planmarshall.api.project.EnrolledProject;
 import de.planmarshall.api.project.ProjectExplorer;
 import de.planmarshall.api.project.ProjectReadiness;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.tui.Glyphs;
 
 /**
@@ -59,7 +60,6 @@ public final class ProjectSelector {
     private static final String GIT_MARKER = ".git";
     private static final String QUESTION = "?";
     private static final String PROMPT_SUFFIX = "  " + Glyphs.CHEVRON + " ";
-    private static final String LEAVE = "q";
     private static final int LEAVE_CODE = 0;
     private static final int NEEDS_INPUT_CODE = 3;
     private static final int FAILURE_CODE = 1;
@@ -428,7 +428,7 @@ public final class ProjectSelector {
             } catch (EndOfFileException _) {
                 return new PlanDecision(null, false, LEAVE_CODE);
             }
-            if (leavesPlan(answer)) {
+            if (leavesPlan(locale, answer)) {
                 return new PlanDecision(null, false, LEAVE_CODE);
             }
             var trimmed = Objects.requireNonNull(answer).trim();
@@ -443,12 +443,12 @@ public final class ProjectSelector {
         return new PlanDecision(null, false, FAILURE_CODE);
     }
 
-    private static boolean leavesPlan(@Nullable String answer) {
+    private static boolean leavesPlan(String locale, @Nullable String answer) {
         if (answer == null) {
             return true;
         }
         var trimmed = answer.trim();
-        return trimmed.isEmpty() || LEAVE.equalsIgnoreCase(trimmed);
+        return trimmed.isEmpty() || ChoicePrompt.isLeave(locale, trimmed);
     }
 
     /**
@@ -486,16 +486,21 @@ public final class ProjectSelector {
     }
 
     /**
+     * Reads the choice of the project selector in the operator's language: a number, an exact id,
+     * or the leave key the prompt prints.
+     *
+     * @param locale   the interface locale
      * @param text     the operator's answer
      * @param projects the projects as they were printed
      * @return the chosen project, or {@code null} for _leave_
      */
-    public static @Nullable EnrolledProject parseChoice(@Nullable String text, List<EnrolledProject> projects) {
+    public static @Nullable EnrolledProject parseChoice(String locale, @Nullable String text,
+                        List<EnrolledProject> projects) {
         if (text == null) {
             return null;
         }
         var answer = text.trim();
-        if (answer.isEmpty() || LEAVE.equalsIgnoreCase(answer)) {
+        if (answer.isEmpty() || ChoicePrompt.isLeave(locale, answer)) {
             return null;
         }
         try {
@@ -711,10 +716,10 @@ public final class ProjectSelector {
                 return Decision.left();
             }
             var trimmed = answer.trim();
-            if (trimmed.isEmpty() || LEAVE.equalsIgnoreCase(trimmed)) {
+            if (trimmed.isEmpty() || ChoicePrompt.isLeave(locale, trimmed)) {
                 return Decision.left();
             }
-            var chosen = parseChoice(trimmed, projects);
+            var chosen = parseChoice(locale, trimmed, projects);
             if (chosen != null) {
                 return Decision.chosen(chosen);
             }

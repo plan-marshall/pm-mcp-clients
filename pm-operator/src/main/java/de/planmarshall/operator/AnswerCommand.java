@@ -185,18 +185,7 @@ public final class AnswerCommand implements Callable<Integer> {
             return unreadable(out, locale);
         }
         if (qResponse.status() == 404) {
-            // A body that names its cause words the refusal, as `plan <id>` does; a bare 404 keeps
-            // the decision's own line on stderr.
-            out.flush();
-            var verb = ACTION_ANSWER + " " + questionId;
-            var refusal = new OperatorRefusedException(verb, qResponse);
-            if (refusal.rawCode() != null || refusal.serverMessage() != null) {
-                return PlanCommand.refuseRead(spec.commandLine().getErr(), locale, verb, qResponse);
-            }
-            var err = spec.commandLine().getErr();
-            err.println(MessageCatalogue.format(locale, "operator.decision.not_found", Map.of(ID_KEY, questionId)));
-            err.flush();
-            return 1;
+            return handleNotFound(qResponse, out, locale);
         }
         var envelope = qResponse.status() == 200 ? identified(qResponse) : null;
         if (envelope == null) {
@@ -213,6 +202,28 @@ public final class AnswerCommand implements Callable<Integer> {
         printDecisionDetail(out, envelope, locale);
         out.flush();
         return 0;
+    }
+
+    private int handleNotFound(HttpResponse qResponse, PrintWriter out, String locale) {
+        // A body that names its cause words the refusal, as `plan <id>` does; a bare 404 keeps
+        // the decision's own line on stderr.
+        out.flush();
+        var verb = ACTION_ANSWER + " " + questionId;
+        var refusal = new OperatorRefusedException(verb, qResponse);
+        if (refusal.code() == ApiErrorCode.SCOPE_NOT_FOUND
+                            || "scope_not_found".equals(refusal.rawCode())) {
+            RefusalRenderer.renderParts(spec.commandLine().getErr(), locale, OperatorStyle.of(context),
+                                "operator.answer.not_found",
+                                Map.of(ID_KEY, TerminalSanitizer.sanitizeLine(questionId == null ? "" : questionId)));
+            return 1;
+        }
+        if (refusal.rawCode() != null || refusal.serverMessage() != null) {
+            return PlanCommand.refuseRead(spec.commandLine().getErr(), locale, verb, qResponse);
+        }
+        var err = spec.commandLine().getErr();
+        err.println(MessageCatalogue.format(locale, "operator.decision.not_found", Map.of(ID_KEY, questionId)));
+        err.flush();
+        return 1;
     }
 
     private void printNoInput(PrintWriter out, DecisionEnvelope envelope, String locale) {

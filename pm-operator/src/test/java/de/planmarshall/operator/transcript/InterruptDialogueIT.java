@@ -134,7 +134,7 @@ class InterruptDialogueIT {
             // The onboarding runs inside the console, which always exits with 0 (01-commands.adoc
             // #exit-codes): Ctrl+C leaves the dialogue back to the console's prompt, nothing sent.
             DialogueHarness.type(session, INTERRUPT);
-            awaitPrompt(session, "pm [setup 0/7");
+            awaitPrompt(session, "pm \u203a");
             DialogueHarness.type(session, "exit\n");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 

@@ -275,7 +275,7 @@ class SystemFullScreenTest {
     }
 
     private static String selectedRow(VirtualScreenTerminal virtual) {
-        return virtual.screen().lines().stream().filter(line -> line.startsWith("\u25b6")).findFirst().orElse("");
+        return virtual.screen().lines().stream().filter(line -> line.startsWith("\u203a")).findFirst().orElse("");
     }
 
     /** Starts the view and opens the system level with {@code S}. */
@@ -552,7 +552,7 @@ class SystemFullScreenTest {
             var exit = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "system");
 
             assertEquals(0, exit);
-            assertTrue(err.toString().contains("too narrow"), err.toString());
+            assertTrue(err.toString().contains("needs 60 columns, this terminal has 50"), err.toString());
             assertTrue(out.toString().contains("Runtime"), out.toString());
             assertTrue(out.toString().contains("System"), out.toString());
         }

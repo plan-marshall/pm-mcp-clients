@@ -134,7 +134,8 @@ public final class PlansCommand implements Callable<Integer> {
 
         try {
             var availability = terminal == null ? null
-                                : TuiScreenDriver.availability(context, terminal, TuiLayout.MIN_COLUMNS);
+                                : TuiScreenDriver.availability(context, terminal,
+                                TuiLayout.needed(TuiLayout.View.OVERVIEW));
             boolean canOpen = !json && availability != null && availability.available();
 
             if (canOpen) {
@@ -142,7 +143,8 @@ public final class PlansCommand implements Callable<Integer> {
             }
 
             if (!json && availability != null) {
-                TuiScreenDriver.printUnavailable(context, spec.commandLine().getErr(), availability);
+                TuiScreenDriver.printUnavailable(context, spec.commandLine().getErr(), availability,
+                                    TuiLayout.View.OVERVIEW, terminal.getColumns());
             }
             return delegateToStatus();
         } finally {

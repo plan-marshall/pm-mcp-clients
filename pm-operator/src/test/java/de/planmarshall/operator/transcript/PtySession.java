@@ -44,10 +44,12 @@ public final class PtySession implements AutoCloseable {
     private static final String SHELL = "/bin/sh";
     private static final Duration POLL = Duration.ofMillis(25);
 
-    /** The console's prompt without badges and with them; a screen line ends at the last glyph. */
+    /** The console's prompt forms: bare, with the needs count, lifecycle, and ASCII. */
     private static final String CONSOLE_PROMPT_BARE = "pm \u203a";
     private static final String CONSOLE_PROMPT_ASCII = "pm >";
     private static final String CONSOLE_PROMPT_BADGED = "pm [";
+    private static final String CONSOLE_PROMPT_NEEDS = "pm !";
+    private static final String CONSOLE_PROMPT_LIFECYCLE = "pm (";
 
     private final Process process;
     private final OutputStream stdin;
@@ -168,7 +170,9 @@ public final class PtySession implements AutoCloseable {
         var screen = screenText();
         return screen.contains(CONSOLE_PROMPT_BARE)
                             || screen.contains(CONSOLE_PROMPT_ASCII)
-                            || screen.contains(CONSOLE_PROMPT_BADGED);
+                            || screen.contains(CONSOLE_PROMPT_BADGED)
+                            || screen.contains(CONSOLE_PROMPT_NEEDS)
+                            || screen.contains(CONSOLE_PROMPT_LIFECYCLE);
     }
 
     /**
