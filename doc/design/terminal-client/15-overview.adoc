@@ -533,6 +533,8 @@ with `? more` when it does not hold them all (<<full-screen-footer>>)
 * Every cell is truncated to the terminal's column width without splitting a surrogate pair or a
   wide glyph; a truncated cell ends in `…` (`U+2026`). A cell's display width is its number of
   columns, not its number of `char`s.
+* The reports level needs its fixed report columns (`ReportsLevel`: 24 for the id and 44 for the
+  subject) plus the two-cell marker, 70 columns, and does not open below them.
 
 * `?` shows the row's details as the overlay has room for them, whatever the width: the same text
   the details line would show on a wide terminal, cut to the box's width, and its tail left out of a

@@ -57,7 +57,7 @@ public final class RuntimeCommand implements Callable<Integer> {
     private static final String DRAIN = "drain";
     private static final String CHECK_UPDATES = "check_updates";
     private static final String CONSENT_STATE = "runtime.update-consent";
-    private static final String PROGRESS_MARK = "\u25d0 ";
+    private static final String PROGRESS_MARK = Glyphs.PROGRESS + " ";
     private static final String PARAM_INSTALLED = "installed";
     private static final String PARAM_VERSION = "version";
 

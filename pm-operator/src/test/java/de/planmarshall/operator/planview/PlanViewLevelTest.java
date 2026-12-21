@@ -22,8 +22,11 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import de.planmarshall.api.control.HoldRecord;
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.process.NodeState;
 import de.planmarshall.api.process.ProcessTree;
+import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiKeyRegistry;
@@ -723,13 +726,25 @@ class PlanViewLevelTest {
     }
 
     @Test
-    @DisplayName("the plan line of a held plan names its hold")
+    @DisplayName("the plan line of a held plan names its hold built from the production hold record")
     void heldPlanLineNamesHold() throws Exception {
         var tree = TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"held\"");
-        var view = new PlanViewLevel(ProcessTree.fromJson(tree), null, "holds: a condition since 14:02");
+        var hold = HoldRecord.fromMap(JsonTree.asObject(JsonTree.parse("""
+                            {"hold_id":"h-1","subject_id":"fix-relay","subject_kind":"plan",
+                             "kind":"condition","cause":"waiting for the base",
+                             "attempts":1,"acts":["release"]}
+                            """)));
+        var holdText = OverviewFormatting.holdText("en", hold);
+        var view = new PlanViewLevel(ProcessTree.fromJson(tree), null, holdText);
         var line = view.rows("en").stream().filter(row -> PlanViewLevel.SUMMARY_ROW_ID.equals(row.id()))
                             .map(TuiRow::line).findFirst().orElse("");
-        assertTrue(line.contains("holds: a condition since 14:02"), line);
+        var unknownKind = new HoldRecord("h-2", "fix-relay", "plan", "mystery", "cause", 1, null, null, null,
+                            null, null, null, List.of(), null);
+        assertAll(
+                            () -> assertTrue(holdText.contains("holds: a condition"), String.valueOf(holdText)),
+                            () -> assertTrue(line.contains("holds: a condition"), line),
+                            () -> assertEquals("holds: mystery", OverviewFormatting.holdText("en", unknownKind)),
+                            () -> assertNull(OverviewFormatting.holdText("en", null)));
     }
 
     @Test

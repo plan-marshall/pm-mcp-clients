@@ -9,7 +9,9 @@
  */
 package de.planmarshall.exec;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -166,6 +168,47 @@ class LauncherTest {
                             + "\"egress\":\"not_applicable\",\"resolver\":\"not_applicable\","
                             + "\"seccomp\":\"not_applicable\",\"signal\":\"not_applicable\"}}",
                     out());
+        }
+
+        @Test
+        @DisplayName("a kernel that lets the forbidden outside read through reports filesystem not_refusing")
+        void forbiddenReadLetThrough() throws Exception {
+            var kernel = new FakeKernel(3);
+            kernel.letForbiddenReadThrough = true;
+            var write = Files.createDirectories(temp.resolve("allowed"));
+
+            int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check", "--write", write.toString()));
+
+            assertEquals(0, exit);
+            assertTrue(out().contains("\"filesystem\":\"not_refusing\""), out());
+        }
+
+        @Test
+        @DisplayName("an outside path that cannot be written is never reported enforced")
+        void outsideNotWritable() throws Exception {
+            var kernel = new FakeKernel(3);
+            kernel.outsideUnwritable = true;
+            var write = Files.createDirectories(temp.resolve("allowed"));
+
+            int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check", "--write", write.toString()));
+
+            assertEquals(0, exit);
+            assertAll(
+                    () -> assertTrue(out().contains("\"filesystem\":\"not_established\""), out()),
+                    () -> assertFalse(out().contains("\"filesystem\":\"enforced\""), out()));
+        }
+
+        @Test
+        @DisplayName("a failing inside read positive control reports control_failed")
+        void insideReadControlFails() throws Exception {
+            var kernel = new FakeKernel(3);
+            kernel.refuseReadsAfterConfinement = true;
+            var write = Files.createDirectories(temp.resolve("allowed"));
+
+            int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check", "--write", write.toString()));
+
+            assertEquals(0, exit);
+            assertTrue(out().contains("\"filesystem\":\"control_failed\""), out());
         }
 
         @Test

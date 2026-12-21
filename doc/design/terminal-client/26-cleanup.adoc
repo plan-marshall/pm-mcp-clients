@@ -37,7 +37,7 @@ What the cleanup offers, what its commands do, and what deleting leaves is link:
 * *An item* is named by its number in the last listing of this console, or by its kind and id: `plan:fix-relay`, `epic:relay-hardening`, `logs:relay-docs`, `reports:pm-mcp-clients`, `reports:machine`, `project:legacy-portal`. `--exclude` leaves the named items out of the delete and keeps them for good. `Tab` completes the ids of the open job.
 * *`config cleanup`* is the machine settings' part of the durations (link:../shared/cleanup.adoc#durations[Cleanup, How Long Work Is Kept]); with `--project`, the project's own value of plans, epics, and logs. Options answer the questions, as for every `config` verb (xref:08-transcripts-later.adoc#t-config-direct[Arguments as Answers]).
 * *`sweep`* is the verb of the specification for technical residue; it never touches work history (<<t-sweep>>).
-* `reports open` on the report `system.cleanup_due` runs `cleanup` (xref:24-reports.adoc#commands[Reports, Commands]); the System view's line names it (xref:25-system.adoc#print[System, The View, Printed]).
+* `reports open` does not run `cleanup`: a cleanup detail is an operator act and `reports open` refuses it by its read allow-list (xref:24-reports.adoc#commands[Reports, Commands]). A `system.cleanup_due` report leads to cleanup by the verb itself: run `cleanup` at the prompt or as `pm-operator cleanup` (xref:01-commands.adoc#command-tree[The Verbs]); the System view's line names it too (xref:25-system.adoc#print[System, The View, Printed]).
 
 [#t-job]
 == The Job, and Deciding It (`cleanup.job`, `cleanup.confirm`, `cleanup.delete`)

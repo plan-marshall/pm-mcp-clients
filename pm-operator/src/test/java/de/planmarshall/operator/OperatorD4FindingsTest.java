@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
@@ -22,6 +23,8 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -160,10 +163,41 @@ class OperatorD4FindingsTest {
         assertAll(
                             () -> assertEquals(0, restart, restartText + err.toString()),
                             () -> assertTrue(restartText.contains("Restarting"), restartText),
+                            () -> assertTrue(restartText.contains("runtime restart --now"), restartText),
                             () -> assertFalse(restartText.contains("runtime   restarting"), restartText),
                             () -> assertEquals(0, upgrade, upgradeText + err.toString()),
                             () -> assertTrue(upgradeText.contains("Upgrad"), upgradeText),
+                            () -> assertTrue(upgradeText.contains("runtime upgrade --now"), upgradeText),
                             () -> assertFalse(upgradeText.contains("runtime   upgrading"), upgradeText));
+    }
+
+    @Test
+    @DisplayName("runtime restart under LANG=C prints the mapped progress glyph, never ?")
+    void restartUnderAsciiPrintsMappedGlyph() throws Exception {
+        fixture.start((request, response) -> {
+            if ("POST".equals(request.method()) && request.target().contains("/runtime/stop")) {
+                response.json(202, "{}");
+            } else if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"version\":\"0.9.1\",\"state\":\"stopping\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var environment = new HashMap<>(fixture.environment());
+        environment.remove("LC_ALL");
+        environment.remove("LC_CTYPE");
+        environment.put("LANG", "C");
+        var context = new OperatorContext(environment, tempDir, true,
+                            ClientEnvironment.capture(environment), null, null);
+
+        int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                            "runtime", "restart", "--when-done");
+        var text = TestText.plain(out.toString());
+
+        assertAll(
+                            () -> assertEquals(0, code, text + err.toString()),
+                            () -> assertTrue(text.contains("~ Restarting"), text),
+                            () -> assertFalse(text.contains("?"), text));
     }
 
     @Test
@@ -344,17 +378,30 @@ class OperatorD4FindingsTest {
     }
 
     @Test
-    @DisplayName("cleanup does not print its own not-running line (TE-219)")
-    void cleanupHasNoOwnNotRunningLine() throws Exception {
-        var server = fixture.start((request, response) -> response.send(404, null, ""));
-        // no live record: cleanup needs the runtime and must not print the old line itself
-        Files.deleteIfExists(fixture.paths().runtimeRecord());
+    @DisplayName("cleanup starts a stopped runtime on demand without its own not-running line (TE-219)")
+    void cleanupStartsAStoppedRuntime() throws Exception {
+        var home = tempDir.resolve("home");
+        var bin = home.resolve("bin");
+        Files.createDirectories(bin);
+        var marker = tempDir.resolve("runtime-started");
+        var executable = bin.resolve("pm-mcpd");
+        Files.writeString(executable,
+                            "#!/bin/sh\nprintf '%s' \"$0\" > '" + marker + "'\nexit 1\n",
+                            StandardCharsets.UTF_8);
+        Files.setPosixFilePermissions(executable, PosixFilePermissions.fromString("rwx------"));
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("PM_MCP_HOME", home.toString());
+        var context = new OperatorContext(environment, tempDir, true);
 
-        int code = execute("cleanup");
+        int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "cleanup");
+        var text = TestText.plain(out.toString() + err.toString());
 
         assertAll(
                             () -> assertFalse(out.toString().contains("runtime   not running"), out.toString()),
-                            () -> assertTrue(server.requests().isEmpty() || code != 0));
+                            () -> assertNotEquals(0, code, text),
+                            () -> assertTrue(Files.exists(marker), "the runtime was not started: " + text),
+                            () -> assertTrue(Files.readString(marker).strip().endsWith("bin/pm-mcpd"),
+                                                Files.readString(marker)));
     }
 
     @Test

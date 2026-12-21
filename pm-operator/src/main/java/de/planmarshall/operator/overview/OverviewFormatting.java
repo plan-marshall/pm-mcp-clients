@@ -20,6 +20,7 @@ import java.util.Set;
 import org.jline.utils.WCWidth;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.ActiveEpicSummary;
@@ -367,12 +368,32 @@ public final class OverviewFormatting {
         if (marker.isEmpty()) {
             return "";
         }
-        var label = shortKindWord(locale, fullKey);
+        var parsed = NeedsOperatorKind.fromValue(kind);
+        var label = parsed != null ? shortNeedsItemKind(parsed, locale) : shortKindWord(locale, fullKey);
         if (count != null && count > 1) {
             return MessageCatalogue.format(locale, NEEDS_COUNT_KEY, Map.of(KEY_COUNT, count))
                                 + Glyphs.SEP + label;
         }
         return "! " + label;
+    }
+
+    /**
+     * Formats the hold text a plan's summary line carries ({@code plan.view.holds}), localizing
+     * the hold's kind through {@code control.hold.kind.*} where the catalogue holds one.
+     *
+     * @param locale the target locale
+     * @param hold   the plan's hold, or {@code null}
+     * @return the hold text, or {@code null} when there is no hold
+     */
+    public static @Nullable String holdText(String locale, @Nullable HoldRecord hold) {
+        if (hold == null) {
+            return null;
+        }
+        var kindKey = "control.hold.kind." + hold.kind();
+        var kind = hold.kind() != null && MessageCatalogue.hasKey(locale, kindKey)
+                            ? MessageCatalogue.format(locale, kindKey, Map.of())
+                            : clean(hold.kind());
+        return MessageCatalogue.format(locale, "plan.view.holds", Map.of("kind", kind));
     }
 
     /**

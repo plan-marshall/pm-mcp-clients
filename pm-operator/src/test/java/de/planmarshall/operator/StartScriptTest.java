@@ -108,10 +108,15 @@ class StartScriptTest {
                             () -> assertTrue(Files.readString(pidFile()).strip().matches("\\d+"),
                                                 Files.readString(pidFile()))
         );
-        ProcessHandle.of(Long.parseLong(Files.readString(pidFile()).strip()))
-                            .filter(handle -> handle.info().commandLine()
-                                                .map(line -> line.contains("PmOperator")).orElse(false))
-                            .ifPresent(ProcessHandle::destroy);
+        var pid = Long.parseLong(Files.readString(pidFile()).strip());
+        var handle = ProcessHandle.of(pid).orElse(null);
+        if (handle != null) {
+            handle.descendants().toList().forEach(ProcessHandle::destroy);
+            handle.destroy();
+            handle.onExit().get(15, TimeUnit.SECONDS);
+            assertFalse(handle.isAlive(),
+                                "the background process has ended before the temporary tree is removed");
+        }
     }
 
     /**

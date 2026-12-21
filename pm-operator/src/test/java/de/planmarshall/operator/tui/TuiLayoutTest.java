@@ -259,6 +259,20 @@ class TuiLayoutTest {
         );
     }
 
+    @Test
+    @DisplayName("each full-screen view declares its own literal minimum width")
+    void eachViewNeedsItsOwnWidth() {
+        assertAll(
+                            () -> assertEquals(60, TuiLayout.needed(TuiLayout.View.OVERVIEW)),
+                            () -> assertEquals(60, TuiLayout.needed(TuiLayout.View.PLAN)),
+                            () -> assertEquals(60, TuiLayout.needed(TuiLayout.View.PROJECTS)),
+                            () -> assertEquals(60, TuiLayout.needed(TuiLayout.View.EPIC)),
+                            () -> assertEquals(70, TuiLayout.needed(TuiLayout.View.REPORTS)),
+                            () -> assertEquals(60, TuiLayout.needed(TuiLayout.View.SYSTEM)),
+                            () -> assertTrue(Arrays.stream(TuiLayout.View.values()).map(TuiLayout::needed).distinct()
+                                                .count() > 1, "every view must not answer the same width"));
+    }
+
     @Nested
     @DisplayName("width thresholds")
     class Widths {

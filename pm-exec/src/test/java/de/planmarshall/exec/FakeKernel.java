@@ -9,6 +9,7 @@
  */
 package de.planmarshall.exec;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -34,6 +35,10 @@ class FakeKernel implements Kernel {
     boolean refuseProcessGroup;
     boolean refuseRule;
     boolean letForbiddenThrough;
+    boolean letForbiddenReadThrough;
+    boolean outsideUnwritable;
+    boolean refuseReadsAfterConfinement;
+    boolean confined;
     List<String> executed;
 
     private final List<Path> openPaths = new ArrayList<>();
@@ -82,6 +87,7 @@ class FakeKernel implements Kernel {
     @Override
     public void restrictSelf(int rulesetFd) {
         calls.add("restrict:" + rulesetFd);
+        confined = true;
     }
 
     @Override
@@ -106,7 +112,24 @@ class FakeKernel implements Kernel {
 
     @Override
     public boolean attemptWrite(Path path) {
-        return permitted(path, 2L);
+        return !confined || permitted(path, 2L);
+    }
+
+    @Override
+    public boolean attemptRead(Path path) {
+        if (!confined) {
+            return true;
+        }
+        if (refuseReadsAfterConfinement) {
+            return false;
+        }
+        return permitted(path, Files.isDirectory(path) ? Landlock.READ_DIR : Landlock.READ_FILE)
+                || letForbiddenReadThrough;
+    }
+
+    @Override
+    public boolean establishOutsideWritable(Path path) {
+        return !outsideUnwritable;
     }
 
     private boolean permitted(Path path, long bit) {

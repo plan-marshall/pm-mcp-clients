@@ -19,6 +19,8 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -130,8 +132,28 @@ class HarnessIntegrationTableTest {
                     mismatches.add(profile.clientId() + " reaches missing: " + expected);
                 }
             }
+            var knownVariables = new HashSet<String>();
+            detection.primarySignals().forEach(signal -> knownVariables.add(signal.variable()));
+            detection.secondarySignals().forEach(signal -> knownVariables.add(signal.variable()));
+            knownVariables.addAll(rawDetection(profile.clientId(), "process_markers"));
+            // The table names the shared AI_AGENT variable and explicitly notes AGENT as no signal.
+            knownVariables.add("AI_AGENT");
+            for (var variable : backtickVariables(cell)) {
+                if (!knownVariables.contains(variable) && !"AGENT".equals(variable)) {
+                    mismatches.add(profile.clientId() + " mentions an unknown signal: " + variable);
+                }
+            }
         }
         return mismatches;
+    }
+
+    private static Set<String> backtickVariables(String cell) {
+        var variables = new HashSet<String>();
+        var matcher = Pattern.compile("`([A-Z][A-Z0-9_]+)(?:=[^`]*)?`").matcher(cell);
+        while (matcher.find()) {
+            variables.add(matcher.group(1));
+        }
+        return variables;
     }
 
     private static boolean mentionsSignal(String cell, String variable) {

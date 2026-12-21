@@ -97,4 +97,21 @@ interface Kernel {
      * @return whether the write succeeded
      */
     boolean attemptWrite(Path path);
+
+    /**
+     * Attempts to read a probe file after the confinement is applied, for {@code --self-check}.
+     *
+     * @param path the probe file's path
+     * @return whether the read succeeded
+     */
+    boolean attemptRead(Path path);
+
+    /**
+     * Establishes before the confinement is applied that a probe file outside the write set can be
+     * written, so a later refusal is the confinement's and not an unwritable path.
+     *
+     * @param path the probe file's path
+     * @return whether the write succeeded
+     */
+    boolean establishOutsideWritable(Path path);
 }
