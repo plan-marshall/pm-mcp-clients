@@ -600,7 +600,10 @@ public final class OverviewFormatting {
     /**
      * Formats the printed need rows for the scrollback ({@code needs}, {@code status} and the
      * printed epic): each column is sized once from the widest value of the rows printed, so a
-     * later column starts at the same cell offset on every row; the command is always whole.
+     * later column starts at the same cell offset on every row; the command is always whole. The
+     * subject and optional columns give way first, then the act column when the printed number plus
+     * the command alone leave no room; a command that still exceeds the width stays whole and
+     * overflows.
      *
      * @param items       the items in print order
      * @param firstNumber the number of the first item
@@ -627,8 +630,9 @@ public final class OverviewFormatting {
     /**
      * Formats one printed need row for the scrollback ({@code needs}, {@code status} and the printed
      * epic): the number in reserved width, the act verb, the decision or waiver id, the subject,
-     * the scope, the age and the command. Every row fits {@code width} columns without wrapping and
-     * the command is always whole; the subject and optional columns give way first.
+     * the scope, the age and the command. The subject and optional columns give way first, then the
+     * act column when the printed number plus the command alone leave no room; the command is always
+     * whole and overflows only when the number and the command alone exceed the width.
      *
      * @param number the item's number, from 1
      * @param item   the item
@@ -719,14 +723,19 @@ public final class OverviewFormatting {
             actWidth = Math.max(1, actWidth - (subjectMin - subject));
             subject = subjectWidth(target, numberWidth, actWidth, id, scope, age, maxCommand);
         }
+        if (subject < -1 && actWidth > 0) {
+            actWidth = 0;
+            subject = subjectWidth(target, numberWidth, actWidth, id, scope, age, maxCommand);
+        }
         return new PrintedNeedsColumns(numberWidth, actWidth, id, scope, age, Math.max(0, subject));
     }
 
     private static int subjectWidth(int target, int numberWidth, int actWidth, boolean id, boolean scope,
                         boolean age, int maxCommand) {
         int optional = (id ? 6 : 0) + (scope ? 8 : 0) + (age ? 6 : 0);
-        int columns = 4 + (id ? 1 : 0) + (scope ? 1 : 0) + (age ? 1 : 0);
-        int fixed = numberWidth + actWidth + maxCommand + optional + (columns - 1);
+        int act = actWidth > 0 ? 1 : 0;
+        int columns = 2 + act + (id ? 1 : 0) + (scope ? 1 : 0) + (age ? 1 : 0);
+        int fixed = numberWidth + Math.max(0, actWidth) + maxCommand + optional + columns;
         return target - fixed;
     }
 
@@ -735,7 +744,9 @@ public final class OverviewFormatting {
         var cells = new ArrayList<String>();
         var number = Integer.toString(part.number());
         cells.add(" ".repeat(Math.max(0, columns.numberWidth() - number.length())) + number);
-        cells.add(padPrinted(part.act(), columns.actWidth(), ascii));
+        if (columns.actWidth() > 0) {
+            cells.add(padPrinted(part.act(), columns.actWidth(), ascii));
+        }
         if (columns.id()) {
             cells.add(padPrinted(part.id(), 6, ascii));
         }

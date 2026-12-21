@@ -154,4 +154,29 @@ class PrintedWideColumnsTest {
                             () -> assertTrue(TuiLayout.displayWidth(rows.getFirst()) <= 80, rows.getFirst()),
                             () -> assertTrue(rows.getFirst().endsWith(command), rows.getFirst()));
     }
+
+    @Test
+    @DisplayName("an over-budget prefix omits the act cell for three-digit numbers and keeps the command")
+    void overBudgetPrefixOmitsTheActCell() {
+        var project = new WorkLocation("prj-" + Generators.letterStrings(3, 5).next(),
+                            Generators.letterStrings(4, 10).next());
+        var since = Instant.parse("2026-10-20T11:00:00Z");
+        var planId = Generators.letterStrings(70, 70).next();
+        var item = new NeedsOperatorItem(NeedsOperatorKind.CONDITION,
+                            "/api/v1/plans/" + planId, project, null, new WorkLocation(planId, planId), since,
+                            "plan");
+        var items = new ArrayList<NeedsOperatorItem>();
+        for (int index = 0; index < 100; index++) {
+            items.add(item);
+        }
+        var rows = OverviewFormatting.printedNeedsRows(items, 1, "en", CLOCK, 80, false);
+        var command = OverviewFormatting.formatNeedsItemCommand(item);
+
+        assertAll(
+                            () -> assertEquals(100, rows.size()),
+                            () -> assertTrue(rows.getLast().startsWith("100 "), rows.getLast()),
+                            () -> assertTrue(rows.getLast().endsWith(command), rows.getLast()),
+                            () -> assertTrue(rows.stream().allMatch(row -> TuiLayout.displayWidth(row) <= 80),
+                                                String.join("\n", rows)));
+    }
 }
