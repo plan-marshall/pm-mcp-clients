@@ -63,9 +63,9 @@ Verified by: link:../pm-relay/src/test/java/de/planmarshall/relay/[the tests of 
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-ARCH-7[PM-ARCH-7]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the `runtime` verbs and `drain`)
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the `runtime` verbs and `drain`), link:../pm-operator/src/main/java/de/planmarshall/operator/RuntimeCommand.java[`RuntimeCommand`]
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-operator/src/test/java/de/planmarshall/operator/RuntimeUpgradeCheckTest.java[`RuntimeUpgradeCheckTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/OperatorD4FindingsTest.java[`OperatorD4FindingsTest`]
 
 [#PM-ARCH-8]
 === PM-ARCH-8: Server-Driven Continuation & Connection Independence
@@ -137,9 +137,9 @@ Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tes
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-WF-21[PM-WF-21]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`], link:../pm-api/src/main/java/de/planmarshall/api/report/ReportItem.java[`ReportItem`] (the localized report subject and age), link:../pm-web-app/[`pm-web-app`]
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`], link:../pm-operator/src/main/java/de/planmarshall/operator/ReportsCommand.java[`ReportsCommand`], link:../pm-operator/src/main/java/de/planmarshall/operator/reports/ReportsLevel.java[`ReportsLevel`], link:../pm-api/src/main/java/de/planmarshall/api/report/ReportItem.java[`ReportItem`] (the localized report subject and age), link:../pm-web-app/[`pm-web-app`]
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-operator/src/test/java/de/planmarshall/operator/ReportsCommandTest.java[`ReportsCommandTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/reports/ReportsLevelTest.java[`ReportsLevelTest`], link:../pm-api/src/test/java/de/planmarshall/api/message/Plan26PolishTextsTest.java[`Plan26PolishTextsTest`], link:../pm-web-e2e/[`pm-web-e2e`]
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-operator/src/test/java/de/planmarshall/operator/ReportsCommandTest.java[`ReportsCommandTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/ReportsPrintedWidthTest.java[`ReportsPrintedWidthTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/ReportsD4Test.java[`ReportsD4Test`], link:../pm-operator/src/test/java/de/planmarshall/operator/reports/ReportsLevelTest.java[`ReportsLevelTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/reports/ReportsTimeColumnD4Test.java[`ReportsTimeColumnD4Test`], link:../pm-api/src/test/java/de/planmarshall/api/message/Plan26PolishTextsTest.java[`Plan26PolishTextsTest`], link:../pm-web-e2e/[`pm-web-e2e`]
 
 [#PM-WF-23]
 === PM-WF-23: Operator Acts on Plans and Epics
