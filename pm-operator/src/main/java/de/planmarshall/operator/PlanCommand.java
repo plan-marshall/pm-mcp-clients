@@ -1397,14 +1397,11 @@ public final class PlanCommand implements Callable<Integer> {
         private static String stateWord(String locale, String state) {
             var normalized = state.toLowerCase(Locale.ROOT);
             var key = switch (normalized) {
-                case "running", "pausing", "paused", "waiting_for_you", "held", "staged", "planned", "done",
-                            "ended" -> "state.plan." + normalized;
                 case "waiting", "waiting_for_operator" -> "state.plan.waiting_for_you";
                 case "failed" -> "plan.node.state.failed";
-                default -> "operator.reports.state_unknown";
+                default -> "state.plan." + normalized;
             };
             return MessageCatalogue.hasKey(locale, key)
-                                && !"operator.reports.state_unknown".equals(key)
                                 ? MessageCatalogue.format(locale, key, Map.of())
                                 : MessageCatalogue.format(locale, "operator.reports.state_unknown",
                                                     Map.of(KEY_STATE, state));
