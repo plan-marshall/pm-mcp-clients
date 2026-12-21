@@ -90,7 +90,11 @@
       scrollActiveTabIntoView();
     });
     observer.observe(host);
-    return () => observer.disconnect();
+    document.fonts?.addEventListener('loadingdone', scrollActiveTabIntoView);
+    return () => {
+      observer.disconnect();
+      document.fonts?.removeEventListener('loadingdone', scrollActiveTabIntoView);
+    };
   });
 
   /** @param id the tab to select */

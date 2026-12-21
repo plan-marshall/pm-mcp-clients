@@ -116,7 +116,7 @@
       scope: 'dialog',
       keys: 'Escape',
       labelKey: 'shortcuts.action.close_popover',
-      when: () => popoverOpen,
+      when: () => popoverOpen && !names,
       handler: (event) => {
         event.stopPropagation();
         popoverOpen = false;

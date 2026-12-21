@@ -235,6 +235,10 @@
    */
   function findViewHeading(): HTMLElement | null {
     return (
+      document.querySelector<HTMLElement>('#project-page-title') ??
+      document.querySelector<HTMLElement>('[data-testid="object-page-title"]') ??
+      document.querySelector<HTMLElement>('[data-testid="decision-detail"] h1') ??
+      document.querySelector<HTMLElement>('[data-testid="report-detail"] h1') ??
       document.querySelector<HTMLElement>('#main-content h1') ??
       document.querySelector<HTMLElement>('main h1') ??
       document.querySelector<HTMLElement>('h1')
@@ -445,6 +449,18 @@
         labelKey: 'shortcuts.action.palette',
         handler: () => {
           openCommandPalette();
+        },
+      },
+      {
+        id: 'palette.escape',
+        scope: 'dialog',
+        keys: 'Escape',
+        labelKey: 'shortcuts.action.close',
+        singleKey: false,
+        when: () => get(commandPaletteOpen),
+        handler: (event) => {
+          event.stopPropagation();
+          close();
         },
       },
       {

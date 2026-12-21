@@ -115,7 +115,9 @@
     shortcutActive && shortcutEntry ? formatShortcutHint(shortcutEntry.keys) : '',
   );
   const shortcutAria = $derived(
-    shortcutActive && shortcutEntry ? formatAriaKeyShortcuts(shortcutEntry.keys) : undefined,
+    shortcutActive && shortcutEntry
+      ? formatAriaKeyShortcuts(shortcutEntry.keys) || undefined
+      : undefined,
   );
   const effectiveTitle = $derived(
     shortcutHint ? (advisory ? `${advisory} (${shortcutHint})` : shortcutHint) : advisory,

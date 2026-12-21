@@ -120,7 +120,7 @@
       radios[options.indexOf(target)].focus();
     }
   }
-  function shortcutInfoOf(id: string | undefined): { aria: string; hint: string } | null {
+  function shortcutInfoOf(id: string | undefined): { aria: string | undefined; hint: string } | null {
     if (!id) {
       return null;
     }
@@ -133,7 +133,7 @@
       return null;
     }
     return {
-      aria: formatAriaKeyShortcuts(entry.keys),
+      aria: formatAriaKeyShortcuts(entry.keys) || undefined,
       hint: formatShortcutHint(entry.keys),
     };
   }

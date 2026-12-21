@@ -240,7 +240,7 @@
     registerShortcut({
       id: 'reports.page_next',
       scope: 'lens',
-      keys: 'Alt+ArrowRight',
+      keys: 'Alt+PageDown',
       labelKey: 'shortcuts.action.page_next',
       when: () => hasOlder && !isLoadingOlder && loadError === null,
       handler: () => {

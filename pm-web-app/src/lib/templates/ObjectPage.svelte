@@ -168,6 +168,8 @@
       keys: 'Escape',
       labelKey: 'shortcuts.action.close',
       when: () => sideShown,
+      whenEvent: (event) =>
+        frame !== null && event.target instanceof Node && frame.contains(event.target),
       handler: () => onHideSide(),
     }),
   );

@@ -65,8 +65,13 @@
       !(shortcutEntry.singleKey ?? isSingleKeyShortcut(shortcutEntry.keys)));
   $: shortcutHint = shortcutActive && shortcutEntry ? formatShortcutHint(shortcutEntry.keys) : '';
   $: shortcutAria =
-    shortcutActive && shortcutEntry ? formatAriaKeyShortcuts(shortcutEntry.keys) : undefined;
-  $: baseTitle = reason || ($$restProps['title'] as string | undefined);
+    shortcutActive && shortcutEntry
+      ? formatAriaKeyShortcuts(shortcutEntry.keys) || undefined
+      : undefined;
+  $: baseTitle =
+    reason ||
+    ($$restProps['title'] as string | undefined) ||
+    ($$restProps['data-advisory'] as string | undefined);
   $: effectiveTitle = shortcutHint
     ? baseTitle
       ? `${baseTitle} (${shortcutHint})`

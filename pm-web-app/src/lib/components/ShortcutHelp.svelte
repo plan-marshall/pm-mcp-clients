@@ -38,15 +38,19 @@
    * character shortcuts disappear when the browser-local single-key setting is turned off. Opened
    * with `?` or from the command palette; closed with one `Escape` press.
    */
-  const visibleBindings = $derived.by<ShortcutBinding[]>(() =>
-    $shortcutsStore.filter((binding) => {
-      if ($singleKeyShortcutsEnabled) {
-        return true;
+  const visibleBindings = $derived.by<ShortcutBinding[]>(() => {
+    // Re-evaluate predicates whenever the help dialog opens or closes.
+    void $shortcutHelpOpen;
+    return $shortcutsStore.filter((binding) => {
+      if (!$singleKeyShortcutsEnabled) {
+        const single = binding.singleKey ?? isSingleKeyShortcut(binding.keys);
+        if (single) {
+          return false;
+        }
       }
-      const single = binding.singleKey ?? isSingleKeyShortcut(binding.keys);
-      return !single;
-    }),
-  );
+      return !binding.when || binding.when();
+    });
+  });
 
   const groups = $derived.by<Array<{ scope: ShortcutScope; items: ShortcutBinding[] }>>(() =>
     SCOPE_PRIORITY.map((scope) => ({

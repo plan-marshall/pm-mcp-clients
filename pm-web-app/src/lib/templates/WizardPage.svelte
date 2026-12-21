@@ -67,6 +67,8 @@
       keys: 'Escape',
       labelKey: 'shortcuts.action.close',
       when: () => sideOpen && side !== undefined,
+      whenEvent: (event) =>
+        frame !== null && event.target instanceof Node && frame.contains(event.target),
       handler: () => onHideSide(),
     }),
   );

@@ -975,7 +975,6 @@
       scope: 'lens',
       keys: 'c',
       labelKey: 'shortcuts.action.create',
-      when: () => !isEmptyList,
       handler: () => {
         handleStartOnboarding();
       },
@@ -1173,7 +1172,7 @@
         {#if explorer.all_projects.length === 0 && explorer.being_added.length === 0}
           <div class="empty-state" data-testid="empty-projects-state">
             <p class="empty-state__text">{$t('project.explorer.empty')}</p>
-            <Button variant="primary" on:click={handleStartOnboarding}>
+            <Button variant="primary" shortcut="lens.create" on:click={handleStartOnboarding}>
               + {$t('project.explorer.add')}
             </Button>
           </div>

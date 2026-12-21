@@ -222,11 +222,11 @@ The table starts from the rows of link:navigation.adoc#keys[Navigation, Keys and
 |Resolves `UX-P-06`: selects the option matching the digit when focus is in the decision detail outside a text field. Switchable off under SC 2.1.4; differs by design from `g` + digit (lens jump).
 
 |Previous / next page
-|Ended work in `OverviewView` (`Alt+ArrowLeft` / `Alt+ArrowRight`); older reports in `ReportsView` (`Alt+ArrowRight`, forward-only pagination)
-|`Alt+ArrowLeft` / `Alt+ArrowRight`
+|Ended work in `OverviewView` (`Alt+PageUp` / `Alt+PageDown`); older reports in `ReportsView` (`Alt+PageDown`, forward-only pagination)
+|`Alt+PageUp` / `Alt+PageDown`
 |bound
 |`PgUp` / `PgDn`
-|Moves between pages without colliding with plain arrows, `Ctrl+←/→` column navigation, or browser history (`Cmd+←/→`). Disabled in text fields (Alt-only rule).
+|Moves between pages without colliding with plain arrows, `Ctrl+←/→` column navigation, or browser history (`Cmd+←/→` on macOS, `Alt+←/→` on Windows/Linux — both reserved). Disabled in text fields (Alt-only rule).
 
 |Open row's object
 |Lists

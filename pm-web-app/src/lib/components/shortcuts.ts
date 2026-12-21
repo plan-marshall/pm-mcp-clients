@@ -108,6 +108,8 @@ const RESERVED_COMBOS = new Set<string>([
   'mod+tab',
   'meta+[',
   'meta+]',
+  'alt+arrowleft',
+  'alt+arrowright',
   'ctrl+n',
   'ctrl+t',
   'ctrl+w',
@@ -238,7 +240,7 @@ function parseChord(chord: string): ParsedStep {
     keyPart = '+';
     modParts = rawParts.slice(0, -2);
   } else {
-    keyPart = rawParts[rawParts.length - 1] ?? '';
+    keyPart = rawParts.at(-1) ?? '';
     modParts = rawParts.slice(0, -1);
   }
   let ctrl = false;
@@ -351,6 +353,27 @@ export function isTextEntryTarget(target: EventTarget | null): boolean {
   );
 }
 
+function formatModifierTokens(step: ParsedStep, mac: boolean): string[] {
+  const tokens: string[] = [];
+  if (step.mod) tokens.push(mac ? '⌘' : 'Ctrl');
+  if (step.ctrl) tokens.push(mac ? '⌃' : 'Ctrl');
+  if (step.meta) tokens.push(mac ? '⌘' : 'Meta');
+  if (step.alt) tokens.push(mac ? '⌥' : 'Alt');
+  if (step.shift) tokens.push(mac ? '⇧' : 'Shift');
+  return tokens;
+}
+
+function formatKeyLabel(key: string, hasModifiers: boolean): string {
+  const symbol = KEY_HINT_SYMBOLS[key];
+  if (symbol !== undefined) {
+    return symbol;
+  }
+  if (hasModifiers && /^[a-z]$/.test(key)) {
+    return key.toUpperCase();
+  }
+  return key;
+}
+
 /**
  * Formats one parsed step for human-readable display.
  *
@@ -359,19 +382,9 @@ export function isTextEntryTarget(target: EventTarget | null): boolean {
  * @returns formatted chord text
  */
 function formatStepHint(step: ParsedStep, mac: boolean): string {
-  const tokens: string[] = [];
-  if (step.mod) tokens.push(mac ? '⌘' : 'Ctrl');
-  if (step.ctrl) tokens.push(mac ? '⌃' : 'Ctrl');
-  if (step.meta) tokens.push(mac ? '⌘' : 'Meta');
-  if (step.alt) tokens.push(mac ? '⌥' : 'Alt');
-  if (step.shift) tokens.push(mac ? '⇧' : 'Shift');
-  const keyLabel =
-    KEY_HINT_SYMBOLS[step.key] ?? (/^[a-z]$/.test(step.key) && tokens.length > 0 ? step.key.toUpperCase() : step.key);
-  tokens.push(keyLabel);
-  if (mac) {
-    return tokens.join('');
-  }
-  return tokens.join('+');
+  const tokens = formatModifierTokens(step, mac);
+  tokens.push(formatKeyLabel(step.key, tokens.length > 0));
+  return tokens.join(mac ? '' : '+');
 }
 
 /**
@@ -394,8 +407,12 @@ export function formatShortcutHint(keys: string, mac: boolean = isMacPlatform())
  * @returns ARIA shortcut token(s)
  */
 function formatStepAria(step: ParsedStep): string {
-  const keyName =
-    step.key === 'Esc' ? 'Escape' : step.code !== null ? step.key.toUpperCase() : step.key;
+  let keyName = step.key;
+  if (step.key === 'Esc') {
+    keyName = 'Escape';
+  } else if (step.code !== null) {
+    keyName = step.key.toUpperCase();
+  }
   if (step.mod) {
     const extras: string[] = [];
     if (step.alt) extras.push('Alt');
@@ -421,10 +438,11 @@ function formatStepAria(step: ParsedStep): string {
  */
 export function formatAriaKeyShortcuts(keys: string): string {
   const steps = parseKeys(keys);
-  if (steps.length === 1 && steps[0]) {
-    return formatStepAria(steps[0]);
+  // WAI-ARIA 1.2 spaces separate independent shortcuts, never sequential chords.
+  if (steps.length !== 1 || !steps[0]) {
+    return '';
   }
-  return steps.map((step) => formatStepAria(step)).join(' ');
+  return formatStepAria(steps[0]);
 }
 
 /**
@@ -457,6 +475,9 @@ export function shortcutDisplayFor(id: string, mac: boolean = isMacPlatform()): 
  * @returns whether firing is allowed
  */
 function stepAllowedInTarget(step: ParsedStep, target: EventTarget | null): boolean {
+  if (step.key === 'Escape') {
+    return true;
+  }
   if (!isTextEntryTarget(target)) {
     return true;
   }
@@ -465,32 +486,27 @@ function stepAllowedInTarget(step: ParsedStep, target: EventTarget | null): bool
   return hasCmdOrCtrl;
 }
 
-/**
- * Matches a keyboard event against a single parsed step.
- *
- * @param step parsed chord
- * @param event DOM keyboard event
- * @param allowShift whether single-key matching tolerates Shift (e.g. `?`, `/`)
- * @returns whether the event matches this step
- */
-function eventMatchesStep(step: ParsedStep, event: KeyboardEvent, allowShift: boolean): boolean {
+function modifiersMatch(step: ParsedStep, event: KeyboardEvent, allowShift: boolean): boolean {
   if (step.mod) {
     if (!(event.ctrlKey || event.metaKey)) return false;
-    if (step.alt !== event.altKey) return false;
-    if (step.shift !== event.shiftKey) return false;
+    if (step.alt !== event.altKey || step.shift !== event.shiftKey) return false;
     // Refuse AltGr (Ctrl+Alt) when Alt is not part of the binding.
-    if (event.ctrlKey && event.altKey && !step.alt) return false;
-  } else {
-    if (step.ctrl !== event.ctrlKey) return false;
-    if (step.meta !== event.metaKey) return false;
-    if (step.alt !== event.altKey) return false;
-    if (step.shift && !event.shiftKey) return false;
-    if (!step.shift && event.shiftKey) {
-      // Printable punctuation like '?' or '/' requires Shift on US/German layouts.
-      const implicitShift = allowShift || (step.key.length === 1 && !/[a-z0-9]/i.test(step.key));
-      if (!implicitShift) return false;
-    }
+    return !(event.ctrlKey && event.altKey && !step.alt);
   }
+  if (step.ctrl !== event.ctrlKey || step.meta !== event.metaKey || step.alt !== event.altKey) {
+    return false;
+  }
+  if (step.shift) {
+    return event.shiftKey;
+  }
+  if (!event.shiftKey) {
+    return true;
+  }
+  // Printable punctuation like '?' or '/' requires Shift on US/German layouts.
+  return allowShift || (step.key.length === 1 && !/[a-z0-9]/i.test(step.key));
+}
+
+function keyMatchesStep(step: ParsedStep, event: KeyboardEvent): boolean {
   if (step.code !== null) {
     // Match physical `event.code` whenever provided (non-Latin layouts); fall back to `event.key`
     // only for synthetic events where `event.code` is empty.
@@ -503,6 +519,18 @@ function eventMatchesStep(step: ParsedStep, event: KeyboardEvent, allowShift: bo
     return event.key.toLowerCase() === step.key.toLowerCase();
   }
   return event.key === step.key;
+}
+
+/**
+ * Matches a keyboard event against a single parsed step.
+ *
+ * @param step parsed chord
+ * @param event DOM keyboard event
+ * @param allowShift whether single-key matching tolerates Shift (e.g. `?`, `/`)
+ * @returns whether the event matches this step
+ */
+function eventMatchesStep(step: ParsedStep, event: KeyboardEvent, allowShift: boolean): boolean {
+  return modifiersMatch(step, event, allowShift) && keyMatchesStep(step, event);
 }
 
 /**
@@ -598,6 +626,21 @@ function tryDispatchSequence(scope: ShortcutScope, event: KeyboardEvent, now: nu
   return false;
 }
 
+function matchesSingleStep(entry: InternalEntry, event: KeyboardEvent): boolean {
+  const step = entry.steps[0];
+  if (entry.steps.length !== 1 || !step) {
+    return false;
+  }
+  if (!isEntryActive(entry, event) || !stepAllowedInTarget(step, event.target)) {
+    return false;
+  }
+  return eventMatchesStep(step, event, Boolean(entry.binding.allowShift));
+}
+
+function hasActiveDialogEntry(): boolean {
+  return entries.some((entry) => entry.binding.scope === 'dialog' && isEntryActive(entry));
+}
+
 /**
  * Returns whether a higher-priority scope than `scope` has an active single-step binding matching
  * the event, so a bubble listener mounted earlier never steals a key from a higher scope.
@@ -608,26 +651,37 @@ function tryDispatchSequence(scope: ShortcutScope, event: KeyboardEvent, now: nu
  */
 function higherScopeMatches(scope: ShortcutScope, event: KeyboardEvent): boolean {
   const myIndex = SCOPE_PRIORITY.indexOf(scope);
-  for (let i = 0; i < myIndex; i += 1) {
-    const higher = SCOPE_PRIORITY[i];
-    if (!higher) continue;
-    const found = entries.some((entry) => {
-      if (entry.binding.scope !== higher || !isEntryActive(entry, event)) return false;
-      if (entry.steps.length !== 1 || !entry.steps[0]) return false;
-      if (!stepAllowedInTarget(entry.steps[0], event.target)) return false;
-      return eventMatchesStep(entry.steps[0], event, Boolean(entry.binding.allowShift));
-    });
-    if (found) {
-      return true;
-    }
-  }
-  return false;
+  return entries.some((entry) => {
+    const entryIndex = SCOPE_PRIORITY.indexOf(entry.binding.scope);
+    return entryIndex >= 0 && entryIndex < myIndex && matchesSingleStep(entry, event);
+  });
 }
 
 function entriesForScope(scope: ShortcutScope): InternalEntry[] {
   return entries
     .filter((entry) => entry.binding.scope === scope)
     .sort((a, b) => b.order - a.order);
+}
+
+function findPendingSequenceMatch(event: KeyboardEvent, now: number): InternalEntry | null {
+  if (pendingSequence === null || isTextEntryTarget(event.target) || event.key === 'Escape') {
+    return null;
+  }
+  if (now - pendingSequence.timestamp > SEQUENCE_TIMEOUT_MS) {
+    return null;
+  }
+  const prefix = pendingSequence.key.toLowerCase();
+  return (
+    entries.find(
+      (entry) =>
+        entry.binding.scope !== 'dialog' &&
+        entry.steps.length === 2 &&
+        isEntryActive(entry, event) &&
+        entry.steps[0]?.key.toLowerCase() === prefix &&
+        entry.steps[1] !== undefined &&
+        eventMatchesStep(entry.steps[1], event, Boolean(entry.binding.allowShift)),
+    ) ?? null
+  );
 }
 
 /**
@@ -641,27 +695,53 @@ export function dispatchShortcutEvent(scope: ShortcutScope, event: KeyboardEvent
   if (event.defaultPrevented || event.isComposing) {
     return false;
   }
-  if (scope !== 'dialog' && higherScopeMatches(scope, event)) {
-    return false;
-  }
-  if (scope !== 'dialog' && entries.some((entry) => entry.binding.scope === 'dialog' && isEntryActive(entry))) {
+  if (scope !== 'dialog') {
+    if (hasActiveDialogEntry()) {
+      resetSequenceState();
+      return false;
+    }
+    const sequenceMatch = findPendingSequenceMatch(event, Date.now());
+    if (sequenceMatch) {
+      resetSequenceState();
+      event.preventDefault();
+      runEntry(sequenceMatch, event);
+      return true;
+    }
+    if (higherScopeMatches(scope, event)) {
+      return false;
+    }
+  } else if (event.key === 'Escape') {
     resetSequenceState();
-    return false;
   }
-  if (scope === 'dialog' && event.key === 'Escape') {
-    resetSequenceState();
-  }
-  const scoped = entriesForScope(scope);
-  for (const entry of scoped) {
-    if (entry.steps.length !== 1 || !entry.steps[0]) continue;
-    if (!isEntryActive(entry, event)) continue;
-    if (!stepAllowedInTarget(entry.steps[0], event.target)) continue;
-    if (!eventMatchesStep(entry.steps[0], event, Boolean(entry.binding.allowShift))) continue;
+  const match = entriesForScope(scope).find((entry) => matchesSingleStep(entry, event));
+  if (match) {
     event.preventDefault();
-    runEntry(entry, event);
+    runEntry(match, event);
     return true;
   }
   return tryDispatchSequence(scope, event, Date.now());
+}
+
+let focusInListener: ((event: FocusEvent) => void) | null = null;
+
+function ensureFocusInListener(): void {
+  if (typeof window === 'undefined' || focusInListener !== null) {
+    return;
+  }
+  focusInListener = (event: FocusEvent): void => {
+    if (isTextEntryTarget(event.target)) {
+      resetSequenceState();
+    }
+  };
+  window.addEventListener('focusin', focusInListener, true);
+}
+
+function detachFocusInListenerIfIdle(): void {
+  if (typeof window === 'undefined' || focusInListener === null || scopeListeners.size > 0) {
+    return;
+  }
+  window.removeEventListener('focusin', focusInListener, true);
+  focusInListener = null;
 }
 
 function ensureScopeListener(scope: ShortcutScope): void {
@@ -674,6 +754,7 @@ function ensureScopeListener(scope: ShortcutScope): void {
   const capture = scope === 'dialog';
   scopeListeners.set(scope, listener);
   window.addEventListener('keydown', listener, capture);
+  ensureFocusInListener();
 }
 
 function detachScopeListenerIfEmpty(scope: ShortcutScope): void {
@@ -691,6 +772,7 @@ function detachScopeListenerIfEmpty(scope: ShortcutScope): void {
   const capture = scope === 'dialog';
   window.removeEventListener('keydown', listener, capture);
   scopeListeners.delete(scope);
+  detachFocusInListenerIfIdle();
 }
 
 /**
@@ -765,7 +847,7 @@ export function getShortcutById(id: string): ShortcutBinding | undefined {
  */
 export function clearAllShortcuts(): void {
   entries.length = 0;
-  for (const scope of [...scopeListeners.keys()]) {
+  for (const scope of SCOPE_PRIORITY) {
     detachScopeListenerIfEmpty(scope);
   }
   resetSequenceState();

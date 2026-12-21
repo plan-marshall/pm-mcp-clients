@@ -49,7 +49,11 @@
         scope: 'global' as const,
         keys: `g ${index + 1}`,
         labelKey: item.labelKey,
-        when: () => $runtimeStore.isPaired && $runtimeStore.isOnboarded && !$runtimeStore.isRevoked,
+        when: () =>
+          $runtimeStore.isPaired &&
+          $runtimeStore.isOnboarded &&
+          !$runtimeStore.isRevoked &&
+          !($runtimeStore.isListenerClosed && $runtimeStore.currentRoute === 'listener-off'),
         handler: () => {
           activateNavItem(item);
         },
@@ -82,7 +86,7 @@
     // alone leaves routes that host none reachable (`navigation.adoc#side-columns`).
     const inert = phone && $sideColumnStore.taken > 0;
     for (const region of root.querySelectorAll(
-      '.nav-rail, [data-testid="top-bar"], [data-testid="bottom-bar"]',
+      '[data-testid="skip-link"], .nav-rail, [data-testid="top-bar"], [data-testid="bottom-bar"]',
     )) {
       region.toggleAttribute('inert', inert);
     }

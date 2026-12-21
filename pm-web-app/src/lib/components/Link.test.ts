@@ -278,7 +278,9 @@ describe('Link composite content and bare look', () => {
       props: { href: '/projects', label: 'Projects', advisory: 'Open projects', shortcut: 'nav.lens.3' },
     });
     const link = screen.getByRole('link', { name: 'Projects' });
-    expect(link).toHaveAttribute('aria-keyshortcuts', formatAriaKeyShortcuts('g 3'));
+    // Sequential chords are omitted from aria-keyshortcuts (WAI-ARIA 1.2) while hints remain visible.
+    expect(formatAriaKeyShortcuts('g 3')).toBe('');
+    expect(link).not.toHaveAttribute('aria-keyshortcuts');
     expect(link.getAttribute('title')).toContain(formatShortcutHint('g 3'));
 
     setSingleKeyShortcutsEnabled(false);

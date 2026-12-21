@@ -225,7 +225,7 @@ describe('shortcut registry', () => {
       registerShortcut({
         id: 'pager.next',
         scope: 'lens',
-        keys: 'Alt+ArrowRight',
+        keys: 'Alt+PageDown',
         labelKey: 'shortcut.next_page',
         handler: pageNext,
       });
@@ -234,7 +234,7 @@ describe('shortcut registry', () => {
       document.body.appendChild(input);
 
       dispatchKey(input, { key: 'ø', code: 'KeyO', altKey: true });
-      dispatchKey(input, { key: 'ArrowRight', code: 'ArrowRight', altKey: true });
+      dispatchKey(input, { key: 'PageDown', code: 'PageDown', altKey: true });
       expect(toggle).not.toHaveBeenCalled();
       expect(pageNext).not.toHaveBeenCalled();
 
@@ -338,7 +338,9 @@ describe('shortcut registry', () => {
       expect(formatAriaKeyShortcuts('/')).toBe('/');
       expect(formatAriaKeyShortcuts('?')).toBe('?');
       expect(formatAriaKeyShortcuts('Escape')).toBe('Escape');
-      expect(formatAriaKeyShortcuts('g 1')).toBe('g 1');
+      expect(formatAriaKeyShortcuts('g 1')).toBe('');
+      expect(isReservedCombination('Alt+ArrowLeft')).toBe(true);
+      expect(isReservedCombination('Alt+ArrowRight')).toBe(true);
     });
   });
 
@@ -454,15 +456,73 @@ describe('shortcut registry', () => {
       dispatchKey(document.body, { key: '3', code: 'Digit3' });
       expect(goProjects).not.toHaveBeenCalled();
     });
+
+    it('cancels a pending g sequence when focus enters a text field', () => {
+      const goProjects = vi.fn();
+      registerShortcut({
+        id: 'nav.lens.3',
+        scope: 'global',
+        keys: 'g 3',
+        labelKey: 'project.explorer.title',
+        handler: goProjects,
+      });
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+
+      dispatchKey(document.body, { key: 'g', code: 'KeyG' });
+      input.focus();
+      document.body.focus();
+      dispatchKey(document.body, { key: '3', code: 'Digit3' });
+      expect(goProjects).not.toHaveBeenCalled();
+    });
+
+    it('completes a pending global g sequence before a sheet-level digit binding', () => {
+      const goProjects = vi.fn();
+      const pickOption = vi.fn();
+      registerShortcut({
+        id: 'nav.lens.3',
+        scope: 'global',
+        keys: 'g 3',
+        labelKey: 'project.explorer.title',
+        handler: goProjects,
+      });
+      registerShortcut({
+        id: 'decision.pick.3',
+        scope: 'sheet',
+        keys: '3',
+        labelKey: 'shortcuts.action.pick_option',
+        handler: pickOption,
+      });
+
+      dispatchKey(document.body, { key: 'g', code: 'KeyG' });
+      dispatchKey(document.body, { key: '3', code: 'Digit3' });
+      expect(goProjects).toHaveBeenCalledTimes(1);
+      expect(pickOption).not.toHaveBeenCalled();
+    });
+
+    it('allows Escape from inside text fields', () => {
+      const close = vi.fn();
+      registerShortcut({
+        id: 'dialog.escape',
+        scope: 'dialog',
+        keys: 'Escape',
+        labelKey: 'shortcuts.action.close',
+        handler: close,
+      });
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+
+      dispatchKey(input, { key: 'Escape', code: 'Escape' });
+      expect(close).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('disabled acts', () => {
     it('moves focus to a disabled control instead of invoking its handler', () => {
       const handler = vi.fn();
       const button = document.createElement('button');
-      button.disabled = true;
+      button.setAttribute('aria-disabled', 'true');
       document.body.appendChild(button);
-      const focusSpy = vi.spyOn(button, 'focus');
 
       registerShortcut({
         id: 'lens.create',
@@ -475,7 +535,7 @@ describe('shortcut registry', () => {
 
       dispatchKey(document.body, { key: 'c', code: 'KeyC' });
       expect(handler).not.toHaveBeenCalled();
-      expect(focusSpy).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(button);
     });
   });
 });

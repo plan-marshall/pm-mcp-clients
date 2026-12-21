@@ -905,9 +905,10 @@
       {
         id: 'overview.page_prev',
         scope: 'lens',
-        keys: 'Alt+ArrowLeft',
+        keys: 'Alt+PageUp',
         labelKey: 'shortcuts.action.page_prev',
-        when: () => Boolean(selectedProjectId && endedPage?.has_newer && currentEndedPage > 1),
+        when: () =>
+          Boolean(selectedProjectId && endedPage?.has_newer && currentEndedPage > 1 && !isLoadingEnded),
         handler: () => {
           if (selectedProjectId) {
             void loadEndedWork(selectedProjectId, currentEndedPage - 1);
@@ -917,9 +918,9 @@
       {
         id: 'overview.page_next',
         scope: 'lens',
-        keys: 'Alt+ArrowRight',
+        keys: 'Alt+PageDown',
         labelKey: 'shortcuts.action.page_next',
-        when: () => Boolean(selectedProjectId && endedPage?.has_older),
+        when: () => Boolean(selectedProjectId && endedPage?.has_older && !isLoadingEnded),
         handler: () => {
           if (selectedProjectId) {
             void loadEndedWork(selectedProjectId, currentEndedPage + 1);

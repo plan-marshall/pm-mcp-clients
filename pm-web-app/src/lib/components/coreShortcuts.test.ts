@@ -62,20 +62,20 @@ describe('core shortcut rules per binding (D5)', () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 
-  it('Alt+ArrowLeft / Alt+ArrowRight (pager) never fires in a text field (Q8)', () => {
+  it('Alt+PageUp / Alt+PageDown (pager) never fires in a text field (Q8)', () => {
     const prev = vi.fn();
     const next = vi.fn();
     registerShortcut({
       id: 'overview.page_prev',
       scope: 'lens',
-      keys: 'Alt+ArrowLeft',
+      keys: 'Alt+PageUp',
       labelKey: 'shortcuts.action.page_prev',
       handler: prev,
     });
     registerShortcut({
       id: 'overview.page_next',
       scope: 'lens',
-      keys: 'Alt+ArrowRight',
+      keys: 'Alt+PageDown',
       labelKey: 'shortcuts.action.page_next',
       handler: next,
     });
@@ -83,13 +83,13 @@ describe('core shortcut rules per binding (D5)', () => {
     const input = document.createElement('input');
     document.body.appendChild(input);
 
-    press(input, { key: 'ArrowLeft', code: 'ArrowLeft', altKey: true });
-    press(input, { key: 'ArrowRight', code: 'ArrowRight', altKey: true });
+    press(input, { key: 'PageUp', code: 'PageUp', altKey: true });
+    press(input, { key: 'PageDown', code: 'PageDown', altKey: true });
     expect(prev).not.toHaveBeenCalled();
     expect(next).not.toHaveBeenCalled();
 
-    press(document.body, { key: 'ArrowLeft', code: 'ArrowLeft', altKey: true });
-    press(document.body, { key: 'ArrowRight', code: 'ArrowRight', altKey: true });
+    press(document.body, { key: 'PageUp', code: 'PageUp', altKey: true });
+    press(document.body, { key: 'PageDown', code: 'PageDown', altKey: true });
     expect(prev).toHaveBeenCalledTimes(1);
     expect(next).toHaveBeenCalledTimes(1);
   });

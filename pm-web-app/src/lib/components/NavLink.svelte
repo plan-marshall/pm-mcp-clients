@@ -47,7 +47,9 @@
         !(shortcutEntry.singleKey ?? isSingleKeyShortcut(shortcutEntry.keys))),
   );
   const ariaKeyshortcuts = $derived(
-    shortcutActive && shortcutEntry ? formatAriaKeyShortcuts(shortcutEntry.keys) : undefined,
+    shortcutActive && shortcutEntry
+      ? formatAriaKeyShortcuts(shortcutEntry.keys) || undefined
+      : undefined,
   );
 
   function handleClick(event: MouseEvent): void {

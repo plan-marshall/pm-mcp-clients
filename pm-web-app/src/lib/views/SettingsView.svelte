@@ -1270,6 +1270,7 @@
               variant="primary"
               shortcut="sheet.save"
               disabled={!documentsChanged}
+              disabledReason={documentsChanged ? null : $t('web.settings.form.unchanged')}
               on:click={saveDocumentsMode}
               data-testid="save-documents"
             >
@@ -1694,6 +1695,7 @@
               variant="primary"
               shortcut="sheet.save"
               disabled={!cleanupChanged}
+              disabledReason={cleanupChanged ? null : $t('web.settings.form.unchanged')}
               on:click={saveCleanup}
               data-testid="save-cleanup"
             >
