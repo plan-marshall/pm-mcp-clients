@@ -431,6 +431,29 @@ describe('shortcut registry', () => {
       dispatchKey(document.body, { key: '3', code: 'Digit3' });
       expect(goProjects).not.toHaveBeenCalled();
     });
+
+    it('does not dispatch a global g sequence while a dialog-scope binding is active', () => {
+      const goProjects = vi.fn();
+      const closeDialog = vi.fn();
+      registerShortcut({
+        id: 'nav.lens.3',
+        scope: 'global',
+        keys: 'g 3',
+        labelKey: 'project.explorer.title',
+        handler: goProjects,
+      });
+      registerShortcut({
+        id: 'dialog.escape',
+        scope: 'dialog',
+        keys: 'Escape',
+        labelKey: 'shortcuts.action.close',
+        handler: closeDialog,
+      });
+
+      dispatchKey(document.body, { key: 'g', code: 'KeyG' });
+      dispatchKey(document.body, { key: '3', code: 'Digit3' });
+      expect(goProjects).not.toHaveBeenCalled();
+    });
   });
 
   describe('disabled acts', () => {

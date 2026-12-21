@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import FilterInput from '../components/FilterInput.svelte';
+import { registerShortcut } from '../components/shortcuts';
 import CommandPalette from './CommandPalette.svelte';
 import { apiClient } from '../api/client';
 import {
@@ -425,11 +427,43 @@ describe('the command palette listbox', () => {
   });
 
   it('offers the keyboard shortcuts command with its binding in the palette', () => {
+    const unregister = registerShortcut({
+      id: 'global.help',
+      scope: 'global',
+      keys: '?',
+      labelKey: 'shortcuts.help.open',
+      handler: vi.fn(),
+    });
+    try {
+      openPalette({ text: '', matches: [], status: 'idle' });
+      render(CommandPalette);
+
+      const entry = screen.getByTestId('command-palette-shortcut-help');
+      expect(entry).toHaveTextContent('Show keyboard shortcuts');
+      expect(entry).toHaveTextContent('?');
+    } finally {
+      unregister();
+    }
+  });
+
+  it('keeps / inside the open palette when a FilterInput is mounted behind it', async () => {
+    const filter = render(FilterInput, {
+      label: 'Filter items',
+      onchange: vi.fn(),
+    });
+    const filterInput = filter.getByRole('searchbox');
+
     openPalette({ text: '', matches: [], status: 'idle' });
     render(CommandPalette);
 
-    const entry = screen.getByTestId('command-palette-shortcut-help');
-    expect(entry).toHaveTextContent('Show keyboard shortcuts');
-    expect(entry).toHaveTextContent('?');
+    const dialog = screen.getByRole('dialog');
+    const field = screen.getByTestId('command-palette-field');
+    const closeBtn = screen.getByTestId('command-palette-close');
+    closeBtn.focus();
+    expect(document.activeElement).toBe(closeBtn);
+
+    await fireEvent.keyDown(dialog, { key: '/', code: 'Slash' });
+    expect(document.activeElement).toBe(field);
+    expect(document.activeElement).not.toBe(filterInput);
   });
 });

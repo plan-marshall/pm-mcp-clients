@@ -6,6 +6,7 @@
     registerShortcuts,
     isTextEntryTarget,
     formatShortcutHint,
+    shortcutsStore,
     singleKeyShortcutsEnabled,
   } from '../components/shortcuts';
   import { openShortcutHelp } from '../components/ShortcutHelp.svelte';
@@ -431,6 +432,10 @@
     };
   }
 
+  const helpShortcutKeys = $derived(
+    $shortcutsStore.find((item) => item.id === 'global.help')?.keys ?? null,
+  );
+
   onMount(() => {
     const unregister = registerShortcuts([
       {
@@ -443,18 +448,24 @@
         },
       },
       {
+        id: 'palette.find',
+        scope: 'dialog',
+        keys: '/',
+        labelKey: 'shortcuts.action.find_or_filter',
+        when: () => get(commandPaletteOpen),
+        whenEvent: (event) => !isTextEntryTarget(event.target),
+        handler: (event) => {
+          event.stopPropagation();
+          field?.focus();
+        },
+      },
+      {
         id: 'global.find',
         scope: 'global',
         keys: '/',
         labelKey: 'shortcuts.action.find_or_filter',
+        when: () => !get(commandPaletteOpen),
         handler: (event) => {
-          if (get(commandPaletteOpen)) {
-            if (!isTextEntryTarget(event.target)) {
-              event.stopPropagation();
-              field?.focus();
-            }
-            return;
-          }
           event.stopPropagation();
           openCommandPalette();
         },
@@ -612,8 +623,8 @@
           }}
         >
           <span>{$t('shortcuts.help.open')}</span>
-          {#if $singleKeyShortcutsEnabled}
-            <kbd class="command-palette__kbd">{formatShortcutHint('?')}</kbd>
+          {#if $singleKeyShortcutsEnabled && helpShortcutKeys}
+            <kbd class="command-palette__kbd">{formatShortcutHint(helpShortcutKeys)}</kbd>
           {/if}
         </Button>
       </div>

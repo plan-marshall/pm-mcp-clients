@@ -644,6 +644,10 @@ export function dispatchShortcutEvent(scope: ShortcutScope, event: KeyboardEvent
   if (scope !== 'dialog' && higherScopeMatches(scope, event)) {
     return false;
   }
+  if (scope !== 'dialog' && entries.some((entry) => entry.binding.scope === 'dialog' && isEntryActive(entry))) {
+    resetSequenceState();
+    return false;
+  }
   if (scope === 'dialog' && event.key === 'Escape') {
     resetSequenceState();
   }

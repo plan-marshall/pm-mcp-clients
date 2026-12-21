@@ -201,18 +201,18 @@ The table starts from the rows of link:navigation.adoc#keys[Navigation, Keys and
 |Operator decision (2026-12-14); follows the rail's configured order (`1` What waits, `2` Running work, `3` Projects, `4` Decisions, `5` Reports, `6` System, `7` Process Designer, `8` Settings). Switchable off under SC 2.1.4; same in `en` and `de`.
 
 |Create item (add plan / add epic)
-|List columns with a create act (`OverviewView`, `ProjectExplorerView`)
+|Projects list (`ProjectExplorerView`)
 |`c`
 |bound
 |`a` (actions menu)
 |Frequent primary creation act on list columns; single-key, so disabled in text fields and switchable off under SC 2.1.4.
 
 |Save sheet changes
-|Sheets that save (`SettingsView`, `PlanView` settings, forms)
+|Settings sheets (`SettingsView`: Setup documents mode and Retention cleanup durations)
 |`Ctrl/Cmd+Enter`
 |bound
 |`Enter` (in dialogue)
-|Operator decision (2026-12-15); extends `handleTextAreaKeyDown`. Only fires when the sheet is dirty; never bound to status transitions (submit for review, release) or `Cmd/Ctrl+S`.
+|Operator decision (2026-12-15); extends `handleTextAreaKeyDown`. Saves when the sheet is dirty; when Save is disabled, moves focus to the disabled Save button. Never bound to status transitions (submit for review, release) or `Cmd/Ctrl+S`.
 
 |Pick decision option (`UX-P-06`)
 |Decision detail (`DecisionView`)
@@ -222,7 +222,7 @@ The table starts from the rows of link:navigation.adoc#keys[Navigation, Keys and
 |Resolves `UX-P-06`: selects the option matching the digit when focus is in the decision detail outside a text field. Switchable off under SC 2.1.4; differs by design from `g` + digit (lens jump).
 
 |Previous / next page
-|Views with a pager (`ReportsView`, ended work in `OverviewView`)
+|Ended work in `OverviewView` (`Alt+ArrowLeft` / `Alt+ArrowRight`); older reports in `ReportsView` (`Alt+ArrowRight`, forward-only pagination)
 |`Alt+ArrowLeft` / `Alt+ArrowRight`
 |bound
 |`PgUp` / `PgDn`

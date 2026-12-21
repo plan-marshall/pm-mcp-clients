@@ -1377,6 +1377,7 @@
               <Button
                 variant="secondary"
                 disabled={!endedPage.has_newer || currentEndedPage <= 1}
+                shortcut="overview.page_prev"
                 on:click={() => loadEndedWork(selectedProjectId!, currentEndedPage - 1)}
                 data-advisory={$t('overview.ended.newer.title')}
               >
@@ -1385,6 +1386,7 @@
               <Button
                 variant="secondary"
                 disabled={!endedPage.has_older}
+                shortcut="overview.page_next"
                 on:click={() => loadEndedWork(selectedProjectId!, currentEndedPage + 1)}
                 data-advisory={$t('overview.ended.older.title')}
               >

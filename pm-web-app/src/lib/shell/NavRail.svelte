@@ -2,7 +2,7 @@
   import { runtimeStore, openStartPage } from '../stores/runtime';
   import { attentionStore } from '../stores/attention';
   import { currentLocale, setLocale, t } from '../i18n';
-  import { RAIL_GROUPS, activeNavRoute, type ShellNavItem } from './nav';
+  import { ALL_NAV_ITEMS, RAIL_GROUPS, activeNavRoute, type ShellNavItem } from './nav';
   import BrandMark from '../components/BrandMark.svelte';
   import Button from '../components/Button.svelte';
   import CountBadge from '../components/CountBadge.svelte';
@@ -57,6 +57,12 @@
       $runtimeStore.isOnboarded &&
       !($runtimeStore.isListenerClosed && $runtimeStore.currentRoute === 'listener-off'),
   );
+
+  /** Returns the registry shortcut id for a rail item's `g 1`..`g 9` binding. */
+  function navShortcutId(item: ShellNavItem): string | undefined {
+    const index = ALL_NAV_ITEMS.indexOf(item);
+    return index >= 0 && index < 9 ? `nav.lens.${index + 1}` : undefined;
+  }
 
   /**
    * The count a destination carries, or `0` when it carries none.
@@ -142,6 +148,7 @@
                     ? 'nav-rail__item nav-rail__item--active'
                     : 'nav-rail__item'}
                   testId={item.testId}
+                  shortcut={navShortcutId(item)}
                   current={active === item.route ? 'page' : undefined}
                   title={collapsed ? $t(item.labelKey) : undefined}
                   onActivate={() => activateNavItem(item)}

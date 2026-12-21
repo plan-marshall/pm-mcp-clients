@@ -1571,7 +1571,16 @@
    * @returns the cards the choice control draws, each with its support, consequences and dissent
    */
   function optionsOf(dec: DecisionEnvelope, part: DecisionPart): RadioOption[] {
-    return choiceOptionsOf(dec, part) as RadioOption[];
+    const firstSingleIndex = dec.parts.findIndex(
+      (candidate, idx) =>
+        partAvailable(dec, candidate, idx) &&
+        (!candidate.answer_type || candidate.answer_type === 'one_option'),
+    );
+    const isPrimaryChoice = firstSingleIndex >= 0 && dec.parts[firstSingleIndex] === part;
+    return choiceOptionsOf(dec, part).map((option, index) => ({
+      ...option,
+      shortcut: isPrimaryChoice && index < 9 ? `decision.pick.${index + 1}` : undefined,
+    }));
   }
 
   /**
@@ -1736,6 +1745,12 @@
     return true;
   }
 
+  /** Returns whether the event target is inside the open decision detail pane. */
+  function isInsideDecisionDetail(target: EventTarget | null): boolean {
+    const detail = document.querySelector<HTMLElement>('[data-testid="decision-detail"]');
+    return detail !== null && target instanceof Node && detail.contains(target);
+  }
+
   /** Picks the 1-based option of the first available single-choice part (UX-P-06). */
   function pickOptionByDigit(digit: number): boolean {
     const dec = activeDecision;
@@ -1791,6 +1806,7 @@
           const part = dec.parts[partIndex];
           return Boolean(part && optionsOf(dec, part)[digit - 1]);
         },
+        whenEvent: (event: KeyboardEvent) => isInsideDecisionDetail(event.target),
         handler: () => {
           pickOptionByDigit(digit);
         },

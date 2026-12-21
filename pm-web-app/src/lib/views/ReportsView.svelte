@@ -1352,6 +1352,7 @@
         <Button
           variant="secondary"
           disabled={isLoadingOlder}
+          shortcut="reports.page_next"
           onclick={loadOlder}
           title={$t('report.list.show_older.title')}
         >

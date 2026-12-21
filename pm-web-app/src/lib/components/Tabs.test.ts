@@ -226,6 +226,7 @@ describe('Tabs', () => {
     const stylesheet = stylesheetOf(path.resolve(__dirname, 'Tabs.svelte'));
     const list = ruleOf(stylesheet, '.tabs');
     expect(list).toMatch(/padding:\s*var\(--space-1\);/);
+    expect(list).toMatch(/scroll-padding-inline:\s*var\(--space-1\);/);
   });
 
   it('scrolls the active tab into view when the strip resizes without a selection change (D8b)', async () => {

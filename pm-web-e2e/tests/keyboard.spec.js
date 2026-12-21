@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { pair, switchScenario } from './helpers/pairing.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SHOT_DIR = path.resolve(__dirname, '../../.plan/temp/playwright-mcp');
 
 /**
  * Keyboard-only workday path and Escape guard (PLAN-2 Deliverable 6, Q7, VA-48/VA-49/VA-50) plus
@@ -47,7 +53,7 @@ test.describe('Keyboard shortcuts, help dialog, skip link and focus rings', () =
     await expect(dialog).toBeHidden();
   });
 
-  test('drives search, go to a lens, create and close by keyboard only', async ({ page }) => {
+  test('drives search, go to a lens, create, save and close by keyboard only', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
 
     // Open command palette with Control+k and close with Escape.
@@ -67,6 +73,26 @@ test.describe('Keyboard shortcuts, help dialog, skip link and focus rings', () =
     await page.keyboard.press('/');
     await expect(page.getByTestId('project-filter-input')).toBeFocused();
     await page.keyboard.press('Escape');
+
+    // Trigger create with c from Projects list outside text fields.
+    await page.locator('main#main-content').focus();
+    await page.keyboard.press('c');
+    await expect(page).toHaveURL(/\/projects\/onboard/);
+
+    // Go to Settings (rail item 8) via g then 8, change documents mode by keyboard, and save with Control+Enter.
+    await page.locator('main#main-content').focus();
+    await page.keyboard.press('g');
+    await page.keyboard.press('8');
+    await expect(page).toHaveURL(/\/settings/);
+    await expect(page.getByTestId('top-bar')).toBeVisible();
+    const saveBtn = page.getByTestId('save-documents');
+    await expect(saveBtn).toBeDisabled();
+    const copyRadio = page.getByTestId('documents-choice').getByRole('radio').first();
+    await copyRadio.focus();
+    await page.keyboard.press('Space');
+    await expect(saveBtn).toBeEnabled();
+    await page.keyboard.press('Control+Enter');
+    await expect(saveBtn).toBeDisabled();
 
     // Navigate back to What waits via g then 1 and open palette search result (VA-49).
     await page.locator('main#main-content').focus();
@@ -90,6 +116,7 @@ test.describe('Keyboard shortcuts, help dialog, skip link and focus rings', () =
   test('keeps the TopBar machine chip focus ring unclipped at 1440, 1024 and 390 px (D7)', async ({
     page,
   }) => {
+    fs.mkdirSync(SHOT_DIR, { recursive: true });
     for (const width of [1440, 1024, 390]) {
       await page.setViewportSize({ width, height: 900 });
       const wrapper = page.getByTestId('header-machine');
@@ -97,22 +124,31 @@ test.describe('Keyboard shortcuts, help dialog, skip link and focus rings', () =
       await chip.focus();
       await expect(chip).toBeFocused();
 
-      const clipped = await wrapper.evaluate((el) => {
-        const style = getComputedStyle(el);
-        const btn = el.querySelector('button.chip');
-        if (!btn) return true;
-        const wRect = el.getBoundingClientRect();
+      const clipReport = await chip.evaluate((btn) => {
         const bRect = btn.getBoundingClientRect();
-        if (style.overflow === 'visible') return false;
-        // Ring extends 4 px outside border box (`--focus-ring`).
-        return (
-          bRect.left - wRect.left < 3.5 ||
-          wRect.right - bRect.right < 3.5 ||
-          bRect.top - wRect.top < 3.5 ||
-          wRect.bottom - bRect.bottom < 3.5
-        );
+        let node = btn.parentElement;
+        while (node && node !== document.documentElement) {
+          const style = getComputedStyle(node);
+          const clipsX = style.overflowX !== 'visible';
+          const clipsY = style.overflowY !== 'visible';
+          if (clipsX || clipsY) {
+            const cRect = node.getBoundingClientRect();
+            const padRing = 3.5;
+            if (
+              (clipsX && (bRect.left - cRect.left < padRing || cRect.right - bRect.right < padRing)) ||
+              (clipsY && (bRect.top - cRect.top < padRing || cRect.bottom - bRect.bottom < padRing))
+            ) {
+              return { clipped: true, tag: node.tagName, cls: node.className };
+            }
+          }
+          node = node.parentElement;
+        }
+        return { clipped: false, tag: null, cls: null };
       });
-      expect(clipped, `chip focus ring clipped at ${width}px`).toBe(false);
+      await page.screenshot({ path: path.join(SHOT_DIR, `d7-chip-${width}.png`) });
+      expect(clipReport.clipped, `chip focus ring clipped at ${width}px by ${clipReport.tag}.${clipReport.cls}`).toBe(
+        false,
+      );
     }
   });
 
@@ -122,31 +158,45 @@ test.describe('Keyboard shortcuts, help dialog, skip link and focus rings', () =
 
     const tablist = page.getByRole('tablist').first();
     await expect(tablist).toBeVisible();
+    const overflows = await tablist.evaluate((list) => list.scrollWidth > list.clientWidth);
+    expect(overflows, 'tablist should overflow horizontally at 390 px').toBe(true);
+
     const tabs = tablist.getByRole('tab');
     const count = await tabs.count();
     expect(count).toBeGreaterThan(1);
 
     for (const index of [0, count - 1]) {
       const tab = tabs.nth(index);
-      await tab.focus();
+      if (index === 0) {
+        await tab.focus();
+      } else {
+        await tabs.nth(0).focus();
+        await page.keyboard.press('End');
+      }
       await expect(tab).toBeFocused();
 
-      const room = await tablist.evaluate((list, idx) => {
-        const items = list.querySelectorAll('[role="tab"]');
-        const active = items[idx];
-        if (!active) return null;
-        const style = getComputedStyle(list);
-        const padTop = Number.parseFloat(style.paddingTop);
-        const padBottom = Number.parseFloat(style.paddingBottom);
-        const padLeft = Number.parseFloat(style.paddingLeft);
-        const padRight = Number.parseFloat(style.paddingRight);
-        return { padTop, padBottom, padLeft, padRight };
-      }, index);
+      const measureRoom = async () =>
+        tablist.evaluate((list, idx) => {
+          const items = list.querySelectorAll('[role="tab"]');
+          const active = items[idx];
+          if (!active) return null;
+          const lRect = list.getBoundingClientRect();
+          const tRect = active.getBoundingClientRect();
+          return {
+            left: tRect.left - lRect.left,
+            right: lRect.right - tRect.right,
+            top: tRect.top - lRect.top,
+            bottom: lRect.bottom - tRect.bottom,
+          };
+        }, index);
+      await expect.poll(async () => (await measureRoom())?.left ?? -1).toBeGreaterThanOrEqual(3.5);
+      await expect.poll(async () => (await measureRoom())?.right ?? -1).toBeGreaterThanOrEqual(3.5);
+      const room = await measureRoom();
       expect(room).not.toBeNull();
-      expect(room.padTop).toBeGreaterThanOrEqual(4);
-      expect(room.padBottom).toBeGreaterThanOrEqual(4);
-      expect(room.padLeft).toBeGreaterThanOrEqual(4);
-      expect(room.padRight).toBeGreaterThanOrEqual(4);
+      expect(room.left, `tab ${index} left ring clipped`).toBeGreaterThanOrEqual(3.5);
+      expect(room.right, `tab ${index} right ring clipped`).toBeGreaterThanOrEqual(3.5);
+      expect(room.top, `tab ${index} top ring clipped`).toBeGreaterThanOrEqual(3.5);
+      expect(room.bottom, `tab ${index} bottom ring clipped`).toBeGreaterThanOrEqual(3.5);
     }
   });
 });

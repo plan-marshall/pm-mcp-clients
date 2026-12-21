@@ -2731,12 +2731,20 @@ describe('DecisionView component', () => {
   });
 
   describe('digit shortcut (UX-P-06, D5)', () => {
-    it('selects the option matching the pressed digit and ignores digits inside text fields', async () => {
+    it('selects the option matching the pressed digit and ignores digits inside text fields or the list column', async () => {
       const detail = await renderOpen('dec-101');
       const radios = within(detail).getAllByRole('radio') as HTMLInputElement[];
       expect(radios.length).toBeGreaterThanOrEqual(2);
+      expect(radios[0]).toHaveAttribute('aria-keyshortcuts', '1');
+      expect(radios[1]).toHaveAttribute('aria-keyshortcuts', '2');
 
-      // Press '2' outside text fields: picks the second option.
+      // Press '2' while focus is in the list column: must NOT select option 2.
+      const listPane = document.querySelector('.decisions-list-pane') as HTMLElement;
+      expect(listPane).not.toBeNull();
+      await fireEvent.keyDown(listPane, { key: '2', code: 'Digit2' });
+      expect(radios[1].checked).toBe(false);
+
+      // Press '2' inside decision detail outside text fields: picks the second option.
       await fireEvent.keyDown(detail, { key: '2', code: 'Digit2' });
       await waitFor(() => expect(radios[1].checked).toBe(true));
 

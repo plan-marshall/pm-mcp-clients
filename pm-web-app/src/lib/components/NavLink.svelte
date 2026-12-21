@@ -1,6 +1,12 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { isAppPath } from './Link.svelte';
+  import {
+    formatAriaKeyShortcuts,
+    isSingleKeyShortcut,
+    shortcutsStore,
+    singleKeyShortcutsEnabled,
+  } from './shortcuts';
 
   /**
    * Semantic anchor link for shell navigation destinations.
@@ -14,6 +20,7 @@
     current?: 'page' | undefined;
     title?: string | undefined;
     testId?: string | undefined;
+    shortcut?: string | undefined;
     class?: string | undefined;
     onActivate: () => void;
     children: Snippet;
@@ -24,12 +31,24 @@
     current = undefined,
     title = undefined,
     testId = undefined,
+    shortcut = undefined,
     class: className = '',
     onActivate,
     children,
   }: NavLinkProps = $props();
 
   const safeHref = $derived(isAppPath(href) ? href : undefined);
+  const shortcutEntry = $derived(
+    shortcut ? $shortcutsStore.find((item) => item.id === shortcut) : undefined,
+  );
+  const shortcutActive = $derived(
+    shortcutEntry !== undefined &&
+      ($singleKeyShortcutsEnabled ||
+        !(shortcutEntry.singleKey ?? isSingleKeyShortcut(shortcutEntry.keys))),
+  );
+  const ariaKeyshortcuts = $derived(
+    shortcutActive && shortcutEntry ? formatAriaKeyShortcuts(shortcutEntry.keys) : undefined,
+  );
 
   function handleClick(event: MouseEvent): void {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
@@ -45,6 +64,7 @@
   class={className || undefined}
   data-testid={testId}
   aria-current={current}
+  aria-keyshortcuts={ariaKeyshortcuts}
   {title}
   onclick={handleClick}
 >

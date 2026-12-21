@@ -848,9 +848,11 @@
       scope: 'sheet',
       keys: 'Mod+Enter',
       labelKey: 'shortcuts.action.save',
-      when: () =>
-        (activeTab === 'setup' && documentsChanged) ||
-        (activeTab === 'retention' && cleanupChanged),
+      element: () =>
+        document.querySelector<HTMLButtonElement>(
+          activeTab === 'setup' ? '[data-testid="save-documents"]' : '[data-testid="save-cleanup"]',
+        ),
+      when: () => activeTab === 'setup' || activeTab === 'retention',
       handler: () => {
         if (activeTab === 'setup' && documentsChanged) {
           void saveDocumentsMode();
