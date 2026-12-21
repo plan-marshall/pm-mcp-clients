@@ -1,8 +1,15 @@
 import { describe, it, expect, vi } from 'vitest';
 import path from 'node:path';
 import { createRawSnippet } from 'svelte';
-import { render, screen, fireEvent } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import Link from './Link.svelte';
+import {
+  clearAllShortcuts,
+  formatAriaKeyShortcuts,
+  formatShortcutHint,
+  registerShortcut,
+  setSingleKeyShortcutsEnabled,
+} from './shortcuts';
 import { AUTHORITY_FORM } from '../../test/appPathAuthorityForms';
 import { ruleOf, rulesOf, styleOf } from '../../test/templateStyle';
 
@@ -254,5 +261,33 @@ describe('Link composite content and bare look', () => {
 
     expect(link).toHaveAttribute('aria-current', 'page');
     expect(link).toHaveAttribute('data-advisory', 'Opens the task');
+  });
+
+  it('sets aria-keyshortcuts and hint from shortcut prop, and removes both when single-key shortcuts are off', async () => {
+    clearAllShortcuts();
+    setSingleKeyShortcutsEnabled(true);
+    registerShortcut({
+      id: 'nav.lens.3',
+      scope: 'global',
+      keys: 'g 3',
+      labelKey: 'project.explorer.title',
+      handler: vi.fn(),
+    });
+
+    render(Link, {
+      props: { href: '/projects', label: 'Projects', advisory: 'Open projects', shortcut: 'nav.lens.3' },
+    });
+    const link = screen.getByRole('link', { name: 'Projects' });
+    expect(link).toHaveAttribute('aria-keyshortcuts', formatAriaKeyShortcuts('g 3'));
+    expect(link.getAttribute('title')).toContain(formatShortcutHint('g 3'));
+
+    setSingleKeyShortcutsEnabled(false);
+    await waitFor(() => {
+      expect(link).not.toHaveAttribute('aria-keyshortcuts');
+      expect(link.getAttribute('title')).toBe('Open projects');
+    });
+
+    clearAllShortcuts();
+    setSingleKeyShortcutsEnabled(true);
   });
 });

@@ -97,4 +97,14 @@ describe('BrowserSettingsView component', () => {
     expect(screen.getByRole('group', { name: 'Theme' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Language' })).toBeInTheDocument();
   });
+
+  it('toggles single-key shortcuts browser-locally under pm_single_key_shortcuts', async () => {
+    render(BrowserSettingsView);
+    const toggle = screen.getByTestId('single-key-shortcuts-toggle') as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+
+    await fireEvent.click(toggle);
+    expect(toggle.checked).toBe(false);
+    expect(localStorage.getItem('pm_single_key_shortcuts')).toBe('false');
+  });
 });

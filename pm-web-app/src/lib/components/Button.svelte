@@ -11,6 +11,13 @@
   import { advisory } from '../utils/advisoryTitle';
   import Icon from './Icon.svelte';
   import { uniqueId } from '../utils/uniqueId';
+  import {
+    formatAriaKeyShortcuts,
+    formatShortcutHint,
+    isSingleKeyShortcut,
+    shortcutsStore,
+    singleKeyShortcutsEnabled,
+  } from './shortcuts';
 
   /**
    * A control of the design system (VD-P-05): its four variants, its three sizes, an optional icon,
@@ -33,6 +40,8 @@
   export let disabledReason: string | null | undefined = undefined;
   export let loading = false;
   export let buttonElement: HTMLButtonElement | null = null;
+  /** Optional shortcut binding id registered in `shortcuts.ts` for hint text and `aria-keyshortcuts`. */
+  export let shortcut: string | undefined = undefined;
   /**
    * The look: the design button (four variants, three sizes), or `bare`, which draws no box of its
    * own so a view's own control class is the whole look. Opt-in; the boxed look is the default.
@@ -49,6 +58,20 @@
   $: describedBy =
     [reason ? reasonId : null, $$restProps['aria-describedby']].filter(Boolean).join(' ') ||
     undefined;
+  $: shortcutEntry = shortcut ? $shortcutsStore.find((item) => item.id === shortcut) : undefined;
+  $: shortcutActive =
+    shortcutEntry !== undefined &&
+    ($singleKeyShortcutsEnabled ||
+      !(shortcutEntry.singleKey ?? isSingleKeyShortcut(shortcutEntry.keys)));
+  $: shortcutHint = shortcutActive && shortcutEntry ? formatShortcutHint(shortcutEntry.keys) : '';
+  $: shortcutAria =
+    shortcutActive && shortcutEntry ? formatAriaKeyShortcuts(shortcutEntry.keys) : undefined;
+  $: baseTitle = reason || ($$restProps['title'] as string | undefined);
+  $: effectiveTitle = shortcutHint
+    ? baseTitle
+      ? `${baseTitle} (${shortcutHint})`
+      : shortcutHint
+    : baseTitle;
   $: iconSize = BUTTON_ICON_SIZES[size];
   $: boxClass =
     look === 'bare'
@@ -77,7 +100,8 @@
   aria-busy={loading ? 'true' : undefined}
   {...$$restProps}
   class={boxClass}
-  title={reason || $$restProps['title']}
+  title={effectiveTitle}
+  aria-keyshortcuts={shortcutAria ?? $$restProps['aria-keyshortcuts']}
   aria-describedby={describedBy}
   use:advisory
   on:click={handleClick}

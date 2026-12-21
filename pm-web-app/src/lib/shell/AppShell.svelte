@@ -7,6 +7,7 @@
   import TopBar from './TopBar.svelte';
   import BottomBar from './BottomBar.svelte';
   import CommandPalette from './CommandPalette.svelte';
+  import ShortcutHelp from '../components/ShortcutHelp.svelte';
   import Link from '../components/Link.svelte';
   import { readRailCollapsed, writeRailCollapsed } from './nav';
 
@@ -102,6 +103,7 @@
   <!-- The onboarding fills the whole app and offers no search: the palette opens no page yet. -->
   {#if $runtimeStore.isOnboarded}
     <CommandPalette />
+    <ShortcutHelp />
   {/if}
 </div>
 

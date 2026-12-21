@@ -291,7 +291,7 @@ describe('the command palette listbox', () => {
     });
   });
 
-  it('walks the panel’s Tab stops through Close, the field and Retry', async () => {
+  it('walks the panel’s Tab stops through Close, the field, Retry and shortcut help', async () => {
     openPalette({ text: 'relay', matches: [], status: 'failed' });
 
     render(CommandPalette);
@@ -299,12 +299,16 @@ describe('the command palette listbox', () => {
     const field = screen.getByTestId('command-palette-field');
     const close = screen.getByTestId('command-palette-close');
     const retry = screen.getByTestId('command-palette-retry');
+    const help = screen.getByTestId('command-palette-shortcut-help');
     expect(document.activeElement).toBe(field);
 
     await fireEvent.keyDown(field, { key: 'Tab' });
     expect(document.activeElement).toBe(retry);
 
     await fireEvent.keyDown(retry, { key: 'Tab' });
+    expect(document.activeElement).toBe(help);
+
+    await fireEvent.keyDown(help, { key: 'Tab' });
     expect(document.activeElement).toBe(close);
 
     await fireEvent.keyDown(close, { key: 'Tab' });
@@ -386,5 +390,14 @@ describe('the command palette listbox', () => {
     await fireEvent.keyDown(document.body, { key: 'л', code: 'KeyK', ctrlKey: true });
 
     expect(await screen.findByTestId('command-palette')).toBeInTheDocument();
+  });
+
+  it('offers the keyboard shortcuts command with its binding in the palette', () => {
+    openPalette({ text: '', matches: [], status: 'idle' });
+    render(CommandPalette);
+
+    const entry = screen.getByTestId('command-palette-shortcut-help');
+    expect(entry).toHaveTextContent('Show keyboard shortcuts');
+    expect(entry).toHaveTextContent('?');
   });
 });

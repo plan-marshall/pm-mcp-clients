@@ -2,7 +2,13 @@
   import { onMount, tick } from 'svelte';
   import { get } from 'svelte/store';
   import { t } from '../i18n';
-  import { registerShortcuts, isTextEntryTarget } from '../components/shortcuts';
+  import {
+    registerShortcuts,
+    isTextEntryTarget,
+    formatShortcutHint,
+    singleKeyShortcutsEnabled,
+  } from '../components/shortcuts';
+  import { openShortcutHelp } from '../components/ShortcutHelp.svelte';
   import {
     closeCommandPalette,
     commandPaletteOpen,
@@ -529,6 +535,23 @@
           </p>
         {/if}
       </div>
+      <div class="command-palette__footer">
+        <Button
+          look="bare"
+          class="command-palette__command"
+          data-testid="command-palette-shortcut-help"
+          shortcut="global.help"
+          onclick={() => {
+            close();
+            openShortcutHelp();
+          }}
+        >
+          <span>{$t('shortcuts.help.open')}</span>
+          {#if $singleKeyShortcutsEnabled}
+            <kbd class="command-palette__kbd">{formatShortcutHint('?')}</kbd>
+          {/if}
+        </Button>
+      </div>
     </div>
   </div>
 {/if}
@@ -660,6 +683,39 @@
     margin: 0;
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
+  }
+
+  .command-palette__footer {
+    display: flex;
+    border-block-start: 1px solid var(--color-border);
+    padding-block-start: var(--space-2);
+  }
+
+  .command-palette__footer :global(.command-palette__command) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    inline-size: 100%;
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+    text-align: start;
+  }
+
+  .command-palette__footer :global(.command-palette__command:hover) {
+    background-color: var(--color-bg-subtle);
+    color: var(--color-text-primary);
+  }
+
+  .command-palette__kbd {
+    padding: 2px var(--space-2);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-bg-subtle);
+    color: var(--color-text-primary);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
   }
 
   .sr-only {
