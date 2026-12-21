@@ -133,7 +133,9 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
             if (!kernel.establishOutsideWritable(outside) || !kernel.attemptRead(outsideRead)) {
                 return Outcome.NOT_ESTABLISHED;
             }
-            deleteQuietly(outside);
+            if (!deleteVerified(outside)) {
+                return Outcome.NOT_ESTABLISHED;
+            }
             applyConfinement(check, probe.abi());
             boolean insideOk = kernel.attemptWrite(inside);
             boolean insideReadOk = kernel.attemptRead(inside);
@@ -251,6 +253,15 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
 
         String wire() {
             return wire;
+        }
+    }
+
+    private static boolean deleteVerified(Path path) {
+        try {
+            Files.deleteIfExists(path);
+            return !Files.exists(path);
+        } catch (IOException _) {
+            return false;
         }
     }
 

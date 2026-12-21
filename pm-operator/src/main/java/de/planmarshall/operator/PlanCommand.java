@@ -1395,25 +1395,19 @@ public final class PlanCommand implements Callable<Integer> {
         }
 
         private static String stateWord(String locale, String state) {
-            var key = stateKey(state);
-            return key != null
+            var normalized = state.toLowerCase(Locale.ROOT);
+            var key = switch (normalized) {
+                case "running", "pausing", "paused", "waiting_for_you", "held", "staged", "planned", "done",
+                            "ended" -> "state.plan." + normalized;
+                case "waiting", "waiting_for_operator" -> "state.plan.waiting_for_you";
+                case "failed" -> "plan.node.state.failed";
+                default -> "operator.reports.state_unknown";
+            };
+            return MessageCatalogue.hasKey(locale, key)
+                                && !"operator.reports.state_unknown".equals(key)
                                 ? MessageCatalogue.format(locale, key, Map.of())
                                 : MessageCatalogue.format(locale, "operator.reports.state_unknown",
-                                Map.of(KEY_STATE, state));
-        }
-
-        private static @Nullable String stateKey(String state) {
-            return switch (state.toLowerCase(Locale.ROOT)) {
-                case RUNNING_STATE -> "overview.state.running";
-                case "paused" -> "overview.state.paused";
-                case "pausing" -> "overview.state.short.pausing";
-                case "waiting", "waiting_for_you", "waiting_for_operator" -> "overview.state.waiting_for_you";
-                case "held" -> "overview.state.held";
-                case "done" -> "plan.node.state.done";
-                case "failed" -> "plan.node.state.failed";
-                case "planned" -> "plan.node.state.planned";
-                default -> null;
-            };
+                                                    Map.of(KEY_STATE, state));
         }
 
         private void printCompletionReport(PrintWriter out, String body, boolean showTokens, boolean showComponents) throws IOException {

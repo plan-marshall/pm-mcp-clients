@@ -99,6 +99,7 @@ import de.planmarshall.operator.projects.ProjectsExplorerLevel;
 import de.planmarshall.operator.reports.ReportsLevel;
 import de.planmarshall.operator.system.SystemLevel;
 import de.planmarshall.operator.system.SystemView;
+import de.planmarshall.operator.tui.FullScreenAvailability;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiKeyAction;
@@ -2117,6 +2118,12 @@ public final class OverviewFullScreenApp {
      * ({@code doc/design/terminal-client/24-reports.adoc#full-screen}).
      */
     void openReports() {
+        if (viewColumns() < TuiLayout.needed(TuiLayout.View.REPORTS)) {
+            statusMessage = TuiScreenDriver.unavailableLine(locale, TuiLayout.View.REPORTS,
+                                FullScreenAvailability.refused(FullScreenAvailability.Reason.TOO_NARROW),
+                                viewColumns());
+            return;
+        }
         ReportsPage page = null;
         try {
             page = fetchReportsPage(context.runtime(true));

@@ -577,6 +577,43 @@ class ReportsCommandTest {
     }
 
     @Test
+    @DisplayName("report detail API paths map to their read verbs and other API paths stay refused (TE-212)")
+    void reportDetailApiPathsMapAndRefuseOthers() {
+        assertAll(
+                            () -> assertEquals(List.of("plan", "report", "fix-relay"),
+                                                ReportsCommand.OpenCommand.detailArgs("/api/v1/plans/fix-relay/completion")),
+                            () -> assertEquals(List.of("plan", "p-relay"),
+                                                ReportsCommand.OpenCommand.detailArgs("/api/v1/plans/p-relay")),
+                            () -> assertEquals(List.of("epic", "e-1"),
+                                                ReportsCommand.OpenCommand.detailArgs("/api/v1/epics/e-1")),
+                            () -> assertEquals(List.of("projects", "--filter", "pm-mcp-clients"),
+                                                ReportsCommand.OpenCommand.detailArgs("/api/v1/projects/pm-mcp-clients")),
+                            () -> assertEquals(List.of("/api/v1/system/cleanup"),
+                                                ReportsCommand.OpenCommand.detailArgs("/api/v1/system/cleanup")),
+                            () -> assertEquals(List.of("status"), ReportsCommand.OpenCommand.detailArgs("status")));
+    }
+
+    @Test
+    @DisplayName("reports open refuses when the mark-read call fails (TE-212)")
+    void reportsOpenRefusesWhenMarkReadFails() throws Exception {
+        fixture.start((request, response) -> {
+            if ("GET".equals(request.method()) && "/api/v1/reports/rep-9".equals(request.target())) {
+                response.json(200, "{\"id\":\"rep-9\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"status\"}");
+            } else if ("POST".equals(request.method()) && "/api/v1/reports/rep-9/read".equals(request.target())) {
+                response.json(500, "{\"error\":\"internal_fault\"}");
+            } else if ("GET".equals(request.method()) && "/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"status\":\"ok\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("reports", "open", "rep-9");
+
+        assertEquals(1, code, out + err.toString());
+    }
+
+    @Test
     @DisplayName("reports open runs the API path of the mock's wire shape and prints the completion report (TE-212)")
     void reportsOpenRunsTheMockWireShapeDetailLink() throws Exception {
         var requests = new CopyOnWriteArrayList<String>();

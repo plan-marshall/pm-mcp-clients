@@ -1120,6 +1120,38 @@ class PlanCommandTest {
                             () -> assertFalse(germanErr.contains("fix-relay ist paused"), germanErr));
     }
 
+    @ParameterizedTest(name = "409 state {0} in {1} names {2}")
+    @CsvSource({
+                        "running,en_US.UTF-8,running",
+                        "running,de_DE.UTF-8,l\u00e4uft",
+                        "pausing,de_DE.UTF-8,h\u00e4lt an",
+                        "waiting,en_US.UTF-8,waiting for you",
+                        "held,de_DE.UTF-8,aufgehalten",
+                        "staged,de_DE.UTF-8,vorgesehen",
+                        "planned,en_US.UTF-8,planned",
+                        "done,de_DE.UTF-8,fertig",
+                        "ended,en_US.UTF-8,ended",
+                        "failed,de_DE.UTF-8,fehlgeschlagen"
+    })
+    @DisplayName("plan report names each known state from the catalogue, never the bare wire token (TE-218)")
+    void planReportStateNamesCatalogueWord(String state, String locale, String word) throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/plans/fix-relay/completion".equals(request.target())) {
+                response.json(409, "{\"error\":\"act_not_available\",\"state\":\"" + state + "\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = executeWithLocale(locale, "plan", "report", "fix-relay");
+        var text = err.toString();
+
+        assertAll(
+                            () -> assertEquals(1, code, text),
+                            () -> assertTrue(text.contains(word), text),
+                            () -> assertFalse(text.contains("in state " + state), text));
+    }
+
     @Test
     @DisplayName("plan report prints an unknown state under a catalogue label, never bare (TE-218)")
     void planReportUnknownStateCarriesCatalogueLabel() throws Exception {

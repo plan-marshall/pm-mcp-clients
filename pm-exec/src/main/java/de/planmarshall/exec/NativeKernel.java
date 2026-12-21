@@ -155,7 +155,9 @@ final class NativeKernel implements Kernel {
                     return entries.findAny().map(_ -> true).orElse(true);
                 }
             }
-            return Files.readAllBytes(path).length >= 0;
+            try (var in = Files.newInputStream(path)) {
+                return in.read() >= -1;
+            }
         } catch (IOException _) {
             return false;
         }

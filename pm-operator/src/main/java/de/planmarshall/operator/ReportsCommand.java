@@ -460,7 +460,7 @@ public final class ReportsCommand implements Callable<Integer> {
             return PmOperator.execute(context, out, err, args.toArray(new String[0]));
         }
 
-        private static List<String> detailArgs(String detail) {
+        static List<String> detailArgs(String detail) {
             var trimmed = detail.trim();
             return trimmed.startsWith("/api/") ? detailArgsFromApiPath(trimmed) : PmConsole.parseArgs(trimmed);
         }
@@ -501,7 +501,11 @@ public final class ReportsCommand implements Callable<Integer> {
         }
 
         private void markRead(String safeId) throws IOException {
-            context.runtime(true).send(HttpRequest.json("POST", REPORTS_API + safeId + READ_SUFFIX, EMPTY_JSON));
+            var response = context.runtime(true).send(
+                                HttpRequest.json("POST", REPORTS_API + safeId + READ_SUFFIX, EMPTY_JSON));
+            if (response.status() != 200 && response.status() != 204) {
+                throw new OperatorRefusedException("reports open", response);
+            }
         }
 
         private void printLine(PrintWriter out, String locale, String key) {
@@ -562,7 +566,7 @@ public final class ReportsCommand implements Callable<Integer> {
                 }
                 return null;
             } catch (CommandLine.ParameterException _) {
-                return args.getFirst();
+                return args.getLast();
             }
         }
     }

@@ -69,10 +69,11 @@ class NativeKernelTest {
         var probe = temp.resolve("outer-probe");
 
         assertAll(
-                () -> assertTrue(kernel.establishOutsideWritable(probe)),
-                () -> assertTrue(Files.exists(probe)),
-                () -> assertTrue(kernel.attemptRead(probe)),
-                () -> assertFalse(kernel.establishOutsideWritable(temp.resolve("missing-dir/probe"))));
+                            () -> assertTrue(kernel.establishOutsideWritable(probe)),
+                            () -> assertTrue(Files.exists(probe)),
+                            () -> assertTrue(kernel.attemptRead(probe)),
+                            () -> assertTrue(kernel.attemptRead(temp)),
+                            () -> assertFalse(kernel.establishOutsideWritable(temp.resolve("missing-dir/probe"))));
         Files.delete(probe);
         assertFalse(kernel.attemptRead(probe), "a missing probe is not readable");
     }

@@ -9,6 +9,7 @@
  */
 package de.planmarshall.exec;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -115,7 +116,11 @@ class FakeKernel implements Kernel {
 
     @Override
     public boolean attemptRead(Path path) {
-        return !confined || permitted(path, 2L) || letForbiddenReadThrough;
+        if (!confined) {
+            return true;
+        }
+        return permitted(path, Files.isDirectory(path) ? Landlock.READ_DIR : Landlock.READ_FILE)
+                            || letForbiddenReadThrough;
     }
 
     @Override
