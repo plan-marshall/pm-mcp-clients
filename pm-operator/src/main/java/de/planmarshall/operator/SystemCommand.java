@@ -23,6 +23,7 @@ import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.http.SseEvent;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.runtime.RuntimeRecord;
 import de.planmarshall.api.runtime.RuntimeUnavailableException;
@@ -129,7 +130,7 @@ public final class SystemCommand implements Callable<Integer> {
                 return 0;
             }
             var events = exchange.events();
-            de.planmarshall.api.http.SseEvent event;
+            SseEvent event;
             while ((event = events.next()) != null) {
                 if ("system.update".equals(event.event())) {
                     if (printSystem(out) != 0) {

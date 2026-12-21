@@ -88,7 +88,7 @@ class RuntimeUpgradeCheckTest {
 
     @Test
     @DisplayName("asks the check_updates consent and prints the newer version, the date, the installed one and the notes hint")
-    void asksConsentAndPrintsBothVersions() throws IOException {
+    void asksConsentAndPrintsBothVersions() throws Exception {
         var code = executeWithInput("y\n", "runtime", "upgrade", "--check");
 
         assertAll(
@@ -102,7 +102,7 @@ class RuntimeUpgradeCheckTest {
 
     @Test
     @DisplayName("--consent check_updates answers the consent for this run without asking")
-    void consentOptionAnswersWithoutAsking() throws IOException {
+    void consentOptionAnswersWithoutAsking() throws Exception {
         var code = executeWithInput("", "runtime", "upgrade", "--check", "--consent", "check_updates");
 
         assertAll(
@@ -114,7 +114,7 @@ class RuntimeUpgradeCheckTest {
 
     @Test
     @DisplayName("declining the consent sends no check and prints nothing found")
-    void decliningSendsNoCheck() throws IOException {
+    void decliningSendsNoCheck() throws Exception {
         var code = executeWithInput("n\n", "runtime", "upgrade", "--check");
 
         assertAll(

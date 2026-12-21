@@ -231,7 +231,7 @@ public final class RowLayout {
                 if (cell.kind() != kind || cell.text().isEmpty()) {
                     continue;
                 }
-                if (!text.isEmpty() && !(text.toString().isBlank())) {
+                if (!text.isEmpty() && !text.toString().isBlank()) {
                     text.append(SEPARATOR);
                 }
                 text.append(fixedCellText(cell));

@@ -13,11 +13,9 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
-import java.util.Map;
 
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
-import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiScreen;
 
 import org.junit.jupiter.api.DisplayName;
@@ -52,7 +50,7 @@ class SystemSubRowAlignmentTest {
                 var trimmed = detail.strip();
                 var probe = trimmed.substring(0, Math.min(20, trimmed.length()));
                 assertTrue(rootLines.stream().anyMatch(line -> line.startsWith(SUB_ROW_INDENT)
-                                    && line.stripLeading().startsWith(probe)),
+                                                        && line.stripLeading().startsWith(probe)),
                                     locale + " " + columns + ": detail not at the sub-row column: " + trimmed);
             }
         }
@@ -68,7 +66,7 @@ class SystemSubRowAlignmentTest {
                 var probe = trimmed.substring(0, Math.min(5, trimmed.length()));
                 assertAll(
                                     () -> assertTrue(lines.stream().anyMatch(line -> line.startsWith(SUB_ROW_INDENT)
-                                                        && line.stripLeading().startsWith(probe)),
+                                                                            && line.stripLeading().startsWith(probe)),
                                                         locale + " " + columns + " " + section + ": sub-row not at "
                                                                             + SUB_ROW_INDENT.length() + ": " + row.line()));
             }

@@ -11,6 +11,7 @@ package de.planmarshall.operator.reports;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
@@ -67,6 +68,6 @@ class ReportsTimeColumnD4Test {
                             .filter(row -> "report:rep-1".equals(row.id())).findFirst().orElseThrow().line();
 
         assertAll(
-                            () -> assertTrue(!line.contains("sent 59 d ago"), line));
+                            () -> assertFalse(line.contains("sent 59 d ago"), line));
     }
 }

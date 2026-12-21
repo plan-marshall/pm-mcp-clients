@@ -75,7 +75,7 @@ class ReportsD4Test {
                 response.send(200, null, body);
             } else if ("POST".equals(request.method()) && request.target().endsWith("/read")) {
                 response.json(200, readResponse);
-            } else if ("GET".equals(request.method()) && request.target().equals("/api/v1/reports")) {
+            } else if ("GET".equals(request.method()) && "/api/v1/reports".equals(request.target())) {
                 response.json(200, "{\"items\":[],\"unread_count\":0,\"has_older\":false,\"older_count\":0}");
             } else {
                 response.send(404, null, "");
@@ -85,7 +85,7 @@ class ReportsD4Test {
 
     @Test
     @DisplayName("reports open on a report without a detail prints a catalogue text, not the raw body (TE-211)")
-    void openWithoutDetailPrintsCatalogueText() throws IOException {
+    void openWithoutDetailPrintsCatalogueText() throws Exception {
         stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\"}", "{\"marked_count\":1}");
 
         int code = execute("reports", "open", "rep-1");
@@ -99,7 +99,7 @@ class ReportsD4Test {
 
     @Test
     @DisplayName("reports open on an unreadable body prints a catalogue text, not the raw body (TE-211)")
-    void openUnreadableBodyPrintsCatalogueText() throws IOException {
+    void openUnreadableBodyPrintsCatalogueText() throws Exception {
         stubReport("<html>boom</html>", "{\"marked_count\":1}");
 
         int code = execute("reports", "open", "rep-1");
@@ -113,7 +113,7 @@ class ReportsD4Test {
 
     @Test
     @DisplayName("reports open refuses an operator act in the detail and sends no read (TE-212)")
-    void openRefusesOperatorAct() throws IOException {
+    void openRefusesOperatorAct() throws Exception {
         stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"plan cancel fix-relay\"}",
                             "{\"marked_count\":1}");
 
@@ -128,7 +128,7 @@ class ReportsD4Test {
 
     @Test
     @DisplayName("reports open refuses a detail carrying --yes and sends no read (TE-212)")
-    void openRefusesYes() throws IOException {
+    void openRefusesYes() throws Exception {
         stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"plan fix-relay --yes\"}",
                             "{\"marked_count\":1}");
 
@@ -143,7 +143,7 @@ class ReportsD4Test {
 
     @Test
     @DisplayName("reports open runs an allow-listed read verb and marks the report read (TE-212)")
-    void openRunsAllowedReadVerb() throws IOException {
+    void openRunsAllowedReadVerb() throws Exception {
         stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"reports\"}",
                             "{\"marked_count\":1}");
 
@@ -153,13 +153,13 @@ class ReportsD4Test {
         assertAll(
                             () -> assertEquals(0, code, text + err.toString()),
                             () -> assertTrue(requests.stream().anyMatch(r -> r.contains("/read")), requests.toString()),
-                            () -> assertTrue(requests.stream().anyMatch(r -> r.equals("GET /api/v1/reports")),
+                            () -> assertTrue(requests.stream().anyMatch(r -> "GET /api/v1/reports".equals(r)),
                                                 requests.toString()));
     }
 
     @Test
     @DisplayName("reports read prints that the report was already read (TE-214)")
-    void readPrintsAlreadyRead() throws IOException {
+    void readPrintsAlreadyRead() throws Exception {
         stubReport("{}", "{\"count\":0,\"marked_count\":0,\"status\":\"already_read\"}");
 
         int code = execute("reports", "read", "rep-1");
@@ -172,7 +172,7 @@ class ReportsD4Test {
 
     @Test
     @DisplayName("printed reports omit a sent time that repeats the created age (TE-225)")
-    void printedReportsOmitRepeatedSentAge() throws IOException {
+    void printedReportsOmitRepeatedSentAge() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/reports".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, """

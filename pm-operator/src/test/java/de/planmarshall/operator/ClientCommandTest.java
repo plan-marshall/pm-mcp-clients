@@ -19,6 +19,7 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -74,8 +75,8 @@ class ClientCommandTest {
     @DisplayName("an unreadable install record lists no bundles and exits 0 without calling the runtime")
     void clientStatusRefusal() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
-        java.nio.file.Files.createDirectories(fixture.paths().stateDir());
-        java.nio.file.Files.writeString(fixture.paths().stateDir().resolve("install-records.json"), "not json");
+        Files.createDirectories(fixture.paths().stateDir());
+        Files.writeString(fixture.paths().stateDir().resolve("install-records.json"), "not json");
         var server = fixture.start((request, response) -> response.json(500, "{\"error\":\"internal_fault\"}"));
 
         int code = execute("client", "status");
@@ -108,8 +109,8 @@ class ClientCommandTest {
     @Test
     @DisplayName("client status lists the bundles the install records name, without the runtime")
     void clientStatus() throws Exception {
-        java.nio.file.Files.createDirectories(fixture.paths().stateDir());
-        java.nio.file.Files.writeString(fixture.paths().stateDir().resolve("install-records.json"),
+        Files.createDirectories(fixture.paths().stateDir());
+        Files.writeString(fixture.paths().stateDir().resolve("install-records.json"),
                             "{\"bundles\":[{\"name\":\"claude\",\"status\":\"installed\",\"version\":\"2.4.1\"},"
                                                 + "{\"name\":\"codex\",\"status\":\"available\"}]}");
         var server = fixture.start((request, response) -> response.json(500, "{\"error\":\"internal_fault\"}"));

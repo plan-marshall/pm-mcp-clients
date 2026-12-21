@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -47,8 +48,8 @@ class SystemWatchD4Test {
     void setUp() throws IOException {
         fixture = RuntimeFixture.create();
         var self = ProcessHandle.current();
-        java.nio.file.Files.createDirectories(fixture.paths().stateDir());
-        java.nio.file.Files.writeString(fixture.paths().runtimeRecord(), "{\"pid\":" + self.pid()
+        Files.createDirectories(fixture.paths().stateDir());
+        Files.writeString(fixture.paths().runtimeRecord(), "{\"pid\":" + self.pid()
                             + ",\"start_instant\":\"" + self.info().startInstant().orElseThrow() + "\"}");
         out = new StringWriter();
         err = new StringWriter();
@@ -77,7 +78,7 @@ class SystemWatchD4Test {
 
     @Test
     @DisplayName("a system.update event prints the snapshot again")
-    void watchPrintsOnUpdate() throws IOException {
+    void watchPrintsOnUpdate() throws Exception {
         var reads = new AtomicInteger();
         var first = snapshotJson("0.9.1");
         var second = snapshotJson("0.9.2");

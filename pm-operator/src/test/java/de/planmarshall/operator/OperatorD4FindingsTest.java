@@ -85,7 +85,7 @@ class OperatorD4FindingsTest {
 
     @Test
     @DisplayName("project release --yes without --reason at a console asks for the reason (TE-207)")
-    void releaseYesAsksReason() throws IOException {
+    void releaseYesAsksReason() throws Exception {
         var reason = "maintenance window";
         fixture.start((request, response) -> {
             requests.add(request.method() + " " + request.target());
@@ -109,7 +109,7 @@ class OperatorD4FindingsTest {
 
     @Test
     @DisplayName("runtime stop names what is left and the way out (TE-208)")
-    void stopNamesLeftAndWayOut() throws IOException {
+    void stopNamesLeftAndWayOut() throws Exception {
         fixture.start((request, response) -> {
             if ("POST".equals(request.method()) && request.target().contains("/runtime/stop")) {
                 response.json(202, "{}");
@@ -138,7 +138,7 @@ class OperatorD4FindingsTest {
 
     @Test
     @DisplayName("runtime restart and upgrade print their progress line, not a bare status word (TE-208)")
-    void restartAndUpgradePrintProgress() throws IOException {
+    void restartAndUpgradePrintProgress() throws Exception {
         fixture.start((request, response) -> {
             if ("POST".equals(request.method()) && request.target().contains("/runtime/stop")) {
                 response.json(202, "{}");
@@ -168,7 +168,7 @@ class OperatorD4FindingsTest {
 
     @Test
     @DisplayName("sweep lists what the next pass removes and --apply reports what it removed (TE-210)")
-    void sweepListsAndApplies() throws IOException {
+    void sweepListsAndApplies() throws Exception {
         var cleanup = "{\"open\":false,\"next_check_at\":\"tomorrow 03:00\",\"residue\":["
                             + "{\"step\":\"temp\",\"count\":37,\"bytes\":54525952},"
                             + "{\"step\":\"workers\",\"count\":2,\"bytes\":146800640},"
@@ -204,7 +204,7 @@ class OperatorD4FindingsTest {
 
     @Test
     @DisplayName("runtime upgrade --notes strips control sequences and encodes the version (TE-213)")
-    void notesStripsAndEncodes() throws IOException {
+    void notesStripsAndEncodes() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/system/release-notes?version=0.10.0%2Bbuild".equals(request.target())) {
                 response.send(200, null, "Note \u001b[31mred\u001b[0m and \u001b]0;title\u0007ok");
@@ -225,7 +225,7 @@ class OperatorD4FindingsTest {
 
     @Test
     @DisplayName("the status runtime line carries the lifecycle state (TE-215)")
-    void statusCarriesLifecycle() throws IOException {
+    void statusCarriesLifecycle() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/status".equals(request.target())) {
                 response.json(200, "{\"version\":\"0.9.1\",\"state\":\"draining\",\"drain_remaining_count\":2,"
@@ -251,7 +251,7 @@ class OperatorD4FindingsTest {
 
     @Test
     @DisplayName("cleanup does not print its own not-running line (TE-219)")
-    void cleanupHasNoOwnNotRunningLine() throws IOException {
+    void cleanupHasNoOwnNotRunningLine() throws Exception {
         var server = fixture.start((request, response) -> response.send(404, null, ""));
         // no live record: cleanup needs the runtime and must not print the old line itself
         Files.deleteIfExists(fixture.paths().runtimeRecord());
@@ -291,7 +291,7 @@ class OperatorD4FindingsTest {
 
     @Test
     @DisplayName("client status reads the install records and never calls the runtime (TE-222)")
-    void clientStatusReadsInstallRecords() throws IOException {
+    void clientStatusReadsInstallRecords() throws Exception {
         Files.writeString(fixture.paths().stateDir().resolve("install-records.json"),
                             "{\"bundles\":[{\"name\":\"claude\",\"status\":\"installed\",\"version\":\"2.4.1\"}]}");
         var server = fixture.start((request, response) -> {
@@ -311,7 +311,7 @@ class OperatorD4FindingsTest {
 
     @Test
     @DisplayName("runtime install and runtime uninstall exist and send their acts (TE-223)")
-    void runtimeInstallAndUninstallExist() throws IOException {
+    void runtimeInstallAndUninstallExist() throws Exception {
         fixture.start((request, response) -> {
             requests.add(request.method() + " " + request.target());
             if (request.target().contains("/runtime/service")

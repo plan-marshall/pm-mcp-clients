@@ -29,6 +29,7 @@ import de.planmarshall.api.runtime.RuntimeUnavailableException;
 import de.planmarshall.api.system.RuntimeLifecycleState;
 import de.planmarshall.api.system.RuntimeStatus;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
 import picocli.CommandLine.Command;
@@ -409,11 +410,11 @@ public final class RuntimeCommand implements Callable<Integer> {
             }
             var line = available && found != null
                                 ? MessageCatalogue.format(locale, "operator.runtime.upgrade.check_available",
-                                                    Map.of("version", found,
-                                                                        "date", releaseDate != null ? releaseDate : "",
-                                                                        "installed", installed))
+                                Map.of("version", found,
+                                                    "date", releaseDate != null ? releaseDate : "",
+                                                    "installed", installed))
                                 : MessageCatalogue.format(locale, "operator.runtime.upgrade.check_current",
-                                                    Map.of("installed", installed));
+                                Map.of("installed", installed));
             out.println(OperatorStyle.of(context).paint(Style.Role.DONE, line));
             out.flush();
             return 0;
@@ -431,7 +432,7 @@ public final class RuntimeCommand implements Callable<Integer> {
             var remembered = isConsentRemembered();
             if (remembered) {
                 out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
-                                    de.planmarshall.operator.tui.Glyphs.CHECK + " " + MessageCatalogue.format(locale, "common.consent.remembered",
+                                    Glyphs.CHECK + " " + MessageCatalogue.format(locale, "common.consent.remembered",
                                                         Map.of("action", MessageCatalogue.format(locale,
                                                                             "common.consent.kind.check_updates", Map.of())))));
                 out.flush();
@@ -593,7 +594,7 @@ public final class RuntimeCommand implements Callable<Integer> {
             var what = status.drainRemainingItems().isEmpty()
                                 ? MessageCatalogue.format(locale, "common.unknown", Map.of())
                                 : String.join(", ", status.drainRemainingItems().stream()
-                                                    .map(TerminalSanitizer::sanitizeLine).toList());
+                                .map(TerminalSanitizer::sanitizeLine).toList());
             return MessageCatalogue.format(locale, "system.stopping.line",
                                 Map.of("count", status.drainRemainingCount(), "what", what));
         }
@@ -608,7 +609,7 @@ public final class RuntimeCommand implements Callable<Integer> {
         var role = stopNow ? Style.Role.DANGER : Style.Role.ATTENTION;
         out.println(style.paint(role, "\u25d0 " + (line != null ? line
                             : MessageCatalogue.get(locale, stopNow ? "operator.runtime.status_stopping"
-                                                : "operator.runtime.status_draining"))));
+                            : "operator.runtime.status_draining"))));
         out.println(style.paint(Style.Role.MUTED,
                             MessageCatalogue.get(locale, "operator.runtime.stop_ways")));
         out.flush();
