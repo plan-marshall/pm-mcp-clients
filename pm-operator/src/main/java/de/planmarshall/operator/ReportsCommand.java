@@ -434,7 +434,7 @@ public final class ReportsCommand implements Callable<Integer> {
         }
 
         private int openDetail(PrintWriter out, PrintWriter err, String locale, String safeId, String bodyText)
-                        throws IOException {
+                            throws IOException {
             var item = parseItem(bodyText);
             if (item == null) {
                 markRead(safeId);
