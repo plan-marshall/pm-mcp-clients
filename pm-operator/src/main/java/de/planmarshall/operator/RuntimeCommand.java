@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -22,8 +23,10 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.interaction.OperatorText;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.onboarding.ConsentKind;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.runtime.RuntimeUnavailableException;
+import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.tui.Style;
 
 import picocli.CommandLine.Command;
@@ -46,6 +49,8 @@ import picocli.CommandLine.Spec;
 public final class RuntimeCommand implements Callable<Integer> {
 
     private static final String DRAIN = "drain";
+    private static final String CHECK_UPDATES = "check_updates";
+    private static final String CONSENT_STATE = "runtime.update-consent";
 
     /** The operator's stop of the runtime (its drain request included), and the withdrawal of its drain. */
     private static final String OPERATOR_STOP = "/api/v1/operator/runtime/stop";
@@ -347,6 +352,10 @@ public final class RuntimeCommand implements Callable<Integer> {
         @Option(names = "--no-input", description = "Non-interactive mode")
         boolean noInput;
 
+        @Option(names = "--consent", description = "Grant consent for operation")
+        @Nullable
+        List<String> consent;
+
         UpgradeCommand(OperatorContext context) {
             this.context = context;
         }
@@ -357,10 +366,10 @@ public final class RuntimeCommand implements Callable<Integer> {
             if (notes) {
                 return showNotes(out);
             }
+            context.gate().verify();
             if (check) {
                 return runCheck(out);
             }
-            context.gate().verify();
             if (withdraw) {
                 return withdrawUpgrade(out);
             }
@@ -379,15 +388,86 @@ public final class RuntimeCommand implements Callable<Integer> {
         }
 
         private int runCheck(PrintWriter out) throws IOException {
-            var response = context.runtime(true).send(HttpRequest.json("POST", "/api/v1/operator/runtime/upgrade/check", "{}"));
             var locale = context.clientEnvironment().locale();
+            var consentAnswer = checkConsent(out, locale);
+            if (consentAnswer != null) {
+                return consentAnswer;
+            }
+            var response = context.runtime(true).send(
+                                HttpRequest.json("POST", "/api/v1/operator/runtime/upgrade/check", "{}"));
             if (response.status() != 200) {
                 throw new OperatorRefusedException("runtime upgrade --check", response);
             }
-            out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
-                                MessageCatalogue.get(locale, "operator.runtime.upgrade.check_completed")));
+            var body = JsonTree.asObject(JsonTree.parse(response.bodyText()));
+            var found = body != null ? JsonTree.string(body, "version") : null;
+            var available = body != null && Boolean.TRUE.equals(JsonTree.bool(body, "available"));
+            var releaseDate = body != null ? JsonTree.string(body, "release_date") : null;
+            var installed = installedVersion();
+            var line = available && found != null
+                                ? MessageCatalogue.format(locale, "operator.runtime.upgrade.check_available",
+                                                    Map.of("version", found,
+                                                                        "date", releaseDate != null ? releaseDate : "",
+                                                                        "installed", installed))
+                                : MessageCatalogue.format(locale, "operator.runtime.upgrade.check_current",
+                                                    Map.of("installed", installed));
+            out.println(OperatorStyle.of(context).paint(Style.Role.DONE, line));
             out.flush();
             return 0;
+        }
+
+        /**
+         * Asks the {@code check_updates} consent where it is not remembered and no option answered
+         * it for this run.
+         *
+         * @param out    the verb's output
+         * @param locale the interface locale
+         * @return {@code null} to go on with the check, or the exit code of a run that stopped
+         */
+        private @Nullable Integer checkConsent(PrintWriter out, String locale) throws IOException {
+            var remembered = isConsentRemembered();
+            if (remembered) {
+                out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
+                                    "✓ " + MessageCatalogue.format(locale, "common.consent.remembered",
+                                                        Map.of("action", MessageCatalogue.format(locale,
+                                                                            "common.consent.kind.check_updates", Map.of())))));
+                out.flush();
+                return null;
+            }
+            if (consent != null && consent.contains(CHECK_UPDATES)) {
+                return null;
+            }
+            var prompt = new StartPrompt(context, out, spec.commandLine().getErr(), locale, noInput);
+            var choice = new ChoicePrompt(prompt, CONSENT_STATE);
+            choice.title(MessageCatalogue.format(locale, "operator.runtime.update-consent", Map.of()));
+            try {
+                if (choice.askConsent()) {
+                    return null;
+                }
+                out.println(MessageCatalogue.format(locale, "common.consent.nothing_done", Map.of()));
+                out.flush();
+                return 0;
+            } catch (StartPrompt.MissingInputException _) {
+                out.println(MessageCatalogue.format(locale, "operator.common.needs_choice",
+                                    Map.of("option", "--consent " + CHECK_UPDATES)));
+                out.flush();
+                return StartDialogue.EXIT_MISSING_INPUT;
+            }
+        }
+
+        private boolean isConsentRemembered() throws IOException {
+            try {
+                var settings = new ConfigCommand(context).readSettingsQuiet();
+                return settings != null && settings.consents().stream()
+                                    .anyMatch(c -> c.kind() == ConsentKind.CHECK_UPDATES);
+            } catch (OperatorRefusedException _) {
+                return false;
+            }
+        }
+
+        private String installedVersion() throws IOException {
+            var status = StatusCommand.fetch(context.runtime(true));
+            var versionValue = status.get("version");
+            return versionValue != null ? TerminalSanitizer.sanitizeLine(String.valueOf(versionValue)) : "";
         }
 
         private int withdrawUpgrade(PrintWriter out) throws IOException {
