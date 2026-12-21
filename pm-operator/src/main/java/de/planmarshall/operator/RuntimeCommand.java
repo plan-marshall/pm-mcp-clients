@@ -530,10 +530,14 @@ public final class RuntimeCommand implements Callable<Integer> {
             }
         }
 
-        private String installedVersion() throws IOException {
-            var status = StatusCommand.fetch(context.runtime(true));
-            var versionValue = status.get(PARAM_VERSION);
-            return versionValue != null ? TerminalSanitizer.sanitizeLine(String.valueOf(versionValue)) : "";
+        private String installedVersion() {
+            try {
+                var status = StatusCommand.fetch(context.runtime(true));
+                var versionValue = status.get(PARAM_VERSION);
+                return versionValue != null ? TerminalSanitizer.sanitizeLine(String.valueOf(versionValue)) : "";
+            } catch (IOException | IllegalArgumentException _) {
+                return "";
+            }
         }
 
         private int withdrawUpgrade(PrintWriter out) throws IOException {
@@ -588,7 +592,7 @@ public final class RuntimeCommand implements Callable<Integer> {
                 title = MessageCatalogue.get(locale, "operator.runtime.upgrade_progress");
             } else {
                 title = MessageCatalogue.format(locale, "system.upgrade.title",
-                                    Map.of(PARAM_VERSION, targetVersion));
+                                    Map.of(PARAM_VERSION, TerminalSanitizer.sanitizeLine(targetVersion)));
             }
             out.println(style.paint(Style.Role.RUNNING, PROGRESS_MARK + title));
             out.println(style.paint(Style.Role.MUTED,

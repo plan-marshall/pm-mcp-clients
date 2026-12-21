@@ -30,6 +30,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("reports D4 findings: open guard, already read, and the sent time")
 class ReportsD4Test {
@@ -126,24 +128,11 @@ class ReportsD4Test {
                             () -> assertTrue(requests.stream().noneMatch(r -> r.contains("/read")), requests.toString()));
     }
 
-    @Test
-    @DisplayName("reports open runs a positional plan read (TE-212)")
-    void openRunsPositionalPlanRead() throws Exception {
-        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"plan fix-relay\"}",
-                            "{\"marked_count\":1}");
-
-        execute("reports", "open", "rep-1");
-
-        assertAll(
-                            () -> assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString()),
-                            () -> assertTrue(requests.stream().anyMatch(r -> r.startsWith("GET ")
-                                                && !r.contains("/reports/")), requests.toString()));
-    }
-
-    @Test
-    @DisplayName("reports open runs a positional epic read (TE-212)")
-    void openRunsPositionalEpicRead() throws Exception {
-        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"epic relay-hardening\"}",
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"plan fix-relay", "epic relay-hardening", "status"})
+    @DisplayName("reports open runs allow-listed read details and marks the report read (TE-212)")
+    void openRunsReadDetails(String detail) throws Exception {
+        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"" + detail + "\"}",
                             "{\"marked_count\":1}");
 
         execute("reports", "open", "rep-1");
@@ -179,17 +168,6 @@ class ReportsD4Test {
                             () -> assertEquals(1, code, text),
                             () -> assertTrue(text.contains("plan") || text.contains("cancel"), text),
                             () -> assertTrue(requests.stream().noneMatch(r -> r.contains("/read")), requests.toString()));
-    }
-
-    @Test
-    @DisplayName("reports open runs a status read detail and marks the report read (TE-212)")
-    void openRunsStatusDetail() throws Exception {
-        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"status\"}",
-                            "{\"marked_count\":1}");
-
-        execute("reports", "open", "rep-1");
-
-        assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString());
     }
 
     @Test

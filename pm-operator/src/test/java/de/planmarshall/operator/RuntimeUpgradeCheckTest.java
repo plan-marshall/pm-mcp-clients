@@ -241,6 +241,35 @@ class RuntimeUpgradeCheckTest {
     }
 
     @Test
+    @DisplayName("a status read failure still reports the completed check with installed unknown")
+    void statusFailureKeepsCheckResult() throws Exception {
+        fixture.close();
+        fixture = RuntimeFixture.create();
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            if ("/api/v1/operator/runtime/upgrade/check".equals(request.target())) {
+                checks.incrementAndGet();
+                response.json(200, """
+                                    {"version":"0.10.0","available":true,"release_date":"2026-10-11"}
+                                    """);
+            } else if ("/api/v1/status".equals(request.target())) {
+                response.send(503, null, "unavailable");
+            } else if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, "{\"revision\":1,\"consents\":[]}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var code = execute("runtime", "upgrade", "--check", "--consent", "check_updates");
+        var text = TestText.plain(out.toString());
+
+        assertAll(
+                            () -> assertEquals(0, code, text + err.toString()),
+                            () -> assertTrue(text.contains("0.10.0 available (2026-10-11)"), text),
+                            () -> assertTrue(text.contains("installed unknown"), text));
+    }
+
+    @Test
     @DisplayName("a remembered check_updates consent prints the remembered line and runs the check without a prompt")
     void rememberedConsentSkipsPrompt() throws Exception {
         stubCheck("[{\"kind\":\"check_updates\",\"status\":\"remembered\",\"remember\":true}]");

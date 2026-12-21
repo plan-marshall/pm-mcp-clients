@@ -61,6 +61,8 @@ public final class ReportsCommand implements Callable<Integer> {
     private static final int ID_WIDTH = 10;
     private static final int TARGET_WIDTH = 19;
     private static final String STATUS = "status";
+    private static final String SET_OPTION = "--set";
+    private static final String REMOVE_OPTION = "--remove";
 
     private final OperatorContext context;
 
@@ -519,8 +521,11 @@ public final class ReportsCommand implements Callable<Integer> {
                     return path.getLast();
                 }
                 if (path.equals(List.of("plan", "settings"))) {
-                    if (leaf.hasMatchedOption("--set") || leaf.hasMatchedOption("--remove")) {
-                        return leaf.hasMatchedOption("--set") ? "--set" : "--remove";
+                    if (leaf.hasMatchedOption(SET_OPTION)) {
+                        return SET_OPTION;
+                    }
+                    if (leaf.hasMatchedOption(REMOVE_OPTION)) {
+                        return REMOVE_OPTION;
                     }
                 }
                 return null;

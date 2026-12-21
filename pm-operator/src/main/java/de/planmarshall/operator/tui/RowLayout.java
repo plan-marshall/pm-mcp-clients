@@ -325,7 +325,10 @@ public final class RowLayout {
         if (columns <= 0) {
             return List.of();
         }
-        var contentColumns = Math.max(0, columns - indent);
+        if (indent >= columns) {
+            return List.of(plainPiece(" ".repeat(columns)));
+        }
+        var contentColumns = columns - indent;
         var suffix = ascii ? ASCII_SUFFIX : Glyphs.ELLIPSIS;
         List<Piece> pieces;
         if (!select(Kind.COMMAND).isEmpty()) {
@@ -593,7 +596,8 @@ public final class RowLayout {
         for (var cell : content.fixed()) {
             fixedWidth += cell.declaredWidth();
         }
-        int chunks = content.fixed().size() + presence(head) + presence(content.facts());
+        int chunks = content.fixed().size() + presence(head)
+                            + (fixedAfterHead() || presence(content.facts()) > 0 ? 1 : 0);
         return Math.max(0, columns - fixedWidth - Math.max(0, chunks - 1));
     }
 

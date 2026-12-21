@@ -199,6 +199,50 @@ class RowLayoutTest {
     }
 
     @Test
+    @DisplayName("the emitted indent is bounded by the column allowance")
+    void indentIsBoundedByColumns() {
+        var drawn = text(RowLayout.builder().title(word()).indent(8).build().compose(4, true));
+
+        assertEquals("    ", drawn);
+    }
+
+    @Test
+    @DisplayName("the worker state column stays aligned when a row has no facts at 81 columns")
+    void workerStateColumnAlignedWithoutFacts() {
+        var label = word();
+        var harness = word();
+        var model = word();
+        var state = word();
+        var withFacts = RowLayout.builder()
+                            .label(label)
+                            .subLabel(harness)
+                            .state(state, Style.Role.RUNNING)
+                            .title(model)
+                            .facts(word())
+                            .order(RowLayout.Kind.LABEL, RowLayout.Kind.SUB_LABEL, RowLayout.Kind.TITLE,
+                                                RowLayout.Kind.STATE, RowLayout.Kind.FACTS)
+                            .build()
+                            .indented(8);
+        var withoutFacts = RowLayout.builder()
+                            .label(label)
+                            .subLabel(harness)
+                            .state(state, Style.Role.RUNNING)
+                            .title(model)
+                            .order(RowLayout.Kind.LABEL, RowLayout.Kind.SUB_LABEL, RowLayout.Kind.TITLE,
+                                                RowLayout.Kind.STATE, RowLayout.Kind.FACTS)
+                            .build()
+                            .indented(8);
+        var withFactsDrawn = text(withFacts.compose(78, true));
+        var withoutFactsDrawn = text(withoutFacts.compose(78, true));
+
+        assertAll(
+                            () -> assertEquals(withFactsDrawn.indexOf(state), withoutFactsDrawn.indexOf(state),
+                                                withFactsDrawn + " / " + withoutFactsDrawn),
+                            () -> assertTrue(TuiLayout.displayWidth(withFactsDrawn) <= 78, withFactsDrawn),
+                            () -> assertTrue(TuiLayout.displayWidth(withoutFactsDrawn) <= 78, withoutFactsDrawn));
+    }
+
+    @Test
     @DisplayName("the title is cut only when nothing else gives way")
     void titleCutLast() {
         var title = String.join(" ", word(), word(), word(), word(), word(), word(), word(), word(),

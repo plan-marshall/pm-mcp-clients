@@ -167,6 +167,28 @@ class OperatorD4FindingsTest {
     }
 
     @Test
+    @DisplayName("the upgrade progress title sanitizes the version before painting (TE-208)")
+    void upgradeProgressTitleSanitizesVersion() throws Exception {
+        fixture.start((request, response) -> {
+            if ("POST".equals(request.method()) && request.target().contains("/runtime/upgrade")) {
+                response.json(202, "{}");
+            } else if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"version\":\"0.9.1\",\"state\":\"upgrading\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("runtime", "upgrade", "0.10.0\u001b[31m", "--when-done", "--no-input");
+        var raw = out.toString();
+
+        assertAll(
+                            () -> assertEquals(0, code, raw + err.toString()),
+                            () -> assertTrue(raw.contains("0.10.0"), raw),
+                            () -> assertFalse(raw.contains("\u001b[31m"), raw));
+    }
+
+    @Test
     @DisplayName("sweep lists what the next pass removes and --apply reports what it removed (TE-210)")
     void sweepListsAndApplies() throws Exception {
         var candidates = "{\"next_check_at\":\"tomorrow 03:00\",\"items\":["
