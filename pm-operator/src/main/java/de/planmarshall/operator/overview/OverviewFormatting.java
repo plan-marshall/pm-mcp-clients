@@ -686,56 +686,77 @@ public final class OverviewFormatting {
         return new PrintedNeedParts(number, act, id, scope, subject, age, command);
     }
 
+    private record PrintedNeedMeasure(int numberWidth, int actWidth, int maxCommand, boolean id, boolean scope,
+    boolean age, boolean anySubject) {
+    }
+
+    private record OptionalColumns(boolean id, boolean scope, boolean age) {
+
+        boolean any() {
+            return id || scope || age;
+        }
+
+        OptionalColumns dropNext() {
+            if (age) {
+                return new OptionalColumns(id, scope, false);
+            }
+            if (scope) {
+                return new OptionalColumns(id, false, false);
+            }
+            return new OptionalColumns(false, false, false);
+        }
+    }
+
     private static PrintedNeedsColumns printedNeedsColumns(List<PrintedNeedParts> parts, int width) {
         int target = Math.max(20, width);
+        var measure = measurePrintedNeeds(parts);
+        var optional = new OptionalColumns(measure.id(), measure.scope(), measure.age());
+        int subjectMin = measure.anySubject() ? 6 : 0;
+        int subject = subjectWidth(target, measure.numberWidth(), measure.actWidth(), optional, measure.maxCommand());
+        while (subject < subjectMin && optional.any()) {
+            optional = optional.dropNext();
+            subject = subjectWidth(target, measure.numberWidth(), measure.actWidth(), optional, measure.maxCommand());
+        }
+        int actWidth = measure.actWidth();
+        while (subject < subjectMin && actWidth > 1) {
+            actWidth = Math.max(1, actWidth - (subjectMin - subject));
+            subject = subjectWidth(target, measure.numberWidth(), actWidth, optional, measure.maxCommand());
+        }
+        if (subject < -1 && actWidth > 0) {
+            actWidth = 0;
+            subject = subjectWidth(target, measure.numberWidth(), actWidth, optional, measure.maxCommand());
+        }
+        return new PrintedNeedsColumns(measure.numberWidth(), actWidth, optional.id(), optional.scope(),
+                            optional.age(), Math.max(0, subject));
+    }
+
+    private static PrintedNeedMeasure measurePrintedNeeds(List<PrintedNeedParts> parts) {
         int numberWidth = 2;
         int actWidth = 1;
         int maxCommand = 0;
-        boolean anyId = false;
-        boolean anyScope = false;
-        boolean anyAge = false;
+        boolean id = false;
+        boolean scope = false;
+        boolean age = false;
         boolean anySubject = false;
         for (var part : parts) {
             numberWidth = Math.max(numberWidth, Integer.toString(part.number()).length());
             actWidth = Math.max(actWidth, TuiLayout.displayWidth(part.act()));
             maxCommand = Math.max(maxCommand, TuiLayout.displayWidth(part.command()));
-            anyId = anyId || !part.id().isBlank();
-            anyScope = anyScope || !part.scope().isBlank();
-            anyAge = anyAge || !part.age().isBlank();
+            id = id || !part.id().isBlank();
+            scope = scope || !part.scope().isBlank();
+            age = age || !part.age().isBlank();
             anySubject = anySubject || !part.subject().isBlank();
         }
-        boolean id = anyId;
-        boolean scope = anyScope;
-        boolean age = anyAge;
-        int subjectMin = anySubject ? 6 : 0;
-        int subject = subjectWidth(target, numberWidth, actWidth, id, scope, age, maxCommand);
-        while (subject < subjectMin && (age || scope || id)) {
-            if (age) {
-                age = false;
-            } else if (scope) {
-                scope = false;
-            } else {
-                id = false;
-            }
-            subject = subjectWidth(target, numberWidth, actWidth, id, scope, age, maxCommand);
-        }
-        while (subject < subjectMin && actWidth > 1) {
-            actWidth = Math.max(1, actWidth - (subjectMin - subject));
-            subject = subjectWidth(target, numberWidth, actWidth, id, scope, age, maxCommand);
-        }
-        if (subject < -1 && actWidth > 0) {
-            actWidth = 0;
-            subject = subjectWidth(target, numberWidth, actWidth, id, scope, age, maxCommand);
-        }
-        return new PrintedNeedsColumns(numberWidth, actWidth, id, scope, age, Math.max(0, subject));
+        return new PrintedNeedMeasure(numberWidth, actWidth, maxCommand, id, scope, age, anySubject);
     }
 
-    private static int subjectWidth(int target, int numberWidth, int actWidth, boolean id, boolean scope,
-                        boolean age, int maxCommand) {
-        int optional = (id ? 6 : 0) + (scope ? 8 : 0) + (age ? 6 : 0);
+    private static int subjectWidth(int target, int numberWidth, int actWidth, OptionalColumns optional,
+                        int maxCommand) {
+        int widths = (optional.id() ? 6 : 0) + (optional.scope() ? 8 : 0) + (optional.age() ? 6 : 0);
         int act = actWidth > 0 ? 1 : 0;
-        int columns = 2 + act + (id ? 1 : 0) + (scope ? 1 : 0) + (age ? 1 : 0);
-        int fixed = numberWidth + Math.max(0, actWidth) + maxCommand + optional + columns;
+        int columns = 2 + act + (optional.id() ? 1 : 0) + (optional.scope() ? 1 : 0)
+                            + (optional.age() ? 1 : 0);
+        int fixed = numberWidth + Math.max(0, actWidth) + maxCommand + widths + columns;
         return target - fixed;
     }
 
