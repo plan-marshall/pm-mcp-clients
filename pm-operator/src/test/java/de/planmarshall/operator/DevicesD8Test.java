@@ -126,26 +126,78 @@ class DevicesD8Test {
         );
     }
 
-    @Test
-    @DisplayName("a list that changes between listing and revoke sends the freshly resolved id and names it under --yes")
-    void changedListNamesTheResolvedDeviceUnderYes() {
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+                        "en,no longer dev-second",
+                        "de,nicht mehr dev-second"
+    })
+    @DisplayName("a position whose device changed since the list is refused, deletes nothing and names what changed")
+    void changedListRefusesThePositionAndNamesWhatChanged(String language, String changedPhrase) {
         listedDevices = devices("dev-first", LABEL_FIREFOX, "dev-second", LABEL_SAFARI);
         var listing = new StringWriter();
-        assertEquals(0, PmOperator.execute(context("", "en", new ByteArrayOutputStream()),
+        assertEquals(0, PmOperator.execute(context("", language, new ByteArrayOutputStream()),
                             new PrintWriter(listing), new PrintWriter(new StringWriter()), "web", "devices"));
         assertTrue(listing.toString().contains("dev-second"), listing.toString());
 
         listedDevices = devices("dev-second", LABEL_SAFARI, "dev-after-2", LABEL_CHROME);
         var out = new StringWriter();
+        var err = new StringWriter();
+        var code = PmOperator.execute(context("", language, new ByteArrayOutputStream()), new PrintWriter(out),
+                            new PrintWriter(err), "web", "devices", "revoke", "2", "dev-second", "--yes");
+
+        assertAll(
+                            () -> assertEquals(1, code, out + err.toString()),
+                            () -> assertTrue(deletes.isEmpty(), "nothing is deleted: " + deletes),
+                            () -> assertTrue(err.toString().contains(changedPhrase), err.toString()),
+                            () -> assertTrue(err.toString().contains("dev-after-2"), err.toString()),
+                            () -> assertTrue(err.toString().contains("web devices"), err.toString()));
+    }
+
+    @Test
+    @DisplayName("a bare position under --yes is refused because the list may have changed")
+    void barePositionUnderYesIsRefused() {
+        listedDevices = devices("dev-first", LABEL_FIREFOX, "dev-second", LABEL_SAFARI);
+        var out = new StringWriter();
+        var err = new StringWriter();
         var code = PmOperator.execute(context("", "en", new ByteArrayOutputStream()), new PrintWriter(out),
-                            new PrintWriter(new StringWriter()), "web", "devices", "revoke", "2", "--yes");
+                            new PrintWriter(err), "web", "devices", "revoke", "2", "--yes");
+
+        assertAll(
+                            () -> assertEquals(1, code, out + err.toString()),
+                            () -> assertTrue(deletes.isEmpty(), "nothing is deleted: " + deletes),
+                            () -> assertTrue(err.toString().contains("web devices"), err.toString()),
+                            () -> assertTrue(err.toString().contains("device_id") || err.toString().contains("<device_id>"),
+                                                err.toString()));
+    }
+
+    @Test
+    @DisplayName("a revoke by id deletes that device whatever its position")
+    void revokeByIdDeletesTheDeviceWhateverItsPosition() {
+        listedDevices = devices("dev-second", LABEL_SAFARI, "dev-after-2", LABEL_CHROME);
+        var out = new StringWriter();
+        var code = PmOperator.execute(context("", "en", new ByteArrayOutputStream()), new PrintWriter(out),
+                            new PrintWriter(new StringWriter()), "web", "devices", "revoke", "dev-after-2", "--yes");
 
         assertAll(
                             () -> assertEquals(0, code, out.toString()),
                             () -> assertEquals(List.of("/api/v1/web/devices/dev-after-2"), deletes),
                             () -> assertTrue(out.toString().contains("Revoked: " + LABEL_CHROME + " (dev-after-2)"),
-                                                out.toString())
-        );
+                                                out.toString()));
+    }
+
+    @Test
+    @DisplayName("a position with the device id the person saw deletes that device when they still match")
+    void positionWithTheSeenIdDeletesWhenTheyMatch() {
+        listedDevices = devices("dev-first", LABEL_FIREFOX, "dev-second", LABEL_SAFARI);
+        var out = new StringWriter();
+        var code = PmOperator.execute(context("", "en", new ByteArrayOutputStream()), new PrintWriter(out),
+                            new PrintWriter(new StringWriter()), "web", "devices", "revoke", "2", "dev-second", "--yes");
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString()),
+                            () -> assertEquals(List.of("/api/v1/web/devices/dev-second"), deletes),
+                            () -> assertTrue(out.toString().contains("Revoked: " + LABEL_SAFARI + " (dev-second)"),
+                                                out.toString()));
     }
 
     @ParameterizedTest(name = "{0} {1}")
