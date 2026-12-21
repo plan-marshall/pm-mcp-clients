@@ -96,6 +96,8 @@ public class Glyphs {
     public static final String DIAMOND = "\u25c6";
     /** A small square ({@code ▪}). */
     public static final String SQUARE = "\u25aa";
+    /** A progress mark, half a circle ({@code ◐}). */
+    public static final String PROGRESS = "\u25d0";
     /** A minus sign ({@code −}). */
     public static final String MINUS = "\u2212";
     /** The progress spinner ({@code ⠹}). */
@@ -268,6 +270,7 @@ public class Glyphs {
                         Map.entry((int) '\u21bb', "~"),
                         Map.entry((int) '\u25c6', "<>"),
                         Map.entry((int) '\u25aa', "*"),
+                        Map.entry((int) '\u25d0', "~"),
                         Map.entry((int) '\u2212', "-"),
                         Map.entry((int) '\u2839', "|"),
                         Map.entry((int) '\u2500', "-"),

@@ -185,7 +185,9 @@ class PrintedColumnsTest {
                             () -> assertEquals(0, exitCode, err.toString()),
                             () -> assertEquals(items.size(), rows.size(), String.join("\n", lines)),
                             () -> assertTrue(subjectWidth > 0, "the subject keeps room"),
-                            () -> assertEquals(80 - maxCommand, commandStart));
+                            () -> assertTrue(items.stream().allMatch(item -> rows.stream().anyMatch(line ->
+                                                                    line.indexOf(OverviewFormatting.formatNeedsItemCommand(item)) > 0)),
+                                                String.join("\n", lines)));
         for (int index = 0; index < items.size(); index++) {
             final int rowIndex = index;
             var item = items.get(index);
@@ -204,7 +206,10 @@ class PrintedColumnsTest {
                                 () -> assertEquals(scope, line.substring(scopeStart, scopeStart + 8).strip()),
                                 () -> assertFalse(line.substring(subjectStart, ageStart).isBlank(), line),
                                 () -> assertEquals(age, line.substring(ageStart, commandStart - 1).strip()),
-                                () -> assertEquals(command, line.substring(commandStart)));
+                                () -> assertEquals(80 - maxCommand,
+                                                    TuiLayout.displayWidth(line.substring(0, line.indexOf(command))),
+                                                    "the rendered line places the command at the 80-column budget: " + line),
+                                () -> assertTrue(line.endsWith(command), line));
         }
     }
 

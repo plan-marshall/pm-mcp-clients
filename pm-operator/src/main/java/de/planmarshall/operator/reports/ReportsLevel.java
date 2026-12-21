@@ -61,8 +61,6 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
     private static final String EPIC_GLYPH = Glyphs.EPIC + " ";
     private static final String PROJECT_INDENT = "  ";
     private static final String REPORT_INDENT = "    ";
-    private static final int ID_COLUMN = 24;
-    private static final int SUBJECT_COLUMN = 44;
 
     /**
      * @param reports     the unread reports of the page, newest first
@@ -225,8 +223,8 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
                                                 .id(indent + glyph + sanitize(name))
                                                 .title(sanitize(report.localizedSubject(locale)),
                                                                     ReportRoles.subjectRole(report))
-                                                .idColumns(ID_COLUMN)
-                                                .titleColumns(SUBJECT_COLUMN)
+                                                .idColumns(TuiLayout.REPORT_ID_COLUMNS)
+                                                .titleColumns(TuiLayout.REPORT_SUBJECT_COLUMNS)
                                                 .facts(time)
                                                 .factsReserve(timeReserve)
                                                 .build(),

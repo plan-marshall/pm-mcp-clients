@@ -99,6 +99,7 @@ import de.planmarshall.operator.projects.ProjectsExplorerLevel;
 import de.planmarshall.operator.reports.ReportsLevel;
 import de.planmarshall.operator.system.SystemLevel;
 import de.planmarshall.operator.system.SystemView;
+import de.planmarshall.operator.tui.FullScreenAvailability;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiKeyAction;
@@ -351,7 +352,8 @@ public final class OverviewFullScreenApp {
      * @throws IOException on terminal or network error
      */
     public @Nullable Result run(PrintWriter out) throws IOException {
-        if (!TuiScreenDriver.canOpenFullScreen(context, terminal, TuiLayout.MIN_COLUMNS)) {
+        if (!TuiScreenDriver.canOpenFullScreen(context, terminal,
+                            TuiLayout.needed(TuiLayout.View.OVERVIEW))) {
             var driver = new TuiScreenDriver(terminal, locale, ascii, style);
             return driver.run(this::buildScreen, _ -> false);
         }
@@ -973,15 +975,7 @@ public final class OverviewFullScreenApp {
             return null;
         }
         try {
-            var hold = actionsClient().hold(planId);
-            if (hold == null) {
-                return null;
-            }
-            var kindKey = "control.hold.kind." + hold.kind();
-            var kind = hold.kind() != null && MessageCatalogue.hasKey(locale, kindKey)
-                                ? MessageCatalogue.format(locale, kindKey, Map.of())
-                                : OverviewFormatting.clean(hold.kind());
-            return MessageCatalogue.format(locale, "plan.view.holds", Map.of("kind", kind));
+            return OverviewFormatting.holdText(locale, actionsClient().hold(planId));
         } catch (IOException _) {
             return null;
         }
@@ -1565,7 +1559,11 @@ public final class OverviewFullScreenApp {
      * @param item the item of the selected row
      */
     public void openNeedsItemAct(NeedsOperatorItem item) {
+        var depth = stack.depth();
         runVerb(OverviewFormatting.needsItemCommand(item).toArray(String[]::new));
+        while (stack.depth() > depth) {
+            stack.back();
+        }
     }
 
     private Thread startEventListener() {
@@ -2120,6 +2118,12 @@ public final class OverviewFullScreenApp {
      * ({@code doc/design/terminal-client/24-reports.adoc#full-screen}).
      */
     void openReports() {
+        if (viewColumns() < TuiLayout.needed(TuiLayout.View.REPORTS)) {
+            statusMessage = TuiScreenDriver.unavailableLine(locale, TuiLayout.View.REPORTS,
+                                FullScreenAvailability.refused(FullScreenAvailability.Reason.TOO_NARROW),
+                                viewColumns());
+            return;
+        }
         ReportsPage page = null;
         try {
             page = fetchReportsPage(context.runtime(true));

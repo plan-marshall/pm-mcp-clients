@@ -38,6 +38,7 @@ import de.planmarshall.operator.StartPrompt;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -693,6 +694,7 @@ class ChoicePromptTest {
     }
 
     @Test
+    @Timeout(10)
     @DisplayName("a working-state wait catches the interrupt signal without consuming typed-ahead input")
     void workingWaitInterruptAttributes() throws Exception {
         try (var terminal = new DumbTerminal(

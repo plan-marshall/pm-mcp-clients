@@ -11,6 +11,8 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -439,12 +441,13 @@ public final class ReportsCommand implements Callable<Integer> {
                 printLine(out, locale, "operator.reports.detail_unreadable");
                 return 0;
             }
-            if (item.detail() == null || item.detail().isBlank()) {
+            var detail = item.detail();
+            if (detail == null || detail.isBlank()) {
                 markRead(safeId);
                 printLine(out, locale, "operator.reports.no_detail");
                 return 0;
             }
-            var args = PmConsole.parseArgs(item.detail());
+            var args = detailArgs(detail);
             var refused = refusedDetail(args);
             if (refused != null) {
                 err.println(MessageCatalogue.format(locale, "operator.reports.open_refused",
@@ -455,6 +458,35 @@ public final class ReportsCommand implements Callable<Integer> {
             // The detail is read in the same act as the report
             markRead(safeId);
             return PmOperator.execute(context, out, err, args.toArray(new String[0]));
+        }
+
+        static List<String> detailArgs(String detail) {
+            var trimmed = detail.trim();
+            return trimmed.startsWith("/api/") ? detailArgsFromApiPath(trimmed) : PmConsole.parseArgs(trimmed);
+        }
+
+        private static List<String> detailArgsFromApiPath(String path) {
+            var raw = path.contains("?") ? path.substring(0, path.indexOf('?')) : path;
+            var segments = new ArrayList<String>();
+            for (var part : raw.split("/")) {
+                if (!part.isBlank()) {
+                    segments.add(URLDecoder.decode(part, StandardCharsets.UTF_8));
+                }
+            }
+            if (segments.size() == 4 && "api".equals(segments.get(0)) && "v1".equals(segments.get(1))) {
+                var id = segments.get(3);
+                return switch (segments.get(2)) {
+                    case "plans" -> List.of("plan", id);
+                    case "epics" -> List.of("epic", id);
+                    case "projects" -> List.of("projects", "--filter", id);
+                    default -> List.of(path);
+                };
+            }
+            if (segments.size() == 5 && "api".equals(segments.get(0)) && "v1".equals(segments.get(1))
+                                && "plans".equals(segments.get(2)) && "completion".equals(segments.get(4))) {
+                return List.of("plan", "report", segments.get(3));
+            }
+            return List.of(path);
         }
 
         private static @Nullable ReportItem parseItem(String bodyText) {
@@ -469,7 +501,11 @@ public final class ReportsCommand implements Callable<Integer> {
         }
 
         private void markRead(String safeId) throws IOException {
-            context.runtime(true).send(HttpRequest.json("POST", REPORTS_API + safeId + READ_SUFFIX, EMPTY_JSON));
+            var response = context.runtime(true).send(
+                                HttpRequest.json("POST", REPORTS_API + safeId + READ_SUFFIX, EMPTY_JSON));
+            if (response.status() != 200 && response.status() != 204) {
+                throw new OperatorRefusedException("reports open", response);
+            }
         }
 
         private void printLine(PrintWriter out, String locale, String key) {
@@ -530,7 +566,7 @@ public final class ReportsCommand implements Callable<Integer> {
                 }
                 return null;
             } catch (CommandLine.ParameterException _) {
-                return args.getFirst();
+                return args.size() == 2 ? args.getLast() : args.getFirst();
             }
         }
     }

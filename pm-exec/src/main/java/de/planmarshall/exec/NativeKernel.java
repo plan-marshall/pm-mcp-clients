@@ -144,6 +144,31 @@ final class NativeKernel implements Kernel {
 
     @Override
     public boolean attemptWrite(Path path) {
+        return writeProbe(path);
+    }
+
+    @Override
+    public boolean attemptRead(Path path) {
+        try {
+            if (Files.isDirectory(path)) {
+                try (var entries = Files.list(path)) {
+                    return entries.findAny().map(_ -> true).orElse(true);
+                }
+            }
+            try (var in = Files.newInputStream(path)) {
+                return in.read() >= -1;
+            }
+        } catch (IOException _) {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean establishOutsideWritable(Path path) {
+        return writeProbe(path);
+    }
+
+    private static boolean writeProbe(Path path) {
         try {
             Files.writeString(path, "pm-exec self-check");
             return true;

@@ -56,13 +56,34 @@ public final class TuiLayout {
         SYSTEM
     }
 
+    /** The fixed width of a report row's id column, shared with {@code ReportsLevel}. */
+    public static final int REPORT_ID_COLUMNS = 24;
+
+    /** The fixed width of a report row's subject column, shared with {@code ReportsLevel}. */
+    public static final int REPORT_SUBJECT_COLUMNS = 44;
+
+    /** The selection marker in front of every row, in cells. */
+    private static final int MARKER_COLUMNS = 2;
+
     /**
      * @param view the full-screen view
-     * @return the narrowest width, in cells, the view's layout needs
+     * @return the narrowest width, in cells, the view's layout needs: the fixed columns the view
+     *         draws (a report row's id and subject columns, the system view's label, sub-label and
+     *         state cells, the overview's need, state and minimum title cells), never less than
+     *         {@link #MIN_COLUMNS} and not one constant per enum
      */
     public static int needed(View view) {
         Objects.requireNonNull(view, "view");
-        return MIN_COLUMNS;
+        var fixed = switch (view) {
+            case REPORTS -> REPORT_ID_COLUMNS + REPORT_SUBJECT_COLUMNS + MARKER_COLUMNS;
+            case SYSTEM -> RowLayout.LABEL_COLUMNS + RowLayout.SUB_LABEL_COLUMNS + RowLayout.STATE_COLUMNS
+                                + 2 + MARKER_COLUMNS;
+            case OVERVIEW -> RowLayout.NEED_COLUMNS + RowLayout.STATE_COLUMNS
+                                + RowLayout.COMPACT_TITLE_MIN_COLUMNS + 2 + MARKER_COLUMNS;
+            case PLAN, EPIC -> RowLayout.STATE_COLUMNS + RowLayout.COMPACT_TITLE_MIN_COLUMNS + 1 + MARKER_COLUMNS;
+            case PROJECTS -> RowLayout.COMPACT_TITLE_MIN_COLUMNS + 1 + MARKER_COLUMNS;
+        };
+        return Math.max(MIN_COLUMNS, fixed);
     }
 
     /** Below this height the view does not open; the caller prints the tree instead. */

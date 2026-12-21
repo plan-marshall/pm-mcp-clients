@@ -197,17 +197,33 @@ class OverviewKeysTest {
     }
 
     @Test
+    @DisplayName("reports need 70 columns and stay out of the level below that")
+    void reportsNeedSeventyColumns() throws Exception {
+        open(65, 30);
+
+        keys.handle(TuiKeyAction.REPORTS);
+
+        assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
+    }
+
+    @Test
     @DisplayName("Enter on a need runs its printed command and returns to the overview")
     void enterOnANeedRunsItsAct() throws Exception {
         open(120, 30);
-        var ran = captureVerbs();
+        var ran = new ArrayList<List<String>>();
+        app.verbRunner(args -> {
+            ran.add(List.of(args));
+            app.stack().push(TuiLevel.of(TuiLevel.Kind.PLAN, PLAN, "plan"), List.of(TuiRow.leaf("row", "row")), null);
+            return 0;
+        });
         app.stack().select(rowOf("Plan One"));
 
         assertTrue(keys.handle(TuiKeyAction.OPEN));
 
         assertAll(
                             () -> assertEquals(List.of(List.of("answer", "Q-1")), ran, ran.toString()),
-                            () -> assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind()),
+                            () -> assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind(),
+                                                "the act's level is popped back to the overview"),
                             () -> assertEquals(1, app.stack().depth())
         );
     }

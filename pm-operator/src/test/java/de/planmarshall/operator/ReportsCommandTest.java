@@ -19,6 +19,8 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -30,7 +32,10 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
 
+import de.planmarshall.api.MachinePaths;
 import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.mock.MockRuntime;
+import de.planmarshall.mock.StandardScenarios;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -569,6 +574,131 @@ class ReportsCommandTest {
 
         int code = execute("reports", "open", reportId);
         assertEquals(0, code);
+    }
+
+    @Test
+    @DisplayName("report detail API paths map to their read verbs and other API paths stay refused (TE-212)")
+    void reportDetailApiPathsMapAndRefuseOthers() {
+        assertAll(
+                            () -> assertEquals(List.of("plan", "report", "fix-relay"),
+                                                ReportsCommand.OpenCommand.detailArgs("/api/v1/plans/fix-relay/completion")),
+                            () -> assertEquals(List.of("plan", "p-relay"),
+                                                ReportsCommand.OpenCommand.detailArgs("/api/v1/plans/p-relay")),
+                            () -> assertEquals(List.of("epic", "e-1"),
+                                                ReportsCommand.OpenCommand.detailArgs("/api/v1/epics/e-1")),
+                            () -> assertEquals(List.of("projects", "--filter", "pm-mcp-clients"),
+                                                ReportsCommand.OpenCommand.detailArgs("/api/v1/projects/pm-mcp-clients")),
+                            () -> assertEquals(List.of("/api/v1/system/cleanup"),
+                                                ReportsCommand.OpenCommand.detailArgs("/api/v1/system/cleanup")),
+                            () -> assertEquals(List.of("plan", "fix-relay"),
+                                                ReportsCommand.OpenCommand.detailArgs("/api/v1/plans/fix-relay/")),
+                            () -> assertEquals(List.of("plan", "report", "fix-relay"),
+                                                ReportsCommand.OpenCommand.detailArgs(
+                                                                    "/api/v1/plans/fix-relay/completion?view=1")),
+                            () -> assertEquals(List.of("status"), ReportsCommand.OpenCommand.detailArgs("status")));
+    }
+
+    @Test
+    @DisplayName("reports open accepts a 204 mark-read answer")
+    void reportsOpenAcceptsNoContentMarkRead() throws Exception {
+        fixture.start((request, response) -> {
+            if ("GET".equals(request.method()) && "/api/v1/reports/rep-8".equals(request.target())) {
+                response.json(200, "{\"id\":\"rep-8\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"status\"}");
+            } else if ("POST".equals(request.method()) && "/api/v1/reports/rep-8/read".equals(request.target())) {
+                response.send(204, null, "");
+            } else if ("GET".equals(request.method()) && "/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"status\":\"ok\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("reports", "open", "rep-8");
+
+        assertEquals(0, code, out + err.toString());
+    }
+
+    @Test
+    @DisplayName("reports open refuses when the mark-read call fails (TE-212)")
+    void reportsOpenRefusesWhenMarkReadFails() throws Exception {
+        fixture.start((request, response) -> {
+            if ("GET".equals(request.method()) && "/api/v1/reports/rep-9".equals(request.target())) {
+                response.json(200, "{\"id\":\"rep-9\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"status\"}");
+            } else if ("POST".equals(request.method()) && "/api/v1/reports/rep-9/read".equals(request.target())) {
+                response.json(500, "{\"error\":\"internal_fault\"}");
+            } else if ("GET".equals(request.method()) && "/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"status\":\"ok\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("reports", "open", "rep-9");
+
+        assertEquals(1, code, out + err.toString());
+    }
+
+    @Test
+    @DisplayName("reports open runs the API path of the mock's wire shape and prints the completion report (TE-212)")
+    void reportsOpenRunsTheMockWireShapeDetailLink() throws Exception {
+        var requests = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            if ("GET".equals(request.method()) && "/api/v1/reports/rep-0142".equals(request.target())) {
+                response.json(200, """
+                                    {"id":"rep-0142",
+                                     "from":{"project_id":"pm-mcp-clients","epic_id":"relay-hardening","plan_id":"fix-relay"},
+                                     "kind":"plan.ended","subject":"ended: merged (#214)",
+                                     "subject_params":{"plan":"fix-relay","outcome":"merged (#214)"},
+                                     "created_at":"2026-10-16T11:25:00Z","sent_at":"2026-10-16T11:25:00Z",
+                                     "detail_link":"/api/v1/plans/fix-relay/completion"}
+                                    """);
+            } else if ("POST".equals(request.method()) && "/api/v1/reports/rep-0142/read".equals(request.target())) {
+                response.json(200, "{\"marked_count\":1}");
+            } else if ("GET".equals(request.method()) && "/api/v1/plans/fix-relay/completion".equals(request.target())) {
+                response.json(200, """
+                                    {"plan":"fix-relay","outcome":"merged","outcome_description":"merged: the pull request #214 was merged into main",
+                                     "pull_request":"214","ended":"today 11:20","from":"pm-mcp-clients > relay-hardening > fix-relay",
+                                     "reason":"—","deliverables":[{"title":"cursor write order","state":"done"}]}
+                                    """);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("reports", "open", "rep-0142");
+        var text = TestText.plain(out.toString());
+
+        assertAll(
+                            () -> assertEquals(0, code, text + err.toString()),
+                            () -> assertTrue(text.contains("fix-relay"), text),
+                            () -> assertTrue(text.contains("merged"), text),
+                            () -> assertTrue(requests.contains("GET /api/v1/plans/fix-relay/completion"), requests.toString()),
+                            () -> assertTrue(requests.contains("POST /api/v1/reports/rep-0142/read"), requests.toString()));
+    }
+
+    @Test
+    @DisplayName("reports open on the completion report of the mock scenario fully-onboarded prints it (TE-212)")
+    void reportsOpenOnFullyOnboardedCompletionReport() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.FULLY_ONBOARDED)) {
+            var environment = new HashMap<String, String>();
+            environment.put(MachinePaths.ENV_BASE, runtime.base().toString());
+            var self = ProcessHandle.current();
+            var start = self.info().startInstant().orElseThrow();
+            Files.writeString(runtime.paths().runtimeRecord(),
+                                "{\"pid\":" + self.pid() + ",\"start_instant\":\"" + start + "\"}",
+                                StandardCharsets.UTF_8);
+            var context = new OperatorContext(environment, tempDir, true);
+
+            int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                                "reports", "open", "rep-0142");
+            var text = TestText.plain(out.toString());
+
+            assertAll(
+                                () -> assertEquals(0, code, text + err.toString()),
+                                () -> assertTrue(text.contains("fix-relay"), text),
+                                () -> assertTrue(text.contains("merged"), text));
+        }
     }
 
     @Test

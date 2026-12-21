@@ -49,6 +49,8 @@ class GlyphsTest {
         assertEquals("*", Glyphs.ascii("\u25cf"));
         assertEquals(">", Glyphs.ascii("\u203a"));
         assertEquals("<-", Glyphs.ascii("\u2190"));
+        assertEquals("~", Glyphs.ascii("\u25d0"));
+        assertFalse(Glyphs.ascii("\u25d0 ").contains("?"));
     }
 
     @Test

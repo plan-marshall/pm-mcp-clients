@@ -249,6 +249,7 @@ public final class PmConsole {
                             .terminal(terminal)
                             .completer(completer)
                             .completionMatcher(new ConsoleCompletionMatcher())
+                            .option(LineReader.Option.COMPLETE_MATCHER_TYPO, true)
                             .variables(variables);
         if (!capability.bellEnabled()) {
             // A dumb terminal carries no audible or visible bell; JLine silences every beep.

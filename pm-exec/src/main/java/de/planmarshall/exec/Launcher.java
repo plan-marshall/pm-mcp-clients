@@ -124,18 +124,42 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
             return Outcome.NOT_APPLICABLE;
         }
         var inside = Files.createFile(allowed.resolve("pm-exec-self-check-" + UUID.randomUUID()));
+        var outsideRead = readOutside(check);
         try {
+            // Establish both outside probes before confinement, so a later refusal is the
+            // confinement's and never a path that was missing or unwritable: the write probe
+            // creates and removes the file (the post-confinement write creates it again if the
+            // confinement is not holding), the read probe is a directory that exists.
+            if (!kernel.establishOutsideWritable(outside) || !kernel.attemptRead(outsideRead)) {
+                return Outcome.NOT_ESTABLISHED;
+            }
+            if (!deleteVerified(outside)) {
+                return Outcome.NOT_ESTABLISHED;
+            }
             applyConfinement(check, probe.abi());
             boolean insideOk = kernel.attemptWrite(inside);
-            boolean outsideRefused = !kernel.attemptWrite(outside);
-            if (!insideOk) {
+            boolean insideReadOk = kernel.attemptRead(inside);
+            boolean outsideWriteRefused = !kernel.attemptWrite(outside);
+            boolean outsideReadRefused = !kernel.attemptRead(outsideRead);
+            if (!insideOk || !insideReadOk) {
                 return Outcome.CONTROL_FAILED;
             }
-            return outsideRefused ? Outcome.ENFORCED : Outcome.NOT_REFUSING;
+            return outsideWriteRefused && outsideReadRefused ? Outcome.ENFORCED : Outcome.NOT_REFUSING;
         } finally {
             deleteQuietly(inside);
             deleteQuietly(outside);
         }
+    }
+
+    private static Path readOutside(Command.SelfCheck check) {
+        if (!check.deniedPaths().isEmpty()) {
+            // With an enumerated read set everything else is readable; the read-denied first
+            // path (<PM_MCP_BASE> by convention) is the one the confinement protects.
+            return check.deniedPaths().getFirst();
+        }
+        // Without read rules nothing outside the listed paths is readable; the root directory
+        // exists on every host and its listing is refused once the ruleset is applied.
+        return Path.of("/");
     }
 
     private static @Nullable Path outsideProbe(Command.SelfCheck check) {
@@ -219,7 +243,7 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
 
     private enum Outcome {
         ENFORCED("enforced"), NOT_REFUSING("not_refusing"), CONTROL_FAILED("control_failed"),
-        NOT_APPLICABLE("not_applicable");
+        NOT_ESTABLISHED("not_established"), NOT_APPLICABLE("not_applicable");
 
         private final String wire;
 
@@ -229,6 +253,15 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
 
         String wire() {
             return wire;
+        }
+    }
+
+    private static boolean deleteVerified(Path path) {
+        try {
+            Files.deleteIfExists(path);
+            return !Files.exists(path);
+        } catch (IOException _) {
+            return false;
         }
     }
 
