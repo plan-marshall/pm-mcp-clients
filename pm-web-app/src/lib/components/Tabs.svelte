@@ -19,7 +19,7 @@
 </script>
 
 <script lang="ts">
-  import { afterUpdate } from 'svelte';
+  import { afterUpdate, onMount } from 'svelte';
   import CountBadge from './CountBadge.svelte';
 
   /**
@@ -63,6 +63,13 @@
   /** The selection and tab list last scrolled into view, so an unrelated update does not move it. */
   let scrolledFor = '';
 
+  /** Scrolls the currently selected tab into view when the strip overflows. */
+  function scrollActiveTabIntoView(): void {
+    if (!host || host.scrollWidth <= host.clientWidth) return;
+    const activeTab = host.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]');
+    activeTab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
+
   // A one-line tab strip scrolls sideways: every selection change brings the selected tab into view
   // where the strip overflows.
   afterUpdate(() => {
@@ -70,8 +77,20 @@
     const key = `${selected}|${tabs.map((tab) => tab.id).join(',')}`;
     if (key === scrolledFor) return;
     scrolledFor = key;
-    const activeTab = host.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]');
-    activeTab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    scrollActiveTabIntoView();
+  });
+
+  // Also bring the active tab into view when the strip itself resizes (viewport change or late
+  // font load) without a selection or tab-list change (D8b).
+  onMount(() => {
+    if (!host || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      scrollActiveTabIntoView();
+    });
+    observer.observe(host);
+    return () => observer.disconnect();
   });
 
   /** @param id the tab to select */

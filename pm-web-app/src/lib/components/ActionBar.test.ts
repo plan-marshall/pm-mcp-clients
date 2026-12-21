@@ -416,4 +416,39 @@ describe('ActionBar', () => {
     const overflow = screen.getByTestId('action-bar-overflow');
     expect(overflow).toBeDisabled();
   });
+
+  it('restores focus to its own bar button when two ActionBars are mounted (D8c)', async () => {
+    const original = window.matchMedia;
+    const listeners: Array<(event: MediaQueryListEvent) => void> = [];
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(max-width: 767px)',
+      media: query,
+      addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+        if (query === '(max-width: 767px)') {
+          listeners.push(listener);
+        }
+      },
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const first = render(ActionBar, { props: { acts: FIVE_ACTS } });
+      const second = render(ActionBar, { props: { acts: FIVE_ACTS } });
+
+      const secondOverflow = within(second.container).getByTestId('action-bar-overflow');
+      await fireEvent.click(secondOverflow);
+      // Detach the stored trigger so restoreFocusAfterLayoutChange falls back to `.btn`.
+      secondOverflow.remove();
+
+      for (const listener of listeners) {
+        listener({ matches: false, media: '(max-width: 767px)' } as MediaQueryListEvent);
+      }
+
+      await waitFor(() => {
+        expect(second.container.contains(document.activeElement)).toBe(true);
+      });
+      expect(first.container.contains(document.activeElement)).toBe(false);
+    } finally {
+      window.matchMedia = original;
+    }
+  });
 });

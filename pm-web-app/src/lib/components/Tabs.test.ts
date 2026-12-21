@@ -221,4 +221,44 @@ describe('Tabs', () => {
     expect(tab).toHaveAttribute('aria-controls', 'panel-open');
     expect(within(tab).getByText('Open')).toBeInTheDocument();
   });
+
+  it('leaves room for the focus ring inside the scrolling tab strip (D8a)', () => {
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'Tabs.svelte'));
+    const list = ruleOf(stylesheet, '.tabs');
+    expect(list).toMatch(/padding:\s*var\(--space-1\);/);
+  });
+
+  it('scrolls the active tab into view when the strip resizes without a selection change (D8b)', async () => {
+    let resizeCallback: ResizeObserverCallback | undefined;
+    const originalRO = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class MockResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        resizeCallback = cb;
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    } as unknown as typeof ResizeObserver;
+
+    const scrolled: HTMLElement[] = [];
+    const originalScroll = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function scrollIntoView(this: HTMLElement) {
+      scrolled.push(this);
+    } as typeof HTMLElement.prototype.scrollIntoView;
+
+    try {
+      render(Tabs, { props: { tabs: TABS, active: 'failed', label: LABEL } });
+      const tablist = screen.getByRole('tablist', { name: LABEL });
+      Object.defineProperty(tablist, 'scrollWidth', { configurable: true, value: 300 });
+      Object.defineProperty(tablist, 'clientWidth', { configurable: true, value: 120 });
+      scrolled.length = 0;
+
+      expect(resizeCallback).toBeDefined();
+      resizeCallback?.([], {} as ResizeObserver);
+      expect(scrolled.at(-1)).toBe(screen.getByRole('tab', { name: /Failed/ }));
+    } finally {
+      globalThis.ResizeObserver = originalRO;
+      HTMLElement.prototype.scrollIntoView = originalScroll;
+    }
+  });
 });

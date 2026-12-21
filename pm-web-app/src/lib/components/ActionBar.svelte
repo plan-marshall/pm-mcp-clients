@@ -45,6 +45,7 @@
   const MAX_SECONDARY = 3;
 
   let open = false;
+  let host: HTMLElement | null = null;
   let overflowButton: HTMLElement | null = null;
   let actMenu: ActMenu | null = null;
 
@@ -95,7 +96,7 @@
       overflowButton.focus();
       return;
     }
-    document.querySelector<HTMLElement>('.action-bar .btn')?.focus();
+    host?.querySelector<HTMLElement>('.btn')?.focus();
   }
 
   $: if ($phoneLayout !== previousPhoneLayout) {
@@ -108,7 +109,7 @@
 </script>
 
 {#if acts.length > 0}
-  <div class="action-bar" data-testid="action-bar">
+  <div class="action-bar" data-testid="action-bar" bind:this={host}>
     {#if compact}
       {#if compactAct}
         <Button
