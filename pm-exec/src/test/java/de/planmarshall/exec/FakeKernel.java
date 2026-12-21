@@ -34,6 +34,8 @@ class FakeKernel implements Kernel {
     boolean refuseProcessGroup;
     boolean refuseRule;
     boolean letForbiddenThrough;
+    boolean letForbiddenReadThrough;
+    boolean outsideUnwritable;
     List<String> executed;
 
     private final List<Path> openPaths = new ArrayList<>();
@@ -107,6 +109,16 @@ class FakeKernel implements Kernel {
     @Override
     public boolean attemptWrite(Path path) {
         return permitted(path, 2L);
+    }
+
+    @Override
+    public boolean attemptRead(Path path) {
+        return permitted(path, 2L) || letForbiddenReadThrough;
+    }
+
+    @Override
+    public boolean establishOutsideWritable(Path path) {
+        return !outsideUnwritable;
     }
 
     private boolean permitted(Path path, long bit) {

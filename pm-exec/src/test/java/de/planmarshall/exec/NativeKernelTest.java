@@ -10,8 +10,10 @@
 package de.planmarshall.exec;
 
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -21,6 +23,8 @@ import java.io.PrintStream;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemoryLayout.PathElement;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
@@ -28,6 +32,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -56,6 +61,20 @@ class NativeKernelTest {
     @DisplayName("close of an invalid descriptor is ignored")
     void closeInvalid() {
         assertDoesNotThrow(() -> kernel.close(-1));
+    }
+
+    @Test
+    @DisplayName("the outside-writable establishment writes the probe file before confinement")
+    void establishesOutsideWritable(@TempDir Path temp) throws Exception {
+        var probe = temp.resolve("outer-probe");
+
+        assertAll(
+                            () -> assertTrue(kernel.establishOutsideWritable(probe)),
+                            () -> assertTrue(Files.exists(probe)),
+                            () -> assertTrue(kernel.attemptRead(probe)),
+                            () -> assertFalse(kernel.establishOutsideWritable(temp.resolve("missing-dir/probe"))));
+        Files.delete(probe);
+        assertFalse(kernel.attemptRead(probe), "a missing probe is not readable");
     }
 
     @Test
