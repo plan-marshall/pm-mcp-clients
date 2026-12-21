@@ -137,7 +137,7 @@ class TuiScreenDriverTest {
             });
             thread.start();
             await(() -> virtual.alternateScreenActive()
-                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("▶ row number 1")));
+                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("\u203a row number 1")));
             var active = virtual.screen();
             var text = String.join("\n", active.lines());
 
@@ -152,7 +152,7 @@ class TuiScreenDriverTest {
             );
             var selectedLine = indexOf(active.lines(), "row number 1");
             assertAll(
-                                () -> assertTrue(active.lines().get(selectedLine).contains("\u25b6"),
+                                () -> assertTrue(active.lines().get(selectedLine).contains("\u203a"),
                                                     active.lines().get(selectedLine)),
                                 () -> assertTrue(active.invertedRows().contains(selectedLine))
             );

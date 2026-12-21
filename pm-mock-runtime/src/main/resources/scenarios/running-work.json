@@ -9055,6 +9055,154 @@
         "links": []
       },
       "links": {}
+    },
+    "work.twenty-running": {
+      "representation": {
+        "scope": {
+          "kind": "workspace",
+          "project_id": "pm-mcp-clients"
+        },
+        "state": {
+          "state_id": "work.twenty-running"
+        },
+        "facts": {
+          "summary": "Twenty running plans in one project",
+          "runtime": {
+            "routes": {
+              "GET /api/v1/projects/pm-mcp-clients": {
+                "project_id": "pm-mcp-clients",
+                "display_name": "pm-mcp-clients",
+                "plans": [
+                  {
+                    "plan_id": "twenty-plan-01",
+                    "title": "Twenty running plan 01",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-02",
+                    "title": "Twenty running plan 02",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-03",
+                    "title": "Twenty running plan 03",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-04",
+                    "title": "Twenty running plan 04",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-05",
+                    "title": "Twenty running plan 05",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-06",
+                    "title": "Twenty running plan 06",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-07",
+                    "title": "Twenty running plan 07",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-08",
+                    "title": "Twenty running plan 08",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-09",
+                    "title": "Twenty running plan 09",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-10",
+                    "title": "Twenty running plan 10",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-11",
+                    "title": "Twenty running plan 11",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-12",
+                    "title": "Twenty running plan 12",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-13",
+                    "title": "Twenty running plan 13",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-14",
+                    "title": "Twenty running plan 14",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-15",
+                    "title": "Twenty running plan 15",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-16",
+                    "title": "Twenty running plan 16",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-17",
+                    "title": "Twenty running plan 17",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-18",
+                    "title": "Twenty running plan 18",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-19",
+                    "title": "Twenty running plan 19",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  },
+                  {
+                    "plan_id": "twenty-plan-20",
+                    "title": "Twenty running plan 20",
+                    "current_phase": "execute",
+                    "phase_state": "running"
+                  }
+                ],
+                "epics": [],
+                "alongside_landings": []
+              }
+            }
+          }
+        },
+        "links": []
+      },
+      "links": {}
     }
   }
 }

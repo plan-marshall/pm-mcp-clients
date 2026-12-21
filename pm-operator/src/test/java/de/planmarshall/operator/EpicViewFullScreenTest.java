@@ -181,7 +181,7 @@ class EpicViewFullScreenTest {
                 virtual.type("j");
             }
             ControlFixture.await(() -> virtual.screen().lines().stream()
-                                .anyMatch(line -> line.startsWith("\u25b6")
+                                .anyMatch(line -> line.startsWith("\u203a")
                                                     && line.contains("relay-reconnect-metrics")));
             virtual.type("\r");
             ControlFixture.await(() -> ControlFixture.shows(virtual, "Objective     measure the reconnect")
@@ -223,7 +223,7 @@ class EpicViewFullScreenTest {
                                 && ControlFixture.shows(virtual, "completed"));
             virtual.type("j");
             ControlFixture.await(() -> virtual.screen().lines().stream()
-                                .anyMatch(line -> line.startsWith("\u25b6") && line.contains("relay-docs")));
+                                .anyMatch(line -> line.startsWith("\u203a") && line.contains("relay-docs")));
             virtual.type("\r");
             ControlFixture.await(() -> ControlFixture.shows(virtual, "ended")
                                 && ControlFixture.shows(virtual, "completed"));
@@ -253,7 +253,7 @@ class EpicViewFullScreenTest {
                 ControlFixture.delay(40L);
             }
             ControlFixture.await(() -> virtual.screen().lines().stream()
-                                .anyMatch(line -> line.startsWith("\u25b6") && line.contains("relay-cursor-order")));
+                                .anyMatch(line -> line.startsWith("\u203a") && line.contains("relay-cursor-order")));
             virtual.type("!");
             ControlFixture.await(() -> out.toString().contains("holds: an integrity hold"));
             assertTrue(out.toString().contains("references.json"), out.toString());

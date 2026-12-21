@@ -1,13 +1,13 @@
 relay-hardening · epic · running · automatic · 1 of 3 at once
   in pm-mcp-clients                            status --project pm-mcp-clients
-   1 Review epic     Relay Hardening        <duration> … epic findings relay-hardening
-   2 Retry plan     Drop the legacy endpoints        <duration> … epic relay-hardening
-   3 Release plan     Fix Relay Transport            <duration> … epic relay-hardening
-   4 Accept plan     Relay metrics                     <duration> … plan relay-metrics
-   5 Waive plan     Fix Relay Transport                         <duration> … questions
-   6 Decide plan     Drop the legacy endpoints                  <duration> … questions
-   7 Decide Q-009  plan     Drop the legacy endpoints        <duration> … answer Q-009
-   8 Decide Q-015  epic     Relay Hardening                  <duration> … answer Q-015
+   1 Review         epic     Relay Hardeni… <duration> … epic findings relay-hardening
+   2 Retry          plan     Drop the lega… <duration> … epic relay-hardening
+   3 Release        plan     Fix Relay Tra… <duration> … epic relay-hardening
+   4 Accept         plan     Relay metrics  <duration> … plan relay-metrics
+   5 Waive          plan     Fix Relay Tra… <duration> … questions
+   6 Decide         plan     Drop the lega… <duration> … questions
+   7 Decide  Q-009  plan     Drop the lega… <duration> … answer Q-009
+   8 Decide  Q-015  epic     Relay Hardeni… <duration> … answer Q-015
   WS-1 Reconnect   1 shipped · 1 running · 1 paused · 1 staged
     shipped            relay-reconnect-backoff   #211
     running            relay-cursor-order

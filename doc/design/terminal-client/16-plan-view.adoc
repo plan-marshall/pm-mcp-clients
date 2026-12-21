@@ -67,7 +67,7 @@ columns it is `↑↓ move   Enter open   Esc back   a actions   q leave   e epi
   ▶ running    ▾ ↳ sub-workflow  remediation.ci-failure    run 2
   ✓ done        analyze          ×2
   ▶ running    ▾ ↳ sub-workflow  git.commit_and_push
-▶ ▶ running    push    0:12
+› ▶ running    push    0:12
   ○ planned      verify-remote
   ○ planned    await-ci
   – not taken   await-waiver

@@ -169,7 +169,7 @@ class OverviewSystemKeysTest {
     }
 
     private String statusLine() {
-        return app.buildScreen().rows().getLast().line().trim();
+        return app.buildScreen().status();
     }
 
     @Nested

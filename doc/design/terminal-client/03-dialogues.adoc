@@ -311,7 +311,7 @@ A refused request is printed as a `✗` line with the text of its error code fro
 
 |`running`
 |cyan (36)
-|the leading glyph `▶` of `▶ running`; the connection dot `● connected`; the selected-row marker `▶`
+|the leading glyph `▶` of `▶ running`; the connection dot `● connected`
 
 |`done`
 |green (32)
@@ -360,7 +360,7 @@ A refused request is printed as a `✗` line with the text of its error code fro
 
 |`▶`
 |`\|`
-|running state, selected-row marker
+|running state
 
 |`○`
 |`o`
@@ -398,13 +398,21 @@ A refused request is printed as a `✗` line with the text of its error code fro
 |`\->`
 |sub-item / child link
 
+|`↑`
+|`^`
+|scroll indicator above
+
+|`↓`
+|`v`
+|scroll indicator below
+
 |`●`
 |`*`
 |connection dot
 
 |`›`
 |`>`
-|prompt symbol
+|prompt symbol, selection marker
 
 |`←`
 |`<-`

@@ -181,8 +181,8 @@ class OverviewExplorerKeysTest {
     }
 
     private String statusLine() {
-        var rows = screen().rows();
-        return rows.isEmpty() ? "" : rows.getLast().line().trim();
+        var status = screen().status();
+        return status == null ? "" : status.trim();
     }
 
     private List<String> sent(String fragment) {

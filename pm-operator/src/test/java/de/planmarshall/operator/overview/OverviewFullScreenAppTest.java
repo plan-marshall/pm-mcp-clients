@@ -702,7 +702,7 @@ class OverviewFullScreenAppTest {
         assertTrue(handler.handle(TuiKeyAction.OPEN));
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
         assertEquals(ErrorTexts.title("en", "not_found") + " " + ErrorTexts.cause("en", "not_found"),
-                            app.buildScreen().rows().getLast().line().trim());
+                            app.buildScreen().status());
     }
 
     @Test
@@ -721,7 +721,7 @@ class OverviewFullScreenAppTest {
 
         assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind());
         assertEquals(ErrorTexts.title("en", "not_found") + " " + ErrorTexts.cause("en", "not_found"),
-                            app.buildScreen().rows().getLast().line().trim());
+                            app.buildScreen().status());
     }
 
     @Test

@@ -488,7 +488,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
     }
 
     private TuiRow moreRow(Band band, String locale, int count) {
-        var line = MessageCatalogue.format(locale, "operator.overview.more_above", Map.of("count", count));
+        var line = MessageCatalogue.format(locale, "operator.overview.band.more", Map.of("count", count));
         return new TuiRow(moreRowId(band.id()), List.of(TuiSegment.plain(line)), null, false, true);
     }
 

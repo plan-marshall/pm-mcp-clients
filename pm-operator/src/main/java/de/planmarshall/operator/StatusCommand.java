@@ -16,6 +16,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -28,6 +29,7 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.overview.ActiveEpicSummary;
 import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.AlongsideLanding;
 import de.planmarshall.api.overview.EndedWorkItem;
@@ -76,6 +78,10 @@ final class StatusCommand implements Callable<Integer> {
 
     /** The status key and message parameter name of the runtime's version. */
     private static final String VERSION = "version";
+
+    /** The catalogue keys of the kind words of the printed status tree. */
+    private static final String KEY_KIND_PLAN = "common.kind.plan";
+    private static final String KEY_KIND_EPIC = "common.kind.epic";
 
     /** The blanks of a plan row's indent, also used where a row has no marker to show. */
     private static final String PLAN_INDENT = "     ";
@@ -200,10 +206,8 @@ final class StatusCommand implements Callable<Integer> {
             out.println(MessageCatalogue.format(locale, "operator.needs.title",
                                 Map.of(TOTAL, scoped ? items.size() : load.total())));
             var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-            int number = 1;
-            for (var item : items) {
-                out.println(OverviewFormatting.printedNeedsRow(number++, item, locale, context.clock(), 80,
-                                    ascii));
+            for (var row : OverviewFormatting.printedNeedsRows(items, 1, locale, context.clock(), 80, ascii)) {
+                out.println(row);
             }
         }
         if (load.failedPage() > 0) {
@@ -488,7 +492,7 @@ final class StatusCommand implements Callable<Integer> {
 
     private void renderEndedItems(PrintWriter out, List<EndedWorkItem> items, String locale) {
         for (var item : items) {
-            var kindKey = "epic".equalsIgnoreCase(item.kind()) ? "common.kind.epic" : "common.kind.plan";
+            var kindKey = "epic".equalsIgnoreCase(item.kind()) ? KEY_KIND_EPIC : KEY_KIND_PLAN;
             var kind = MessageCatalogue.format(locale, kindKey, Map.of());
             var title = OutputSafety.stripControlSequences(item.title());
             var outcome = "epic".equalsIgnoreCase(item.kind())
@@ -553,13 +557,117 @@ final class StatusCommand implements Callable<Integer> {
         }
 
         boolean groupByEpic = byEpic || "epic".equalsIgnoreCase(by);
-
+        var details = new LinkedHashMap<String, @Nullable ProjectDetailResponse>();
         for (var p : filteredProjects) {
-            renderProjectNode(out, p, groupByEpic, locale);
+            details.put(p.projectId(), fetchProjectDetail(p.projectId()));
+        }
+        var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
+        var columns = statusColumns(details, groupByEpic, locale, ascii, 80);
+        for (var p : filteredProjects) {
+            renderProjectNode(out, p, groupByEpic, locale, details.get(p.projectId()), columns, ascii);
         }
     }
 
-    private void renderProjectNode(PrintWriter out, ProjectSummary p, boolean groupByEpic, String locale) {
+    /**
+     * Renders the project's plan rows in German at a given width for the layout tests of the
+     * printed columns.
+     *
+     * @param detail the project's detail
+     * @param locale the interface locale
+     * @param ascii  whether the output alphabet is ASCII
+     * @param width  the printed width in columns
+     * @return the rendered plan rows
+     */
+    String renderPlanRows(ProjectDetailResponse detail, String locale, boolean ascii, int width) {
+        var out = new StringWriter();
+        var writer = new PrintWriter(out);
+        var columns = statusColumns(Map.of(detail.projectId(), detail), false, locale, ascii, width);
+        for (var plan : detail.plans()) {
+            renderPlanRow(writer, plan, PLAN_INDENT, locale, columns, ascii);
+        }
+        writer.flush();
+        return out.toString();
+    }
+
+    /**
+     * @param projectId the project whose detail is read
+     * @return the detail, or {@code null} when the read is refused or fails
+     */
+    private @Nullable ProjectDetailResponse fetchProjectDetail(String projectId) {
+        try {
+            var res = context.runtime(false).send(HttpRequest.get(projectPath(projectId)));
+            if (res.status() == 200) {
+                return ProjectDetailResponse.fromJson(res.bodyText());
+            }
+        } catch (IOException _) {
+            // detail unavailable
+        }
+        return null;
+    }
+
+    /**
+     * The widest label and value of each column of the printed status tree, so every later column
+     * starts at the same cell offset on every row whatever the German kind label's width.
+     *
+     * @param details    the details by project id
+     * @param groupByEpic whether the tree is grouped by epic (child rows carry the branch indent)
+     * @param locale      the interface locale
+     * @param ascii       whether the output alphabet is ASCII
+     * @param width       the printed width in columns
+     * @return the column widths
+     */
+    private StatusColumns statusColumns(Map<String, @Nullable ProjectDetailResponse> details,
+                        boolean groupByEpic, String locale, boolean ascii, int width) {
+        int labelWidth = 8;
+        int phaseWidth = 0;
+        int stateWidth = 0;
+        var planWord = printed(ascii, MessageCatalogue.format(locale, KEY_KIND_PLAN, Map.of()));
+        var epicWord = printed(ascii, MessageCatalogue.format(locale, KEY_KIND_EPIC, Map.of()));
+        int wordWidth = Math.max(TuiLayout.displayWidth(planWord), TuiLayout.displayWidth(epicWord));
+        for (var detail : details.values()) {
+            if (detail == null) {
+                continue;
+            }
+            for (var plan : detail.plans()) {
+                if (planNeeds(plan)) {
+                    labelWidth = Math.max(labelWidth, TuiLayout.displayWidth(
+                                        printed(ascii, needsLabel(locale, plan.needsOperatorKind()))));
+                }
+                var phase = printed(ascii, OutputSafety.stripControlSequences(plan.currentPhase()));
+                phaseWidth = Math.max(phaseWidth, TuiLayout.displayWidth(phase));
+                var state = printed(ascii, OverviewFormatting.formatPhaseState(locale, plan.phaseState(),
+                                    plan.pausingPoint()));
+                stateWidth = Math.max(stateWidth, TuiLayout.displayWidth(state));
+            }
+            for (var epic : detail.epics()) {
+                if (epicNeeds(epic)) {
+                    labelWidth = Math.max(labelWidth, TuiLayout.displayWidth(
+                                        printed(ascii, needsLabel(locale, epic.needsOperatorKind()))));
+                }
+            }
+        }
+        int markerWidth = 2 + labelWidth + 1;
+        int indentWidth = groupByEpic ? 11 : PLAN_INDENT.length();
+        int sepWidth = TuiLayout.displayWidth(printed(ascii, Glyphs.SEP));
+        int base = indentWidth + markerWidth + wordWidth + 2 + 3 + phaseWidth + sepWidth + stateWidth;
+        int titleWidth = Math.max(1, width - base);
+        return new StatusColumns(labelWidth, markerWidth, phaseWidth, stateWidth, titleWidth, width);
+    }
+
+    private record StatusColumns(int labelWidth, int markerWidth, int phaseWidth, int stateWidth,
+    int titleWidth, int width) {
+    }
+
+    private static boolean planNeeds(ActivePlanSummary plan) {
+        return plan.needsOperatorCount() != null && plan.needsOperatorCount() > 0;
+    }
+
+    private static boolean epicNeeds(ActiveEpicSummary epic) {
+        return epic.needsOperatorCount() != null && epic.needsOperatorCount() > 0;
+    }
+
+    private void renderProjectNode(PrintWriter out, ProjectSummary p, boolean groupByEpic, String locale,
+                        @Nullable ProjectDetailResponse detail, StatusColumns columns, boolean ascii) {
         String markerCol;
         if (p.needsOperatorCount() > 0) {
             markerCol = String.format("! %-2d ", p.needsOperatorCount());
@@ -573,24 +681,14 @@ final class StatusCommand implements Callable<Integer> {
         var counts = countsPart(p, locale);
         out.printf("%s%s " + Glyphs.DOT + " %s%n", markerCol, pName, counts);
 
-        @Nullable ProjectDetailResponse detail = null;
-        try {
-            var res = context.runtime(false).send(HttpRequest.get(projectPath(p.projectId())));
-            if (res.status() == 200) {
-                detail = ProjectDetailResponse.fromJson(res.bodyText());
-            }
-        } catch (IOException _) {
-            // detail unavailable
-        }
-
         if (detail == null) {
             return;
         }
 
         if (groupByEpic) {
-            renderProjectByEpic(out, detail, locale);
+            renderProjectByEpic(out, detail, locale, columns, ascii);
         } else {
-            renderProjectByPlan(out, detail, locale);
+            renderProjectByPlan(out, detail, locale, columns, ascii);
         }
 
         renderAlongsideLandings(out, detail.alongsideLandings(), locale, OperatorStyle.of(context));
@@ -626,47 +724,51 @@ final class StatusCommand implements Callable<Integer> {
         return "";
     }
 
-    private void renderProjectByPlan(PrintWriter out, ProjectDetailResponse detail, String locale) {
+    private void renderProjectByPlan(PrintWriter out, ProjectDetailResponse detail, String locale,
+                        StatusColumns columns, boolean ascii) {
         for (var plan : detail.plans()) {
-            renderPlanRow(out, plan, PLAN_INDENT, locale);
+            renderPlanRow(out, plan, PLAN_INDENT, locale, columns, ascii);
         }
     }
 
-    private void renderPlanRow(PrintWriter out, ActivePlanSummary plan, String baseIndent, String locale) {
+    private void renderPlanRow(PrintWriter out, ActivePlanSummary plan, String baseIndent, String locale,
+                        StatusColumns columns, boolean ascii) {
         var style = OperatorStyle.of(context);
-        boolean needs = plan.needsOperatorCount() != null && plan.needsOperatorCount() > 0;
-        var marker = needs ? needsMarker(locale, plan.needsOperatorKind()) : "           ";
+        boolean needs = planNeeds(plan);
+        var printedMarker = needs ? needsMarker(locale, plan.needsOperatorKind(), columns.labelWidth(), ascii)
+                            : " ".repeat(columns.markerWidth());
 
-        var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
         var phase = printed(ascii, OutputSafety.stripControlSequences(plan.currentPhase()));
+        var phaseCell = padStatusCell(phase, columns.phaseWidth(), ascii);
         var rawState = plan.phaseState();
         var stateKey = "waiting_for_you".equals(rawState) ? "waiting" : rawState;
         var timeInPhase = Display.duration(locale, plan.phaseEnteredAt(), context.clock());
         var timePart = timeInPhase.isEmpty() ? "" : printed(ascii, Glyphs.SEP + timeInPhase);
         var state = printed(ascii, OverviewFormatting.formatPhaseState(locale, rawState, plan.pausingPoint()));
+        var stateCell = padStatusCell(state, columns.stateWidth(), ascii);
         var role = stateRole(stateKey);
-        var paintedState = role == null ? state : style.paint(role, state);
-        var planWord = printed(ascii, MessageCatalogue.format(locale, "common.kind.plan", Map.of()));
-        var printedMarker = printed(ascii, marker);
+        var paintedState = role == null ? stateCell : style.paint(role, stateCell);
+        var planWord = printed(ascii, MessageCatalogue.format(locale, KEY_KIND_PLAN, Map.of()));
         var indent = printed(ascii, baseIndent);
-        int fixed = TuiLayout.displayWidth(indent) + TuiLayout.displayWidth(printedMarker)
-                            + TuiLayout.displayWidth(planWord) + 2 + 3 + TuiLayout.displayWidth(phase)
-                            + TuiLayout.displayWidth(Glyphs.SEP) + TuiLayout.displayWidth(state);
-        int titleWidth = Math.max(1, 80 - fixed);
+        int fieldWidth = Math.min(30, columns.titleWidth());
         var title = OverviewFormatting.fitPrintedLine(
-                            OutputSafety.stripControlSequences(plan.title()), titleWidth, ascii);
-        int fieldWidth = Math.min(30, titleWidth);
+                            OutputSafety.stripControlSequences(plan.title()), fieldWidth, ascii);
         var titleField = title + " ".repeat(Math.max(0, fieldWidth - TuiLayout.displayWidth(title)));
         var prefix = String.format("%s%s%s  %s   %s" + Glyphs.SEP, indent, printedMarker, planWord, titleField,
-                            phase);
+                            phaseCell);
         var paintedPrefix = needs
                             ? OperatorStyle.highlight(prefix, printedMarker, Style.Role.ATTENTION, style, 0)
                             : prefix;
-        var fittedTime = TuiLayout.displayWidth(prefix) + TuiLayout.displayWidth(state)
-                            + TuiLayout.displayWidth(timePart) <= 80 ? timePart : "";
+        var fittedTime = TuiLayout.displayWidth(prefix) + TuiLayout.displayWidth(stateCell)
+                            + TuiLayout.displayWidth(timePart) <= columns.width() ? timePart : "";
         out.printf("%s%s%s%n", paintedPrefix, paintedState, fittedTime);
 
         renderPlanDetails(out, plan, baseIndent, locale);
+    }
+
+    private static String padStatusCell(String value, int width, boolean ascii) {
+        var shown = OverviewFormatting.fitPrintedLine(value, width, ascii);
+        return shown + " ".repeat(Math.max(0, width - TuiLayout.displayWidth(shown)));
     }
 
     private static String printed(boolean ascii, String text) {
@@ -721,9 +823,9 @@ final class StatusCommand implements Callable<Integer> {
         return ConsolePrompt.kindWord(locale, kind);
     }
 
-    private static String needsMarker(String locale, @Nullable String kind) {
-        var label = needsLabel(locale, kind);
-        int pad = Math.max(0, 8 - TuiLayout.displayWidth(label));
+    private static String needsMarker(String locale, @Nullable String kind, int labelWidth, boolean ascii) {
+        var label = printed(ascii, needsLabel(locale, kind));
+        int pad = Math.max(0, labelWidth - TuiLayout.displayWidth(label));
         return "! " + label + " ".repeat(pad) + " ";
     }
 
@@ -742,25 +844,30 @@ final class StatusCommand implements Callable<Integer> {
         };
     }
 
-    private void renderProjectByEpic(PrintWriter out, ProjectDetailResponse detail, String locale) {
+    private void renderProjectByEpic(PrintWriter out, ProjectDetailResponse detail, String locale,
+                        StatusColumns columns, boolean ascii) {
         for (var epic : detail.epics()) {
-            String epicMarker = epic.needsOperatorCount() != null && epic.needsOperatorCount() > 0
-                                ? needsMarker(locale, epic.needsOperatorKind())
-                                : "           ";
+            String epicMarker = epicNeeds(epic)
+                                ? needsMarker(locale, epic.needsOperatorKind(), columns.labelWidth(), ascii)
+                                : " ".repeat(columns.markerWidth());
             var epicTitle = OutputSafety.stripControlSequences(epic.title());
             var plansCount = MessageCatalogue.format(locale, "overview.epic.plans", Map.of(
                                 RUNNING, OverviewFormatting.runningPlanCount(epic),
                                 "staged", epic.stagedPlansCount()
             ));
-            var epicWord = MessageCatalogue.format(locale, "common.kind.epic", Map.of());
-            out.printf("     %s%s  %-30s   %s%n", epicMarker, epicWord, epicTitle, plansCount);
+            var epicWord = printed(ascii, MessageCatalogue.format(locale, KEY_KIND_EPIC, Map.of()));
+            int fieldWidth = Math.min(30, columns.titleWidth());
+            var shownTitle = OverviewFormatting.fitPrintedLine(epicTitle, fieldWidth, ascii);
+            var titleField = shownTitle
+                                + " ".repeat(Math.max(0, fieldWidth - TuiLayout.displayWidth(shownTitle)));
+            out.printf("     %s%s  %s   %s%n", epicMarker, epicWord, titleField, printed(ascii, plansCount));
 
             var childPlans = epic.plans();
             for (int i = 0; i < childPlans.size(); i++) {
                 var child = childPlans.get(i);
                 boolean last = i == childPlans.size() - 1;
                 String branch = last ? "       " + Glyphs.TREE_LAST + "  " : "       " + Glyphs.TREE_BRANCH + "  ";
-                renderPlanRow(out, child, branch, locale);
+                renderPlanRow(out, child, branch, locale, columns, ascii);
             }
         }
 
@@ -771,7 +878,7 @@ final class StatusCommand implements Callable<Integer> {
         if (!withoutEpic.isEmpty()) {
             out.printf("     %s%n", MessageCatalogue.format(locale, "overview.group.without_epic", Map.of()));
             for (var plan : withoutEpic) {
-                renderPlanRow(out, plan, PLAN_INDENT, locale);
+                renderPlanRow(out, plan, PLAN_INDENT, locale, columns, ascii);
             }
         }
     }

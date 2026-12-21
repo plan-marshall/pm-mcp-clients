@@ -25,9 +25,10 @@ import de.planmarshall.operator.OutputSafety;
 
 /**
  * Draws a {@link TuiScreen} as terminal lines: a header with the brand, the breadcrumb and the
- * connection badge, a scrollable body with the selected row marked {@code ▶} and inverted, the
- * {@code ↑ n more} and {@code ↓ n more} indicators, the {@code /} filter bar, the {@code ?} help and
- * details overlay, and a footer generated from {@link TuiKeyRegistry}.
+ * connection badge, a scrollable body with the selected row marked {@code ›} and inverted, the
+ * status row above the footer, the {@code n more above} and {@code n more below} indicators (or
+ * their arrow forms below the width that fits the words), the {@code /} filter bar, the {@code ?}
+ * help and details overlay, and a footer generated from {@link TuiKeyRegistry}.
  *
  * <p>Every text that comes from the runtime passes through {@link OutputSafety} before it is
  * drawn, and every cell is truncated to the terminal's column width without splitting a surrogate
@@ -95,7 +96,7 @@ public final class TuiLayout {
     private static final int HEADER_LINES = 2;
     private static final int FOOTER_LINES = 2;
     private static final int MIN_HEIGHT = HEADER_LINES + FOOTER_LINES;
-    private static final String CURSOR = Glyphs.RUNNING + " ";
+    private static final String CURSOR = Glyphs.SELECTION + " ";
     private static final String INDENT = "  ";
     private static final String MENU_INDENT = "      ";
     private static final String DETAIL_INDENT = "    ";
@@ -176,7 +177,15 @@ public final class TuiLayout {
             lines.add(new AttributedString(padLine(INDENT + text(banner), width)));
             bodyHeight--;
         }
+        var status = screen.status();
+        boolean drawStatus = status != null && !status.isBlank() && bodyHeight > 1;
+        if (drawStatus) {
+            bodyHeight--;
+        }
         lines.addAll(body(screen, width, columns, bodyHeight));
+        if (drawStatus) {
+            lines.add(new AttributedString(padLine(INDENT + text(status), width)));
+        }
         lines.add(rule(width));
         lines.add(footer(screen, width));
         return List.copyOf(lines);
@@ -945,7 +954,7 @@ public final class TuiLayout {
         if (indicators) {
             int above = rowsAbove(lines, offset);
             view.add(new AttributedString(padLine(text(above > 0
-                                ? indicator("operator.overview.more_above", above) : ""), width)));
+                                ? indicator("operator.overview.more_above", above, width) : ""), width)));
         }
         for (int i = 0; i < inner; i++) {
             view.add(lines.get(offset + i).text);
@@ -953,7 +962,7 @@ public final class TuiLayout {
         if (indicators) {
             int below = rowsBelow(lines, offset + inner, total);
             view.add(new AttributedString(padLine(text(below > 0
-                                ? indicator("operator.overview.more_below", below) : ""), width)));
+                                ? indicator("operator.overview.more_below", below, width) : ""), width)));
         }
         return view;
     }
@@ -1012,8 +1021,15 @@ public final class TuiLayout {
         return Math.clamp(offset, 0, total - inner);
     }
 
-    private String indicator(String key, int count) {
-        return MessageCatalogue.format(locale, key, Map.of("count", count));
+    private String indicator(String key, int count, int width) {
+        var words = text(MessageCatalogue.format(locale, key, Map.of("count", count)));
+        if (displayWidth(words) <= width) {
+            return words;
+        }
+        var arrowKey = key + "_arrow";
+        return MessageCatalogue.hasKey(locale, arrowKey)
+                            ? text(MessageCatalogue.format(locale, arrowKey, Map.of("count", count)))
+                            : words;
     }
 
     private static int rowsAbove(List<BodyLine> lines, int offset) {

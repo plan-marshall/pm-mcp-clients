@@ -128,7 +128,6 @@ public final class OverviewFullScreenApp {
     private static final String PROJECT_VERB = "project";
     private static final String VERB_ANSWER = "answer";
     private static final String VERB_SETUP = "setup";
-    private static final String STATUS_ROW_ID = "__status__";
     private static final String NEEDS_LEVEL = "needs";
     private static final String PROJECTS_LEVEL = "projects";
     private static final String PROJECT_LEVEL = "project";
@@ -1135,7 +1134,7 @@ public final class OverviewFullScreenApp {
             refreshActivityRows();
         }
         var counts = overviewHeaderCounts(overviewModel);
-        var rows = visibleRowsWithStatus();
+        var rows = stack.visibleRows();
         TuiMenu menu = currentMenu();
         return new TuiScreen(
                             breadcrumb,
@@ -1152,6 +1151,7 @@ public final class OverviewFullScreenApp {
                             counts[0],
                             counts[1],
                             counts[2],
+                            statusMessage,
                             false
         );
     }
@@ -1161,17 +1161,6 @@ public final class OverviewFullScreenApp {
         if (activityModel != null) {
             stack.refresh(activityModel.rows(locale, viewColumns()));
         }
-    }
-
-    private List<TuiRow> visibleRowsWithStatus() {
-        var rows = stack.visibleRows();
-        if (statusMessage == null || statusMessage.isBlank()) {
-            return rows;
-        }
-        var withStatus = new ArrayList<TuiRow>(rows.size() + 1);
-        withStatus.addAll(rows);
-        withStatus.add(TuiRow.leaf(STATUS_ROW_ID, "  " + statusMessage));
-        return withStatus;
     }
 
     private @Nullable TuiMenu currentMenu() {

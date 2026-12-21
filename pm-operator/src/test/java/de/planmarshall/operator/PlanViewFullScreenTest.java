@@ -270,7 +270,7 @@ class PlanViewFullScreenTest {
             assertTrue(screen.contains("p project"), screen);
             assertTrue(screen.contains("e epic"), screen);
             assertFalse(screen.contains("c completion"), screen);
-            assertTrue(virtual.screen().lines().stream().anyMatch(line -> line.startsWith("\u25b6") && line.contains("TASK-003")),
+            assertTrue(virtual.screen().lines().stream().anyMatch(line -> line.startsWith("\u203a") && line.contains("TASK-003")),
                                 screen);
 
             delay(200L);
@@ -346,16 +346,16 @@ class PlanViewFullScreenTest {
 
             for (int step = 0; step < 5; step++) {
                 var selected = virtual.screen().lines().stream()
-                                    .filter(line -> line.startsWith("\u25b6")).findFirst().orElse("");
+                                    .filter(line -> line.startsWith("\u203a")).findFirst().orElse("");
                 if (selected.contains("execute.envelope")) {
                     break;
                 }
                 virtual.type("k");
                 await(() -> virtual.screen().lines().stream()
-                                    .filter(line -> line.startsWith("\u25b6")).findFirst()
+                                    .filter(line -> line.startsWith("\u203a")).findFirst()
                                     .map(line -> !line.equals(selected)).orElse(false));
             }
-            await(() -> virtual.screen().lines().stream().filter(line -> line.startsWith("\u25b6"))
+            await(() -> virtual.screen().lines().stream().filter(line -> line.startsWith("\u203a"))
                                 .anyMatch(line -> line.contains("execute.envelope")));
             // Space folds the selected node and unfolds it again; * opens every level below it.
             virtual.type(" ");
@@ -372,7 +372,7 @@ class PlanViewFullScreenTest {
             delay(50L);
             virtual.type(".");
             await(() -> virtual.screen().lines().stream()
-                                .anyMatch(line -> line.startsWith("\u25b6") && line.contains("TASK-003")));
+                                .anyMatch(line -> line.startsWith("\u203a") && line.contains("TASK-003")));
 
             delay(200L);
             virtual.type("q");
@@ -501,18 +501,18 @@ class PlanViewFullScreenTest {
 
             for (int step = 0; step < 30; step++) {
                 var selected = virtual.screen().lines().stream()
-                                    .filter(line -> line.startsWith("\u25b6")).findFirst().orElse("");
+                                    .filter(line -> line.startsWith("\u203a")).findFirst().orElse("");
                 if (selected.contains("Fix Relay Transport")) {
                     break;
                 }
                 var before = selected;
                 virtual.type("j");
                 await(() -> virtual.screen().lines().stream()
-                                    .filter(line -> line.startsWith("\u25b6")).findFirst()
+                                    .filter(line -> line.startsWith("\u203a")).findFirst()
                                     .map(line -> !line.equals(before)).orElse(false));
             }
             await(() -> virtual.screen().lines().stream()
-                                .anyMatch(line -> line.startsWith("\u25b6") && line.contains("Fix Relay Transport")));
+                                .anyMatch(line -> line.startsWith("\u203a") && line.contains("Fix Relay Transport")));
             virtual.type("\r");
             await(() -> shows(virtual, "execute.envelope") && shows(virtual, "p project"));
             // p from a plan opened in the overview opens its project
@@ -540,7 +540,7 @@ class PlanViewFullScreenTest {
             await(() -> virtual.alternateScreenActive() && shows(virtual, "by epic"));
             virtual.type("j");
             await(() -> virtual.screen().lines().stream()
-                                .anyMatch(line -> line.startsWith("\u25b6") && line.contains("Fix Relay Transport")));
+                                .anyMatch(line -> line.startsWith("\u203a") && line.contains("Fix Relay Transport")));
             virtual.type("\r");
             await(() -> shows(virtual, "p project"));
             virtual.type("e");
@@ -596,7 +596,7 @@ class PlanViewFullScreenTest {
             }
             delay(300L);
             assertTrue(virtual.screen().lines().stream()
-                                                    .anyMatch(line -> line.startsWith("\u25b6") && line.contains("TASK-003")),
+                                                    .anyMatch(line -> line.startsWith("\u203a") && line.contains("TASK-003")),
                                 String.join("\n", virtual.screen().lines()));
 
             delay(200L);
