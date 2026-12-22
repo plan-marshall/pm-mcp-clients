@@ -157,7 +157,7 @@ class StartScriptTest {
      * @throws InterruptedException if interrupted while waiting
      */
     private static String await(Process process) throws IOException, InterruptedException {
-        if (!process.waitFor(TIMEOUT.toSeconds(), TimeUnit.SECONDS)) {
+        if (!process.waitFor(TIMEOUT)) {
             process.destroyForcibly();
             fail("start.sh did not finish within " + TIMEOUT);
         }
