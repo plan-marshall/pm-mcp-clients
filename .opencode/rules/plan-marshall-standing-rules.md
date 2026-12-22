@@ -1,7 +1,7 @@
 # Plan Marshall standing rules (OpenCode bridge bridge-version: 1)
 
 source: CLAUDE.md
-source-sha256: e0e1ad37f989084fd6fab56cb5891214d6bcf19611614672410423d5764e75ac
+source-sha256: 0896d91d56a1e51df829d66ba0f12c2ac67ef88c21d1106c348c7060f300168f
 
 <!-- Generated from CLAUDE.md; edit the baseline, not this file. -->
 
@@ -62,6 +62,9 @@ holds only what is specific to this repository.
 - Integration tests: `./mvnw verify -Pintegration-tests`
 - Native binaries and their integration tests: `./mvnw verify -Pnative,integration-tests` with `GRAALVM_HOME` and
   `JAVA_HOME` set to a GraalVM 25 installation
+- Native-image job: `.github/workflows/native-image.yml` builds all three native binaries with GraalVM 25 and runs
+  `./mvnw verify -Pnative,integration-tests -Dpm.it.native.required=true`; with that property a missing native binary,
+  an empty `GRAALVM_HOME` or `JAVA_HOME`, or `-Dpm.it.jvm=true` fails instead of falling back to the JVM
 - Always build and test through Maven and JUnit; never run `javac` directly or write ad-hoc verifier classes.
 - The compiler runs with `failOnWarning`: fix deprecations and warnings, don't suppress them.
 - `.mvn/maven.config` passes `.mvn/settings.xml` (the organisation's package registry, no token) as global
@@ -152,9 +155,10 @@ The way from a branch to `main` is in `../plan-marshall-documentation/doc/develo
 to `main`_). The hard rules:
 
 - `main` is protected by rulesets and the merge queue; nobody pushes to `main`.
-- A run of `/plan-marshall` or of the runbook lane merges its own pull request once the process's gates hold (the
-  reviews handled, the build and Sonar green); it needs no further word of the user. Outside those runs, do not
-  merge without the user's word.
+- A run of `/plan-marshall`, of the runbook lane or of `/land-spec` (`.claude/skills/land-spec/SKILL.md`, which the user
+  starts with the spec path to implement one staged orchestrator spec) merges its own pull request once the process's
+  gates hold (the reviews handled, the build and Sonar green); it needs no further word of the user. Outside those runs,
+  do not merge without the user's word.
 - Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`.
 
 CI: reusable workflows of `cuioss/cuioss-organization`, pinned by full SHA with a version comment; configuration in
