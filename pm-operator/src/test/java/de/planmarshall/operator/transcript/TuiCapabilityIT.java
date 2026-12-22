@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -577,8 +578,9 @@ class TuiCapabilityIT {
     void rolesReachTheViews() throws Exception {
         startScenario(StandardScenarios.RUNNING_WORK);
         try (var session = start(List.of("plans"), Map.of(), 120, 30)) {
-            assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
-            var overview = session.screen();
+            // The header carries the count only once the event stream is open; until then it says
+            // that the view reconnects, and no unselected row holds the glyph.
+            var overview = awaitDrawn(session, screen -> screen.lines().getFirst().contains(Glyphs.NEEDS));
             assertBoldCell(overview, 0);
             assertSelectionPlain(overview);
             assertColourOutsideSelection(overview, "!", 3);
@@ -587,8 +589,8 @@ class TuiCapabilityIT {
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
         }
         try (var session = start(List.of("plan", "fix-relay"), Map.of(), 120, 30)) {
-            assertTrue(session.awaitText("tokens so far", TIMEOUT), session.rawOutput());
-            var plan = session.screen();
+            var plan = awaitDrawn(session, screen -> screen.lines().stream()
+                                .anyMatch(line -> line.contains("tokens so far")));
             assertColour(plan, "\u2713", 2);
             assertNoColourOfCell(plan, "tokens so far");
 
@@ -604,9 +606,9 @@ class TuiCapabilityIT {
         try (var session = start(List.of(), Map.of(), 120, 30)) {
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
             session.send("system\n");
-            assertTrue(session.awaitText("System", TIMEOUT), session.rawOutput());
-            assertTrue(session.alternateScreenActive(), session.screenText());
-            assertRuleFaint(session.screen());
+            var system = awaitDrawn(session, screen -> screen.lines().getFirst().contains("System"));
+            assertTrue(system.alternateScreenActive(), session.screenText());
+            assertRuleFaint(system);
 
             session.send("q");
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
@@ -662,6 +664,22 @@ class TuiCapabilityIT {
             assertEquals(0, session.exitCode(), session.rawOutput());
             assertNoAttribute("the TERM=dumb tree", session.screen());
         }
+    }
+
+    /**
+     * Waits for a full-screen view that is drawn to its end: the footer is the last line of a frame,
+     * so a screen without it may still miss rows or their attributes.
+     *
+     * @param session the running session
+     * @param state   the state the drawn view has to show
+     * @return the screen that shows it
+     * @throws InterruptedException if interrupted while waiting
+     */
+    private static AnsiScreen awaitDrawn(PtySession session, Predicate<AnsiScreen> state)
+                        throws InterruptedException {
+        return session.awaitScreen(screen -> screen.lines().getLast().contains("q leave") && state.test(screen),
+                            TIMEOUT).orElseThrow(() -> new AssertionError(
+                            "the view did not reach the expected state in time:\n" + session.screenText()));
     }
 
     /**

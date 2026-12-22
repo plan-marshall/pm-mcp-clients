@@ -21,7 +21,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import de.planmarshall.operator.tui.AnsiScreen;
@@ -124,14 +126,33 @@ public final class PtySession implements AutoCloseable {
      */
     public boolean awaitText(String text, Duration timeout) throws InterruptedException {
         Objects.requireNonNull(text, "text");
+        return awaitScreen(screen -> screen.lines().stream().anyMatch(line -> line.contains(text)), timeout)
+                            .isPresent();
+    }
+
+    /**
+     * Waits until one snapshot of the parsed screen meets the condition and returns that snapshot,
+     * so a test asserts on the very screen it waited for and not on one read a moment later.
+     *
+     * @param condition the state the screen has to show
+     * @param timeout   the maximum wait
+     * @return the screen that met the condition, empty on the timeout or an ended process
+     * @throws InterruptedException if interrupted while waiting
+     */
+    public Optional<AnsiScreen> awaitScreen(Predicate<AnsiScreen> condition, Duration timeout)
+                        throws InterruptedException {
+        Objects.requireNonNull(condition, "condition");
         Objects.requireNonNull(timeout, "timeout");
         var deadline = System.nanoTime() + timeout.toNanos();
         while (true) {
-            if (contains(text)) {
-                return true;
+            // Read before the screen: what the process wrote until its end is then still looked at.
+            var last = !process.isAlive() || System.nanoTime() >= deadline;
+            var screen = screen();
+            if (condition.test(screen)) {
+                return Optional.of(screen);
             }
-            if (!process.isAlive() || System.nanoTime() >= deadline) {
-                return contains(text);
+            if (last) {
+                return Optional.empty();
             }
             LockSupport.parkNanos(POLL.toNanos());
             if (Thread.interrupted()) {
@@ -149,24 +170,11 @@ public final class PtySession implements AutoCloseable {
      * @throws InterruptedException if interrupted while waiting
      */
     public boolean awaitConsolePrompt(Duration timeout) throws InterruptedException {
-        Objects.requireNonNull(timeout, "timeout");
-        var deadline = System.nanoTime() + timeout.toNanos();
-        while (true) {
-            if (atConsolePrompt()) {
-                return true;
-            }
-            if (!process.isAlive() || System.nanoTime() >= deadline) {
-                return atConsolePrompt();
-            }
-            LockSupport.parkNanos(POLL.toNanos());
-            if (Thread.interrupted()) {
-                throw new InterruptedException();
-            }
-        }
+        return awaitScreen(PtySession::atConsolePrompt, timeout).isPresent();
     }
 
-    private boolean atConsolePrompt() {
-        var screen = screenText();
+    private static boolean atConsolePrompt(AnsiScreen snapshot) {
+        var screen = String.join("\n", snapshot.lines());
         return screen.contains(CONSOLE_PROMPT_BARE)
                             || screen.contains(CONSOLE_PROMPT_ASCII)
                             || screen.contains(CONSOLE_PROMPT_BADGED)
@@ -256,10 +264,6 @@ public final class PtySession implements AutoCloseable {
      */
     public String screenText() {
         return String.join("\n", screen().lines());
-    }
-
-    private boolean contains(String text) {
-        return screen().lines().stream().anyMatch(line -> line.contains(text));
     }
 
     @Override
