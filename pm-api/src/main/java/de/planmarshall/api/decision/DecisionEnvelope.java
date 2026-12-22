@@ -88,18 +88,6 @@ public record DecisionEnvelope(
         parts = parts != null ? List.copyOf(parts) : List.of();
     }
 
-    /** A decision the runtime sends without its project's identity mark. */
-    public DecisionEnvelope(String id, int revision, String title, @Nullable String header, String subject,
-            DecisionScope scope, @Nullable String askingPhase, @Nullable String askingRole, String blocks,
-            Reversibility reversibility, @Nullable String description, @Nullable Map<String, Object> evidence,
-            List<DecisionPart> parts, @Nullable Instant deliveredAt, boolean isWaiver, @Nullable String waiverGate,
-            @Nullable String waiverResult, @Nullable String waiverReason, @Nullable String project,
-            @Nullable String plan) {
-        this(id, revision, title, header, subject, scope, askingPhase, askingRole, blocks, reversibility,
-                description, evidence, parts, deliveredAt, isWaiver, waiverGate, waiverResult, waiverReason,
-                project, plan, null);
-    }
-
     /**
      * Converts to JSON tree map.
      *

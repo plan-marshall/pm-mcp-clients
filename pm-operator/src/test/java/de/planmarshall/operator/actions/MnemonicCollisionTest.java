@@ -130,7 +130,7 @@ class MnemonicCollisionTest {
             for (var readiness : ProjectReadiness.values()) {
                 var project = new EnrolledProject("p", "p", null, readiness,
                                     readiness == ProjectReadiness.SETUP_NEEDS ? "credential sonar" : null,
-                                    0, 0, 0, null, false, readiness == ProjectReadiness.RELEASED);
+                                    0, 0, 0, null, false, readiness == ProjectReadiness.RELEASED, null);
                 for (var open : List.of(List.<ProjectOpenEntry>of(),
                                     List.of(new ProjectOpenEntry("ent-1", "plan", 2)))) {
                     var entries = ProjectsExplorerActions.forProject(locale, project, open);

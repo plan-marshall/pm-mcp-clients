@@ -449,9 +449,9 @@ class FindCommandTest {
         @DisplayName("shows the path of the titles a match belongs to")
         void showsThePath() {
             var match = new FindMatch(FindKind.PLAN, "fix-relay", RUNNING_TITLE,
-                                new WorkLocation("pm-mcp-clients", "pm-mcp-clients"),
-                                new WorkLocation("relay-hardening", "Relay Hardening"),
-                                new WorkLocation("fix-relay", RUNNING_TITLE), false, null);
+                                new WorkLocation("pm-mcp-clients", "pm-mcp-clients", null),
+                                new WorkLocation("relay-hardening", "Relay Hardening", null),
+                                new WorkLocation("fix-relay", RUNNING_TITLE, null), false, null);
 
             assertEquals("pm-mcp-clients \u203a Relay Hardening", FindCommand.locationOf(match, "en"));
         }
@@ -460,7 +460,7 @@ class FindCommandTest {
         @DisplayName("shows no path for a project")
         void projectHasNoPath() {
             var match = new FindMatch(FindKind.PROJECT, "pm-mcp-clients", "pm-mcp-clients",
-                                new WorkLocation("pm-mcp-clients", "pm-mcp-clients"), null, null, false, null);
+                                new WorkLocation("pm-mcp-clients", "pm-mcp-clients", null), null, null, false, null);
 
             assertEquals("", FindCommand.locationOf(match, "en"));
         }
@@ -469,7 +469,7 @@ class FindCommandTest {
         @DisplayName("shows nothing for a location without a title the catalogue cannot name")
         void untitledLocationShowsNothing() {
             var match = new FindMatch(FindKind.PLAN, "p-1", "Title",
-                                new WorkLocation("pm-mcp-clients", null), null, null, false, null);
+                                new WorkLocation("pm-mcp-clients", null, null), null, null, false, null);
 
             assertEquals("", FindCommand.locationOf(match, "en"));
         }

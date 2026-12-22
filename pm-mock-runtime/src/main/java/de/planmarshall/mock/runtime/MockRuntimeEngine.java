@@ -392,9 +392,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String PATH_IDENTITY_MARK = "/api/v1/identity-mark";
     private static final String PATH_IDENTITY_PROPOSAL = PATH_IDENTITY_MARK + "/proposal";
     private static final String SEGMENT_MARK = "/mark";
-    private static final Pattern MARKED_READS = Pattern.compile("/api/v1/(explorer|find|machine/needs-operator"
-            + "|projects(/[^/]+(/ended)?)?|epics(/[^/]+(/process)?)?|plans/[^/]+/process"
-            + "|reports(/[^/]+)?|decisions(/[^/]+)?|system/cleanup)");
+    /** The reads that name a project or an epic for display, so a chosen mark is written into them. */
+    private static final List<Pattern> MARKED_READS = List.of(
+            Pattern.compile("/api/v1/(explorer|find|machine/needs-operator|system/cleanup)"),
+            Pattern.compile("/api/v1/projects(/[^/]+(/ended)?)?"),
+            Pattern.compile("/api/v1/epics(/[^/]+(/process)?)?"),
+            Pattern.compile("/api/v1/plans/[^/]+/process"),
+            Pattern.compile("/api/v1/(reports|decisions)(/[^/]+)?"));
     private static final String MESSAGE_MARK_UNUSABLE =
             "A mark needs two letters and a known colour, and a glyph only from the set";
     private static final String PROJECT_ROUTE_PREFIX = "GET /api/v1/projects/";
@@ -993,6 +997,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * {@link #controlLock}.
      */
     private final MockIdentityMarks identityMarks = new MockIdentityMarks();
+    /** The epics a {@code scope.ended} event ended in the current state. */
+    private final Set<String> epicsEndedByEvent = ConcurrentHashMap.newKeySet();
 
     private final Object controlLock = new Object();
     /** Serializes plan-end progress recording with internal activity delivery so no stale activity lands after end. */
@@ -1805,6 +1811,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         initDefaultSystem();
         initDefaultProjects();
         identityMarks.seed(readIdentityMarkSeed(startRuntimeFixture()));
+        epicsEndedByEvent.clear();
         initDefaultEnrolment();
         initDefaultControl();
         initDefaultOnboarding();
@@ -2768,6 +2775,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (epicId != null) {
             startRegistry.endWork(EntryKind.EPIC, epicId, projectId, outcome);
         }
+        // Only the end of the epic itself ends it: a plan's end names its epic too.
+        if (epicId != null && scope.kind() == EventScopeKind.EPIC) {
+            epicsEndedByEvent.add(epicId);
+        }
     }
 
     /**
@@ -3039,7 +3050,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
         // 2a. A read that names a project or an epic carries the mark chosen for it. Only these reads:
         // the others are read by records that refuse a member they do not know.
-        if ("GET".equals(request.method()) && !identityMarks.isEmpty() && MARKED_READS.matcher(path).matches()) {
+        if ("GET".equals(request.method()) && !identityMarks.isEmpty()
+                && MARKED_READS.stream().anyMatch(read -> read.matcher(path).matches())) {
             response.overlay(identityMarks::overlaid);
         }
 
@@ -5465,20 +5477,18 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         String projectId;
         synchronized (controlLock) {
-            var started = startedEpics.get(epicId);
-            var resource = controlEpics.get(epicId);
-            projectId = started != null ? started.projectId() : resource != null ? resource.projectId() : null;
+            projectId = projectOfEpic(epicId);
             if (projectId == null) {
                 response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, epicNotFound(epicId)));
                 return;
             }
             // An ended epic keeps its mark as it was stored.
-            if (STATE_ENDED.equals(controlEpicStates.getOrDefault(epicId,
-                    resource != null ? resource.state() : null))) {
+            if (epicEnded(epicId)) {
                 response.json(409, Map.of(KEY_ERROR, ApiErrorCode.ACT_NOT_AVAILABLE.wire(),
                         KEY_MESSAGE, "The epic has ended and keeps its mark"));
                 return;
             }
+            var started = startedEpics.get(epicId);
             var title = started != null ? started.title() : epicId;
             var refusal = MockIdentityMarks.refusal(title, mark, otherActiveEpics(projectId, epicId));
             if (refusal != null) {
@@ -5528,22 +5538,41 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var others = new LinkedHashMap<String, MockIdentityMarks.Holder>();
         synchronized (controlLock) {
             for (var resource : controlEpics.values()) {
-                var state = controlEpicStates.getOrDefault(resource.epicId(), resource.state());
-                if (projectId.equals(resource.projectId()) && !STATE_ENDED.equals(state)) {
+                if (projectId.equals(resource.projectId()) && !epicEnded(resource.epicId())) {
                     others.put(resource.epicId(), new MockIdentityMarks.Holder(resource.epicId(),
                             identityMarks.epic(resource.epicId())));
                 }
             }
+            startedEpics.forEach((id, epic) -> {
+                if (projectId.equals(epic.projectId()) && !epicEnded(id)) {
+                    others.put(id, new MockIdentityMarks.Holder(epic.title(), identityMarks.epic(id)));
+                }
+            });
         }
-        startedEpics.forEach((id, epic) -> {
-            if (projectId.equals(epic.projectId()) && !STATE_ENDED.equals(controlEpicStates.get(id))) {
-                others.put(id, new MockIdentityMarks.Holder(epic.title(), identityMarks.epic(id)));
-            }
-        });
         if (epicId != null) {
             others.remove(epicId);
         }
         return List.copyOf(others.values());
+    }
+
+    /** @return the project of a started or control-fixture epic, or {@code null}; call under the control lock */
+    private @Nullable String projectOfEpic(String epicId) {
+        var started = startedEpics.get(epicId);
+        if (started != null) {
+            return started.projectId();
+        }
+        var resource = controlEpics.get(epicId);
+        return resource == null ? null : resource.projectId();
+    }
+
+    /**
+     * @return whether the epic has ended, by a control act, in its fixture or by a {@code scope.ended}
+     *         event; call under the control lock
+     */
+    private boolean epicEnded(String epicId) {
+        var resource = controlEpics.get(epicId);
+        var state = controlEpicStates.getOrDefault(epicId, resource == null ? null : resource.state());
+        return epicsEndedByEvent.contains(epicId) || STATE_ENDED.equals(state);
     }
 
     private boolean handleStartRoutes(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
@@ -5703,7 +5732,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         0,
                         Instant.now(),
                         false,
-                        false);
+                        false,
+                        null);
                 beingAddedProjects.remove(being);
                 boolean exists = enrolledProjects.stream().anyMatch(candidate -> candidate.projectId().equals(enrolled.projectId()));
                 if (!exists) {
@@ -5966,18 +5996,21 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         String id;
-        synchronized (controlLock) {
-            if (mark != null) {
-                var refusal = MockIdentityMarks.refusal(title, mark, otherActiveEpics(projectId, null));
-                if (refusal != null) {
-                    response.json(409, refusal);
-                    return;
+        // The start lock comes before the control lock, the order uniquePlanId takes them in.
+        synchronized (startLock) {
+            synchronized (controlLock) {
+                if (mark != null) {
+                    var refusal = MockIdentityMarks.refusal(title, mark, otherActiveEpics(projectId, null));
+                    if (refusal != null) {
+                        response.json(409, refusal);
+                        return;
+                    }
                 }
-            }
-            id = uniqueEpicId(slug(title));
-            startedEpics.put(id, new StartedEpic(title, projectId));
-            if (mark != null) {
-                identityMarks.setEpic(id, mark);
+                id = uniqueEpicId(slug(title));
+                startedEpics.put(id, new StartedEpic(title, projectId));
+                if (mark != null) {
+                    identityMarks.setEpic(id, mark);
+                }
             }
         }
         var body = new LinkedHashMap<String, Object>(new PlanStartResult(id, PlanStartResult.KIND_EPIC,
@@ -6371,7 +6404,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         synchronized (startLock) {
             var candidate = base;
             int suffix = 1;
-            while (startedEpicIds.contains(candidate)) {
+            while (startedEpicIds.contains(candidate) || knowsEpic(candidate)) {
                 suffix++;
                 candidate = base + "-" + suffix;
             }
@@ -8663,7 +8696,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private static @Nullable WorkLocation location(@Nullable String id, @Nullable String title) {
-        return id == null || id.isBlank() ? null : new WorkLocation(id, title);
+        return id == null || id.isBlank() ? null : new WorkLocation(id, title, null);
     }
 
     private static boolean matchesText(String text, String id, @Nullable String title, @Nullable Integer prNumber) {
@@ -10740,9 +10773,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             );
 
             var projectItems = List.of(
-                    new CleanupProjectItem(CONST_PM_MCP_CLIENTS, 2, 1, 21, 3, 135266304L, clientsEntries),
-                    new CleanupProjectItem(CONST_PM_MCP_CORE, 10, 1, 19, 2, 681574400L, coreEntries),
-                    new CleanupProjectItem(CONST_UNENROLLED, 0, 0, 0, 0, 1181116000L, unenrolledEntries)
+                    new CleanupProjectItem(CONST_PM_MCP_CLIENTS, 2, 1, 21, 3, 135266304L, clientsEntries, null),
+                    new CleanupProjectItem(CONST_PM_MCP_CORE, 10, 1, 19, 2, 681574400L, coreEntries, null),
+                    new CleanupProjectItem(CONST_UNENROLLED, 0, 0, 0, 0, 1181116000L, unenrolledEntries, null)
             );
 
             var summary = new CleanupSummary(
@@ -10995,7 +11028,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     1,
                     Instant.parse("2026-10-17T10:04:00Z"),
                     true,
-                    false
+                    false,
+                    null
             ));
             enrolledProjects.add(new EnrolledProject(
                     CONST_PM_MCP_CORE,
@@ -11008,7 +11042,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     0,
                     Instant.parse("2026-10-17T09:57:00Z"),
                     true,
-                    false
+                    false,
+                    null
             ));
             enrolledProjects.add(new EnrolledProject(
                     CONST_PLAN_MARSHALL,
@@ -11021,7 +11056,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     0,
                     Instant.parse("2026-10-16T10:00:00Z"),
                     false,
-                    false
+                    false,
+                    null
             ));
             enrolledProjects.add(new EnrolledProject(
                     "cui-http",
@@ -11034,7 +11070,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     0,
                     Instant.parse(CONST_TIME_10_14),
                     false,
-                    false
+                    false,
+                    null
             ));
             enrolledProjects.add(new EnrolledProject(
                     "API-Sheriff",
@@ -11047,7 +11084,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     0,
                     Instant.parse("2026-09-12T10:00:00Z"),
                     false,
-                    false
+                    false,
+                    null
             ));
             enrolledProjects.add(new EnrolledProject(
                     CONST_LEGACY_PORTAL,
@@ -11060,7 +11098,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     0,
                     Instant.parse("2026-08-17T10:00:00Z"),
                     false,
-                    true
+                    true,
+                    null
             ));
 
             beingAddedProjects.add(new BeingAddedProject(
@@ -11069,7 +11108,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     2,
                     10,
                     "/api/v1/entries/ent-cui/continue",
-                    "/api/v1/entries/ent-cui" + SUFFIX_ABANDON
+                    "/api/v1/entries/ent-cui" + SUFFIX_ABANDON,
+                    null
             ));
         }
     }
@@ -11304,7 +11344,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             boolean known = enrolledProjects.stream().anyMatch(p -> p.projectId().equals(projectId));
             if (!known) {
                 enrolledProjects.add(new EnrolledProject(projectId, projectId, null, ProjectReadiness.READY,
-                        null, 0, 0, 0, Instant.now(), false, false));
+                        null, 0, 0, 0, Instant.now(), false, false, null));
             }
         }
         synchronized (storeLock) {
@@ -11580,7 +11620,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     .map(p -> new EnrolledProject(
                             p.projectId(), p.displayName(), p.remoteUrl(), p.readiness(),
                             p.setupNeedsSummary(), p.needsOperatorCount(), p.activePlansCount(),
-                            p.activeEpicsCount(), p.lastActive(), favouriteProjectIds.contains(p.projectId()), p.isReleased()
+                            p.activeEpicsCount(), p.lastActive(), favouriteProjectIds.contains(p.projectId()),
+                            p.isReleased(), null
                     ))
                     .toList();
             enrolledProjects.clear();
@@ -11637,7 +11678,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     updatedList.add(new EnrolledProject(
                             p.projectId(), p.displayName(), p.remoteUrl(), p.readiness(),
                             p.setupNeedsSummary(), p.needsOperatorCount(), p.activePlansCount(),
-                            p.activeEpicsCount(), p.lastActive(), fav, p.isReleased()
+                            p.activeEpicsCount(), p.lastActive(), fav, p.isReleased(), null
                     ));
                 } else {
                     updatedList.add(p);
@@ -11706,7 +11747,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     2,
                     10,
                     PATH_ENTRIES_PREFIX + encodedEntryId(id) + "/continue",
-                    PATH_ENTRIES_PREFIX + encodedEntryId(id) + SUFFIX_ABANDON
+                    PATH_ENTRIES_PREFIX + encodedEntryId(id) + SUFFIX_ABANDON,
+                    null
             );
             if (existing == null) {
                 beingAddedProjects.add(beingAdded);
@@ -11821,7 +11863,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     0,
                     Instant.now(),
                     target.isFavourite(),
-                    true
+                    true,
+                    null
             );
 
             var updatedList = new ArrayList<EnrolledProject>();
@@ -11923,7 +11966,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                                 p.activeEpicsCount(),
                                 p.lastActive(),
                                 p.isFavourite(),
-                                p.isReleased()
+                                p.isReleased(),
+                                null
                         ));
                     } else {
                         updatedList.add(p);
@@ -13271,7 +13315,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 removed.scope(), removed.askingPhase(), removed.askingRole(), removed.blocks(),
                 removed.reversibility(), "The role implement asked anew after " + decisionId,
                 removed.evidence(), removed.parts(), Instant.now(), false, null, null, null,
-                removed.project(), removed.plan()
+                removed.project(), removed.plan(), null
         );
         synchronized (decisionsLock) {
             openDecisions.put(DECISION_ASKED_ANEW, replacement);

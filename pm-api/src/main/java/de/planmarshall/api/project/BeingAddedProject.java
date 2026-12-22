@@ -58,12 +58,6 @@ public record BeingAddedProject(
         }
     }
 
-    /** A project that carries no identity mark yet. */
-    public BeingAddedProject(String checkoutPath, String currentStep, int stepNumber, int totalSteps,
-            @Nullable String continueLink, @Nullable String abandonLink) {
-        this(checkoutPath, currentStep, stepNumber, totalSteps, continueLink, abandonLink, null);
-    }
-
     /**
      * Converts to JSON tree map.
      *

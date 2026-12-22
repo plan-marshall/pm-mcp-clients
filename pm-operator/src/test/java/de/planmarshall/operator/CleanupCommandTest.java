@@ -115,11 +115,11 @@ class CleanupCommandTest {
                             new CleanupItemEntry("docs-typo", "plan", "docs-typo", "no change", "11 Sep", 2097152L, 1, 0, null),
                             new CleanupItemEntry("relay-hardening", "epic", "relay-hardening", "completed", "10 Sep", 12582912L, 0, 0, null)
         );
-        var prj1 = new CleanupProjectItem("pm-mcp-clients", 2, 1, 6, 0, 102760448L, items1);
+        var prj1 = new CleanupProjectItem("pm-mcp-clients", 2, 1, 6, 0, 102760448L, items1, null);
         var items2 = List.of(
                             new CleanupItemEntry("token-usage", "plan", "token-usage", "merged (#88)", "9 Sep", 125829120L, 11, 0, null)
         );
-        var prj2 = new CleanupProjectItem("pm-mcp-core", 1, 0, 11, 0, 125829120L, items2);
+        var prj2 = new CleanupProjectItem("pm-mcp-core", 1, 0, 11, 0, 125829120L, items2, null);
         var summary = new CleanupSummary(12, 2, 40, 5, 1, 1932735283L, 4, "today 03:00", "tomorrow 03:00");
         return new CleanupJob("cln-0007", CleanupJobState.OPEN, "today 03:00", summary, List.of(prj1, prj2), Map.of());
     }
@@ -171,7 +171,8 @@ class CleanupCommandTest {
         var item = new CleanupItemEntry("fix-relay", "plan", "fix-relay", "merged", "12 Sep", 1L, 0, 0, null);
         var summary = new CleanupSummary(1, 0, 0, 0, 0, 1L, kept, null, "tomorrow 03:00");
         var job = new CleanupJob("cln-0007", CleanupJobState.OPEN, "today 03:00", summary,
-                            List.of(new CleanupProjectItem("pm-mcp-clients", 1, 0, 0, 0, 1L, List.of(item))), Map.of());
+                            List.of(new CleanupProjectItem("pm-mcp-clients", 1, 0, 0, 0, 1L, List.of(item), null)),
+                            Map.of());
         var body = new LinkedHashMap<>(job.toMap());
         body.put("durations", CleanupDurations.defaults().toMap());
         fixture.start((request, response) -> response.json(200, JsonTree.write(body)));
@@ -974,7 +975,7 @@ class CleanupCommandTest {
         PmOperatorTest.writeLiveRecord(fixture);
         var item = new CleanupItemEntry("fix-relay", "plan", "fix-relay", "merged (#214)",
                             "ended 12 Sep", 88080384L, 6, 0, null);
-        var project = new CleanupProjectItem("pm-mcp-clients", 1, 0, 6, 0, 88080384L, List.of(item));
+        var project = new CleanupProjectItem("pm-mcp-clients", 1, 0, 6, 0, 88080384L, List.of(item), null);
         var summary = new CleanupSummary(1, 0, 6, 0, 0, 88080384L, 0, "today 03:00", "tomorrow 03:00");
         var job = new CleanupJob("cln-0007", CleanupJobState.OPEN, "today 03:00", summary, List.of(project), Map.of());
 
@@ -999,7 +1000,7 @@ class CleanupCommandTest {
     void deletePreviewFollowsTheItemsLeftOut() {
         var item = new CleanupItemEntry("fix-relay", "plan", "fix-relay", "merged (#214)",
                             "12 Sep", 88080384L, 6, 0, null);
-        var project = new CleanupProjectItem("pm-mcp-clients", 1, 0, 6, 0, 88080384L, List.of(item));
+        var project = new CleanupProjectItem("pm-mcp-clients", 1, 0, 6, 0, 88080384L, List.of(item), null);
         var summary = new CleanupSummary(3, 2, 40, 5, 1, 1932735283L, 4, "today 03:00", "tomorrow 03:00");
         var job = new CleanupJob("cln-0007", CleanupJobState.OPEN, "today 03:00", summary, List.of(project), Map.of());
 
@@ -1139,9 +1140,10 @@ class CleanupCommandTest {
                             new CleanupItemEntry("relay-docs", "logs", "relay-docs", null, null, 2L, 3, 0, "kept until 24 Oct"),
                             new CleanupItemEntry("3 read reports", "read_reports", "3 read reports", null, null, 0L, 0, 3, "read before 13 Sep")
         );
-        var project = new CleanupProjectItem("pm-mcp-clients", 1, 0, 3, 0, 3L, items);
+        var project = new CleanupProjectItem("pm-mcp-clients", 1, 0, 3, 0, 3L, items, null);
         var unenrolled = new CleanupProjectItem("unenrolled", 0, 0, 0, 1, 1024L, List.of(
-                            new CleanupItemEntry("legacy-portal", "unenrolled_project", "legacy-portal", null, null, 1024L, 0, 0, null)));
+                            new CleanupItemEntry("legacy-portal", "unenrolled_project", "legacy-portal", null, null, 1024L, 0, 0, null)),
+                            null);
         var summary = new CleanupSummary(1, 0, 3, 3, 1, 1027L, 0, "today 03:00", "tomorrow 03:00");
         var job = new CleanupJob("cln-0007", CleanupJobState.OPEN, "today 03:00", summary,
                             List.of(project, unenrolled), Map.of());
@@ -1538,7 +1540,8 @@ class CleanupCommandTest {
                                 new CleanupItemEntry("odd", "archive", "odd", null, null, 0L, 0, 0, null));
             var summary = new CleanupSummary(0, 3, 10, 20, 2, 100L, 0, null, "tomorrow 03:00");
             var job = new CleanupJob("cln-0007", CleanupJobState.OPEN, "today 03:00", summary,
-                                List.of(new CleanupProjectItem("pm-mcp-clients", 0, 3, 10, 20, 100L, items)), Map.of());
+                                List.of(new CleanupProjectItem("pm-mcp-clients", 0, 3, 10, 20, 100L, items, null)),
+                                Map.of());
 
             var preview = CleanupCommand.deletePreview(job,
                                 List.of("relay-hardening", "reports-a", "reports-b", "relay-docs", "legacy-portal", "odd"));
@@ -1705,7 +1708,7 @@ class CleanupCommandTest {
             items.add(new CleanupItemEntry(id, "plan", id, "merged", "12 Sep", 1024L, 0, 0, null));
             bytes += 1024L;
         }
-        var project = new CleanupProjectItem("pm-mcp-clients", count, 0, 0, 0, bytes, items);
+        var project = new CleanupProjectItem("pm-mcp-clients", count, 0, 0, 0, bytes, items, null);
         var summary = new CleanupSummary(count, 0, 0, 0, 0, bytes, 0, "today 03:00", "tomorrow 03:00");
         return new CleanupJob("cln-0007", CleanupJobState.OPEN, "today 03:00", summary, List.of(project), Map.of());
     }
@@ -1780,7 +1783,7 @@ class CleanupCommandTest {
         var items = List.of(
                             new CleanupItemEntry("fix-relay", "plan", "fix-relay", "merged", "ended " + day + " Sep", 1L, logs, 0, null),
                             new CleanupItemEntry("docs-typo", "plan", "docs-typo", "merged", day + " Aug", 1L, 1, 0, null));
-        var project = new CleanupProjectItem("pm-mcp-clients", 2, 0, logs + 1, 0, 2L, items);
+        var project = new CleanupProjectItem("pm-mcp-clients", 2, 0, logs + 1, 0, 2L, items, null);
         var summary = new CleanupSummary(2, 0, logs + 1, 0, 0, 2L, 0, "today 03:00", "tomorrow 03:00");
         var job = new CleanupJob("cln-0007", CleanupJobState.OPEN, "today 03:00", summary, List.of(project), Map.of());
         var context = new OperatorContext(fixture.environment(), tempDir, true,
@@ -2062,8 +2065,8 @@ class CleanupCommandTest {
         var reports = new CleanupItemEntry("reports-clients", "read_reports", "3 read reports", null, null, 0L, 0, 3, null);
         var unenrolled = new CleanupItemEntry("legacy-portal", "unenrolled_project", "legacy-portal", null, null,
                             1181116000L, 0, 0, null);
-        var project = new CleanupProjectItem("pm-mcp-clients", 0, 0, 14, 3, 32505856L, List.of(logs, reports));
-        var unenrolledGroup = new CleanupProjectItem("unenrolled", 0, 0, 0, 0, 1181116000L, List.of(unenrolled));
+        var project = new CleanupProjectItem("pm-mcp-clients", 0, 0, 14, 3, 32505856L, List.of(logs, reports), null);
+        var unenrolledGroup = new CleanupProjectItem("unenrolled", 0, 0, 0, 0, 1181116000L, List.of(unenrolled), null);
         var summary = new CleanupSummary(0, 0, 40, 5, 1, 1213621856L, 0, "today 03:00", "tomorrow 03:00");
         var job = new CleanupJob("cln-0007", CleanupJobState.OPEN, "today 03:00", summary,
                             List.of(project, unenrolledGroup), Map.of());
@@ -2084,7 +2087,7 @@ class CleanupCommandTest {
     void theMarkAndTheTitleFitTheWidth() {
         var item = new CleanupItemEntry("x", "plan", "a-title-far-longer-than-eighteen",
                             "merged (#214)", "12 Sep", 88080384L, 6, 0, null);
-        var project = new CleanupProjectItem("pm-mcp-clients", 1, 0, 6, 0, 88080384L, List.of(item));
+        var project = new CleanupProjectItem("pm-mcp-clients", 1, 0, 6, 0, 88080384L, List.of(item), null);
         var summary = new CleanupSummary(1, 0, 6, 0, 0, 88080384L, 0, "today 03:00", "tomorrow 03:00");
         var job = new CleanupJob("cln-0007", CleanupJobState.OPEN, "today 03:00", summary, List.of(project), Map.of());
 
@@ -2126,8 +2129,8 @@ class CleanupCommandTest {
         var coreItems = List.of(
                             new CleanupItemEntry("token-usage", "plan", "token-usage", "merged (#88)", "9 Sep",
                                                 125829120L, 11, 0, null));
-        var prj1 = new CleanupProjectItem("pm-mcp-clients", 2, 0, 21, 3, 122683392L, clientsItems);
-        var prj2 = new CleanupProjectItem("pm-mcp-core", 1, 0, 11, 0, 125829120L, coreItems);
+        var prj1 = new CleanupProjectItem("pm-mcp-clients", 2, 0, 21, 3, 122683392L, clientsItems, null);
+        var prj2 = new CleanupProjectItem("pm-mcp-core", 1, 0, 11, 0, 125829120L, coreItems, null);
         var summary = new CleanupSummary(plans, epics, logsTotal, reports, projects, 1997956704L, 4,
                             "today 03:00", "tomorrow 03:00");
         var job = new CleanupJob("cln-0012", CleanupJobState.OPEN, "2 Sep", summary, List.of(prj1, prj2), Map.of());

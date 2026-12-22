@@ -160,7 +160,7 @@ class ChatNarrativeCompletenessTest {
                         List.of(new DecisionPart("1", Generators.letterStrings(4, 16).next(), AnswerType.ONE_OPTION,
                                 List.of(new DecisionOption("1", "Proceed", null, null, null, null)),
                                 null, null, null, null, false, false)),
-                        Instant.now(), false, null, null, null, "pm-mcp-core", PLAN);
+                        Instant.now(), false, null, null, null, "pm-mcp-core", PLAN, null);
                 broadcast(runtime, DecisionOpenedEvent.EVENT_NAME, new DecisionOpenedEvent(envelope).toMap());
 
                 var lines = allNoticeLines(read(runtime, routes));

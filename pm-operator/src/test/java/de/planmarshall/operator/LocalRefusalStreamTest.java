@@ -192,7 +192,7 @@ class LocalRefusalStreamTest {
     void cleanupExcludeOutsideTheJob() throws Exception {
         var item = word();
         var items = List.of(new CleanupItemEntry(item, "plan", item, "merged", "12 Sep", 1024L, 1, 0, null));
-        var project = new CleanupProjectItem(word(), 1, 0, 1, 0, 1024L, items);
+        var project = new CleanupProjectItem(word(), 1, 0, 1, 0, 1024L, items, null);
         var summary = new CleanupSummary(1, 0, 1, 0, 0, 1024L, 0, "today 03:00", "tomorrow 03:00");
         var job = new CleanupJob("cln-" + word(), CleanupJobState.OPEN, "today 03:00", summary, List.of(project),
                             Map.of());

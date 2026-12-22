@@ -60,14 +60,6 @@ public record ProjectSummary(
         displayName = displayName == null || displayName.isBlank() ? projectId : displayName;
     }
 
-    /** A summary of a project the runtime sends without an identity mark. */
-    public ProjectSummary(String projectId, String displayName, int activePlansCount, int activeEpicsCount,
-            int needsOperatorCount, @Nullable String needsOperatorSummary, boolean setupNeedsOperator,
-            @Nullable Instant lastActivityAt) {
-        this(projectId, displayName, activePlansCount, activeEpicsCount, needsOperatorCount, needsOperatorSummary,
-                setupNeedsOperator, lastActivityAt, null);
-    }
-
     /**
      * Converts to JSON tree map.
      *

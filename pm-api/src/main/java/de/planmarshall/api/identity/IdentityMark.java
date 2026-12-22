@@ -40,9 +40,11 @@ public record IdentityMark(String letters, String colour, @Nullable String glyph
     /** The wire member of the mark of an epic a record names. */
     public static final String EPIC_MEMBER = "epic_mark";
 
-    private static final String LETTERS = "letters";
-    private static final String COLOUR = "colour";
-    private static final String GLYPH = "glyph";
+    /** The member of a mark that carries its glyph. */
+    public static final String GLYPH_MEMBER = "glyph";
+
+    private static final String KEY_LETTERS = "letters";
+    private static final String KEY_COLOUR = "colour";
     private static final Pattern GRAMMAR = Pattern.compile("[A-Z][A-Z0-9]");
 
     /**
@@ -50,8 +52,8 @@ public record IdentityMark(String letters, String colour, @Nullable String glyph
      *                                  blank
      */
     public IdentityMark {
-        Objects.requireNonNull(letters, LETTERS);
-        Objects.requireNonNull(colour, COLOUR);
+        Objects.requireNonNull(letters, KEY_LETTERS);
+        Objects.requireNonNull(colour, KEY_COLOUR);
         if (!GRAMMAR.matcher(letters).matches()) {
             throw new IllegalArgumentException("Identity mark letters must be [A-Z][A-Z0-9]");
         }
@@ -72,12 +74,12 @@ public record IdentityMark(String letters, String colour, @Nullable String glyph
         if (map == null) {
             return null;
         }
-        var letters = JsonTree.string(map, LETTERS);
-        var colour = JsonTree.string(map, COLOUR);
+        var letters = JsonTree.string(map, KEY_LETTERS);
+        var colour = JsonTree.string(map, KEY_COLOUR);
         if (letters == null || colour == null || colour.isBlank() || !GRAMMAR.matcher(letters).matches()) {
             return null;
         }
-        return new IdentityMark(letters, colour, JsonTree.string(map, GLYPH));
+        return new IdentityMark(letters, colour, JsonTree.string(map, GLYPH_MEMBER));
     }
 
     /**
@@ -98,10 +100,10 @@ public record IdentityMark(String letters, String colour, @Nullable String glyph
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(LETTERS, letters);
-        map.put(COLOUR, colour);
+        map.put(KEY_LETTERS, letters);
+        map.put(KEY_COLOUR, colour);
         if (glyph != null) {
-            map.put(GLYPH, glyph);
+            map.put(GLYPH_MEMBER, glyph);
         }
         return map;
     }

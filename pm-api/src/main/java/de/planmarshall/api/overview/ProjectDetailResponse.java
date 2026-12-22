@@ -48,12 +48,6 @@ public record ProjectDetailResponse(
         alongsideLandings = alongsideLandings != null ? List.copyOf(alongsideLandings) : List.of();
     }
 
-    /** A response for a project the runtime sends without an identity mark. */
-    public ProjectDetailResponse(String projectId, String displayName, List<ActivePlanSummary> plans,
-            List<ActiveEpicSummary> epics, List<AlongsideLanding> alongsideLandings) {
-        this(projectId, displayName, plans, epics, alongsideLandings, null);
-    }
-
     /**
      * Converts to JSON tree map.
      *

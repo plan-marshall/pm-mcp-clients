@@ -101,6 +101,12 @@ public final class EndedWorkLevel {
         }
     }
 
+    /** @return the project's identity mark, or {@code null} when the runtime sends none */
+    @Nullable
+    IdentityMark mark() {
+        return mark;
+    }
+
     /**
      * Refreshes the first page of items, preserving any previously loaded older pages.
      *

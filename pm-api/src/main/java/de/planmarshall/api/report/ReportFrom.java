@@ -55,13 +55,6 @@ public record ReportFrom(
         Objects.requireNonNull(projectId, "projectId");
     }
 
-    /** An origin the runtime sends without identity marks. */
-    public ReportFrom(String projectId, @Nullable String epicId, @Nullable String planId,
-            @Nullable String projectTitle, @Nullable String epicTitle, @Nullable String planTitle,
-            @Nullable String detailLink) {
-        this(projectId, epicId, planId, projectTitle, epicTitle, planTitle, detailLink, null, null);
-    }
-
     /**
      * Compact convenience constructor.
      *
@@ -70,7 +63,7 @@ public record ReportFrom(
      * @param planId    optional plan identifier
      */
     public ReportFrom(String projectId, @Nullable String epicId, @Nullable String planId) {
-        this(projectId, epicId, planId, null, null, null, null);
+        this(projectId, epicId, planId, null, null, null, null, null, null);
     }
 
     /**

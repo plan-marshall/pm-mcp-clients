@@ -181,7 +181,7 @@ class StartScenarioTest {
             try (var exchange = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
                 var sse = exchange.events();
 
-                var request = new StartEpicRequest("pm-mcp-clients", "Relay hardening", Boolean.FALSE, null);
+                var request = new StartEpicRequest("pm-mcp-clients", "Relay hardening", Boolean.FALSE, null, null);
                 var res = client.send(HttpRequest.json("POST", "/api/v1/projects/pm-mcp-clients/epics/start",
                         request.toJson()).withHeader("Authorization", auth));
                 assertEquals(201, res.status());
@@ -205,7 +205,7 @@ class StartScenarioTest {
             var auth = "Bearer " + runtime.token();
             var title = Generators.letterStrings(4, 10).next().toLowerCase();
             var started = client.send(HttpRequest.json("POST", "/api/v1/projects/pm-mcp-clients/epics/start",
-                    new StartEpicRequest("pm-mcp-clients", title, Boolean.FALSE, null).toJson())
+                    new StartEpicRequest("pm-mcp-clients", title, Boolean.FALSE, null, null).toJson())
                     .withHeader("Authorization", auth));
             assertEquals(201, started.status(), started.bodyText());
             var epicId = PlanStartResult.fromJson(started.bodyText()).id();

@@ -84,7 +84,7 @@ class ControlResourcesTest {
                 new RegisterSummary(3, 4, 2), new RegisterSummary(1, 4, 0),
                 new EpicTokens(new TokenFigure(3_860_000L, 3_520_000L, 340_000L, true, false, 4, 0),
                         TokenFigure.notMeasured(), List.of()),
-                List.of(new EpicEvent(eventAt, eventText)));
+                List.of(new EpicEvent(eventAt, eventText)), null, null);
 
         var parsed = EpicResource.fromJson(resource.toJson());
 
@@ -113,7 +113,7 @@ class ControlResourcesTest {
                 "ended", false, 0, 3, 0, "completed", List.of(), List.of(), 11,
                 new RegisterSummary(0, 0, 3), new RegisterSummary(0, 0, 5),
                 new EpicTokens(TokenFigure.notMeasured(), TokenFigure.notMeasured(), List.of()),
-                List.of());
+                List.of(), null, null);
         var parsed = EpicResource.fromJson(ended.toJson());
         assertTrue(parsed.hasEnded());
         assertEquals(EpicTerminalReason.COMPLETED, parsed.end());
@@ -237,7 +237,7 @@ class ControlResourcesTest {
         var epic = new EpicResource("e", "prj", "prj", null, "running", true, 0, 3, 1, null,
                 List.of(new EpicWorkstream("WS-1", "one", true, List.of(staged, shipped))),
                 List.of(), 0, new RegisterSummary(0, 0, 0), new RegisterSummary(0, 0, 0),
-                new EpicTokens(TokenFigure.notMeasured(), TokenFigure.notMeasured(), List.of()), List.of());
+                new EpicTokens(TokenFigure.notMeasured(), TokenFigure.notMeasured(), List.of()), List.of(), null, null);
         assertEquals(1, epic.stagedCount());
         assertEquals(0, epic.tokens().notMeasuredCount());
 

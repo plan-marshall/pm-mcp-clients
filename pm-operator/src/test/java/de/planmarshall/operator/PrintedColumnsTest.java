@@ -90,20 +90,21 @@ class PrintedColumnsTest {
                             "plan-" + Generators.letterStrings(3, 5).next(),
                             "plan-" + Generators.letterStrings(3, 5).next());
         decisionId = "Q-" + Generators.letterStrings(3, 3).next();
-        var project = new WorkLocation(projectId, projectTitle);
-        var epic = new WorkLocation(epicId, epicTitle);
-        var planLocations = List.of(new WorkLocation(planIds.get(0), titles.get(0)),
-                            new WorkLocation(planIds.get(1), titles.get(1)),
-                            new WorkLocation(planIds.get(2), titles.get(2)));
+        var project = new WorkLocation(projectId, projectTitle, null);
+        var epic = new WorkLocation(epicId, epicTitle, null);
+        var planLocations = List.of(new WorkLocation(planIds.get(0), titles.get(0), null),
+                            new WorkLocation(planIds.get(1), titles.get(1), null),
+                            new WorkLocation(planIds.get(2), titles.get(2), null));
         var plans = List.of(
                             new ActivePlanSummary(planIds.get(0), titles.get(0), "finalize", "waiting_for_you", null,
                                                 null, null, 1, 2, epicId, epicTitle, null, null, null, "landing_failed",
-                                                1, null, null),
+                                                1, null, null, null),
                             new ActivePlanSummary(planIds.get(1), titles.get(1), "execute", "running", null, null, null,
-                                                2, 3, epicId, epicTitle, null, null, null, "condition", 1, null, null),
+                                                2, 3, epicId, epicTitle, null, null, null, "condition", 1, null, null,
+                                                null),
                             new ActivePlanSummary(planIds.get(2), titles.get(2), "refine", "held", null, null, null, 0,
-                                                1, null, null, null, null, null, "decision", 1, null, null));
-        detail = new ProjectDetailResponse(projectId, projectTitle, plans, List.of(), List.of());
+                                                1, null, null, null, null, null, "decision", 1, null, null, null));
+        detail = new ProjectDetailResponse(projectId, projectTitle, plans, List.of(), List.of(), null);
         var since = NOW.minusSeconds(900);
         items = List.of(
                             new NeedsOperatorItem(NeedsOperatorKind.LANDING_FAILED, null, project, epic,
@@ -116,7 +117,7 @@ class PrintedColumnsTest {
                                                 null, planLocations.get(2), since.minusSeconds(120), "plan"),
                             new NeedsOperatorItem(NeedsOperatorKind.HELD, null, project, epic,
                                                 planLocations.get(0), since.minusSeconds(180), "plan"));
-        var summary = new ProjectSummary(projectId, projectTitle, 3, 0, 3, "landing_failed", false, NOW);
+        var summary = new ProjectSummary(projectId, projectTitle, 3, 0, 3, "landing_failed", false, NOW, null);
         var overview = new ProjectOverviewResponse(List.of(summary));
         var needs = new NeedsOperatorPage(1, 1, false, false, items.size(), items);
         fixture.start((request, response) -> {

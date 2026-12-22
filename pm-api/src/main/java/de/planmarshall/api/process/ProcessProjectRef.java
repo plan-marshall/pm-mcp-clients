@@ -38,11 +38,6 @@ public record ProcessProjectRef(
         displayName = displayName != null ? displayName : projectId;
     }
 
-    /** A reference to a project the runtime sends without an identity mark. */
-    public ProcessProjectRef(String projectId, String displayName, @Nullable String link) {
-        this(projectId, displayName, link, null);
-    }
-
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
         map.put("project_id", projectId);

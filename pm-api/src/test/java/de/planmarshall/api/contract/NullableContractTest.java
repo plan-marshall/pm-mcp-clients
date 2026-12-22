@@ -152,7 +152,7 @@ class NullableContractTest {
         @Test
         @DisplayName("should supply the default tokens for a tree built without them")
         void shouldSupplyDefaultTokens() {
-            var tree = new ProcessTree("plan-1", "title", new ProcessProjectRef("project", "project", null),
+            var tree = new ProcessTree("plan-1", "title", new ProcessProjectRef("project", "project", null, null),
                     null, "execute", "running", null, false, 1, null, List.of(), List.of(), null, null, 0L,
                     null, null);
             assertNotNull(tree.tokensSoFar());

@@ -69,15 +69,6 @@ public record EnrolledProject(
         readiness = readiness != null ? readiness : ProjectReadiness.READY;
     }
 
-    /** A project the runtime sends without an identity mark. */
-    public EnrolledProject(String projectId, String displayName, @Nullable String remoteUrl,
-            ProjectReadiness readiness, @Nullable String setupNeedsSummary, int needsOperatorCount,
-            int activePlansCount, int activeEpicsCount, @Nullable Instant lastActive, boolean isFavourite,
-            boolean isReleased) {
-        this(projectId, displayName, remoteUrl, readiness, setupNeedsSummary, needsOperatorCount, activePlansCount,
-                activeEpicsCount, lastActive, isFavourite, isReleased, null);
-    }
-
     /**
      * Converts to JSON tree map.
      *

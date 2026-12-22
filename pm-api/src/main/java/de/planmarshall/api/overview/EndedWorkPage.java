@@ -48,12 +48,6 @@ public record EndedWorkPage(
         totalPages = Math.max(1, totalPages);
     }
 
-    /** A page of a project the runtime sends without an identity mark. */
-    public EndedWorkPage(String projectId, List<EndedWorkItem> items, int page, int totalPages, boolean hasNewer,
-            boolean hasOlder) {
-        this(projectId, items, page, totalPages, hasNewer, hasOlder, null);
-    }
-
     /**
      * Converts to JSON tree map.
      *
@@ -143,7 +137,7 @@ public record EndedWorkPage(
                     items.add(EndedWorkItem.fromMap(map));
                 }
             }
-            return new EndedWorkPage("unknown", items, 1, 1, false, false);
+            return new EndedWorkPage("unknown", items, 1, 1, false, false, null);
         }
         var obj = JsonTree.asObject(parsed);
         if (obj == null) {

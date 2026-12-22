@@ -39,12 +39,6 @@ public record CleanupProjectItem(
         items = items != null ? List.copyOf(items) : List.of();
     }
 
-    /** A group for a project the runtime sends without an identity mark. */
-    public CleanupProjectItem(String projectId, int plansCount, int epicsCount, int logsCount,
-            int readReportsCount, long totalBytes, List<CleanupItemEntry> items) {
-        this(projectId, plansCount, epicsCount, logsCount, readReportsCount, totalBytes, items, null);
-    }
-
     private static final String PLANS_COUNT = "plans_count";
     private static final String EPICS_COUNT = "epics_count";
     private static final String LOGS_COUNT = "logs_count";

@@ -38,11 +38,6 @@ public record ProcessEpicRef(
         title = title != null ? title : epicId;
     }
 
-    /** A reference to an epic the runtime sends without an identity mark. */
-    public ProcessEpicRef(String epicId, String title, @Nullable String link) {
-        this(epicId, title, link, null);
-    }
-
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
         map.put("epic_id", epicId);

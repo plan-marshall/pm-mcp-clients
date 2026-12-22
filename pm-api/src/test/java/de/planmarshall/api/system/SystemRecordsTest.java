@@ -287,7 +287,8 @@ class SystemRecordsTest {
                 20,
                 3,
                 100000000L,
-                List.of(item)
+                List.of(item),
+                null
         );
 
         var job = new CleanupJob(

@@ -149,7 +149,7 @@ public final class OverviewFullScreenApp {
                         "state.entered", "state.left", "instance.changed", "needs_operator.changed",
                         // A capture moves the plan's changes: an open list is read again
                         // (plan-view.adoc § Live).
-                        "plan.change_captured", "reset");
+                        "plan.change_captured", "epic.mark_changed", "reset");
 
     /**
      * Initial CLI selection state.
@@ -427,7 +427,13 @@ public final class OverviewFullScreenApp {
             return "";
         }
         var title = lvl.title();
+        // A project's and an ended work heading carry the project's mark, which a refresh can change.
         return switch (lvl.kind()) {
+            case PROJECT_BY_PLAN, PROJECT_BY_EPIC -> header(projectDetails.get(Objects.requireNonNull(lvl.id())), title,
+                                detail -> new ProjectWorkLevel(detail, lvl.kind() == TuiLevel.Kind.PROJECT_BY_EPIC, false)
+                                                    .level(locale).title());
+            case ENDED -> header(endedLevels.get(Objects.requireNonNull(lvl.id())), title,
+                                view -> view.level(locale).title());
             case PLAN -> header(currentPlanView.get(), title, view -> view.breadcrumb(locale, selectedId));
             case PLAN_ACTIVITY -> header(currentActivity.get(), title, view -> view.breadcrumb());
             case PLAN_CHANGES -> header(currentChanges.get(), title, view -> view.breadcrumb(locale));
@@ -889,7 +895,9 @@ public final class OverviewFullScreenApp {
                             end,
                             item.reason(),
                             OverviewFormatting.formatEndedTime(locale, item.endedAt(), clock));
-        var view = EpicViewLevel.ended(clock, item.id(), projectId, item.title(), note);
+        var endedWork = endedLevels.get(projectId);
+        var view = EpicViewLevel.ended(clock, item.id(), projectId, item.title(), note, item.mark(),
+                            endedWork == null ? null : endedWork.mark());
         currentEpicView.set(view);
         epicViews.put(view.epicId(), view);
         stack.push(view.level(locale), view.rows(locale), view.initialRowId());

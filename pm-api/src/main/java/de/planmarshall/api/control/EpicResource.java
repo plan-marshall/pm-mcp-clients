@@ -88,15 +88,6 @@ public record EpicResource(
         events = events != null ? List.copyOf(events) : List.of();
     }
 
-    /** An epic the runtime sends without identity marks. */
-    public EpicResource(String epicId, String projectId, String displayName, @Nullable String link, String state,
-            boolean autoStart, int overlapMaxFiles, int scope, @Nullable Integer running,
-            @Nullable String terminalReason, List<EpicWorkstream> workstreams, List<String> sources, int landings,
-            RegisterSummary findings, RegisterSummary watches, EpicTokens tokens, List<EpicEvent> events) {
-        this(epicId, projectId, displayName, link, state, autoStart, overlapMaxFiles, scope, running,
-                terminalReason, workstreams, sources, landings, findings, watches, tokens, events, null, null);
-    }
-
     /**
      * @return {@code true} if the epic has ended
      */

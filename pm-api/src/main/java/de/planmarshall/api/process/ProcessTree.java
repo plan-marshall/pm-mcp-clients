@@ -274,7 +274,7 @@ public record ProcessTree(
         var effectiveId = projId != null ? projId : DEFAULT_PROJECT_ID;
         var displayName = JsonTree.string(map, "project_name");
         return new ProcessProjectRef(effectiveId,
-                displayName != null ? displayName : effectiveId, null);
+                displayName != null ? displayName : effectiveId, null, null);
     }
 
     /** The {@code epic} object, else the flat members, or {@code null} when the plan has no epic. */
@@ -288,7 +288,7 @@ public record ProcessTree(
             return null;
         }
         var epicTitle = JsonTree.string(map, "epic_title");
-        return new ProcessEpicRef(epicId, epicTitle != null ? epicTitle : epicId, null);
+        return new ProcessEpicRef(epicId, epicTitle != null ? epicTitle : epicId, null, null);
     }
 
     /** Reads the object entries of {@code nodes}; an entry that is not an object is skipped. */

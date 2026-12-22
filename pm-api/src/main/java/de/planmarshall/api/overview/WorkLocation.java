@@ -34,11 +34,6 @@ public record WorkLocation(String id, @Nullable String title, @Nullable Identity
         Objects.requireNonNull(id, "id");
     }
 
-    /** A location the runtime sends without an identity mark. */
-    public WorkLocation(String id, @Nullable String title) {
-        this(id, title, null);
-    }
-
     /**
      * @return the map representation
      */

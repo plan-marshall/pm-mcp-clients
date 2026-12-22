@@ -57,7 +57,7 @@ class ProjectsExplorerLevelTest {
                                                                     "2026-08-17T10:00:00Z"),
                                                 project("pm-mcp-clients", true, ProjectReadiness.READY, 2, 3, 1,
                                                                     "2026-10-20T11:58:00Z")),
-                            List.of(new BeingAddedProject("~/git/cui-parent", "Identity", 2, 10, null, null)));
+                            List.of(new BeingAddedProject("~/git/cui-parent", "Identity", 2, 10, null, null, null)));
 
         var rows = new ProjectsExplorerLevel(explorer, false).rows("en", CLOCK);
         var text = String.join("\n", rows.stream().map(TuiRow::line).toList());
@@ -111,7 +111,7 @@ class ProjectsExplorerLevelTest {
     @DisplayName("a project whose setup still needs something never reads ready")
     void readinessAgreesWithOverview() {
         var setupPending = new EnrolledProject("plan-marshall", "plan-marshall", null,
-                            ProjectReadiness.READY, "setup needs you", 1, 0, 1, null, false, false);
+                            ProjectReadiness.READY, "setup needs you", 1, 0, 1, null, false, false, null);
         var explorer = new ProjectExplorer(List.of(), List.of(), List.of(setupPending), List.of());
         var rows = new ProjectsExplorerLevel(explorer, false).rows("en", CLOCK);
         var line = rows.stream().filter(row -> row.line().contains("plan-marshall"))
@@ -123,7 +123,7 @@ class ProjectsExplorerLevelTest {
     @Test
     @DisplayName("row ids resolve to their project or onboarding run")
     void resolvesRows() {
-        var being = new BeingAddedProject("/home/oliver/git/cui-parent", "Identity", 2, 10, null, null);
+        var being = new BeingAddedProject("/home/oliver/git/cui-parent", "Identity", 2, 10, null, null, null);
         var project = project("pm-mcp-clients", true, ProjectReadiness.READY, 0, 0, 0, null);
         var level = new ProjectsExplorerLevel(new ProjectExplorer(List.of(project), List.of(), List.of(project),
                             List.of(being)), false);
@@ -248,6 +248,6 @@ class ProjectsExplorerLevelTest {
         return new EnrolledProject(id, id, null, readiness,
                             readiness == ProjectReadiness.SETUP_NEEDS ? "credential sonar" : null,
                             needs, plans, epics, lastActive != null ? Instant.parse(lastActive) : null,
-                            favourite, readiness == ProjectReadiness.RELEASED);
+                            favourite, readiness == ProjectReadiness.RELEASED, null);
     }
 }

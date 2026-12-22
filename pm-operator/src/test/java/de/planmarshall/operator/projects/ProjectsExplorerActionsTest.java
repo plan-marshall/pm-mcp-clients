@@ -62,7 +62,7 @@ class ProjectsExplorerActionsTest {
     @DisplayName("a READY project whose setup summary is nonblank offers Continue and disables Add too")
     void readyWithSetupSummaryOffersContinue() {
         var project = new EnrolledProject("pm-mcp-clients", "pm-mcp-clients", null,
-                            ProjectReadiness.READY, "credential sonar", 0, 0, 0, null, false, false);
+                            ProjectReadiness.READY, "credential sonar", 0, 0, 0, null, false, false, null);
         var entries = ProjectsExplorerActions.forProject("en", project, List.of());
 
         assertEquals(List.of("c", "e", "p", "r", "u", "*"), triggers(entries));
@@ -105,6 +105,6 @@ class ProjectsExplorerActionsTest {
     private static EnrolledProject project(ProjectReadiness readiness, boolean favourite) {
         return new EnrolledProject("pm-mcp-clients", "pm-mcp-clients", null, readiness,
                             readiness == ProjectReadiness.SETUP_NEEDS ? "credential sonar" : null,
-                            0, 0, 0, null, favourite, readiness == ProjectReadiness.RELEASED);
+                            0, 0, 0, null, favourite, readiness == ProjectReadiness.RELEASED, null);
     }
 }

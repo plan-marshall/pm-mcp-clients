@@ -65,14 +65,6 @@ public record EpicProcess(
         alongsideLandings = alongsideLandings != null ? List.copyOf(alongsideLandings) : List.of();
     }
 
-    /** A process the runtime sends without identity marks. */
-    public EpicProcess(String epicId, String project, String title, String state,
-            List<EpicProcessPlan> runningPlans, List<EpicProcessPlan> stagedPlans, List<String> alongsideLandings,
-            @Nullable ProcessTokens tokensSoFar, boolean reviewReady) {
-        this(epicId, project, title, state, runningPlans, stagedPlans, alongsideLandings, tokensSoFar, reviewReady,
-                null, null);
-    }
-
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
         map.put("epic_id", epicId);

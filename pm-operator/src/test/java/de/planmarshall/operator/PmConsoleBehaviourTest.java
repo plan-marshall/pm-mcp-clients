@@ -630,7 +630,8 @@ class PmConsoleBehaviourTest {
         var entryId = Generators.letterStrings(4, 10).next();
         var checkout = "/work/" + Generators.letterStrings(4, 10).next();
         var entry = new BeingAddedProject(checkout, "Identity", 3, 10,
-                            "/api/v1/entries/" + entryId + "/continue", "/api/v1/entries/" + entryId + "/abandon");
+                            "/api/v1/entries/" + entryId + "/continue", "/api/v1/entries/" + entryId + "/abandon",
+                            null);
         var exactEntryTarget = new AtomicReference<String>();
         fixture.start((request, response) -> {
             if (("/api/v1/entries/" + entryId).equals(request.target())) {
@@ -664,7 +665,8 @@ class PmConsoleBehaviourTest {
         var entryId = "ent-step-choice";
         var checkout = "/work/my-project";
         var entry = new BeingAddedProject(checkout, "Identity", 3, 10,
-                            "/api/v1/entries/" + entryId + "/continue", "/api/v1/entries/" + entryId + "/abandon");
+                            "/api/v1/entries/" + entryId + "/continue", "/api/v1/entries/" + entryId + "/abandon",
+                            null);
         var postTarget = new AtomicReference<String>();
         fixture.start((request, response) -> {
             if (("/api/v1/entries/" + entryId).equals(request.target()) && "GET".equals(request.method())) {
@@ -714,7 +716,7 @@ class PmConsoleBehaviourTest {
     @DisplayName("an entry id with a plus reaches the runtime as a plus")
     void entryIdWithAPlusReachesTheRuntimeAsAPlus() throws Exception {
         var entry = new BeingAddedProject("/work/plus-dir-name", "Identity", 3, 10,
-                            "/api/v1/entries/ent+a/continue", "/api/v1/entries/ent+a/abandon");
+                            "/api/v1/entries/ent+a/continue", "/api/v1/entries/ent+a/abandon", null);
         var exactEntryTarget = new AtomicReference<String>();
         fixture.start((request, response) -> {
             if (request.target().startsWith("/api/v1/entries/")) {
@@ -746,7 +748,8 @@ class PmConsoleBehaviourTest {
     @DisplayName("an entry id with a quote or a backslash reaches the runtime unaltered")
     void entryIdWithQuoteOrBackslashReachesTheRuntimeUnaltered() throws Exception {
         var entry = new BeingAddedProject("/work/other-dir-name", "Identity", 3, 10,
-                            "/api/v1/entries/ent-%22q%22%5Cb/continue", "/api/v1/entries/ent-%22q%22%5Cb/abandon");
+                            "/api/v1/entries/ent-%22q%22%5Cb/continue", "/api/v1/entries/ent-%22q%22%5Cb/abandon",
+                            null);
         var exactEntryTarget = new AtomicReference<String>();
         fixture.start((request, response) -> {
             if (request.target().startsWith("/api/v1/entries/")) {
@@ -778,7 +781,7 @@ class PmConsoleBehaviourTest {
     @DisplayName("an entry id starting with --project reaches the runtime unaltered")
     void entryIdStartingWithProjectReachesTheRuntimeUnaltered() throws Exception {
         var entry = new BeingAddedProject("/work/project-dir-name", "Identity", 3, 10,
-                            "/api/v1/entries/--project-xyz/continue", "/api/v1/entries/--project-xyz/abandon");
+                            "/api/v1/entries/--project-xyz/continue", "/api/v1/entries/--project-xyz/abandon", null);
         var exactEntryTarget = new AtomicReference<String>();
         fixture.start((request, response) -> {
             if (request.target().startsWith("/api/v1/entries/")) {
@@ -1185,7 +1188,7 @@ class PmConsoleBehaviourTest {
     @DisplayName("Enter on a project badge continues project onboarding")
     void enterOnAProjectBadgeContinuesProjectOnboarding() throws Exception {
         var entry = new BeingAddedProject("/work/cui-http", "Own settings", 5, 10,
-                            "/api/v1/entries/ent-cui/continue", "/api/v1/entries/ent-cui/abandon");
+                            "/api/v1/entries/ent-cui/continue", "/api/v1/entries/ent-cui/abandon", null);
         var entrySetupRequested = new AtomicBoolean(false);
         fixture.start((request, response) -> {
             if ("/api/v1/entries/ent-cui".equals(request.target())) {

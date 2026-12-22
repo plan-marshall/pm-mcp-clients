@@ -47,7 +47,7 @@ class PrintedWideColumnsTest {
     @DisplayName("every later column starts at the same offset at 120 columns")
     void needsRowsAlignAt120Columns() {
         var project = new WorkLocation("prj-" + Generators.letterStrings(3, 5).next(),
-                            Generators.letterStrings(4, 10).next());
+                            Generators.letterStrings(4, 10).next(), null);
         var decisionId = "Q-" + Generators.letterStrings(3, 3).next();
         var since = Instant.parse("2026-10-20T11:00:00Z");
         var items = List.of(
@@ -104,7 +104,7 @@ class PrintedWideColumnsTest {
     @DisplayName("the number column measures three digits for rows numbered past 99")
     void needsRowsMeasureTheNumberColumn() {
         var project = new WorkLocation("prj-" + Generators.letterStrings(3, 5).next(),
-                            Generators.letterStrings(4, 10).next());
+                            Generators.letterStrings(4, 10).next(), null);
         var decisionId = "Q-" + Generators.letterStrings(3, 3).next();
         var since = Instant.parse("2026-10-20T11:00:00Z");
         var item = new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + decisionId, project, null,
@@ -140,11 +140,11 @@ class PrintedWideColumnsTest {
     @DisplayName("a long command omits the empty subject cell and keeps the row within 80 columns")
     void longCommandOmitsTheEmptySubjectCell() {
         var project = new WorkLocation("prj-" + Generators.letterStrings(3, 5).next(),
-                            Generators.letterStrings(4, 10).next());
+                            Generators.letterStrings(4, 10).next(), null);
         var since = Instant.parse("2026-10-20T11:00:00Z");
         var planId = Generators.letterStrings(70, 70).next();
         var item = new NeedsOperatorItem(NeedsOperatorKind.CONDITION,
-                            "/api/v1/plans/" + planId, project, null, new WorkLocation(planId, planId), since,
+                            "/api/v1/plans/" + planId, project, null, new WorkLocation(planId, planId, null), since,
                             "plan");
         var rows = OverviewFormatting.printedNeedsRows(List.of(item), 1, "en", CLOCK, 80, false);
         var command = OverviewFormatting.formatNeedsItemCommand(item);
@@ -160,11 +160,11 @@ class PrintedWideColumnsTest {
     @DisplayName("an over-budget prefix omits the act cell for three-digit numbers and keeps the command")
     void overBudgetPrefixOmitsTheActCell() {
         var project = new WorkLocation("prj-" + Generators.letterStrings(3, 5).next(),
-                            Generators.letterStrings(4, 10).next());
+                            Generators.letterStrings(4, 10).next(), null);
         var since = Instant.parse("2026-10-20T11:00:00Z");
         var planId = Generators.letterStrings(70, 70).next();
         var item = new NeedsOperatorItem(NeedsOperatorKind.CONDITION,
-                            "/api/v1/plans/" + planId, project, null, new WorkLocation(planId, planId), since,
+                            "/api/v1/plans/" + planId, project, null, new WorkLocation(planId, planId, null), since,
                             "plan");
         var items = new ArrayList<NeedsOperatorItem>();
         for (int index = 0; index < 100; index++) {

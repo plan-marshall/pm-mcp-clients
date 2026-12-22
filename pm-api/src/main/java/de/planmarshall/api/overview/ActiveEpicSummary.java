@@ -56,14 +56,6 @@ public record ActiveEpicSummary(
         plans = plans != null ? List.copyOf(plans) : List.of();
     }
 
-    /** A summary of an epic the runtime sends without an identity mark. */
-    public ActiveEpicSummary(String epicId, String title, @Nullable Instant runningSince, int runningPlansCount,
-            int stagedPlansCount, int plansDone, int plansTotal, @Nullable String needsOperatorKind,
-            @Nullable Integer needsOperatorCount, List<ActivePlanSummary> plans) {
-        this(epicId, title, runningSince, runningPlansCount, stagedPlansCount, plansDone, plansTotal,
-                needsOperatorKind, needsOperatorCount, plans, null);
-    }
-
     /**
      * Converts to JSON tree map.
      *

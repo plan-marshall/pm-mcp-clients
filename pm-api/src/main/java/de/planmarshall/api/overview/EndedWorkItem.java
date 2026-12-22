@@ -54,13 +54,6 @@ public record EndedWorkItem(
         Objects.requireNonNull(endedAt, "endedAt");
     }
 
-    /** An ended item the runtime sends without an identity mark. */
-    public EndedWorkItem(String id, String kind, String title, @Nullable String outcome,
-            @Nullable String terminalReason, @Nullable Integer pullRequestNumber, @Nullable String pullRequestUrl,
-            @Nullable String reason, Instant endedAt) {
-        this(id, kind, title, outcome, terminalReason, pullRequestNumber, pullRequestUrl, reason, endedAt, null);
-    }
-
     /**
      * Converts to JSON tree map.
      *

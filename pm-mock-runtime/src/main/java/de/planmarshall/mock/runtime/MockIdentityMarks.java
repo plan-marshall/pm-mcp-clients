@@ -43,6 +43,10 @@ final class MockIdentityMarks {
     private static final List<String> TONES =
             List.of("tone:1", "tone:2", "tone:3", "tone:4", "tone:5", "tone:6");
     private static final int ALTERNATIVES = 3;
+    private static final String KEY_PROJECT_ID = "project_id";
+    private static final String KEY_EPIC_ID = "epic_id";
+    /** The members whose content is data of its own, never a record to complete. */
+    private static final Set<String> OPAQUE_MEMBERS = Set.of("evidence", "params");
     private static final Set<String> GLYPHS = Set.of("feather", "wave", "mountain", "flame", "drop", "key",
             "compass", "anchor", "cup", "moon", "cloud", "rocket", "bridge", "leaf", "gem", "tree", "fish",
             "sprout", "bolt", "spark", "planet", "shell", "lantern", "kite");
@@ -100,7 +104,7 @@ final class MockIdentityMarks {
         if (mark == null || !HUES.contains(mark.colour()) && !(epic && TONES.contains(mark.colour()))) {
             return null;
         }
-        var glyph = JsonTree.asObject(value).get("glyph");
+        var glyph = JsonTree.asObject(value).get(IdentityMark.GLYPH_MEMBER);
         if (glyph == null) {
             return mark;
         }
@@ -151,7 +155,7 @@ final class MockIdentityMarks {
         if (tree instanceof List<?> list) {
             return list.stream().map(item -> overlaid(member, item)).toList();
         }
-        if (!(tree instanceof Map<?, ?> map)) {
+        if (!(tree instanceof Map<?, ?> map) || OPAQUE_MEMBERS.contains(member)) {
             return tree;
         }
         var copy = new LinkedHashMap<String, Object>();
@@ -181,17 +185,17 @@ final class MockIdentityMarks {
      */
     private void markNamedIds(String member, Map<String, Object> entry) {
         var namesOnly = entry.containsKey("plan_id") || "from".equals(member);
-        if (entry.get("project_id") instanceof String id) {
-            var projectMember = namesOnly || entry.containsKey("epic_id") ? IdentityMark.PROJECT_MEMBER
+        if (entry.get(KEY_PROJECT_ID) instanceof String id) {
+            var projectMember = namesOnly || entry.containsKey(KEY_EPIC_ID) ? IdentityMark.PROJECT_MEMBER
                     : IdentityMark.MEMBER;
             IdentityMark.write(entry, projectMember, projects.get(id));
         }
-        if (entry.get("epic_id") instanceof String id) {
+        if (entry.get(KEY_EPIC_ID) instanceof String id) {
             IdentityMark.write(entry, namesOnly ? IdentityMark.EPIC_MEMBER : IdentityMark.MEMBER, epics.get(id));
         }
         // A decision, an epic's process and a row of the epic list name their project as "project".
         if (entry.get("project") instanceof String id
-                && (entry.containsKey("revision") || entry.containsKey("epic_id") || "epics".equals(member))) {
+                && (entry.containsKey("revision") || entry.containsKey(KEY_EPIC_ID) || "epics".equals(member))) {
             IdentityMark.write(entry, IdentityMark.PROJECT_MEMBER, projects.get(id));
         }
     }

@@ -27,6 +27,7 @@ import de.planmarshall.api.control.RegisterSummary;
 import de.planmarshall.api.control.TokenFigure;
 import de.planmarshall.api.control.WorkRow;
 import de.planmarshall.api.display.Display;
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
@@ -149,15 +150,17 @@ public final class EpicViewLevel {
      * @param projectId the project
      * @param displayName the title the runtime or the ended work row gives
      * @param endedNote how it ended
+     * @param mark the epic's identity mark from the ended work row, or {@code null}
+     * @param projectMark the project's identity mark, or {@code null}
      * @return a read-only view of an ended epic whose resource the runtime no longer serves
      */
     public static EpicViewLevel ended(Clock clock, String epicId, String projectId, String displayName,
-                        EndedNote endedNote) {
+                        EndedNote endedNote, @Nullable IdentityMark mark, @Nullable IdentityMark projectMark) {
         var resource = new EpicResource(epicId, projectId, displayName, null, "ended", false, 0, 0, 0,
                             endedNote.end(), List.of(), List.of(), 0, new RegisterSummary(0, 0, 0),
                             new RegisterSummary(0, 0, 0),
                             new EpicTokens(TokenFigure.notMeasured(), TokenFigure.notMeasured(), List.of()),
-                            List.of());
+                            List.of(), mark, projectMark);
         return new EpicViewLevel(clock, resource, endedNote);
     }
 

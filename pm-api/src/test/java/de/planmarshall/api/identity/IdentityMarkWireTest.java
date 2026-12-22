@@ -10,8 +10,10 @@
 package de.planmarshall.api.identity;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -19,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -28,6 +31,7 @@ import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.api.decision.DecisionEnvelope;
+import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.overview.ActiveEpicSummary;
 import de.planmarshall.api.overview.ActivePlanSummary;
@@ -42,6 +46,7 @@ import de.planmarshall.api.process.ProcessProjectRef;
 import de.planmarshall.api.project.BeingAddedProject;
 import de.planmarshall.api.project.EnrolledProject;
 import de.planmarshall.api.report.ReportFrom;
+import de.planmarshall.api.start.StartEpicRequest;
 import de.planmarshall.api.system.CleanupProjectItem;
 
 /**
@@ -60,47 +65,47 @@ class IdentityMarkWireTest {
 
     static Stream<Arguments> records() {
         return Stream.of(
-                record("ProjectSummary", Map.of("project_id", "p"), "mark",
+                recordCase("ProjectSummary", Map.of("project_id", "p"), "mark",
                         map -> ProjectSummary.fromMap(map).toMap()),
-                record("ProjectDetailResponse", Map.of("project_id", "p"), "mark",
+                recordCase("ProjectDetailResponse", Map.of("project_id", "p"), "mark",
                         map -> ProjectDetailResponse.fromMap(map).toMap()),
-                record("EnrolledProject", Map.of("project_id", "p"), "mark",
+                recordCase("EnrolledProject", Map.of("project_id", "p"), "mark",
                         map -> EnrolledProject.fromMap(map).toMap()),
-                record("BeingAddedProject", Map.of("checkout_path", "~/git/p"), "mark",
+                recordCase("BeingAddedProject", Map.of("checkout_path", "~/git/p"), "mark",
                         map -> BeingAddedProject.fromMap(map).toMap()),
-                record("ActiveEpicSummary", Map.of("epic_id", "e"), "mark",
+                recordCase("ActiveEpicSummary", Map.of("epic_id", "e"), "mark",
                         map -> ActiveEpicSummary.fromMap(map).toMap()),
-                record("ActivePlanSummary", Map.of("plan_id", "n", "epic_id", "e"), "epic_mark",
+                recordCase("ActivePlanSummary", Map.of("plan_id", "n", "epic_id", "e"), "epic_mark",
                         map -> ActivePlanSummary.fromMap(map).toMap()),
-                record("EndedWorkItem", Map.of("id", "e", "kind", "epic", "ended_at", "2026-12-01T00:00:00Z"), "mark",
+                recordCase("EndedWorkItem", Map.of("id", "e", "kind", "epic", "ended_at", "2026-12-01T00:00:00Z"), "mark",
                         map -> EndedWorkItem.fromMap(map).toMap()),
-                record("WorkLocation", Map.of("id", "p"), "mark",
+                recordCase("WorkLocation", Map.of("id", "p"), "mark",
                         map -> WorkLocation.fromJson(JsonTree.write(map)).toMap()),
-                record("EpicResource epic", Map.of("epic_id", "e", "project_id", "p"), "mark",
+                recordCase("EpicResource epic", Map.of("epic_id", "e", "project_id", "p"), "mark",
                         map -> EpicResource.fromMap(map).toMap()),
-                record("EpicResource project", Map.of("epic_id", "e", "project_id", "p"), "project_mark",
+                recordCase("EpicResource project", Map.of("epic_id", "e", "project_id", "p"), "project_mark",
                         map -> EpicResource.fromMap(map).toMap()),
-                record("EpicProcess epic", Map.of("epic_id", "e"), "mark",
+                recordCase("EpicProcess epic", Map.of("epic_id", "e"), "mark",
                         map -> EpicProcess.fromMap(map).toMap()),
-                record("EpicProcess project", Map.of("epic_id", "e"), "project_mark",
+                recordCase("EpicProcess project", Map.of("epic_id", "e"), "project_mark",
                         map -> EpicProcess.fromMap(map).toMap()),
-                record("ProcessProjectRef", Map.of("project_id", "p"), "mark",
+                recordCase("ProcessProjectRef", Map.of("project_id", "p"), "mark",
                         map -> ProcessProjectRef.fromMap(map).toMap()),
-                record("ProcessEpicRef", Map.of("epic_id", "e"), "mark",
+                recordCase("ProcessEpicRef", Map.of("epic_id", "e"), "mark",
                         map -> ProcessEpicRef.fromMap(map).toMap()),
-                record("ReportFrom project", Map.of("project_id", "p"), "project_mark",
+                recordCase("ReportFrom project", Map.of("project_id", "p"), "project_mark",
                         map -> ReportFrom.fromMap(map).toMap()),
-                record("ReportFrom epic", Map.of("project_id", "p", "epic_id", "e"), "epic_mark",
+                recordCase("ReportFrom epic", Map.of("project_id", "p", "epic_id", "e"), "epic_mark",
                         map -> ReportFrom.fromMap(map).toMap()),
-                record("DecisionEnvelope", Map.of("id", "Q-007", "project", "p"), "project_mark",
+                recordCase("DecisionEnvelope", Map.of("id", "Q-007", "project", "p"), "project_mark",
                         map -> DecisionEnvelope.fromMap(map).toMap()),
-                record("CleanupProjectItem", Map.of("project_id", "p"), "mark",
+                recordCase("CleanupProjectItem", Map.of("project_id", "p"), "mark",
                         map -> CleanupProjectItem.fromMap(map).toMap()),
-                record("EndedWorkPage", Map.of("project_id", "p"), "mark",
+                recordCase("EndedWorkPage", Map.of("project_id", "p"), "mark",
                         map -> EndedWorkPage.fromMap(map).toMap()));
     }
 
-    private static Arguments record(String name, Map<String, Object> base, String member, RoundTrip roundTrip) {
+    private static Arguments recordCase(String name,Map<String, Object> base, String member, RoundTrip roundTrip) {
         return Arguments.of(name, base, member, roundTrip);
     }
 
@@ -138,6 +143,22 @@ class IdentityMarkWireTest {
         var written = roundTrip.apply(new LinkedHashMap<>(base));
 
         assertFalse(written.containsKey(member), name);
+    }
+
+    @Test
+    @DisplayName("a start request with a glyph that is no text is refused, not read without its glyph")
+    void startRequestRefusesAGlyphThatIsNoText() {
+        var named = mark(letters());
+        named.put("glyph", Generators.fixedValues("feather", "anchor", "kite").next());
+        var numbered = mark(letters());
+        numbered.put("glyph", Generators.integers(1, 99).next());
+        var title = Generators.letterStrings(4, 12).next();
+        var accepted = Map.<String, Object>of("project_id", "p", "title", title, "objective", title, "mark", named);
+        var refused = Map.<String, Object>of("project_id", "p", "title", title, "objective", title, "mark", numbered);
+
+        assertAll(
+                () -> assertDoesNotThrow(() -> StartEpicRequest.fromMap(accepted)),
+                () -> assertThrows(JsonFormatException.class, () -> StartEpicRequest.fromMap(refused)));
     }
 
     @ParameterizedTest(name = "letters {0}")

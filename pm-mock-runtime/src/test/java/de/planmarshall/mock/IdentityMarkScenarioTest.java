@@ -274,6 +274,46 @@ class IdentityMarkScenarioTest {
         }
     }
 
+    @Test
+    @DisplayName("an epic another device ended keeps its mark: a change is refused")
+    void epicEndedByEventKeepsItsMark() throws Exception {
+        try (var mock = Mock.start(StandardScenarios.RUNNING_WORK + "#control.ready")) {
+            var path = "/api/v1/epics/relay-hardening";
+            var chosen = mock.send("PUT", path + "/mark", mark("HD", "tone:2"));
+            var ended = mock.send("POST", "/mock/broadcast", Map.of("event", "scope.ended", "data",
+                    Map.of("epic_id", "relay-hardening", "project_id", "pm-mcp-clients", "outcome", "completed")));
+
+            var refused = mock.send("PUT", path + "/mark", mark("RN", "tone:3"));
+
+            assertAll(
+                    () -> assertEquals(200, chosen.status(), chosen.bodyText()),
+                    () -> assertEquals(200, ended.status(), ended.bodyText()),
+                    () -> assertEquals(409, refused.status(), refused.bodyText()),
+                    () -> assertEquals("act_not_available", body(refused).get("error")));
+        }
+    }
+
+    @Test
+    @DisplayName("a started epic takes no id of a seeded one, so the ended epic keeps its mark")
+    void startedEpicTakesNoSeededId() throws Exception {
+        try (var mock = Mock.start(StandardScenarios.RUNNING_WORK + "#control.ready")) {
+            var path = "/api/v1/epics/relay-hardening";
+            mock.send("PUT", path + "/mark", mark("HD", "tone:2"));
+            mock.send("POST", path + "/cancel", Map.of("reason", Generators.letterStrings(4, 12).next()));
+            var request = new LinkedHashMap<String, Object>();
+            request.put("title", "Relay Hardening");
+            request.put("objective", Generators.letterStrings(8, 20).next());
+            request.put("mark", mark("RN", "tone:3"));
+
+            var started = mock.send("POST", "/api/v1/projects/pm-mcp-clients/epics/start", request);
+
+            assertAll(
+                    () -> assertEquals(201, started.status(), started.bodyText()),
+                    () -> assertNotEquals("relay-hardening", body(started).get("id")),
+                    () -> assertEquals(mark("HD", "tone:2"), body(mock.get(path)).get("mark")));
+        }
+    }
+
     /** @return the row of the epic in the epic list */
     private static Map<String, Object> listedEpic(Mock mock, String epicId) throws IOException {
         for (var entry : JsonTree.asArray(body(mock.get("/api/v1/epics")).get("epics"))) {
@@ -388,7 +428,11 @@ class IdentityMarkScenarioTest {
         var scenario = new Scenario(1, "marks-" + id, null, "declared", null, Map.of(), Map.of("declared", state));
         var config = MockRuntimeConfig.builder().initialScenario(scenario).build();
 
-        assertThrows(IllegalStateException.class, () -> MockRuntime.start(config).close(), description);
+        assertThrows(IllegalStateException.class, () -> startAndClose(config), description);
+    }
+
+    private static void startAndClose(MockRuntimeConfig config) throws IOException {
+        MockRuntime.start(config).close();
     }
 
     @Test

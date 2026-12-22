@@ -45,12 +45,6 @@ public record StartEpicRequest(
         Objects.requireNonNull(projectId, "projectId");
     }
 
-    /** A request in which the operator chose no identity mark. */
-    public StartEpicRequest(String projectId, @Nullable String objective, @Nullable Boolean autoStart,
-            @Nullable String title) {
-        this(projectId, objective, autoStart, title, null);
-    }
-
     /**
      * @return the map representation
      */
@@ -89,8 +83,11 @@ public record StartEpicRequest(
         if (projectId == null) {
             throw new JsonFormatException("Missing required field for StartEpicRequest: project_id");
         }
-        var mark = IdentityMark.fromValue(map.get(IdentityMark.MEMBER));
-        if (mark == null && map.get(IdentityMark.MEMBER) != null) {
+        var given = map.get(IdentityMark.MEMBER);
+        var mark = IdentityMark.fromValue(given);
+        var members = JsonTree.asObject(given);
+        var glyph = members == null ? null : members.get(IdentityMark.GLYPH_MEMBER);
+        if (given != null && (mark == null || glyph != null && !(glyph instanceof String))) {
             throw new JsonFormatException("Malformed identity mark in StartEpicRequest");
         }
         return new StartEpicRequest(projectId, JsonTree.string(map, FIELD_OBJECTIVE),

@@ -77,18 +77,6 @@ public record ActivePlanSummary(
         phaseState = phaseState != null ? phaseState : "running";
     }
 
-    /** A summary of a plan whose epic, where it has one, is sent without an identity mark. */
-    public ActivePlanSummary(String planId, String title, String currentPhase, String phaseState,
-            @Nullable String pausingPoint, @Nullable Instant phaseEnteredAt, @Nullable Instant runningSince,
-            int tasksDone, int tasksTotal, @Nullable String epicId, @Nullable String epicTitle,
-            @Nullable Integer pullRequestNumber, @Nullable String pullRequestUrl, @Nullable String offTrackSignal,
-            @Nullable String needsOperatorKind, @Nullable Integer needsOperatorCount, @Nullable ChangeSize change,
-            @Nullable QueuedRevision queuedRevision) {
-        this(planId, title, currentPhase, phaseState, pausingPoint, phaseEnteredAt, runningSince, tasksDone,
-                tasksTotal, epicId, epicTitle, pullRequestNumber, pullRequestUrl, offTrackSignal, needsOperatorKind,
-                needsOperatorCount, change, queuedRevision, null);
-    }
-
     /**
      * Converts to JSON tree map.
      *

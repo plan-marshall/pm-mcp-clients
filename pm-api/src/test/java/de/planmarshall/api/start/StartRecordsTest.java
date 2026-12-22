@@ -105,7 +105,7 @@ class StartRecordsTest {
     @DisplayName("StartEpicRequest round-trips with its auto-start flag")
     void startEpicRequestRoundTrips() throws Exception {
         var objective = Generators.nonBlankStrings().next();
-        var request = new StartEpicRequest("pm-mcp-clients", objective, Boolean.FALSE, objective);
+        var request = new StartEpicRequest("pm-mcp-clients", objective, Boolean.FALSE, objective, null);
 
         var roundTrip = StartEpicRequest.fromJson(request.toJson());
 

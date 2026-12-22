@@ -42,6 +42,7 @@ class MockIdentityMarksOverlayTest {
             a page of ended work      | {"project_id":"$p","items":[]} | {"project_id":"$p","items":[],"mark":$PM}
             a row of the epic list    | {"epics":[{"id":"$e","project":"$p"}]} | {"epics":[{"id":"$e","project":"$p","mark":$EM,"project_mark":$PM}]}
             a project without a mark  | {"project_id":"$p-other","epic_id":"$e-other"} | {"project_id":"$p-other","epic_id":"$e-other"}
+            an opaque payload         | {"revision":1,"project":"$p","evidence":{"project_id":"$p","mark":"own"}} | {"revision":1,"project":"$p","project_mark":$PM,"evidence":{"project_id":"$p","mark":"own"}}
             """)
     @DisplayName("writes it under the member name of that place")
     void writesTheMark(String place, String read, String expected) throws Exception {
