@@ -139,7 +139,8 @@ final class MockIdentityMarks {
         }
         if ("project".equals(member)) {
             IdentityMark.write(entry, IdentityMark.MEMBER, projects.get(id));
-        } else if ("epic".equals(member) || "epic".equals(entry.get("kind")) && entry.containsKey("ended_at")) {
+        } else if ("epic".equals(member) || "epics".equals(member)
+                || "epic".equals(entry.get("kind")) && entry.containsKey("ended_at")) {
             IdentityMark.write(entry, IdentityMark.MEMBER, epics.get(id));
         }
     }
@@ -159,9 +160,9 @@ final class MockIdentityMarks {
         if (entry.get("epic_id") instanceof String id) {
             IdentityMark.write(entry, namesOnly ? IdentityMark.EPIC_MEMBER : IdentityMark.MEMBER, epics.get(id));
         }
-        // A decision and an epic's process name their project as "project".
+        // A decision, an epic's process and a row of the epic list name their project as "project".
         if (entry.get("project") instanceof String id
-                && (entry.containsKey("revision") || entry.containsKey("epic_id"))) {
+                && (entry.containsKey("revision") || entry.containsKey("epic_id") || "epics".equals(member))) {
             IdentityMark.write(entry, IdentityMark.PROJECT_MEMBER, projects.get(id));
         }
     }

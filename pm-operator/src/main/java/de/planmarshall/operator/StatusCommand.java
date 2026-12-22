@@ -870,11 +870,19 @@ final class StatusCommand implements Callable<Integer> {
 
     private void renderProjectByEpic(PrintWriter out, ProjectDetailResponse detail, String locale,
                         StatusColumns columns, boolean ascii) {
+        // The mark leads the epic's row; once one epic carries a mark, a row without one keeps that column empty.
+        var unmarked = detail.epics().stream()
+                            .map(ActiveEpicSummary::mark)
+                            .filter(Objects::nonNull)
+                            .findFirst()
+                            .map(mark -> " ".repeat(mark.bracketed().length() + 1))
+                            .orElse("");
         for (var epic : detail.epics()) {
             String epicMarker = epicNeeds(epic)
                                 ? needsMarker(locale, epic.needsOperatorKind(), columns.labelWidth(), ascii)
                                 : " ".repeat(columns.markerWidth());
-            var epicTitle = OverviewFormatting.marked(epic.mark(), OutputSafety.stripControlSequences(epic.title()));
+            var mark = epic.mark() == null ? unmarked : epic.mark().bracketed() + " ";
+            var epicTitle = OutputSafety.stripControlSequences(epic.title());
             var plansCount = MessageCatalogue.format(locale, "overview.epic.plans", Map.of(
                                 RUNNING, OverviewFormatting.runningPlanCount(epic),
                                 "staged", epic.stagedPlansCount()
@@ -884,7 +892,7 @@ final class StatusCommand implements Callable<Integer> {
             var shownTitle = OverviewFormatting.fitPrintedLine(epicTitle, fieldWidth, ascii);
             var titleField = shownTitle
                                 + " ".repeat(Math.max(0, fieldWidth - TuiLayout.displayWidth(shownTitle)));
-            out.printf("     %s%s  %s   %s%n", epicMarker, epicWord, titleField, printed(ascii, plansCount));
+            out.printf("     %s%s%s  %s   %s%n", epicMarker, mark, epicWord, titleField, printed(ascii, plansCount));
 
             var childPlans = epic.plans();
             for (int i = 0; i < childPlans.size(); i++) {

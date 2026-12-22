@@ -222,10 +222,13 @@ class IdentityMarkTerminalTest {
         @Test
         @DisplayName("status prints the letters before a marked project and epic and none before the other")
         void overviewLine() throws Exception {
+            // The letters the requirement names, so the printed form is pinned as written there.
+            projectLetters = "CL";
+
             var output = run(overviewDocuments(), "status");
 
             assertAll(
-                    () -> assertTrue(output.contains(projectBracket() + marked), output),
+                    () -> assertTrue(output.contains("[CL] " + marked), output),
                     () -> assertTrue(output.contains("epic " + epicBracket() + epicTitle), output),
                     () -> assertFalse(lineWith(output, plain).contains("["), output));
         }
@@ -238,6 +241,18 @@ class IdentityMarkTerminalTest {
             assertAll(
                     () -> assertTrue(lineWith(output, epicTitle).contains(epicBracket()), output),
                     () -> assertFalse(lineWith(output, plainEpicTitle).contains("["), output));
+        }
+
+        @Test
+        @DisplayName("status by epic puts the mark first in the epic's row and keeps the titles in one column")
+        void epicLineLeadsWithTheMark() throws Exception {
+            var output = run(overviewDocuments(), "status", "--by", "epic");
+
+            var markedRow = lineWith(output, epicTitle);
+            var plainRow = lineWith(output, plainEpicTitle);
+            assertAll(
+                    () -> assertTrue(markedRow.strip().startsWith(epicBracket()), output),
+                    () -> assertEquals(markedRow.indexOf(epicTitle), plainRow.indexOf(plainEpicTitle), output));
         }
 
         @Test
@@ -355,6 +370,34 @@ class IdentityMarkTerminalTest {
                     () -> assertTrue(title.contains(projectBracket() + marked), title),
                     () -> assertTrue(anyLine(rows, epicBracket(), epicTitle), rows.toString()),
                     () -> assertTrue(unmarkedLine(rows, planTitle), rows.toString()));
+        }
+
+        @Test
+        @DisplayName("the overview leads every plan row, where projects mix, with its project's mark")
+        void planRowsOfTheOverview() throws Exception {
+            var running = "Running " + word();
+            var paused = "Paused " + word();
+            var other = "Other " + word();
+            var detail = """
+                    {"project_id":"%1$s","display_name":"%1$s",%4$s,"epics":[],"alongside_landings":[],
+                     "plans":[{"plan_id":"pln-r","title":"%2$s","current_phase":"execute","phase_state":"running"},
+                              {"plan_id":"pln-p","title":"%3$s","current_phase":"execute","phase_state":"paused"}]}
+                    """.formatted(marked, running, paused, projectMark("mark"));
+            var plainDetail = """
+                    {"project_id":"%1$s","display_name":"%1$s","epics":[],"alongside_landings":[],
+                     "plans":[{"plan_id":"pln-o","title":"%2$s","current_phase":"execute","phase_state":"running"}]}
+                    """.formatted(plain, other);
+            var level = new ProjectsOverviewLevel(List.of(), null,
+                    List.of(ProjectDetailResponse.fromJson(detail), ProjectDetailResponse.fromJson(plainDetail)),
+                    List.of(EndedWorkPage.fromJson(endedJson())));
+
+            var rows = level.rows("en", CLOCK, 120, 40, Set.of()).stream().map(TuiRow::line).toList();
+
+            assertAll(
+                    () -> assertTrue(anyLine(rows, projectBracket() + running), rows.toString()),
+                    () -> assertTrue(anyLine(rows, projectBracket() + paused), rows.toString()),
+                    () -> assertTrue(anyLine(rows, projectBracket() + planTitle), rows.toString()),
+                    () -> assertTrue(unmarkedLine(rows, other), rows.toString()));
         }
 
         @Test

@@ -11,6 +11,7 @@ package de.planmarshall.mock;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -259,6 +260,34 @@ class IdentityMarkScenarioTest {
                     () -> assertEquals(409, refused.status(), refused.bodyText()),
                     () -> assertEquals("act_not_available", body(refused).get("error")),
                     () -> assertEquals(mark("HD", "tone:2"), body(mock.get(path)).get("mark")));
+        }
+    }
+
+    /** @return the row of the epic in the epic list */
+    private static Map<String, Object> listedEpic(Mock mock, String epicId) throws IOException {
+        for (var entry : JsonTree.asArray(body(mock.get("/api/v1/epics")).get("epics"))) {
+            var epic = JsonTree.asObject(entry);
+            if (epicId.equals(epic.get("id"))) {
+                return epic;
+            }
+        }
+        throw new AssertionError("epic not listed: " + epicId);
+    }
+
+    @Test
+    @DisplayName("an epic only the list names takes a mark, shows it there and holds its letters")
+    void listedEpicTakesItsMark() throws Exception {
+        try (var mock = Mock.start(StandardScenarios.RUNNING_WORK)) {
+            var proposal = "/api/v1/identity-mark/proposal?project_id=plan-marshall&title=Platform%20Setup";
+            var free = (String) body(mock.get(proposal)).get("letters");
+
+            var chosen = mock.send("PUT", "/api/v1/epics/platform-setup/mark", mark(free, "tone:2"));
+            var next = body(mock.get(proposal)).get("letters");
+
+            assertAll(
+                    () -> assertEquals(200, chosen.status(), chosen.bodyText()),
+                    () -> assertEquals(mark(free, "tone:2"), listedEpic(mock, "platform-setup").get("mark")),
+                    () -> assertNotEquals(free, next));
         }
     }
 

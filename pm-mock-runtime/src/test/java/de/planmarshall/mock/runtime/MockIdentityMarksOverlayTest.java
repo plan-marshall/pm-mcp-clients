@@ -40,6 +40,7 @@ class MockIdentityMarksOverlayTest {
             an epic process           | {"epic_id":"$e","project":"$p"} | {"epic_id":"$e","project":"$p","mark":$EM,"project_mark":$PM}
             an ended epic             | {"id":"$e","kind":"epic","ended_at":"t"} | {"id":"$e","kind":"epic","ended_at":"t","mark":$EM}
             a page of ended work      | {"project_id":"$p","items":[]} | {"project_id":"$p","items":[],"mark":$PM}
+            a row of the epic list    | {"epics":[{"id":"$e","project":"$p"}]} | {"epics":[{"id":"$e","project":"$p","mark":$EM,"project_mark":$PM}]}
             a project without a mark  | {"project_id":"$p-other","epic_id":"$e-other"} | {"project_id":"$p-other","epic_id":"$e-other"}
             """)
     @DisplayName("writes it under the member name of that place")

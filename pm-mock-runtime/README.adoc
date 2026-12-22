@@ -194,7 +194,7 @@ A project and an epic carry an identity mark: two letters, a colour and, for a p
 * `PUT /api/v1/projects/{project_id}/mark` and `PUT /api/v1/epics/{epic_id}/mark`: change the mark in the settings; the body is the mark (`{"letters", "colour", "glyph"}`).
 * The onboarding's identity step and the start of an epic take the choice as their `mark` member.
 
-A mark the mock cannot take is refused `400 invalid_arguments`. Letters another active project, or another running epic of the project, already uses are refused `409 identity_mark_in_use`, which names the `holder`, the `pair`, the `free_pairs` and a `message`. The mark of an ended epic cannot change (`409 act_not_available`). A taken choice is announced by `project.mark_changed` or `epic.mark_changed`, and every later read that names the project or epic carries its mark.
+A mark the mock cannot take is refused `400 invalid_arguments`. Letters another active project, or another running epic of the project, already uses are refused `409 identity_mark_in_use`, which names the `holder`, the `pair`, the `free_pairs` and a `message`. The mark of an ended epic cannot change (`409 act_not_available`). A taken choice is announced by `project.mark_changed` or `epic.mark_changed`. These later reads carry it where they name the project or epic: the projects, a project and its ended work, the epics, an epic and its process, a plan's process, find, reports, the decisions across projects, what needs the operator and the system cleanup. The other reads carry none, the decisions of one plan, epic or entry among them.
 
 ==== Recording the Body of a Decision Act
 
