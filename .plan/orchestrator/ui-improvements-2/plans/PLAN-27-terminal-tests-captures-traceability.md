@@ -151,7 +151,7 @@ workstream: WS-04
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-18, PLAN-19, PLAN-20, PLAN-21, PLAN-29, PLAN-22, PLAN-23, PLAN-24, PLAN-25, PLAN-26
+- Depends on: PLAN-18, PLAN-19, PLAN-20, PLAN-21, PLAN-29, PLAN-22, PLAN-23, PLAN-24, PLAN-25, PLAN-26, PLAN-33
 - PLAN-18 first and alone (the operator's decision 10, 2026-12-14): the native binary cannot run, and every capture and test of the other plans is only as good as the binary the product ships; the dependency is the operator's to lift.
 - Order (run order of the terminal plans, the operator): PLAN-18 alone and first, then PLAN-19 and PLAN-20, PLAN-11 (web, before PLAN-26), PLAN-26, PLAN-21, then PLAN-29 (staged after PLAN-21; it states that this plan runs last), PLAN-22 and PLAN-23, then PLAN-24 and PLAN-25, and this plan last, after PLAN-19 to PLAN-26 and PLAN-29: its capture sets show the screens those plans build, and the colour check it makes able to fail is built by PLAN-26.
 - Overlaps with (measured by the orchestrator from the declared surfaces, 2026-12-14): PLAN-21 (1 code file(s): `TuiKeyRegistry.java`), PLAN-22 (2 code file(s): `TuiKeyRegistry.java`, `TuiKeyRegistryTest.java`), PLAN-23 (2 document(s)). The overlap gate decides what runs at once; the plan that runs second re-reads the other's merge.
