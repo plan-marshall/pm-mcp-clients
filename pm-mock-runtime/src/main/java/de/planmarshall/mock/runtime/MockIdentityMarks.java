@@ -17,6 +17,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
+
+
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.identity.IdentityMark;
@@ -76,11 +78,13 @@ final class MockIdentityMarks {
         return !epic && glyph instanceof String name && GLYPHS.contains(name) ? mark : null;
     }
 
-    @Nullable IdentityMark project(String projectId) {
+    @Nullable
+    IdentityMark project(String projectId) {
         return projects.get(projectId);
     }
 
-    @Nullable IdentityMark epic(String epicId) {
+    @Nullable
+    IdentityMark epic(String epicId) {
         return epics.get(epicId);
     }
 

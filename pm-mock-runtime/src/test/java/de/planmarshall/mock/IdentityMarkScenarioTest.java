@@ -18,13 +18,6 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import de.cuioss.test.generator.Generators;
-import de.cuioss.test.generator.junit.EnableGeneratorController;
-import de.planmarshall.api.http.HttpRequest;
-import de.planmarshall.api.http.HttpResponse;
-import de.planmarshall.api.http.UnixSocketHttpClient;
-import de.planmarshall.api.json.JsonTree;
-import de.planmarshall.api.project.ProjectReleaseRequest;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,6 +25,14 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.http.HttpResponse;
+import de.planmarshall.api.http.UnixSocketHttpClient;
+import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.project.ProjectReleaseRequest;
 
 /**
  * The mock proposes the identity mark, refuses a pair in use with free alternatives and accepts the
