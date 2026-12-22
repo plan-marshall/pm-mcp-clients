@@ -1,6 +1,6 @@
 ---
 name: ui-audit
-description: Read-only audit of the pm-web-app UI against svelte-core-bestpractices, modern-web-guidance and frontend-design, statically and rendered in the browser, in an own worktree on a free port block; files one report into the orchestrator inbox of the epic ui-improvements. Use when the operator asks to audit, review or check the web UI against these skills, or to repeat the UI audit.
+description: Read-only audit of the pm-web-app UI against svelte-core-bestpractices, modern-web-guidance and frontend-design, statically and rendered in the browser, in an own worktree on a free port block; files one report into the orchestrator inbox of the epic ui-improvements-2. Use when the operator asks to audit, review or check the web UI against these skills, or to repeat the UI audit.
 ---
 
 # UI Audit of `pm-web-app`
@@ -33,7 +33,7 @@ and writes `.plan/temp/ui-audit/<date>/session.env` (`MAIN`, `WT`, `OUT`, `COMMI
 `PM_WEB_PORT`). It stops if the worktree exists, if `lsof` is missing, or if no block is free (`--no-browser` takes no
 ports, for a static audit); a failure after the worktree was made removes it again; never reuse a worktree you did not create, never
 stop a process you did not start, never take a port it did not hand out. Other projects on this machine use the same
-range: the 2026-11-29 run's `29900/29901` were taken by another project minutes after it ended.
+range, so a block that was free in one run can be taken in the next.
 
 `source` the session file in every shell; the later scripts act on the session in `$OUT` (or the file given as their
 argument) and never guess another one. Every read, build, start and stop runs from `$WT`; the start/stop scripts keep
@@ -43,8 +43,9 @@ or `deploy` (they overwrite the shared `~/.m2` SNAPSHOTs the running plans build
 Read first: `CLAUDE.md` (Web Standards), `AGENTS.md` (Ports, Browser checks),
 `pm-web-app/doc/developer/modern-web-guidance.adoc`, `doc/design/README.adoc` and the index of `doc/design/web-app/`.
 
-**Settled questions are not raised again.** Read the decisions of the epic's ledger before writing a design question:
-`grep -n "DQ-" .plan/orchestrator/ui-improvements/epic.md` (on `origin/main`) and the design's `#operator-decisions`.
+**Settled questions are not raised again.** Before writing a design question, read the decisions of 2026-11-29 in the
+archived ledger (`grep -n "DQ-" .plan/archived-orchestrators/ui-improvements/epic.md`), later ones under `## Decisions` of
+`.plan/orchestrator/ui-improvements-2/epic.md` (both on `origin/main`), and the design's `#operator-decisions`.
 As of 2026-11-29 the operator settled (the ledger is the authority, this list is a reminder):
 
 | Subject | Decision |
@@ -62,7 +63,7 @@ As of 2026-11-29 the operator settled (the ledger is the authority, this list is
 | Toast | four seconds, paused while focus or pointer is inside |
 | Forms | submit disabled with `disabledReason`; `:user-invalid` for styling only |
 | Durations and dates | catalogue unit marks; a moment of an earlier year shows its year |
-| stylelint | approved, carried by PLAN-72; no sanitizer, no hover cards (`title` only) |
+| stylelint | in place, run by `npm run lint`; no sanitizer, no hover cards (`title` only) |
 
 A finding that a settled decision already calls for is a defect against that decision, not a design question.
 
@@ -100,7 +101,7 @@ Each sub-agent checks, per lens:
   emoji, own page widths, more than one primary per screen, brand colour outside its three uses.
 
 And for every candidate MAJOR, before it is written:
-- **Reachable?** Find the caller that renders it (a component with no opener — `LessonSourceModal` in 2026-11 — is dead
+- **Reachable?** Find the caller that renders it (a component with no opener is dead
   code, not a user-facing defect).
 - **Already acknowledged?** `doc/design/web-app/components.adoc#layers` and the design's other "still drawn by hand" or
   "what goes" lists name known debt; mark such a finding `design-acknowledged` in the Conflicts column.
@@ -134,7 +135,7 @@ Confirm `$WT/pm-web-app/target/pm-web-app.port` reads `$PM_WEB_PORT`, then pair 
 `Network:` URL. Switch scenarios by `./pm-mock-runtime/stop.sh` and a new start on the same port.
 
 **Widths through a frame, not the window.** The browser window refuses widths below about 500 px and may stop growing
-(it stuck at 1000 px in 2026-11). Load every width through the same-origin frame of `scripts/viewport-frame.js` (run it
+(at 1000 px, for example). Load every width through the same-origin frame of `scripts/viewport-frame.js` (run it
 with the page's JavaScript tool: `uiAuditFrame(390, 844, '/plans/…')`), which also keeps measurements exact. Record in
 the report which widths were seen through the frame.
 
@@ -197,7 +198,8 @@ effect; **NIT** style. A visual squeeze or a one-off scroll is MINOR, not MAJOR.
 ## 6. Compare with the baseline
 
 Unless `baseline=none`, take the newest earlier report: the newest file under
-`.plan/orchestrator/ui-improvements/inbox/archive/ui-audit-*/` on `origin/main`. Keep its `UA-` ids for the same
+`.plan/orchestrator/ui-improvements-2/inbox/archive/ui-audit-*/` on `origin/main`, or, when there is none yet, under
+`.plan/archived-orchestrators/ui-improvements/inbox/archive/ui-audit-2026-11-29/`. Keep its `UA-` ids for the same
 defect (same rule, same place) and mark each finding `new`, `still open` or `regressed`; list the baseline's findings
 that are gone under "Fixed since the baseline", each re-checked at the cited place. New findings take ids after the
 baseline's highest.
@@ -206,7 +208,7 @@ baseline's highest.
 
 ```bash
 cd "$MAIN" && python3 .plan/execute-script.py plan-marshall:plan-orchestrator:orchestrator inbox write \
-  --slug ui-improvements --sender-type orchestrator --sender-id ui-audit-<date> --kind finding \
+  --slug ui-improvements-2 --sender-type orchestrator --sender-id ui-audit-<date> --kind finding \
   --payload-file ".plan/temp/ui-audit/<date>/report.md"
 .claude/skills/ui-audit/scripts/finish.sh "$OUT/session.env"
 ```

@@ -82,5 +82,5 @@ truth for the development setup; this section holds only what an automated brows
 
 ## Tool Usage
 
-- Use proper tools (Edit, Read, Write) instead of shell commands (echo, cat)
-- Never use Bash for file operations (find, grep, cat, ls) — use Glob, Read, Grep tools instead
+- Read, change and create files with the Read, Edit and Write tools, not with shell commands such as `cat` or `echo`.
+- Search with the Glob and Grep tools where the session has them, otherwise with `find`, `grep` and `ls` through Bash.

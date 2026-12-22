@@ -116,9 +116,11 @@ Every script call is `python3 .plan/execute-script.py <notation> …`, from the 
 
 1. Build with `"verify -Ppre-commit"` (the canonical `quality-gate` of `resolve` omits the profile), review every
    file it rewrote and commit it (`CLAUDE.md`, _Build_), then build with `"verify"`. When `pm-web-app` or `pm-web-e2e`
-   changed, also build `"verify -Pe2e -pl pm-web-e2e -am"`. A mock or app server already answering on the default
-   port is reused by the suite, so if this run did not start it, pause and ask the user: never stop it and never take
-   another port. All green at the head.
+   changed, also build `"verify -Pe2e -pl pm-web-e2e -am"`. When the spec names a port block (`AGENTS.md`, _Ports_), add
+   `-Dpm.mock.webPort=<mock> -Dpm.web.port=<app>` to the goals: the build server drops environment variables. An
+   assigned port already in use is a blocker. Without a block, a mock or app server already answering on the default
+   port is reused by the suite. In both cases, if this run did not start the server, pause and ask the user: never stop
+   it and never take another port. All green at the head.
 2. Have one fresh agent, with `plan-marshall:persona-code-reviewer` loaded, check the diff against every "Done when".
    It reports and does not edit. Fix what holds.
 3. Open the pull request (`ci pr create`). The body lists each "Done when" with its evidence. Wait for the checks
