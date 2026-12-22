@@ -216,19 +216,27 @@ public final class ProjectsCommand implements Callable<Integer> {
         out.println(style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, "project.explorer.title", Map.of())));
         out.println(style.paint(Style.Role.MUTED, Glyphs.RULE.repeat(77)));
 
+        // As soon as one row carries a mark, a row without one keeps that column empty.
+        var unmarked = explorer.allProjects().stream()
+                            .map(EnrolledProject::mark)
+                            .filter(Objects::nonNull)
+                            .findFirst()
+                            .map(mark -> " ".repeat(mark.bracketed().length() + 1))
+                            .orElse("");
+
         if (filter != null && !filter.isBlank()) {
-            renderFiltered(out, explorer.allProjects(), filter, locale, clock, style);
+            renderFiltered(out, explorer.allProjects(), filter, locale, clock, style, unmarked);
             return;
         }
 
         renderBeingAdded(out, explorer.beingAdded(), locale, style);
-        renderFavourites(out, explorer.favourites(), locale, clock, style);
-        renderRecent(out, explorer.recent(), locale, clock, style);
-        renderAll(out, explorer.allProjects(), locale, clock, style);
+        renderFavourites(out, explorer.favourites(), locale, clock, style, unmarked);
+        renderRecent(out, explorer.recent(), locale, clock, style, unmarked);
+        renderAll(out, explorer.allProjects(), locale, clock, style, unmarked);
     }
 
     private static void renderFiltered(PrintWriter out, List<EnrolledProject> allProjects, String filter, String locale,
-                        Clock clock, Style style) {
+                        Clock clock, Style style, String unmarked) {
         var query = filter.trim().toLowerCase(Locale.ROOT);
         var matches = allProjects.stream()
                             .filter(p -> p.projectId().toLowerCase(Locale.ROOT).contains(query)
@@ -241,7 +249,7 @@ public final class ProjectsCommand implements Callable<Integer> {
             out.println(style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, "project.explorer.matches", Map.of(
                                 "filter", OutputSafety.stripControlSequences(filter), KEY_COUNT, matches.size()))));
             for (var p : matches) {
-                printProjectRow(out, p, locale, clock, style);
+                printProjectRow(out, p, locale, clock, style, unmarked);
             }
         }
     }
@@ -269,31 +277,31 @@ public final class ProjectsCommand implements Callable<Integer> {
     }
 
     private static void renderFavourites(PrintWriter out, List<EnrolledProject> favourites, String locale, Clock clock,
-                        Style style) {
+                        Style style, String unmarked) {
         if (favourites.isEmpty()) {
             return;
         }
         out.println(style.paint(Style.Role.PLACE,
                             MessageCatalogue.format(locale, "project.explorer.favourites", Map.of())));
         for (var p : favourites) {
-            printProjectRow(out, p, locale, clock, style);
+            printProjectRow(out, p, locale, clock, style, unmarked);
         }
     }
 
     private static void renderRecent(PrintWriter out, List<EnrolledProject> recent, String locale, Clock clock,
-                        Style style) {
+                        Style style, String unmarked) {
         if (recent.isEmpty()) {
             return;
         }
         out.println(style.paint(Style.Role.PLACE,
                             MessageCatalogue.format(locale, "project.explorer.recent", Map.of())));
         for (var p : recent) {
-            printProjectRow(out, p, locale, clock, style);
+            printProjectRow(out, p, locale, clock, style, unmarked);
         }
     }
 
     private static void renderAll(PrintWriter out, List<EnrolledProject> allProjects, String locale, Clock clock,
-                        Style style) {
+                        Style style, String unmarked) {
         if (allProjects.isEmpty()) {
             return;
         }
@@ -301,13 +309,15 @@ public final class ProjectsCommand implements Callable<Integer> {
         var byName = MessageCatalogue.format(locale, "project.explorer.by_name", Map.of());
         out.println(style.paint(Style.Role.PLACE, allTitle + " (" + byName + ")"));
         for (var p : allProjects) {
-            printProjectRow(out, p, locale, clock, style);
+            printProjectRow(out, p, locale, clock, style, unmarked);
         }
     }
 
     private static void printProjectRow(PrintWriter out, EnrolledProject project, String locale, Clock clock,
-                        Style style) {
-        var mark = project.isFavourite() ? "  " + Glyphs.STAR + " " : "    ";
+                        Style style, String unmarked) {
+        // The identity mark leads the row, before the favourite star (17-projects.adoc#explorer).
+        var identity = project.mark() == null ? unmarked : project.mark().bracketed() + " ";
+        var favourite = project.isFavourite() ? Glyphs.STAR + " " : "  ";
         var name = OutputSafety.stripControlSequences(project.displayName());
         var readiness = switch (project.readiness()) {
             case READY -> style.paint(Style.Role.DONE, MessageCatalogue.format(locale, "project.state.ready", Map.of()));
@@ -321,7 +331,8 @@ public final class ProjectsCommand implements Callable<Integer> {
         };
 
         var sb = new StringBuilder();
-        sb.append(mark).append(String.format("%-18s", name)).append("   ").append(readiness);
+        sb.append("  ").append(identity).append(favourite).append(String.format("%-18s", name)).append("   ")
+                            .append(readiness);
 
         if (project.needsOperatorCount() > 0) {
             sb.append("   ").append(style.paint(Style.Role.ATTENTION,

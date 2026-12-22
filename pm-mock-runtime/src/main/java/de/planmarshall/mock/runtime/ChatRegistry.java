@@ -307,8 +307,8 @@ final class ChatRegistry {
 
     /**
      * A proposal applied in a chat, handed to the hook that changes its subject's resource: an entry's
-     * description, an epic's staged rows or decomposition draft, or the start a follow-up plan of ended
-     * work opens.
+     * description, or an epic's staged rows or decomposition draft. The start a follow-up plan of ended
+     * work opens is not the hook's: {@link ChatFacts#openFollowUp} opens it.
      *
      * @param subject what the chat is about
      * @param kind    the kind of change
@@ -652,7 +652,7 @@ final class ChatRegistry {
                 Instant.now().toString(), null, List.of());
         chat.turns.add(proposalTurn);
         chat.proposal = new ChatProposal(proposalTurn.turnId(), reply.turnId(), scripted.kind(), scripted.summary(),
-                scripted.applies(), scripted.before(), scripted.after(), ProposalState.OPEN, null);
+                scripted.applies(), scripted.before(), scripted.after(), ProposalState.OPEN, null, null);
         chat.proposalPlanVersion = scripted.kind() == ProposalKind.REVISION ? planVersionOf(chat) : null;
         events.add(proposalEvent(chat, address.stream(), chat.proposal));
         return events;
@@ -668,12 +668,13 @@ final class ChatRegistry {
 
     private static ChatProposal withState(ChatProposal proposal, ProposalState state) {
         return new ChatProposal(proposal.turnId(), proposal.replyTurnId(), proposal.kind(), proposal.summary(),
-                proposal.applies(), proposal.before(), proposal.after(), state, null);
+                proposal.applies(), proposal.before(), proposal.after(), state, null, proposal.entryId());
     }
 
     private static ChatEvent proposalEvent(Chat chat, EventScope stream, ChatProposal proposal) {
         return new ChatEvent(ChatProposalEvent.EVENT_NAME, stream, new ChatProposalEvent(chat.id, proposal.turnId(),
-                proposal.replyTurnId(), proposal.kind(), proposal.state(), proposal.finding()).toMap());
+                proposal.replyTurnId(), proposal.kind(), proposal.state(), proposal.finding(), proposal.entryId())
+                        .toMap());
     }
 
     /**
@@ -1574,7 +1575,7 @@ final class ChatRegistry {
             }
             chat.proposal = new ChatProposal(chat.proposal.turnId(), chat.proposal.replyTurnId(),
                     chat.proposal.kind(), chat.proposal.summary(), chat.proposal.applies(),
-                    chat.proposal.before(), chat.proposal.after(), state, finding);
+                    chat.proposal.before(), chat.proposal.after(), state, finding, chat.proposal.entryId());
             return List.of(proposalEvent(chat, streamOf(chat), chat.proposal));
         }
         return List.of();
@@ -1850,6 +1851,7 @@ final class ChatRegistry {
         }
         var state = accept ? acceptedState(proposal.kind()) : ProposalState.REJECTED;
         chat.proposal = withState(proposal, state);
+        openFollowUp(chat);
         var answered = proposalEvent(chat, address.stream(), chat.proposal);
         if (accept && proposal.kind() == ProposalKind.REVISION && chat.planId != null) {
             // A plan's revision is accepted and queued for the plan's next task boundary.
@@ -1912,7 +1914,7 @@ final class ChatRegistry {
     private Outcome refusedRevision(Chat chat, EventScope stream, ChatProposal proposal) {
         chat.proposal = new ChatProposal(proposal.turnId(), proposal.replyTurnId(), proposal.kind(),
                 proposal.summary(), proposal.applies(), proposal.before(), proposal.after(),
-                ProposalState.REFUSED, MessageText.of(FINDING_CHECK_FAILED));
+                ProposalState.REFUSED, MessageText.of(FINDING_CHECK_FAILED), proposal.entryId());
         return new Outcome(200, chat.toResource(chat.turns.size()).toMap(),
                 List.of(proposalEvent(chat, stream, chat.proposal)), null);
     }
@@ -1971,11 +1973,31 @@ final class ChatRegistry {
     }
 
     /**
+     * Opens the start an applied follow-up proposes and records the opened entry's id on the proposal.
+     * It runs before the proposal is read or announced, unlike {@link #applyHook}, so the answer, the
+     * chat and {@code chat.proposal} name the entry. Call under the lock.
+     */
+    private void openFollowUp(Chat chat) {
+        var proposal = Objects.requireNonNull(chat.proposal);
+        if (proposal.state() != ProposalState.APPLIED || proposal.kind() != ProposalKind.FOLLOW_UP
+                || chat.subject.kind() == ChatSubjectKind.DECISION) {
+            return;
+        }
+        var entryId = facts.openFollowUp(chat.subject, proposal.after());
+        if (entryId != null) {
+            chat.proposal = new ChatProposal(proposal.turnId(), proposal.replyTurnId(), proposal.kind(),
+                    proposal.summary(), proposal.applies(), proposal.before(), proposal.after(), proposal.state(),
+                    proposal.finding(), entryId);
+        }
+    }
+
+    /**
      * @return the call of the hook that changes the subject's resource when the proposal is applied, or
-     *         {@code null} when it is not
+     *         {@code null} when it is not, or when it is a follow-up, which {@link #openFollowUp} applies
      */
     private @Nullable Runnable applyHook(ChatSubject subject, ChatProposal proposal) {
-        if (proposal.state() != ProposalState.APPLIED || subject.kind() == ChatSubjectKind.DECISION) {
+        if (proposal.state() != ProposalState.APPLIED || subject.kind() == ChatSubjectKind.DECISION
+                || proposal.kind() == ProposalKind.FOLLOW_UP) {
             return null;
         }
         var change = new AppliedProposal(subject, proposal.kind(), proposal.after());
@@ -2105,11 +2127,18 @@ final class ChatRegistry {
         }
         chat.proposal = new ChatProposal(proposal.turnId(), proposal.replyTurnId(), proposal.kind(),
                 proposal.summary(), proposal.applies(), proposal.before(), proposal.after(), answered.state(),
-                answered.finding());
+                answered.finding(), null);
+        openFollowUp(chat);
         if (!chat.proposal.isOpen() && chat.state == ChatStatus.READ_BACK) {
             chat.state = ChatStatus.TURN;
         }
-        var outcome = broadcasted(chat, event, payload, applyHook(chat.subject, chat.proposal));
+        // The entry is the one the mock's own start opened, never one the broadcast names.
+        var sent = new LinkedHashMap<>(payload);
+        sent.remove(ChatProposalEvent.FIELD_ENTRY_ID);
+        if (chat.proposal.entryId() != null) {
+            sent.put(ChatProposalEvent.FIELD_ENTRY_ID, chat.proposal.entryId());
+        }
+        var outcome = broadcasted(chat, event, sent, applyHook(chat.subject, chat.proposal));
         if (chat.proposal.state() == ProposalState.ACCEPTED && chat.proposal.kind() == ProposalKind.REVISION
                 && chat.planId != null) {
             // Another device accepted a revision: it is queued exactly as a local accept queues it.

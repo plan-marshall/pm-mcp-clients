@@ -27,7 +27,9 @@ import de.planmarshall.api.control.RegisterSummary;
 import de.planmarshall.api.control.TokenFigure;
 import de.planmarshall.api.control.WorkRow;
 import de.planmarshall.api.display.Display;
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
@@ -148,15 +150,17 @@ public final class EpicViewLevel {
      * @param projectId the project
      * @param displayName the title the runtime or the ended work row gives
      * @param endedNote how it ended
+     * @param mark the epic's identity mark from the ended work row, or {@code null}
+     * @param projectMark the project's identity mark, or {@code null}
      * @return a read-only view of an ended epic whose resource the runtime no longer serves
      */
     public static EpicViewLevel ended(Clock clock, String epicId, String projectId, String displayName,
-                        EndedNote endedNote) {
+                        EndedNote endedNote, @Nullable IdentityMark mark, @Nullable IdentityMark projectMark) {
         var resource = new EpicResource(epicId, projectId, displayName, null, "ended", false, 0, 0, 0,
                             endedNote.end(), List.of(), List.of(), 0, new RegisterSummary(0, 0, 0),
                             new RegisterSummary(0, 0, 0),
                             new EpicTokens(TokenFigure.notMeasured(), TokenFigure.notMeasured(), List.of()),
-                            List.of());
+                            List.of(), mark, projectMark);
         return new EpicViewLevel(clock, resource, endedNote);
     }
 
@@ -198,9 +202,11 @@ public final class EpicViewLevel {
      * @return the level, its breadcrumb the path {@code project › epic}
      */
     public TuiLevel level(String locale) {
-        var project = EpicViewFormatting.clean(epic.projectId());
+        var project = OverviewFormatting.marked(epic.projectMark(), EpicViewFormatting.clean(epic.projectId()));
         var title = MessageCatalogue.format(locale, "operator.epic.header.path",
-                            Map.of("project", project, "epic", EpicViewFormatting.clean(epic.epicId())));
+                            Map.of("project", project, "epic",
+                                                OverviewFormatting.marked(epic.mark(),
+                                                                    EpicViewFormatting.clean(epic.epicId()))));
         return TuiLevel.of(TuiLevel.Kind.EPIC, epic.epicId(), title);
     }
 
@@ -652,7 +658,8 @@ public final class EpicViewLevel {
 
     private TuiRow summaryRow(String locale) {
         var state = EpicViewFormatting.stateText(locale, epic);
-        var prefix = EpicViewFormatting.clean(epic.epicId()) + Glyphs.SEP + "epic   ";
+        var prefix = OverviewFormatting.marked(epic.mark(), EpicViewFormatting.clean(epic.epicId())) + Glyphs.SEP
+                            + "epic   ";
         var tail = new StringBuilder(DOT).append(EpicViewFormatting.modeText(locale, epic))
                             .append(DOT).append(EpicViewFormatting.atOnce(locale, epic.running(), epic.scope()));
         if (epic.findings().newCount() > 0) {

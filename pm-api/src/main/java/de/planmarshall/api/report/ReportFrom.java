@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -28,6 +29,8 @@ import de.planmarshall.api.json.JsonTree;
  * @param epicTitle    optional display title of the epic
  * @param planTitle    optional display title of the plan
  * @param detailLink   optional hypermedia target link
+ * @param projectMark  the project's identity mark, or {@code null} when the runtime sends none
+ * @param epicMark     the epic's identity mark, or {@code null} when the runtime sends none
  */
 public record ReportFrom(
         String projectId,
@@ -36,7 +39,9 @@ public record ReportFrom(
         @Nullable String projectTitle,
         @Nullable String epicTitle,
         @Nullable String planTitle,
-        @Nullable String detailLink
+        @Nullable String detailLink,
+        @Nullable IdentityMark projectMark,
+        @Nullable IdentityMark epicMark
 ) {
     private static final String FIELD_PROJECT_ID = "project_id";
     private static final String FIELD_EPIC_ID = "epic_id";
@@ -58,7 +63,7 @@ public record ReportFrom(
      * @param planId    optional plan identifier
      */
     public ReportFrom(String projectId, @Nullable String epicId, @Nullable String planId) {
-        this(projectId, epicId, planId, null, null, null, null);
+        this(projectId, epicId, planId, null, null, null, null, null, null);
     }
 
     /**
@@ -128,6 +133,8 @@ public record ReportFrom(
         if (epicTitle != null) map.put(FIELD_EPIC_TITLE, epicTitle);
         if (planTitle != null) map.put(FIELD_PLAN_TITLE, planTitle);
         if (detailLink != null) map.put(FIELD_DETAIL_LINK, detailLink);
+        IdentityMark.write(map, IdentityMark.PROJECT_MEMBER, projectMark);
+        IdentityMark.write(map, IdentityMark.EPIC_MEMBER, epicMark);
         return map;
     }
 
@@ -180,7 +187,9 @@ public record ReportFrom(
         var detailLink = JsonTree.string(map, FIELD_DETAIL_LINK);
         if (detailLink == null) detailLink = JsonTree.string(map, "detailLink");
 
-        return new ReportFrom(projectId, epicId, planId, projectTitle, epicTitle, planTitle, detailLink);
+        return new ReportFrom(projectId, epicId, planId, projectTitle, epicTitle, planTitle, detailLink,
+                IdentityMark.fromValue(map.get(IdentityMark.PROJECT_MEMBER)),
+                IdentityMark.fromValue(map.get(IdentityMark.EPIC_MEMBER)));
     }
 
     /**

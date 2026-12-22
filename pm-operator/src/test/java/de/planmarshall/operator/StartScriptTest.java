@@ -55,6 +55,8 @@ class StartScriptTest {
 
     private Path script;
     private Path markerDirectory;
+    /** How long the {@code java} stub of the next run stays alive unless it is stopped. */
+    private int stubSeconds = 2;
 
     @BeforeEach
     void copyScript() throws IOException {
@@ -72,7 +74,16 @@ class StartScriptTest {
         var bin = temp.resolve("bin");
         Files.createDirectories(bin);
         var java = bin.resolve("java");
-        Files.writeString(java, "#!/bin/sh\nprintf '%s\\n' \"$*\" > \"$PM_TEST_MARKER\"\nsleep 2\n");
+        // The stub ends its sleep when it is stopped, so stopping the one process leaves nothing behind.
+        // The marker is written last: once it exists, the trap is in place.
+        Files.writeString(java, """
+                            #!/bin/sh
+                            sleep "$PM_TEST_SECONDS" &
+                            sleeper=$!
+                            trap 'kill "$sleeper"; exit 0' TERM
+                            printf '%s\\n' "$*" > "$PM_TEST_MARKER"
+                            wait "$sleeper"
+                            """);
         Files.setPosixFilePermissions(java, PosixFilePermissions.fromString("rwxr-xr-x"));
     }
 
@@ -99,7 +110,9 @@ class StartScriptTest {
     @Test
     @DisplayName("a background run writes the PID file stop.sh tracks")
     void backgroundRunWritesPidFile() throws Exception {
+        stubSeconds = 60;
         var output = await(spawn("daemon", "-d", "--help"));
+        awaitMarker("daemon");
 
         assertAll(
                             () -> assertTrue(output.contains("pm-operator started in background"),
@@ -109,14 +122,13 @@ class StartScriptTest {
                                                 Files.readString(pidFile()))
         );
         var pid = Long.parseLong(Files.readString(pidFile()).strip());
-        var handle = ProcessHandle.of(pid).orElse(null);
-        if (handle != null) {
-            handle.descendants().toList().forEach(ProcessHandle::destroy);
-            handle.destroy();
-            handle.onExit().get(15, TimeUnit.SECONDS);
-            assertFalse(handle.isAlive(),
-                                "the background process has ended before the temporary tree is removed");
-        }
+        var handle = ProcessHandle.of(pid).orElseThrow(() -> new AssertionError("no process " + pid));
+        var commandLine = handle.info().commandLine().orElse("");
+        // A PID can belong to any process of the machine: only one that is the operator is stopped.
+        assertTrue(commandLine.contains("PmOperator"), "the PID file names the operator: " + commandLine);
+        handle.destroy();
+        handle.onExit().get(15, TimeUnit.SECONDS);
+        assertFalse(handle.isAlive(), "the background process has ended before the temporary tree is removed");
     }
 
     /**
@@ -163,7 +175,7 @@ class StartScriptTest {
     private void awaitMarker(String marker) throws InterruptedException {
         var deadline = System.nanoTime() + TIMEOUT.toNanos();
         while (!Files.exists(marker(marker))) {
-            assertTrue(System.nanoTime() < deadline, "the first run never reached java");
+            assertTrue(System.nanoTime() < deadline, "the " + marker + " run never reached java");
             LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20L));
             if (Thread.interrupted()) {
                 throw new InterruptedException();
@@ -174,6 +186,7 @@ class StartScriptTest {
     private Map<String, String> environment(String marker) {
         var environment = new HashMap<String, String>();
         environment.put("PM_TEST_MARKER", marker(marker).toString());
+        environment.put("PM_TEST_SECONDS", Integer.toString(stubSeconds));
         // The mock runtime is never detected: no PM_MCP_BASE means the script keeps its own.
         environment.put("HOME", temp.resolve("home").toString());
         environment.put("PATH", temp.resolve("bin") + ":/usr/bin:/bin");

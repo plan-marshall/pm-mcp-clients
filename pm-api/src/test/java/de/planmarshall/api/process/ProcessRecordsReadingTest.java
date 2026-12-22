@@ -313,7 +313,7 @@ class ProcessRecordsReadingTest {
         void shouldWriteNoAbsentMember() {
             var epicId = Generators.nonBlankStrings().next();
 
-            var epic = new EpicProcess(epicId, null, null, null, null, null, null, null, false);
+            var epic = new EpicProcess(epicId, null, null, null, null, null, null, null, false, null, null);
 
             assertAll(
                     () -> assertFalse(epic.toMap().containsKey("tokens_so_far")),

@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -24,8 +25,10 @@ import de.planmarshall.api.json.JsonTree;
  *
  * @param id    the identifier of the project, the epic, or the plan
  * @param title its title, or {@code null} where the store carries none
+ * @param mark  the identity mark of the project or epic, or {@code null} for a plan and where the runtime
+ *              sends none
  */
-public record WorkLocation(String id, @Nullable String title) {
+public record WorkLocation(String id, @Nullable String title, @Nullable IdentityMark mark) {
 
     public WorkLocation {
         Objects.requireNonNull(id, "id");
@@ -40,6 +43,7 @@ public record WorkLocation(String id, @Nullable String title) {
         if (title != null) {
             map.put("title", title);
         }
+        IdentityMark.write(map, IdentityMark.MEMBER, mark);
         return map;
     }
 
@@ -65,7 +69,8 @@ public record WorkLocation(String id, @Nullable String title) {
         if (id == null) {
             return null;
         }
-        return new WorkLocation(id, JsonTree.string(map, "title"));
+        return new WorkLocation(id, JsonTree.string(map, "title"),
+                IdentityMark.fromValue(map.get(IdentityMark.MEMBER)));
     }
 
     /**

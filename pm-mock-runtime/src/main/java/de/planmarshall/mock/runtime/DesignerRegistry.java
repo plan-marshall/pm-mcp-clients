@@ -631,7 +631,7 @@ final class DesignerRegistry {
                         List.of(), List.of(), null, null, Map.of()))
                 .toList();
         return new ProcessTree("plan", "If a plan started now",
-                new ProcessProjectRef(projectId, projectId, null), null, "execute", "planned", null,
+                new ProcessProjectRef(projectId, projectId, null, null), null, "execute", "planned", null,
                 false, 1, new ProcessTokens(0L, 0L, 0L, false, 0, 0, true, false), nodes, List.of(),
                 null, null, 0L, null, null);
     }

@@ -406,7 +406,7 @@ class RowLayoutRolesTest {
 
         private TuiRow projectRow() {
             var project = new EnrolledProject(PROJECT, PROJECT, null, ProjectReadiness.READY, null, 2, 3, 1,
-                                Instant.parse("2026-10-20T12:00:00Z"), true, false);
+                                Instant.parse("2026-10-20T12:00:00Z"), true, false, null);
             var rows = new ProjectsExplorerLevel(new ProjectExplorer(List.of(project), List.of(), List.of(),
                                 List.of()), false).rows("en",
                                 Clock.fixed(Instant.parse("2026-10-20T12:02:00Z"), ZoneOffset.UTC));

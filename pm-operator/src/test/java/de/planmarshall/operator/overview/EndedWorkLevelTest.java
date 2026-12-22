@@ -43,7 +43,7 @@ class EndedWorkLevelTest {
     @Test
     @DisplayName("empty ended work page returns non-selectable empty row")
     void emptyPage() {
-        var page = new EndedWorkPage("proj-a", List.of(), 1, 1, false, false);
+        var page = new EndedWorkPage("proj-a", List.of(), 1, 1, false, false, null);
         var level = new EndedWorkLevel(page);
         var rows = level.rows("en", clock, false);
 
@@ -56,7 +56,7 @@ class EndedWorkLevelTest {
     @Test
     @DisplayName("level metadata contains project breadcrumb")
     void levelMetadata() {
-        var page = new EndedWorkPage("proj-a", List.of(), 1, 1, false, false);
+        var page = new EndedWorkPage("proj-a", List.of(), 1, 1, false, false, null);
         var level = new EndedWorkLevel(page).level("en");
 
         assertEquals(TuiLevel.Kind.ENDED, level.kind());
@@ -68,11 +68,12 @@ class EndedWorkLevelTest {
     @DisplayName("ended plan and epic rows render outcomes, PR numbers and timestamps")
     void endedItemsFormatting() {
         var planItem = new EndedWorkItem("pln-1", "plan", "Plan Completed", "merged", null,
-                            101, "https://github.com/org/repo/pull/101", "Merged successfully", baseInstant.minusSeconds(3600));
+                            101, "https://github.com/org/repo/pull/101", "Merged successfully", baseInstant.minusSeconds(3600),
+                            null);
         var epicItem = new EndedWorkItem("epc-1", "epic", "Epic Done", null, "completed",
-                            null, null, "All plans verified", baseInstant.minusSeconds(7200));
+                            null, null, "All plans verified", baseInstant.minusSeconds(7200), null);
 
-        var page = new EndedWorkPage("proj-a", List.of(planItem, epicItem), 1, 2, false, true);
+        var page = new EndedWorkPage("proj-a", List.of(planItem, epicItem), 1, 2, false, true, null);
         var level = new EndedWorkLevel(page);
         var rows = level.rows("en", clock, false);
 
@@ -103,11 +104,11 @@ class EndedWorkLevelTest {
     @DisplayName("ended rows draw the outcome in the state cell with its role, the kind and title, and the facts")
     void endedRowsUseTheGrid() {
         var planItem = new EndedWorkItem("pln-1", "plan", "Plan Completed", "merged", null,
-                            101, null, "Merged successfully", baseInstant.minusSeconds(3600));
+                            101, null, "Merged successfully", baseInstant.minusSeconds(3600), null);
         var epicItem = new EndedWorkItem("epc-1", "epic", "Epic Done", null, "completed",
-                            null, null, null, baseInstant.minusSeconds(7200));
+                            null, null, null, baseInstant.minusSeconds(7200), null);
         var level = new EndedWorkLevel(new EndedWorkPage("proj-a", List.of(planItem, epicItem), 1, 1,
-                            false, false));
+                            false, false, null));
         var rows = level.rows("en", clock, false);
 
         for (var columns : new int[]{100, 160}) {
@@ -132,9 +133,9 @@ class EndedWorkLevelTest {
         var longId = "pln-" + Generators.letterStrings(4, 8).next();
         var longTitle = Generators.letterStrings(70, 90).next();
         var wide = new EndedWorkItem(longId, "plan", longTitle, "merged", null, 101, null, null,
-                            baseInstant.minusSeconds(3600));
+                            baseInstant.minusSeconds(3600), null);
         var wideRow = new EndedWorkLevel(new EndedWorkPage("proj-a", List.of(wide), 1, 1, false,
-                            false)).rows("en", clock, false).getFirst().layout();
+                            false, null)).rows("en", clock, false).getFirst().layout();
         assertNotNull(wideRow);
         var at80Cells = wideRow.compose(80, false);
         var at80 = text(at80Cells);
@@ -177,17 +178,19 @@ class EndedWorkLevelTest {
     @Test
     @DisplayName("appendOlderPage advances pagination state and appends deduplicated items")
     void appendOlderPage() {
-        var item1 = new EndedWorkItem("pln-1", "plan", "Plan 1", "merged", null, null, null, null, baseInstant.minusSeconds(3600));
-        var item2 = new EndedWorkItem("pln-2", "plan", "Plan 2", "abandoned", null, null, null, null, baseInstant.minusSeconds(7200));
+        var item1 = new EndedWorkItem("pln-1", "plan", "Plan 1", "merged", null, null, null, null,
+                            baseInstant.minusSeconds(3600), null);
+        var item2 = new EndedWorkItem("pln-2", "plan", "Plan 2", "abandoned", null, null, null, null,
+                            baseInstant.minusSeconds(7200), null);
 
-        var page1 = new EndedWorkPage("proj-a", List.of(item1), 1, 2, false, true);
+        var page1 = new EndedWorkPage("proj-a", List.of(item1), 1, 2, false, true, null);
         var level = new EndedWorkLevel(page1);
 
         assertEquals(1, level.currentPage());
         assertTrue(level.hasOlder());
         assertEquals(1, level.items().size());
 
-        var page2 = new EndedWorkPage("proj-a", List.of(item1, item2), 2, 2, true, false);
+        var page2 = new EndedWorkPage("proj-a", List.of(item1, item2), 2, 2, true, false, null);
         level.appendOlderPage(page2);
 
         assertEquals(2, level.currentPage());
@@ -200,11 +203,11 @@ class EndedWorkLevelTest {
     @DisplayName("localizes outcomes in German and sanitizes raw reason tokens")
     void germanOutcomeLocalization() {
         var planItem = new EndedWorkItem("pln-1", "plan", "Plan Clean", "no-change", null,
-                            null, null, null, baseInstant.minusSeconds(3600));
+                            null, null, null, baseInstant.minusSeconds(3600), null);
         var epicItem = new EndedWorkItem("epc-1", "epic", "Epic Cancelled", null, "cancelled",
-                            null, null, null, baseInstant.minusSeconds(7200));
+                            null, null, null, baseInstant.minusSeconds(7200), null);
 
-        var page = new EndedWorkPage("proj-a", List.of(planItem, epicItem), 1, 1, false, false);
+        var page = new EndedWorkPage("proj-a", List.of(planItem, epicItem), 1, 1, false, false, null);
         var level = new EndedWorkLevel(page);
         var rows = level.rows("de", clock, false);
 
@@ -220,19 +223,22 @@ class EndedWorkLevelTest {
     @Test
     @DisplayName("refreshFirstPage preserves older items while updating page 1")
     void refreshFirstPagePreservesOlder() {
-        var item1 = new EndedWorkItem("pln-1", "plan", "Plan 1", "merged", null, null, null, null, baseInstant.minusSeconds(3600));
-        var item2 = new EndedWorkItem("pln-2", "plan", "Plan 2", "abandoned", null, null, null, null, baseInstant.minusSeconds(7200));
+        var item1 = new EndedWorkItem("pln-1", "plan", "Plan 1", "merged", null, null, null, null,
+                            baseInstant.minusSeconds(3600), null);
+        var item2 = new EndedWorkItem("pln-2", "plan", "Plan 2", "abandoned", null, null, null, null,
+                            baseInstant.minusSeconds(7200), null);
 
-        var page1 = new EndedWorkPage("proj-a", List.of(item1), 1, 2, false, true);
+        var page1 = new EndedWorkPage("proj-a", List.of(item1), 1, 2, false, true, null);
         var level = new EndedWorkLevel(page1);
 
-        var page2 = new EndedWorkPage("proj-a", List.of(item2), 2, 2, true, false);
+        var page2 = new EndedWorkPage("proj-a", List.of(item2), 2, 2, true, false, null);
         level.appendOlderPage(page2);
         assertEquals(2, level.items().size());
 
         // Refresh with fresh item 0 on page 1
-        var item0 = new EndedWorkItem("pln-0", "plan", "Plan Fresh", "merged", null, null, null, null, baseInstant.minusSeconds(60));
-        var freshPage1 = new EndedWorkPage("proj-a", List.of(item0, item1), 1, 2, false, true);
+        var item0 = new EndedWorkItem("pln-0", "plan", "Plan Fresh", "merged", null, null, null, null,
+                            baseInstant.minusSeconds(60), null);
+        var freshPage1 = new EndedWorkPage("proj-a", List.of(item0, item1), 1, 2, false, true, null);
         level.refreshFirstPage(freshPage1);
 
         assertEquals(3, level.items().size());

@@ -58,6 +58,7 @@ Streams: *R* the runtime-wide stream, *P* a plan's, *E* an epic's, *W* a project
 
 |`project.work_started`, `project.work_ended` |R |`project_id` (the project gained or lost running work)
 |`project.changed` |R |`project_id`, the fields that changed (display name, readiness, released)
+|`project.mark_changed` |R |`project_id` and the project's identity `mark` (`letters`, `colour`, `glyph` where the operator chose one), set on the identity step or changed in the project's settings
 |`scope.started` |R, E |`kind` (`plan`, `epic`), `id`, `project_id`, `epic_id`, `title`
 |`scope.ended` |R, E |`kind`, `id`, `outcome` or `terminal_reason`, `reason`
 |`phase.changed` |R, P, E |`plan_id`, `phase`, `phase_entered_at`
@@ -95,6 +96,7 @@ Streams: *R* the runtime-wide stream, *P* a plan's, *E* an epic's, *W* a project
 |`epic.auto_changed` |E |`auto_start`
 |`epic.register_changed` |E |`register` (`findings`, `watches`), the item's id
 |`epic.decomposition_changed` |E |the draft's state
+|`epic.mark_changed` |R, E |`epic_id`, `project_id` and the epic's identity `mark`, set when the epic starts or changed in its settings
 |===
 
 [#chat-events]

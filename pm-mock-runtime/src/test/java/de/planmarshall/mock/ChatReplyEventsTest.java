@@ -425,7 +425,7 @@ class ChatReplyEventsTest {
                 new ChatSubject(ChatSubjectKind.DECISION, "fix-relay/" + question), source.role(),
                 ChatScopeKind.DECISION, ChatStatus.READ_BACK, source.context(),
                 new ChatProposal(proposal.turnId(), proposal.replyTurnId(), ProposalKind.ANSWER, proposal.summary(),
-                        proposal.applies(), proposal.before(), proposal.after(), proposal.state(), null),
+                        proposal.applies(), proposal.before(), proposal.after(), proposal.state(), null, null),
                 source.turns(), null);
 
         var base = new ScenarioRegistry().resolve(CHAT_STATE);

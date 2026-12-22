@@ -78,28 +78,28 @@ class OverviewFormattingTest {
     @Test
     @DisplayName("needsOperator evaluates plans correctly, ignoring paused alone")
     void planNeedsOperator() {
-        var normalPlan = new ActivePlanSummary("p1", "Normal", "execute", "running", null, null, null, 0, 0, null, null, null, null, null, null, null, null, null);
+        var normalPlan = new ActivePlanSummary("p1", "Normal", "execute", "running", null, null, null, 0, 0, null, null, null, null, null, null, null, null, null, null);
         assertFalse(OverviewFormatting.needsOperator(normalPlan));
 
-        var pausedPlan = new ActivePlanSummary("p2", "Paused", "execute", "paused", null, null, null, 0, 0, null, null, null, null, null, "paused", 1, null, null);
+        var pausedPlan = new ActivePlanSummary("p2", "Paused", "execute", "paused", null, null, null, 0, 0, null, null, null, null, null, "paused", 1, null, null, null);
         assertFalse(OverviewFormatting.needsOperator(pausedPlan));
 
-        var decisionPlan = new ActivePlanSummary("p3", "Waiting", "refine", "waiting_for_you", null, null, null, 0, 0, null, null, null, null, null, "decision", 1, null, null);
+        var decisionPlan = new ActivePlanSummary("p3", "Waiting", "refine", "waiting_for_you", null, null, null, 0, 0, null, null, null, null, null, "decision", 1, null, null, null);
         assertTrue(OverviewFormatting.needsOperator(decisionPlan));
     }
 
     @Test
     @DisplayName("needsOperator evaluates projects and setup correctly")
     void projectNeedsOperator() {
-        var normalProject = new ProjectSummary("proj1", "Proj 1", 1, 0, 0, null, false, null);
+        var normalProject = new ProjectSummary("proj1", "Proj 1", 1, 0, 0, null, false, null, null);
         assertFalse(OverviewFormatting.needsOperator(normalProject));
         assertEquals(0, OverviewFormatting.projectAttentionCount(normalProject));
 
-        var setupProject = new ProjectSummary("proj2", "Proj 2", 0, 0, 0, null, true, null);
+        var setupProject = new ProjectSummary("proj2", "Proj 2", 0, 0, 0, null, true, null, null);
         assertTrue(OverviewFormatting.needsOperator(setupProject));
         assertEquals(1, OverviewFormatting.projectAttentionCount(setupProject));
 
-        var busyProject = new ProjectSummary("proj3", "Proj 3", 2, 1, 3, null, false, null);
+        var busyProject = new ProjectSummary("proj3", "Proj 3", 2, 1, 3, null, false, null, null);
         assertTrue(OverviewFormatting.needsOperator(busyProject));
         assertEquals(3, OverviewFormatting.projectAttentionCount(busyProject));
     }
@@ -107,9 +107,12 @@ class OverviewFormattingTest {
     @Test
     @DisplayName("sortProjects keeps the order the runtime serves, activity moves no row")
     void sortProjectsKeepsServedOrder() {
-        var p1 = new ProjectSummary("p1", "Old Normal", 1, 0, 0, null, false, Instant.parse("2026-10-20T10:00:00Z"));
-        var p2 = new ProjectSummary("p2", "New Normal", 1, 0, 0, null, false, Instant.parse("2026-10-20T11:00:00Z"));
-        var p3 = new ProjectSummary("p3", "Attention", 1, 0, 1, null, false, Instant.parse("2026-10-20T09:00:00Z"));
+        var p1 = new ProjectSummary("p1", "Old Normal", 1, 0, 0, null, false, Instant.parse("2026-10-20T10:00:00Z"),
+                            null);
+        var p2 = new ProjectSummary("p2", "New Normal", 1, 0, 0, null, false, Instant.parse("2026-10-20T11:00:00Z"),
+                            null);
+        var p3 = new ProjectSummary("p3", "Attention", 1, 0, 1, null, false, Instant.parse("2026-10-20T09:00:00Z"),
+                            null);
 
         var sorted = OverviewFormatting.sortProjects(List.of(p1, p2, p3));
         assertEquals(List.of("p1", "p2", "p3"), sorted.stream().map(ProjectSummary::projectId).toList());
@@ -118,8 +121,8 @@ class OverviewFormattingTest {
     @Test
     @DisplayName("sortPlans keeps the order the runtime serves, activity moves no row")
     void sortPlansKeepsServedOrder() {
-        var plan1 = new ActivePlanSummary("p1", "Normal", "execute", "running", null, null, null, 0, 0, null, null, null, null, null, null, null, null, null);
-        var plan2 = new ActivePlanSummary("p2", "Needs Attention", "refine", "waiting", null, null, null, 0, 0, null, null, null, null, null, "decision", 1, null, null);
+        var plan1 = new ActivePlanSummary("p1", "Normal", "execute", "running", null, null, null, 0, 0, null, null, null, null, null, null, null, null, null, null);
+        var plan2 = new ActivePlanSummary("p2", "Needs Attention", "refine", "waiting", null, null, null, 0, 0, null, null, null, null, null, "decision", 1, null, null, null);
 
         var sorted = OverviewFormatting.sortPlans(List.of(plan1, plan2));
         assertEquals(List.of("p1", "p2"), sorted.stream().map(ActivePlanSummary::planId).toList());
@@ -128,11 +131,12 @@ class OverviewFormattingTest {
     @Test
     @DisplayName("sortEpics keeps the order the runtime serves, activity moves no row")
     void sortEpicsKeepsServedOrder() {
-        var childPlan1 = new ActivePlanSummary("cp1", "Normal Child", "execute", "running", null, null, null, 0, 0, null, null, null, null, null, null, null, null, null);
-        var childPlan2 = new ActivePlanSummary("cp2", "Needs Child", "refine", "waiting", null, null, null, 0, 0, null, null, null, null, null, "decision", 1, null, null);
+        var childPlan1 = new ActivePlanSummary("cp1", "Normal Child", "execute", "running", null, null, null, 0, 0, null, null, null, null, null, null, null, null, null, null);
+        var childPlan2 = new ActivePlanSummary("cp2", "Needs Child", "refine", "waiting", null, null, null, 0, 0, null, null, null, null, null, "decision", 1, null, null, null);
 
-        var epic1 = new ActiveEpicSummary("e1", "Normal Epic", null, 1, 0, 0, 1, null, null, List.of(childPlan1));
-        var epic2 = new ActiveEpicSummary("e2", "Has Attention Child", null, 1, 0, 0, 1, null, null, List.of(childPlan2));
+        var epic1 = new ActiveEpicSummary("e1", "Normal Epic", null, 1, 0, 0, 1, null, null, List.of(childPlan1), null);
+        var epic2 = new ActiveEpicSummary("e2", "Has Attention Child", null, 1, 0, 0, 1, null, null, List.of(childPlan2),
+                            null);
 
         var sorted = OverviewFormatting.sortEpics(List.of(epic1, epic2));
         assertEquals(List.of("e1", "e2"), sorted.stream().map(ActiveEpicSummary::epicId).toList());
@@ -199,9 +203,11 @@ class OverviewFormattingTest {
     @Test
     @DisplayName("sortPlans and sortProjects keep the served order with null instants")
     void sortComparatorTransitivity() {
-        var p1 = new ProjectSummary("p1", "With Instant 10", 1, 0, 0, null, false, baseInstant.minusSeconds(100));
-        var p2 = new ProjectSummary("p2", "Null Instant", 1, 0, 0, null, false, null);
-        var p3 = new ProjectSummary("p3", "With Instant 20", 1, 0, 0, null, false, baseInstant.minusSeconds(50));
+        var p1 = new ProjectSummary("p1", "With Instant 10", 1, 0, 0, null, false, baseInstant.minusSeconds(100),
+                            null);
+        var p2 = new ProjectSummary("p2", "Null Instant", 1, 0, 0, null, false, null, null);
+        var p3 = new ProjectSummary("p3", "With Instant 20", 1, 0, 0, null, false, baseInstant.minusSeconds(50),
+                            null);
 
         var sorted = OverviewFormatting.sortProjects(List.of(p1, p2, p3));
         assertEquals(List.of("p1", "p2", "p3"), sorted.stream().map(ProjectSummary::projectId).toList());
@@ -314,15 +320,17 @@ class OverviewFormattingTest {
     @Test
     @DisplayName("needsOperator for ActiveEpicSummary evaluates plans presence")
     void epicNeedsOperator() {
-        var epicNoPlans = new ActiveEpicSummary("e0", "Empty", null, 0, 0, 0, 0, null, null, null);
+        var epicNoPlans = new ActiveEpicSummary("e0", "Empty", null, 0, 0, 0, 0, null, null, null, null);
         assertFalse(OverviewFormatting.needsOperator(epicNoPlans));
 
-        var normalPlan = new ActivePlanSummary("p1", "Normal", "execute", "running", null, null, null, 0, 0, null, null, null, null, null, null, null, null, null);
-        var epicWithNormal = new ActiveEpicSummary("e1", "Normal", null, 1, 0, 0, 1, null, null, List.of(normalPlan));
+        var normalPlan = new ActivePlanSummary("p1", "Normal", "execute", "running", null, null, null, 0, 0, null, null, null, null, null, null, null, null, null, null);
+        var epicWithNormal = new ActiveEpicSummary("e1", "Normal", null, 1, 0, 0, 1, null, null, List.of(normalPlan),
+                            null);
         assertFalse(OverviewFormatting.needsOperator(epicWithNormal));
 
-        var attentionPlan = new ActivePlanSummary("p2", "Attention", "refine", "waiting", null, null, null, 0, 0, null, null, null, null, null, "decision", 1, null, null);
-        var epicWithAttention = new ActiveEpicSummary("e2", "Attention", null, 1, 1, 0, 0, "decision", 1, List.of(attentionPlan));
+        var attentionPlan = new ActivePlanSummary("p2", "Attention", "refine", "waiting", null, null, null, 0, 0, null, null, null, null, null, "decision", 1, null, null, null);
+        var epicWithAttention = new ActiveEpicSummary("e2", "Attention", null, 1, 1, 0, 0, "decision", 1, List.of(attentionPlan),
+                            null);
         assertTrue(OverviewFormatting.needsOperator(epicWithAttention));
     }
 
@@ -341,9 +349,12 @@ class OverviewFormattingTest {
     @EnumSource(NeedsOperatorKind.class)
     @DisplayName("formatNeedsItem methods cover the subject, the kind word, blocks and since of every kind")
     void needsItemFormattingExhaustive(NeedsOperatorKind kind) {
-        var project = new WorkLocation(Generators.letterStrings(4, 12).next(), Generators.letterStrings(4, 12).next());
-        var epic = new WorkLocation(Generators.letterStrings(4, 12).next(), Generators.letterStrings(4, 12).next());
-        var plan = new WorkLocation(Generators.letterStrings(4, 12).next(), Generators.letterStrings(4, 12).next());
+        var project = new WorkLocation(Generators.letterStrings(4, 12).next(), Generators.letterStrings(4, 12).next(),
+                            null);
+        var epic = new WorkLocation(Generators.letterStrings(4, 12).next(), Generators.letterStrings(4, 12).next(),
+                            null);
+        var plan = new WorkLocation(Generators.letterStrings(4, 12).next(), Generators.letterStrings(4, 12).next(),
+                            null);
         var recent = baseInstant.minusSeconds(120);
 
         assertNull(OverviewFormatting.needsKeyForKind(null));
@@ -405,9 +416,9 @@ class OverviewFormattingTest {
      */
     static Stream<Arguments> needsItemCommands() {
         var recent = Instant.parse("2026-10-20T11:58:00Z");
-        var project = new WorkLocation("proj-1", "Proj");
-        var epic = new WorkLocation("epic-1", "Epic");
-        var plan = new WorkLocation("plan-1", "Plan");
+        var project = new WorkLocation("proj-1", "Proj", null);
+        var epic = new WorkLocation("epic-1", "Epic", null);
+        var plan = new WorkLocation("plan-1", "Plan", null);
         return Stream.of(
                             Arguments.of(NeedsOperatorKind.DECISION, new NeedsOperatorItem(NeedsOperatorKind.DECISION,
                                                 "/api/v1/decisions/Q-001", project, null, plan, recent, "plan"), "answer Q-001"),
@@ -441,9 +452,9 @@ class OverviewFormattingTest {
     @Test
     @DisplayName("the printed commands follow the design's kind table, word by word")
     void needsItemCommandsFollowTheDesignTable() {
-        var plan = new WorkLocation("plan-1", "Plan");
-        var epic = new WorkLocation("epic-1", "Epic");
-        var project = new WorkLocation("proj-1", "Project");
+        var plan = new WorkLocation("plan-1", "Plan", null);
+        var epic = new WorkLocation("epic-1", "Epic", null);
+        var project = new WorkLocation("proj-1", "Project", null);
 
         assertEquals(List.of("answer", "Q-7"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
                             NeedsOperatorKind.WAIVER, "/api/v1/decisions/Q-7", null, null, plan, null, "nothing")));
@@ -479,9 +490,9 @@ class OverviewFormattingTest {
     @DisplayName("a place without a title is named as Display.title names it, never by its bare id")
     void needsItemSubjectFollowsDisplayTitle() {
         var untitled = new NeedsOperatorItem(NeedsOperatorKind.STALLED, null, null, null,
-                            new WorkLocation("plan-untitled-7", null), null, "nothing");
+                            new WorkLocation("plan-untitled-7", null, null), null, "nothing");
         var blank = new NeedsOperatorItem(NeedsOperatorKind.STALLED, null, null, null,
-                            new WorkLocation("plan-untitled-7", "  "), null, "nothing");
+                            new WorkLocation("plan-untitled-7", "  ", null), null, "nothing");
 
         var english = OverviewFormatting.formatNeedsItemSubject(untitled, "en");
         var german = OverviewFormatting.formatNeedsItemSubject(untitled, "de");
@@ -491,7 +502,7 @@ class OverviewFormattingTest {
         assertEquals(english, OverviewFormatting.formatNeedsItemSubject(blank, "en"));
         assertFalse(english.contains("plan-untitled-7"), english);
         assertEquals("Plan", OverviewFormatting.formatNeedsItemSubject(new NeedsOperatorItem(
-                            NeedsOperatorKind.STALLED, null, null, null, new WorkLocation("plan-1", "Plan"), null,
+                            NeedsOperatorKind.STALLED, null, null, null, new WorkLocation("plan-1", "Plan", null), null,
                             "nothing"), "en"));
     }
 
@@ -566,7 +577,7 @@ class OverviewFormattingTest {
     @DisplayName("the ASCII need row converts every field and keeps the command whole within the width")
     void asciiNeedsRowFitsTheWidth() {
         var item = new NeedsOperatorItem(NeedsOperatorKind.CONDITION, null, null, null,
-                            new WorkLocation("plan-\u00e4", "\u00dcbersicht der \u00c4nderungen"),
+                            new WorkLocation("plan-\u00e4", "\u00dcbersicht der \u00c4nderungen", null),
                             baseInstant.minusSeconds(120), "plan");
         var row = OverviewFormatting.printedNeedsRow(1, item, "de", clock, 70, true);
 

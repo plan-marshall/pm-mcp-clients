@@ -98,7 +98,7 @@ class StatusCommandTest {
     @Test
     @DisplayName("a project whose detail read is refused is shown as the project row alone")
     void projectWithoutDetailIsShownAsTheRowAlone() throws Exception {
-        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 1, null, false, Instant.now());
+        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 1, null, false, Instant.now(), null);
         var overview = new ProjectOverviewResponse(List.of(project));
         var plan = new ActivePlanSummary(
                             "plan-1",
@@ -118,9 +118,10 @@ class StatusCommandTest {
                             null,
                             1,
                             null,
+                            null,
                             null
         );
-        var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of());
+        var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of(), null);
 
         fixture.start((request, response) -> {
             if ("/api/v1/projects".equals(request.target())) {
@@ -145,7 +146,7 @@ class StatusCommandTest {
     @Test
     @DisplayName("in German, status output contains no English attention literal when needs kind is null")
     void noEnglishLiteralInGerman() throws Exception {
-        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 1, null, false, Instant.now());
+        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 1, null, false, Instant.now(), null);
         var overview = new ProjectOverviewResponse(List.of(project));
         var plan = new ActivePlanSummary(
                             "plan-1",
@@ -165,9 +166,10 @@ class StatusCommandTest {
                             null,
                             1,
                             null,
+                            null,
                             null
         );
-        var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of());
+        var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of(), null);
 
         fixture.start((request, response) -> {
             if ("/api/v1/projects".equals(request.target())) {
@@ -242,14 +244,14 @@ class StatusCommandTest {
     @Test
     @DisplayName("status walks every needs page, filters them to the selection, and keeps a complete pull-request URL")
     void statusProjectFilterDrivesNeedsPagesAndKeepsPullRequestUrlsWhole() throws Exception {
-        var first = new ProjectSummary("prj-1", "Project One", 1, 0, 2, "decision", false, Instant.now());
-        var second = new ProjectSummary("prj-2", "Project Two", 1, 0, 1, "decision", false, Instant.now());
+        var first = new ProjectSummary("prj-1", "Project One", 1, 0, 2, "decision", false, Instant.now(), null);
+        var second = new ProjectSummary("prj-2", "Project Two", 1, 0, 1, "decision", false, Instant.now(), null);
         var url = "https://github.com/plan-marshall/pm-mcp-clients/pull/214";
         var plan = new ActivePlanSummary("plan-1",
                             "A plan title long enough to leave no room for the state when it is not cut",
                             "execute", "waiting_for_you", null, Instant.now(), Instant.now(), 1, 2,
-                            null, null, 214, url, null, "decision", 1, null, null);
-        var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of());
+                            null, null, 214, url, null, "decision", 1, null, null, null);
+        var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of(), null);
         var pageOne = "{\"page\":1,\"total_pages\":2,\"has_newer\":false,\"has_older\":true,\"total\":3,\"items\":["
                             + "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-1\","
                             + "\"project\":{\"id\":\"prj-1\",\"title\":\"Project One\"},"
@@ -301,8 +303,8 @@ class StatusCommandTest {
     @Test
     @DisplayName("a later needs page failure keeps the loaded rows and names the incomplete page")
     void statusKeepsNeedsFromLoadedPagesAndReportsFailure() throws Exception {
-        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 1, "decision", false, Instant.now());
-        var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(), List.of(), List.of());
+        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 1, "decision", false, Instant.now(), null);
+        var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(), List.of(), List.of(), null);
         var pageOne = "{\"page\":1,\"total_pages\":2,\"has_newer\":false,\"has_older\":true,\"total\":2,\"items\":["
                             + "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-1\","
                             + "\"project\":{\"id\":\"prj-1\",\"title\":\"Project One\"},"
@@ -337,12 +339,12 @@ class StatusCommandTest {
     @Test
     @DisplayName("status names every need with its command, fits 80 columns and keeps the needs list on TERM=dumb")
     void statusNamesEveryNeedWithItsCommand() throws Exception {
-        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 2, "decision", false, Instant.now());
+        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 2, "decision", false, Instant.now(), null);
         var overview = new ProjectOverviewResponse(List.of(project));
         var plan = new ActivePlanSummary("plan-1", "A plan with a very long title that would overflow a wide row",
                             "execute", "waiting_for_you", null, Instant.now(), Instant.now(), 1, 2,
-                            null, null, null, null, null, "decision", 1, null, null);
-        var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of());
+                            null, null, null, null, null, "decision", 1, null, null, null);
+        var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of(), null);
         var needs = "{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,\"total\":4,\"items\":["
                             + "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-7\","
                             + "\"project\":{\"id\":\"prj-1\",\"title\":\"Project One\"},"
@@ -390,19 +392,19 @@ class StatusCommandTest {
         var epicTitle = "Epic " + Generators.letterStrings(4, 8).next();
         var running = new ActivePlanSummary("pln-1", "Running Plan", "execute", "running",
                             null, Instant.now(), Instant.now(), 1, 2, epicId, epicTitle,
-                            null, null, null, null, null, null, null);
+                            null, null, null, null, null, null, null, null);
         var pausing = new ActivePlanSummary("pln-2", "Pausing Plan", "execute", "pausing",
                             "task", Instant.now(), Instant.now(), 1, 2, epicId, epicTitle,
-                            null, null, null, null, null, null, null);
+                            null, null, null, null, null, null, null, null);
         var waiting = new ActivePlanSummary("pln-3", "Waiting Plan", "refine", "waiting_for_you",
                             null, Instant.now(), Instant.now(), 0, 2, epicId, epicTitle,
-                            null, null, null, "decision", 1, null, null);
+                            null, null, null, "decision", 1, null, null, null);
         var epic = new ActiveEpicSummary(epicId, epicTitle, Instant.now(), 3, 2,
-                            0, 5, null, null, List.of(running, pausing, waiting));
-        var summary = new ProjectSummary(projectId, "Project Alpha", 3, 1, 0, null, false, Instant.now());
+                            0, 5, null, null, List.of(running, pausing, waiting), null);
+        var summary = new ProjectSummary(projectId, "Project Alpha", 3, 1, 0, null, false, Instant.now(), null);
         var overview = new ProjectOverviewResponse(List.of(summary));
         var detail = new ProjectDetailResponse(projectId, "Project Alpha",
-                            List.of(running, pausing, waiting), List.of(epic), List.of());
+                            List.of(running, pausing, waiting), List.of(epic), List.of(), null);
 
         fixture.start((request, response) -> {
             if ("/api/v1/projects".equals(request.target())) {

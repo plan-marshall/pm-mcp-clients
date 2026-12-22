@@ -976,8 +976,9 @@ class EntryFlowTest {
             var entryId = Generators.letterStrings(4, 10).next();
             var otherDir = Generators.letterStrings(4, 10).next();
             var withLink = new BeingAddedProject("/tmp/" + otherDir, "build", 1, 5,
-                                "/api/v1/entries/" + entryId + "/continue", "/api/v1/entries/" + entryId + "/abandon");
-            var withoutLink = new BeingAddedProject("/tmp/beta", "test", 2, 5, null, null);
+                                "/api/v1/entries/" + entryId + "/continue", "/api/v1/entries/" + entryId + "/abandon",
+                                null);
+            var withoutLink = new BeingAddedProject("/tmp/beta", "test", 2, 5, null, null, null);
             fixture.start((request, response) -> {
                 if ("/api/v1/project-onboardings".equals(request.target())) {
                     response.json(200, "{\"onboardings\":[" + withLink.toJson() + "," + withoutLink.toJson() + "]}");

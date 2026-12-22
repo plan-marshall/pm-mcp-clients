@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.overview.NeedsOperatorItem;
@@ -46,6 +47,7 @@ import de.planmarshall.api.overview.NeedsOperatorItem;
  * @param waiverReason  the reason submitted by the asking role if applicable
  * @param project       the project the decision belongs to, if the runtime names one
  * @param plan          the plan the decision belongs to, if the runtime names one
+ * @param projectMark   the project's identity mark, or {@code null} when the runtime sends none
  */
 public record DecisionEnvelope(
         String id,
@@ -67,7 +69,8 @@ public record DecisionEnvelope(
         @Nullable String waiverResult,
         @Nullable String waiverReason,
         @Nullable String project,
-        @Nullable String plan
+        @Nullable String plan,
+        @Nullable IdentityMark projectMark
 ) {
     private static final String TITLE_KEY = "title";
     private static final String SUBJECT_KEY = "subject";
@@ -120,6 +123,7 @@ public record DecisionEnvelope(
         if (waiverReason != null) map.put("waiver_reason", waiverReason);
         if (project != null) map.put("project", project);
         if (plan != null) map.put("plan", plan);
+        IdentityMark.write(map, IdentityMark.PROJECT_MEMBER, projectMark);
 
         return map;
     }
@@ -183,7 +187,8 @@ public record DecisionEnvelope(
                 deliveredAt(JsonTree.string(map, "delivered_at")),
                 isWaiver, firstString(map, "waiver_gate", "gate"), firstString(map, "waiver_result", "result"),
                 firstString(map, "waiver_reason", "reason"),
-                JsonTree.string(map, "project"), JsonTree.string(map, "plan")
+                JsonTree.string(map, "project"), JsonTree.string(map, "plan"),
+                IdentityMark.fromValue(map.get(IdentityMark.PROJECT_MEMBER))
         );
     }
 

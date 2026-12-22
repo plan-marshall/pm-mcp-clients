@@ -55,6 +55,23 @@ class EventNameTest {
                 () -> assertEquals(streams, name.streams().stream().map(EventStream::wire).toList()));
     }
 
+    static Stream<Arguments> markEvents() {
+        return Stream.of(
+                Arguments.of("project.mark_changed", List.of("R")),
+                Arguments.of("epic.mark_changed", List.of("R", "E")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("markEvents")
+    @DisplayName("the two mark events are members and are sent on exactly their catalogue streams")
+    void markEventsWithTheirStreams(String wire, List<String> streams) {
+        var name = EventName.fromWire(wire);
+
+        assertAll(
+                () -> assertEquals(wire, name.wire()),
+                () -> assertEquals(streams, name.streams().stream().map(EventStream::wire).toList()));
+    }
+
     @Test
     @DisplayName("every member declares at least one stream, and the declaration cannot be changed")
     void everyMemberHasAStream() {

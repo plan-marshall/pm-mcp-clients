@@ -159,9 +159,9 @@ class NeedsItemCommandsTest {
         var epicId = Generators.letterStrings(4, 12).next();
         var projectId = Generators.letterStrings(4, 12).next();
         var decisionId = Generators.letterStrings(4, 12).next();
-        var plan = new WorkLocation(planId, null);
-        var epic = new WorkLocation(epicId, null);
-        var project = new WorkLocation(projectId, null);
+        var plan = new WorkLocation(planId, null, null);
+        var epic = new WorkLocation(epicId, null, null);
+        var project = new WorkLocation(projectId, null, null);
         var items = List.of(
                             item(kind, "/api/v1/decisions/" + decisionId, project, epic, plan, "plan"),
                             item(kind, "/api/v1/plans/" + planId, null, null, plan, "plan"),
@@ -183,11 +183,11 @@ class NeedsItemCommandsTest {
     void landingFailedOpensTheEpic() {
         var planId = Generators.letterStrings(4, 12).next();
         var epicId = Generators.letterStrings(4, 12).next();
-        var plan = new WorkLocation(planId, null);
+        var plan = new WorkLocation(planId, null, null);
 
         assertEquals("epic " + epicId, OverviewFormatting.formatNeedsItemCommand(item(
                             NeedsOperatorKind.LANDING_FAILED, "/api/v1/plans/" + planId, null,
-                            new WorkLocation(epicId, null), plan, "plan")));
+                            new WorkLocation(epicId, null, null), plan, "plan")));
         assertEquals("plan " + planId, OverviewFormatting.formatNeedsItemCommand(item(
                                                 NeedsOperatorKind.LANDING_FAILED, "/api/v1/plans/" + planId, null, null, plan, "plan")),
                             "a plan's id names no epic, so the plan alone opens that plan");
@@ -198,8 +198,8 @@ class NeedsItemCommandsTest {
     void decisionTakesItsIdFromTheLink() {
         var decisionId = Generators.letterStrings(4, 12).next();
         var item = item(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + decisionId,
-                            new WorkLocation(Generators.letterStrings(4, 12).next(), null), null,
-                            new WorkLocation(Generators.letterStrings(4, 12).next(), null), "plan");
+                            new WorkLocation(Generators.letterStrings(4, 12).next(), null, null), null,
+                            new WorkLocation(Generators.letterStrings(4, 12).next(), null, null), "plan");
 
         assertEquals("answer " + decisionId, OverviewFormatting.formatNeedsItemCommand(item));
     }
@@ -210,9 +210,9 @@ class NeedsItemCommandsTest {
         var planId = Generators.letterStrings(4, 12).next();
         var title = Generators.letterStrings(4, 12).next();
         var titled = item(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + planId, null, null,
-                            new WorkLocation(planId, title), "plan");
+                            new WorkLocation(planId, title, null), "plan");
         var untitled = item(NeedsOperatorKind.CONDITION, "/api/v1/plans/" + planId, null, null,
-                            new WorkLocation(planId, null), "plan");
+                            new WorkLocation(planId, null, null), "plan");
 
         assertEquals(title, OverviewFormatting.formatNeedsItemSubject(titled, "en"));
         var subject = OverviewFormatting.formatNeedsItemSubject(untitled, "de");
@@ -227,7 +227,7 @@ class NeedsItemCommandsTest {
         var planId = Generators.letterStrings(4, 12).next();
         var blankTitle = "   ";
         var withBlank = item(NeedsOperatorKind.CONDITION, "/api/v1/plans/" + planId, null, null,
-                            new WorkLocation(planId, blankTitle), "plan");
+                            new WorkLocation(planId, blankTitle, null), "plan");
 
         var subject = OverviewFormatting.formatNeedsItemSubject(withBlank, "de");
         assertEquals(Display.title("de", null, planId), subject,
@@ -262,9 +262,9 @@ class NeedsItemCommandsTest {
     void everyKindNamesItsSubject(NeedsOperatorKind kind) {
         var planTitle = Generators.letterStrings(4, 12).next();
         var epicTitle = Generators.letterStrings(4, 12).next();
-        var epic = new WorkLocation(Generators.letterStrings(4, 12).next(), epicTitle);
+        var epic = new WorkLocation(Generators.letterStrings(4, 12).next(), epicTitle, null);
         var withPlan = item(kind, null, null, epic,
-                            new WorkLocation(Generators.letterStrings(4, 12).next(), planTitle), "plan");
+                            new WorkLocation(Generators.letterStrings(4, 12).next(), planTitle, null), "plan");
         assertEquals(planTitle, OverviewFormatting.formatNeedsItemSubject(withPlan, "en"),
                             "the plan's own title is the subject");
 
@@ -285,9 +285,9 @@ class NeedsItemCommandsTest {
     private static NeedsOperatorItem itemOf(Case testCase, String planId, String epicId, String projectId,
                         String decisionId) {
         var place = testCase.place();
-        var plan = place == Place.PLAN || place == Place.PLAN_AND_EPIC ? new WorkLocation(planId, null) : null;
-        var epic = place == Place.EPIC || place == Place.PLAN_AND_EPIC ? new WorkLocation(epicId, null) : null;
-        var project = place == Place.PROJECT ? new WorkLocation(projectId, null) : null;
+        var plan = place == Place.PLAN || place == Place.PLAN_AND_EPIC ? new WorkLocation(planId, null, null) : null;
+        var epic = place == Place.EPIC || place == Place.PLAN_AND_EPIC ? new WorkLocation(epicId, null, null) : null;
+        var project = place == Place.PROJECT ? new WorkLocation(projectId, null, null) : null;
         return new NeedsOperatorItem(testCase.kind(), linkOf(testCase, planId, epicId, decisionId), project, epic,
                             plan, Instant.parse("2026-10-16T15:00:00Z"), "nothing");
     }

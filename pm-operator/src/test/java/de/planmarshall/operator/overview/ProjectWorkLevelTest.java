@@ -52,12 +52,13 @@ class ProjectWorkLevelTest {
                             new MessageText("chat.applies.after_task", Map.of("task_id", "TASK-4")));
         var withRevision = new ActivePlanSummary("pln-1", "Plan One", "execute", "running",
                             null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
-                            2, 5, null, null, null, null, null, null, null, null, revision);
+                            2, 5, null, null, null, null, null, null, null, null, revision, null);
         var without = new ActivePlanSummary("pln-1", "Plan One", "execute", "running",
                             null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
-                            2, 5, null, null, null, null, null, null, null, null, null);
-        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(withRevision), List.of(), List.of());
-        var plain = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(without), List.of(), List.of());
+                            2, 5, null, null, null, null, null, null, null, null, null, null);
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(withRevision), List.of(), List.of(),
+                            null);
+        var plain = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(without), List.of(), List.of(), null);
         var en = new ProjectWorkLevel(detail, false).rows("en", clock, false).getFirst().details();
         var de = new ProjectWorkLevel(detail, false).rows("de", clock, false).getFirst().details();
         var none = new ProjectWorkLevel(plain, false).rows("en", clock, false).getFirst().details();
@@ -120,8 +121,8 @@ class ProjectWorkLevelTest {
                             2, 5, null, null, null, null, null, null, null, null,
                             new QueuedRevision(chatId, turnId,
                                                 new ChatSubject(ChatSubjectKind.PLAN, planId), true,
-                                                new MessageText("chat.applies.on_start", Map.of())));
-        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(summary), List.of(), List.of());
+                                                new MessageText("chat.applies.on_start", Map.of())), null);
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(summary), List.of(), List.of(), null);
         var details = new ProjectWorkLevel(detail, false).rows("en", clock, false).getFirst().details();
 
         assertAll(
@@ -140,8 +141,9 @@ class ProjectWorkLevelTest {
                             2, 5, null, null, null, null, null, null, null, null,
                             new QueuedRevision(chatId, turnId,
                                                 new ChatSubject(ChatSubjectKind.PLAN, planId), true,
-                                                new MessageText("chat.applies.after_task", Map.of("task_id", "TASK-4"))));
-        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(summary), List.of(), List.of());
+                                                new MessageText("chat.applies.after_task", Map.of("task_id", "TASK-4"))),
+                            null);
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(summary), List.of(), List.of(), null);
         var details = new ProjectWorkLevel(detail, false).rows("en", clock, false).getFirst().details();
 
         // The plan's state is not the client's rule: the runtime's point decides, so a paused plan
@@ -163,18 +165,19 @@ class ProjectWorkLevelTest {
                                                 new ChatSubject(ChatSubjectKind.PLAN, planId),
                                                 true, new MessageText("chat.applies.after_task",
                                                                     Map.of("task_id", "TASK-"
-                                                                                        + Generators.integers(1, 99).next()))));
+                                                                                        + Generators.integers(1, 99).next()))),
+                            null);
         var without = new ActivePlanSummary(planId, "Plan One", "execute", "running",
                             null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
-                            2, 5, null, null, null, null, null, null, null, null, null);
+                            2, 5, null, null, null, null, null, null, null, null, null, null);
         var before = new ProjectWorkLevel(new ProjectDetailResponse("proj-a", "Project Alpha",
-                            List.of(withRevision), List.of(), List.of()), false)
+                            List.of(withRevision), List.of(), List.of(), null), false)
                             .rows("en", clock, false).getFirst().details();
 
         // The reload the overview performs: the runtime answered a detail whose revision was refused
         // or lapsed, so the level of that read shows a row with nothing to detail.
         var after = new ProjectWorkLevel(new ProjectDetailResponse("proj-a", "Project Alpha",
-                            List.of(without), List.of(), List.of()), false)
+                            List.of(without), List.of(), List.of(), null), false)
                             .rows("en", clock, false).getFirst().details();
 
         assertAll(
@@ -189,15 +192,15 @@ class ProjectWorkLevelTest {
     private String details(String planId, QueuedRevision revision) {
         var summary = new ActivePlanSummary(planId, "Plan One", "execute", "running",
                             null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
-                            2, 5, null, null, null, null, null, null, null, null, revision);
-        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(summary), List.of(), List.of());
+                            2, 5, null, null, null, null, null, null, null, null, revision, null);
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(summary), List.of(), List.of(), null);
         return new ProjectWorkLevel(detail, false).rows("en", clock, false).getFirst().details();
     }
 
     @Test
     @DisplayName("empty project work returns non-selectable empty row")
     void emptyWork() {
-        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(), List.of(), List.of());
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(), List.of(), List.of(), null);
         var level = new ProjectWorkLevel(detail, false);
         var rows = level.rows("en", clock, false);
 
@@ -209,7 +212,7 @@ class ProjectWorkLevelTest {
     @Test
     @DisplayName("level title reflects by-plan and by-epic views")
     void levelTitles() {
-        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(), List.of(), List.of());
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(), List.of(), List.of(), null);
 
         var planLevel = new ProjectWorkLevel(detail, false).level("en");
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, planLevel.kind());
@@ -227,12 +230,14 @@ class ProjectWorkLevelTest {
     void byPlanRows() {
         var plan1 = new ActivePlanSummary("pln-1", "Plan One", "execute", "running",
                             null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
-                            2, 5, "epc-1", "Epic Alpha", 42, "https://github.com/org/repo/pull/42", null, null, null, null, null);
+                            2, 5, "epc-1", "Epic Alpha", 42, "https://github.com/org/repo/pull/42", null, null, null, null,
+                            null, null);
         var plan2 = new ActivePlanSummary("pln-2", "Plan Two", "refine", "waiting_for_you",
                             null, baseInstant.minusSeconds(100), baseInstant.minusSeconds(600),
-                            0, 0, null, null, null, null, null, "decision", 1, null, null);
+                            0, 0, null, null, null, null, null, "decision", 1, null, null, null);
 
-        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(plan1, plan2), List.of(), List.of());
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(plan1, plan2), List.of(), List.of(),
+                            null);
         var level = new ProjectWorkLevel(detail, false);
         var rows = level.rows("en", clock, false);
 
@@ -267,15 +272,16 @@ class ProjectWorkLevelTest {
     void byEpicRows() {
         var childPlan = new ActivePlanSummary("pln-1", "Child Plan", "execute", "running",
                             null, baseInstant.minusSeconds(60), baseInstant.minusSeconds(600),
-                            1, 3, "epc-1", "Epic Alpha", null, null, null, null, null, null, null);
+                            1, 3, "epc-1", "Epic Alpha", null, null, null, null, null, null, null, null);
         var orphanedPlan = new ActivePlanSummary("pln-2", "Solo Plan", "refine", "running",
                             null, baseInstant.minusSeconds(50), baseInstant.minusSeconds(300),
-                            0, 0, null, null, null, null, null, null, null, null, null);
+                            0, 0, null, null, null, null, null, null, null, null, null, null);
 
         var epic = new ActiveEpicSummary("epc-1", "Epic Alpha", baseInstant.minusSeconds(1800), 1, 0,
-                            0, 1, null, null, List.of(childPlan));
+                            0, 1, null, null, List.of(childPlan), null);
 
-        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(childPlan, orphanedPlan), List.of(epic), List.of());
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(childPlan, orphanedPlan),
+                            List.of(epic), List.of(), null);
         var level = new ProjectWorkLevel(detail, true);
         var rows = level.rows("en", clock, false);
 
@@ -306,9 +312,10 @@ class ProjectWorkLevelTest {
     void byEpicRowsWithUnreferencedEpicId() {
         var orphanWithClosedEpic = new ActivePlanSummary("pln-3", "Plan of Closed Epic", "refine", "running",
                             null, baseInstant.minusSeconds(50), baseInstant.minusSeconds(300),
-                            0, 0, "epc-closed", null, null, null, null, null, null, null, null);
+                            0, 0, "epc-closed", null, null, null, null, null, null, null, null, null);
 
-        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(orphanWithClosedEpic), List.of(), List.of());
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(orphanWithClosedEpic), List.of(),
+                            List.of(), null);
         var level = new ProjectWorkLevel(detail, true);
         var rows = level.rows("en", clock, false);
 
@@ -323,7 +330,7 @@ class ProjectWorkLevelTest {
         var landing1 = new AlongsideLanding("landing.main", "running", null, "unit", null);
         var landing2 = new AlongsideLanding(null, "failed", 2, "removal", "landing_failed");
 
-        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(), List.of(), List.of(landing1, landing2));
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(), List.of(), List.of(landing1, landing2), null);
         var level = new ProjectWorkLevel(detail, false, true);
         var rows = level.rows("en", clock, false);
 
@@ -355,7 +362,7 @@ class ProjectWorkLevelTest {
         var missing = new AlongsideLanding(null, "running", null, "unit", null);
         var unknown = new AlongsideLanding("no.such.unit", "running", null, "unit", null);
         var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(), List.of(),
-                            List.of(missing, unknown));
+                            List.of(missing, unknown), null);
         var level = new ProjectWorkLevel(detail, false, false);
 
         var english = level.rows("en", clock, false);
@@ -372,8 +379,8 @@ class ProjectWorkLevelTest {
     void twoDaysRendersInBothLanguages() {
         var plan = new ActivePlanSummary("plan-2d", "Two day plan", "execute", "running", null,
                             clock.instant().minusSeconds(2 * 86_400L), null, 2, 4, null, null, null,
-                            null, null, null, null, null, null);
-        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(plan), List.of(), List.of());
+                            null, null, null, null, null, null, null);
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(plan), List.of(), List.of(), null);
         var level = new ProjectWorkLevel(detail, false, false);
 
         var enDetails = level.rows("en", clock, false).get(0).details();
@@ -390,17 +397,17 @@ class ProjectWorkLevelTest {
         var epicTitle = "Epic " + Generators.letterStrings(4, 8).next();
         var running = new ActivePlanSummary("pln-1", "Running Plan", "execute", "running",
                             null, baseInstant.minusSeconds(60), baseInstant.minusSeconds(600),
-                            1, 3, epicId, epicTitle, null, null, null, null, null, null, null);
+                            1, 3, epicId, epicTitle, null, null, null, null, null, null, null, null);
         var pausing = new ActivePlanSummary("pln-2", "Pausing Plan", "execute", "pausing",
                             "task", baseInstant.minusSeconds(60), baseInstant.minusSeconds(600),
-                            1, 3, epicId, epicTitle, null, null, null, null, null, null, null);
+                            1, 3, epicId, epicTitle, null, null, null, null, null, null, null, null);
         var waiting = new ActivePlanSummary("pln-3", "Waiting Plan", "refine", "waiting_for_you",
                             null, baseInstant.minusSeconds(60), baseInstant.minusSeconds(600),
-                            0, 2, epicId, epicTitle, null, null, null, "decision", 1, null, null);
+                            0, 2, epicId, epicTitle, null, null, null, "decision", 1, null, null, null);
         var epic = new ActiveEpicSummary(epicId, epicTitle, baseInstant.minusSeconds(1800), 3, 2,
-                            0, 5, null, null, List.of(running, pausing, waiting));
+                            0, 5, null, null, List.of(running, pausing, waiting), null);
         var detail = new ProjectDetailResponse("proj-a", "Project Alpha",
-                            List.of(running, pausing, waiting), List.of(epic), List.of());
+                            List.of(running, pausing, waiting), List.of(epic), List.of(), null);
 
         var epicRow = new ProjectWorkLevel(detail, true).rows("en", clock, false).getFirst();
 

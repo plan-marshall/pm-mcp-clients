@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -34,6 +35,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param lastActive           timestamp of most recent activity
  * @param isFavourite          whether marked as favourite
  * @param isReleased           whether the project has been released
+ * @param mark                 the project's identity mark, or {@code null} when the runtime sends none
  */
 public record EnrolledProject(
         String projectId,
@@ -46,7 +48,8 @@ public record EnrolledProject(
         int activeEpicsCount,
         @Nullable Instant lastActive,
         boolean isFavourite,
-        boolean isReleased
+        boolean isReleased,
+        @Nullable IdentityMark mark
 ) {
     public static final String FIELD_PROJECT_ID = "project_id";
     public static final String FIELD_DISPLAY_NAME = "display_name";
@@ -90,6 +93,7 @@ public record EnrolledProject(
         }
         map.put(FIELD_IS_FAVOURITE, isFavourite);
         map.put(FIELD_IS_RELEASED, isReleased);
+        IdentityMark.write(map, IdentityMark.MEMBER, mark);
         return map;
     }
 
@@ -145,7 +149,8 @@ public record EnrolledProject(
                 activeEpicsCount,
                 lastActive,
                 isFavourite,
-                isReleased
+                isReleased,
+                IdentityMark.fromValue(map.get(IdentityMark.MEMBER))
         );
     }
 

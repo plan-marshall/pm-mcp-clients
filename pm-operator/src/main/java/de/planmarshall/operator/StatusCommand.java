@@ -433,6 +433,7 @@ final class StatusCommand implements Callable<Integer> {
         int pageNum = 1;
         boolean headerPrinted = false;
         var cleanProject = OutputSafety.stripControlSequences(projectId);
+        var heading = cleanProject;
 
         boolean more = true;
         while (more) {
@@ -440,14 +441,15 @@ final class StatusCommand implements Callable<Integer> {
             if (page == null) {
                 more = false;
             } else {
-                headerPrinted = renderEndedPage(out, page, locale, cleanProject, headerPrinted);
+                heading = OverviewFormatting.marked(page.mark(), cleanProject);
+                headerPrinted = renderEndedPage(out, page, locale, heading, headerPrinted);
                 more = page.hasOlder() && !page.items().isEmpty();
             }
             pageNum++;
         }
 
         if (!headerPrinted && renderEmpty) {
-            out.println(MessageCatalogue.format(locale, "operator.status.ended_title", Map.of(PROJECT_PARAM, cleanProject)));
+            out.println(MessageCatalogue.format(locale, "operator.status.ended_title", Map.of(PROJECT_PARAM, heading)));
             out.println("  " + MessageCatalogue.format(locale, "overview.ended.empty", Map.of(PROJECT_PARAM, cleanProject)));
         }
     }
@@ -477,17 +479,17 @@ final class StatusCommand implements Callable<Integer> {
      * @param out           the command's output
      * @param page          the page to print
      * @param locale        the interface locale
-     * @param cleanProject  the project as it may be printed
+     * @param heading       the project as the title names it, its mark first
      * @param headerPrinted whether a title was printed before
      * @return whether a title is printed after this page
      */
-    private boolean renderEndedPage(PrintWriter out, EndedWorkPage page, String locale, String cleanProject,
+    private boolean renderEndedPage(PrintWriter out, EndedWorkPage page, String locale, String heading,
                         boolean headerPrinted) {
         if (page.items().isEmpty()) {
             return headerPrinted;
         }
         if (!headerPrinted) {
-            out.println(MessageCatalogue.format(locale, "operator.status.ended_title", Map.of(PROJECT_PARAM, cleanProject)));
+            out.println(MessageCatalogue.format(locale, "operator.status.ended_title", Map.of(PROJECT_PARAM, heading)));
         }
         renderEndedItems(out, page.items(), locale);
         return true;
@@ -497,7 +499,7 @@ final class StatusCommand implements Callable<Integer> {
         for (var item : items) {
             var kindKey = "epic".equalsIgnoreCase(item.kind()) ? KEY_KIND_EPIC : KEY_KIND_PLAN;
             var kind = MessageCatalogue.format(locale, kindKey, Map.of());
-            var title = OutputSafety.stripControlSequences(item.title());
+            var title = OverviewFormatting.marked(item.mark(), OutputSafety.stripControlSequences(item.title()));
             var outcome = "epic".equalsIgnoreCase(item.kind())
                                 ? MessageCatalogue.format(locale, "overview.ended.epic_end", Map.of("end", Objects.toString(item.terminalReason(), "ended")))
                                 : MessageCatalogue.format(locale, "overview.ended.outcome", Map.of("outcome", Objects.toString(item.outcome(), "ended")));
@@ -698,7 +700,7 @@ final class StatusCommand implements Callable<Integer> {
             markerCol = PLAN_INDENT;
         }
 
-        var pName = OutputSafety.stripControlSequences(p.displayName());
+        var pName = OverviewFormatting.marked(p.mark(), OutputSafety.stripControlSequences(p.displayName()));
         var counts = countsPart(p, locale);
         out.printf("%s%s " + Glyphs.DOT + " %s%n", markerCol, pName, counts);
 
@@ -800,8 +802,9 @@ final class StatusCommand implements Callable<Integer> {
         var details = new ArrayList<String>();
         if (plan.epicTitle() != null || plan.epicId() != null) {
             var epTitle = plan.epicTitle() != null ? plan.epicTitle() : plan.epicId();
-            details.add(MessageCatalogue.format(locale, "overview.plan.belongs_to",
-                                Map.of("epic", "epic " + OutputSafety.stripControlSequences(epTitle))));
+            details.add(MessageCatalogue.format(locale, "overview.plan.belongs_to", Map.of("epic",
+                                "epic " + OverviewFormatting.marked(plan.epicMark(),
+                                                    OutputSafety.stripControlSequences(epTitle)))));
         }
         if (plan.tasksTotal() > 0) {
             details.add(MessageCatalogue.format(locale, "overview.progress.tasks",
@@ -867,21 +870,30 @@ final class StatusCommand implements Callable<Integer> {
 
     private void renderProjectByEpic(PrintWriter out, ProjectDetailResponse detail, String locale,
                         StatusColumns columns, boolean ascii) {
+        // The mark leads the epic's row; once one epic carries a mark, a row without one keeps that column empty.
+        var unmarked = detail.epics().stream()
+                            .map(ActiveEpicSummary::mark)
+                            .filter(Objects::nonNull)
+                            .findFirst()
+                            .map(mark -> " ".repeat(mark.bracketed().length() + 1))
+                            .orElse("");
         for (var epic : detail.epics()) {
             String epicMarker = epicNeeds(epic)
                                 ? needsMarker(locale, epic.needsOperatorKind(), columns.labelWidth(), ascii)
                                 : " ".repeat(columns.markerWidth());
+            var mark = epic.mark() == null ? unmarked : epic.mark().bracketed() + " ";
             var epicTitle = OutputSafety.stripControlSequences(epic.title());
             var plansCount = MessageCatalogue.format(locale, "overview.epic.plans", Map.of(
                                 RUNNING, OverviewFormatting.runningPlanCount(epic),
                                 "staged", epic.stagedPlansCount()
             ));
             var epicWord = printed(ascii, MessageCatalogue.format(locale, KEY_KIND_EPIC, Map.of()));
-            int fieldWidth = Math.min(30, columns.titleWidth());
+            // The mark takes its cells from the title field, so it never widens the row.
+            int fieldWidth = Math.clamp((long) columns.titleWidth() - TuiLayout.displayWidth(mark), 1, 30);
             var shownTitle = OverviewFormatting.fitPrintedLine(epicTitle, fieldWidth, ascii);
             var titleField = shownTitle
                                 + " ".repeat(Math.max(0, fieldWidth - TuiLayout.displayWidth(shownTitle)));
-            out.printf("     %s%s  %s   %s%n", epicMarker, epicWord, titleField, printed(ascii, plansCount));
+            out.printf("     %s%s%s  %s   %s%n", epicMarker, mark, epicWord, titleField, printed(ascii, plansCount));
 
             var childPlans = epic.plans();
             for (int i = 0; i < childPlans.size(); i++) {

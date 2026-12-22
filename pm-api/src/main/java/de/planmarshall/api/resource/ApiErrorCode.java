@@ -151,6 +151,9 @@ public enum ApiErrorCode {
     /** A design request with no project to compose for. */
     NO_PROJECT_TO_COMPOSE("no_project_to_compose", 409),
 
+    /** A chosen identity mark whose letters another active project or epic holds. */
+    IDENTITY_MARK_IN_USE("identity_mark_in_use", 409),
+
     // 423, 500, 503: the store or the runtime is not in a state to serve the request.
 
     /** The chosen keyring is locked and unlocking it needs the operator. */

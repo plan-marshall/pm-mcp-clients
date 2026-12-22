@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.display.Display;
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.ActiveEpicSummary;
 import de.planmarshall.api.overview.ActivePlanSummary;
@@ -533,6 +534,19 @@ public final class OverviewFormatting {
     }
 
     /**
+     * A project's or an epic's name as the terminal prints it: led by its identity mark in brackets
+     * ({@code doc/design/terminal-client/15-overview.adoc}), or alone when the runtime sends no mark.
+     * The terminal never derives a mark of its own.
+     *
+     * @param mark the mark the runtime sends, or {@code null}
+     * @param name the name as it may be printed
+     * @return the name, with its mark in front when there is one
+     */
+    public static String marked(@Nullable IdentityMark mark, String name) {
+        return mark == null ? name : mark.bracketed() + " " + name;
+    }
+
+    /**
      * Formats the subject of a {@link NeedsOperatorItem}: the title of the place it belongs to, and
      * where the store carries no title, what {@link Display#title(String, String, String)} names in
      * its place — never a bare id the operator cannot read. A machine item belongs to no place: the
@@ -547,7 +561,9 @@ public final class OverviewFormatting {
     public static String formatNeedsItemSubject(NeedsOperatorItem item, String locale) {
         var place = firstPlaceOf(item);
         if (place != null) {
-            return clean(Display.title(locale, place.title(), place.id()));
+            // A plan has no mark of its own: its row leads with the mark of its project.
+            var mark = place.equals(item.plan()) && item.project() != null ? item.project().mark() : place.mark();
+            return marked(mark, clean(Display.title(locale, place.title(), place.id())));
         }
         if (item.kind() == NeedsOperatorKind.CLEANUP_DUE || item.kind() == NeedsOperatorKind.CREDENTIAL) {
             // The machine's own items carry the reason in the need cell; a subject would repeat it.

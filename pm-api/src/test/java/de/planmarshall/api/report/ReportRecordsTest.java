@@ -67,7 +67,7 @@ class ReportRecordsTest {
         assertEquals("pm-mcp-core", from3.path());
 
         var fullFrom = new ReportFrom("pm-mcp-clients", "relay-hardening", "fix-relay",
-                "PM Clients", "Relay Hardening", "Fix Relay", "/plans/fix-relay");
+                "PM Clients", "Relay Hardening", "Fix Relay", "/plans/fix-relay", null, null);
         var json = fullFrom.toJson();
         var parsed = ReportFrom.fromJson(json);
 

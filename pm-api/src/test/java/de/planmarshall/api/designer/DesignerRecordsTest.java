@@ -152,7 +152,7 @@ class DesignerRecordsTest {
 
     @Test
     void shouldRoundTripValidationResultWithStructureAndComposedProcess() throws Exception {
-        var project = new ProcessProjectRef("pm-mcp-clients", "pm-mcp-clients", null);
+        var project = new ProcessProjectRef("pm-mcp-clients", "pm-mcp-clients", null, null);
         var composed = new ProcessTree(
                 "plan", "If a plan started now", project, null, "execute", "planned", null, false, 1,
                 new ProcessTokens(0L, 0L, 0L, false, 0, 0, true, false),

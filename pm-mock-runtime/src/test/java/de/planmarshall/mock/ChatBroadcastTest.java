@@ -144,7 +144,7 @@ class ChatBroadcastTest {
             var proposal = Objects.requireNonNull(read(runtime, routes).proposal());
             assertEquals(ProposalKind.REVISION, proposal.kind());
             var accepted = new ChatProposalEvent(chat.id(), proposal.turnId(), proposal.replyTurnId(),
-                    proposal.kind(), ProposalState.ACCEPTED, null);
+                    proposal.kind(), ProposalState.ACCEPTED, null, null);
             // The stream is opened once the replies are written, so the test does not have to drain them.
             try (var stream = open(runtime, planId)) {
 
@@ -288,10 +288,10 @@ class ChatBroadcastTest {
             assertRefused(broadcast(runtime, ChatProposalEvent.EVENT_NAME, new ChatProposalEvent(chat.id(),
                     "T-" + Generators.letterStrings(6, 10).next(), "T-" + Generators.letterStrings(6, 10).next(),
                     ProposalKind.REVISION,
-                    ProposalState.ACCEPTED, null).toMap()), 409, ACT_NOT_AVAILABLE);
+                    ProposalState.ACCEPTED, null, null).toMap()), 409, ACT_NOT_AVAILABLE);
             assertRefused(broadcast(runtime, ChatProposalEvent.EVENT_NAME, new ChatProposalEvent(seeded.id(),
                     "T-" + Generators.letterStrings(6, 10).next(), open.replyTurnId(), open.kind(),
-                    ProposalState.ACCEPTED, null).toMap()), 409, CONFLICT);
+                    ProposalState.ACCEPTED, null, null).toMap()), 409, CONFLICT);
             assertEquals(ProposalState.OPEN,
                     Objects.requireNonNull(read(runtime, ChatRoutes.plan(SEEDED_PROPOSAL_PLAN)).proposal()).state());
         }
@@ -315,7 +315,7 @@ class ChatBroadcastTest {
             // 2. Broadcast ACCEPTED on plan chat: refused conflict, does NOT overwrite queued revision.
             var conflict = broadcast(runtime, ChatProposalEvent.EVENT_NAME, new ChatProposalEvent(planChat.id(),
                     planProposal.turnId(), planProposal.replyTurnId(), ProposalKind.REVISION,
-                    ProposalState.ACCEPTED, null).toMap());
+                    ProposalState.ACCEPTED, null, null).toMap());
             var process = JsonTree.asObject(JsonTree.parse(new UnixSocketHttpClient(runtime.socketPath())
                     .send(HttpRequest.get("/api/v1/plans/" + SEEDED_PROPOSAL_PLAN + "/process")
                             .withHeader(AUTH_HEADER, "Bearer " + runtime.token())).body()));
@@ -332,7 +332,7 @@ class ChatBroadcastTest {
                     Map.of("plan_id", SEEDED_PROPOSAL_PLAN, "task_id", "TASK-003", "status", "done")).status());
             var stale = broadcast(runtime, ChatProposalEvent.EVENT_NAME, new ChatProposalEvent(planChat.id(),
                     planProposal.turnId(), planProposal.replyTurnId(), ProposalKind.REVISION,
-                    ProposalState.ACCEPTED, null).toMap());
+                    ProposalState.ACCEPTED, null, null).toMap());
             assertAll("stale version refused",
                     () -> assertEquals(409, stale.status(), stale.bodyText()),
                     () -> assertEquals(CONFLICT, JsonTree.string(JsonTree.asObject(JsonTree.parse(stale.body())), ERROR)),
@@ -353,8 +353,8 @@ class ChatBroadcastTest {
             var proposal = Objects.requireNonNull(chat.proposal());
 
             var missingApplies = broadcast(runtime, ChatProposalEvent.EVENT_NAME, new ChatProposalEvent(chat.id(),
-                    proposal.turnId(), proposal.replyTurnId(), ProposalKind.REVISION, ProposalState.ACCEPTED, null)
-                    .toMap());
+                    proposal.turnId(), proposal.replyTurnId(), ProposalKind.REVISION, ProposalState.ACCEPTED, null,
+                    null).toMap());
             assertRefused(missingApplies, 400, INVALID_ARGUMENTS);
         }
     }
@@ -374,8 +374,8 @@ class ChatBroadcastTest {
                             new ProposalAnswerRequest(proposal.turnId()).toJson()).bodyText()).proposal()).state());
 
             var rejected = broadcast(runtime, ChatProposalEvent.EVENT_NAME, new ChatProposalEvent(opened.id(),
-                    proposal.turnId(), proposal.replyTurnId(), ProposalKind.REVISION, ProposalState.REJECTED, null)
-                    .toMap());
+                    proposal.turnId(), proposal.replyTurnId(), ProposalKind.REVISION, ProposalState.REJECTED, null,
+                    null).toMap());
             assertEquals(200, rejected.status(), rejected.bodyText());
             assertEquals(ProposalState.REJECTED,
                     Objects.requireNonNull(read(runtime, routes).proposal()).state());

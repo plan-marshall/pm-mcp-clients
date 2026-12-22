@@ -16,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.time.Clock;
@@ -30,6 +32,8 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.event.EventKind;
 import de.planmarshall.api.overview.ActivePlanSummary;
+import de.planmarshall.api.overview.EndedWorkItem;
+import de.planmarshall.api.overview.EndedWorkPage;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
@@ -53,6 +57,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
 @DisplayName("OverviewFullScreenAppTest")
+@EnableGeneratorController
 @EnabledOnOs({OS.MAC, OS.LINUX})
 class OverviewFullScreenAppTest {
 
@@ -238,6 +243,63 @@ class OverviewFullScreenAppTest {
         var context = createContext(virtual);
         var store = new OverviewStateStore(context.stateDirectory());
         return new OverviewFullScreenApp(context, virtual.terminal(), sel, clock, store, context.noticeBuffer());
+    }
+
+    @Test
+    @DisplayName("a changed epic mark is read again")
+    void epicMarkChangeIsStructural() {
+        assertTrue(OverviewFullScreenApp.isStructuralChange("epic.mark_changed", ""));
+        assertTrue(OverviewFullScreenApp.isStructuralChange("", "epic.mark_changed"));
+    }
+
+    private static String marked(String json, String letters) {
+        return json.replaceFirst("\\{", "{\"mark\":{\"letters\":\"" + letters + "\",\"colour\":\"indigo\"},");
+    }
+
+    @Test
+    @DisplayName("a refresh puts the project's current mark in the project and the ended-work heading")
+    void refreshedMarkReachesTheHeadings() throws Exception {
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var runtime = createContext(virtual).runtime(false);
+        var letters = Generators.fixedValues("QT", "PM", "Z2").next();
+        app.loadInitialData(runtime);
+        app.openProject(runtime, "pm-mcp-clients", false, null);
+
+        app.applyRefreshedData(TuiLevel.Kind.PROJECT_BY_PLAN, "pm-mcp-clients",
+                            ProjectDetailResponse.fromJson(marked(DETAIL_CLIENTS_JSON, letters)), null);
+        var project = app.buildScreen().breadcrumb();
+        app.openEnded(runtime, "pm-mcp-clients");
+        app.applyRefreshedData(TuiLevel.Kind.ENDED, "pm-mcp-clients", null,
+                            EndedWorkPage.fromJson(marked(ENDED_CLIENTS_JSON, letters)));
+        var ended = app.buildScreen().breadcrumb();
+
+        assertAll(
+                            () -> assertTrue(project.contains("[" + letters + "] pm-mcp-clients"), project),
+                            () -> assertTrue(ended.contains("[" + letters + "] pm-mcp-clients"), ended));
+    }
+
+    @Test
+    @DisplayName("an ended epic the runtime no longer serves keeps the mark of its ended work row")
+    void endedEpicFallbackKeepsItsMark() throws Exception {
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var runtime = createContext(virtual).runtime(false);
+        var letters = Generators.fixedValues("RH", "DK", "WV").next();
+        var item = EndedWorkItem.fromMap(Map.of("id", "epc-ended", "kind", "epic", "title", "Ended epic",
+                            "ended_at", "2026-10-14T10:00:00Z",
+                            "mark", Map.of("letters", letters, "colour", "tone:1")));
+        app.loadInitialData(runtime);
+        app.openEnded(runtime, "pm-mcp-clients");
+        app.applyRefreshedData(TuiLevel.Kind.ENDED, "pm-mcp-clients", null,
+                            EndedWorkPage.fromJson(marked(ENDED_CLIENTS_JSON, "QT")));
+
+        app.openEndedEpicView("pm-mcp-clients", item);
+
+        var heading = app.buildScreen().breadcrumb();
+        assertAll(
+                            () -> assertTrue(heading.contains("[" + letters + "] "), heading),
+                            () -> assertTrue(heading.contains("[QT] pm-mcp-clients"), heading));
     }
 
     @Test
@@ -512,11 +574,11 @@ class OverviewFullScreenAppTest {
         var detail = new ProjectDetailResponse("p1", "Project One",
                             List.of(new ActivePlanSummary("plan-1", "Run", "execute", "running", null,
                                                                     Instant.now(), Instant.now(), 0, 0, null, null, null, null, null,
-                                                                    null, null, null, null),
+                                                                    null, null, null, null, null),
                                                 new ActivePlanSummary("plan-2", "Pause", "execute", "paused", null,
                                                                     Instant.now(), Instant.now(), 0, 0, null, null, null,
-                                                                    null, null, null, null, null, null)),
-                            List.of(), List.of());
+                                                                    null, null, null, null, null, null, null)),
+                            List.of(), List.of(), null);
         var overview = new ProjectsOverviewLevel(List.of(), new NeedsOperatorPage(1, 1, false, false, 4,
                                                 List.of(new NeedsOperatorItem(NeedsOperatorKind.CREDENTIAL, null, null, null, null,
                                                                     Instant.now(), "nothing"))),

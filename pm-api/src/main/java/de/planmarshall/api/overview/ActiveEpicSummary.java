@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -34,6 +35,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param needsOperatorKind  first reason why epic or its plans need operator, or {@code null}
  * @param needsOperatorCount number of items needing operator attention, or {@code null}
  * @param plans              nested active plans belonging to this epic
+ * @param mark               the epic's identity mark, or {@code null} when the runtime sends none
  */
 public record ActiveEpicSummary(
         String epicId,
@@ -45,7 +47,8 @@ public record ActiveEpicSummary(
         int plansTotal,
         @Nullable String needsOperatorKind,
         @Nullable Integer needsOperatorCount,
-        List<ActivePlanSummary> plans
+        List<ActivePlanSummary> plans,
+        @Nullable IdentityMark mark
 ) {
     public ActiveEpicSummary {
         Objects.requireNonNull(epicId, "epicId");
@@ -76,6 +79,7 @@ public record ActiveEpicSummary(
             map.put("needs_operator_count", needsOperatorCount);
         }
         map.put("plans", plans.stream().map(ActivePlanSummary::toMap).toList());
+        IdentityMark.write(map, IdentityMark.MEMBER, mark);
         return map;
     }
 
@@ -127,7 +131,8 @@ public record ActiveEpicSummary(
                 plansTotal,
                 needsKind,
                 needsOperatorCount,
-                plans
+                plans,
+                IdentityMark.fromValue(map.get(IdentityMark.MEMBER))
         );
     }
 

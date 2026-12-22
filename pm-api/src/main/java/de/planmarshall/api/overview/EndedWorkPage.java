@@ -15,7 +15,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -28,6 +30,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param totalPages total number of pages
  * @param hasNewer   whether a newer page exists
  * @param hasOlder   whether an older page exists
+ * @param mark       the project's identity mark, or {@code null} when the runtime sends none
  */
 public record EndedWorkPage(
         String projectId,
@@ -35,7 +38,8 @@ public record EndedWorkPage(
         int page,
         int totalPages,
         boolean hasNewer,
-        boolean hasOlder
+        boolean hasOlder,
+        @Nullable IdentityMark mark
 ) {
     public EndedWorkPage {
         Objects.requireNonNull(projectId, "projectId");
@@ -57,6 +61,7 @@ public record EndedWorkPage(
         map.put("total_pages", totalPages);
         map.put("has_newer", hasNewer);
         map.put("has_older", hasOlder);
+        IdentityMark.write(map, IdentityMark.MEMBER, mark);
         return map;
     }
 
@@ -111,7 +116,8 @@ public record EndedWorkPage(
         var hasOlder = Boolean.TRUE.equals(map.get("has_older"))
                 || (page < totalPages);
 
-        return new EndedWorkPage(projectId, items, page, totalPages, hasNewer, hasOlder);
+        return new EndedWorkPage(projectId, items, page, totalPages, hasNewer, hasOlder,
+                IdentityMark.fromValue(map.get(IdentityMark.MEMBER)));
     }
 
     /**
@@ -131,7 +137,7 @@ public record EndedWorkPage(
                     items.add(EndedWorkItem.fromMap(map));
                 }
             }
-            return new EndedWorkPage("unknown", items, 1, 1, false, false);
+            return new EndedWorkPage("unknown", items, 1, 1, false, false, null);
         }
         var obj = JsonTree.asObject(parsed);
         if (obj == null) {

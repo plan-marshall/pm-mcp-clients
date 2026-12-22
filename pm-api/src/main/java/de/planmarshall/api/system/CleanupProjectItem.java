@@ -15,7 +15,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -29,7 +31,8 @@ public record CleanupProjectItem(
         int logsCount,
         int readReportsCount,
         long totalBytes,
-        List<CleanupItemEntry> items
+        List<CleanupItemEntry> items,
+        @Nullable IdentityMark mark
 ) {
     public CleanupProjectItem {
         Objects.requireNonNull(projectId, "projectId");
@@ -56,6 +59,7 @@ public record CleanupProjectItem(
         map.put(READ_REPORTS_COUNT, readReportsCount);
         map.put(TOTAL_BYTES, totalBytes);
         map.put("items", items.stream().map(CleanupItemEntry::toMap).toList());
+        IdentityMark.write(map, IdentityMark.MEMBER, mark);
         return map;
     }
 
@@ -100,6 +104,7 @@ public record CleanupProjectItem(
                 }
             }
         }
-        return new CleanupProjectItem(projectId, plansCount, epicsCount, logsCount, readReportsCount, totalBytes, items);
+        return new CleanupProjectItem(projectId, plansCount, epicsCount, logsCount, readReportsCount, totalBytes, items,
+                IdentityMark.fromValue(map.get(IdentityMark.MEMBER)));
     }
 }

@@ -172,7 +172,7 @@ The role answers every chat from one scripted conversation per subject kind, by 
 . The third reply is an untrusted turn, plain as every turn from outside the machine; in an epic's chat it proposes a change to the decomposition draft, and the rows proposal still open is `replaced`.
 . Every later reply is a short answer without a proposal.
 
-Accept and reject act, each announced by `chat.proposal`. A revision of a plan is `accepted` and queued for the plan's next task boundary; the queued revision itself and its refusals are not played by the mock. Every other kind is `applied`: an entry's description replaces the entry's description source, a change to an epic's staged rows or draft moves the epic's decomposition on by one revision, a follow-up plan of ended work opens the start of a new plan in the ended work's project (for seeded ended work and for work a `scope.ended` naming its project ended while the runtime runs), and an answer is carried to the decision, which ends the chat (`proposal_carried`). An applied proposal its subject cannot take changes nothing and is logged (`MOCK-100`). A rejected proposal changes nothing, and a proposal answered once is refused a second answer (`act_not_available`).
+Accept and reject act, each announced by `chat.proposal`. A revision of a plan is `accepted` and queued for the plan's next task boundary; the queued revision itself and its refusals are not played by the mock. Every other kind is `applied`: an entry's description replaces the entry's description source, a change to an epic's staged rows or draft moves the epic's decomposition on by one revision, a follow-up plan of ended work opens the start of a new plan in the ended work's project (for seeded ended work and for work a `scope.ended` naming its project ended while the runtime runs; the applied proposal and its `chat.proposal` name the opened entry by `entry_id`, and a follow-up that opened none carries none), and an answer is carried to the decision, which ends the chat (`proposal_carried`). An applied proposal its subject cannot take changes nothing and is logged (`MOCK-100`). A rejected proposal changes nothing, and a proposal answered once is refused a second answer (`act_not_available`).
 
 ==== A Second Device
 
@@ -184,6 +184,17 @@ Accept and reject act, each announced by `chat.proposal`. A revision of a plan i
 * `chat.turn.progress`, `chat.turn.delta` and `chat.turn.completed` are sent as they are.
 
 Every payload is read through its event's record of `pm-api` first: a payload the record refuses, or a `chat.*` name no chat event has, is refused `invalid_arguments`; a chat nobody opened is refused `target_not_found`, and an act the chat no longer offers (a message while the chat has ended or a reply is written, an answer without an open proposal, the end of an ended chat) `act_not_available`, or `conflict` for a turn id that exists or a proposal that is not the open one.
+
+[#identity-marks]
+=== Identity Marks
+
+A project and an epic carry an identity mark: two letters, a colour and, for a project only, an optional glyph. A state declares marks with the `identity_marks` member of its runtime facts (`projects` and `epics`, each a map from id to mark); `running-work#identity.marks-chosen` is the state that does, and its `take_project_pair` link scripts the refusal of a pair in use. Every other state starts without marks. A chosen mark lasts until a scenario switch, a reset or a jump seeds a state again, and an unenrolled project gives its mark up. The routes and member names below are the clients' candidate contract, which the daemon has not confirmed.
+
+* `GET /api/v1/identity-mark/proposal?project_id=<id>`: the mark the mock proposes for the project; with `&title=<title>`, for an epic of that project.
+* `PUT /api/v1/projects/{project_id}/mark` and `PUT /api/v1/epics/{epic_id}/mark`: change the mark in the settings; the body is the mark (`{"letters", "colour", "glyph"}`).
+* The onboarding's identity step and the start of an epic take the choice as their `mark` member.
+
+A mark the mock cannot take is refused `400 invalid_arguments`. Letters another active project, or another running epic of the project, already uses are refused `409 identity_mark_in_use`, which names the `holder`, the `pair`, the `free_pairs` and a `message`. The mark of an ended epic cannot change (`409 act_not_available`). A taken choice is announced by `project.mark_changed` or `epic.mark_changed`. These later reads carry it where they name the project or epic: the projects and the explorer, a project and its ended work, the epics, an epic and its process, a plan's process, find, reports, the decisions across projects and one of them by its id, what needs the operator and the system cleanup. The other reads carry none, the decisions of one plan, epic or entry among them.
 
 ==== Recording the Body of a Decision Act
 

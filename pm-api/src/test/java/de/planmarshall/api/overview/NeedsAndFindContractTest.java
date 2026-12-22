@@ -37,9 +37,9 @@ import de.planmarshall.api.message.MessageCatalogue;
 @DisplayName("NeedsAndFindContractTest")
 class NeedsAndFindContractTest {
 
-    private static final WorkLocation CLIENTS = new WorkLocation("pm-mcp-clients", "pm-mcp-clients");
-    private static final WorkLocation HARDENING = new WorkLocation("relay-hardening", "Relay Hardening");
-    private static final WorkLocation FIX_RELAY = new WorkLocation("fix-relay", "Fix Relay Transport");
+    private static final WorkLocation CLIENTS = new WorkLocation("pm-mcp-clients", "pm-mcp-clients", null);
+    private static final WorkLocation HARDENING = new WorkLocation("relay-hardening", "Relay Hardening", null);
+    private static final WorkLocation FIX_RELAY = new WorkLocation("fix-relay", "Fix Relay Transport", null);
 
     @Nested
     @DisplayName("The closed list")
@@ -154,7 +154,8 @@ class NeedsAndFindContractTest {
         @DisplayName("reads an item without blocks, and one with a blank blocks, as other, never as one that blocks nothing")
         void absentBlocksIsOther() {
             var link = "/api/v1/credentials/" + Generators.nonBlankStrings().next();
-            var project = new WorkLocation(Generators.nonBlankStrings().next(), Generators.nonBlankStrings().next());
+            var project = new WorkLocation(Generators.nonBlankStrings().next(), Generators.nonBlankStrings().next(),
+                    null);
 
             var absent = new LinkedHashMap<String, Object>();
             absent.put("kind", NeedsOperatorKind.CREDENTIAL.value());
@@ -192,7 +193,7 @@ class NeedsAndFindContractTest {
         @DisplayName("round-trips a page of items")
         void pageRoundTrip() throws Exception {
             var item = new NeedsOperatorItem(NeedsOperatorKind.CONDITION, "/api/v1/plans/relay-metrics",
-                    CLIENTS, HARDENING, new WorkLocation("relay-metrics", "Relay metrics"), null, "plan");
+                    CLIENTS, HARDENING, new WorkLocation("relay-metrics", "Relay metrics", null), null, "plan");
             var page = new NeedsOperatorPage(1, 2, false, true, 3, List.of(item));
 
             var again = NeedsOperatorPage.fromJson(page.toJson());

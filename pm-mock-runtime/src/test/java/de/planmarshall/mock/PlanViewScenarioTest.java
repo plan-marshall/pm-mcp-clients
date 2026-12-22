@@ -281,13 +281,15 @@ class PlanViewScenarioTest {
                              .get("/api/v1/plans/session-log/tasks/TASK-002/activity/events")
                              .withHeader(AUTH_HEADER, auth))) {
                     assertTrue(exchange.isEventStream());
+                    // The read blocks until the exchange closes, so it gets a thread of its own: JUnit runs
+                    // this test on a ForkJoinPool worker, which get() may otherwise use to run the read.
                     var future = CompletableFuture.supplyAsync(() -> {
                         try {
                             return exchange.events().next();
                         } catch (IOException e) {
                             throw new UncheckedIOException(e);
                         }
-                    });
+                    }, Thread.ofVirtual()::start);
                     assertThrows(TimeoutException.class,
                             () -> future.get(400, TimeUnit.MILLISECONDS));
                 }

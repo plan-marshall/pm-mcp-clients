@@ -108,9 +108,9 @@ class ProjectsOverviewLevelTest {
         var link = "/api/v1/plans/shared";
         var since = baseInstant.minusSeconds(60);
         var first = new NeedsOperatorItem(NeedsOperatorKind.CONDITION, link, null, null,
-                            new WorkLocation("plan-1", "Plan One"), since, "plan");
+                            new WorkLocation("plan-1", "Plan One", null), since, "plan");
         var second = new NeedsOperatorItem(NeedsOperatorKind.CONDITION, link, null, null,
-                            new WorkLocation("plan-2", "Plan Two"), since, "plan");
+                            new WorkLocation("plan-2", "Plan Two", null), since, "plan");
         var level = new ProjectsOverviewLevel(List.of(),
                             new NeedsOperatorPage(1, 1, false, false, 2, List.of(first, second)));
 
@@ -209,7 +209,7 @@ class ProjectsOverviewLevelTest {
         var longPlanId = "plan-sehr-langes-kennzeichen-1234567890";
         var subject = "Ein langer Betreff der nicht verschwinden darf";
         var item = new NeedsOperatorItem(NeedsOperatorKind.CONDITION, null, null, null,
-                            new WorkLocation(longPlanId, subject), baseInstant.minusSeconds(120), "plan");
+                            new WorkLocation(longPlanId, subject, null), baseInstant.minusSeconds(120), "plan");
         var level = level(needsPage(item), List.of(), List.of());
         var rows = level.rows("de", clock, 80, 24, Set.of(OverviewGroup.UNBLOCK));
         var row = rows.stream().filter(candidate -> candidate.id().equals(ProjectsOverviewLevel.rowIdOf(item)))
@@ -320,7 +320,7 @@ class ProjectsOverviewLevelTest {
             endedItems.add(endedItem("ended-" + index, "Ended plan " + index, "merged", 60 + index, index));
         }
         var findings = new NeedsOperatorItem(NeedsOperatorKind.FINDINGS, null, null,
-                            new WorkLocation("epic-1", "Epic One"), null,
+                            new WorkLocation("epic-1", "Epic One", null), null,
                             baseInstant.minusSeconds(15), "epic");
         var items = List.of(decisionItem("Q-1", "One", 10), findings, conditionItem("plan-c", "Two", 20),
                             setupItem("proj-a", "Three", 30));
@@ -381,7 +381,7 @@ class ProjectsOverviewLevelTest {
         var items = new NeedsOperatorItem[]{
                             decisionItem("Q-1", "Plan One", 10),
                             new NeedsOperatorItem(NeedsOperatorKind.FINDINGS, null, null,
-                                                new WorkLocation("epic-1", "Epic One"), null,
+                                                new WorkLocation("epic-1", "Epic One", null), null,
                                                 baseInstant.minusSeconds(20), "epic"),
                             conditionItem("plan-c", "Two", 30),
                             cleanupItem(40)
@@ -617,19 +617,19 @@ class ProjectsOverviewLevelTest {
 
     private NeedsOperatorItem decisionItem(String id, String planTitle, long secondsAgo) {
         return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + id,
-                            new WorkLocation("proj-a", "Project Alpha"), null,
-                            new WorkLocation("plan-" + id.toLowerCase(), planTitle),
+                            new WorkLocation("proj-a", "Project Alpha", null), null,
+                            new WorkLocation("plan-" + id.toLowerCase(), planTitle, null),
                             baseInstant.minusSeconds(secondsAgo), "plan");
     }
 
     private NeedsOperatorItem conditionItem(String planId, String planTitle, long secondsAgo) {
         return new NeedsOperatorItem(NeedsOperatorKind.CONDITION, null, null, null,
-                            new WorkLocation(planId, planTitle), baseInstant.minusSeconds(secondsAgo), "plan");
+                            new WorkLocation(planId, planTitle, null), baseInstant.minusSeconds(secondsAgo), "plan");
     }
 
     private NeedsOperatorItem setupItem(String projectId, String title, long secondsAgo) {
         return new NeedsOperatorItem(NeedsOperatorKind.SETUP, null,
-                            new WorkLocation(projectId, title), null, null,
+                            new WorkLocation(projectId, title, null), null, null,
                             baseInstant.minusSeconds(secondsAgo), "nothing");
     }
 
@@ -648,22 +648,22 @@ class ProjectsOverviewLevelTest {
     }
 
     private static ProjectDetailResponse detail(String projectId, List<ActivePlanSummary> plans) {
-        return new ProjectDetailResponse(projectId, projectId, plans, List.of(), List.of());
+        return new ProjectDetailResponse(projectId, projectId, plans, List.of(), List.of(), null);
     }
 
     private static ActivePlanSummary plan(String id, String title, String phase, String state, int done,
                         int total, String needsKind) {
         return new ActivePlanSummary(id, title, phase, state, null, null, null, done, total, null, null,
-                            null, null, null, needsKind, needsKind == null ? null : 1, null, null);
+                            null, null, null, needsKind, needsKind == null ? null : 1, null, null, null);
     }
 
     private static EndedWorkPage ended(String projectId, List<EndedWorkItem> items) {
-        return new EndedWorkPage(projectId, items, 1, 1, false, false);
+        return new EndedWorkPage(projectId, items, 1, 1, false, false, null);
     }
 
     private static EndedWorkItem endedItem(String id, String title, String outcome, long secondsAgo,
                         Integer prNumber) {
         var instant = Instant.parse("2026-10-20T12:00:00Z").minusSeconds(secondsAgo);
-        return new EndedWorkItem(id, "plan", title, outcome, null, prNumber, null, null, instant);
+        return new EndedWorkItem(id, "plan", title, outcome, null, prNumber, null, null, instant, null);
     }
 }

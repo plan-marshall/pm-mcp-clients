@@ -108,7 +108,7 @@ public final class ProjectWorkLevel {
         var name = detail.displayName();
         var title = MessageCatalogue.format(locale, "overview.running.title", Map.of())
                             + DOT_SEPARATOR
-                            + OverviewFormatting.clean(name)
+                            + OverviewFormatting.marked(detail.mark(), OverviewFormatting.clean(name))
                             + DOT_SEPARATOR
                             + viewName;
         return TuiLevel.of(kind, detail.projectId(), title);
@@ -213,7 +213,7 @@ public final class ProjectWorkLevel {
                                                                                         epic.needsOperatorCount()),
                                                                     labelRole(markerText))
                                                 .state("", null)
-                                                .title(kindText + "  " + title)
+                                                .title(OverviewFormatting.marked(epic.mark(), kindText + "  " + title))
                                                 .facts(progress)
                                                 .build(),
                             details, needs, true);
@@ -267,7 +267,9 @@ public final class ProjectWorkLevel {
         }
         if (!insideEpic && plan.epicTitle() != null && !plan.epicTitle().isBlank()) {
             detailParts.add(MessageCatalogue.format(locale, "overview.plan.belongs_to",
-                                Map.of("epic", OverviewFormatting.EPIC_GLYPH + " " + OverviewFormatting.clean(plan.epicTitle()))));
+                                Map.of("epic", OverviewFormatting.marked(plan.epicMark(),
+                                                    OverviewFormatting.EPIC_GLYPH + " "
+                                                                        + OverviewFormatting.clean(plan.epicTitle())))));
         }
         if (plan.offTrackSignal() != null && !plan.offTrackSignal().isBlank()) {
             detailParts.add(MessageCatalogue.format(locale, "overview.plan.off_track",

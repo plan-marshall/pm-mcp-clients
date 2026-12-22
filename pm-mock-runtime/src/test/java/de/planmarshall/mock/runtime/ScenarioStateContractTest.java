@@ -348,7 +348,7 @@ class ScenarioStateContractTest {
         if (stateId.startsWith("decisions.")) {
             return "/api/v1/decisions";
         }
-        if (stateId.startsWith("projects.")) {
+        if (stateId.startsWith("projects.") || stateId.startsWith("identity.")) {
             return "/api/v1/projects";
         }
         if (stateId.startsWith("reports.completion-")) {

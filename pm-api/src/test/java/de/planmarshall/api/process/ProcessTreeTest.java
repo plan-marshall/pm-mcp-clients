@@ -55,8 +55,8 @@ class ProcessTreeTest {
         var epicId = Generators.nonBlankStrings().next();
         var taskId = Generators.nonBlankStrings().next();
         var totalTokens = (long) Generators.integers(0, 1_000_000).next();
-        var project = new ProcessProjectRef(projectId, projectId, "/api/v1/projects/" + projectId);
-        var epic = new ProcessEpicRef(epicId, epicId, "/api/v1/epics/" + epicId + "/process");
+        var project = new ProcessProjectRef(projectId, projectId, "/api/v1/projects/" + projectId, null);
+        var epic = new ProcessEpicRef(epicId, epicId, "/api/v1/epics/" + epicId + "/process", null);
         var tokens = new ProcessTokens(totalTokens, 380000L, 32000L, true, 17, 15, false, false);
 
         var offTrack = new OffTrackInfo("repeating", "show", 5, 5);
@@ -218,7 +218,7 @@ class ProcessTreeTest {
     @Test
     @DisplayName("should serialize and deserialize a non-null size of change")
     void shouldRoundTripChangeSize() throws Exception {
-        var project = new ProcessProjectRef("project", "project", null);
+        var project = new ProcessProjectRef("project", "project", null, null);
         var change = new ChangeSize(12, 340, 27, 2);
         var tree = new ProcessTree("plan", "Plan", project, null, "execute", "running", null,
                 false, 1, new ProcessTokens(0L, 0L, 0L, false, 0, 0, true, false),
@@ -235,7 +235,7 @@ class ProcessTreeTest {
     @DisplayName("should carry the plan's queued_revision through a round-trip and refuse a malformed one")
     void shouldRoundTripQueuedRevision() throws Exception {
         var planId = Generators.nonBlankStrings().next();
-        var project = new ProcessProjectRef(planId, planId, null);
+        var project = new ProcessProjectRef(planId, planId, null, null);
         var revision = new QueuedRevision(Generators.nonBlankStrings().next(), Generators.nonBlankStrings().next(),
                 new ChatSubject(ChatSubjectKind.DECISION, Generators.nonBlankStrings().next()),
                 Generators.booleans().next(), MessageText.of("chat.applies.on_start"));
@@ -255,7 +255,7 @@ class ProcessTreeTest {
     @DisplayName("should carry the version origin through a round-trip and refuse one that is not a chat origin")
     void shouldRoundTripOrigin() throws Exception {
         var planId = Generators.nonBlankStrings().next();
-        var project = new ProcessProjectRef(planId, planId, null);
+        var project = new ProcessProjectRef(planId, planId, null, null);
         var origin = new ChatOrigin(Generators.nonBlankStrings().next(), Generators.nonBlankStrings().next());
         var tree = new ProcessTree(planId, planId, project, null, "execute", "running", null,
                 false, 2, new ProcessTokens(0L, 0L, 0L, false, 0, 0, true, false),
@@ -284,7 +284,7 @@ class ProcessTreeTest {
             var parsed = ProcessTree.fromMap(Map.of("plan_id", planId));
 
             assertEquals(planId, parsed.title());
-            assertEquals(new ProcessProjectRef("project", "project", null), parsed.project());
+            assertEquals(new ProcessProjectRef("project", "project", null, null), parsed.project());
             assertNull(parsed.epic());
             assertEquals("execute", parsed.currentPhase());
             assertEquals("running", parsed.phaseState());
@@ -340,11 +340,11 @@ class ProcessTreeTest {
                     "project_name", projectName, "epic_id", epicId, "epic_title", epicTitle));
             var bare = ProcessTree.fromMap(Map.of("plan_id", planId, "project_id", projectId, "epic_id", epicId));
 
-            assertEquals(new ProcessProjectRef(projectId, projectName, null), named.project());
-            assertEquals(new ProcessEpicRef(epicId, epicTitle, null), named.epic());
+            assertEquals(new ProcessProjectRef(projectId, projectName, null, null), named.project());
+            assertEquals(new ProcessEpicRef(epicId, epicTitle, null, null), named.epic());
             // the flat project without a name takes its id as name, as the project object does
             assertEquals(projectId, bare.project().displayName());
-            assertEquals(new ProcessEpicRef(epicId, epicId, null), bare.epic());
+            assertEquals(new ProcessEpicRef(epicId, epicId, null, null), bare.epic());
         }
 
         @Test
@@ -371,7 +371,7 @@ class ProcessTreeTest {
         @DisplayName("should write needs_operator only for a tree that needs the operator and read it back")
         void shouldRoundTripNeedsOperator() throws Exception {
             var planId = Generators.nonBlankStrings().next();
-            var project = new ProcessProjectRef(planId, planId, null);
+            var project = new ProcessProjectRef(planId, planId, null, null);
             var needing = new ProcessTree(planId, null, project, null, null, null, null, true, 1, null, null,
                     null, null, null, 0L, null, null);
             var quiet = new ProcessTree(planId, null, project, null, null, null, null, false, 1, null, null,
@@ -515,7 +515,9 @@ class ProcessTreeTest {
                 List.of(p2),
                 List.of("remediation.ci-failure · done"),
                 tokens,
-                true
+                true,
+                null,
+                null
         );
 
         // Act
@@ -791,12 +793,12 @@ class ProcessTreeTest {
     void shouldRoundTripProjectAndEpicRefs() throws Exception {
         var projectId = Generators.nonBlankStrings().next();
         var projectName = Generators.nonBlankStrings().next();
-        var proj = new ProcessProjectRef(projectId, projectName, "/api/v1/projects/" + projectId);
+        var proj = new ProcessProjectRef(projectId, projectName, "/api/v1/projects/" + projectId, null);
         assertEquals(proj, ProcessProjectRef.fromJson(proj.toJson()));
 
         var epicId = Generators.nonBlankStrings().next();
         var epicTitle = Generators.nonBlankStrings().next();
-        var epic = new ProcessEpicRef(epicId, epicTitle, "/api/v1/epics/" + epicId + "/process");
+        var epic = new ProcessEpicRef(epicId, epicTitle, "/api/v1/epics/" + epicId + "/process", null);
         assertEquals(epic, ProcessEpicRef.fromJson(epic.toJson()));
 
         var offTrack = new OffTrackInfo("stalled", "restart", 3, 3);

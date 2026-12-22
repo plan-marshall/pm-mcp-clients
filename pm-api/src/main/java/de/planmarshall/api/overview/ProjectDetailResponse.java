@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -29,13 +30,15 @@ import de.planmarshall.api.json.JsonTree;
  * @param plans             active plans in the project
  * @param epics             active epics in the project
  * @param alongsideLandings short landings running alongside plans/epics
+ * @param mark              the project's identity mark, or {@code null} when the runtime sends none
  */
 public record ProjectDetailResponse(
         String projectId,
         String displayName,
         List<ActivePlanSummary> plans,
         List<ActiveEpicSummary> epics,
-        List<AlongsideLanding> alongsideLandings
+        List<AlongsideLanding> alongsideLandings,
+        @Nullable IdentityMark mark
 ) {
     public ProjectDetailResponse {
         Objects.requireNonNull(projectId, "projectId");
@@ -57,6 +60,7 @@ public record ProjectDetailResponse(
         map.put("plans", plans.stream().map(ActivePlanSummary::toMap).toList());
         map.put("epics", epics.stream().map(ActiveEpicSummary::toMap).toList());
         map.put("alongside_landings", alongsideLandings.stream().map(AlongsideLanding::toMap).toList());
+        IdentityMark.write(map, IdentityMark.MEMBER, mark);
         return map;
     }
 
@@ -103,7 +107,8 @@ public record ProjectDetailResponse(
         }
         var alongside = readObjects(landingsListObj, AlongsideLanding::fromMap);
 
-        return new ProjectDetailResponse(projectId, displayName, plans, epics, alongside);
+        return new ProjectDetailResponse(projectId, displayName, plans, epics, alongside,
+                IdentityMark.fromValue(map.get(IdentityMark.MEMBER)));
     }
 
     /** Reads one element of a list from its JSON object. */

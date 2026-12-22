@@ -25,6 +25,7 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.EndedWorkItem;
@@ -497,7 +498,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         for (var detail : details) {
             for (var plan : detail.plans()) {
                 if (isRunningPlan(plan)) {
-                    rows.add(runningPlanRow(plan, locale, clock, columns));
+                    rows.add(runningPlanRow(plan, detail.mark(), locale, clock, columns));
                 }
             }
         }
@@ -509,7 +510,8 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         return RUNNING.equalsIgnoreCase(state) || PAUSING.equalsIgnoreCase(state);
     }
 
-    private static TuiRow runningPlanRow(ActivePlanSummary plan, String locale, Clock clock, int columns) {
+    private static TuiRow runningPlanRow(ActivePlanSummary plan, @Nullable IdentityMark projectMark, String locale,
+                        Clock clock, int columns) {
         var facts = new ArrayList<String>();
         var progress = OverviewFormatting.clean(plan.currentPhase());
         if (plan.tasksTotal() > 0) {
@@ -528,7 +530,8 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         }
         return TuiRow.laidOut(plan.planId(),
                             RowLayout.builder()
-                                                .title(OverviewFormatting.clean(plan.title()))
+                                                .title(OverviewFormatting.marked(projectMark,
+                                                                    OverviewFormatting.clean(plan.title())))
                                                 .facts(String.join(Glyphs.SEP, facts))
                                                 .build(),
                             null, false, true);
@@ -547,7 +550,8 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                                                         "reason", reason));
                 rows.add(TuiRow.laidOut(plan.planId(),
                                     RowLayout.builder()
-                                                        .title(OverviewFormatting.clean(plan.title()))
+                                                        .title(OverviewFormatting.marked(detail.mark(),
+                                                                            OverviewFormatting.clean(plan.title())))
                                                         .facts(text)
                                                         .build(),
                                     null, false, true));
@@ -575,7 +579,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         for (var page : endedPages) {
             for (var item : page.items()) {
                 if (isTodayEndedPlan(item, today, zone)) {
-                    rows.add(endedRow(item, locale, clock));
+                    rows.add(endedRow(item, page.mark(), locale, clock));
                 }
             }
         }
@@ -587,7 +591,8 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                             && today.equals(LocalDate.ofInstant(item.endedAt(), zone));
     }
 
-    private static TuiRow endedRow(EndedWorkItem item, String locale, Clock clock) {
+    private static TuiRow endedRow(EndedWorkItem item, @Nullable IdentityMark projectMark, String locale,
+                        Clock clock) {
         var time = TIME.format(item.endedAt().atZone(clock.getZone()));
         var shipped = isShipped(item.outcome());
         var status = MessageCatalogue.format(locale,
@@ -598,7 +603,8 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         }
         return TuiRow.laidOut(ENDED_PREFIX + item.id(),
                             RowLayout.builder()
-                                                .title(OverviewFormatting.clean(item.title()))
+                                                .title(OverviewFormatting.marked(projectMark,
+                                                                    OverviewFormatting.clean(item.title())))
                                                 .facts(status)
                                                 .build(),
                             null, false, true);

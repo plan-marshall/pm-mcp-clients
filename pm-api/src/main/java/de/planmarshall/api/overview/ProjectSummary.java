@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -32,6 +33,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param needsOperatorSummary summary description of first waiting item (e.g. "decision")
  * @param setupNeedsOperator   whether the project's setup is waiting for operator input
  * @param lastActivityAt       timestamp of most recent activity
+ * @param mark                 the project's identity mark, or {@code null} when the runtime sends none
  */
 public record ProjectSummary(
         String projectId,
@@ -41,7 +43,8 @@ public record ProjectSummary(
         int needsOperatorCount,
         @Nullable String needsOperatorSummary,
         boolean setupNeedsOperator,
-        @Nullable Instant lastActivityAt
+        @Nullable Instant lastActivityAt,
+        @Nullable IdentityMark mark
 ) {
     private static final String FIELD_PROJECT_ID = "project_id";
     private static final String FIELD_DISPLAY_NAME = "display_name";
@@ -76,6 +79,7 @@ public record ProjectSummary(
         if (lastActivityAt != null) {
             map.put(FIELD_LAST_ACTIVITY_AT, lastActivityAt.toString());
         }
+        IdentityMark.write(map, IdentityMark.MEMBER, mark);
         return map;
     }
 
@@ -143,7 +147,8 @@ public record ProjectSummary(
                 needsCount,
                 needsSummary,
                 setupNeeds,
-                lastActivity
+                lastActivity,
+                IdentityMark.fromValue(map.get(IdentityMark.MEMBER))
         );
     }
 

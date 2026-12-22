@@ -409,10 +409,10 @@ class OperatorD4FindingsTest {
     void jobNamesMoreUnenrolledAndDurations() {
         var listed = new CleanupItemEntry("token-usage", "plan", "token-usage", "merged (#88)", "9 Sep", 125829120L,
                             11, 0, null);
-        var core = new CleanupProjectItem("pm-mcp-core", 10, 1, 19, 2, 681574400L, List.of(listed));
+        var core = new CleanupProjectItem("pm-mcp-core", 10, 1, 19, 2, 681574400L, List.of(listed), null);
         var unenrolled = new CleanupProjectItem("unenrolled", 0, 0, 0, 0, 1181116000L,
                             List.of(new CleanupItemEntry("legacy-portal", "unenrolled_project", "legacy-portal",
-                                                null, "unenrolled 2 Sep", 1181116000L, 0, 0, null)));
+                                                null, "unenrolled 2 Sep", 1181116000L, 0, 0, null)), null);
         var summary = new CleanupSummary(12, 2, 40, 5, 1, 1932735283L, 4, "today 03:00", "tomorrow 03:00");
         var job = new CleanupJob("cln-0007", CleanupJobState.OPEN, "today 03:00", summary,
                             List.of(core, unenrolled), Map.of());

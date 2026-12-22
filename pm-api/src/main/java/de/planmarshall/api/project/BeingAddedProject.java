@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -27,6 +28,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param totalSteps   total steps in onboarding (e.g. 10)
  * @param continueLink hypermedia link to continue onboarding
  * @param abandonLink  hypermedia link to abandon onboarding
+ * @param mark         the identity mark the operator chose on the identity step, or {@code null}
  */
 public record BeingAddedProject(
         String checkoutPath,
@@ -34,7 +36,8 @@ public record BeingAddedProject(
         int stepNumber,
         int totalSteps,
         @Nullable String continueLink,
-        @Nullable String abandonLink
+        @Nullable String abandonLink,
+        @Nullable IdentityMark mark
 ) {
     public static final String FIELD_CHECKOUT_PATH = "checkout_path";
     public static final String FIELD_CURRENT_STEP = "current_step";
@@ -72,6 +75,7 @@ public record BeingAddedProject(
         if (abandonLink != null) {
             map.put(FIELD_ABANDON_LINK, abandonLink);
         }
+        IdentityMark.write(map, IdentityMark.MEMBER, mark);
         return map;
     }
 
@@ -124,7 +128,8 @@ public record BeingAddedProject(
         var continueLink = JsonTree.string(map, FIELD_CONTINUE_LINK);
         var abandonLink = JsonTree.string(map, FIELD_ABANDON_LINK);
 
-        return new BeingAddedProject(checkoutPath, currentStep, stepNumber, totalSteps, continueLink, abandonLink);
+        return new BeingAddedProject(checkoutPath, currentStep, stepNumber, totalSteps, continueLink, abandonLink,
+                IdentityMark.fromValue(map.get(IdentityMark.MEMBER)));
     }
 
     /**

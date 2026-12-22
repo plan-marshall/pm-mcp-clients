@@ -247,6 +247,11 @@ class ChatRegistryRaceTest {
     private static ChatFacts stubFacts() {
         return new ChatFacts() {
             @Override
+            public @Nullable String openFollowUp(ChatSubject subject, @Nullable String after) {
+                return null;
+            }
+
+            @Override
             public List<MessageText> knows(ChatSubject subject, ChatScopeKind scope) {
                 return List.of();
             }

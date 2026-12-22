@@ -50,7 +50,7 @@ class NumberedNeedsTest {
 
     private static NeedsOperatorItem decision(String id) {
         return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + id, null, null,
-                            new WorkLocation("fix-relay", "Fix relay"), null, "plan");
+                            new WorkLocation("fix-relay", "Fix relay", null), null, "plan");
     }
 
     private static String page(int total, int extra) {
@@ -323,7 +323,7 @@ class NeedsListSessionTest {
 
     private static NeedsOperatorItem decision(String id) {
         return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + id, null, null,
-                            new WorkLocation("fix-relay", "Fix relay"), null, "plan");
+                            new WorkLocation("fix-relay", "Fix relay", null), null, "plan");
     }
 
     @Test

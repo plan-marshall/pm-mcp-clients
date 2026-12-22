@@ -123,7 +123,8 @@ class OverviewRecordsTest {
                 needsOperatorCount,
                 "decision",
                 false,
-                now
+                now,
+                null
         );
 
         var json = summary.toJson();
@@ -184,6 +185,7 @@ class OverviewRecordsTest {
                 "decision",
                 needsOperatorCount,
                 null,
+                null,
                 null
         );
 
@@ -217,7 +219,7 @@ class OverviewRecordsTest {
         var revision = new QueuedRevision(Generators.nonBlankStrings().next(), Generators.nonBlankStrings().next(),
                 new ChatSubject(ChatSubjectKind.PLAN, planId), Generators.booleans().next(), applies);
         var plan = new ActivePlanSummary(planId, Generators.nonBlankStrings().next(), "execute", "running", null,
-                null, null, 0, 0, null, null, null, null, null, null, null, null, revision);
+                null, null, 0, 0, null, null, null, null, null, null, null, null, revision, null);
 
         var parsed = ActivePlanSummary.fromJson(plan.toJson());
         var malformed = new LinkedHashMap<>(plan.toMap());
@@ -256,6 +258,7 @@ class OverviewRecordsTest {
                 null,
                 null,
                 null,
+                null,
                 null
         );
 
@@ -269,7 +272,8 @@ class OverviewRecordsTest {
                 9,
                 "decision",
                 1,
-                List.of(plan)
+                List.of(plan),
+                null
         );
 
         var epicJson = epic.toJson();
@@ -286,7 +290,8 @@ class OverviewRecordsTest {
                 projectId,
                 List.of(plan),
                 List.of(epic),
-                List.of(landing)
+                List.of(landing),
+                null
         );
 
         var detailJson = detail.toJson();
@@ -315,7 +320,8 @@ class OverviewRecordsTest {
                 pullRequestNumber,
                 "https://github.com/plan-marshall/pm-mcp-clients/pull/" + pullRequestNumber,
                 reason,
-                ended
+                ended,
+                null
         );
 
         var json = item.toJson();
@@ -329,7 +335,7 @@ class OverviewRecordsTest {
         assertEquals(ended, parsed.endedAt());
 
         var projectId = Generators.nonBlankStrings().next();
-        var page = new EndedWorkPage(projectId, List.of(item), 1, 3, false, true);
+        var page = new EndedWorkPage(projectId, List.of(item), 1, 3, false, true, null);
         var pageJson = page.toJson();
         var parsedPage = EndedWorkPage.fromJson(pageJson);
 
@@ -429,7 +435,7 @@ class OverviewRecordsTest {
 
         // Null display name defaults to projectId
         var rawId = Generators.nonBlankStrings().next();
-        var nullNameSummary = new ProjectSummary(rawId, null, 0, 0, 0, null, false, null);
+        var nullNameSummary = new ProjectSummary(rawId, null, 0, 0, 0, null, false, null, null);
         assertEquals(rawId, nullNameSummary.displayName());
 
         // ProjectOverviewResponse from array
@@ -497,12 +503,16 @@ class OverviewRecordsTest {
     @Test
     @DisplayName("validates error conditions on missing required fields or bad JSON")
     void recordValidationErrors() {
-        assertThrows(NullPointerException.class, () -> new ProjectSummary(null, "Name", 0, 0, 0, null, false, null));
-        assertThrows(NullPointerException.class, () -> new ActivePlanSummary(null, "T", "p", "s", null, null, null, 0, 0, null, null, null, null, null, null, null, null, null));
-        assertThrows(NullPointerException.class, () -> new ActiveEpicSummary(null, "T", null, 0, 0, 0, 0, null, null, null));
-        assertThrows(NullPointerException.class, () -> new ProjectDetailResponse(null, "D", null, null, null));
-        assertThrows(NullPointerException.class, () -> new EndedWorkPage(null, null, 1, 1, false, false));
-        assertThrows(NullPointerException.class, () -> new EndedWorkItem(null, "plan", "T", "merged", null, null, null, null, null));
+        assertThrows(NullPointerException.class, () -> new ProjectSummary(null, "Name", 0, 0, 0, null, false, null,
+                null));
+        assertThrows(NullPointerException.class, () -> new ActivePlanSummary(null, "T", "p", "s", null, null, null, 0,
+                0, null, null, null, null, null, null, null, null, null, null));
+        assertThrows(NullPointerException.class, () -> new ActiveEpicSummary(null, "T", null, 0, 0, 0, 0, null, null,
+                null, null));
+        assertThrows(NullPointerException.class, () -> new ProjectDetailResponse(null, "D", null, null, null, null));
+        assertThrows(NullPointerException.class, () -> new EndedWorkPage(null, null, 1, 1, false, false, null));
+        assertThrows(NullPointerException.class, () -> new EndedWorkItem(null, "plan", "T", "merged", null, null, null,
+                null, null, null));
     }
 
     @Test

@@ -327,7 +327,7 @@ class EpicViewLevelTest {
     @DisplayName("an ended epic whose resource is gone shows how it ended, read-only")
     void endedNote() {
         var view = EpicViewLevel.ended(CLOCK, "relay-docs", "pm-mcp-clients", "relay-docs",
-                            new EpicViewLevel.EndedNote("completed", "all plans shipped", "2 d ago"));
+                            new EpicViewLevel.EndedNote("completed", "all plans shipped", "2 d ago"), null, null);
         assertTrue(view.isEnded());
         assertFalse(view.hasResource());
         var text = text(view);
@@ -378,7 +378,7 @@ class EpicViewLevelTest {
     @DisplayName("an epic whose collection is empty says so")
     void empty() {
         var resource = new EpicResource("e-1", "p", "p", null, "running", true, 0, 1, 0,
-                            null, List.of(), List.of(), 0, null, null, null, List.of());
+                            null, List.of(), List.of(), 0, null, null, null, List.of(), null, null);
         var view = new EpicViewLevel(CLOCK, resource);
         assertTrue(text(view).contains("Nothing runs in this epic."), text(view));
     }

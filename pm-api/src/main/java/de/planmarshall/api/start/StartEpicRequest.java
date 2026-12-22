@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -25,12 +26,14 @@ import de.planmarshall.api.json.JsonTree;
  * @param objective the epic's objective, or {@code null}
  * @param autoStart whether the epic starts its plans by itself, or {@code null} for the value in force
  * @param title     the proposed title, or {@code null} to derive it from the sources
+ * @param mark      the identity mark the operator chose, or {@code null} when the operator chose none
  */
 public record StartEpicRequest(
         String projectId,
         @Nullable String objective,
         @Nullable Boolean autoStart,
-        @Nullable String title
+        @Nullable String title,
+        @Nullable IdentityMark mark
 ) {
 
     private static final String FIELD_PROJECT_ID = "project_id";
@@ -57,6 +60,7 @@ public record StartEpicRequest(
         if (title != null) {
             map.put(FIELD_TITLE, title);
         }
+        IdentityMark.write(map, IdentityMark.MEMBER, mark);
         return map;
     }
 
@@ -70,7 +74,8 @@ public record StartEpicRequest(
     /**
      * @param map the input map
      * @return the parsed request
-     * @throws IOException if the project id is missing
+     * @throws IOException if the project id is missing, or a mark is given that is not well formed: a
+     *                     chosen value is refused, never silently replaced by a proposed one
      */
     public static StartEpicRequest fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
@@ -78,8 +83,15 @@ public record StartEpicRequest(
         if (projectId == null) {
             throw new JsonFormatException("Missing required field for StartEpicRequest: project_id");
         }
+        var given = map.get(IdentityMark.MEMBER);
+        var mark = IdentityMark.fromValue(given);
+        var members = JsonTree.asObject(given);
+        var glyph = members == null ? null : members.get(IdentityMark.GLYPH_MEMBER);
+        if (given != null && (mark == null || glyph != null && !(glyph instanceof String))) {
+            throw new JsonFormatException("Malformed identity mark in StartEpicRequest");
+        }
         return new StartEpicRequest(projectId, JsonTree.string(map, FIELD_OBJECTIVE),
-                JsonTree.bool(map, FIELD_AUTO_START), JsonTree.string(map, FIELD_TITLE));
+                JsonTree.bool(map, FIELD_AUTO_START), JsonTree.string(map, FIELD_TITLE), mark);
     }
 
     /**

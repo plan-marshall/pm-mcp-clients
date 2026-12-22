@@ -21,10 +21,12 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.PausePoint;
 import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
@@ -470,7 +472,11 @@ final class ActionSupport {
                 var row = String.format("  %-20s %-12s %s",
                                     work.get("id"),
                                     state,
-                                    title != null ? title : "");
+                                    title != null
+                                                        ? OverviewFormatting.marked(
+                                                        IdentityMark.fromValue(work.get(IdentityMark.MEMBER)),
+                                                        String.valueOf(title))
+                                                        : "");
                 out.println(OperatorStyle.highlight(row, state, OperatorStyle.stateRole(state), style, 0));
             } else {
                 out.println("  " + item);

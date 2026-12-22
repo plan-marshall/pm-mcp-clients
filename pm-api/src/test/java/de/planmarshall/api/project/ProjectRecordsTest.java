@@ -82,7 +82,8 @@ class ProjectRecordsTest {
                 activeEpicsCount,
                 now,
                 true,
-                false
+                false,
+                null
         );
 
         var json = project.toJson();
@@ -128,7 +129,8 @@ class ProjectRecordsTest {
                 stepNumber,
                 totalSteps,
                 "/api/v1/entries/" + entryId + "/continue",
-                "/api/v1/entries/" + entryId + "/abandon"
+                "/api/v1/entries/" + entryId + "/abandon",
+                null
         );
 
         var json = beingAdded.toJson();
@@ -157,14 +159,14 @@ class ProjectRecordsTest {
         var recentName = Generators.nonBlankStrings().next();
         var checkoutPath = "/tmp/" + Generators.nonBlankStrings().next();
         var fav = new EnrolledProject(
-                favouriteId, favouriteName, null, ProjectReadiness.READY, null, 0, 1, 0, null, true, false
+                favouriteId, favouriteName, null, ProjectReadiness.READY, null, 0, 1, 0, null, true, false, null
         );
         var recent = new EnrolledProject(
                 recentId, recentName, null, ProjectReadiness.SETUP_NEEDS, "sonar credential", 1, 0, 0, null,
-                false, false
+                false, false, null
         );
         var beingAdded = new BeingAddedProject(
-                checkoutPath, "Checkout", 1, 10, null, null
+                checkoutPath, "Checkout", 1, 10, null, null, null
         );
 
         var explorer = new ProjectExplorer(
