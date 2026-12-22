@@ -28,6 +28,9 @@ Status and dependencies:: in the link:README.adoc#packages[index], the only plac
 . The check mode `pm-exec --self-check`.
   Anchor: link:../../../pm-mcp-core/doc/specification/job-runtime/02-confinement-and-environment.adoc#confinement-self-check[§ Confinement Self-Check].
   Proof: on a confining kernel the check mode reports every check with its control, and reports the failed refusal of a fixture that lets it through (PM-WATCH-JOB-45).
+. The withheld files of a worker, on both platforms.
+  Anchor: link:../specification/job-runtime/02-confinement-and-environment.adoc#withheld-files[§ Withheld files]; link:../specification/job-runtime/02-confinement-and-environment.adoc#macos-confinement[§ macOS Confinement].
+  Proof: `PmExecIT` reads, writes, renames, and removes a withheld file, each refused, beside a readable neighbour of the same directory (PM-WATCH-JOB-54).
 
 == Trace
 
@@ -41,6 +44,7 @@ built from them before code (link:../../../plan-marshall-documentation/doc/devel
 * Specification: link:../specification/job-runtime/02-confinement-and-environment.adoc#abi-floor[Job Runtime § ABI Floor];
   link:../specification/job-runtime/02-confinement-and-environment.adoc#landlock-scopes[§ Scopes];
   link:../specification/job-runtime/02-confinement-and-environment.adoc#seccomp-filter[§ System call filter];
+  link:../specification/job-runtime/02-confinement-and-environment.adoc#withheld-files[§ Withheld files];
   link:../specification/job-runtime/02-confinement-and-environment.adoc#macos-confinement[§ macOS Confinement];
   link:../../../pm-mcp-core/doc/specification/job-runtime/02-confinement-and-environment.adoc#worker-name-resolution[§ Name Resolution];
   link:../../../pm-mcp-core/doc/specification/job-runtime/02-confinement-and-environment.adoc#confinement-self-check[§ Confinement Self-Check];
@@ -51,4 +55,5 @@ built from them before code (link:../../../plan-marshall-documentation/doc/devel
   link:../implementation-watch/job-runtime.adoc#PM-WATCH-JOB-42[PM-WATCH-JOB-42];
   link:../implementation-watch/job-runtime.adoc#PM-WATCH-JOB-43[PM-WATCH-JOB-43];
   link:../implementation-watch/job-runtime.adoc#PM-WATCH-JOB-44[PM-WATCH-JOB-44];
-  link:../../../pm-mcp-core/doc/implementation-watch/job-runtime.adoc#PM-WATCH-JOB-45[PM-WATCH-JOB-45]
+  link:../../../pm-mcp-core/doc/implementation-watch/job-runtime.adoc#PM-WATCH-JOB-45[PM-WATCH-JOB-45];
+  link:../../../pm-mcp-core/doc/implementation-watch/job-runtime.adoc#PM-WATCH-JOB-54[PM-WATCH-JOB-54]
