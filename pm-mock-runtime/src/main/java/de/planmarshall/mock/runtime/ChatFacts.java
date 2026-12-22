@@ -22,16 +22,28 @@ import de.planmarshall.api.chat.QueuedRevision;
 
 /**
  * What a chat reads of, and changes in, its subject: the context the chat's role is given
- * ({@code state-catalogue.adoc#chat-context}) and the plan's {@code queued_revision}
- * ({@code state-catalogue.adoc#chat-proposal-states}).
+ * ({@code state-catalogue.adoc#chat-context}), the plan's {@code queued_revision}
+ * ({@code state-catalogue.adoc#chat-proposal-states}) and the start a follow-up plan of ended work
+ * opens.
  * <p>
  * The engine implements it from the scenario's fixtures and stores; the chat registry asks it so the
  * chat keeps one implementation of the subject's facts instead of a second one. The write verbs only
- * record the plan's state: the registry announces the events they imply
+ * record the change: the registry announces the events they imply
  * ({@code plan.revision_queued}, {@code activity.changed}) beside its own, so the order of a chat's
  * events stays the chat's.
  */
 interface ChatFacts {
+
+    /**
+     * Opens the start of the new plan an accepted follow-up proposes, before the proposal is read or
+     * announced, so both name the entry.
+     *
+     * @param subject the ended plan or epic the chat is about
+     * @param after   the accepted description, or {@code null}
+     * @return the opened entry's id, or {@code null} when no start could be opened
+     */
+    @Nullable
+    String openFollowUp(ChatSubject subject, @Nullable String after);
 
     /**
      * Renders what the role of a chat is given of its subject, as message keys {@code chat.knows.*}

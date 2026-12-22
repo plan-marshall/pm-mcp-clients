@@ -142,7 +142,7 @@ class ChatEventsTest {
 
     private static ChatProposalEvent proposal(ProposalState state) {
         var finding = state == ProposalState.REFUSED ? message("chat.finding.changed_since") : null;
-        return new ChatProposalEvent(id(), id(), id(), ProposalKind.REVISION, state, finding);
+        return new ChatProposalEvent(id(), id(), id(), ProposalKind.REVISION, state, finding, null);
     }
 
     static Stream<Arguments> goldenPayloads() {
@@ -419,6 +419,18 @@ class ChatEventsTest {
                 assertEquals(event, ChatProposalEvent.fromJson(event.toJson()), state.wireValue());
                 assertEquals(state == ProposalState.REFUSED, event.toMap().containsKey("finding"), state.wireValue());
             }
+        }
+
+        @Test
+        @DisplayName("an applied follow-up round-trips the entry it opened; a blank entry_id is refused")
+        void openedEntry() throws Exception {
+            var event = new ChatProposalEvent(id(), id(), id(), ProposalKind.FOLLOW_UP, ProposalState.APPLIED, null,
+                    id());
+
+            assertEquals(event, ChatProposalEvent.fromJson(event.toJson()));
+            assertEquals(event.entryId(), event.toMap().get("entry_id"));
+            assertThrows(JsonFormatException.class,
+                    () -> ChatProposalEvent.fromMap(with(event.toMap(), "entry_id", " ")));
         }
 
         @Test

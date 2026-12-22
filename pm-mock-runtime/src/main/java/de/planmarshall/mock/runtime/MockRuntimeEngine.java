@@ -1088,11 +1088,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /**
      * The hook through which a proposal applied in a chat changes its subject's resource: an entry's
      * description replaces the entry's description, and a change to an epic's staged rows or to its
-     * decomposition draft moves the epic's decomposition on by one revision, and a follow-up plan of
-     * ended work opens the start of a new plan in the ended work's project with that description stored.
-     * A plan's revision is accepted and queued, never applied here. A proposal its subject's resource
-     * cannot take (an entry no longer open, no ended work, no decomposition of the epic) changes nothing
-     * and is logged as {@link MockRuntimeLogMessages.WARN#CHAT_PROPOSAL_NOT_APPLIED}.
+     * decomposition draft moves the epic's decomposition on by one revision. A follow-up plan of ended
+     * work is not applied here: {@link #openFollowUp(ChatSubject, String)} opens its start before the
+     * proposal is read. A plan's revision is accepted and queued, never applied here. A proposal its
+     * subject's resource cannot take (an entry no longer open, no decomposition of the epic) changes
+     * nothing and is logged as {@link MockRuntimeLogMessages.WARN#CHAT_PROPOSAL_NOT_APPLIED}.
      *
      * @param applied the applied proposal
      */
@@ -1101,8 +1101,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         boolean changed;
         if (subject.kind() == ChatSubjectKind.ENTRY && applied.kind() == ProposalKind.DESCRIPTION) {
             changed = startRegistry.applyDescription(subject.id(), applied.after());
-        } else if (applied.kind() == ProposalKind.FOLLOW_UP) {
-            changed = startRegistry.openFollowUp(subject.id(), applied.after());
         } else if (subject.kind() == ChatSubjectKind.EPIC
                 && (applied.kind() == ProposalKind.ROWS || applied.kind() == ProposalKind.DRAFT)) {
             changed = applyEpicDecompositionChange(subject, applied.kind(), applied.after());
@@ -1113,6 +1111,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             LOGGER.warn(MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED, applied.kind().wireValue(),
                     subject.kind().wireValue(), subject.id());
         }
+    }
+
+    @Override
+    public @Nullable String openFollowUp(ChatSubject subject, @Nullable String after) {
+        var entryId = startRegistry.openFollowUp(subject.id(), after);
+        if (entryId == null) {
+            LOGGER.warn(MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED,
+                    ProposalKind.FOLLOW_UP.wireValue(), subject.kind().wireValue(), subject.id());
+        }
+        return entryId;
     }
 
     private boolean applyEpicDecompositionChange(ChatSubject subject, ProposalKind kind, @Nullable String after) {

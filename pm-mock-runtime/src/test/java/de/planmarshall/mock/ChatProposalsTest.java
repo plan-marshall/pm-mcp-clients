@@ -98,6 +98,7 @@ class ChatProposalsTest {
     private static final String ENTRY_ID = "ent-3f9a2c41";
     private static final String ENTRIES = "/api/v1/entries/";
     private static final String ENDED_PLAN = "codeberg-issues";
+    private static final String ENDED_PLAN_EVENTS = "/api/v1/plans/" + ENDED_PLAN + "/events";
     /** The id the start opened next after the seeded entry receives. */
     private static final String FOLLOW_UP_ENTRY = "ent-3f9a2c42";
     private static final String SECOND_FOLLOW_UP_ENTRY = "ent-3f9a2c43";
@@ -582,6 +583,134 @@ class ChatProposalsTest {
             return new ArrayList<>(list.stream().map(ChatProposalsTest::copy).toList());
         }
         return value;
+    }
+
+    @Nested
+    @DisplayName("The entry an applied proposal opened")
+    class OpenedEntry {
+
+        @Test
+        @DisplayName("is named by an accepted follow-up in its answer, in the chat as read and in chat.proposal")
+        void acceptedFollowUpNamesItsEntry() throws Exception {
+            var routes = ChatRoutes.endedPlan(ENDED_PLAN);
+            try (var runtime = ordered(FOLLOW_UP_STATE)) {
+                var chat = openChat(runtime, routes);
+                var proposal = proposeAt(runtime, routes, 2, ProposalKind.FOLLOW_UP);
+                // The stream is opened once the replies are written, so the test does not have to drain them.
+                try (var stream = open(runtime, ENDED_PLAN_EVENTS)) {
+
+                    var answered = post(runtime, routes.accept(),
+                            new ProposalAnswerRequest(proposal.turnId()).toJson());
+
+                    var told = proposalData(stream.events(), chat.id(), "applied");
+                    var read = get(runtime, routes.chat());
+                    assertAll("the entry the follow-up opened",
+                            () -> assertEquals(FOLLOW_UP_ENTRY, proposalMember(answered).get("entry_id")),
+                            () -> assertEquals(FOLLOW_UP_ENTRY, proposalMember(read).get("entry_id")),
+                            () -> assertEquals(FOLLOW_UP_ENTRY, told.get("entry_id")));
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("is named by a follow-up another device accepted")
+        void broadcastFollowUpNamesItsEntry() throws Exception {
+            var routes = ChatRoutes.endedPlan(ENDED_PLAN);
+            try (var runtime = ordered(FOLLOW_UP_STATE)) {
+                var chat = openChat(runtime, routes);
+                var proposal = proposeAt(runtime, routes, 2, ProposalKind.FOLLOW_UP);
+                var data = Map.of("chat_id", chat.id(), "turn_id", proposal.turnId(), "reply_turn_id",
+                        proposal.replyTurnId(), "kind", "follow_up", "state", "applied");
+                try (var stream = open(runtime, ENDED_PLAN_EVENTS)) {
+
+                    var broadcast = new UnixSocketHttpClient(runtime.socketPath()).send(HttpRequest.json("POST",
+                            "/mock/broadcast", JsonTree.write(Map.of("event", "chat.proposal", "data", data))));
+
+                    assertEquals(200, broadcast.status(), broadcast.bodyText());
+                    var told = proposalData(stream.events(), chat.id(), "applied");
+                    var read = get(runtime, routes.chat());
+                    assertAll("the entry the follow-up opened",
+                            () -> assertEquals(FOLLOW_UP_ENTRY, proposalMember(read).get("entry_id")),
+                            () -> assertEquals(FOLLOW_UP_ENTRY, told.get("entry_id")));
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("is named by no proposal of another kind")
+        void otherKindNamesNoEntry() throws Exception {
+            var routes = ChatRoutes.entry(ENTRY_ID);
+            try (var runtime = ordered(START_CHAT_STATE)) {
+                var proposal = proposeAt(runtime, routes, 2, ProposalKind.DESCRIPTION);
+                var chatId = read(runtime, routes).id();
+                try (var stream = open(runtime, "/api/v1/events")) {
+
+                    var answered = post(runtime, routes.accept(),
+                            new ProposalAnswerRequest(proposal.turnId()).toJson());
+
+                    var told = proposalData(stream.events(), chatId, "applied");
+                    var read = get(runtime, routes.chat());
+                    assertAll("an applied description",
+                            () -> assertEquals("applied", proposalMember(answered).get("state")),
+                            () -> assertFalse(proposalMember(answered).containsKey("entry_id")),
+                            () -> assertFalse(proposalMember(read).containsKey("entry_id")),
+                            () -> assertFalse(told.containsKey("entry_id")));
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("is absent from a follow-up that opened none")
+        void followUpThatOpenedNothingNamesNoEntry() throws Exception {
+            var planId = id();
+            var routes = ChatRoutes.endedPlan(planId);
+            try (var runtime = ordered(FOLLOW_UP_STATE)) {
+                endAtRunTime(runtime, Map.of(KEY_PLAN_ID, planId, KEY_OUTCOME, "merged"));
+                openChat(runtime, routes);
+                var proposal = proposeAt(runtime, routes, 2, ProposalKind.FOLLOW_UP);
+
+                var answered = post(runtime, routes.accept(),
+                        new ProposalAnswerRequest(proposal.turnId()).toJson());
+
+                assertEquals("applied", proposalMember(answered).get("state"));
+                assertFalse(proposalMember(answered).containsKey("entry_id"));
+            }
+        }
+
+        @Test
+        @DisplayName("is optional: a record and an event without it read unchanged")
+        void recordsWithoutItReadUnchanged() throws Exception {
+            var proposal = Map.<String, Object>of("turn_id", id(), "reply_turn_id", id(), "kind", "follow_up",
+                    "summary", id(), "state", "applied");
+            var event = Map.<String, Object>of("chat_id", id(), "turn_id", id(), "reply_turn_id", id(),
+                    "kind", "follow_up", "state", "applied");
+
+            assertAll("without entry_id",
+                    () -> assertEquals(proposal, ChatProposal.fromMap(proposal).toMap()),
+                    () -> assertEquals(event, ChatProposalEvent.fromMap(event).toMap()));
+        }
+
+        private static Map<String, Object> proposalMember(HttpResponse response) throws IOException {
+            assertEquals(200, response.status(), response.bodyText());
+            return Objects.requireNonNull(JsonTree.asObject(
+                    Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(response.body()))).get("proposal")));
+        }
+
+        /** The data of the chat's next {@code chat.proposal} that reports the state. */
+        private static Map<String, Object> proposalData(SseReader events, String chatId, String state)
+                throws IOException {
+            while (true) {
+                var event = events.next();
+                assertNotNull(event, "the stream ended");
+                if (!ChatProposalEvent.EVENT_NAME.equals(event.event())) {
+                    continue;
+                }
+                var data = Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(event.data())));
+                if (chatId.equals(data.get("chat_id")) && state.equals(data.get("state"))) {
+                    return data;
+                }
+            }
+        }
     }
 
     @Nested

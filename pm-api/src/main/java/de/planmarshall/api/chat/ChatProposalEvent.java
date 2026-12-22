@@ -26,7 +26,8 @@ import de.planmarshall.api.json.JsonTree;
  * A {@link ProposalState#REFUSED refused} proposal carries the finding of the check that failed; no
  * other state carries one. A plan's revision {@code accepted} is the plan's {@code queued_revision}
  * until it is {@code applied}, {@code refused} or {@code lapsed}, each announced by
- * {@code plan.revision_queued} ({@link PlanRevisionQueuedEvent}).
+ * {@code plan.revision_queued} ({@link PlanRevisionQueuedEvent}). An applied follow-up names the start
+ * it opened by {@code entry_id}; a proposal that opened no entry carries none.
  *
  * @param chatId      the chat's id
  * @param turnId      the proposal's own turn id
@@ -35,6 +36,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param state       the proposal's state
  * @param finding     the finding of a refused proposal, present exactly when the state is
  *                    {@code refused}
+ * @param entryId     the id of the entry the applied proposal opened, or {@code null}
  */
 public record ChatProposalEvent(
         String chatId,
@@ -42,7 +44,8 @@ public record ChatProposalEvent(
         String replyTurnId,
         ProposalKind kind,
         ProposalState state,
-        @Nullable MessageText finding
+        @Nullable MessageText finding,
+        @Nullable String entryId
 ) {
 
     /** The event's name in the catalogue. */
@@ -60,10 +63,12 @@ public record ChatProposalEvent(
     public static final String FIELD_STATE = "state";
     /** The wire name of a refused proposal's finding. */
     public static final String FIELD_FINDING = "finding";
+    /** The wire name of the entry an applied proposal opened. */
+    public static final String FIELD_ENTRY_ID = "entry_id";
 
     private static final String TYPE = "ChatProposalEvent";
     private static final Set<String> KNOWN_FIELDS = Set.of(FIELD_CHAT_ID, FIELD_TURN_ID, FIELD_REPLY_TURN_ID,
-            FIELD_KIND, FIELD_STATE, FIELD_FINDING);
+            FIELD_KIND, FIELD_STATE, FIELD_FINDING, FIELD_ENTRY_ID);
 
     /**
      * @param chatId      the chat's id, not blank
@@ -72,6 +77,7 @@ public record ChatProposalEvent(
      * @param kind        the kind
      * @param state       the state
      * @param finding     the finding, required for {@code refused} and refused otherwise
+     * @param entryId     the opened entry's id, not blank, or {@code null}
      */
     public ChatProposalEvent {
         Objects.requireNonNull(chatId, FIELD_CHAT_ID);
@@ -84,6 +90,9 @@ public record ChatProposalEvent(
         }
         if ((state == ProposalState.REFUSED) != (finding != null)) {
             throw new IllegalArgumentException("a finding is required exactly for a refused proposal");
+        }
+        if (entryId != null && entryId.isBlank()) {
+            throw new IllegalArgumentException("entry_id must not be blank");
         }
     }
 
@@ -99,6 +108,9 @@ public record ChatProposalEvent(
         map.put(FIELD_STATE, state.wireValue());
         if (finding != null) {
             map.put(FIELD_FINDING, finding.toMap());
+        }
+        if (entryId != null) {
+            map.put(FIELD_ENTRY_ID, entryId);
         }
         return map;
     }
@@ -124,8 +136,9 @@ public record ChatProposalEvent(
         var kind = ChatJson.requireEnum(map, FIELD_KIND, ProposalKind::fromWireOrNull, TYPE);
         var state = ChatJson.requireEnum(map, FIELD_STATE, ProposalState::fromWireOrNull, TYPE);
         var finding = ChatJson.optionalRecord(map, FIELD_FINDING, MessageText::fromMap, TYPE);
+        var entryId = ChatJson.optionalText(map, FIELD_ENTRY_ID, TYPE);
         return ChatJson.construct(TYPE, () -> new ChatProposalEvent(chatId, turnId, replyTurnId, kind, state,
-                finding));
+                finding, entryId));
     }
 
     /**

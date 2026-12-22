@@ -608,6 +608,38 @@ class StartRegistryTest {
         }
     }
 
+    @Nested
+    @DisplayName("The follow-up plan of ended work")
+    class FollowUp {
+
+        @Test
+        @DisplayName("names the entry it opened")
+        void namesTheOpenedEntry() {
+            var projectId = lowerLetters();
+            var subjectId = lowerLetters();
+            seedProject(projectId, Map.of("ended_work",
+                    List.of(Map.of("subject_id", subjectId, "subject_kind", "plan"))));
+
+            var opened = registry.openFollowUp(subjectId, lowerLetters());
+
+            assertEquals("ent-3f9a2c42", opened);
+            var entry = registry.find("ent-3f9a2c42");
+            assertNotNull(entry, "the named entry is the one that was opened");
+            assertEquals(projectId, entry.entry().projectId());
+        }
+
+        @Test
+        @DisplayName("names no entry where it opens none")
+        void namesNoEntryForUnknownWork() {
+            seedProject(lowerLetters(), Map.of());
+
+            var opened = registry.openFollowUp(lowerLetters(), lowerLetters());
+
+            assertNull(opened);
+            assertNull(registry.find("ent-3f9a2c42"), "no entry was opened");
+        }
+    }
+
     @Test
     @DisplayName("answers nothing for an entry it does not hold")
     void unknownEntry() {

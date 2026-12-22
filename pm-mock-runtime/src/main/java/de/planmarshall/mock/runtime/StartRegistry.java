@@ -706,13 +706,14 @@ final class StartRegistry {
      *
      * @param subjectId the ended plan or epic
      * @param text      the accepted description, {@code null} or blank read as none
-     * @return {@code true} if the subject is ended work of a seeded project and the entry was opened
+     * @return the opened entry's id, or {@code null} when the subject is no ended work of a seeded
+     *         project and no entry was opened
      */
-    synchronized boolean openFollowUp(String subjectId, @Nullable String text) {
+    synchronized @Nullable String openFollowUp(String subjectId, @Nullable String text) {
         var ended = endedWork.get(subjectId);
         // A project the state does not seed has no landing; a start there is one open() refuses too.
         if (ended == null || !projectLandings.containsKey(ended.projectId())) {
-            return false;
+            return null;
         }
         var projectId = ended.projectId();
         var description = text == null ? "" : text.strip();
@@ -729,7 +730,7 @@ final class StartRegistry {
         storeDescription(entry, description);
         refresh(entry);
         entries.put(entry.entryId, entry);
-        return true;
+        return entry.entryId;
     }
 
     /**

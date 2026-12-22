@@ -125,7 +125,7 @@ class ChatReadModelTest {
     private static ChatProposal proposal(ProposalState state) {
         var finding = state == ProposalState.REFUSED ? message("chat.finding.lapsed") : null;
         return new ChatProposal(id(), id(), ProposalKind.REVISION, id(), message("chat.applies.on_start"),
-                id(), id(), state, finding);
+                id(), id(), state, finding, null);
     }
 
     private static ChatContext context(int size) {
@@ -548,10 +548,22 @@ class ChatReadModelTest {
         }
 
         @Test
+        @DisplayName("an applied follow-up round-trips the entry it opened; a blank entry_id is refused")
+        void openedEntry() throws Exception {
+            var opened = new ChatProposal(id(), id(), ProposalKind.FOLLOW_UP, id(), null, null, null,
+                    ProposalState.APPLIED, null, id());
+
+            assertEquals(opened, ChatProposal.fromJson(opened.toJson()));
+            assertEquals(opened.entryId(), opened.toMap().get("entry_id"));
+            assertThrows(JsonFormatException.class,
+                    () -> ChatProposal.fromMap(with(opened.toMap(), "entry_id", " ")));
+        }
+
+        @Test
         @DisplayName("absent applies, before and after read as absent; a finding is tied to refused")
         void absentAndRefusals() {
             var bare = new ChatProposal(id(), id(), ProposalKind.FOLLOW_UP, id(), null, null, null,
-                    ProposalState.REJECTED, null);
+                    ProposalState.REJECTED, null, null);
             var refused = proposal(ProposalState.REFUSED).toMap();
 
             assertAll(

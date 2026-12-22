@@ -344,7 +344,7 @@ class ChatRevisionOrderTest {
                 var decisionProposal = Objects.requireNonNull(decisionChat.proposal());
                 var conflict = post(runtime, BROADCAST, JsonTree.write(Map.of("event", ChatProposalEvent.EVENT_NAME,
                         "data", new ChatProposalEvent(decisionChat.id(), decisionProposal.turnId(),
-                        decisionProposal.replyTurnId(), ProposalKind.REVISION, ProposalState.ACCEPTED, null)
+                        decisionProposal.replyTurnId(), ProposalKind.REVISION, ProposalState.ACCEPTED, null, null)
                         .toMap())));
                 assertEquals(409, conflict.status(), conflict.bodyText());
 
