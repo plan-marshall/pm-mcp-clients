@@ -126,6 +126,10 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |{model} found
 |{model} gefunden
 
+|`onboard.roles.speech.english_only`
+|English only
+|nur Englisch
+
 |`onboard.roles.speech.limit`
 |recordings up to {length}
 |Aufnahmen bis {length}

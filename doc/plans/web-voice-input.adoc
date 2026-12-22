@@ -11,7 +11,7 @@ Status and dependencies:: in the link:README.adoc#packages[index], the only plac
 
 == Tasks
 
-. The speech role in the contract and the mock runtime: its methods and their availability, the local model's file, the three consent kinds, `POST /api/v1/transcriptions` with the language, and the mock's scripted transcriptions.
+. The speech role in the contract and the mock runtime: its methods and their availability, the local model's file and whether it knows English only, the three consent kinds, `POST /api/v1/transcriptions` with the language, and the mock's scripted transcriptions.
   Anchor: link:../design/web-app/chat.adoc#contract[Web App, Chat and Voice, Contract and Mock]; link:../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#transcriptions[Runtime Model § Transcriptions].
   Proof: contract tests against every scripted transcription.
 . The speech role in both clients' roles step and settings, with the model file and the check's outcomes.
@@ -22,10 +22,10 @@ Status and dependencies:: in the link:README.adoc#packages[index], the only plac
   Proof: component tests with a fake source at 44.1 and 48 kHz and with more than one channel, whose WAV holds the tone that was fed.
 . The browser's choice of method and language.
   Anchor: link:../specification/cli-and-security/03-web-app.adoc#web-voice-language[Web App § Voice Input, the language].
-  Proof: the request carries the chosen language and none where it is detected; the browser's recognition is given the app's.
+  Proof: the request carries the chosen language and none where it is detected; the browser's recognition is given the app's; with a local model that knows English only a recording starts for English and for no other choice.
 . A microphone that delivers nothing, nothing heard, and the local model offered after a failed provider.
   Anchor: link:../specification/cli-and-security/03-web-app.adoc#web-voice-no-audio[a microphone that delivers nothing]; link:../specification/cli-and-security/03-web-app.adoc#web-voice-nothing-heard[an empty text]; link:../specification/cli-and-security/03-web-app.adoc#web-voice-local-retry[after a failed provider].
-  Proof: link:../implementation-watch/cli-and-security.adoc#PM-WATCH-CLI-34[PM-WATCH-CLI-34]; an empty text inserts nothing; the local model is offered after a failed provider only where it is allowed, available, and fast enough, and no provider is ever offered after the local model.
+  Proof: link:../implementation-watch/cli-and-security.adoc#PM-WATCH-CLI-34[PM-WATCH-CLI-34]; an empty text inserts nothing; the local model is offered after a failed provider only where it is allowed, available, fast enough, and knows the language, and no provider is ever offered after the local model.
 
 == Trace
 
