@@ -129,12 +129,13 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
             // Establish both outside probes before confinement, so a later refusal is the
             // confinement's and never a path that was missing or unwritable: the write probe
             // creates and removes the file (the post-confinement write creates it again if the
-            // confinement is not holding), the read probe is a directory that exists.
+            // confinement is not holding), the read probe is a directory that exists. A probe
+            // that cannot be established fails the control: the check then proves no refusal.
             if (!kernel.establishOutsideWritable(outside) || !kernel.attemptRead(outsideRead)) {
-                return Outcome.NOT_ESTABLISHED;
+                return Outcome.CONTROL_FAILED;
             }
             if (!deleteVerified(outside)) {
-                return Outcome.NOT_ESTABLISHED;
+                return Outcome.CONTROL_FAILED;
             }
             applyConfinement(check, probe.abi());
             boolean insideOk = kernel.attemptWrite(inside);
@@ -243,7 +244,7 @@ record Launcher(Os os, Kernel kernel, Path root, PrintStream out, PrintStream er
 
     private enum Outcome {
         ENFORCED("enforced"), NOT_REFUSING("not_refusing"), CONTROL_FAILED("control_failed"),
-        NOT_ESTABLISHED("not_established"), NOT_APPLICABLE("not_applicable");
+        NOT_APPLICABLE("not_applicable");
 
         private final String wire;
 
