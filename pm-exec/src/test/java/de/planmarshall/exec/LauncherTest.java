@@ -9,9 +9,7 @@
  */
 package de.planmarshall.exec;
 
-import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -184,7 +182,7 @@ class LauncherTest {
         }
 
         @Test
-        @DisplayName("an outside path that cannot be written is never reported enforced")
+        @DisplayName("an outside path that cannot be written reports filesystem control_failed")
         void outsideNotWritable() throws Exception {
             var kernel = new FakeKernel(3);
             kernel.outsideUnwritable = true;
@@ -193,9 +191,11 @@ class LauncherTest {
             int exit = launcher(Os.LINUX, kernel).run(List.of("--self-check", "--write", write.toString()));
 
             assertEquals(0, exit);
-            assertAll(
-                    () -> assertTrue(out().contains("\"filesystem\":\"not_established\""), out()),
-                    () -> assertFalse(out().contains("\"filesystem\":\"enforced\""), out()));
+            assertEquals(
+                    "{\"pm_exec\":\"self_check\",\"checks\":{\"filesystem\":\"control_failed\","
+                            + "\"egress\":\"not_applicable\",\"resolver\":\"not_applicable\","
+                            + "\"seccomp\":\"not_applicable\",\"signal\":\"not_applicable\"}}",
+                    out());
         }
 
         @Test
