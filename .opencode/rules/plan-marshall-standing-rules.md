@@ -1,7 +1,7 @@
 # Plan Marshall standing rules (OpenCode bridge bridge-version: 1)
 
 source: CLAUDE.md
-source-sha256: e0e1ad37f989084fd6fab56cb5891214d6bcf19611614672410423d5764e75ac
+source-sha256: 879295d91226b8cf230b1a779feedad280b3ee08321cead43084eb9f604dc86a
 
 <!-- Generated from CLAUDE.md; edit the baseline, not this file. -->
 
@@ -62,6 +62,9 @@ holds only what is specific to this repository.
 - Integration tests: `./mvnw verify -Pintegration-tests`
 - Native binaries and their integration tests: `./mvnw verify -Pnative,integration-tests` with `GRAALVM_HOME` and
   `JAVA_HOME` set to a GraalVM 25 installation
+- Native-image job: `.github/workflows/native-image.yml` builds all three native binaries with GraalVM 25 and runs
+  `./mvnw verify -Pnative,integration-tests -Dpm.it.native.required=true`; with that property a missing native binary,
+  an empty `GRAALVM_HOME` or `JAVA_HOME`, or `-Dpm.it.jvm=true` fails instead of falling back to the JVM
 - Always build and test through Maven and JUnit; never run `javac` directly or write ad-hoc verifier classes.
 - The compiler runs with `failOnWarning`: fix deprecations and warnings, don't suppress them.
 - `.mvn/maven.config` passes `.mvn/settings.xml` (the organisation's package registry, no token) as global
@@ -123,6 +126,8 @@ hard rules:
   the operator's decision; there is none today.
 - No arbitrary timer wait in a test: no `waitForTimeout` and no `setTimeout` that only passes time. Wait on the
   condition the code produces — an awaited event, a `waitFor` or fake timers.
+- `svelte/store` stays the state model of `pm-web-app`; no migration to rune classes, also where
+  `svelte-core-bestpractices` recommends one. Costly deep reactivity is fixed with `$state.raw` and store slices.
 - The npm scripts `lint`, `format`, `test`, `test:ci-strict` and `quality` stay in every web `package.json`. `quality`
   is the module's local full check (`lint` plus `format:check` in `pm-web-e2e`, `lint` plus `test:ci` in `pm-web-app`);
   the Maven build runs `lint` and the tests that need no browser (`test:ci` in `pm-web-app`, `test:ports-guard` and
@@ -152,9 +157,10 @@ The way from a branch to `main` is in `../plan-marshall-documentation/doc/develo
 to `main`_). The hard rules:
 
 - `main` is protected by rulesets and the merge queue; nobody pushes to `main`.
-- A run of `/plan-marshall` or of the runbook lane merges its own pull request once the process's gates hold (the
-  reviews handled, the build and Sonar green); it needs no further word of the user. Outside those runs, do not
-  merge without the user's word.
+- A run of `/plan-marshall`, of the runbook lane or of `/land-spec` (`.claude/skills/land-spec/SKILL.md`, which the user
+  starts with the spec path to implement one staged orchestrator spec) merges its own pull request once the process's
+  gates hold (the reviews handled, the build and Sonar green); it needs no further word of the user. Outside those runs,
+  do not merge without the user's word.
 - Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`.
 
 CI: reusable workflows of `cuioss/cuioss-organization`, pinned by full SHA with a version comment; configuration in
@@ -166,5 +172,5 @@ Use `.plan/temp/` for ALL temporary and generated files (covered by `Edit(.plan/
 
 ## Tool Usage
 
-- Use proper tools (Edit, Read, Write) instead of shell commands (echo, cat)
-- Never use Bash for file operations (find, grep, cat, ls) — use Glob, Read, Grep tools instead
+- Read, change and create files with the Read, Edit and Write tools, not with shell commands such as `cat` or `echo`.
+- Search with the Glob and Grep tools where the session has them, otherwise with `find`, `grep` and `ls` through Bash.
