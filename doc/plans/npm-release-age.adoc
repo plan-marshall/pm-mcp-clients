@@ -1,0 +1,23 @@
+= A release age for npm packages
+:nofooter:
+
+link:README.adoc[Work packages of `pm-mcp-clients`] » `npm-release-age`
+
+[horizontal]
+Serves:: the setup of this repository (link:../../../plan-marshall-documentation/doc/developer/project-setup.adoc#_not_set_up_yet[Project Setup § Not Set Up Yet])
+Where:: `.github/dependabot.yml`; `pm-web-app/.npmrc`, `pm-web-e2e/.npmrc`
+Status and dependencies:: in the link:README.adoc#packages[index], the only place that states them
+
+== Tasks
+
+. An npm entry with a cooldown for `pm-web-app` and one for `pm-web-e2e` in `.github/dependabot.yml`, with the days of the Maven entry.
+  Anchor: link:../../../plan-marshall-documentation/doc/developer/project-setup.adoc#_not_set_up_yet[Project Setup § Not Set Up Yet].
+  Proof: Dependabot accepts the file (its log of the repository shows an update run for both directories without a configuration error).
+. `min-release-age` of 7 days in the `.npmrc` of both modules. npm reads the setting from version 11 on; the npm of the Maven build is older and installs from the committed lockfile with `npm ci`, which the setting does not concern.
+  Anchor: the same section.
+  Proof: with npm 11, installing a version younger than the age in a copy of each module is refused or resolves to an older one, and one older than the age installs (matched control); the Maven build of both modules stays green.
+. The entry in _Not Set Up Yet_ removed, and the cooldown stated with the dependency updates of the same document.
+
+== Trace
+
+* Setup: link:../../../plan-marshall-documentation/doc/developer/project-setup.adoc[Project Setup]

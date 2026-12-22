@@ -28,6 +28,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -209,17 +211,16 @@ class ProjectsFullScreenTest {
      */
     private static String awaitScreen(VirtualScreenTerminal virtual, String... expected)
                         throws InterruptedException {
+        return awaitScreen(virtual, screen -> Stream.of(expected).allMatch(screen::contains));
+    }
+
+    /** Waits until a single screen snapshot meets the {@code condition} and returns that snapshot. */
+    private static String awaitScreen(VirtualScreenTerminal virtual, Predicate<String> condition)
+                        throws InterruptedException {
         var deadline = System.nanoTime() + 5_000_000_000L;
         while (true) {
             var screen = String.join("\n", virtual.screen().lines());
-            var allPresent = true;
-            for (var needle : expected) {
-                if (!screen.contains(needle)) {
-                    allPresent = false;
-                    break;
-                }
-            }
-            if (allPresent) {
+            if (condition.test(screen)) {
                 return screen;
             }
             if (System.nanoTime() > deadline) {
@@ -241,6 +242,9 @@ class ProjectsFullScreenTest {
     }
 
     private static void leaveMenu(VirtualScreenTerminal virtual) throws InterruptedException {
+        // The menu's keys stand in the footer, the last line drawn. Without waiting for them the wait
+        // below could end before Esc is read, and the next key would be taken for an escape sequence.
+        await(() -> shows(virtual, "choose"));
         virtual.type("\u001b");
         await(() -> !shows(virtual, "choose"));
     }
@@ -433,8 +437,9 @@ class ProjectsFullScreenTest {
             virtual.type("/");
             await(() -> shows(virtual, "/ "));
             virtual.type("legacy\n");
-            await(() -> shows(virtual, "legacy-portal") && !shows(virtual, "Favourites"));
-            assertFalse(shows(virtual, "Being added"));
+            // The groups leave the screen one after the other while the frame is written.
+            awaitScreen(virtual, screen -> screen.contains("legacy-portal")
+                                && !screen.contains("Favourites") && !screen.contains("Being added"));
 
             virtual.type("\u001b");
             await(() -> shows(virtual, "Favourites"));
@@ -453,7 +458,8 @@ class ProjectsFullScreenTest {
             selectPmMcpClients(virtual);
 
             virtual.type("r");
-            awaitScreen(virtual, "Fix the relay", "by plan");
+            awaitScreen(virtual, screen -> screen.contains("Fix the relay") && screen.contains("by plan")
+                                && !screen.contains("Favourites"));
 
             virtual.type("\u001b");
             await(() -> shows(virtual, "Favourites"));

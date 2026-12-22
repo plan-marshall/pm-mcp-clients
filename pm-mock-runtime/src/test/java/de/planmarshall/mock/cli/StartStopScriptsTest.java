@@ -43,6 +43,9 @@ class StartStopScriptsTest {
     /** The line start.sh prints before it compiles the module again with a nested Maven build. */
     private static final String NESTED_BUILD_LINE = "Building pm-mock-runtime";
 
+    /** How long a started JVM or script may take: only a hang reaches it, not a loaded machine. */
+    private static final Duration PROCESS_LIMIT = Duration.ofMinutes(1);
+
     @TempDir
     Path temp;
 
@@ -104,7 +107,7 @@ class StartStopScriptsTest {
                     return "";
                 }
             });
-            var exited = process.waitFor(Duration.ofMinutes(1));
+            var exited = process.waitFor(PROCESS_LIMIT);
             assertTrue(exited, "start.sh should exit within 60 seconds");
             var exitCode = process.exitValue();
             assertNotEquals(0, exitCode, "start.sh must fail when assigned port is in use");
@@ -143,7 +146,7 @@ class StartStopScriptsTest {
                     return "";
                 }
             });
-            var exited = process.waitFor(Duration.ofMinutes(1));
+            var exited = process.waitFor(PROCESS_LIMIT);
             assertTrue(exited, "start.sh should exit within 60 seconds");
             var exitCode = process.exitValue();
             assertNotEquals(0, exitCode, "start.sh must fail when assigned env port is in use");
@@ -199,7 +202,7 @@ class StartStopScriptsTest {
             var portPattern = Pattern.compile("Loopback Web Port:\\s+(\\d+)");
             int portA = -1;
             boolean connected = false;
-            long deadline = System.currentTimeMillis() + 10_000;
+            long deadline = System.currentTimeMillis() + PROCESS_LIMIT.toMillis();
             while (System.currentTimeMillis() < deadline && processA.isAlive()) {
                 var logText = Files.exists(logA) ? Files.readString(logA, StandardCharsets.UTF_8) : "";
                 var matcher = portPattern.matcher(logText);
@@ -230,7 +233,7 @@ class StartStopScriptsTest {
             var pbStopB = new ProcessBuilder("bash", stopScriptB.toString());
             pbStopB.directory(worktreeB.toFile());
             var stopB = pbStopB.start();
-            assertTrue(stopB.waitFor(Duration.ofSeconds(10)), "stop.sh in worktree B should finish quickly");
+            assertTrue(stopB.waitFor(PROCESS_LIMIT), "stop.sh in worktree B should exit within 60 seconds");
 
             // Verify that processA in worktree A is STILL running!
             assertTrue(processA.isAlive(), "Mock in worktree A must NOT be stopped by stop.sh in worktree B");

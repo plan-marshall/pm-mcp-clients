@@ -453,4 +453,10 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 |`web-voice-input`
 |Milestone 11
 
+|link:npm-release-age.adoc[`npm-release-age`]
+|A release age for the npm packages of both web modules: Dependabot's cooldown and `min-release-age` for local installs
+|`open`
+|nothing
+|the setup of the repository
+
 |===
