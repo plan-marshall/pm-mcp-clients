@@ -24,7 +24,6 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
@@ -263,9 +262,9 @@ final class HarnessDiscovery {
     private static boolean awaitProbe(Process process, Thread reader, Path executable)
                         throws HarnessProbeException {
         try {
-            if (!process.waitFor(PROBE_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)) {
+            if (!process.waitFor(PROBE_TIMEOUT)) {
                 process.destroyForcibly();
-                process.waitFor(1, TimeUnit.SECONDS);
+                process.waitFor(Duration.ofSeconds(1));
                 throw new HarnessProbeException("version probe of " + executable + " timed out");
             }
             reader.join(READER_TIMEOUT.toMillis());

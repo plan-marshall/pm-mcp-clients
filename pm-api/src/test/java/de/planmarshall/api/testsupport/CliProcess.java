@@ -114,7 +114,7 @@ public final class CliProcess implements AutoCloseable {
      * @throws InterruptedException if interrupted
      */
     public Integer awaitExit(Duration timeout) throws InterruptedException {
-        if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+        if (!process.waitFor(timeout)) {
             return null;
         }
         outReader.join(1000);

@@ -108,6 +108,24 @@ class HarnessDiscoveryTest {
     }
 
     @Test
+    @DisplayName("gives up on a version probe that never answers and ends its process")
+    void endsHangingProbe() throws Exception {
+        var pidFile = root.resolve("probe.pid");
+        var path = bin.resolve("codex");
+        Files.writeString(path, "#!/bin/sh\necho $$ > '" + pidFile + "'\nexec /bin/sleep 60\n");
+        Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------"));
+        var environment = Map.of("PATH", bin.toString());
+
+        var failure = assertThrows(HarnessDiscovery.HarnessProbeException.class,
+                            () -> HarnessDiscovery.discover("codex", environment));
+
+        assertTrue(failure.getMessage().contains("timed out"), failure.getMessage());
+        var pid = Long.parseLong(Files.readString(pidFile).strip());
+        assertFalse(ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false),
+                            "the hanging probe must not outlive the discovery");
+    }
+
+    @Test
     @DisplayName("probes the executable and the version the antigravity profile declares")
     void antigravityVersionProbe() throws Exception {
         var executable = executable("agy", "Antigravity CLI 1.4.2", 0);

@@ -19,10 +19,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 
 import de.planmarshall.api.layout.InstallationLayout;
 import de.planmarshall.api.layout.InstallationLayoutException;
@@ -144,7 +144,7 @@ class SwitchedSymlinkLayoutIT {
         builder.environment().put("PATH", poison + ":/usr/bin:/bin");
         builder.redirectErrorStream(true);
         var process = builder.start();
-        assertTrue(process.waitFor(30, TimeUnit.SECONDS), "the launcher did not finish");
+        assertTrue(process.waitFor(Duration.ofSeconds(30)), "the launcher did not finish");
         assertEquals(0, process.exitValue(), "the launcher failed");
 
         assertFalse(Files.exists(poisonSentinel), "a same-named executable earlier on PATH was started");
@@ -178,7 +178,7 @@ class SwitchedSymlinkLayoutIT {
         builder.environment().remove(InstallationLayout.ENV_HOME);
         builder.redirectErrorStream(true);
         var process = builder.start();
-        assertTrue(process.waitFor(30, TimeUnit.SECONDS), "the launcher did not finish");
+        assertTrue(process.waitFor(Duration.ofSeconds(30)), "the launcher did not finish");
         assertEquals(0, process.exitValue(), "the launcher failed");
         var started = Files.readAllLines(sentinel);
         assertEquals(1, started.size());

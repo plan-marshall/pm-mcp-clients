@@ -19,6 +19,7 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
@@ -103,7 +104,7 @@ class StartStopScriptsTest {
                     return "";
                 }
             });
-            var exited = process.waitFor(60, TimeUnit.SECONDS);
+            var exited = process.waitFor(Duration.ofMinutes(1));
             assertTrue(exited, "start.sh should exit within 60 seconds");
             var exitCode = process.exitValue();
             assertNotEquals(0, exitCode, "start.sh must fail when assigned port is in use");
@@ -142,7 +143,7 @@ class StartStopScriptsTest {
                     return "";
                 }
             });
-            var exited = process.waitFor(60, TimeUnit.SECONDS);
+            var exited = process.waitFor(Duration.ofMinutes(1));
             assertTrue(exited, "start.sh should exit within 60 seconds");
             var exitCode = process.exitValue();
             assertNotEquals(0, exitCode, "start.sh must fail when assigned env port is in use");
@@ -229,13 +230,13 @@ class StartStopScriptsTest {
             var pbStopB = new ProcessBuilder("bash", stopScriptB.toString());
             pbStopB.directory(worktreeB.toFile());
             var stopB = pbStopB.start();
-            assertTrue(stopB.waitFor(10, TimeUnit.SECONDS), "stop.sh in worktree B should finish quickly");
+            assertTrue(stopB.waitFor(Duration.ofSeconds(10)), "stop.sh in worktree B should finish quickly");
 
             // Verify that processA in worktree A is STILL running!
             assertTrue(processA.isAlive(), "Mock in worktree A must NOT be stopped by stop.sh in worktree B");
         } finally {
             processA.destroy();
-            processA.waitFor(5, TimeUnit.SECONDS);
+            processA.waitFor(Duration.ofSeconds(5));
             if (processA.isAlive()) {
                 processA.destroyForcibly();
             }
