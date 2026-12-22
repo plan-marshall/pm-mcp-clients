@@ -20,8 +20,7 @@ deliverables with `Skills:` and `Persona:` lines, "Done when", claim labels and 
 ## Run on your own
 
 Work until the pull request is merged and the landing message is filed. Do not ask for confirmation, not before
-merging either: this is a run of the runbook lane, which merges its own pull request once its gates hold (`CLAUDE.md`,
-_Git Workflow_). An approval the spec records counts; do not ask for it again. Decide
+merging either: a `/land-spec` run merges its own pull request once its gates hold (`CLAUDE.md`, _Git Workflow_). An approval the spec records counts; do not ask for it again. Decide
 what you can, and put each such decision in the landing.
 
 Pause and ask the user only for a real problem:

@@ -148,8 +148,9 @@ The way from a branch to `main` is in `../plan-marshall-documentation/doc/develo
 to `main`_). The hard rules:
 
 - `main` is protected by rulesets and the merge queue; nobody pushes to `main`.
-- A run of `/plan-marshall` or of the runbook lane merges its own pull request once the process's gates hold (the
-  reviews handled, the build and Sonar green); it needs no further word of the user. Outside those runs, do not
+- A run of `/plan-marshall`, of the runbook lane or of `/land-spec` (`.claude/skills/land-spec/SKILL.md`, which the
+  user starts with the spec path to implement one staged orchestrator spec) merges its own pull request once the
+  process's gates hold (the reviews handled, the build and Sonar green); it needs no further word of the user. Outside those runs, do not
   merge without the user's word.
 - Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`.
 
