@@ -888,7 +888,8 @@ final class StatusCommand implements Callable<Integer> {
                                 "staged", epic.stagedPlansCount()
             ));
             var epicWord = printed(ascii, MessageCatalogue.format(locale, KEY_KIND_EPIC, Map.of()));
-            int fieldWidth = Math.min(30, columns.titleWidth());
+            // The mark takes its cells from the title field, so it never widens the row.
+            int fieldWidth = Math.max(1, Math.min(30, columns.titleWidth() - TuiLayout.displayWidth(mark)));
             var shownTitle = OverviewFormatting.fitPrintedLine(epicTitle, fieldWidth, ascii);
             var titleField = shownTitle
                                 + " ".repeat(Math.max(0, fieldWidth - TuiLayout.displayWidth(shownTitle)));

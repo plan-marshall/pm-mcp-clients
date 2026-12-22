@@ -9203,6 +9203,59 @@
         "links": []
       },
       "links": {}
+    },
+    "identity.marks-chosen": {
+      "representation": {
+        "scope": {
+          "kind": "workspace",
+          "project_id": "pm-mcp-clients"
+        },
+        "state": {
+          "state_id": "identity.marks-chosen"
+        },
+        "facts": {
+          "summary": "The operator chose identity marks; a pair in use is refused",
+          "runtime": {
+            "identity_marks": {
+              "projects": {
+                "pm-mcp-clients": {
+                  "letters": "CL",
+                  "colour": "indigo"
+                },
+                "pm-mcp-core": {
+                  "letters": "CR",
+                  "colour": "ocean",
+                  "glyph": "anchor"
+                }
+              },
+              "epics": {
+                "relay-hardening": {
+                  "letters": "RH",
+                  "colour": "tone:1"
+                }
+              }
+            }
+          }
+        },
+        "links": [
+          {
+            "id": "take_project_pair",
+            "rel": "submit",
+            "method": "PUT",
+            "href": "/api/v1/projects/plan-marshall/mark",
+            "preselected": false
+          }
+        ]
+      },
+      "links": {
+        "take_project_pair": {
+          "method": "PUT",
+          "href": "/api/v1/projects/plan-marshall/mark",
+          "status": 409,
+          "error": "identity_mark_in_use",
+          "next": "identity.marks-chosen"
+        }
+      }
     }
   }
 }

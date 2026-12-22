@@ -57,7 +57,7 @@ class ApiContractTest {
             "project_store_root_mismatch", "enrolment_tampered", "enrolment_insecure",
             "enrolment_invalid", "harness_version_unsupported", "web_listener_conflict",
             "not_withdrawable", "upgrade_not_possible", "credential_store_unavailable",
-            "unit_not_designable", "unit_invalid", "no_project_to_compose",
+            "unit_not_designable", "unit_invalid", "no_project_to_compose", "identity_mark_in_use",
             // 423, 500, 503
             "credential_store_locked", "internal_fault", "credential_store_failed",
             "runtime_recovering");
@@ -78,6 +78,7 @@ class ApiContractTest {
                 () -> assertEquals(403, ApiErrorCode.CLI_ONLY.status()),
                 () -> assertEquals(404, ApiErrorCode.SCOPE_NOT_FOUND.status()),
                 () -> assertEquals(409, ApiErrorCode.ACT_NOT_AVAILABLE.status()),
+                () -> assertEquals(409, ApiErrorCode.fromWire("identity_mark_in_use").status()),
                 () -> assertEquals(423, ApiErrorCode.CREDENTIAL_STORE_LOCKED.status()),
                 () -> assertEquals(500, ApiErrorCode.INTERNAL_FAULT.status()),
                 () -> assertEquals(503, ApiErrorCode.RUNTIME_RECOVERING.status()));

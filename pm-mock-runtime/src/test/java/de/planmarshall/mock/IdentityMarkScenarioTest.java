@@ -14,10 +14,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -36,6 +39,8 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.project.ProjectReleaseRequest;
+import de.planmarshall.mock.scenario.Scenario;
+import de.planmarshall.mock.scenario.StateDefinition;
 
 /**
  * The mock proposes the identity mark, refuses a pair in use with free alternatives and accepts the
@@ -48,6 +53,7 @@ import de.planmarshall.api.project.ProjectReleaseRequest;
 class IdentityMarkScenarioTest {
 
     private static final String STATE = StandardScenarios.PROJECTS_AND_START + "#projects.explorer";
+    private static final String MARKED = StandardScenarios.RUNNING_WORK + "#identity.marks-chosen";
 
     /** One started mock and an operator client of it. */
     private record Mock(MockRuntime runtime, UnixSocketHttpClient client) implements AutoCloseable {
@@ -87,9 +93,14 @@ class IdentityMarkScenarioTest {
         return JsonTree.asObject(JsonTree.parse(response.bodyText()));
     }
 
-    /** @return the mark of the project in the explorer, or {@code null} where it carries none */
+    /** @return the mark of the project in the project list, or {@code null} where it carries none */
     private static Object markOfProject(Mock mock, String projectId) throws IOException {
-        for (var entry : JsonTree.asArray(body(mock.get("/api/v1/projects")).get("all_projects"))) {
+        var response = mock.get("/api/v1/projects");
+        var listed = body(response);
+        // The explorer of projects-and-start answers all_projects, the running-work list projects.
+        var all = JsonTree.asArray(listed.getOrDefault("all_projects", listed.get("projects")));
+        assertNotNull(all, response.bodyText());
+        for (var entry : all) {
             var project = JsonTree.asObject(entry);
             if (projectId.equals(project.get("project_id"))) {
                 return project.get("mark");
@@ -275,7 +286,7 @@ class IdentityMarkScenarioTest {
     }
 
     @Test
-    @DisplayName("an epic only the list names takes a mark, shows it there and holds its letters")
+    @DisplayName("an epic of the epic list takes a mark, shows it there and holds its letters")
     void listedEpicTakesItsMark() throws Exception {
         try (var mock = Mock.start(StandardScenarios.RUNNING_WORK)) {
             var proposal = "/api/v1/identity-mark/proposal?project_id=plan-marshall&title=Platform%20Setup";
@@ -288,6 +299,108 @@ class IdentityMarkScenarioTest {
                     () -> assertEquals(200, chosen.status(), chosen.bodyText()),
                     () -> assertEquals(mark(free, "tone:2"), listedEpic(mock, "platform-setup").get("mark")),
                     () -> assertNotEquals(free, next));
+        }
+    }
+
+    @Test
+    @DisplayName("the marked state of running work shows the chosen marks")
+    void markedStateShowsTheMarks() throws Exception {
+        try (var mock = Mock.start(MARKED)) {
+            var anchored = mark("CR", "ocean");
+            anchored.put("glyph", "anchor");
+
+            var needs = mock.get(MachineApiPaths.NEEDS_OPERATOR);
+
+            assertAll(
+                    () -> assertEquals(mark("CL", "indigo"), markOfProject(mock, "pm-mcp-clients")),
+                    () -> assertEquals(anchored, markOfProject(mock, "pm-mcp-core")),
+                    () -> assertEquals(mark("RH", "tone:1"), listedEpic(mock, "relay-hardening").get("mark")),
+                    () -> assertEquals(Set.of(mark("CL", "indigo")), marksOfPlaces(needs, "pm-mcp-clients"),
+                            needs.bodyText()));
+        }
+    }
+
+    @Test
+    @DisplayName("the marked state refuses a pair in use, on the act and on its scripted link")
+    void markedStateRefusesATakenPair() throws Exception {
+        try (var mock = Mock.start(MARKED)) {
+            var scripted = mock.runtime().currentScenario().state("identity.marks-chosen").links()
+                    .get("take_project_pair");
+
+            var refused = mock.send(scripted.method(), scripted.href(), mark("CL", "brick"));
+
+            var message = (String) body(refused).get("message");
+            assertAll(
+                    () -> assertEquals(409, scripted.status()),
+                    () -> assertEquals("identity_mark_in_use", scripted.error()),
+                    () -> assertEquals(409, refused.status(), refused.bodyText()),
+                    () -> assertEquals("identity_mark_in_use", body(refused).get("error")),
+                    () -> assertTrue(message.matches(
+                            "pm-mcp-clients uses CL\\. Free pairs: [A-Z0-9]{2}, [A-Z0-9]{2}, [A-Z0-9]{2}\\."),
+                            message));
+        }
+    }
+
+    @Test
+    @DisplayName("a reset and a jump drop a chosen mark and seed the marks of the state they enter")
+    void chosenMarkDoesNotOutliveItsState() throws Exception {
+        try (var mock = Mock.start(MARKED)) {
+            var projectId = "pm-mcp-clients";
+
+            var changed = mock.send("PUT", "/api/v1/projects/" + projectId + "/mark", mark("HD", "pine"));
+            mock.runtime().reset();
+            var afterReset = markOfProject(mock, projectId);
+            mock.runtime().goToState("work.twenty-running");
+            var inAnUnmarkedState = markOfProject(mock, projectId);
+            mock.runtime().goToState("identity.marks-chosen");
+            var backInTheMarkedState = markOfProject(mock, projectId);
+
+            assertAll(
+                    () -> assertEquals(200, changed.status(), changed.bodyText()),
+                    () -> assertEquals(mark("CL", "indigo"), afterReset),
+                    () -> assertNull(inAnUnmarkedState),
+                    () -> assertEquals(mark("CL", "indigo"), backInTheMarkedState));
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(textBlock = """
+            a project's lower case letters, projects, cr, indigo
+            a colour no epic takes,         epics,    RH, orange
+            """)
+    @DisplayName("a state declaring a mark the mock cannot keep is refused")
+    void unusableDeclaredMarkIsRefused(String description, String holders, String letters, String colour) {
+        var id = Generators.letterStrings(4, 10).next();
+        var facts = Map.of("runtime", Map.of("identity_marks", Map.of(holders, Map.of(id, mark(letters, colour)))));
+        var state = new StateDefinition(Map.of("facts", facts), Map.of(), List.of(), null);
+        var scenario = new Scenario(1, "marks-" + id, null, "declared", null, Map.of(), Map.of("declared", state));
+        var config = MockRuntimeConfig.builder().initialScenario(scenario).build();
+
+        assertThrows(IllegalStateException.class, () -> MockRuntime.start(config).close(), description);
+    }
+
+    @Test
+    @DisplayName("an unenrolled project gives its mark up: enrolled again it does not come back with it")
+    void unenrolledProjectGivesItsMarkUp() throws Exception {
+        try (var mock = Mock.start()) {
+            var checkout = "rate-" + Generators.letterStrings(4, 10).next().toLowerCase();
+            var onboarding = Map.<String, Object>of("path", "~/git/" + checkout);
+            var act = "/api/v1/entries/ent-" + checkout + "/links/set";
+            mock.send("POST", "/api/v1/project-onboardings", onboarding);
+            var first = mock.send("POST", act, Map.of("mark", mark("RT", "pine")));
+
+            var unenrolled = mock.send("POST", "/api/v1/projects/" + checkout + "/unenrol", Map.of());
+            var taken = mock.send("PUT", "/api/v1/projects/pm-mcp-core/mark", mark("RT", "ocean"));
+            mock.send("POST", "/api/v1/project-onboardings", onboarding);
+            var again = mock.send("POST", act, Map.of());
+
+            var returned = JsonTree.asObject(markOfProject(mock, checkout));
+            assertAll(
+                    () -> assertEquals(200, first.status(), first.bodyText()),
+                    () -> assertEquals(200, unenrolled.status(), unenrolled.bodyText()),
+                    () -> assertEquals(200, taken.status(), taken.bodyText()),
+                    () -> assertEquals(200, again.status(), again.bodyText()),
+                    () -> assertNotEquals("RT", returned == null ? null : returned.get("letters")));
         }
     }
 

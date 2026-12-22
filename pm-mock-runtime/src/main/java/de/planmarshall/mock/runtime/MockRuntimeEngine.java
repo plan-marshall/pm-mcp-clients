@@ -635,6 +635,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String FIXTURE_COMPLETION_REPORTS = "completion_reports";
     private static final String FIXTURE_PROJECTS = "projects";
     private static final String FIXTURE_BEING_ADDED = "being_added";
+    private static final String FIXTURE_IDENTITY_MARKS = "identity_marks";
     private static final String FIELD_VERSION = "version";
     private static final String FIELD_MACHINE = "machine";
     private static final String FIELD_LISTENER = "listener";
@@ -987,8 +988,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final MockConfigRoutes configRoutes = new MockConfigRoutes();
     private final MockCatalogueRoutes catalogueRoutes = new MockCatalogueRoutes();
     /**
-     * The identity marks chosen in this run. A project's is checked and written under
-     * {@link #projectsLock}, an epic's under {@link #controlLock}.
+     * The identity marks the current state declares and those chosen since it was seeded. A chosen
+     * project mark is checked and written under {@link #projectsLock}, an epic's under
+     * {@link #controlLock}.
      */
     private final MockIdentityMarks identityMarks = new MockIdentityMarks();
 
@@ -1802,6 +1804,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         initDefaultDecisions();
         initDefaultSystem();
         initDefaultProjects();
+        identityMarks.seed(readIdentityMarkSeed(startRuntimeFixture()));
         initDefaultEnrolment();
         initDefaultControl();
         initDefaultOnboarding();
@@ -2250,8 +2253,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * Jumps directly to a state within the current scenario.
      * <p>
      * The jump is a re-seed, not only a move: the domain stores — plans, epics, holdings, settings,
-     * chats, reviews, decisions, reports, projects, start entries, the system lifecycle with its
-     * cleanup job, and the paired devices — are wiped and re-seeded from the state's runtime
+     * chats, reviews, decisions, reports, projects, identity marks, start entries, the system
+     * lifecycle with its cleanup job, and the paired devices — are wiped and re-seeded from the
+     * state's runtime
      * fixture, so operator-made state does not survive it. A decision an act created and the new
      * state does not declare is closed for the live clients ({@code decision.closed}, outcome
      * {@code withdrawn}), so no client keeps showing a question the runtime no longer holds.
@@ -4539,6 +4543,34 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         chatRegistry.seed(new ChatRegistry.Seed(chats, startRegistry.endedSubjects()));
     }
 
+    /**
+     * @param fixture the runtime fixture, may be {@code null}
+     * @return the marks the fixture declares under {@code identity_marks}, none when it names none
+     * @throws IllegalStateException when a declared mark is one the mock would refuse as a choice
+     */
+    private static MockIdentityMarks.Seed readIdentityMarkSeed(@Nullable Map<String, Object> fixture) {
+        var declared = fixtureObject(fixture, FIXTURE_IDENTITY_MARKS);
+        return new MockIdentityMarks.Seed(readIdentityMarks(declared, FIXTURE_PROJECTS, false),
+                readIdentityMarks(declared, KEY_EPICS, true));
+    }
+
+    private static Map<String, IdentityMark> readIdentityMarks(@Nullable Map<String, Object> declared, String key,
+            boolean epic) {
+        var path = PATH_RUNTIME_FACTS + FIXTURE_IDENTITY_MARKS + "." + key;
+        var members = fixtureObject(declared, key, path);
+        var marks = new LinkedHashMap<String, IdentityMark>();
+        if (members != null) {
+            members.forEach((id, value) -> {
+                var mark = MockIdentityMarks.requested(value, epic);
+                if (mark == null) {
+                    throw new IllegalStateException(path + "." + id + " is no identity mark");
+                }
+                marks.put(id, mark);
+            });
+        }
+        return marks;
+    }
+
     private static String reviewKey(String epicId, String register) {
         return epicId + ":" + register;
     }
@@ -4593,6 +4625,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         for (var project : fixtureObjects(fixture, FIXTURE_PROJECTS)) {
             readFixture(() -> EnrolledProject.fromMap(project), "facts.runtime.projects");
         }
+        readIdentityMarkSeed(fixture);
         for (var changes : fixtureObjects(fixture, FIXTURE_PLAN_CHANGES)) {
             var answer = readFixture(() -> PlanChangesAnswer.fromMap(changes), PATH_PLAN_CHANGES);
             if (!(answer instanceof PlanChangesCaptured)) {
@@ -11829,6 +11862,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             enrolledProjects.removeIf(p -> p.projectId().equals(projectId));
             favouriteProjectIds.remove(projectId);
             projectSetupStates.remove(projectId);
+            identityMarks.forgetProject(projectId);
             synchronized (storeLock) {
                 mockStores.remove(projectId);
             }

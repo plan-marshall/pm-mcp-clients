@@ -26,7 +26,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param objective the epic's objective, or {@code null}
  * @param autoStart whether the epic starts its plans by itself, or {@code null} for the value in force
  * @param title     the proposed title, or {@code null} to derive it from the sources
- * @param mark      the identity mark the operator chose, or {@code null} for the one the runtime proposes
+ * @param mark      the identity mark the operator chose, or {@code null} when the operator chose none
  */
 public record StartEpicRequest(
         String projectId,
@@ -45,7 +45,7 @@ public record StartEpicRequest(
         Objects.requireNonNull(projectId, "projectId");
     }
 
-    /** A request that leaves the identity mark to the runtime. */
+    /** A request in which the operator chose no identity mark. */
     public StartEpicRequest(String projectId, @Nullable String objective, @Nullable Boolean autoStart,
             @Nullable String title) {
         this(projectId, objective, autoStart, title, null);

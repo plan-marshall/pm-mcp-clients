@@ -23,18 +23,20 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.resource.ApiErrorCode;
 
 /**
- * The identity marks the operator chose in this mock run, and the two rules over them: what the mock
- * proposes, and when it refuses a pair in use.
+ * The identity marks of this mock run, and the two rules over them: what the mock proposes, and when
+ * it refuses a pair in use.
  * <p>
- * No scenario declares a mark, so the book is empty until one is chosen. Letters are unique among the
- * active holders only: a released project keeps its mark here, but it no longer holds the pair.
+ * The book holds the marks the current state's fixture declares and the ones the operator chose since
+ * that state was seeded. Letters are unique among the active holders only: a released project keeps
+ * its mark here, but it no longer holds the pair. An unenrolled project gives its mark up.
  */
 final class MockIdentityMarks {
 
     /** The machine code of the refusal of a pair in use. */
-    static final String ERR_IN_USE = "identity_mark_in_use";
+    static final String ERR_IN_USE = ApiErrorCode.IDENTITY_MARK_IN_USE.wire();
 
     private static final List<String> HUES = List.of("indigo", "ocean", "lagoon", "pine", "moss", "ochre",
             "rust", "brick", "plum", "slate");
@@ -56,6 +58,33 @@ final class MockIdentityMarks {
      * @param mark its mark, or {@code null} when none was chosen
      */
     record Holder(String name, @Nullable IdentityMark mark) {
+    }
+
+    /**
+     * The marks a state's fixture declares.
+     *
+     * @param projects the marks by project id
+     * @param epics    the marks by epic id
+     */
+    record Seed(Map<String, IdentityMark> projects, Map<String, IdentityMark> epics) {
+    }
+
+    /**
+     * Replaces the book with a state's marks, so a chosen mark does not outlive the state it was
+     * chosen in.
+     *
+     * @param seed the marks the state declares
+     */
+    void seed(Seed seed) {
+        projects.clear();
+        projects.putAll(seed.projects());
+        epics.clear();
+        epics.putAll(seed.epics());
+    }
+
+    /** Drops the mark of a project that is no longer enrolled. */
+    void forgetProject(String projectId) {
+        projects.remove(projectId);
     }
 
     /**
@@ -96,15 +125,15 @@ final class MockIdentityMarks {
         epics.put(Objects.requireNonNull(epicId, "epicId"), Objects.requireNonNull(mark, "mark"));
     }
 
-    /** @return whether no mark was chosen in this run */
+    /** @return whether the book holds no mark */
     boolean isEmpty() {
         return projects.isEmpty() && epics.isEmpty();
     }
 
     /**
-     * Writes the chosen marks into a read that names a project or an epic, under the member name the
-     * wire contract gives that place. A scenario declares no mark and a choice changes none of its
-     * fixtures, so each read is completed here.
+     * Writes the marks into a read that names a project or an epic, under the member name the wire
+     * contract gives that place. A choice changes none of the scenario's fixtures, and a fixture
+     * names no mark on its records, so each read is completed here.
      *
      * @param tree the parsed body of the read
      * @return a copy carrying the marks

@@ -256,6 +256,35 @@ class IdentityMarkTerminalTest {
         }
 
         @Test
+        @DisplayName("status by epic takes the mark's cells from a cut title, so a mark never widens the row")
+        void markedEpicLineIsNoWider() throws Exception {
+            // A long phase leaves the title less than its 30 cells, so the row has nothing to spare.
+            var phase = Generators.letterStrings(20, 20).next().toLowerCase(Locale.ROOT);
+            var longTitle = "Marked " + Generators.letterStrings(40, 40).next();
+            var longPlainTitle = "Unmarked " + Generators.letterStrings(40, 40).next();
+            var detail = """
+                    {"project_id":"%1$s","display_name":"%1$s",
+                     "plans":[{"plan_id":"pln-a","title":"%2$s","current_phase":"%3$s","phase_state":"running"}],
+                     "epics":[{"epic_id":"%4$s","title":"%5$s",%6$s"plans":[]}],
+                     "alongside_landings":[]}
+                    """;
+            var documents = Map.of("/api/v1/projects", projectsJson(),
+                    "/api/v1/projects/" + marked,
+                    detail.formatted(marked, planTitle, phase, epicId, longTitle, epicMark("mark") + ","),
+                    "/api/v1/projects/" + plain,
+                    detail.formatted(plain, planTitle, phase, "epc-plain", longPlainTitle, ""));
+
+            var output = run(documents, "status", "--by", "epic");
+
+            var markedRow = lineWith(output, "Marked ");
+            var plainRow = lineWith(output, "Unmarked ");
+            assertAll(
+                    () -> assertTrue(markedRow.strip().startsWith(epicBracket()), output),
+                    () -> assertEquals(plainRow.length(), markedRow.length(), output),
+                    () -> assertTrue(markedRow.length() <= 80, output));
+        }
+
+        @Test
         @DisplayName("the ended work of a project names the project and its ended epic with their marks")
         void endedWork() throws Exception {
             var output = run(Map.of("/api/v1/projects/" + marked + "/ended?page=1", endedJson()),
