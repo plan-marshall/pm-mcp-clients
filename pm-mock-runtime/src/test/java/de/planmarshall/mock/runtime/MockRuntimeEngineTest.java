@@ -625,7 +625,8 @@ class MockRuntimeEngineTest {
                 "/api/v1/machine/decisions",
                 "/api/v1/machine/settings",
                 "/api/v1/config",
-                "/api/v1/catalogues/domains");
+                "/api/v1/catalogues/domains",
+                "/api/v1/identity-mark/proposal");
         for (var path : representatives) {
             assertTrue(MockRuntimeEngine.isLiveDomainPath(path), path + " must be a live domain path");
         }

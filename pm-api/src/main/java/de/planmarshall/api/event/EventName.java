@@ -119,6 +119,9 @@ public enum EventName {
     /** A project's fields changed. */
     PROJECT_CHANGED("project.changed", RUNTIME),
 
+    /** A project's identity mark was set or changed. */
+    PROJECT_MARK_CHANGED("project.mark_changed", RUNTIME),
+
     /** A scope started. */
     SCOPE_STARTED("scope.started", RUNTIME, EPIC),
 
@@ -252,6 +255,9 @@ public enum EventName {
 
     /** An epic's decomposition changed. */
     EPIC_DECOMPOSITION_CHANGED("epic.decomposition_changed", EPIC),
+
+    /** An epic's identity mark was set or changed. */
+    EPIC_MARK_CHANGED("epic.mark_changed", RUNTIME, EPIC),
 
     // Chat.
 

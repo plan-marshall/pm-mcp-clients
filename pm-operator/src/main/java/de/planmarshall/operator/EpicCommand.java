@@ -356,7 +356,8 @@ public final class EpicCommand implements Callable<Integer> {
         var state = EpicViewFormatting.stateText(locale, epic);
         var stateRole = OperatorStyle.stateRole(epic.state());
         var titlePart = style.paint(Style.Role.PLACE,
-                            OutputSafety.stripControlSequences(epic.epicId()) + Glyphs.SEP + "epic");
+                            OverviewFormatting.marked(epic.mark(), OutputSafety.stripControlSequences(epic.epicId()))
+                                                + Glyphs.SEP + "epic");
         var head = new StringBuilder(titlePart)
                             .append(Glyphs.SEP).append(stateRole == null ? state : style.paint(stateRole, state))
                             .append(DOT_SEPARATOR).append(EpicViewFormatting.modeText(locale, epic))
@@ -369,7 +370,8 @@ public final class EpicCommand implements Callable<Integer> {
         }
         out.println(head);
         var ctxLabel = MessageCatalogue.format(locale, "operator.plan.tree.context",
-                            Map.of(KEY_PROJECT, OutputSafety.stripControlSequences(epic.projectId())));
+                            Map.of(KEY_PROJECT, OverviewFormatting.marked(epic.projectMark(),
+                                                OutputSafety.stripControlSequences(epic.projectId()))));
         var hintLabel = MessageCatalogue.format(locale, "operator.plan.tree.hint_project",
                             Map.of(KEY_PROJECT, OutputSafety.stripControlSequences(epic.projectId())));
         var ctxLine = String.format("  %-44s %s", ctxLabel, hintLabel);
@@ -524,7 +526,9 @@ public final class EpicCommand implements Callable<Integer> {
         var project = OutputSafety.stripControlSequences(epic.project());
         var cleanEpicId = OutputSafety.stripControlSequences(epic.epicId());
         var epicTitle = OutputSafety.stripControlSequences(Display.title(locale, epic.title(), epic.epicId()));
-        out.println(style.paint(Style.Role.PLACE, project + " " + Glyphs.CHEVRON + " " + epicTitle));
+        var projectName = OverviewFormatting.marked(epic.projectMark(), project);
+        out.println(style.paint(Style.Role.PLACE, projectName + " " + Glyphs.CHEVRON + " "
+                            + OverviewFormatting.marked(epic.mark(), epicTitle)));
 
         var state = OutputSafety.stripControlSequences(epicStateWord(locale, epic.state()));
         var stateRole = OperatorStyle.stateRole(epic.state());
@@ -534,7 +538,7 @@ public final class EpicCommand implements Callable<Integer> {
         out.printf("%s" + Glyphs.SEP + "%s" + Glyphs.SEP + "%s" + Glyphs.SEP + "%s%n", cleanEpicId, epicKind,
                             stateRole == null ? state : style.paint(stateRole, state), counts);
 
-        var ctxLabel = MessageCatalogue.format(locale, "operator.plan.tree.context", Map.of(KEY_PROJECT, project));
+        var ctxLabel = MessageCatalogue.format(locale, "operator.plan.tree.context", Map.of(KEY_PROJECT, projectName));
         var hintLabel = MessageCatalogue.format(locale, "operator.plan.tree.hint_project",
                             Map.of(KEY_PROJECT, project));
         var ctxLine = String.format("  %-48s %s", ctxLabel, hintLabel);

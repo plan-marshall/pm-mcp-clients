@@ -164,7 +164,7 @@ public final class EndedWorkLevel {
         var details = formatDetails(item, helpVisible);
         var layout = RowLayout.builder()
                             .state(outcomeText, OperatorStyle.stateRole(outcomeKey(item, isEpic)))
-                            .title(kindText + "  " + title)
+                            .title(OverviewFormatting.marked(item.mark(), kindText + "  " + title))
                             .facts(right)
                             .build();
         return TuiRow.laidOut(item.id(), layout, details, false, true);

@@ -48,7 +48,8 @@ class EventEnvelopeTest {
                 "cleanup.decided", "cleanup.progress", "cleanup.done", "device.paired", "device.renamed",
                 "device.revoked", "listener.changed", "settings.changed",
                 // Overview
-                "project.work_started", "project.work_ended", "project.changed", "scope.started", "scope.ended",
+                "project.work_started", "project.work_ended", "project.changed", "project.mark_changed",
+                "scope.started", "scope.ended",
                 "phase.changed", "activity.changed", "plan.revision_queued", "plan.change_captured",
                 "needs_operator.changed",
                 "condition.raised",
@@ -61,6 +62,7 @@ class EventEnvelopeTest {
                 "source.removed", "source.flagged", "entry.started", "entry.abandoned", "entry.moved",
                 "task.offered", "task.ended", "job.started", "job.ended", "worker.started", "worker.recycled",
                 "worker.replaced", "epic.auto_changed", "epic.register_changed", "epic.decomposition_changed",
+                "epic.mark_changed",
                 // Chat
                 "chat.turn.started", "chat.turn.delta", "chat.turn.progress", "chat.turn.completed",
                 "chat.proposal", "chat.ended",

@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -31,6 +32,8 @@ import de.planmarshall.api.json.JsonTree;
  * @param pullRequestUrl    pull request URL, or {@code null}
  * @param reason            operator-provided explanation, or {@code null}
  * @param endedAt           timestamp when work ended
+ * @param mark              an ended epic's identity mark, or {@code null} for a plan and where the runtime
+ *                          sends none
  */
 public record EndedWorkItem(
         String id,
@@ -41,13 +44,21 @@ public record EndedWorkItem(
         @Nullable Integer pullRequestNumber,
         @Nullable String pullRequestUrl,
         @Nullable String reason,
-        Instant endedAt
+        Instant endedAt,
+        @Nullable IdentityMark mark
 ) {
     public EndedWorkItem {
         Objects.requireNonNull(id, "id");
         kind = kind == null || kind.isBlank() ? "plan" : kind;
         title = title == null || title.isBlank() ? id : title;
         Objects.requireNonNull(endedAt, "endedAt");
+    }
+
+    /** An ended item the runtime sends without an identity mark. */
+    public EndedWorkItem(String id, String kind, String title, @Nullable String outcome,
+            @Nullable String terminalReason, @Nullable Integer pullRequestNumber, @Nullable String pullRequestUrl,
+            @Nullable String reason, Instant endedAt) {
+        this(id, kind, title, outcome, terminalReason, pullRequestNumber, pullRequestUrl, reason, endedAt, null);
     }
 
     /**
@@ -76,6 +87,7 @@ public record EndedWorkItem(
             map.put("reason", reason);
         }
         map.put("ended_at", endedAt.toString());
+        IdentityMark.write(map, IdentityMark.MEMBER, mark);
         return map;
     }
 
@@ -136,7 +148,8 @@ public record EndedWorkItem(
                 pullRequestNumber,
                 prUrl,
                 reason,
-                endedAt
+                endedAt,
+                IdentityMark.fromValue(map.get(IdentityMark.MEMBER))
         );
     }
 

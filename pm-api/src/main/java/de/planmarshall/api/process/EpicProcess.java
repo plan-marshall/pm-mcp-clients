@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -32,6 +33,8 @@ import de.planmarshall.api.json.JsonTree;
  * @param alongsideLandings active alongside landing descriptions
  * @param tokensSoFar       cumulative token metrics across epic
  * @param reviewReady       whether the completion review is ready
+ * @param mark              the epic's identity mark, or {@code null} when the runtime sends none
+ * @param projectMark       the parent project's identity mark, or {@code null} when the runtime sends none
  */
 public record EpicProcess(
         String epicId,
@@ -42,7 +45,9 @@ public record EpicProcess(
         List<EpicProcessPlan> stagedPlans,
         List<String> alongsideLandings,
         @Nullable ProcessTokens tokensSoFar,
-        boolean reviewReady
+        boolean reviewReady,
+        @Nullable IdentityMark mark,
+        @Nullable IdentityMark projectMark
 ) {
     /** Wire key of the project member. */
     private static final String PROJECT_KEY = "project";
@@ -58,6 +63,14 @@ public record EpicProcess(
         runningPlans = runningPlans != null ? List.copyOf(runningPlans) : List.of();
         stagedPlans = stagedPlans != null ? List.copyOf(stagedPlans) : List.of();
         alongsideLandings = alongsideLandings != null ? List.copyOf(alongsideLandings) : List.of();
+    }
+
+    /** A process the runtime sends without identity marks. */
+    public EpicProcess(String epicId, String project, String title, String state,
+            List<EpicProcessPlan> runningPlans, List<EpicProcessPlan> stagedPlans, List<String> alongsideLandings,
+            @Nullable ProcessTokens tokensSoFar, boolean reviewReady) {
+        this(epicId, project, title, state, runningPlans, stagedPlans, alongsideLandings, tokensSoFar, reviewReady,
+                null, null);
     }
 
     public Map<String, Object> toMap() {
@@ -86,6 +99,8 @@ public record EpicProcess(
         if (reviewReady) {
             map.put("review_ready", true);
         }
+        IdentityMark.write(map, IdentityMark.MEMBER, mark);
+        IdentityMark.write(map, IdentityMark.PROJECT_MEMBER, projectMark);
         return map;
     }
 
@@ -142,7 +157,9 @@ public record EpicProcess(
                 stagedPlans,
                 alongsideLandings,
                 tokensSoFar,
-                reviewReady
+                reviewReady,
+                IdentityMark.fromValue(map.get(IdentityMark.MEMBER)),
+                IdentityMark.fromValue(map.get(IdentityMark.PROJECT_MEMBER))
         );
     }
 

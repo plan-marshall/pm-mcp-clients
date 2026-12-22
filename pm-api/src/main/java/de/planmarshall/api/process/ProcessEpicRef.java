@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -24,15 +25,22 @@ import de.planmarshall.api.json.JsonTree;
  * @param epicId unique identifier of the epic
  * @param title  display title of the epic
  * @param link   hypermedia link to the epic's process view, or {@code null}
+ * @param mark   the epic's identity mark, or {@code null} when the runtime sends none
  */
 public record ProcessEpicRef(
         String epicId,
         String title,
-        @Nullable String link
+        @Nullable String link,
+        @Nullable IdentityMark mark
 ) {
     public ProcessEpicRef {
         Objects.requireNonNull(epicId, "epicId");
         title = title != null ? title : epicId;
+    }
+
+    /** A reference to an epic the runtime sends without an identity mark. */
+    public ProcessEpicRef(String epicId, String title, @Nullable String link) {
+        this(epicId, title, link, null);
     }
 
     public Map<String, Object> toMap() {
@@ -42,6 +50,7 @@ public record ProcessEpicRef(
         if (link != null) {
             map.put("link", link);
         }
+        IdentityMark.write(map, IdentityMark.MEMBER, mark);
         return map;
     }
 
@@ -61,7 +70,8 @@ public record ProcessEpicRef(
         var title = JsonTree.string(map, "title");
         var link = JsonTree.string(map, "link");
         // an absent title falls back to the identifier before construction
-        return new ProcessEpicRef(epicId, title != null ? title : epicId, link);
+        return new ProcessEpicRef(epicId, title != null ? title : epicId, link,
+                IdentityMark.fromValue(map.get(IdentityMark.MEMBER)));
     }
 
     public static ProcessEpicRef fromJson(String json) throws IOException {

@@ -307,7 +307,9 @@ public final class ProjectsCommand implements Callable<Integer> {
 
     private static void printProjectRow(PrintWriter out, EnrolledProject project, String locale, Clock clock,
                         Style style) {
-        var mark = project.isFavourite() ? "  " + Glyphs.STAR + " " : "    ";
+        // The identity mark leads the row, before the favourite star (17-projects.adoc#explorer).
+        var identity = project.mark() == null ? "" : project.mark().bracketed() + " ";
+        var favourite = project.isFavourite() ? Glyphs.STAR + " " : "  ";
         var name = OutputSafety.stripControlSequences(project.displayName());
         var readiness = switch (project.readiness()) {
             case READY -> style.paint(Style.Role.DONE, MessageCatalogue.format(locale, "project.state.ready", Map.of()));
@@ -321,7 +323,8 @@ public final class ProjectsCommand implements Callable<Integer> {
         };
 
         var sb = new StringBuilder();
-        sb.append(mark).append(String.format("%-18s", name)).append("   ").append(readiness);
+        sb.append("  ").append(identity).append(favourite).append(String.format("%-18s", name)).append("   ")
+                            .append(readiness);
 
         if (project.needsOperatorCount() > 0) {
             sb.append("   ").append(style.paint(Style.Role.ATTENTION,

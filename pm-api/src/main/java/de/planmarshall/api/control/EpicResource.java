@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -46,6 +47,8 @@ import de.planmarshall.api.json.JsonTree;
  * @param watches          the watches register's counts
  * @param tokens           the epic's tokens so far
  * @param events           the epic's history, newest first
+ * @param mark             the epic's identity mark, or {@code null} when the runtime sends none
+ * @param projectMark      the project's identity mark, or {@code null} when the runtime sends none
  */
 public record EpicResource(
         String epicId,
@@ -64,7 +67,9 @@ public record EpicResource(
         RegisterSummary findings,
         RegisterSummary watches,
         EpicTokens tokens,
-        List<EpicEvent> events
+        List<EpicEvent> events,
+        @Nullable IdentityMark mark,
+        @Nullable IdentityMark projectMark
 ) {
 
     private static final String STATE_RUNNING = "running";
@@ -81,6 +86,15 @@ public record EpicResource(
         watches = watches != null ? watches : new RegisterSummary(0, 0, 0);
         tokens = tokens != null ? tokens : new EpicTokens(TokenFigure.notMeasured(), TokenFigure.notMeasured(), List.of());
         events = events != null ? List.copyOf(events) : List.of();
+    }
+
+    /** An epic the runtime sends without identity marks. */
+    public EpicResource(String epicId, String projectId, String displayName, @Nullable String link, String state,
+            boolean autoStart, int overlapMaxFiles, int scope, @Nullable Integer running,
+            @Nullable String terminalReason, List<EpicWorkstream> workstreams, List<String> sources, int landings,
+            RegisterSummary findings, RegisterSummary watches, EpicTokens tokens, List<EpicEvent> events) {
+        this(epicId, projectId, displayName, link, state, autoStart, overlapMaxFiles, scope, running,
+                terminalReason, workstreams, sources, landings, findings, watches, tokens, events, null, null);
     }
 
     /**
@@ -135,6 +149,8 @@ public record EpicResource(
         map.put("watches", watches.toMap());
         map.put("tokens", tokens.toMap());
         map.put("events", events.stream().map(EpicEvent::toMap).toList());
+        IdentityMark.write(map, IdentityMark.MEMBER, mark);
+        IdentityMark.write(map, IdentityMark.PROJECT_MEMBER, projectMark);
         return map;
     }
 
@@ -176,7 +192,9 @@ public record EpicResource(
                 summary(map.get("findings")),
                 summary(map.get("watches")),
                 tokens(map.get("tokens")),
-                readEvents(map));
+                readEvents(map),
+                IdentityMark.fromValue(map.get(IdentityMark.MEMBER)),
+                IdentityMark.fromValue(map.get(IdentityMark.PROJECT_MEMBER)));
     }
 
     /**

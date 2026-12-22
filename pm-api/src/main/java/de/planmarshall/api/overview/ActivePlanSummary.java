@@ -19,6 +19,7 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.chat.QueuedRevision;
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -44,6 +45,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param change             size of the plan's change at its last capture, or {@code null}
  * @param queuedRevision     the revision accepted in a chat that waits for the plan's next task boundary
  *                           ({@code queued_revision}), or {@code null} when none is queued
+ * @param epicMark           the parent epic's identity mark, or {@code null} when the runtime sends none
  */
 public record ActivePlanSummary(
         String planId,
@@ -63,7 +65,8 @@ public record ActivePlanSummary(
         @Nullable String needsOperatorKind,
         @Nullable Integer needsOperatorCount,
         @Nullable ChangeSize change,
-        @Nullable QueuedRevision queuedRevision
+        @Nullable QueuedRevision queuedRevision,
+        @Nullable IdentityMark epicMark
 ) {
     private static final String QUEUED_REVISION = "queued_revision";
 
@@ -72,6 +75,18 @@ public record ActivePlanSummary(
         title = title != null ? title : planId;
         currentPhase = currentPhase != null ? currentPhase : "execute";
         phaseState = phaseState != null ? phaseState : "running";
+    }
+
+    /** A summary of a plan whose epic, where it has one, is sent without an identity mark. */
+    public ActivePlanSummary(String planId, String title, String currentPhase, String phaseState,
+            @Nullable String pausingPoint, @Nullable Instant phaseEnteredAt, @Nullable Instant runningSince,
+            int tasksDone, int tasksTotal, @Nullable String epicId, @Nullable String epicTitle,
+            @Nullable Integer pullRequestNumber, @Nullable String pullRequestUrl, @Nullable String offTrackSignal,
+            @Nullable String needsOperatorKind, @Nullable Integer needsOperatorCount, @Nullable ChangeSize change,
+            @Nullable QueuedRevision queuedRevision) {
+        this(planId, title, currentPhase, phaseState, pausingPoint, phaseEnteredAt, runningSince, tasksDone,
+                tasksTotal, epicId, epicTitle, pullRequestNumber, pullRequestUrl, offTrackSignal, needsOperatorKind,
+                needsOperatorCount, change, queuedRevision, null);
     }
 
     /**
@@ -123,6 +138,7 @@ public record ActivePlanSummary(
         if (queuedRevision != null) {
             map.put(QUEUED_REVISION, queuedRevision.toMap());
         }
+        IdentityMark.write(map, IdentityMark.EPIC_MEMBER, epicMark);
         return map;
     }
 
@@ -193,7 +209,8 @@ public record ActivePlanSummary(
                 needsKind,
                 needsOperatorCount,
                 change,
-                queuedRevision
+                queuedRevision,
+                IdentityMark.fromValue(map.get(IdentityMark.EPIC_MEMBER))
         );
     }
 

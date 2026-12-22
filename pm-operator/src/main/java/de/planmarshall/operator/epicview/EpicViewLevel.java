@@ -28,6 +28,7 @@ import de.planmarshall.api.control.TokenFigure;
 import de.planmarshall.api.control.WorkRow;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
@@ -198,9 +199,11 @@ public final class EpicViewLevel {
      * @return the level, its breadcrumb the path {@code project › epic}
      */
     public TuiLevel level(String locale) {
-        var project = EpicViewFormatting.clean(epic.projectId());
+        var project = OverviewFormatting.marked(epic.projectMark(), EpicViewFormatting.clean(epic.projectId()));
         var title = MessageCatalogue.format(locale, "operator.epic.header.path",
-                            Map.of("project", project, "epic", EpicViewFormatting.clean(epic.epicId())));
+                            Map.of("project", project, "epic",
+                                                OverviewFormatting.marked(epic.mark(),
+                                                                    EpicViewFormatting.clean(epic.epicId()))));
         return TuiLevel.of(TuiLevel.Kind.EPIC, epic.epicId(), title);
     }
 
@@ -652,7 +655,8 @@ public final class EpicViewLevel {
 
     private TuiRow summaryRow(String locale) {
         var state = EpicViewFormatting.stateText(locale, epic);
-        var prefix = EpicViewFormatting.clean(epic.epicId()) + Glyphs.SEP + "epic   ";
+        var prefix = OverviewFormatting.marked(epic.mark(), EpicViewFormatting.clean(epic.epicId())) + Glyphs.SEP
+                            + "epic   ";
         var tail = new StringBuilder(DOT).append(EpicViewFormatting.modeText(locale, epic))
                             .append(DOT).append(EpicViewFormatting.atOnce(locale, epic.running(), epic.scope()));
         if (epic.findings().newCount() > 0) {

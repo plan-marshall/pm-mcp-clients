@@ -348,7 +348,8 @@ public record ProjectsExplorerLevel(ProjectExplorer explorer, boolean byMostUsed
         if (!active.isEmpty()) {
             addFact(facts, active, Style.Role.MUTED);
         }
-        var title = (project.isFavourite() ? STAR : "") + OutputSafety.stripControlSequences(project.projectId());
+        var title = OverviewFormatting.marked(project.mark(),
+                            (project.isFavourite() ? STAR : "") + OutputSafety.stripControlSequences(project.projectId()));
         var layout = RowLayout.builder().title(title).facts(facts);
         if (needs) {
             layout = layout.factsReserve(TuiLayout.displayWidth(needWords));

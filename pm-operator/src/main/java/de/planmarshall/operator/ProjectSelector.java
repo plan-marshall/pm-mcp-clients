@@ -38,6 +38,7 @@ import de.planmarshall.api.project.ProjectExplorer;
 import de.planmarshall.api.project.ProjectReadiness;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 
 /**
@@ -640,7 +641,8 @@ public final class ProjectSelector {
         for (int index = 0; index < projects.size(); index++) {
             var project = projects.get(index);
             out.printf("  %d) %-28s %s%n", index + 1,
-                                OutputSafety.stripControlSequences(project.projectId()),
+                                OverviewFormatting.marked(project.mark(),
+                                                    OutputSafety.stripControlSequences(project.projectId())),
                                 readiness(locale, project));
         }
         out.flush();

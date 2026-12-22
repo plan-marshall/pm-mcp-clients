@@ -497,7 +497,7 @@ final class StatusCommand implements Callable<Integer> {
         for (var item : items) {
             var kindKey = "epic".equalsIgnoreCase(item.kind()) ? KEY_KIND_EPIC : KEY_KIND_PLAN;
             var kind = MessageCatalogue.format(locale, kindKey, Map.of());
-            var title = OutputSafety.stripControlSequences(item.title());
+            var title = OverviewFormatting.marked(item.mark(), OutputSafety.stripControlSequences(item.title()));
             var outcome = "epic".equalsIgnoreCase(item.kind())
                                 ? MessageCatalogue.format(locale, "overview.ended.epic_end", Map.of("end", Objects.toString(item.terminalReason(), "ended")))
                                 : MessageCatalogue.format(locale, "overview.ended.outcome", Map.of("outcome", Objects.toString(item.outcome(), "ended")));
@@ -698,7 +698,7 @@ final class StatusCommand implements Callable<Integer> {
             markerCol = PLAN_INDENT;
         }
 
-        var pName = OutputSafety.stripControlSequences(p.displayName());
+        var pName = OverviewFormatting.marked(p.mark(), OutputSafety.stripControlSequences(p.displayName()));
         var counts = countsPart(p, locale);
         out.printf("%s%s " + Glyphs.DOT + " %s%n", markerCol, pName, counts);
 
@@ -800,8 +800,9 @@ final class StatusCommand implements Callable<Integer> {
         var details = new ArrayList<String>();
         if (plan.epicTitle() != null || plan.epicId() != null) {
             var epTitle = plan.epicTitle() != null ? plan.epicTitle() : plan.epicId();
-            details.add(MessageCatalogue.format(locale, "overview.plan.belongs_to",
-                                Map.of("epic", "epic " + OutputSafety.stripControlSequences(epTitle))));
+            details.add(MessageCatalogue.format(locale, "overview.plan.belongs_to", Map.of("epic",
+                                "epic " + OverviewFormatting.marked(plan.epicMark(),
+                                                    OutputSafety.stripControlSequences(epTitle)))));
         }
         if (plan.tasksTotal() > 0) {
             details.add(MessageCatalogue.format(locale, "overview.progress.tasks",
@@ -871,7 +872,7 @@ final class StatusCommand implements Callable<Integer> {
             String epicMarker = epicNeeds(epic)
                                 ? needsMarker(locale, epic.needsOperatorKind(), columns.labelWidth(), ascii)
                                 : " ".repeat(columns.markerWidth());
-            var epicTitle = OutputSafety.stripControlSequences(epic.title());
+            var epicTitle = OverviewFormatting.marked(epic.mark(), OutputSafety.stripControlSequences(epic.title()));
             var plansCount = MessageCatalogue.format(locale, "overview.epic.plans", Map.of(
                                 RUNNING, OverviewFormatting.runningPlanCount(epic),
                                 "staged", epic.stagedPlansCount()

@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
@@ -24,15 +25,22 @@ import de.planmarshall.api.json.JsonTree;
  * @param projectId   project ID
  * @param displayName project display name
  * @param link        link to project resource, or {@code null}
+ * @param mark        the project's identity mark, or {@code null} when the runtime sends none
  */
 public record ProcessProjectRef(
         String projectId,
         String displayName,
-        @Nullable String link
+        @Nullable String link,
+        @Nullable IdentityMark mark
 ) {
     public ProcessProjectRef {
         Objects.requireNonNull(projectId, "projectId");
         displayName = displayName != null ? displayName : projectId;
+    }
+
+    /** A reference to a project the runtime sends without an identity mark. */
+    public ProcessProjectRef(String projectId, String displayName, @Nullable String link) {
+        this(projectId, displayName, link, null);
     }
 
     public Map<String, Object> toMap() {
@@ -42,6 +50,7 @@ public record ProcessProjectRef(
         if (link != null) {
             map.put("link", link);
         }
+        IdentityMark.write(map, IdentityMark.MEMBER, mark);
         return map;
     }
 
@@ -61,7 +70,8 @@ public record ProcessProjectRef(
         var displayName = JsonTree.string(map, "display_name");
         var link = JsonTree.string(map, "link");
         // an absent display name falls back to the identifier before construction
-        return new ProcessProjectRef(projectId, displayName != null ? displayName : projectId, link);
+        return new ProcessProjectRef(projectId, displayName != null ? displayName : projectId, link,
+                IdentityMark.fromValue(map.get(IdentityMark.MEMBER)));
     }
 
     public static ProcessProjectRef fromJson(String json) throws IOException {
