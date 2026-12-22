@@ -47,7 +47,7 @@ Follow `AGENTS.md` (Ports) and `pm-web-app/README.md` (and inspect `pm-web-e2e/p
 - Fix the underlying token, CSS rule, markup contrast, or ARIA label in the design system (`pm-web-app/src/styles/tokens.css`, `pm-web-app/src/styles/base.css`) or component, guided by `doc/design/web-app/theme-readability.adoc`.
 - Also verify token parity and contrast invariants in `pm-web-app/src/styles/tokens.test.ts` (`npm run test:ci` inside `pm-web-app`).
 - Never silence a red check by deleting/skipping tests or adding an unreasoned exception:
-  - Every `CONTRAST_ALLOWLIST` entry in `pm-web-e2e/tests/theme-readability.spec.js:589` must name both `selector` and `reason` (enforced by the guard test at `pm-web-e2e/tests/theme-readability.spec.js:642`).
+  - Every `CONTRAST_ALLOWLIST` entry in `pm-web-e2e/tests/theme-readability.spec.js` must name both `selector` and `reason` (enforced by the guard test "every contrast allowlist entry carries its selector and its reason" in the same file).
   - The text guard runs in failing mode with no baseline file; fix any reported violations at their source rather than suppressing them.
 - Re-run both the targeted `-g` reproduction and the full `npm run test:theme` in `pm-web-e2e` before committing.
 

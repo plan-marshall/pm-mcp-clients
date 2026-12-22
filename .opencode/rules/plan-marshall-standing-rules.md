@@ -1,7 +1,7 @@
 # Plan Marshall standing rules (OpenCode bridge bridge-version: 1)
 
 source: CLAUDE.md
-source-sha256: 0896d91d56a1e51df829d66ba0f12c2ac67ef88c21d1106c348c7060f300168f
+source-sha256: 879295d91226b8cf230b1a779feedad280b3ee08321cead43084eb9f604dc86a
 
 <!-- Generated from CLAUDE.md; edit the baseline, not this file. -->
 
@@ -126,6 +126,8 @@ hard rules:
   the operator's decision; there is none today.
 - No arbitrary timer wait in a test: no `waitForTimeout` and no `setTimeout` that only passes time. Wait on the
   condition the code produces — an awaited event, a `waitFor` or fake timers.
+- `svelte/store` stays the state model of `pm-web-app`; no migration to rune classes, also where
+  `svelte-core-bestpractices` recommends one. Costly deep reactivity is fixed with `$state.raw` and store slices.
 - The npm scripts `lint`, `format`, `test`, `test:ci-strict` and `quality` stay in every web `package.json`. `quality`
   is the module's local full check (`lint` plus `format:check` in `pm-web-e2e`, `lint` plus `test:ci` in `pm-web-app`);
   the Maven build runs `lint` and the tests that need no browser (`test:ci` in `pm-web-app`, `test:ports-guard` and
@@ -170,5 +172,5 @@ Use `.plan/temp/` for ALL temporary and generated files (covered by `Edit(.plan/
 
 ## Tool Usage
 
-- Use proper tools (Edit, Read, Write) instead of shell commands (echo, cat)
-- Never use Bash for file operations (find, grep, cat, ls) — use Glob, Read, Grep tools instead
+- Read, change and create files with the Read, Edit and Write tools, not with shell commands such as `cat` or `echo`.
+- Search with the Glob and Grep tools where the session has them, otherwise with `find`, `grep` and `ls` through Bash.
