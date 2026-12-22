@@ -806,10 +806,15 @@ class WorkChatDialogueTest {
                 }
             });
             virtual.type("first\n\n");
-            awaitScreenContains(virtual, "s) stop the reply");
+            // The header prints above the writing prompt, so it must be there before the line is typed.
+            awaitScreenContains(virtual, "s) stop the reply", "replan answers");
             virtual.type(heldMessage + "\n");
+            // The reply completes only once the dialogue holds the line: a new writing prompt follows it.
+            awaitScreenContains(virtual, heldMessage + "\ns) stop the reply");
             heldTyped.countDown();
-            awaitScreenContains(virtual, "done1", heldMessage);
+            // The reply is printed while its writing reader still reads, and that reader swallows
+            // what is typed: only the next message prompt takes the two empty lines.
+            awaitScreenContains(virtual, "done1", "you  › " + heldMessage);
             virtual.type("\n\n");
             awaitScreenContains(virtual, "done2");
             virtual.type("q\n");
