@@ -1,0 +1,39 @@
+= Voice input in the web app
+:nofooter:
+
+link:README.adoc[Work packages of `pm-mcp-clients`] » `web-voice-input`
+
+[horizontal]
+Serves:: link:../../../plan-marshall-documentation/doc/use-cases/06-controlling-work.adoc#UC-CTL-1[UC-CTL-1] (variation _A reply as it is written_); link:../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-6[UC-ONB-6] (variation _Transcription_); link:../../../plan-marshall-documentation/doc/roadmap.adoc[Roadmap] Milestone 11
+Where:: `pm-api` (the contract, the consent kinds, the texts, and the mock runtime), `pm-operator` (the speech role in the roles step), `pm-web-app`
+Part of:: link:epic-clients.adoc[the client work]
+Status and dependencies:: in the link:README.adoc#packages[index], the only place that states them
+
+== Tasks
+
+. The speech role in the contract and the mock runtime: its methods and their availability, the local model's file, the three consent kinds, `POST /api/v1/transcriptions` with the language, and the mock's scripted transcriptions.
+  Anchor: link:../design/web-app/chat.adoc#contract[Web App, Chat and Voice, Contract and Mock]; link:../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#transcriptions[Runtime Model § Transcriptions].
+  Proof: contract tests against every scripted transcription.
+. The speech role in both clients' roles step and settings, with the model file and the check's outcomes.
+  Anchor: link:../design/web-app/onboarding-steps-4-7.adoc#speech[Web App, Onboarding, The Speech Role]; link:../design/terminal-client/07-transcripts-steps-4-7.adoc#t-roles-speech[Terminal Client, The Speech Role].
+  Proof: both clients allow, check and withdraw a method against the mock runtime.
+. The microphone in the composer and in every prose field: the recording as 16 kHz mono WAV, its level, time, stop, cancel, and failure.
+  Anchor: link:../design/web-app/chat.adoc#microphone[Web App, Chat and Voice, The App's Microphone]; link:../specification/cli-and-security/03-web-app.adoc#web-voice[Web App § Voice Input].
+  Proof: component tests with a fake source at 44.1 and 48 kHz and with more than one channel, whose WAV holds the tone that was fed.
+. The browser's choice of method and language.
+  Anchor: link:../specification/cli-and-security/03-web-app.adoc#web-voice-language[Web App § Voice Input, the language].
+  Proof: the request carries the chosen language and none where it is detected; the browser's recognition is given the app's.
+. A microphone that delivers nothing, nothing heard, and the local model offered after a failed provider.
+  Anchor: link:../specification/cli-and-security/03-web-app.adoc#web-voice-no-audio[a microphone that delivers nothing]; link:../specification/cli-and-security/03-web-app.adoc#web-voice-nothing-heard[an empty text]; link:../specification/cli-and-security/03-web-app.adoc#web-voice-local-retry[after a failed provider].
+  Proof: link:../implementation-watch/cli-and-security.adoc#PM-WATCH-CLI-34[PM-WATCH-CLI-34]; an empty text inserts nothing; the local model is offered after a failed provider only where it is allowed, available, and fast enough, and no provider is ever offered after the local model.
+
+== Trace
+
+Requirements and use cases stay in `plan-marshall-documentation`; the specifications of the client modules,
+their implementation watch and the traceability live in this repository (`doc/Specification.adoc`,
+`doc/specification/`, `doc/ImplementationWatch.adoc`, `doc/implementation-watch/`, `doc/Traceability.adoc`); the
+specifications of the engine and their watch documents stay in `pm-mcp-core`.
+
+* Requirement: link:../../../plan-marshall-documentation/doc/requirements/02-workflow.adoc#PM-WF-24[PM-WF-24]
+* Specification: link:../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#transcribe-role[Model Work § Speech Transcription (`transcribe`)]
+* Reason: link:../../../plan-marshall-documentation/doc/articles/openai-skydive-freefall-repository.adoc[Freefall] (the language, silence, and a dead microphone in a voice client in daily use)

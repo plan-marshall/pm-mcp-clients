@@ -441,10 +441,16 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 |`control-contract`; `cli-start`; `web-start`
 |Milestone 12
 
+|link:web-voice-input.adoc[`web-voice-input`]
+|Voice input: the speech role in the contract, the mock runtime and both clients' roles step, the web app's microphone in every prose field, the language dictated in, a microphone that delivers nothing, a recording without speech, and the local model offered after a failed provider
+|`open`
+|`onboarding-contract`; `cli-onboarding`; `web-onboarding`
+|Milestone 11
+
 |link:voice-local-limit.adoc[`voice-local-limit`]
 |The local speech model's measured speed: the limit on its check line, and a web recording that ends at it
 |`open`
-|`onboarding-contract`; `cli-onboarding`; `web-onboarding`
+|`web-voice-input`
 |Milestone 11
 
 |===

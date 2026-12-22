@@ -31,7 +31,14 @@ A role's reply in the chat (`format: markdown`, link:../../../../plan-marshall-d
 [#web-voice]
 === Voice Input
 
+_Implementation watch: link:../../implementation-watch/cli-and-security.adoc#PM-WATCH-CLI-34[PM-WATCH-CLI-34]_
+
 The app opens the microphone only from the operator's press until _Stop_ or _Cancel_, after the browser asked for the permission on first use; the security headers allow it for the app's own origin only (`Permissions-Policy: microphone=(self)`, link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#web-security-headers[Request Validation & Security Headers]). It offers the browser's own recognition only where the machine allows that method, the project of the field does not narrow it away, and the browser has it, and sends a recording only to its own origin, to the transcription endpoint (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#transcriptions[Runtime & Interaction Model Specification, Transcriptions]), keeping it in memory until the text arrives or the operator discards it, never in storage. Which allowed method a browser uses is a choice of that browser, kept in its own storage. The dictation of the operating system needs nothing of the app.
+
+* [[web-voice-language]]*The language* of dictation is a choice of the browser too: detected (the default) or one language. A chosen language goes with every request, and no language where it is detected (link:../../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#transcribe-language[Model Work Specification, Speech Transcription, the language]). The browser's own recognition detects none, so it is given the chosen language, else the app's.
+* [[web-voice-no-audio]]*A microphone that delivers nothing* is told from a quiet room by the samples that arrive, never by their level: a quiet room delivers samples, an unplugged or muted device none. After `2` s without a sample the field says that no sound arrives, and the message goes when samples come again; after `10` s more the recording ends as if the operator had stopped it, with what it holds, and an empty one is dropped with the same message.
+* [[web-voice-nothing-heard]]*An empty text* (link:../../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#transcribe-nothing-heard[Model Work Specification, Speech Transcription, nothing heard]) inserts nothing, and the field says that nothing was heard.
+* [[web-voice-local-retry]]*After a failed provider*, the app offers the local model for the recording it still holds, where that method is allowed and available for the field and the recording is no longer than the local model transcribes in time. It never changes the method by itself, and it never offers a provider after the local model, since that would send off the machine what the operator kept on it.
 
 [#web-pairing-page]
 === The Pairing Page

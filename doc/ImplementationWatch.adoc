@@ -24,7 +24,7 @@ here moved here with it, and an item whose section stayed behind stays with it. 
 
 |link:implementation-watch/cli-and-security.adoc[CLI & Security]
 |`CLI`
-|10
+|11
 |link:specification/cli-and-security.adoc[CLI, Coordination & Security Specification] (the parts here)
 
 |link:implementation-watch/harness-integration.adoc[Harness Integration]
