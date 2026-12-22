@@ -32,6 +32,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.overview.ActiveEpicSummary;
 import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.EndedWorkItem;
+import de.planmarshall.api.overview.EndedWorkPage;
 import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.api.overview.WorkLocation;
@@ -94,7 +95,9 @@ class IdentityMarkWireTest {
                 record("DecisionEnvelope", Map.of("id", "Q-007", "project", "p"), "project_mark",
                         map -> DecisionEnvelope.fromMap(map).toMap()),
                 record("CleanupProjectItem", Map.of("project_id", "p"), "mark",
-                        map -> CleanupProjectItem.fromMap(map).toMap()));
+                        map -> CleanupProjectItem.fromMap(map).toMap()),
+                record("EndedWorkPage", Map.of("project_id", "p"), "mark",
+                        map -> EndedWorkPage.fromMap(map).toMap()));
     }
 
     private static Arguments record(String name, Map<String, Object> base, String member, RoundTrip roundTrip) {

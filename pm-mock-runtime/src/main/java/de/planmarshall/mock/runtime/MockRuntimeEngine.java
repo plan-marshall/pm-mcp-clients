@@ -392,6 +392,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String PATH_IDENTITY_MARK = "/api/v1/identity-mark";
     private static final String PATH_IDENTITY_PROPOSAL = PATH_IDENTITY_MARK + "/proposal";
     private static final String SEGMENT_MARK = "/mark";
+    private static final Pattern MARKED_READS = Pattern.compile("/api/v1/(explorer|find|machine/needs-operator"
+            + "|projects(/[^/]+(/ended)?)?|epics(/[^/]+(/process)?)?|plans/[^/]+/process"
+            + "|reports(/[^/]+)?|decisions(/[^/]+)?|system/cleanup)");
     private static final String MESSAGE_MARK_UNUSABLE =
             "A mark needs two letters and a known colour, and a glyph only from the set";
     private static final String PROJECT_ROUTE_PREFIX = "GET /api/v1/projects/";
@@ -3030,6 +3033,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         recordOperatorAct(request, isWeb);
 
+        // 2a. A read that names a project or an epic carries the mark chosen for it. Only these reads:
+        // the others are read by records that refuse a member they do not know.
+        if ("GET".equals(request.method()) && !identityMarks.isEmpty() && MARKED_READS.matcher(path).matches()) {
+            response.overlay(identityMarks::overlaid);
+        }
+
         // 2b. An act against a state left meanwhile is refused before any dynamic route serves it.
         if (handleStaleOperatorLink(request, response)) {
             return;
@@ -5425,6 +5434,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, epicNotFound(epicId)));
                 return;
             }
+            // An ended epic keeps its mark as it was stored.
+            if (STATE_ENDED.equals(controlEpicStates.getOrDefault(epicId,
+                    resource != null ? resource.state() : null))) {
+                response.json(409, Map.of(KEY_ERROR, ApiErrorCode.ACT_NOT_AVAILABLE.wire(),
+                        KEY_MESSAGE, "The epic has ended and keeps its mark"));
+                return;
+            }
             var title = started != null ? started.title() : epicId;
             var refusal = MockIdentityMarks.refusal(title, mark, otherActiveEpics(projectId, epicId));
             if (refusal != null) {
@@ -5475,14 +5491,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         synchronized (controlLock) {
             for (var resource : controlEpics.values()) {
                 var state = controlEpicStates.getOrDefault(resource.epicId(), resource.state());
-                if (projectId.equals(resource.projectId()) && !"ended".equals(state)) {
+                if (projectId.equals(resource.projectId()) && !STATE_ENDED.equals(state)) {
                     others.put(resource.epicId(), new MockIdentityMarks.Holder(resource.epicId(),
                             identityMarks.epic(resource.epicId())));
                 }
             }
         }
         startedEpics.forEach((id, epic) -> {
-            if (projectId.equals(epic.projectId())) {
+            if (projectId.equals(epic.projectId()) && !STATE_ENDED.equals(controlEpicStates.get(id))) {
                 others.put(id, new MockIdentityMarks.Holder(epic.title(), identityMarks.epic(id)));
             }
         });
@@ -7237,8 +7253,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var map = new LinkedHashMap<>(resource.toMap());
             map.put(KEY_STATE, controlEpicStates.getOrDefault(epicId, resource.state()));
             map.put("workstreams", overlaidWorkstreams(epicId, resource));
-            IdentityMark.write(map, IdentityMark.MEMBER, identityMarks.epic(epicId));
-            IdentityMark.write(map, IdentityMark.PROJECT_MEMBER, identityMarks.project(resource.projectId()));
             var overlap = controlEpicOverlap.get(epicId);
             if (overlap != null) {
                 map.put(FIELD_OVERLAP_MAX_FILES, overlap);
@@ -8241,14 +8255,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             var prj = path.substring(PREFIX_PROJECTS.length());
             if (!prj.contains("/")) {
-                var detail = new LinkedHashMap<String, Object>();
-                detail.put(KEY_PROJECT_ID, prj);
-                detail.put(KEY_DISPLAY_NAME, prj);
-                detail.put(KEY_PLANS, List.of());
-                detail.put(KEY_EPICS, List.of());
-                detail.put("alongside_landings", List.of());
-                IdentityMark.write(detail, IdentityMark.MEMBER, identityMarks.project(prj));
-                response.json(200, detail);
+                response.json(200, Map.of(
+                        KEY_PROJECT_ID, prj,
+                        KEY_DISPLAY_NAME, prj,
+                        KEY_PLANS, List.of(),
+                        KEY_EPICS, List.of(),
+                        "alongside_landings", List.of()
+                ));
                 return true;
             }
         }
@@ -11468,7 +11481,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         synchronized (projectsLock) {
             var favs = favouriteProjectIds.stream()
                     .flatMap(favId -> enrolledProjects.stream().filter(p -> p.projectId().equals(favId)))
-                    .map(this::marked)
                     .toList();
 
             var cutoff = Instant.parse("2026-09-17T00:00:00Z");
@@ -11476,12 +11488,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     .filter(p -> !p.isFavourite() && !p.isReleased() && p.lastActive() != null && p.lastActive().isAfter(cutoff))
                     .sorted((a, b) -> b.lastActive().compareTo(a.lastActive()))
                     .limit(5)
-                    .map(this::marked)
                     .toList();
 
             var all = enrolledProjects.stream()
                     .sorted((a, b) -> a.displayName().compareToIgnoreCase(b.displayName()))
-                    .map(this::marked)
                     .toList();
 
             var being = new ArrayList<>(beingAddedProjects);
@@ -11499,23 +11509,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         response.json(404, Map.of(KEY_ERROR, ERR_PROJECT_NOT_ENROLLED, KEY_MESSAGE, "Project " + projectId + " not found"));
     }
 
-    /** @return the project as the mock sends it, with the mark chosen for it */
-    private EnrolledProject marked(EnrolledProject project) {
-        var mark = identityMarks.project(project.projectId());
-        if (mark == null) {
-            return project;
-        }
-        return new EnrolledProject(project.projectId(), project.displayName(), project.remoteUrl(),
-                project.readiness(), project.setupNeedsSummary(), project.needsOperatorCount(),
-                project.activePlansCount(), project.activeEpicsCount(), project.lastActive(),
-                project.isFavourite(), project.isReleased(), mark);
-    }
-
     private void handleGetSingleProject(MockHttpResponse response, String projectId) throws IOException {
         synchronized (projectsLock) {
             for (var p : enrolledProjects) {
                 if (p.projectId().equals(projectId)) {
-                    var map = new LinkedHashMap<String, Object>(marked(p).toMap());
+                    var map = new LinkedHashMap<String, Object>(p.toMap());
                     map.put(KEY_PLANS, List.of());
                     map.put(KEY_EPICS, List.of());
                     map.put("alongside_landings", List.of());

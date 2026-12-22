@@ -96,6 +96,76 @@ final class MockIdentityMarks {
         epics.put(Objects.requireNonNull(epicId, "epicId"), Objects.requireNonNull(mark, "mark"));
     }
 
+    /** @return whether no mark was chosen in this run */
+    boolean isEmpty() {
+        return projects.isEmpty() && epics.isEmpty();
+    }
+
+    /**
+     * Writes the chosen marks into a read that names a project or an epic, under the member name the
+     * wire contract gives that place. A scenario declares no mark and a choice changes none of its
+     * fixtures, so each read is completed here.
+     *
+     * @param tree the parsed body of the read
+     * @return a copy carrying the marks
+     */
+    @Nullable
+    Object overlaid(@Nullable Object tree) {
+        return overlaid("", tree);
+    }
+
+    /**
+     * @param member the name the enclosing record holds this value under; the items of a list keep the
+     *               list's name
+     */
+    private @Nullable Object overlaid(String member, @Nullable Object tree) {
+        if (tree instanceof List<?> list) {
+            return list.stream().map(item -> overlaid(member, item)).toList();
+        }
+        if (!(tree instanceof Map<?, ?> map)) {
+            return tree;
+        }
+        var copy = new LinkedHashMap<String, Object>();
+        map.forEach((key, value) -> copy.put(String.valueOf(key), overlaid(String.valueOf(key), value)));
+        markOwnId(member, copy);
+        markNamedIds(member, copy);
+        return copy;
+    }
+
+    /** The mark of a record that is itself the project or the epic and carries its id as {@code id}. */
+    private void markOwnId(String member, Map<String, Object> entry) {
+        if (!(entry.get("id") instanceof String id)) {
+            return;
+        }
+        if ("project".equals(member)) {
+            IdentityMark.write(entry, IdentityMark.MEMBER, projects.get(id));
+        } else if ("epic".equals(member) || "epic".equals(entry.get("kind")) && entry.containsKey("ended_at")) {
+            IdentityMark.write(entry, IdentityMark.MEMBER, epics.get(id));
+        }
+    }
+
+    /**
+     * The marks of the project and the epic a record names. A plan and the origin of a report name
+     * both without being either; a record with {@code epic_id} and no {@code plan_id} is the epic's
+     * own, one with only a {@code project_id} the project's own.
+     */
+    private void markNamedIds(String member, Map<String, Object> entry) {
+        var namesOnly = entry.containsKey("plan_id") || "from".equals(member);
+        if (entry.get("project_id") instanceof String id) {
+            var projectMember = namesOnly || entry.containsKey("epic_id") ? IdentityMark.PROJECT_MEMBER
+                    : IdentityMark.MEMBER;
+            IdentityMark.write(entry, projectMember, projects.get(id));
+        }
+        if (entry.get("epic_id") instanceof String id) {
+            IdentityMark.write(entry, namesOnly ? IdentityMark.EPIC_MEMBER : IdentityMark.MEMBER, epics.get(id));
+        }
+        // A decision and an epic's process name their project as "project".
+        if (entry.get("project") instanceof String id
+                && (entry.containsKey("revision") || entry.containsKey("epic_id"))) {
+            IdentityMark.write(entry, IdentityMark.PROJECT_MEMBER, projects.get(id));
+        }
+    }
+
     /**
      * @param target    the id or title of the one the mark is for
      * @param requested the mark asked for

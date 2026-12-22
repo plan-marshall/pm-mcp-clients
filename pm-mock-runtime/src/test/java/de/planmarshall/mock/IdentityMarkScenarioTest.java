@@ -15,9 +15,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.IOException;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
-
+import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import de.planmarshall.api.MachineApiPaths;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
@@ -50,7 +52,11 @@ class IdentityMarkScenarioTest {
     private record Mock(MockRuntime runtime, UnixSocketHttpClient client) implements AutoCloseable {
 
         static Mock start() throws IOException {
-            var runtime = MockRuntime.start(STATE);
+            return start(STATE);
+        }
+
+        static Mock start(String state) throws IOException {
+            var runtime = MockRuntime.start(state);
             return new Mock(runtime, new UnixSocketHttpClient(runtime.socketPath()));
         }
 
@@ -205,6 +211,54 @@ class IdentityMarkScenarioTest {
                     () -> assertEquals(400, refused.status(), refused.bodyText()),
                     () -> assertEquals("invalid_arguments", body(refused).get("error")),
                     () -> assertNull(markOfProject(mock, "pm-mcp-core")));
+        }
+    }
+
+    @Test
+    @DisplayName("a chosen mark is on the needs list, a read the fixtures serve")
+    void chosenMarkOnTheNeedsList() throws Exception {
+        try (var mock = Mock.start(StandardScenarios.RUNNING_WORK)) {
+            var projectId = "pm-mcp-clients";
+
+            var chosen = mock.send("PUT", "/api/v1/projects/" + projectId + "/mark", mark("HD", "pine"));
+            var needs = mock.get(MachineApiPaths.NEEDS_OPERATOR);
+
+            assertAll(
+                    () -> assertEquals(200, chosen.status(), chosen.bodyText()),
+                    () -> assertEquals(200, needs.status(), needs.bodyText()),
+                    () -> assertEquals(Set.of(mark("HD", "pine")), marksOfPlaces(needs, projectId), needs.bodyText()));
+        }
+    }
+
+    /** @return the marks on every place of the answer that names the project */
+    private static Set<Object> marksOfPlaces(HttpResponse needs, String projectId) throws IOException {
+        var marks = new HashSet<>();
+        for (var entry : JsonTree.asArray(body(needs).get("items"))) {
+            var project = JsonTree.asObject(JsonTree.asObject(entry).get("project"));
+            if (project != null && projectId.equals(project.get("id"))) {
+                marks.add(project.get("mark"));
+            }
+        }
+        return marks;
+    }
+
+    @Test
+    @DisplayName("an ended epic keeps its mark: a change is refused")
+    void endedEpicKeepsItsMark() throws Exception {
+        try (var mock = Mock.start(StandardScenarios.RUNNING_WORK + "#control.ready")) {
+            var path = "/api/v1/epics/relay-hardening";
+            var chosen = mock.send("PUT", path + "/mark", mark("HD", "tone:2"));
+            var cancelled = mock.send("POST", path + "/cancel",
+                    Map.of("reason", Generators.letterStrings(4, 12).next()));
+
+            var refused = mock.send("PUT", path + "/mark", mark("RN", "tone:3"));
+
+            assertAll(
+                    () -> assertEquals(200, chosen.status(), chosen.bodyText()),
+                    () -> assertEquals(200, cancelled.status(), cancelled.bodyText()),
+                    () -> assertEquals(409, refused.status(), refused.bodyText()),
+                    () -> assertEquals("act_not_available", body(refused).get("error")),
+                    () -> assertEquals(mark("HD", "tone:2"), body(mock.get(path)).get("mark")));
         }
     }
 

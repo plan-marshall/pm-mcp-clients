@@ -433,6 +433,7 @@ final class StatusCommand implements Callable<Integer> {
         int pageNum = 1;
         boolean headerPrinted = false;
         var cleanProject = OutputSafety.stripControlSequences(projectId);
+        var heading = cleanProject;
 
         boolean more = true;
         while (more) {
@@ -440,14 +441,15 @@ final class StatusCommand implements Callable<Integer> {
             if (page == null) {
                 more = false;
             } else {
-                headerPrinted = renderEndedPage(out, page, locale, cleanProject, headerPrinted);
+                heading = OverviewFormatting.marked(page.mark(), cleanProject);
+                headerPrinted = renderEndedPage(out, page, locale, heading, headerPrinted);
                 more = page.hasOlder() && !page.items().isEmpty();
             }
             pageNum++;
         }
 
         if (!headerPrinted && renderEmpty) {
-            out.println(MessageCatalogue.format(locale, "operator.status.ended_title", Map.of(PROJECT_PARAM, cleanProject)));
+            out.println(MessageCatalogue.format(locale, "operator.status.ended_title", Map.of(PROJECT_PARAM, heading)));
             out.println("  " + MessageCatalogue.format(locale, "overview.ended.empty", Map.of(PROJECT_PARAM, cleanProject)));
         }
     }
@@ -477,17 +479,17 @@ final class StatusCommand implements Callable<Integer> {
      * @param out           the command's output
      * @param page          the page to print
      * @param locale        the interface locale
-     * @param cleanProject  the project as it may be printed
+     * @param heading       the project as the title names it, its mark first
      * @param headerPrinted whether a title was printed before
      * @return whether a title is printed after this page
      */
-    private boolean renderEndedPage(PrintWriter out, EndedWorkPage page, String locale, String cleanProject,
+    private boolean renderEndedPage(PrintWriter out, EndedWorkPage page, String locale, String heading,
                         boolean headerPrinted) {
         if (page.items().isEmpty()) {
             return headerPrinted;
         }
         if (!headerPrinted) {
-            out.println(MessageCatalogue.format(locale, "operator.status.ended_title", Map.of(PROJECT_PARAM, cleanProject)));
+            out.println(MessageCatalogue.format(locale, "operator.status.ended_title", Map.of(PROJECT_PARAM, heading)));
         }
         renderEndedItems(out, page.items(), locale);
         return true;

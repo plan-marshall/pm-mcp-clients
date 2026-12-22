@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 
 import org.jspecify.annotations.Nullable;
@@ -30,6 +31,7 @@ public final class MockHttpResponse {
     private final OutputStream out;
     private final Map<String, String> headers = new LinkedHashMap<>();
     private boolean committed;
+    private @Nullable UnaryOperator<Object> overlay;
 
     /**
      * @param out output stream to write HTTP response to
@@ -93,6 +95,18 @@ public final class MockHttpResponse {
     }
 
     /**
+     * Sets what the parsed body of every JSON answer of this response passes through before it is
+     * written.
+     *
+     * @param operator the completion of the body, which may return its argument
+     * @return this response
+     */
+    public MockHttpResponse overlay(UnaryOperator<Object> operator) {
+        overlay = Objects.requireNonNull(operator, "operator");
+        return this;
+    }
+
+    /**
      * Sends a JSON response with status and string payload.
      *
      * @param status HTTP status code
@@ -100,7 +114,8 @@ public final class MockHttpResponse {
      * @throws IOException on write error
      */
     public void json(int status, String json) throws IOException {
-        send(status, "application/json", json);
+        var body = overlay == null ? json : JsonTree.write(overlay.apply(JsonTree.parse(json)));
+        send(status, "application/json", body);
     }
 
     /**

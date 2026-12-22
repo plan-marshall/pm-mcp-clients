@@ -561,7 +561,9 @@ public final class OverviewFormatting {
     public static String formatNeedsItemSubject(NeedsOperatorItem item, String locale) {
         var place = firstPlaceOf(item);
         if (place != null) {
-            return marked(place.mark(), clean(Display.title(locale, place.title(), place.id())));
+            // A plan has no mark of its own: its row leads with the mark of its project.
+            var mark = place.equals(item.plan()) && item.project() != null ? item.project().mark() : place.mark();
+            return marked(mark, clean(Display.title(locale, place.title(), place.id())));
         }
         if (item.kind() == NeedsOperatorKind.CLEANUP_DUE || item.kind() == NeedsOperatorKind.CREDENTIAL) {
             // The machine's own items carry the reason in the need cell; a subject would repeat it.

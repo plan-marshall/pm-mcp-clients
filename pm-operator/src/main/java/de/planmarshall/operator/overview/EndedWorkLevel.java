@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.EndedWorkItem;
 import de.planmarshall.api.overview.EndedWorkPage;
@@ -43,6 +44,7 @@ public final class EndedWorkLevel {
     private int currentPage;
     private int totalPages;
     private boolean hasOlder;
+    private @Nullable IdentityMark mark;
 
     /**
      * @param initial the first page response
@@ -53,6 +55,7 @@ public final class EndedWorkLevel {
         this.currentPage = initial.page();
         this.totalPages = initial.totalPages();
         this.hasOlder = initial.hasOlder();
+        this.mark = initial.mark();
         this.items.addAll(initial.items());
     }
 
@@ -106,6 +109,7 @@ public final class EndedWorkLevel {
     public void refreshFirstPage(EndedWorkPage freshPage) {
         Objects.requireNonNull(freshPage, "freshPage");
         this.totalPages = Math.max(this.totalPages, freshPage.totalPages());
+        this.mark = freshPage.mark();
         if (this.currentPage <= 1) {
             this.hasOlder = freshPage.hasOlder();
         }
@@ -129,7 +133,7 @@ public final class EndedWorkLevel {
     public TuiLevel level(String locale) {
         var title = MessageCatalogue.format(locale, "overview.ended.title", Map.of())
                             + DOT_SEPARATOR
-                            + OverviewFormatting.clean(projectId);
+                            + OverviewFormatting.marked(mark, OverviewFormatting.clean(projectId));
         return TuiLevel.of(TuiLevel.Kind.ENDED, projectId, title);
     }
 
