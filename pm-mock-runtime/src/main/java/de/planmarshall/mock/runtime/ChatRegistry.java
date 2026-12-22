@@ -2127,12 +2127,14 @@ final class ChatRegistry {
         }
         chat.proposal = new ChatProposal(proposal.turnId(), proposal.replyTurnId(), proposal.kind(),
                 proposal.summary(), proposal.applies(), proposal.before(), proposal.after(), answered.state(),
-                answered.finding(), answered.entryId());
+                answered.finding(), null);
         openFollowUp(chat);
         if (!chat.proposal.isOpen() && chat.state == ChatStatus.READ_BACK) {
             chat.state = ChatStatus.TURN;
         }
+        // The entry is the one the mock's own start opened, never one the broadcast names.
         var sent = new LinkedHashMap<>(payload);
+        sent.remove(ChatProposalEvent.FIELD_ENTRY_ID);
         if (chat.proposal.entryId() != null) {
             sent.put(ChatProposalEvent.FIELD_ENTRY_ID, chat.proposal.entryId());
         }

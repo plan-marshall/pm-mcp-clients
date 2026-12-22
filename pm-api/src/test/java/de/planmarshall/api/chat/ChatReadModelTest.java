@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import de.cuioss.test.generator.Generators;
@@ -545,6 +546,20 @@ class ChatReadModelTest {
                         () -> assertEquals(state == ProposalState.OPEN || state == ProposalState.REFUSED,
                                 proposal.isOpen(false)));
             }
+        }
+
+        @ParameterizedTest(name = "{0} {1}")
+        @CsvSource({"DESCRIPTION, APPLIED", "REVISION, APPLIED", "FOLLOW_UP, OPEN", "FOLLOW_UP, ACCEPTED",
+                "FOLLOW_UP, REJECTED"})
+        @DisplayName("no proposal but an applied follow-up names an entry")
+        void entryOnlyOnAnAppliedFollowUp(ProposalKind kind, ProposalState state) {
+            var turnId = id();
+            var replyTurnId = id();
+            var summary = id();
+            var entryId = id();
+
+            assertThrows(IllegalArgumentException.class, () -> new ChatProposal(turnId, replyTurnId, kind, summary,
+                    null, null, null, state, null, entryId));
         }
 
         @Test

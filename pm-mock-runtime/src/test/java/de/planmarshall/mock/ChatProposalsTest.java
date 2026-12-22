@@ -637,6 +637,32 @@ class ChatProposalsTest {
         }
 
         @Test
+        @DisplayName("is not taken from another device's broadcast when the follow-up opened none")
+        void broadcastCannotSupplyTheEntry() throws Exception {
+            var planId = id();
+            var routes = ChatRoutes.endedPlan(planId);
+            try (var runtime = ordered(FOLLOW_UP_STATE)) {
+                endAtRunTime(runtime, Map.of(KEY_PLAN_ID, planId, KEY_OUTCOME, "merged"));
+                var chat = openChat(runtime, routes);
+                var proposal = proposeAt(runtime, routes, 2, ProposalKind.FOLLOW_UP);
+                var data = Map.of("chat_id", chat.id(), "turn_id", proposal.turnId(), "reply_turn_id",
+                        proposal.replyTurnId(), "kind", "follow_up", "state", "applied", "entry_id", id());
+                try (var stream = open(runtime, "/api/v1/plans/" + planId + "/events")) {
+
+                    var broadcast = new UnixSocketHttpClient(runtime.socketPath()).send(HttpRequest.json("POST",
+                            "/mock/broadcast", JsonTree.write(Map.of("event", "chat.proposal", "data", data))));
+
+                    assertEquals(200, broadcast.status(), broadcast.bodyText());
+                    var told = proposalData(stream.events(), chat.id(), "applied");
+                    var read = get(runtime, routes.chat());
+                    assertAll("no entry was opened",
+                            () -> assertFalse(proposalMember(read).containsKey("entry_id")),
+                            () -> assertFalse(told.containsKey("entry_id")));
+                }
+            }
+        }
+
+        @Test
         @DisplayName("is named by no proposal of another kind")
         void otherKindNamesNoEntry() throws Exception {
             var routes = ChatRoutes.entry(ENTRY_ID);
@@ -679,7 +705,7 @@ class ChatProposalsTest {
 
         @Test
         @DisplayName("is optional: a record and an event without it read unchanged")
-        void recordsWithoutItReadUnchanged() throws Exception {
+        void recordsWithoutItReadUnchanged() {
             var proposal = Map.<String, Object>of("turn_id", id(), "reply_turn_id", id(), "kind", "follow_up",
                     "summary", id(), "state", "applied");
             var event = Map.<String, Object>of("chat_id", id(), "turn_id", id(), "reply_turn_id", id(),

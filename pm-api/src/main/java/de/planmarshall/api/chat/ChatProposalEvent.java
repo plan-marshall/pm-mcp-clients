@@ -77,7 +77,7 @@ public record ChatProposalEvent(
      * @param kind        the kind
      * @param state       the state
      * @param finding     the finding, required for {@code refused} and refused otherwise
-     * @param entryId     the opened entry's id, not blank, or {@code null}
+     * @param entryId     the opened entry's id, not blank, or {@code null}; only an applied follow-up names one
      */
     public ChatProposalEvent {
         Objects.requireNonNull(chatId, FIELD_CHAT_ID);
@@ -93,6 +93,9 @@ public record ChatProposalEvent(
         }
         if (entryId != null && entryId.isBlank()) {
             throw new IllegalArgumentException("entry_id must not be blank");
+        }
+        if (entryId != null && (kind != ProposalKind.FOLLOW_UP || state != ProposalState.APPLIED)) {
+            throw new IllegalArgumentException("only an applied follow-up names an entry_id");
         }
     }
 

@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import de.cuioss.test.generator.Generators;
@@ -419,6 +420,20 @@ class ChatEventsTest {
                 assertEquals(event, ChatProposalEvent.fromJson(event.toJson()), state.wireValue());
                 assertEquals(state == ProposalState.REFUSED, event.toMap().containsKey("finding"), state.wireValue());
             }
+        }
+
+        @ParameterizedTest(name = "{0} {1}")
+        @CsvSource({"DESCRIPTION, APPLIED", "REVISION, APPLIED", "FOLLOW_UP, OPEN", "FOLLOW_UP, ACCEPTED",
+                "FOLLOW_UP, REJECTED"})
+        @DisplayName("no chat.proposal but that of an applied follow-up names an entry")
+        void entryOnlyOnAnAppliedFollowUp(ProposalKind kind, ProposalState state) {
+            var chatId = id();
+            var turnId = id();
+            var replyTurnId = id();
+            var entryId = id();
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> new ChatProposalEvent(chatId, turnId, replyTurnId, kind, state, null, entryId));
         }
 
         @Test
