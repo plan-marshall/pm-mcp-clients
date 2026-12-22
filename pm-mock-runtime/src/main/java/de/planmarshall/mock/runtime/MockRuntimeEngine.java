@@ -241,7 +241,8 @@ import de.planmarshall.mock.scenario.StateDefinition;
 /**
  * The core state machine and request dispatcher for the mock runtime.
  */
-@SuppressWarnings("java:S1075")
+// S6539: one dispatcher answers every route of the mock, so it names the wire types of all of them.
+@SuppressWarnings({"java:S1075", "java:S6539"})
 public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private static final CuiLogger LOGGER = new CuiLogger(MockRuntimeEngine.class);
