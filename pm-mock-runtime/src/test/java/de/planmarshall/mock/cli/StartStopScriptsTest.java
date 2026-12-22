@@ -9,6 +9,7 @@
  */
 package de.planmarshall.mock.cli;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -234,6 +235,7 @@ class StartStopScriptsTest {
             pbStopB.directory(worktreeB.toFile());
             var stopB = pbStopB.start();
             assertTrue(stopB.waitFor(PROCESS_LIMIT), "stop.sh in worktree B should exit within 60 seconds");
+            assertEquals(0, stopB.exitValue(), "stop.sh must succeed when its worktree has no mock running");
 
             // Verify that processA in worktree A is STILL running!
             assertTrue(processA.isAlive(), "Mock in worktree A must NOT be stopped by stop.sh in worktree B");
