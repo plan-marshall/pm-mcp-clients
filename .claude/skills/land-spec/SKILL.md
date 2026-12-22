@@ -55,10 +55,12 @@ Every script call is `python3 .plan/execute-script.py <notation> …`, from the 
 1. Read `<spec>` fully. Ignore its Hand-Off Command; translate "verify-at-outline" to "before you build on it". Count
    the files its surface and citations touch: a reviewer refuses a pull request above 100 files, so when the estimate
    passes it, plan the split now (code, tests and every document with new text first; the files whose only change is a
-   version or a citation second). A split runs like this:
+   version or a citation second). If the first part alone passes the limit, split it further by deliverable, each part
+   under the limit and gated on its own. A split runs like this:
    - Do the whole work on the first branch. Then one commit returns the files of the second part to the state of
      `main`; keep their list and their diff in the progress directory.
-   - The first pull request passes every gate and merges. Its body says which "Done when" waits for the second.
+   - The first pull request passes every gate and merges. Its body lists each "Done when" it does not yet meet as
+     `waits for part <n>`, and the review of gate 2 checks the diff against the others.
    - The second part is a new branch from `origin/main` in the same worktree, with the same body slot: apply the kept
      diff, pass every gate, merge.
    - The landing is filed once, after the last part. _After the merge_ prunes every branch of the plan.
@@ -93,7 +95,8 @@ Every script call is `python3 .plan/execute-script.py <notation> …`, from the 
 
 ## Rules
 
-- Meet every "Done when" as written. Do not merge, narrow or reword one.
+- Meet every "Done when" as written by the time the plan has landed; a split (Setup 1) defers one to a later part,
+  never drops it. Do not merge, narrow or reword one.
 - Confirm or refute every HYPOTHESIS by reading code, and record `file:line`. A premise of the spec that is false is
   corrected in your work and named in the landing; it is not a reason to stop.
 - Evidence is something you ran and read. Where a fix needs a test, see the test fail without it first. This holds
@@ -106,14 +109,17 @@ Every script call is `python3 .plan/execute-script.py <notation> …`, from the 
   (`plan-marshall:persona-<name>`).
 - Every concrete implementation follows the project skill `traced-implementation` (`CLAUDE.md`, _Project_): update
   the specification, implementation watch and traceability of `doc/` with the code, and the documents it names
-  elsewhere in their own pull request. If that skill's target cannot be read, ask the user.
+  elsewhere in their own pull request. That pull request is made in its repository's own checkout, passes that
+  repository's gates and merges before the landing, which lists it under Deliverables. If that skill's target cannot
+  be read, ask the user.
 
 ## Gates
 
 1. Build with `"verify -Ppre-commit"` (the canonical `quality-gate` of `resolve` omits the profile), review every
    file it rewrote and commit it (`CLAUDE.md`, _Build_), then build with `"verify"`. When `pm-web-app` or `pm-web-e2e`
-   changed, also build `"verify -Pe2e -pl pm-web-e2e -am"`, and never stop a mock you did not start. All green at the
-   head.
+   changed, also build `"verify -Pe2e -pl pm-web-e2e -am"`. A mock or app server already answering on the default
+   port is reused by the suite, so if this run did not start it, pause and ask the user: never stop it and never take
+   another port. All green at the head.
 2. Have one fresh agent, with `plan-marshall:persona-code-reviewer` loaded, check the diff against every "Done when".
    It reports and does not edit. Fix what holds.
 3. Open the pull request (`ci pr create`). The body lists each "Done when" with its evidence. Wait for the checks
@@ -150,16 +156,20 @@ Every script call is `python3 .plan/execute-script.py <notation> …`, from the 
      - An unused `catch` parameter, try-with-resources variable, pattern variable or lambda parameter is `java:S7467`
        or `java:S1481` and is fixed with the unnamed variable `_` (the owner's decision of 2026-12-21; no question
        needed). The fix has follow-on rules: an unnamed resource is declared with `var` (`java:S7466`; a method
-       reference then takes its type from a cast), and an unnamed record component names no type (`java:S7475`). Fix
-       all of them in the touched files before the first push.
+       reference then takes its type from a cast), and an unnamed record component names no type (`java:S7475`)
+       only where its type is the component's declared type; a type that narrows the match stays
+       (`case Wrapper(String _)`, never `case Wrapper(_)`). Fix all of them in the touched files before the first
+       push.
      - Each `catch` clause renamed this way is a new line to cover. Predict the condition locally: build with
        `"clean verify -Pcoverage"` (JaCoCo appends to the data of earlier runs; the profile also checks the 80 %
        minimum of each module) and compare the changed lines of the main sources with the report
        `target/site/jacoco/jacoco.xml` of each module.
      - A file you touch later, a test file for the coverage included, brings its own findings into the pull request.
 6. If `origin/main` moved in a path outside `.plan/orchestrator/`, or the pull request reports a conflict, merge it
-   into the branch and pass gates 1 and 3 to 5 again. A move confined to the orchestrator ledger needs no merge: it
-   brings no source, and the merge queue builds the merge. Then `ci pr merge-queue --pr-number <N>` and
+   into the branch and pass gates 1 and 3 to 5 again, and gate 2 as well when the merge needed a conflict resolved.
+   A move confined to the orchestrator ledger needs no merge: it brings no source, and the merge queue builds the
+   merge. Read `ci pr comments` and `ci pr reviews` once more and run `review-gate` again right before you enqueue;
+   anything new goes back through gate 4. Then `ci pr merge-queue --pr-number <N>` and
    `ci pr wait-for-queue-settle --pr-number <N> --timeout 540`, until it settles `merged`. Confirm with `ci pr view`
    that the state reads `merged` with a merge commit. If the queue drops it, find out why, fix it, pass the gates
    again and enqueue again.
@@ -171,7 +181,9 @@ Every script call is `python3 .plan/execute-script.py <notation> …`, from the 
 
 1. Do what the spec asks for after a merge. Then, from the main checkout: `git worktree remove <worktree>` (never with
    force), `git-workflow prune-local-and-remote-ref --project-dir . --head <branch>` for every branch of the plan,
-   `git-workflow switch-and-pull --project-dir . --base main`. Never `git branch -D`.
+   `git-workflow switch-and-pull --project-dir . --base main`. Never `git branch -D`. When a step refuses (for example
+   a worktree with ignored content), clear only generated content of this run and retry once; what still remains sets
+   `cleanup_owed=true` and is named under Residue.
 2. Run `resolve` again for the current stamp. Write the landing file and send it with the inbox write command. It
    starts with this block, then short sections: Deliverables (with every pull request of the plan), Hypotheses,
    Findings, Decisions taken without asking (the commits no reviewer saw among them), Questions asked, Residue (what
@@ -183,7 +195,7 @@ plan_id=<sender_id>
 epic=<slug>
 pr=#<N, the one that completed the plan>
 merge_state=merged
-cleanup_owed=false
+cleanup_owed=<false|true, from the cleanup result>
 deliverables_total=<n>
 deliverables_done=<fully met>
 total_tokens=unknown
