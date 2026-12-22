@@ -11,15 +11,15 @@ package de.planmarshall.mock.runtime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.io.IOException;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonTree;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 
 /** The member names are the wire names the {@code pm-api} records read, so they are literal here. */
 @DisplayName("A chosen mark on the reads that name the project or epic")
@@ -43,7 +43,7 @@ class MockIdentityMarksOverlayTest {
             a project without a mark  | {"project_id":"$p-other","epic_id":"$e-other"} | {"project_id":"$p-other","epic_id":"$e-other"}
             """)
     @DisplayName("writes it under the member name of that place")
-    void writesTheMark(String place, String read, String expected) throws IOException {
+    void writesTheMark(String place, String read, String expected) throws Exception {
         var projectId = "p-" + Generators.letterStrings(4, 10).next();
         var epicId = "e-" + Generators.letterStrings(4, 10).next();
         var marks = new MockIdentityMarks();

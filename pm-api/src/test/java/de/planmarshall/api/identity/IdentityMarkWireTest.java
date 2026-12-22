@@ -119,7 +119,7 @@ class IdentityMarkWireTest {
     @MethodSource("records")
     @DisplayName("a mark the runtime sends is read and written again")
     void markIsCarried(String name, Map<String, Object> base, String member, RoundTrip roundTrip)
-            throws IOException {
+            throws Exception {
         var sent = mark(letters());
         sent.put("glyph", Generators.fixedValues("feather", "anchor", "kite").next());
         var wire = new LinkedHashMap<String, Object>(base);
@@ -134,7 +134,7 @@ class IdentityMarkWireTest {
     @MethodSource("records")
     @DisplayName("a record without a mark writes no mark member")
     void noMarkStaysAbsent(String name, Map<String, Object> base, String member, RoundTrip roundTrip)
-            throws IOException {
+            throws Exception {
         var written = roundTrip.apply(new LinkedHashMap<>(base));
 
         assertFalse(written.containsKey(member), name);
@@ -143,7 +143,7 @@ class IdentityMarkWireTest {
     @ParameterizedTest(name = "letters {0}")
     @ValueSource(strings = {"cl", "C", "CLX", "1C", ""})
     @DisplayName("letters outside the grammar read as no mark, so no client prints them")
-    void malformedLettersReadAsNoMark(String letters) throws IOException {
+    void malformedLettersReadAsNoMark(String letters) throws Exception {
         var wire = new LinkedHashMap<String, Object>();
         wire.put("project_id", "p");
         wire.put("mark", mark(letters));
