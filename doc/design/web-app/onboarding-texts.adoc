@@ -114,9 +114,21 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |Allow these methods for dictation?
 |Diese Methoden zum Diktieren erlauben?
 
+|`onboard.roles.speech.model_file`
+|Model file
+|Modelldatei
+
+|`onboard.roles.speech.sample_failed`
+|the model did not understand the sample
+|das Modell hat die Probe nicht verstanden
+
 |`onboard.roles.speech.model_found`
 |{model} found
 |{model} gefunden
+
+|`onboard.roles.speech.english_only`
+|English only
+|nur Englisch
 
 |`onboard.roles.speech.limit`
 |recordings up to {length}

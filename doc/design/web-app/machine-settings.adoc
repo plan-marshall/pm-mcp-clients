@@ -75,7 +75,7 @@ The page is one view with a tab per part (`/settings?tab=…`, UX-S-12): *Setup*
 
 * *Its line* under ④ names the methods of the speech role the machine allows, or `Off` (`onboard.roles.speech.allowed`); _Change_ of ④ opens the roles step, where its methods are allowed again through their consents (link:onboarding-steps-4-7.adoc#speech[Onboarding, The Speech Role]).
 * *Withdrawing a speech consent* in _Remembered consents_ takes its method out of use at once; no browser offers it until it is allowed again (link:../shared/consents.adoc#speech[Consents, The Speech Consents]).
-* *This browser's choice* among the allowed methods is not a machine setting: it is kept in the browser's own settings (_Dictation in this browser_, `web.voice.browser_choice`), beside its theme and language, and offers the browser's recognition only where the machine allows it and the browser has it (link:chat.adoc#methods[Chat and Voice, The Speech Role]).
+* *This browser's choice* among the allowed methods is not a machine setting: it is kept in the browser's own settings (_Dictation in this browser_, `web.voice.browser_choice`, with the language dictated in, `web.voice.language`), beside its theme and language, and offers the browser's recognition only where the machine allows it and the browser has it (link:chat.adoc#methods[Chat and Voice, The Speech Role]).
 
 Terminal: `pm-operator config <aspect>` (link:../terminal-client/08-transcripts-later.adoc#t-later[Terminal Client, Later Changes]).
 

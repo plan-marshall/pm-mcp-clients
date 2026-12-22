@@ -220,8 +220,10 @@ The keyboard microphone of a phone, macOS dictation (`Fn` twice) and Windows voi
 
 * *Where*: a microphone `IconButton` (`web.voice.start`) in the composer and in every prose text area (a reason, a description, own words). It is shown only when a method of the speech role is allowed for the machine and the project, available in this browser, and chosen for it (<<methods>>).
 * *Press to talk*: from the press until _Stop and insert_ (`web.voice.stop`) or _Cancel_ (`common.action.cancel`), the field shows a level meter and the time so far (`web.voice.recording`); `Escape` cancels. With the local model a recording ends by itself at the longest recording in time its check derived, where that is shorter than two minutes, and the time shows it from the start (`0:12 of 0:48`, `web.voice.recording_limit`), so a recording the model cannot finish in time is never made. Then `Turning it into text…` (`web.voice.transcribing`).
+* *No sound arrives*: while the microphone delivers nothing, the meter's place says `No sound from the microphone` (`web.voice.no_audio`); the recording ends by itself when it stays so (link:../../specification/cli-and-security/03-web-app.adoc#web-voice-no-audio[Voice Input, a microphone that delivers nothing]).
 * *The text* is inserted at the cursor as ordinary text the operator can change; it is never sent by itself and is not marked untrusted.
-* *A failure* keeps the recording in memory with `Not turned into text: <reason>` (`web.voice.failed`), _Try again_ and _Discard the recording_ (`web.voice.discard`); it is never stored.
+* *Nothing heard*: a recording without speech inserts nothing; the field says `Nothing heard` (`web.voice.nothing_heard`) until the next key or press.
+* *A failure* keeps the recording in memory with `Not turned into text: <reason>` (`web.voice.failed`), _Try again_ and _Discard the recording_ (`web.voice.discard`); it is never stored. After a failed provider, _Try again on this machine_ (`web.voice.retry_local`) stands beside them where the local model may take the recording (link:../../specification/cli-and-security/03-web-app.adoc#web-voice-local-retry[Voice Input, after a failed provider]).
 * *The microphone permission* is asked by the browser on first use; refused, the button says how to allow it in this browser's site settings (`web.voice.denied`).
 
 [#methods]
@@ -240,6 +242,7 @@ What turns speech into text is the speech role `transcribe`, chosen in the machi
 |===
 
 * *Which setting wins*: the machine allows methods; a project may narrow them in its configuration, never widen them (a screen of its own for it is not designed yet); each browser chooses among the allowed ones in its own settings (_This browser_), and the browser's recognition is offered there only where the machine allows it.
+* *The language* stands beside the browser's choice of method (_This browser_, `web.voice.language`): `Detected` (`web.voice.language_detect`, the default) or one language by its own name, the interface languages first. Under the browser's recognition, which detects none, the line says that the app's language is used while none is chosen (`web.voice.language_browser`). Under a local model that knows English only, every other choice shows `The local model knows English only. Choose English to dictate with it.` (`web.voice.english_only`), here and in place of a recording when the microphone is pressed.
 * *Both clients*: the role and its consents are shared states; the terminal client chooses them in its roles step, lists and withdraws the speech consents, and records no audio (link:../terminal-client/07-transcripts-steps-4-7.adoc#t-roles-speech[Terminal Client, Roles, The Speech Role]).
 * *Not the planning models*: no harness or model of a planning role transcribes, so a choice for speech never changes how plans are worked.
 * *Nothing kept*: a recording is not stored after its transcription, on the machine or in the browser.
@@ -249,9 +252,9 @@ What turns speech into text is the speech role `transcribe`, chosen in the machi
 
 What the clients need, built by the D4 contract and mock package of this repository; the runtime side is the specification's (<<rely>>).
 
-* *`pm-api`*: `ChatTurn` carries `turn_id`, `kind` (`message`, `proposal`, `notice`), `status` (`streaming`, `complete`, `stopped`, `failed`), `format` (`plain`, `markdown`), its author, `model`, `steps` and `refs`; the open proposal with its `kind`, `summary`, `applies`, its old and new text, and its `state`; `sending` and _Not sent_ are the client's own and never on the wire. `POST …/chat` opens the chat (the act _Chat_); the turn's `POST` carries the client's `client_turn_id`, so _Try again_ after a lost answer never sends twice, and is answered `202` with the turn's id; accept and reject name the proposal the operator saw; `POST …/chat/turns/{turn_id}/stop`; `GET …/chat?before=<turn_id>`; the `EventName`s `chat.turn.started`, `chat.turn.delta`, `chat.turn.progress`, `chat.turn.completed`, `chat.proposal`, `chat.ended`; `POST /api/v1/transcriptions` (the recording as 16 kHz mono WAV, with the field's project) with the error codes `transcription_not_allowed` and `transcription_failed`; the speech role's methods and their availability in the machine's read model; the consent kinds `scan_speech_model`, `transcribe_browser`, `transcribe_provider`. From D5 (the D5 contract and mock package): the chat's `context` (`knows`, `as_of`); a runtime notice turn's `lines` (`key`, `args`, `refs`, `at`); `refs` of the kinds `hold` and `act` (the operator, 2026-11-09); `context` on `chat.turn.started` of every role turn, refreshed with that turn's counts; the proposal states `accepted` (a revision queued for its boundary), `applied` and `lapsed`, and an accept refused `conflict` for a plan's older version or while another revision of that plan is queued, its reject taken; the plan's `queued_revision` (`chat_id`, `turn_id`, the `subject` of that chat with `kind` and `id`, `chat_open`, `applies`), the same on the overview's plan row, and the event `plan.revision_queued` that announces it; the chat-led change's `origin` where a resource shows who changed it.
+* *`pm-api`*: `ChatTurn` carries `turn_id`, `kind` (`message`, `proposal`, `notice`), `status` (`streaming`, `complete`, `stopped`, `failed`), `format` (`plain`, `markdown`), its author, `model`, `steps` and `refs`; the open proposal with its `kind`, `summary`, `applies`, its old and new text, and its `state`; `sending` and _Not sent_ are the client's own and never on the wire. `POST …/chat` opens the chat (the act _Chat_); the turn's `POST` carries the client's `client_turn_id`, so _Try again_ after a lost answer never sends twice, and is answered `202` with the turn's id; accept and reject name the proposal the operator saw; `POST …/chat/turns/{turn_id}/stop`; `GET …/chat?before=<turn_id>`; the `EventName`s `chat.turn.started`, `chat.turn.delta`, `chat.turn.progress`, `chat.turn.completed`, `chat.proposal`, `chat.ended`; `POST /api/v1/transcriptions` (the recording as 16 kHz mono WAV, with the field's project and the chosen language; an empty text means nothing was heard) with the error codes `transcription_not_allowed` and `transcription_failed`; the speech role's methods and their availability in the machine's read model; the consent kinds `scan_speech_model`, `transcribe_browser`, `transcribe_provider`. From D5 (the D5 contract and mock package): the chat's `context` (`knows`, `as_of`); a runtime notice turn's `lines` (`key`, `args`, `refs`, `at`); `refs` of the kinds `hold` and `act` (the operator, 2026-11-09); `context` on `chat.turn.started` of every role turn, refreshed with that turn's counts; the proposal states `accepted` (a revision queued for its boundary), `applied` and `lapsed`, and an accept refused `conflict` for a plan's older version or while another revision of that plan is queued, its reject taken; the plan's `queued_revision` (`chat_id`, `turn_id`, the `subject` of that chat with `kind` and `id`, `chat_open`, `applies`), the same on the overview's plan row, and the event `plan.revision_queued` that announces it; the chat-led change's `origin` where a resource shows who changed it.
 * *Texts*: every key of `control.chat.*` (link:../shared/work-actions-chat-texts.adoc#texts[Chatting with the Planning Role, Texts]) and of this document, in English and German; the chat never borrows a `start.*` key.
-* *The mock runtime*: every chat route of every subject (plan, epic, decision with a setup's decision, entry, ended work, review item and register, decomposition: open, turn, accept, reject, end, stop); its realistic timing with a latency, deltas at a reading pace, steps, scripted conversations with lists, code blocks, references and a proposal in a later turn, untrusted turns, a decision's proposed answer, and a second device's turn through `/mock/broadcast`; failures on demand (`infeasible`, `lost`, `too_long`, an HTTP error, slow, stop, a replaced worker); from D5, the context summary, the subject's narrative for every event a scenario plays (a task ended, a decision opened and answered on another device, a hold, a pause, a new version, the pull request merged), a queued revision applied at its boundary, a revision queued from a decision's chat whose `chat_open` turns false when that chat ends, a `lapsed` proposal, and an accept refused `conflict` for an older version and for a revision already queued; the speech role's four methods with a local model found and not found and a scripted transcription; and its ordered timing for the tests, in which an end-to-end test waits on the events, never on time (link:../../specification/runtime-model/05-mock-runtime.adoc#mock-timing[Mock Runtime, Realistic and Deterministic Timing]).
+* *The mock runtime*: every chat route of every subject (plan, epic, decision with a setup's decision, entry, ended work, review item and register, decomposition: open, turn, accept, reject, end, stop); its realistic timing with a latency, deltas at a reading pace, steps, scripted conversations with lists, code blocks, references and a proposal in a later turn, untrusted turns, a decision's proposed answer, and a second device's turn through `/mock/broadcast`; failures on demand (`infeasible`, `lost`, `too_long`, an HTTP error, slow, stop, a replaced worker); from D5, the context summary, the subject's narrative for every event a scenario plays (a task ended, a decision opened and answered on another device, a hold, a pause, a new version, the pull request merged), a queued revision applied at its boundary, a revision queued from a decision's chat whose `chat_open` turns false when that chat ends, a `lapsed` proposal, and an accept refused `conflict` for an older version and for a revision already queued; the speech role's four methods with a local model found, not found, and one that knows English only, a scripted transcription, one without speech, and one a provider fails; and its ordered timing for the tests, in which an end-to-end test waits on the events, never on time (link:../../specification/runtime-model/05-mock-runtime.adoc#mock-timing[Mock Runtime, Realistic and Deterministic Timing]).
 
 [#renderer-decision]
 == The Markdown Renderer
@@ -320,7 +323,7 @@ The chat's shared keys, both clients', are `control.chat.*` (link:../shared/work
 
 |===
 
-The dictation choice of this browser belongs to a package this design does not build yet. It is design text until the plan that builds dictation adds the key to a catalogue file and a pack; no test reads it.
+The keys below belong to the package link:../../plans/web-voice-input.adoc[`web-voice-input`]. They are design text until the plan that builds dictation adds them to a catalogue file and a pack; no test reads them.
 
 .Texts to add
 [cols="3,3,3",options="header"]
@@ -330,6 +333,34 @@ The dictation choice of this browser belongs to a package this design does not b
 |`web.voice.browser_choice`
 |Dictation in this browser
 |Diktieren in diesem Browser
+
+|`web.voice.language`
+|Language you dictate in
+|Sprache, in der du diktierst
+
+|`web.voice.language_detect`
+|Detected
+|Erkannt
+
+|`web.voice.language_browser`
+|This browser's recognition detects no language; while none is chosen it takes the app's.
+|Die Erkennung dieses Browsers erkennt keine Sprache; solange keine gewählt ist, nimmt sie die der App.
+
+|`web.voice.english_only`
+|The local model knows English only. Choose English to dictate with it.
+|Das lokale Modell kann nur Englisch. Wähle Englisch, um damit zu diktieren.
+
+|`web.voice.no_audio`
+|No sound from the microphone
+|Kein Ton vom Mikrofon
+
+|`web.voice.nothing_heard`
+|Nothing heard
+|Nichts gehört
+
+|`web.voice.retry_local`
+|Try again on this machine
+|Versuch es erneut auf diesem Rechner
 |===
 
 [#decisions]

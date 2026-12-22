@@ -161,3 +161,17 @@ the next read; an invalid effective record is refused before the write with `inv
 detail; no act writes under `.marshall/`. Matched control: a review bot's `author_login` is written without a sidecar
 and applied.
 Source:: design review.
+
+[#PM-WATCH-CLI-34]
+=== PM-WATCH-CLI-34: A recording runs on while the microphone delivers nothing
+
+Anchor:: link:../specification/cli-and-security/03-web-app.adoc#web-voice[CLI & Security § Voice Input]
+Hazard:: The device is unplugged or muted by the system, no error is raised, and the field keeps showing a recording: the
+operator dictates into nothing. Or the check looks at the level, so that a pause for thought in a quiet room ends the
+recording. Or a sample of the previous recording that arrives late clears the message of this one.
+Guard:: Component tests with a fake source and a fake clock: no sample at all, and samples that stop, show the message after
+2 s and end the recording 10 s later, what was recorded transcribed once; samples that come again clear the message and
+the recording goes on; a late sample of an ended recording changes nothing. Matched control: two minutes of samples of
+zero level show no message and end only at the recording's limit.
+Fixture:: `walidboulanouar/freefall` issue #1156: no callback, or three packets and then none, left the state _Listening_.
+Source:: Article analysis `openai-skydive-freefall-repository` of plan-marshall-documentation.
