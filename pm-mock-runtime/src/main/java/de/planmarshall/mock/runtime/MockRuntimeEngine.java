@@ -3462,6 +3462,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             // as the runtime answers it, never as an act of a state left meanwhile.
             return false;
         }
+        if ("PUT".equals(request.method()) && request.path().endsWith(SEGMENT_MARK)) {
+            // A mark is changed in the settings at any time, so a state that scripts the change to
+            // show its refusal does not make it an act of that state.
+            return false;
+        }
         var offeredBy = offeredOperatorLinks.get(requestKey);
         if (offeredBy == null || offeredBy.equals(activeStateId)) {
             return false;

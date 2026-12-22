@@ -342,6 +342,18 @@ class IdentityMarkScenarioTest {
     }
 
     @Test
+    @DisplayName("the settings change the marked state scripts stays open after that state is left")
+    void scriptedSettingsChangeStaysOpen() throws Exception {
+        try (var mock = Mock.start(MARKED)) {
+            mock.runtime().goToState("work.twenty-running");
+
+            var changed = mock.send("PUT", "/api/v1/projects/plan-marshall/mark", mark("PM", "slate"));
+
+            assertEquals(200, changed.status(), changed.bodyText());
+        }
+    }
+
+    @Test
     @DisplayName("a reset and a jump drop a chosen mark and seed the marks of the state they enter")
     void chosenMarkDoesNotOutliveItsState() throws Exception {
         try (var mock = Mock.start(MARKED)) {
