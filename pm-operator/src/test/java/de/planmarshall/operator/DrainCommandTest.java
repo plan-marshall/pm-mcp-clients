@@ -27,7 +27,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongFunction;
 import java.util.stream.Stream;
@@ -81,7 +80,7 @@ class DrainCommandTest {
     void tearDown() throws Exception {
         for (var child : children) {
             child.destroyForcibly();
-            child.waitFor(5, TimeUnit.SECONDS);
+            child.waitFor(Duration.ofSeconds(5));
         }
         if (fixture != null) {
             fixture.close();
@@ -682,7 +681,7 @@ class DrainCommandTest {
     @DisplayName("a record whose process is gone means no signal and exit 0")
     void deadRecordNoSignal() throws Exception {
         var child = start("exit 0");
-        assertTrue(child.waitFor(GENEROUS.toSeconds(), TimeUnit.SECONDS), "the fixture did not end");
+        assertTrue(child.waitFor(GENEROUS), "the fixture did not end");
         recordRuntime(child);
 
         var code = execute("drain");
