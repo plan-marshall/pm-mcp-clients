@@ -17,7 +17,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
@@ -46,10 +45,6 @@ public final class ActivityLines {
     private static final String KEY_SEPARATOR = "  ";
     private static final int KIND_COLUMN = 10;
     private static final String KIND_PREFIX = "plan.activity.kind.";
-
-    /** The relations of a link an entry can carry; each has an action word. */
-    private static final Set<String> LINK_RELATIONS =
-                        Set.of("ack", "submit", "ask", "consult", "yield", "infeasible");
 
     private ActivityLines() {
     }
@@ -174,9 +169,8 @@ public final class ActivityLines {
         if (link == null) {
             return "";
         }
-        var action = LINK_RELATIONS.contains(link.rel())
-                            ? word(locale, "plan.activity.link." + link.rel())
-                            : clean(link.rel());
+        var key = "plan.activity.link." + link.rel();
+        var action = MessageCatalogue.hasKey(key) ? word(locale, key) : clean(link.rel());
         var target = clean(link.target());
         return target.isEmpty() ? action : action + " " + target;
     }

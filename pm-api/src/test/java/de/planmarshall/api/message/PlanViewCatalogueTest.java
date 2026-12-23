@@ -242,7 +242,7 @@ class PlanViewCatalogueTest {
     @DisplayName("should carry an action word for the six relations of an activity link, and for no other")
     void shouldCarryTheSixLinkRelations() {
         var prefix = "plan.activity.link.";
-        for (var locale : List.of("en", "de")) {
+        for (var locale : MessageCatalogue.SUPPORTED_LOCALES) {
             var relations = new TreeSet<String>();
             for (var key : MessageCatalogue.getMessages(locale, "plan_view").keySet()) {
                 if (key.startsWith(prefix)) {

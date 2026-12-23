@@ -304,10 +304,11 @@ class PlanCommandTest {
         @Test
         @DisplayName("a model_differs entry names both models, and the head keeps the launch model")
         void modelDiffersNamesBothModels() throws Exception {
+            var at = Instant.ofEpochSecond(Generators.integers(0, Integer.MAX_VALUE).next());
             var body = "{\"task_id\":\"" + taskId + "\",\"role\":\"implement\",\"harness\":\"claude\","
                                 + "\"model\":\"sonnet\",\"attempt\":1,\"duration_seconds\":360,"
                                 + "\"tokens_so_far\":48000,\"entries\":[{\"format_version\":1,\"seq\":9,\"attempt\":1,"
-                                + "\"source\":\"server\",\"at\":\"2026-10-16T14:03:30Z\","
+                                + "\"source\":\"server\",\"at\":\"" + at + "\","
                                 + "\"kind\":\"model_differs\",\"launch_model\":\"sonnet\","
                                 + "\"served_model\":\"sonnet-5.5\"}]}";
             serve(path, body);

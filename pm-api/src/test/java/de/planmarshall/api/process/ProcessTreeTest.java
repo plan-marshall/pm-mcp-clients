@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -398,17 +399,21 @@ class ProcessTreeTest {
         var content = Generators.nonBlankStrings().next();
         var resultBytes = (long) Generators.integers(0, 1_000_000).next();
         var gapCount = Generators.integers(0, 20).next();
-        var entry1 = ActivityEntry.fromMap(Map.of("seq", 1, "attempt", 1, "source", "harness",
-                "kind", "text", "at", "2026-12-23T14:02:11Z", "text", content));
-        var entry2 = ActivityEntry.fromMap(Map.of("seq", 2, "attempt", 1, "source", "harness",
-                "kind", "tool_call", "at", "2026-12-23T14:02:14Z",
-                "tool", Map.of("name", "read", "target", "pm-relay/src/main/java/Transport.java")));
-        var entry3 = ActivityEntry.fromMap(Map.of("seq", 3, "attempt", 1, "source", "harness",
-                "kind", "tool_result", "at", "2026-12-23T14:02:20Z",
+        var firstSeq = Generators.integers(1, 100_000).next();
+        var entryAttempt = Generators.integers(1, 9).next();
+        var at = Instant.ofEpochSecond(Generators.integers(0, Integer.MAX_VALUE).next()).toString();
+        var changedPath = Generators.letterStrings(3, 12).next() + ".java";
+        var entry1 = ActivityEntry.fromMap(Map.of("seq", firstSeq, "attempt", entryAttempt, "source", "harness",
+                "kind", "text", "at", at, "text", content));
+        var entry2 = ActivityEntry.fromMap(Map.of("seq", firstSeq + 1, "attempt", entryAttempt, "source", "harness",
+                "kind", "tool_call", "at", at,
+                "tool", Map.of("name", Generators.letterStrings(3, 12).next(), "target", changedPath)));
+        var entry3 = ActivityEntry.fromMap(Map.of("seq", firstSeq + 2, "attempt", entryAttempt, "source", "harness",
+                "kind", "tool_result", "at", at,
                 "result", Map.of("bytes", resultBytes, "failed", true)));
-        var entry4 = ActivityEntry.fromMap(Map.of("seq", 4, "attempt", 1, "source", "runtime",
-                "kind", "file_changed", "at", "2026-12-23T14:03:02Z",
-                "path", "pm-relay/src/main/java/Transport.java"));
+        var entry4 = ActivityEntry.fromMap(Map.of("seq", firstSeq + 3, "attempt", entryAttempt, "source", "runtime",
+                "kind", "file_changed", "at", at,
+                "path", changedPath));
 
         var offTrack = new OffTrackInfo("repeating", "show", 5, 5);
         var activity = new TaskActivity(
@@ -543,8 +548,10 @@ class ProcessTreeTest {
         assertEquals(instanceVersion, InstanceChangedEvent.fromJson(instChanged.toJson()).instanceVersion());
 
         // ActivityEvent
-        var actEntry = ActivityEntry.fromMap(Map.of("seq", 1, "attempt", 1, "source", "harness",
-                "kind", "text", "at", "2026-12-23T14:02:11Z", "text", activityContent));
+        var actEntry = ActivityEntry.fromMap(Map.of("seq", Generators.integers(1, 100_000).next(),
+                "attempt", Generators.integers(1, 9).next(), "source", "harness", "kind", "text",
+                "at", Instant.ofEpochSecond(Generators.integers(0, Integer.MAX_VALUE).next()).toString(),
+                "text", activityContent));
         var actEvent = new ActivityEvent(actEntry);
         assertEquals("activity", ActivityEvent.EVENT_NAME);
         var parsedActEvent = ActivityEvent.fromJson(actEvent.toJson());

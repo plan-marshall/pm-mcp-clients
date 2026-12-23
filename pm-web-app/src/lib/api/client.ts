@@ -676,6 +676,10 @@ export interface TaskActivity {
   tokens_so_far: number;
   entries: ActivityEntry[];
   off_track?: OffTrackInfo | null;
+  /** Whether the harness gives no event stream, so only the server's entries are shown. */
+  server_only?: boolean;
+  /** How many older entries gave way to the journal's bound. */
+  gap_count?: number;
 }
 
 /** The status of one changed file of a plan's change, as git reports it. */

@@ -17,8 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -40,16 +42,24 @@ import de.planmarshall.api.json.JsonTree;
 class ActivityEntryTest {
 
     private static final String HEAD = "\"format_version\":1,\"seq\":%d,\"attempt\":%d,\"source\":\"%s\","
-            + "\"kind\":\"%s\",\"at\":\"2026-12-23T14:02:11Z\"";
+            + "\"kind\":\"%s\",\"at\":\"%s\"";
+
+    /** The instant the entries of one test carry. */
+    private String at = "";
+
+    @BeforeEach
+    void generateTheInstant() {
+        at = Instant.ofEpochSecond(Generators.integers(0, Integer.MAX_VALUE).next()).toString();
+    }
 
     /** A generated word of letters, which needs no escaping in the JSON a test writes. */
     private static String word() {
         return Generators.letterStrings(3, 12).next();
     }
 
-    private static ActivityEntry read(long seq, int attempt, String source, String kind, String members)
+    private ActivityEntry read(long seq, int attempt, String source, String kind, String members)
             throws Exception {
-        return ActivityEntry.fromJson("{" + HEAD.formatted(seq, attempt, source, kind)
+        return ActivityEntry.fromJson("{" + HEAD.formatted(seq, attempt, source, kind, at)
                 + (members.isEmpty() ? "" : "," + members) + "}");
     }
 
@@ -71,7 +81,7 @@ class ActivityEntryTest {
                     () -> assertEquals("harness", entry.source()),
                     () -> assertEquals("text", entry.kind()),
                     () -> assertEquals(ActivityEntryKind.TEXT, entry.knownKind()),
-                    () -> assertEquals("2026-12-23T14:02:11Z", entry.at()));
+                    () -> assertEquals(at, entry.at()));
         }
 
         @Test
@@ -252,7 +262,7 @@ class ActivityEntryTest {
         @Test
         @DisplayName("should read an entry without a kind as unknown")
         void shouldReadAMissingKindAsUnknown() throws Exception {
-            var entry = ActivityEntry.fromJson("{\"seq\":1,\"attempt\":1,\"at\":\"2026-12-23T14:02:11Z\"}");
+            var entry = ActivityEntry.fromJson("{\"seq\":1,\"attempt\":1,\"at\":\"" + at + "\"}");
 
             assertAll(
                     () -> assertEquals("", entry.kind()),
@@ -300,9 +310,25 @@ class ActivityEntryTest {
                     () -> assertNull(entry.egress()));
         }
 
+        @Test
+        @DisplayName("should read a number a string spells as a member of the wrong type")
+        void shouldDropANumberAStringSpells() throws Exception {
+            var number = Generators.integers(1, 100_000).next();
+
+            var entry = ActivityEntry.fromJson("{\"format_version\":1,\"seq\":\"" + number + "\",\"attempt\":\""
+                    + number + "\",\"source\":\"server\",\"kind\":\"attempt_end\",\"at\":\"" + at
+                    + "\",\"end\":\"submitted\",\"unmapped_lines\":\"" + number + "\"}");
+
+            assertAll(
+                    () -> assertEquals(0L, entry.seq()),
+                    () -> assertEquals(0, entry.attempt()),
+                    () -> assertNull(entry.unmappedLines()),
+                    () -> assertEquals("submitted", entry.end()));
+        }
+
         @ParameterizedTest
         @ValueSource(strings = {"{\"bytes\":%d}", "{\"failed\":true}", "{\"bytes\":%d,\"failed\":\"true\"}",
-                "{\"bytes\":\"big\",\"failed\":false}"})
+                "{\"bytes\":\"big\",\"failed\":false}", "{\"bytes\":\"%d\",\"failed\":true}"})
         @DisplayName("should drop a result that lacks its size or its failure, so no call is marked by half a result")
         void shouldDropAnIncompleteResult(String result) throws Exception {
             var bytes = Generators.integers(0, 1_000_000).next();
@@ -345,8 +371,9 @@ class ActivityEntryTest {
         @Test
         @DisplayName("should write an entry in the schema's form and read it back equal")
         void shouldRoundTrip() throws Exception {
-            var json = "{\"format_version\":1,\"seq\":7,\"attempt\":2,\"source\":\"server\",\"kind\":\"link\","
-                    + "\"at\":\"2026-12-23T14:03:40Z\",\"link\":{\"rel\":\"submit\",\"target\":\"TASK-003\"}}";
+            var seq = Generators.integers(1, 100_000).next();
+            var json = "{" + HEAD.formatted(seq, 2, "server", "link", at)
+                    + ",\"link\":{\"rel\":\"submit\",\"target\":\"" + word() + "\"}}";
 
             var entry = ActivityEntry.fromJson(json);
 
@@ -358,13 +385,15 @@ class ActivityEntryTest {
         @Test
         @DisplayName("should write every member an entry carries")
         void shouldWriteEveryMember() throws Exception {
-            var json = "{\"format_version\":1,\"seq\":1,\"attempt\":1,\"source\":\"harness\",\"kind\":\"text\","
-                    + "\"at\":\"2026-12-23T14:02:11Z\",\"text\":\"t\",\"truncated\":true,"
-                    + "\"tool\":{\"name\":\"read\",\"target\":null},\"result\":{\"bytes\":12,\"failed\":false},"
-                    + "\"path\":\"a/b\",\"stop_reason\":\"end_turn\",\"link\":{\"rel\":\"ask\",\"target\":null},"
-                    + "\"question_id\":\"Q-001\",\"signal\":{\"signal\":\"edit_churn\",\"action\":\"show\"},"
-                    + "\"egress\":{\"destination\":\"example.org:443\"},\"launch_model\":\"a\","
-                    + "\"served_model\":\"b\",\"end\":\"submitted\",\"unmapped_lines\":0}";
+            var number = Generators.integers(1, 100_000).next();
+            var json = "{" + HEAD.formatted(number, number, "harness", "text", at)
+                    + ",\"text\":\"" + word() + "\",\"truncated\":true,"
+                    + "\"tool\":{\"name\":\"" + word() + "\",\"target\":null},"
+                    + "\"result\":{\"bytes\":" + number + ",\"failed\":false},"
+                    + "\"path\":\"" + word() + "\",\"stop_reason\":\"end_turn\",\"link\":{\"rel\":\"ask\",\"target\":null},"
+                    + "\"question_id\":\"Q-" + number + "\",\"signal\":{\"signal\":\"edit_churn\",\"action\":\"show\"},"
+                    + "\"egress\":{\"destination\":\"" + word() + ":443\"},\"launch_model\":\"" + word() + "\","
+                    + "\"served_model\":\"" + word() + "\",\"end\":\"submitted\",\"unmapped_lines\":" + number + "}";
 
             var entry = ActivityEntry.fromJson(json);
 
@@ -380,7 +409,7 @@ class ActivityEntryTest {
         @DisplayName("should read the entry as the event's payload")
         void shouldReadTheEntryAsThePayload() throws Exception {
             var seq = (long) Generators.integers(1, 100_000).next();
-            var json = "{" + HEAD.formatted(seq, 1, "harness", "tool_result")
+            var json = "{" + HEAD.formatted(seq, 1, "harness", "tool_result", at)
                     + ",\"result\":{\"bytes\":10,\"failed\":false}}";
 
             var event = ActivityEvent.fromJson(json);
@@ -396,7 +425,7 @@ class ActivityEntryTest {
         @DisplayName("should not read the entry from a member named entry")
         void shouldNotReadTheWrappedForm() throws Exception {
             var event = ActivityEvent.fromJson("{\"plan_id\":\"p\",\"task_id\":\"TASK-1\",\"entry\":{"
-                    + HEAD.formatted(4, 1, "harness", "text") + ",\"text\":\"x\"}}");
+                    + HEAD.formatted(4, 1, "harness", "text", at) + ",\"text\":\"x\"}}");
 
             assertAll(
                     () -> assertEquals("", event.entry().kind()),

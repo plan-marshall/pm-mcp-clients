@@ -48,6 +48,7 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
+import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.process.ActivityEntry;
 import de.planmarshall.api.process.ActivityEntryKind;
@@ -528,21 +529,61 @@ class PlanViewScenarioTest {
         @DisplayName("refuse a nested member that lacks what its schema requires or carries another member")
         void refuseAMalformedNestedMember() {
             var name = Generators.letterStrings(3, 8).next();
-            var head = Map.<String, Object>of("format_version", 1, "seq", 1, "attempt", 1, "source", "harness",
-                    "at", "2026-12-23T14:02:11Z");
-            var call = new LinkedHashMap<>(head);
-            call.put("kind", "tool_call");
+            var bytes = Generators.integers(0, 1_000_000).next();
+            var call = head(1, "tool_call");
             call.put("tool", Map.of("name", name));
-            var result = new LinkedHashMap<>(head);
-            result.put("seq", 2);
-            result.put("kind", "tool_result");
-            result.put("result", Map.of("bytes", 1, "failed", false, "content", name));
+            var result = head(2, "tool_result");
+            result.put("result", Map.of("bytes", bytes, "failed", false, "content", name));
 
             var found = violations("nested", List.of(call, result));
 
             assertEquals(List.of(
                     "nested[0]: member tool lacks target",
                     "nested[1]: member result carries content, which is not in the schema"), found);
+        }
+
+        @Test
+        @DisplayName("refuse a value of the wrong type before the lenient reader drops or rounds it")
+        void refuseAValueOfTheWrongType() {
+            var name = Generators.letterStrings(3, 8).next();
+            var fraction = Generators.integers(1, 1_000).next() + 0.5;
+            var text = head(1, "text");
+            text.put("format_version", 1.5);
+            text.put("seq", fraction);
+            text.put("attempt", 1.5);
+            text.put("text", name);
+            var call = head(1_001, "tool_call");
+            var tool = new LinkedHashMap<String, Object>();
+            tool.put("name", name);
+            tool.put("target", 7);
+            call.put("tool", tool);
+            var result = head(1_002, "tool_result");
+            result.put("result", Map.of("bytes", String.valueOf(fraction), "failed", "true"));
+
+            var found = violations("typed", List.of(text, call, result));
+
+            assertAll(
+                    () -> assertTrue(found.contains("typed[0]: member format_version is no integer"), found::toString),
+                    () -> assertTrue(found.contains("typed[0]: member seq is no integer"), found::toString),
+                    () -> assertTrue(found.contains("typed[0]: member attempt is no integer"), found::toString),
+                    () -> assertTrue(found.contains("typed[1]: member tool carries target of the wrong type"),
+                            found::toString),
+                    () -> assertTrue(found.contains("typed[2]: member result carries bytes of the wrong type"),
+                            found::toString),
+                    () -> assertTrue(found.contains("typed[2]: member result carries failed of the wrong type"),
+                            found::toString));
+        }
+
+        @Test
+        @DisplayName("accept an integer head and a target that is null")
+        void acceptAnIntegerHeadAndANullTarget() {
+            var call = head(Generators.integers(1, 1_000).next(), "tool_call");
+            var tool = new LinkedHashMap<String, @Nullable Object>();
+            tool.put("name", Generators.letterStrings(3, 8).next());
+            tool.put("target", null);
+            call.put("tool", tool);
+
+            assertEquals(List.of(), violations("valid", List.of(call)));
         }
 
         @Test
@@ -578,13 +619,19 @@ class PlanViewScenarioTest {
 
     private static final Set<String> SOURCES = Set.of("harness", "runtime", "server");
 
-    /** The nested members of the schema with the members each one requires, which are all it allows. */
-    private static final Map<String, List<String>> NESTED = Map.of(
-            "tool", List.of("name", "target"),
-            "result", List.of("bytes", "failed"),
-            "link", List.of("rel", "target"),
-            "signal", List.of("signal", "action"),
-            "egress", List.of("destination"));
+    /** The members of the head the schema types as integers. */
+    private static final List<String> INTEGERS = List.of("format_version", "seq", "attempt", "unmapped_lines");
+
+    /**
+     * The nested members of the schema with the members each one requires, which are all it allows,
+     * and the type of each.
+     */
+    private static final Map<String, Map<String, Shape>> NESTED = Map.of(
+            "tool", Map.of("name", Shape.TEXT, "target", Shape.TEXT_OR_NULL),
+            "result", Map.of("bytes", Shape.INTEGER, "failed", Shape.BOOLEAN),
+            "link", Map.of("rel", Shape.TEXT, "target", Shape.TEXT_OR_NULL),
+            "signal", Map.of("signal", Shape.TEXT, "action", Shape.TEXT),
+            "egress", Map.of("destination", Shape.TEXT));
 
     private static final Set<String> RELATIONS = Set.of("ack", "submit", "ask", "consult", "yield", "infeasible");
 
@@ -637,7 +684,9 @@ class PlanViewScenarioTest {
                     .forEach(member -> found.add(at + ": member " + member + " is not in the schema"));
             REQUIRED.stream().filter(member -> raw.get(member) == null)
                     .forEach(member -> found.add(at + ": required member " + member + " is missing"));
-            NESTED.forEach((member, allowed) -> nestedViolations(found, at, member, allowed, raw.get(member)));
+            INTEGERS.stream().filter(member -> raw.get(member) != null && !Shape.INTEGER.holds(raw.get(member)))
+                    .forEach(member -> found.add(at + ": member " + member + " is no integer"));
+            NESTED.forEach((member, shapes) -> nestedViolations(found, at, member, shapes, raw.get(member)));
             var entry = ActivityEntry.fromMap(raw);
             var version = JsonTree.number(raw, "format_version");
             check(found, version != null && version.intValue() == 1, at + ": format_version is not 1");
@@ -656,16 +705,60 @@ class PlanViewScenarioTest {
      * A nested member of the journal's schema is closed and requires every member it names; only a
      * {@code target} may be {@code null}.
      */
-    private static void nestedViolations(List<String> found, String at, String member, List<String> allowed,
+    private static void nestedViolations(List<String> found, String at, String member, Map<String, Shape> shapes,
             @Nullable Object value) {
         if (!(value instanceof Map<?, ?> nested)) {
             return;
         }
-        nested.keySet().stream().map(String::valueOf).filter(name -> !allowed.contains(name)).sorted()
+        nested.keySet().stream().map(String::valueOf).filter(name -> !shapes.containsKey(name)).sorted()
                 .forEach(name -> found.add(at + ": member " + member + " carries " + name
                         + ", which is not in the schema"));
-        allowed.stream().filter(name -> !nested.containsKey(name))
-                .forEach(name -> found.add(at + ": member " + member + " lacks " + name));
+        shapes.forEach((name, shape) -> {
+            if (!nested.containsKey(name)) {
+                found.add(at + ": member " + member + " lacks " + name);
+            } else if (!shape.holds(nested.get(name))) {
+                found.add(at + ": member " + member + " carries " + name + " of the wrong type");
+            }
+        });
+    }
+
+    /** The type the schema gives a member, checked on the value as the scenario carries it. */
+    private enum Shape {
+        TEXT, TEXT_OR_NULL, INTEGER, BOOLEAN;
+
+        boolean holds(@Nullable Object value) {
+            return switch (this) {
+                case TEXT -> value instanceof String;
+                case TEXT_OR_NULL -> value == null || value instanceof String;
+                case INTEGER -> isInteger(value);
+                case BOOLEAN -> value instanceof Boolean;
+            };
+        }
+
+        private static boolean isInteger(@Nullable Object value) {
+            return switch (value) {
+                case Integer _ -> true;
+                case Long _ -> true;
+                case JsonNumber(String text) -> text.matches("-?\\d+");
+                case null, default -> false;
+            };
+        }
+    }
+
+    /**
+     * @param seq  the entry's position
+     * @param kind the entry's kind
+     * @return the head of a valid entry of that kind, at a generated instant, to which a test adds members
+     */
+    private static Map<String, @Nullable Object> head(int seq, String kind) {
+        var head = new LinkedHashMap<String, @Nullable Object>();
+        head.put("format_version", 1);
+        head.put("seq", seq);
+        head.put("attempt", 1);
+        head.put("source", "harness");
+        head.put("kind", kind);
+        head.put("at", Instant.ofEpochSecond(Generators.integers(0, Integer.MAX_VALUE).next()).toString());
+        return head;
     }
 
     private static void check(List<String> found, boolean holds, String violation) {

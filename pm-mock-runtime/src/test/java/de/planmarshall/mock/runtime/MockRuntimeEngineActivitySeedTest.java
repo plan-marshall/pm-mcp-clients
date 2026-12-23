@@ -9,9 +9,14 @@
  */
 package de.planmarshall.mock.runtime;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+
+import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -44,5 +49,20 @@ class MockRuntimeEngineActivitySeedTest {
             assertFalse(engine.hasEmptyActivityRoute("session-log", "TASK-003"));
             assertFalse(engine.hasEmptyActivityRoute("session-log", unknownTask));
         }
+    }
+
+    @Test
+    @DisplayName("continues the journal at the position of its last entry, not at the count of its entries")
+    void continuesTheJournalsPosition() {
+        var first = Generators.integers(2, 10_000).next();
+        var trimmed = Map.<String, Object>of("entries", List.of(
+                Map.of("seq", first, "kind", "text"), Map.of("seq", first + 1, "kind", "turn")));
+
+        assertAll(
+                () -> assertEquals(first + 1L, MockRuntimeEngine.lastActivityPosition(trimmed)),
+                () -> assertEquals(0L, MockRuntimeEngine.lastActivityPosition(Map.of("entries", List.of()))),
+                () -> assertEquals(0L, MockRuntimeEngine.lastActivityPosition(Map.of("entries", List.of(Map.of())))),
+                () -> assertEquals(0L, MockRuntimeEngine.lastActivityPosition(Map.of())),
+                () -> assertEquals(0L, MockRuntimeEngine.lastActivityPosition(null)));
     }
 }

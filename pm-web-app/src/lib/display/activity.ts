@@ -27,16 +27,6 @@ export const ACTIVITY_KINDS = [
 /** A kind of an entry the journal knows. */
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
-/** The relations of a link an entry can carry; each has an action word in the catalogue. */
-export const ACTIVITY_LINK_RELATIONS: readonly string[] = [
-  'ack',
-  'submit',
-  'ask',
-  'consult',
-  'yield',
-  'infeasible',
-];
-
 /** One drawn row of the activity. */
 export interface ActivityRow {
   /** The position of the row's entry in the list the rows were built from; it identifies the row. */

@@ -83,7 +83,7 @@
     getNodeStateText,
   } from '../utils/processNode';
   import { displayPruneReason, displayState, displayError, formatChangeSize } from '../display';
-  import { ACTIVITY_LINK_RELATIONS, activityRows, type ActivityRow } from '../display/activity';
+  import { activityRows, type ActivityRow } from '../display/activity';
   import { buildChain, upOf } from '../navigation/chain';
   import { formatAddress, PLAN_TABS, type Address, type PlanTab } from '../routes';
   import { writeAddress } from '../navigation/history';
@@ -1965,6 +1965,12 @@
   /** The rows the feed draws: a result stands on the row of its call, a turn draws nothing. */
   const activityEntries = $derived(activityRows(taskActivity?.entries ?? []));
 
+  /** How many older entries gave way to the journal's bound; `0` where the wire names no count. */
+  const activityGap = $derived.by(() => {
+    const count: unknown = taskActivity?.gap_count;
+    return typeof count === 'number' && Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+  });
+
   /**
    * @param row an activity row
    * @returns the word of its kind, the one the terminal prints in its kind column: the catalogue's
@@ -1997,13 +2003,11 @@
   /**
    * @param row a `link` row
    * @returns what the link does: the action word of its relation, or the relation as it came where
-   *   it is none of those the journal knows
+   *   the catalogue has no word for it
    */
   function activityLinkAction(row: ActivityRow): string {
     const rel = row.entry.link?.rel ?? '';
-    return ACTIVITY_LINK_RELATIONS.includes(rel)
-      ? $t(`plan.activity.link.${rel}`)
-      : stripControlSequences(rel).trim();
+    return wordOrValue(`plan.activity.link.${rel}`, rel);
   }
 
   /**
@@ -2352,6 +2356,17 @@
                 })}
               </span>
             </div>
+          {/if}
+
+          {#if taskActivity.server_only === true}
+            <p class="activity-note" data-testid="activity-server-only">
+              {$t('plan.activity.server_only')}
+            </p>
+          {/if}
+          {#if activityGap > 0}
+            <p class="activity-note" data-testid="activity-gap">
+              {$t('plan.activity.gap', { count: activityGap })}
+            </p>
           {/if}
 
           <!-- Activity Entries -->
@@ -3286,6 +3301,13 @@
     color: var(--color-text-muted);
     font-size: var(--text-xs);
     font-weight: 600;
+  }
+
+  .activity-note {
+    margin: 0;
+    padding: var(--space-1) 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 
   .entry-time {

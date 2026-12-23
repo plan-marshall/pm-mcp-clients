@@ -6042,6 +6042,41 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
     await waitFor(() => expect(activityRowTexts()).toEqual(allKindsRows));
   });
 
+  it('says how many older entries gave way to the bound, and that the harness reports no steps', async () => {
+    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
+      ...task,
+      entries: [allKinds[0]],
+      gap_count: 3,
+      server_only: true,
+    });
+
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+
+    expect(await screen.findByTestId('activity-gap')).toHaveTextContent('3 older entries gave way');
+    expect(screen.getByTestId('activity-server-only')).toHaveTextContent(
+      'This harness reports no steps; only what the server saw is shown.',
+    );
+  });
+
+  it.each([{ gap_count: 0, server_only: false }, { gap_count: '3', server_only: 'yes' }, {}])(
+    'draws no notice for %j: a whole journal, a member of the wrong type, no member',
+    async (members) => {
+      vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
+        ...task,
+        entries: [allKinds[0]],
+        ...members,
+      } as unknown as TaskActivity);
+
+      render(PlanView);
+      await screen.findByTestId('activity-feed');
+
+      await waitFor(() => expect(activityRowTexts()).toHaveLength(1));
+      expect(screen.queryByTestId('activity-gap')).toBeNull();
+      expect(screen.queryByTestId('activity-server-only')).toBeNull();
+    },
+  );
+
   it('draws a call without its result, and adds the result to its row when it arrives', async () => {
     vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
       ...task,

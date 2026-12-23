@@ -135,7 +135,7 @@ public record ActivityEntry(
             if (map == null) {
                 return null;
             }
-            var bytes = JsonTree.number(map, "bytes");
+            var bytes = number(map, "bytes");
             return bytes != null && map.get(KEY_FAILED) instanceof Boolean failed
                     ? new Result(bytes.longValue(), failed)
                     : null;
@@ -273,9 +273,9 @@ public record ActivityEntry(
      */
     public static ActivityEntry fromMap(Map<String, Object> map) {
         Objects.requireNonNull(map, "map");
-        var seq = JsonTree.number(map, "seq");
-        var attempt = JsonTree.number(map, "attempt");
-        var unmappedLines = JsonTree.number(map, "unmapped_lines");
+        var seq = number(map, "seq");
+        var attempt = number(map, "attempt");
+        var unmappedLines = number(map, "unmapped_lines");
         return new ActivityEntry(
                 seq != null ? seq.longValue() : 0L,
                 attempt != null ? attempt.intValue() : 0,
@@ -297,6 +297,14 @@ public record ActivityEntry(
                 JsonTree.string(map, "end"),
                 unmappedLines != null ? unmappedLines.longValue() : null
         );
+    }
+
+    /**
+     * @return the member as a number, or {@code null} for any other value: a string that spells a
+     *         number is a member of the wrong type, as it is to the web app's reader
+     */
+    private static @Nullable Number number(Map<String, Object> map, String name) {
+        return map.get(name) instanceof String ? null : JsonTree.number(map, name);
     }
 
     private static String orEmpty(@Nullable String value) {

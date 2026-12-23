@@ -26,12 +26,16 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.process.ActivityEntry;
+import de.planmarshall.api.process.ActivityEntryKind;
 import de.planmarshall.api.process.TaskActivity;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.StandardScenarios;
@@ -90,6 +94,16 @@ class WorkerActivityLevelTest {
         @DisplayName("draws in English: the result on the row of its call, nothing for a turn, a neutral word for an unknown kind")
         void english() throws Exception {
             assertEquals(ActivityKindsFixture.ENGLISH, entryLines(level(ActivityKindsFixture.ALL_KINDS), "en"));
+        }
+
+        @Test
+        @DisplayName("draws every kind of the journal's list: a kind added to the list fails here until the fixture carries it")
+        void carriesEveryKindOfTheList() throws Exception {
+            var carried = TaskActivity.fromJson(ActivityKindsFixture.ALL_KINDS).entries().stream()
+                                .map(ActivityEntry::knownKind).filter(Objects::nonNull)
+                                .collect(Collectors.toSet());
+
+            assertEquals(EnumSet.allOf(ActivityEntryKind.class), carried);
         }
 
         @Test
@@ -381,7 +395,7 @@ class WorkerActivityLevelTest {
 
     @Test
     @DisplayName("a link prints what the link does and the id of its target, for each of the six relations")
-    void linkPrintsActionAndTargetId() throws Exception {
+    void linkPrintsActionAndTargetId() {
         var json = activity("",
                             entry(1, "14:03:40", "server", "link", "\"link\":{\"rel\":\"ack\",\"target\":\"TASK-003\"}"),
                             entry(2, "14:03:41", "server", "link", "\"link\":{\"rel\":\"submit\",\"target\":\"TASK-003\"}"),

@@ -9059,7 +9059,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /**
      * Sends the one live entry a task's activity stream opens with: the event {@code activity},
      * whose payload is one entry of the task's journal in the journal's own form, one position
-     * above the entries the task's activity read answers: those of its own route, or those of the
+     * above the last entry the task's activity read answers: that of its own route, or that of the
      * template route a task without one is answered from.
      */
     private void sendActivitySeed(MockEventStream stream, String scope) {
@@ -9072,12 +9072,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         var payload = new LinkedHashMap<String, Object>();
         payload.put("format_version", 1);
-        payload.put("seq", servedActivityEntries(planId, taskId) + 1);
+        payload.put("seq", lastServedActivityPosition(planId, taskId) + 1);
         payload.put("attempt", 1);
-        payload.put("source", "harness");
-        payload.put("kind", "text");
+        payload.put(KEY_SOURCE, "harness");
+        payload.put(KEY_KIND, FIELD_TEXT);
         payload.put(EventEnvelope.FIELD_AT, Instant.now().toString());
-        payload.put("text", "Analyzing module dependencies...");
+        payload.put(FIELD_TEXT, "Analyzing module dependencies...");
         var event = EventName.ACTIVITY.wire();
         long id;
         String envelope;
@@ -9095,19 +9095,34 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /**
      * @param planId the plan named by the activity scope
      * @param taskId the task named by the activity scope, or {@code null}
-     * @return how many entries the task's activity read answers: those of its own route, or those
-     *         of the template route a task without one is answered from; {@code 0} where neither
-     *         is declared
+     * @return the position of the last entry the task's activity read answers: that of its own
+     *         route, or that of the template route a task without one is answered from; {@code 0}
+     *         where neither is declared
      */
-    private int servedActivityEntries(String planId, @Nullable String taskId) {
+    private long lastServedActivityPosition(String planId, @Nullable String taskId) {
         if (taskId == null) {
             return 0;
         }
         var own = activeRoute("GET", activityPath(planId, taskId));
         var route = own != null ? own : activeRoute("GET", TEMPLATE_ACTIVITY_PATH);
-        return route != null
-                && route.representation() instanceof Map<?, ?> representation
-                && representation.get("entries") instanceof List<?> entries ? entries.size() : 0;
+        return route != null ? lastActivityPosition(route.representation()) : 0;
+    }
+
+    /**
+     * @param representation the representation of an activity route
+     * @return the highest position ({@code seq}) of its entries, which is not their count where the
+     *         journal's bound trimmed the older ones; {@code 0} without an entry
+     */
+    static long lastActivityPosition(@Nullable Object representation) {
+        if (!(representation instanceof Map<?, ?> activity && activity.get("entries") instanceof List<?> entries)) {
+            return 0;
+        }
+        return entries.stream()
+                .map(entry -> JsonTree.number(JsonTree.asObject(entry), "seq"))
+                .filter(Objects::nonNull)
+                .mapToLong(Number::longValue)
+                .max()
+                .orElse(0);
     }
 
     private static String activityPath(String planId, String taskId) {
