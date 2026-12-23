@@ -126,10 +126,13 @@ class PlanViewFullScreenTest {
                         {"task_id":"TASK-003","role":"implement","harness":"claude","model":"sonnet",
                           "attempt":1,"duration_seconds":360,"tokens_so_far":48000,
                           "entries":[
-                            {"timestamp":"14:02:11","kind":"text",
-                             "content":"\\u001B[31mInjected\\u001B[0m Reading the relay's transport."},
-                            {"timestamp":"14:02:20","kind":"tool_call","tool_name":"bash",
-                             "tool_target":"./mvnw -pl pm-relay test","tool_failed":true,"size":"4 KiB"}],
+                            {"format_version":1,"seq":1,"attempt":1,"source":"harness","kind":"text",
+                             "at":"2026-10-20T14:02:11Z",
+                             "text":"\\u001B[31mInjected\\u001B[0m Reading the relay's transport."},
+                            {"format_version":1,"seq":2,"attempt":1,"source":"harness","kind":"tool_call",
+                             "at":"2026-10-20T14:02:20Z","tool":{"name":"bash","target":"./mvnw -pl pm-relay test"}},
+                            {"format_version":1,"seq":3,"attempt":1,"source":"harness","kind":"tool_result",
+                             "at":"2026-10-20T14:02:58Z","result":{"bytes":4096,"failed":true}}],
                           "off_track":{"signal":"repeating","action":"show","value":5,"threshold":5}}
                         """;
 
@@ -437,8 +440,7 @@ class PlanViewFullScreenTest {
             var screen = String.join("\n", virtual.screen().lines());
             assertTrue(screen.contains("Fix Relay Transport \u203a execute.envelope \u203a TASK-003"), screen);
             assertTrue(screen.contains("Injected Reading the relay's transport"), screen);
-            assertTrue(screen.contains("bash ./mvnw -pl pm-relay test"), screen);
-            assertTrue(screen.contains("failed \u00b7 4 KiB"), screen);
+            assertTrue(screen.contains("14:02:20  tool      bash ./mvnw -pl pm-relay test  failed \u00b7 4 KB"), screen);
             assertTrue(screen.contains("off track"), screen);
             assertTrue(screen.contains("repeating (5 of 5): shown"), screen);
             assertFalse(virtual.rawOutput().contains("\u001B[31mInjected"),

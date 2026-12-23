@@ -306,7 +306,8 @@ class PlanCommandTest {
         void modelDiffersNamesBothModels() throws Exception {
             var body = "{\"task_id\":\"" + taskId + "\",\"role\":\"implement\",\"harness\":\"claude\","
                                 + "\"model\":\"sonnet\",\"attempt\":1,\"duration_seconds\":360,"
-                                + "\"tokens_so_far\":48000,\"entries\":[{\"timestamp\":\"14:03:30\","
+                                + "\"tokens_so_far\":48000,\"entries\":[{\"format_version\":1,\"seq\":9,\"attempt\":1,"
+                                + "\"source\":\"server\",\"at\":\"2026-10-16T14:03:30Z\","
                                 + "\"kind\":\"model_differs\",\"launch_model\":\"sonnet\","
                                 + "\"served_model\":\"sonnet-5.5\"}]}";
             serve(path, body);

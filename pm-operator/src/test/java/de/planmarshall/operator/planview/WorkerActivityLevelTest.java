@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.planview;
 
+import static de.planmarshall.operator.planview.ActivityKindsFixture.activity;
+import static de.planmarshall.operator.planview.ActivityKindsFixture.entry;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -19,9 +21,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
@@ -32,42 +39,85 @@ import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiRow;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
 @DisplayName("WorkerActivityLevel")
+@EnableGeneratorController
 class WorkerActivityLevelTest {
 
-    private static final String ACTIVITY = """
-                        {
-                          "task_id": "TASK-003",
-                          "role": "implement",
-                          "harness": "claude",
-                          "model": "sonnet",
-                          "attempt": 1,
-                          "duration_seconds": 360,
-                          "tokens_so_far": 48000,
-                          "entries": [
-                            {"timestamp": "14:02:11", "kind": "text",
-                             "content": "Reading the relay's transport before changing it."},
-                            {"timestamp": "14:02:14", "kind": "tool_call", "tool_name": "read",
-                             "tool_target": "pm-relay/src/main/java/Transport.java"},
-                            {"timestamp": "14:02:20", "kind": "tool_call", "tool_name": "bash",
-                             "tool_target": "./mvnw test", "tool_failed": true, "size": "4 KiB"},
-                            {"timestamp": "14:03:41", "kind": "question",
-                             "content": "Retain v1 token compatibility?"}
-                          ],
-                          "off_track": {"signal": "repeating", "action": "show", "value": 5, "threshold": 5}
-                        }
-                        """;
+    /** The zone the expected times are written in. */
+    private static final Clock UTC = Clock.fixed(Instant.parse("2026-12-23T15:00:00Z"), ZoneOffset.UTC);
 
-    private static WorkerActivityLevel level() throws Exception {
-        return new WorkerActivityLevel("fix-relay", "execute.envelope", TaskActivity.fromJson(ACTIVITY));
+    private static final String OFF_TRACK =
+            "\"off_track\":{\"signal\":\"repeating\",\"action\":\"show\",\"value\":5,\"threshold\":5}";
+
+    private static final String ACTIVITY = activity(OFF_TRACK,
+                        entry(1, "14:02:11", "harness", "text",
+                                            "\"text\":\"Reading the relay's transport before changing it.\""),
+                        entry(2, "14:02:14", "harness", "tool_call",
+                                            "\"tool\":{\"name\":\"read\",\"target\":\"pm-relay/src/main/java/Transport.java\"}"),
+                        entry(3, "14:02:20", "harness", "tool_call",
+                                            "\"tool\":{\"name\":\"bash\",\"target\":\"./mvnw test\"}"),
+                        entry(4, "14:02:21", "harness", "tool_result", "\"result\":{\"bytes\":2048,\"failed\":false}"),
+                        entry(5, "14:02:58", "harness", "tool_result", "\"result\":{\"bytes\":4096,\"failed\":true}"),
+                        entry(6, "14:03:41", "server", "question", "\"question_id\":\"Q-014\""));
+
+    private static WorkerActivityLevel level(String json) throws IOException {
+        return new WorkerActivityLevel("fix-relay", null, "execute.envelope", TaskActivity.fromJson(json), null, UTC);
+    }
+
+    private static WorkerActivityLevel level() throws IOException {
+        return level(ACTIVITY);
     }
 
     private static String text(WorkerActivityLevel level) {
         return level.rows("en").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
+    }
+
+    private static List<String> entryLines(WorkerActivityLevel level, String locale) {
+        return level.rows(locale).stream().filter(row -> WorkerActivityLevel.isEntryRowId(row.id()))
+                            .map(TuiRow::line).toList();
+    }
+
+    @Nested
+    @DisplayName("one entry of each kind")
+    class EachKind {
+
+        @Test
+        @DisplayName("draws in English: the result on the row of its call, nothing for a turn, a neutral word for an unknown kind")
+        void english() throws Exception {
+            assertEquals(ActivityKindsFixture.ENGLISH, entryLines(level(ActivityKindsFixture.ALL_KINDS), "en"));
+        }
+
+        @Test
+        @DisplayName("draws the same entries in German")
+        void german() throws Exception {
+            assertEquals(ActivityKindsFixture.GERMAN, entryLines(level(ActivityKindsFixture.ALL_KINDS), "de"));
+        }
+
+        @Test
+        @DisplayName("keeps the row id of each entry's own position, so a result and a turn leave a gap")
+        void rowIdsAreEntryPositions() throws Exception {
+            var ids = level(ActivityKindsFixture.ALL_KINDS).rows("en").stream().map(TuiRow::id)
+                                .filter(WorkerActivityLevel::isEntryRowId).toList();
+
+            assertEquals(List.of("activity:entry:0", "activity:entry:1", "activity:entry:3", "activity:entry:5",
+                                "activity:entry:6", "activity:entry:8", "activity:entry:9", "activity:entry:10",
+                                "activity:entry:11", "activity:entry:12", "activity:entry:13", "activity:entry:14",
+                                "activity:entry:15", "activity:entry:16"), ids);
+        }
+
+        @Test
+        @DisplayName("never draws an unknown kind as what the model wrote")
+        void unknownKindIsNotWrote() throws Exception {
+            var lines = entryLines(level(activity("",
+                                entry(1, "14:04:15", "harness", "assistant_text", "\"text\":\"hidden\""))), "en");
+
+            assertEquals(List.of("  14:04:15  other     assistant_text"), lines);
+        }
     }
 
     @Test
@@ -88,10 +138,10 @@ class WorkerActivityLevelTest {
         assertAll(
                             () -> assertTrue(text.contains("wrote")),
                             () -> assertTrue(text.contains("Reading the relay's transport")),
-                            () -> assertTrue(text.contains("read pm-relay/src/main/java/Transport.java")),
-                            () -> assertTrue(text.contains("failed \u00b7 4 KiB")),
+                            () -> assertTrue(text.contains("read pm-relay/src/main/java/Transport.java  2 KB")),
+                            () -> assertTrue(text.contains("bash ./mvnw test  failed \u00b7 4 KB")),
                             () -> assertTrue(text.contains("asked")),
-                            () -> assertTrue(text.contains("Retain v1 token compatibility?"))
+                            () -> assertTrue(text.contains("Q-014"))
         );
     }
 
@@ -106,18 +156,67 @@ class WorkerActivityLevelTest {
     }
 
     @Test
-    @DisplayName("a control sequence in any entry is stripped, never interpreted")
+    @DisplayName("a control sequence in a text, a tool target, a path and a destination is removed, never interpreted")
     void sanitizesControlSequences() throws Exception {
-        var injected = ACTIVITY.replace("Reading the relay's transport",
-                            "\\u001B[31mInjected\\u001B[0m Reading");
-        var text = text(new WorkerActivityLevel("fix-relay", "execute.envelope", TaskActivity.fromJson(injected)));
-        assertAll(
-                            () -> assertFalse(text.contains("\u001B[31m"), "control sequence must be stripped"),
-                            () -> assertFalse(text.contains("\u001B]"), "OSC sequence must be stripped"),
-                            () -> assertTrue(text.contains("Injected Reading"))
-        );
+        var esc = "\\u001B[31m";
+        var osc = "\\u001B]0;title\\u0007";
+        var lines = entryLines(level(activity("",
+                            entry(1, "14:02:11", "harness", "text", "\"text\":\"" + esc + "Injected" + osc + " text\""),
+                            entry(2, "14:02:14", "harness", "tool_call",
+                                                "\"tool\":{\"name\":\"" + esc + "bash\",\"target\":\"" + esc + "rm" + osc + " -rf\"}"),
+                            entry(3, "14:03:02", "runtime", "file_changed", "\"path\":\"" + esc + "a/" + osc + "b.java\""),
+                            entry(4, "14:04:00", "server", "egress",
+                                                "\"egress\":{\"destination\":\"" + esc + "evil.example" + osc + ":443\"}"),
+                            entry(5, "14:04:01", "server", "link",
+                                                "\"link\":{\"rel\":\"" + esc + "odd\",\"target\":\"" + esc + "TASK-1\"}"),
+                            entry(6, "14:04:02", "server", "question", "\"question_id\":\"" + esc + "Q-001\""),
+                            entry(7, "14:04:03", "server", "attempt_end", "\"end\":\"" + esc + "odd_end\""),
+                            entry(8, "14:04:04", "harness", esc + "odd", ""))), "en");
+
+        assertEquals(List.of(
+                            "  14:02:11  wrote     Injected text",
+                            "  14:02:14  tool      bash rm -rf",
+                            "  14:03:02  changed   a/b.java",
+                            "  14:04:00  refused   connection to evil.example:443",
+                            "  14:04:01  link      odd TASK-1",
+                            "  14:04:02  asked     Q-001",
+                            "  14:04:03  ended     attempt 1: odd_end",
+                            "  14:04:04  other     odd"), lines);
     }
 
+    @Test
+    @DisplayName("a generated text, tool, path, destination and size are drawn as they came")
+    void generatedValues() throws Exception {
+        var text = Generators.letterStrings(8, 24).next();
+        var tool = Generators.letterStrings(3, 8).next();
+        var path = Generators.letterStrings(4, 12).next() + "/" + Generators.letterStrings(4, 12).next();
+        var host = Generators.letterStrings(4, 12).next() + ".example:" + Generators.integers(1, 65535).next();
+        var kilobytes = Generators.integers(1, 900).next();
+        var lines = entryLines(level(activity("",
+                            entry(1, "09:00:01", "harness", "text", "\"text\":\"" + text + "\""),
+                            entry(2, "09:00:02", "harness", "tool_call",
+                                                "\"tool\":{\"name\":\"" + tool + "\",\"target\":\"" + path + "\"}"),
+                            entry(3, "09:00:03", "harness", "tool_result",
+                                                "\"result\":{\"bytes\":" + kilobytes * 1024L + ",\"failed\":false}"),
+                            entry(4, "09:00:04", "runtime", "file_changed", "\"path\":\"" + path + "\""),
+                            entry(5, "09:00:05", "server", "egress", "\"egress\":{\"destination\":\"" + host + "\"}"))),
+                            "en");
+
+        assertEquals(List.of(
+                            "  09:00:01  wrote     " + text,
+                            "  09:00:02  tool      " + tool + " " + path + "  " + kilobytes + " KB",
+                            "  09:00:04  changed   " + path,
+                            "  09:00:05  refused   connection to " + host), lines);
+    }
+
+    @Test
+    @DisplayName("an entry whose time is no instant keeps its cleaned text as the time")
+    void timeThatIsNoInstant() throws Exception {
+        var json = activity("", entry(1, "14:02:11", "harness", "text", "\"text\":\"x\"")
+                            .replace("2026-12-23T14:02:11Z", "\\u001B[31msoon"));
+
+        assertEquals(List.of("  soon  wrote     x"), entryLines(level(json), "en"));
+    }
 
     @Test
     @DisplayName("a live update replaces the stream and keeps the task id")
@@ -133,6 +232,22 @@ class WorkerActivityLevelTest {
                             () -> assertEquals("execute.envelope", level.nodeId()),
                             () -> assertEquals("TASK-003", level.taskId())
         );
+    }
+
+    @Test
+    @DisplayName("a result that arrives with a live update stands on the row of its call")
+    void resultArrivesLater() throws Exception {
+        var call = entry(1, "14:02:20", "harness", "tool_call", "\"tool\":{\"name\":\"bash\",\"target\":\"./mvnw test\"}");
+        var level = level(activity("", call));
+        var before = entryLines(level, "en");
+
+        level.update(TaskActivity.fromJson(activity("", call,
+                            entry(2, "14:02:58", "harness", "tool_result", "\"result\":{\"bytes\":4096,\"failed\":true}"))));
+
+        assertAll(
+                            () -> assertEquals(List.of("  14:02:20  tool      bash ./mvnw test"), before),
+                            () -> assertEquals(List.of("  14:02:20  tool      bash ./mvnw test  failed \u00b7 4 KB"),
+                                                entryLines(level, "en")));
     }
 
     @Test
@@ -155,34 +270,17 @@ class WorkerActivityLevelTest {
     }
 
     @Test
-    @DisplayName("the gap and the server-only note are named, and the rich kinds render")
-    void gapServerOnlyAndKinds() throws Exception {
-        var json = """
-                            {
-                              "task_id": "TASK-9", "role": "audit", "harness": "opencode", "model": "deepseek",
-                              "attempt": 2, "duration_seconds": 120, "tokens_so_far": 100,
-                              "entries": [
-                                {"timestamp": "12:00:00", "kind": "file_changed", "files": ["pom.xml", "README.md"]},
-                                {"timestamp": "12:00:01", "kind": "link", "tool_target": "submit:TASK-9"},
-                                {"timestamp": "12:00:02", "kind": "answer_ack", "content": "received"},
-                                {"timestamp": "12:00:03", "kind": "model_differs", "launch_model": "deepseek",
-                                 "served_model": "gemini"},
-                                {"timestamp": "12:00:04", "kind": "tool_call", "tool_name": "pytest",
-                                 "tool_target": "tests/"}
-                              ],
-                              "server_only": true, "gap_count": 3
-                            }
-                            """;
-        var level = new WorkerActivityLevel("fix-relay", "execute", TaskActivity.fromJson(json));
-        var text = text(level);
+    @DisplayName("the gap and the server-only note are named above the entries")
+    void gapAndServerOnly() throws Exception {
+        var json = "{\"task_id\":\"TASK-9\",\"role\":\"audit\",\"harness\":\"opencode\",\"model\":\"deepseek\","
+                            + "\"attempt\":2,\"duration_seconds\":120,\"tokens_so_far\":100,\"entries\":["
+                            + entry(4, "12:00:00", "server", "link", "\"link\":{\"rel\":\"submit\",\"target\":\"TASK-9\"}")
+                            + "],\"server_only\":true,\"gap_count\":3}";
+        var text = text(new WorkerActivityLevel("fix-relay", "execute", TaskActivity.fromJson(json)));
         assertAll(
                             () -> assertTrue(text.contains("3 older entries gave way"), text),
                             () -> assertTrue(text.contains("This harness reports no steps"), text),
-                            () -> assertTrue(text.contains("pom.xml, README.md"), text),
-                            () -> assertTrue(text.contains("submits TASK-9"), text),
-                            () -> assertTrue(text.contains("answer received"), text),
-                            () -> assertTrue(text.contains("answered by gemini instead of deepseek"), text),
-                            () -> assertTrue(text.contains("pytest tests/"), text)
+                            () -> assertTrue(text.contains("submits TASK-9"), text)
         );
     }
 
@@ -215,15 +313,13 @@ class WorkerActivityLevelTest {
     }
 
     @Test
-    @DisplayName("an entry's expansion follows its surviving occurrence across trimming, equal occurrences open apart, and details rewrap")
+    @DisplayName("an entry's expansion follows the entry across trimming, entries open apart, and details rewrap")
     void expansionIdentitySurvivesTrimmingAndRewraps() throws Exception {
         var longText = "word ".repeat(30).strip();
-        var duplicate = "{\"timestamp\":\"14:02:11\",\"kind\":\"text\",\"content\":\"" + longText + "\"}";
-        var tail = "{\"timestamp\":\"14:02:12\",\"kind\":\"text\",\"content\":\"tail\"}";
-        var json = "{\"task_id\":\"T-1\",\"role\":\"implement\",\"harness\":\"claude\",\"model\":\"sonnet\","
-                            + "\"attempt\":1,\"duration_seconds\":60,\"tokens_so_far\":100,\"entries\":["
-                            + duplicate + "," + duplicate + "," + tail + "]}";
-        var level = new WorkerActivityLevel("fix-relay", "execute", TaskActivity.fromJson(json));
+        var first = entry(1, "14:02:11", "harness", "text", "\"text\":\"" + longText + "\"");
+        var second = entry(2, "14:02:11", "harness", "text", "\"text\":\"" + longText + "\"");
+        var tail = entry(3, "14:02:12", "harness", "text", "\"text\":\"tail\"");
+        var level = level(activity("", first, second, tail));
 
         assertAll(
                             () -> assertFalse(level.openRow(null)),
@@ -247,25 +343,19 @@ class WorkerActivityLevelTest {
                             () -> assertNull(row(level.rows("en", 120), "activity:entry:2").details())
         );
 
-        var trimmed = "{\"task_id\":\"T-1\",\"role\":\"implement\",\"harness\":\"claude\",\"model\":\"sonnet\","
-                            + "\"attempt\":1,\"duration_seconds\":60,\"tokens_so_far\":100,\"entries\":["
-                            + duplicate + "," + tail + "]}";
-        level.update(TaskActivity.fromJson(trimmed));
+        level.update(TaskActivity.fromJson(activity("", second, tail)));
         var afterTrim = level.rows("en", 120);
         assertAll(
                             () -> assertNotNull(row(afterTrim, "activity:entry:0").details(),
-                                                "the surviving duplicate keeps the expansion of its newer occurrence"),
+                                                "the entry that survived the trim keeps its expansion"),
                             () -> assertNull(row(afterTrim, "activity:entry:1").details())
         );
 
-        var onlyTail = "{\"task_id\":\"T-1\",\"role\":\"implement\",\"harness\":\"claude\",\"model\":\"sonnet\","
-                            + "\"attempt\":1,\"duration_seconds\":60,\"tokens_so_far\":100,\"entries\":["
-                            + tail + "]}";
-        level.update(TaskActivity.fromJson(onlyTail), "done");
+        level.update(TaskActivity.fromJson(activity("", tail)), "done");
         assertAll(
                             () -> assertNull(row(level.rows("en", 120), "activity:entry:0").details(),
                                                 "a trimmed entry's expansion is released"),
-                            () -> assertTrue(text(level).contains("done 1 min"), text(level))
+                            () -> assertTrue(text(level).contains("done 6 min"), text(level))
         );
     }
 
@@ -274,103 +364,70 @@ class WorkerActivityLevelTest {
     }
 
     @Test
-    @DisplayName("an empty stream says so, and the last row is the newest entry")
+    @DisplayName("an activity that draws no entry says so, and the last row is the newest entry")
     void emptyAndLastRow() throws Exception {
         var empty = new WorkerActivityLevel("fix-relay", "execute",
                             TaskActivity.fromJson("{\"task_id\":\"T-1\",\"entries\":[]}"));
-        assertTrue(text(empty).contains("No activity entries yet."));
+        var onlyTurn = level(activity("", entry(1, "14:03:05", "harness", "turn", "\"stop_reason\":\"end_turn\"")));
         var level = level();
-        assertTrue(level.lastRowId().startsWith("activity:entry:"));
+
+        assertAll(
+                            () -> assertTrue(text(empty).contains("No activity entries yet.")),
+                            () -> assertEquals("activity:empty", empty.lastRowId()),
+                            () -> assertTrue(text(onlyTurn).contains("No activity entries yet."), text(onlyTurn)),
+                            () -> assertEquals(List.of(), entryLines(onlyTurn, "en")),
+                            () -> assertEquals("activity:entry:5", level.lastRowId()));
     }
 
     @Test
-    @DisplayName("a link event prints what the link does and the target's title, never the relation and id")
-    void linkEventUsesActionAndTargetTitle() throws Exception {
-        var json = """
-                            {
-                              "task_id": "TASK-003", "role": "implement", "harness": "claude", "model": "sonnet",
-                              "attempt": 1, "duration_seconds": 60, "tokens_so_far": 100,
-                              "entries": [
-                                {"timestamp": "14:03:40", "kind": "link", "tool_target": "submit:TASK-003",
-                                 "target_title": "Fix Relay Transport"}
-                              ]
-                            }
-                            """;
-        var level = new WorkerActivityLevel("fix-relay", "execute", TaskActivity.fromJson(json));
-        var en = text(level);
-        var de = level.rows("de").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
-        assertAll(
-                            () -> assertTrue(en.contains("submits Fix Relay Transport"), en),
-                            () -> assertFalse(en.contains("submit:TASK-003"), en),
-                            () -> assertTrue(de.contains("\u00fcbergibt Fix Relay Transport"), de),
-                            () -> assertFalse(de.contains("submit:TASK-003"), de));
-    }
+    @DisplayName("a link prints what the link does and the id of its target, for each of the six relations")
+    void linkPrintsActionAndTargetId() throws Exception {
+        var json = activity("",
+                            entry(1, "14:03:40", "server", "link", "\"link\":{\"rel\":\"ack\",\"target\":\"TASK-003\"}"),
+                            entry(2, "14:03:41", "server", "link", "\"link\":{\"rel\":\"submit\",\"target\":\"TASK-003\"}"),
+                            entry(3, "14:03:42", "server", "link", "\"link\":{\"rel\":\"ask\",\"target\":\"Q-014\"}"),
+                            entry(4, "14:03:43", "server", "link", "\"link\":{\"rel\":\"consult\",\"target\":\"architect\"}"),
+                            entry(5, "14:03:44", "server", "link", "\"link\":{\"rel\":\"yield\",\"target\":null}"),
+                            entry(6, "14:03:45", "server", "link", "\"link\":{\"rel\":\"infeasible\",\"target\":\"TASK-003\"}"),
+                            entry(7, "14:03:46", "server", "link", "\"link\":{\"rel\":\"next\",\"target\":\"TASK-004\"}"),
+                            entry(8, "14:03:47", "server", "link", ""));
 
-    @Test
-    @DisplayName("a link target sharing its title with another entry adds the id in brackets")
-    void linkEventSharedTitleAddsIdInBrackets() throws Exception {
-        var json = """
-                            {
-                              "task_id": "TASK-003", "role": "implement", "harness": "claude", "model": "sonnet",
-                              "attempt": 1, "duration_seconds": 60, "tokens_so_far": 100,
-                              "entries": [
-                                {"timestamp": "14:03:40", "kind": "link", "tool_target": "submit:TASK-003",
-                                 "target_title": "Fix Relay Transport"},
-                                {"timestamp": "14:03:41", "kind": "link", "tool_target": "submit:TASK-004",
-                                 "target_title": "Fix Relay Transport"}
-                              ]
-                            }
-                            """;
-        var text = text(new WorkerActivityLevel("fix-relay", "execute", TaskActivity.fromJson(json)));
         assertAll(
-                            () -> assertTrue(text.contains("submits Fix Relay Transport [TASK-003]"), text),
-                            () -> assertTrue(text.contains("submits Fix Relay Transport [TASK-004]"), text));
-    }
-
-    @Test
-    @DisplayName("a link target without a title falls back to its id under the action phrase")
-    void linkEventWithoutTitleFallsBackToId() throws Exception {
-        var json = """
-                            {
-                              "task_id": "TASK-003", "role": "implement", "harness": "claude", "model": "sonnet",
-                              "attempt": 1, "duration_seconds": 60, "tokens_so_far": 100,
-                              "entries": [
-                                {"timestamp": "14:03:40", "kind": "link", "tool_target": "submit:TASK-003"}
-                              ]
-                            }
-                            """;
-        var text = text(new WorkerActivityLevel("fix-relay", "execute", TaskActivity.fromJson(json)));
-        assertAll(
-                            () -> assertTrue(text.contains("submits TASK-003"), text),
-                            () -> assertFalse(text.contains("submit:TASK-003"), text));
+                            () -> assertEquals(List.of(
+                                                "  14:03:40  link      acknowledges TASK-003",
+                                                "  14:03:41  link      submits TASK-003",
+                                                "  14:03:42  link      asks Q-014",
+                                                "  14:03:43  link      consults architect",
+                                                "  14:03:44  link      yields",
+                                                "  14:03:45  link      reports infeasible TASK-003",
+                                                "  14:03:46  link      next TASK-004",
+                                                "  14:03:47  link"), entryLines(level(json), "en")),
+                            () -> assertEquals(List.of(
+                                                "  14:03:40  Link      best\u00e4tigt TASK-003",
+                                                "  14:03:41  Link      \u00fcbergibt TASK-003",
+                                                "  14:03:42  Link      fragt Q-014",
+                                                "  14:03:43  Link      konsultiert architect",
+                                                "  14:03:44  Link      gibt ab",
+                                                "  14:03:45  Link      meldet undurchf\u00fchrbar TASK-003",
+                                                "  14:03:46  Link      next TASK-004",
+                                                "  14:03:47  Link"), entryLines(level(json), "de")));
     }
 
     @Test
     @DisplayName("the activity pads the kind into a column and the head names the state word")
     void kindColumnAndHeadState() throws Exception {
-        var json = """
-                            {
-                              "task_id": "TASK-9", "role": "implement", "harness": "claude", "model": "sonnet",
-                              "attempt": 1, "duration_seconds": 360, "tokens_so_far": 48000,
-                              "entries": [
-                                {"timestamp": "14:02:11", "kind": "text", "content": "Reading the code"},
-                                {"timestamp": "14:02:14", "kind": "tool_call", "tool_name": "read",
-                                 "tool_target": "A.java"},
-                                {"timestamp": "14:02:20", "kind": "file_changed", "files": ["A.java"]},
-                                {"timestamp": "14:02:21", "kind": "question", "content": "Why?"}
-                              ]
-                            }
-                            """;
+        var json = activity("",
+                            entry(1, "14:02:11", "harness", "text", "\"text\":\"Reading the code\""),
+                            entry(2, "14:02:14", "harness", "tool_call", "\"tool\":{\"name\":\"read\",\"target\":\"A.java\"}"),
+                            entry(3, "14:02:20", "runtime", "file_changed", "\"path\":\"A.java\""),
+                            entry(4, "14:02:21", "server", "question", "\"question_id\":\"Q-001\""));
         var level = new WorkerActivityLevel("fix-relay", "Fix Relay Transport", "execute", TaskActivity.fromJson(json));
         var en = level.rows("en").stream().map(TuiRow::line).toList();
         var de = level.rows("de").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
-        var kindColumn = en.stream().filter(line -> line.contains("wrote") || line.contains("tool")
-                            || line.contains("changed") || line.contains("asked"))
-                            .map(WorkerActivityLevelTest::kindColumnOf)
-                            .distinct().toList();
+        var bodyColumn = en.stream().skip(1).map(WorkerActivityLevelTest::bodyColumnOf).distinct().toList();
         assertAll(
                             () -> assertTrue(en.get(0).contains("running 6 min"), en.get(0)),
-                            () -> assertEquals(1, kindColumn.size(), "kinds share one column: " + en),
+                            () -> assertEquals(List.of(22), bodyColumn, "the bodies share one column: " + en),
                             () -> assertTrue(de.contains("l\u00e4uft"), de),
                             () -> assertTrue(de.contains("Tokens"), de)
         );
@@ -408,13 +465,16 @@ class WorkerActivityLevelTest {
         }
     }
 
-    private static int kindColumnOf(String line) {
-        int column = -1;
-        for (var marker : List.of("wrote", "tool", "changed", "asked")) {
-            int index = line.indexOf(marker);
-            if (index >= 0 && (column < 0 || index < column)) {
-                column = index;
-            }
+    /**
+     * @param line an entry's line
+     * @return the column its body starts in: after the indent, the time, the separator and the kind's column
+     */
+    private static int bodyColumnOf(String line) {
+        var afterTime = line.indexOf("  ", 4) + 2;
+        var kindEnd = line.indexOf(' ', afterTime);
+        int column = kindEnd;
+        while (column < line.length() && line.charAt(column) == ' ') {
+            column++;
         }
         return column;
     }

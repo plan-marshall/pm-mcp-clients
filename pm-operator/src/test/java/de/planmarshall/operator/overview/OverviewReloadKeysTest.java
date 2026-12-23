@@ -130,11 +130,16 @@ class OverviewReloadKeysTest {
 
     private static String activity(String... contents) {
         var entries = new StringBuilder();
+        int seq = 0;
         for (var content : contents) {
             if (!entries.isEmpty()) {
                 entries.append(',');
             }
-            entries.append("{\"timestamp\":\"14:02:11\",\"kind\":\"text\",\"content\":\"").append(content).append("\"}");
+            seq++;
+            entries.append("{\"format_version\":1,\"seq\":").append(seq)
+                                .append(",\"attempt\":1,\"source\":\"harness\",\"kind\":\"text\","
+                                                    + "\"at\":\"2026-10-20T14:02:11Z\",\"text\":\"")
+                                .append(content).append("\"}");
         }
         return "{\"task_id\":\"" + TASK + "\",\"role\":\"implement\",\"harness\":\"claude\",\"model\":\"sonnet\","
                             + "\"attempt\":1,\"entries\":[" + entries + "]}";
