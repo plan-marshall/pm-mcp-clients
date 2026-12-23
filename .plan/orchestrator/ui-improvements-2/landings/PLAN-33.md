@@ -77,6 +77,6 @@ L3-2, L3-4, L3-5; an epic's hold notice names `plan <epic id>`; `Ctrl+C` under `
 
 ## Follow-Ups
 
-- L3-1: a question to the owners (`requests/REQ-7-contract-points-of-the-december-landings.md`, drafted, not filed). No client change before the answer.
+- L3-1: a question to the owners (`requests/REQ-7-contract-points-of-the-december-landings.md`, filed 2026-12-24 as P-1). No client change before the answer.
 - L3-3 and the acts of the overdue hold: PLAN-24 Deliverable 3, whose surface gains `WorkActionDialogue.java`.
 - PLAN-27: the allowlist holds one entry (`decision-80x24-en`, CHECKED); `console-notices.txt` covers part of its Deliverable 3.

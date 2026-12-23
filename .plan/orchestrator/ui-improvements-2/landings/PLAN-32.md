@@ -82,5 +82,5 @@ L3-3 to L3-5; `UpLink.svelte` and four other places still draw the kind's icon b
 ## Follow-Ups
 
 - D2's open clause, L2-1, L3-1, L3-2: PLAN-35 Deliverable 4.
-- D4's title, the `create` link's mark, a version on mark writes: `requests/REQ-7-contract-points-of-the-december-landings.md` (drafted, not filed).
+- D4's title, the `create` link's mark, a version on mark writes: `requests/REQ-7-contract-points-of-the-december-landings.md` (filed 2026-12-24, the version was answered by core's ADR and is not asked).
 - PLAN-3's anchors moved (noted in its spec).

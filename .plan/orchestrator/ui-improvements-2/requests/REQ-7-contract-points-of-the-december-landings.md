@@ -1,23 +1,21 @@
 # REQ-7: Contract points PLAN-32, PLAN-33 and PLAN-34 met and could not settle
 
 epic: ui-improvements-2
-status: DRAFTED 2026-12-23, NOT FILED. Filing needs the operator's word. Two owners: the hub (`plan-marshall-documentation`, `doc/input_from_clients.adoc`) and `pm-mcp-core` (its epic inbox).
-origin: `landings/PLAN-32.md`, `landings/PLAN-33.md`, `landings/PLAN-34.md`.
+status: FILED 2026-12-24 on the operator's word ("file and land them"). The hub: entries P-1, N-1, A-1 and the third question of I-1 in `doc/input_from_clients.adoc` (documentation PR #282, `1d6d0b2`). Core: `ui-improvements-orchestrator-008` in the inbox of `pm-mcp-core-closure` (core PR #1210, `0c3112252`). Drafted 2026-12-23. Waiting for both owners.
+origin: `landings/PLAN-32.md`, `landings/PLAN-33.md`, `landings/PLAN-34.md`; Open Defects G22 item 4.
 
-Read at clients `13ac091b`, core `300bc92df`, daemon `9a9086c`, the documentation's `origin/main` of 2026-12-23. The daemon has no code for any of these yet.
+Every point was checked against the owners' documents before it was filed (clients `13ac091b`, core `49148e3ec`, documentation `1af4a56`, daemon `9a9086c`). The filed text is the authority; this is its index.
 
-## For the hub
-
-1. **The verb of a pairing code.** Which member of the request that issues a pairing code names its verb, and what does the terminal's entry on the desktop send? The clients' specification (`01-cli-and-installer.adoc:284`) counts the entry on the desktop as `paired_by: open`; core's `web-devices.schema.json:19` says the entry issues codes "as `pair` does". The client sends a label only. Unanswered, every desktop start replaces the open code and opens a browser tab. Proposal: a member `verb` with `pair` or `open`; the entry on the desktop sends `open`, over SSH `pair`.
-2. **The title on what needs the operator.** An item of needs-operator names a decision by its id only; both clients want its title in the row.
-3. **The mark at the start of an epic.** The entry's `create` link accepts no `mark`, so the web writes it in a second request after the start. Either the link takes it, or the two writes are the contract.
-4. **Two writes of a mark.** A write of a mark carries no version, so the last one wins without notice. Is that meant?
-5. **The start of the activity stream.** From where does `…/activity/events` send: from the connect on, or from a cursor or `Last-Event-ID`? The shared design says a client reads "from a cursor". Entries between the first read and the connect can be lost otherwise. With it, the wire form of the answer of `…/activity` (the clients' `TaskActivity`) stands in no specification, and the envelope's `at` and the entry's `at` have the same name.
-
-## For core
-
-6. **A call id in the activity journal.** `activity-entry.schema.json` has no id that joins a `tool_result` to its `tool_call`. The clients assign it to the earliest open call of the attempt, which is wrong when calls overlap or when a line could not be mapped. Request: the id of the call on both entries.
+| Draft point | What became of it |
+|-|-|
+| 1. The verb of a pairing code | hub P-1. The runtime keeps the issuing verb, the body of `POST /api/v1/web/pairings` is stated nowhere, and the clients' specification and core's `web-devices.schema.json` contradict each other about the entry on the desktop. Core is asked to correct its description after the answer. |
+| 2. The title on what needs the operator | hub N-1. A decision has a title, the list does not carry it. |
+| 3. The mark at the start of an epic | hub I-1, third question. Core sets it at `start-epic.ready`, before the epic exists (ADR `workflow-epic/013`); only the route is open. The web writes it after the start as a change of settings. |
+| 4. Two writes of a mark | NOT FILED, answered: core's act takes no version; the assembly serializes the acts and an event announces each change (ADR `workflow-epic/013`). |
+| 5. The start of the activity stream | hub A-1, wider than drafted. The engine serves pages of at most 200 entries from a cursor (`ActivityService`, `ActivityPage`) and opens the stream from one; the clients and the mock read one answer with a head no document states. The question about the two times `at` is answered by the clients' own event catalogue (the entry's `at` is the event's). |
+| 6. A call id in the activity journal | core `-008`. |
 
 ## What waits on it
 
-No staged plan. PLAN-35 builds what is possible without an answer. The row of PLAN-32 Deliverable 4 that shows a decision's title waits for item 2.
+- The row of PLAN-32 Deliverable 4 that shows a decision's title: N-1.
+- Reading the activity page by page in `pm-api`, the mock and both clients: A-1. Not staged. PLAN-35 builds what is possible without it.
