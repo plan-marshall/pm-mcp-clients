@@ -372,7 +372,7 @@ class WebEnableLanTest {
             var other = Generators.letterStrings(5, 12).next();
             devices(("[{\"device_id\":\"d0\",\"label\":\"%s\",\"paired_from\":\"loopback\",\"paired_by\":\"pair\"},"
                                 + "{\"device_id\":\"d1\",\"label\":\"%s\",\"paired_from\":\"loopback\",\"paired_by\":\"open\"}]")
-                                                    .formatted(other, label));
+                                .formatted(other, label));
             var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), true);
 
             assertEquals(label, new EntryFlow(context).findPairedBrowser(context.runtime(true)));

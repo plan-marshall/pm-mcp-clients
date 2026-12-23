@@ -97,13 +97,13 @@ class TerminalNotifierTest {
 
     @ParameterizedTest(name = "TERM_PROGRAM={0}, TERM={1}, terminal={2}")
     @CsvSource(nullValues = "-", value = {
-            "tmux, xterm-256color, true",
-            "vscode, xterm-256color, true",
-            "Apple_Terminal, xterm-256color, true",
-            "-, xterm-256color, true",
-            "iTerm.app, dumb, true",
-            "iTerm.app, dumb-color, true",
-            "iTerm.app, xterm-256color, false"})
+                        "tmux, xterm-256color, true",
+                        "vscode, xterm-256color, true",
+                        "Apple_Terminal, xterm-256color, true",
+                        "-, xterm-256color, true",
+                        "iTerm.app, dumb, true",
+                        "iTerm.app, dumb-color, true",
+                        "iTerm.app, xterm-256color, false"})
     @DisplayName("every other terminal, the dumb rule and a pipe receive neither a notification nor a bell")
     void otherTerminalReceivesNothing(String program, String term, boolean tty) throws Exception {
         var written = questionArrives(program, term, tty);
@@ -130,13 +130,13 @@ class TerminalNotifierTest {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {
-            "{\"console\":{\"notify\":true}}",
-            "{\"console\":{}}",
-            "{\"web\":{\"port\":7420}}",
-            "{\"console\":{\"notify\":\"false\"}}",
-            "{\"console\":[false]}",
-            "[false]",
-            "{\"console\":{\"notify\":fal"})
+                        "{\"console\":{\"notify\":true}}",
+                        "{\"console\":{}}",
+                        "{\"web\":{\"port\":7420}}",
+                        "{\"console\":{\"notify\":\"false\"}}",
+                        "{\"console\":[false]}",
+                        "[false]",
+                        "{\"console\":{\"notify\":fal"})
     @DisplayName("a configuration that sets the key to true, leaves it out or cannot be read keeps the default true")
     void otherConfigurationKeepsTheDefault(String config) throws Exception {
         writeMachineConfig(config);
@@ -162,17 +162,17 @@ class TerminalNotifierTest {
         var environment = environment(program);
         var rendered = new ByteArrayOutputStream();
         try (var terminal = new DumbTerminal("test", term, new ByteArrayInputStream(new byte[0]), rendered,
-                            StandardCharsets.UTF_8)) {
+                                 StandardCharsets.UTF_8)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var context = new OperatorContext(environment, tempDir, tty, ClientEnvironment.capture(environment),
                                 () -> terminal, null);
             var decision = "Q-" + Generators.integers(100, 999).next();
 
             new PmConsole(context).applyConsoleEvent("decision.opened", Map.of(
-                                "event", "decision.opened",
-                                "scope", Map.of("kind", "plan", "id", plan),
-                                "data", Map.of("decision", Map.of(
-                                                    "id", decision, "subject", "plan " + plan, "blocks", "plan"))),
+                                                    "event", "decision.opened",
+                                                    "scope", Map.of("kind", "plan", "id", plan),
+                                                    "data", Map.of("decision", Map.of(
+                                                                        "id", decision, "subject", "plan " + plan, "blocks", "plan"))),
                                 reader);
             terminal.writer().flush();
         }

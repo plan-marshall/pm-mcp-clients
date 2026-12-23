@@ -12,12 +12,11 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.util.Map;
 import java.util.Set;
+import lombok.experimental.UtilityClass;
 import org.jline.terminal.Terminal;
 
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.operator.tui.TerminalCapability;
-
-import lombok.experimental.UtilityClass;
 
 /**
  * The console's desktop notification: one OSC 9 sequence, sent only where the terminal is known to
@@ -69,7 +68,7 @@ class TerminalNotifier {
         var program = context.environment().get(TERM_PROGRAM);
         return program != null && NOTIFYING_TERMINALS.contains(program)
                             && TerminalCapability.forEnvironment(context.isInteractiveTerminal(), context.environment(),
-                                                terminal.getType()).oscEnabled();
+                            terminal.getType()).oscEnabled();
     }
 
     /**

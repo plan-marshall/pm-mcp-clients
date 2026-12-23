@@ -576,7 +576,7 @@ public final class ConsoleNotice {
             case OPERATOR_WAIT -> holdLine(locale, kind.notice(), scopeOf(event), detailOf(payload),
                                 isEpicScope(event, payload), style);
             case INTEGRITY_HOLD, STALLED, OVERDUE, CONDITION, HELD, LANDING_FAILED, FINDINGS, SETUP, CREDENTIAL,
-                 CLEANUP_DUE ->
+                CLEANUP_DUE ->
                 holdLine(locale, kind.notice(), scopeOf(event), detailOf(payload),
                                     isEpicScope(event, payload), style);
             case REPORT -> formatReportNotice(locale, reportOf(payload), style);

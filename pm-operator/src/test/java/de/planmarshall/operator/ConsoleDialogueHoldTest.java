@@ -54,7 +54,7 @@ class ConsoleDialogueHoldTest {
         ENTRY(StandardScenarios.ONBOARDING, null, null, "Where do you want to set it up?", "q\n"),
         ONBOARDING(StandardScenarios.ONBOARDING, "q\n", "\n", "Begin with step 1?", "q\n"),
         PROJECT_SETUP(StandardScenarios.PROJECTS_AND_START + "#projects.being-added", null,
-                "project setup cui-parent\n", "Record this choice", "q\n"),
+                            "project setup cui-parent\n", "Record this choice", "q\n"),
         ANSWER(StandardScenarios.FULLY_ONBOARDED, null, "answer Q-007\n", "Rebase onto main? [Enter]", "\n"),
         PROJECT_SELECTOR(StandardScenarios.FULLY_ONBOARDED, null, "plans --project ?\n", "Project? 1-", "q\n"),
         FIND_FIELD(StandardScenarios.FULLY_ONBOARDED, null, "/\n", "A part of an id or a title", "zzzzzz\n");

@@ -344,7 +344,7 @@ class ControlScenarioTest {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#" + state)) {
                 var client = new UnixSocketHttpClient(runtime.socketPath());
                 try (var stream = client.open(HttpRequest.get("/api/v1/plans/fix-relay/events")
-                        .withHeader(AUTH_HEADER, "Bearer " + runtime.token()))) {
+                             .withHeader(AUTH_HEADER, "Bearer " + runtime.token()))) {
                     var cancelled = resolve(runtime, "fix-relay", "H-2001", "cancel_run");
 
                     var cleared = drainPlanEvents(runtime, stream, "fix-relay").stream()

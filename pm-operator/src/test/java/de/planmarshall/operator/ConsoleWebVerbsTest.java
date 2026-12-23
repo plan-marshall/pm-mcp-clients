@@ -67,7 +67,7 @@ class ConsoleWebVerbsTest {
     private static final String BELL = "\u0007";
     private static final String COPY_DONE = "\u2713 Copied, if your terminal allows it; the text is above.";
     private static final String NOT_COPIED = "\u2013 Not copied: this terminal takes no clipboard sequence."
-            + " The text is above; select it there.";
+                        + " The text is above; select it there.";
     private static final Pattern PAIRING_URL = Pattern.compile("http://127\\.0\\.0\\.1:\\d+/pair#code=[A-Z0-9-]+");
     private static final Pattern SSH_COMMAND = Pattern.compile("ssh -L \\d+:127\\.0\\.0\\.1:\\d+ \\S+@\\S+");
     /** The moment the code is issued; the mock runtime names ten minutes of validity. */

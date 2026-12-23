@@ -27,6 +27,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Leaving the console ({@code 04-console.adoc}, <em>Keys of the Console</em>;
@@ -41,7 +42,7 @@ class ConsoleLeavingTest {
 
     private static final String CTRL_C = "\u0003";
     private static final String STAYS_OPEN = "3 questions stay open; you can answer them in the web app."
-            + " exit or Ctrl+D again leaves.";
+                        + " exit or Ctrl+D again leaves.";
     /** The last line of the console's own commands in {@code help}: the command has run when it stands. */
     private static final String HELP_RAN = "leave the console (as Ctrl+D)";
     private static final String CTRL_C_HINT = "exit or Ctrl+D leaves the console";
@@ -106,7 +107,7 @@ class ConsoleLeavingTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @CsvSource({"exit", "Ctrl+D"})
+    @ValueSource(strings = {"exit", "Ctrl+D"})
     @DisplayName("without an open question the console is left at once")
     void leavesAtOnceWithoutAnOpenQuestion(String key) throws Exception {
         var console = start(StandardScenarios.ONBOARDING);

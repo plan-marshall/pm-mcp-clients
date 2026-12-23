@@ -87,10 +87,10 @@ class ConsoleNoticeHoldTest {
 
     @ParameterizedTest(name = "{0} held notices in {1}")
     @CsvSource(delimiter = '|', value = {
-            "7|en|2 more notices arrived during the dialogue and are not shown here. needs lists what waits for you.",
-            "6|en|1 more notice arrived during the dialogue and is not shown here. needs lists what waits for you.",
-            "7|de|2 weitere Hinweise kamen w\u00e4hrend des Dialogs und stehen hier nicht. needs listet, was auf dich wartet.",
-            "6|de|1 weiterer Hinweis kam w\u00e4hrend des Dialogs und steht hier nicht. needs listet, was auf dich wartet."})
+                        "7|en|2 more notices arrived during the dialogue and are not shown here. needs lists what waits for you.",
+                        "6|en|1 more notice arrived during the dialogue and is not shown here. needs lists what waits for you.",
+                        "7|de|2 weitere Hinweise kamen w\u00e4hrend des Dialogs und stehen hier nicht. needs listet, was auf dich wartet.",
+                        "6|de|1 weiterer Hinweis kam w\u00e4hrend des Dialogs und steht hier nicht. needs listet, was auf dich wartet."})
     @DisplayName("the first five held notices are printed and one line names how many more were held")
     void printsFiveAndNamesTheRest(int count, String locale, String expectedLine) {
         var notices = IntStream.range(0, count).mapToObj(_ -> line()).toList();

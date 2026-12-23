@@ -106,7 +106,7 @@ class InterruptKeyTest {
     void takesNothingWithoutAnInterruptKey() throws Exception {
         var input = new ByteArrayInputStream(new byte[]{CTRL_C});
         try (var terminal = new DumbTerminal("test", "dumb", input, new ByteArrayOutputStream(),
-                StandardCharsets.UTF_8)) {
+                                 StandardCharsets.UTF_8)) {
             var attributes = terminal.getAttributes();
             attributes.setControlChar(Attributes.ControlChar.VINTR, 0);
             terminal.setAttributes(attributes);
@@ -124,7 +124,7 @@ class InterruptKeyTest {
     @DisplayName("takes nothing from an input that cannot be read")
     void takesNothingFromAClosedInput() throws Exception {
         try (var terminal = new DumbTerminal("test", "dumb", new ByteArrayInputStream(new byte[]{CTRL_C}),
-                new ByteArrayOutputStream(), StandardCharsets.UTF_8)) {
+                                 new ByteArrayOutputStream(), StandardCharsets.UTF_8)) {
             var attributes = terminal.getAttributes();
             attributes.setControlChar(Attributes.ControlChar.VINTR, CTRL_C);
             attributes.setLocalFlag(Attributes.LocalFlag.ISIG, false);
