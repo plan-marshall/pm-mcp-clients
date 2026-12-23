@@ -2075,13 +2075,11 @@
    */
   function dayLabel(rows: ActivityRow[], index: number): string {
     const timestamp = rows[index]?.entry.at;
-    const now = new Date(clock);
-    const day = formatDay(timestamp, $currentLocale, now);
-    if (!day) return '';
-    const own = dayOf(timestamp, now);
-    if (own === null) return day;
+    const own = dayOf(timestamp);
+    if (own === null) return '';
+    const day = formatDay(timestamp, $currentLocale, new Date(clock));
     for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
-      const previous = dayOf(rows[cursor]?.entry.at, now);
+      const previous = dayOf(rows[cursor]?.entry.at);
       if (previous === null) continue;
       return previous.getTime() === own.getTime() ? '' : day;
     }

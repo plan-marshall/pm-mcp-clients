@@ -246,27 +246,23 @@ describe('formatTime', () => {
       expectBothLocales((locale) => formatDay(iso, locale, NOW), english, german);
     });
 
-    it('opens the day of a row that carries only a clock', () => {
-      expectBothLocales((locale) => formatDay('14:02:11', locale, NOW), 'today', 'heute');
+    it.each(['14:02:11', 'not a date', ''])('renders no day for "%s", which is no instant', (value) => {
+      expectBothLocales((locale) => formatDay(value, locale, NOW), '', '');
     });
   });
 });
 
 describe('dayOf', () => {
   it('opens the day of an instant', () => {
-    expect(dayOf(at(10, 15, 18, 40), NOW)).toEqual(new Date(2026, 9, 15));
+    expect(dayOf(at(10, 15, 18, 40))).toEqual(new Date(2026, 9, 15));
   });
 
-  it('opens the day it was read for a row that carries only a clock', () => {
-    expect(dayOf('14:02:11', NOW)).toEqual(new Date(2026, 9, 16));
-  });
-
-  it('opens no day for a value that is neither an instant nor a clock', () => {
-    expect(dayOf('not a date', NOW)).toBeNull();
-    expect(dayOf('25:99', NOW)).toBeNull();
-    expect(dayOf('', NOW)).toBeNull();
-    expect(dayOf(null, NOW)).toBeNull();
-  });
+  it.each(['14:02:11', 'not a date', '25:99', '', null, undefined])(
+    'opens no day for %j, which is no instant',
+    (value) => {
+      expect(dayOf(value)).toBeNull();
+    },
+  );
 });
 
 describe('formatDuration', () => {
