@@ -403,11 +403,12 @@ class ProcessTreeTest {
         var entryAttempt = Generators.integers(1, 9).next();
         var at = Instant.ofEpochSecond(Generators.integers(0, Integer.MAX_VALUE).next()).toString();
         var changedPath = Generators.letterStrings(3, 12).next() + ".java";
+        var toolName = Generators.letterStrings(3, 12).next();
         var entry1 = ActivityEntry.fromMap(Map.of("seq", firstSeq, "attempt", entryAttempt, "source", "harness",
                 "kind", "text", "at", at, "text", content));
         var entry2 = ActivityEntry.fromMap(Map.of("seq", firstSeq + 1, "attempt", entryAttempt, "source", "harness",
                 "kind", "tool_call", "at", at,
-                "tool", Map.of("name", Generators.letterStrings(3, 12).next(), "target", changedPath)));
+                "tool", Map.of("name", toolName, "target", changedPath)));
         var entry3 = ActivityEntry.fromMap(Map.of("seq", firstSeq + 2, "attempt", entryAttempt, "source", "harness",
                 "kind", "tool_result", "at", at,
                 "result", Map.of("bytes", resultBytes, "failed", true)));
@@ -444,10 +445,9 @@ class ProcessTreeTest {
 
         assertEquals(List.of(entry1, entry2, entry3, entry4), parsed.entries());
         assertEquals(content, parsed.entries().get(0).text());
-        assertEquals(new ActivityEntry.Tool("read", "pm-relay/src/main/java/Transport.java"),
-                parsed.entries().get(1).tool());
+        assertEquals(new ActivityEntry.Tool(toolName, changedPath), parsed.entries().get(1).tool());
         assertEquals(new ActivityEntry.Result(resultBytes, true), parsed.entries().get(2).result());
-        assertEquals("pm-relay/src/main/java/Transport.java", parsed.entries().get(3).path());
+        assertEquals(changedPath, parsed.entries().get(3).path());
     }
 
     @Test
