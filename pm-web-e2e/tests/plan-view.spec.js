@@ -2,6 +2,17 @@ import { test, expect } from '@playwright/test';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
 import { openPlan } from './helpers/plans.js';
 
+/**
+ * @param {string} iso an instant of the mock's journal
+ * @returns {string} its clock as the app draws it, in the time zone the browser runs in
+ */
+function clockOf(iso) {
+  const moment = new Date(iso);
+  return [moment.getHours(), moment.getMinutes(), moment.getSeconds()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join(':');
+}
+
 test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
   test.beforeEach(async ({ page, request }) => {
     // Switch mock runtime to plan-view scenario
@@ -130,7 +141,9 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     await expect(column.getByTestId('task-title')).toHaveText('TASK-003');
     await expect(column.getByTestId('activity-feed')).toContainText('Reading the relay');
     await expect(column.getByTestId('off-track-alert')).toContainText('off track: repeating');
-    await expect(column.getByTestId('activity-entry').first()).toContainText('14:02:11');
+    await expect(column.getByTestId('activity-entry').first()).toContainText(
+      clockOf('2026-10-16T14:02:11Z'),
+    );
 
     // A reload of the task's address opens the same level.
     await page.reload();
@@ -154,6 +167,47 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     await page.getByTestId('plan-view-up').getByTestId('up-link').click();
     await expect(page).toHaveURL(/\/plans\/fix-relay$/);
     await expect(page.getByRole('tab', { name: 'Process' })).toBeVisible();
+  });
+
+  test('draws a failed tool call with its failure and its size on the row of the call', async ({
+    page,
+  }) => {
+    await openPlan(page, 'Fix Relay Transport');
+    await page
+      .getByTestId('plan-process-switch')
+      .getByRole('radio', { name: 'Outline' })
+      .click();
+    await page.getByTestId('task-TASK-003').click();
+    const column = page.getByTestId('task-column');
+    const rows = column.getByTestId('activity-entry');
+
+    // The call that failed: its failure and the size of its result stand on its own row.
+    const failedCall = rows.filter({ hasText: './mvnw -pl pm-relay test' });
+    await expect(failedCall).toHaveCount(1);
+    await expect(failedCall.getByTestId('tool-failed')).toHaveText('failed · 4 KB');
+    await expect(failedCall).toContainText(clockOf('2026-10-16T14:02:20Z'));
+
+    // The call that succeeded carries the size alone.
+    const readCall = rows.filter({ has: page.getByTestId('tool-size') });
+    await expect(readCall).toHaveCount(1);
+    await expect(readCall).toContainText('read');
+    await expect(readCall.getByTestId('tool-size')).toHaveText('2 KB');
+    await expect(readCall.getByTestId('tool-failed')).toHaveCount(0);
+
+    // A result and a turn are no rows of their own.
+    await expect(column.getByRole('img', { name: 'tool result' })).toHaveCount(0);
+    await expect(column.getByRole('img', { name: 'turn', exact: true })).toHaveCount(0);
+
+    // The other kinds of the journal the mock serves for this task.
+    await expect(column.getByTestId('activity-egress')).toHaveText(
+      'connection to registry.example.org:443',
+    );
+    await expect(column.getByTestId('activity-signal')).toHaveText('repeating: shown');
+    await expect(column.getByTestId('model-differs')).toHaveText(
+      'answered by sonnet-5.5 instead of sonnet',
+    );
+    await expect(rows.filter({ hasText: 'submits TASK-003' })).toHaveCount(1);
+    await expect(rows.filter({ hasText: 'Q-014' })).toHaveCount(1);
   });
 
   test('shows taken and not-taken steps, leaf rows without a toggle and the prune reason', async ({

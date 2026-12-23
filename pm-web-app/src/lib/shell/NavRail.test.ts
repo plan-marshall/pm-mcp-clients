@@ -9,6 +9,7 @@ import * as runtime from '../stores/runtime';
 import { runtimeStore } from '../stores/runtime';
 import { attentionStore } from '../stores/attention';
 import { currentLocale, messagesStore } from '../i18n';
+import { apiClient } from '../api/client';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { reportBox } from '../test/resizeObserver';
@@ -112,6 +113,51 @@ describe('NavRail component', () => {
     });
 
     expect(screen.getByRole('link', { name: 'Einstellungen' })).toBeInTheDocument();
+  });
+
+  it('switches the interface language when the language toggle is clicked', async () => {
+    useCatalogue('en');
+    vi.spyOn(apiClient, 'getMessages').mockImplementation((locale) =>
+      Promise.resolve(loadMessages(locale === 'de' ? 'de' : 'en')),
+    );
+    renderRail(false);
+    const toggle = screen.getByTestId('language-toggle');
+    expect(toggle).toHaveTextContent('DE');
+    expect(toggle).toHaveAccessibleName('Toggle language: DE');
+
+    await fireEvent.click(toggle);
+
+    // The rail reads German, and the toggle offers the way back.
+    expect(await screen.findByRole('link', { name: 'Einstellungen' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
+    expect(toggle).toHaveTextContent('EN');
+    expect(toggle).toHaveAccessibleName('Sprache wechseln: EN');
+  });
+
+  it('collapses the rail when its toggle is clicked, and expands it on the next click', async () => {
+    useCatalogue('en');
+    let collapsed = false;
+    const onToggle = vi.fn(() => {
+      collapsed = !collapsed;
+    });
+    const rendered = render(NavRail, { props: { collapsed, onToggle } });
+    const rail = screen.getByTestId('nav-rail');
+    expect(rail).not.toHaveClass('nav-rail--collapsed');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Collapse the navigation' }));
+    await rendered.rerender({ collapsed, onToggle });
+
+    // The owner keeps the state; the rail shows it and names the way back.
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(rail).toHaveClass('nav-rail--collapsed');
+    expect(screen.queryByRole('button', { name: 'Collapse the navigation' })).toBeNull();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Expand the navigation' }));
+    await rendered.rerender({ collapsed, onToggle });
+
+    expect(onToggle).toHaveBeenCalledTimes(2);
+    expect(rail).not.toHaveClass('nav-rail--collapsed');
+    expect(screen.getByRole('button', { name: 'Collapse the navigation' })).toBeInTheDocument();
   });
 
   it('renders every rail destination as a link with its href and current marker', () => {

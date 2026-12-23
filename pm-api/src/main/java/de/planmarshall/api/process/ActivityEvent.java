@@ -10,7 +10,6 @@
 package de.planmarshall.api.process;
 
 import java.io.IOException;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -18,58 +17,57 @@ import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
 /**
- * Event payload emitted when a worker task generates new live activity ({@code activity}).
+ * The event {@code activity} of a task's activity stream (PM-WORK-7): its payload is one entry of
+ * the task's activity journal, with no wrapper around it. The stream is the task's own, so the entry
+ * names neither the plan nor the task.
  *
- * @param planId plan identifier
- * @param taskId task identifier
- * @param entry  new activity entry
+ * <p>The entry is read from the event's {@code data} object, whose {@code at} is the entry's own:
+ * the envelope reserves that member for the instant of the event, and the instant of this event is
+ * the instant its entry was recorded. The envelope's {@code event} and {@code scope} are read past.
+ *
+ * @param entry the new entry of the journal
  */
-public record ActivityEvent(
-        String planId,
-        String taskId,
-        ActivityEntry entry
-) {
+public record ActivityEvent(ActivityEntry entry) {
+
+    /** The event's name on the wire. */
     public static final String EVENT_NAME = "activity";
 
-    private static final String ENTRY_KEY = "entry";
-
     public ActivityEvent {
-        Objects.requireNonNull(planId, "planId");
-        Objects.requireNonNull(taskId, "taskId");
-        Objects.requireNonNull(entry, ENTRY_KEY);
+        Objects.requireNonNull(entry, "entry");
     }
 
+    /**
+     * @return the event's payload: the entry in the form of the journal's schema
+     */
     public Map<String, Object> toMap() {
-        var map = new LinkedHashMap<String, Object>();
-        map.put("plan_id", planId);
-        map.put("task_id", taskId);
-        map.put(ENTRY_KEY, entry.toMap());
-        return map;
+        return entry.toMap();
     }
 
+    /**
+     * @return the event's payload as JSON
+     */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return entry.toJson();
     }
 
-    public static ActivityEvent fromMap(Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var planId = JsonTree.string(map, "plan_id");
-        if (planId == null) planId = JsonTree.string(map, "planId");
-        if (planId == null) throw new JsonFormatException("Missing plan_id in ActivityEvent");
-
-        var taskId = JsonTree.string(map, "task_id");
-        if (taskId == null) taskId = JsonTree.string(map, "taskId");
-        if (taskId == null) throw new JsonFormatException("Missing task_id in ActivityEvent");
-
-        var entryObj = JsonTree.asObject(map.get(ENTRY_KEY));
-        if (entryObj == null) throw new JsonFormatException("Missing entry in ActivityEvent");
-
-        return new ActivityEvent(planId, taskId, ActivityEntry.fromMap(entryObj));
+    /**
+     * @param map the event's {@code data} object, or the entry alone
+     * @return the event with the entry the payload is
+     */
+    public static ActivityEvent fromMap(Map<String, Object> map) {
+        return new ActivityEvent(ActivityEntry.fromMap(map));
     }
 
+    /**
+     * @param json the event's payload as JSON
+     * @return the event
+     * @throws IOException if the JSON is malformed or is not an object
+     */
     public static ActivityEvent fromJson(String json) throws IOException {
         var obj = JsonTree.asObject(JsonTree.parse(json));
-        if (obj == null) throw new JsonFormatException("Expected JSON object for ActivityEvent");
+        if (obj == null) {
+            throw new JsonFormatException("Expected JSON object for ActivityEvent");
+        }
         return fromMap(obj);
     }
 }

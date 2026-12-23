@@ -155,7 +155,7 @@ image::../../resources/diagrams/web-component-button.svg[The four Button variant
 
 Four variants — `primary` (brand fill), `secondary` (border-strong outline), `ghost` (text with a hover surface) and `danger` (filled) — and three sizes: `sm` 28 px, `md` 34 px, `lg` 40 px, with `44 px` on a phone. Which variant an act takes is <<hierarchy>>. An optional icon stands left of the label; an act that shows only its icon (the chat's send) is a `Button` with `icon` and a visually hidden label, not an `IconButton`. A disabled button says why: the reason becomes its advisory and its `aria-describedby` (link:interaction-affordances.adoc[Interaction Affordances]), and a button disabled with a reason stays in the tab order (`aria-disabled`, not the native `disabled`), so the keyboard reaches it and its reason; activating it does nothing. A disabled act of an `ActionBar` — an epic's _Next plan_ that cannot start — is reached the same way. While its act runs it shows `loading` — a spinner in place of the icon, the label kept, a second click ignored — never a changed label.
 
-Source and surface: `pm-web-app/src/lib/components/Button.svelte`, tests in `Button.test.ts`; the props are `variant`, `size` (`sm`, `md` or `lg`), `icon`, `disabled`, `disabledReason`, `loading` and `look` (`boxed` by default, `bare` for a control the view draws, <<bare-look>>), plus the native button attributes the view passes through. The legacy size `small` goes.
+Source and surface: `pm-web-app/src/lib/components/Button.svelte`, tests in `Button.test.ts`; the props are `variant`, `type` (`button` by default, `submit` or `reset`), `size` (`sm`, `md` or `lg`), `icon`, `disabled`, `disabledReason`, `loading`, `shortcut` (<<shortcut-hint>>), `look` (`boxed` by default, `bare` for a control the view draws, <<bare-look>>) and the bindable `buttonElement` for a caller that must focus the button, plus the native button attributes the view passes through. The legacy size `small` goes.
 
 [#icon-button]
 === IconButton
@@ -243,7 +243,7 @@ image::../../resources/diagrams/web-component-link.svg[An in-app link, a link in
 
 An `<a href>` to a place of the app; every place has a URL. A link names its destination as a noun (_Completion report_, _Settings_, _Process designer_). It has three looks and stays a link in each. The `text` look, the default, is underlined in a sentence in the colour of the text around it; standing alone (a head link) it has no underline at rest and gains it on hover. The `button` look is the secondary `Button` look, as the chat's _Open it_ draws it; the `chip` look is that of the chat's reference chips. A link is never brand-coloured in any look, and every look keeps the focus ring. Only a path of the app (it starts with `/` and stays on the app's own origin) becomes an anchor; an address with another scheme, such as `javascript:`, or another host is drawn as its label without an anchor, and a place outside the app is an <<external-link,`ExternalLink`>>.
 
-Source and surface: `pm-web-app/src/lib/components/Link.svelte`, tests beside it; the props are `href`, `label` and `look` (`text`, `button` or `chip`, or `bare` for a link the view draws, <<bare-look>>), plus the `icon` snippet before the label and the `children` snippet that replaces it with composite content.
+Source and surface: `pm-web-app/src/lib/components/Link.svelte`, tests beside it; the props are `href`, `label`, `advisory`, `shortcut` (<<shortcut-hint>>), `look` (`text`, `button` or `chip`, or `bare` for a link the view draws, <<bare-look>>), `testid`, `class` and `onactivate` (a plain click runs it instead of loading the address, where the address change is the app's own), plus the `icon` snippet before the label and the `children` snippet that replaces it with composite content.
 
 [#external-link]
 === ExternalLink
@@ -269,6 +269,30 @@ A frame or a list sometimes draws a control whose whole look belongs to its plac
 A `Link` also takes composite content: its `children` snippet replaces the label with the row's own nodes (an id, a role, a state badge), in the anchor and in the text form a link without a known address becomes. The destination still names itself in `label`, which is the accessible name when no visible destination word is drawn.
 
 The same opt-in shape carries the fields: `TextField` and `TextArea` take `inline` (no `Field` chrome, for a control whose label the view draws elsewhere), `look="bare"`, a bindable `element` for a caller that must focus or scroll it, and pass `role`, `aria-*` and `data-*` through to the control; `TextField` takes `accept` for its file form, which reports the chosen file through `onchange` and binds no value. `TextArea` takes `onclick` and `onscroll` for an editor's cursor and gutter sync. `RadioGroup` takes `legendHidden` where the view asks the question itself. Each default leaves every existing caller unchanged (link:components-fields.adoc[Fields and Forms]).
+
+[#shortcut-hint]
+=== The Key of a Control: `shortcut`
+
+A control whose act has a key names the key itself. `Button`, `Link` and `NavLink` take the prop `shortcut`, and an option of a `RadioGroup` takes the member `shortcut` (`RadioOption`): the id of a binding in the registry (`pm-web-app/src/lib/components/shortcuts.ts`, link:keyboard.adoc#rules[Keyboard, Rules of the Registry]). The prop binds no key; the view that owns the act registers the binding, and the control only shows it:
+
+[cols="1,3",options="header"]
+|===
+|Control |What `shortcut` adds while the binding is registered
+
+|`Button`
+|`aria-keyshortcuts` for a binding of one key or one combination, and the key in brackets after the advisory (`title`), or alone where the button has none. A sequence of keys (`g` then `1`) has no form in `aria-keyshortcuts`, so the control shows it in the advisory only. An `aria-keyshortcuts` the view passes itself stays where the prop adds none.
+
+|`Link`
+|The same as `Button`, with its `advisory` in the place of the title; only on the anchor, not on the text a link without a known address becomes.
+
+|`NavLink`, the rail's destination (`pm-web-app/src/lib/components/NavLink.svelte`; its props are `href`, `current`, `title`, `testId`, `shortcut`, `class`, `onActivate` and the `children` snippet)
+|`aria-keyshortcuts` only, and none for a sequence: the rail's own bindings are sequences (`g` then the destination's number), so a destination of the rail carries none today. Its `title` stays the destination's name on the collapsed rail.
+
+|An option of `RadioGroup`
+|`aria-keyshortcuts` on the option's radio, and the key as the `title` of the option's row or card.
+|===
+
+A binding that is not registered adds nothing, and neither does a single-key binding while the operator has switched the single keys off (link:keyboard.adoc#rules[Keyboard, Rules of the Registry]), so a control never names a key that does nothing. The visible form is the platform's (`⌘K` on macOS, `Ctrl+K` elsewhere); `aria-keyshortcuts` is the same on every platform.
 
 [#segmented-control]
 === SegmentedControl

@@ -105,7 +105,7 @@ class IdentityMarkWireTest {
                         map -> EndedWorkPage.fromMap(map).toMap()));
     }
 
-    private static Arguments recordCase(String name,Map<String, Object> base, String member, RoundTrip roundTrip) {
+    private static Arguments recordCase(String name, Map<String, Object> base, String member, RoundTrip roundTrip) {
         return Arguments.of(name, base, member, roundTrip);
     }
 

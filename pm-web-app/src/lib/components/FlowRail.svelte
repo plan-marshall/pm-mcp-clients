@@ -73,21 +73,6 @@
     /** The pill's test id. */
     testid?: string;
   }
-
-  /**
-   * @param event a key press
-   * @returns whether the press is `Alt`+`O`, the Flow / Outline switch key; the macOS option key
-   *   composes a character, so the code is read as well as the key
-   */
-  export function isAltOKey(event: KeyboardEvent): boolean {
-    if (!event.altKey || event.ctrlKey || event.metaKey) return false;
-    return (
-      event.code === 'KeyO' ||
-      event.key.toLowerCase() === 'o' ||
-      event.key === 'ø' ||
-      event.key === 'Ø'
-    );
-  }
 </script>
 
 <script lang="ts">

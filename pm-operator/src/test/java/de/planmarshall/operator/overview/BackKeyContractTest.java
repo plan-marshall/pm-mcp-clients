@@ -147,7 +147,8 @@ class BackKeyContractTest {
         return """
                             {"task_id":"TASK-003","role":"implement","harness":"claude","model":"sonnet",
                              "attempt":1,"duration_seconds":60,"tokens_so_far":100,
-                             "entries":[{"timestamp":"14:02:11","kind":"text","content":"wrote a line"}]}
+                             "entries":[{"format_version":1,"seq":1,"attempt":1,"source":"harness","kind":"text",
+                               "at":"2026-10-20T14:02:11Z","text":"wrote a line"}]}
                             """;
     }
 

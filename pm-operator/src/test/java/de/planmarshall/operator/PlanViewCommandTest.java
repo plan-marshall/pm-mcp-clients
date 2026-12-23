@@ -14,23 +14,37 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.operator.planview.ActivityKindsFixture;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("PlanViewCommandTest")
+@EnableGeneratorController
 class PlanViewCommandTest {
+
+    /** The zone the expected times of the activity are written in. */
+    private static final Clock UTC = Clock.fixed(Instant.parse("2026-12-23T15:00:00Z"), ZoneOffset.UTC);
 
     @TempDir
     Path tempDir;
@@ -270,106 +284,79 @@ class PlanViewCommandTest {
     @Test
     @DisplayName("renders worker task activity with model text, tools, and off-track warning")
     void shouldRenderWorkerTaskActivity() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/plans/fix-relay/tasks/TASK-003/activity".equals(request.target()) && "GET".equals(request.method())) {
-                response.json(200, """
-                                    {
-                                      "task_id": "TASK-003",
-                                      "role": "implement",
-                                      "harness": "claude",
-                                      "model": "sonnet",
-                                      "attempt": 1,
-                                      "duration_seconds": 360,
-                                      "tokens_so_far": 48000,
-                                      "entries": [
-                                        {
-                                          "timestamp": "14:02:11",
-                                          "kind": "text",
-                                          "content": "Reading the relay's transport before changing it."
-                                        },
-                                        {
-                                          "timestamp": "14:02:14",
-                                          "kind": "tool_call",
-                                          "tool_name": "read",
-                                          "tool_target": "pm-relay/src/main/java/Transport.java",
-                                          "tool_failed": false
-                                        },
-                                        {
-                                          "timestamp": "14:02:20",
-                                          "kind": "tool_call",
-                                          "tool_name": "bash",
-                                          "tool_target": "./mvnw test",
-                                          "tool_failed": true,
-                                          "size": "4 KiB"
-                                        },
-                                        {
-                                          "timestamp": "14:03:02",
-                                          "kind": "file_changed",
-                                          "files": ["pm-relay/src/main/java/Transport.java"]
-                                        }
-                                      ],
-                                      "off_track": {
-                                        "signal": "repeating",
-                                        "action": "shown",
-                                        "value": 5,
-                                        "threshold": 5
-                                      }
-                                    }
-                                    """);
-            } else {
-                response.send(404, null, "");
-            }
-        });
+        serveActivity("TASK-003", ActivityKindsFixture.activity(
+                            "\"off_track\":{\"signal\":\"repeating\",\"action\":\"shown\",\"value\":5,\"threshold\":5}",
+                            ActivityKindsFixture.entry(1, "14:02:11", "harness", "text",
+                                                "\"text\":\"Reading the relay's transport before changing it.\""),
+                            ActivityKindsFixture.entry(2, "14:02:14", "harness", "tool_call",
+                                                "\"tool\":{\"name\":\"read\",\"target\":\"pm-relay/src/main/java/Transport.java\"}"),
+                            ActivityKindsFixture.entry(3, "14:02:15", "harness", "tool_result",
+                                                "\"result\":{\"bytes\":2048,\"failed\":false}"),
+                            ActivityKindsFixture.entry(4, "14:02:20", "harness", "tool_call",
+                                                "\"tool\":{\"name\":\"bash\",\"target\":\"./mvnw test\"}"),
+                            ActivityKindsFixture.entry(5, "14:02:58", "harness", "tool_result",
+                                                "\"result\":{\"bytes\":4096,\"failed\":true}"),
+                            ActivityKindsFixture.entry(6, "14:03:02", "runtime", "file_changed",
+                                                "\"path\":\"pm-relay/src/main/java/Transport.java\"")));
 
-        int code = execute("plan", "fix-relay", "--task", "TASK-003");
+        int code = execute(UTC, "en", "plan", "fix-relay", "--task", "TASK-003");
         var output = out.toString();
 
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertTrue(output.contains("fix-relay · TASK-003")),
                             () -> assertTrue(output.contains("implement · claude sonnet · attempt 1")),
-                            () -> assertTrue(output.contains("wrote      Reading the relay's transport")),
-                            () -> assertTrue(output.contains("tool       read pm-relay/src/main/java/Transport.java")),
-                            () -> assertTrue(output.contains("failed · 4 KiB")),
-                            () -> assertTrue(output.contains("changed    pm-relay/src/main/java/Transport.java")),
+                            () -> assertTrue(output.contains("  14:02:11  wrote     Reading the relay's transport"), output),
+                            () -> assertTrue(output.contains(
+                                                "  14:02:14  tool      read pm-relay/src/main/java/Transport.java  2 KB"), output),
+                            () -> assertTrue(output.contains("  14:02:20  tool      bash ./mvnw test  failed · 4 KB"), output),
+                            () -> assertTrue(output.contains("  14:03:02  changed   pm-relay/src/main/java/Transport.java"),
+                                                output),
                             () -> assertTrue(output.contains("⚠ off track  repeating (5 of 5): shown"))
         );
     }
 
-    @Test
-    @DisplayName("sanitizes untrusted terminal control sequences in activity log")
-    void shouldSanitizeTerminalControlSequences() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/plans/fix-relay/tasks/TASK-INJECT/activity".equals(request.target()) && "GET".equals(request.method())) {
-                response.json(200, """
-                                    {
-                                      "task_id": "TASK-INJECT",
-                                      "role": "implement",
-                                      "harness": "claude",
-                                      "model": "sonnet",
-                                      "attempt": 1,
-                                      "duration_seconds": 60,
-                                      "tokens_so_far": 1000,
-                                      "entries": [
-                                        {
-                                          "timestamp": "14:00:00",
-                                          "kind": "text",
-                                          "content": "Malicious \\u001B[31mInjected\\u001B[0m text"
-                                        }
-                                      ]
-                                    }
-                                    """);
-            } else {
-                response.send(404, null, "");
-            }
-        });
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("prints one entry of each kind as the lines the full-screen level draws")
+    void shouldPrintTheLinesOfTheLevel(String locale) throws Exception {
+        serveActivity("TASK-003", ActivityKindsFixture.ALL_KINDS);
+        var expected = "de".equals(locale) ? ActivityKindsFixture.GERMAN : ActivityKindsFixture.ENGLISH;
 
-        int code = execute("plan", "fix-relay", "--task", "TASK-INJECT");
+        int code = execute(UTC, locale, "plan", "fix-relay", "--activity", "TASK-003");
+        var entryLines = out.toString().lines().filter(line -> line.startsWith("  14:")).toList();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(expected, entryLines));
+    }
+
+    @Test
+    @DisplayName("removes a control sequence from a text, a tool target, a path and a destination")
+    void shouldSanitizeTerminalControlSequences() throws Exception {
+        var esc = "\\u001B[31m";
+        var osc = "\\u001B]0;title\\u0007";
+        serveActivity("TASK-INJECT", ActivityKindsFixture.activity("",
+                            ActivityKindsFixture.entry(1, "14:00:00", "harness", "text",
+                                                "\"text\":\"Malicious " + esc + "Injected\\u001B[0m" + osc + " text\""),
+                            ActivityKindsFixture.entry(2, "14:00:01", "harness", "tool_call",
+                                                "\"tool\":{\"name\":\"bash\",\"target\":\"" + esc + "rm" + osc + " -rf\"}"),
+                            ActivityKindsFixture.entry(3, "14:00:02", "runtime", "file_changed",
+                                                "\"path\":\"" + esc + "a/" + osc + "b.java\""),
+                            ActivityKindsFixture.entry(4, "14:00:03", "server", "egress",
+                                                "\"egress\":{\"destination\":\"" + esc + "evil.example" + osc + ":443\"}")));
+
+        int code = execute(UTC, "en", "plan", "fix-relay", "--task", "TASK-INJECT");
         var output = out.toString();
 
-        assertEquals(0, code);
-        assertFalse(output.contains("\u001B[31m"), "Control sequence must be stripped");
-        assertTrue(output.contains("Malicious Injected text"));
+        assertAll(
+                            () -> assertEquals(0, code),
+                            () -> assertFalse(output.contains("\u001B"), "no control sequence reaches the terminal"),
+                            () -> assertFalse(output.contains("\u0007"), "no control character reaches the terminal"),
+                            () -> assertTrue(output.contains("  14:00:00  wrote     Malicious Injected text"), output),
+                            () -> assertTrue(output.contains("  14:00:01  tool      bash rm -rf"), output),
+                            () -> assertTrue(output.contains("  14:00:02  changed   a/b.java"), output),
+                            () -> assertTrue(output.contains("  14:00:03  refused   connection to evil.example:443"), output));
     }
 
     @Test
@@ -509,62 +496,44 @@ class PlanViewCommandTest {
     }
 
     @Test
-    @DisplayName("renders rich task activity entries including questions, files changed, and links")
-    void shouldRenderRichTaskActivity() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/plans/fix-relay/tasks/TASK-RICH/activity".equals(request.target())) {
-                response.json(200, """
-                                    {
-                                      "task_id": "TASK-RICH",
-                                      "role": "audit",
-                                      "harness": "opencode",
-                                      "model": "deepseek",
-                                      "attempt": 2,
-                                      "duration_seconds": 120,
-                                      "tokens_so_far": 8500,
-                                      "entries": [
-                                        {
-                                          "timestamp": "12:00:01",
-                                          "kind": "tool",
-                                          "tool_name": "pytest",
-                                          "tool_target": "tests/",
-                                          "tool_failed": true,
-                                          "size": "12 KiB"
-                                        },
-                                        {
-                                          "timestamp": "12:00:05",
-                                          "kind": "file_changed",
-                                          "files": ["pom.xml", "README.md"]
-                                        },
-                                        {
-                                          "timestamp": "12:00:10",
-                                          "kind": "questions_asked",
-                                          "content": "Should we rebase?"
-                                        },
-                                        {
-                                          "timestamp": "12:00:15",
-                                          "kind": "link",
-                                          "tool_target": "https://example.com/log"
-                                        }
-                                      ]
-                                    }
-                                    """);
-            } else {
-                response.send(404, null, "");
-            }
-        });
+    @DisplayName("prints generated values of an entry as they came")
+    void shouldPrintGeneratedValues() throws Exception {
+        var text = Generators.letterStrings(8, 24).next();
+        var path = Generators.letterStrings(4, 12).next() + "/" + Generators.letterStrings(4, 12).next() + ".java";
+        var questionId = "Q-" + Generators.integers(100, 999999).next();
+        serveActivity("TASK-003", ActivityKindsFixture.activity("",
+                            ActivityKindsFixture.entry(1, "12:00:01", "harness", "text", "\"text\":\"" + text + "\""),
+                            ActivityKindsFixture.entry(2, "12:00:05", "runtime", "file_changed", "\"path\":\"" + path + "\""),
+                            ActivityKindsFixture.entry(3, "12:00:10", "server", "question",
+                                                "\"question_id\":\"" + questionId + "\"")));
 
-        int code = execute("plan", "fix-relay", "--task", "TASK-RICH");
+        int code = execute(UTC, "en", "plan", "fix-relay", "--task", "TASK-003");
         var output = out.toString();
 
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("TASK-RICH")),
-                            () -> assertTrue(output.contains("pytest tests/")),
-                            () -> assertTrue(output.contains("failed · 12 KiB")),
-                            () -> assertTrue(output.contains("changed    pom.xml, README.md")),
-                            () -> assertTrue(output.contains("asked      Should we rebase?")),
-                            () -> assertTrue(output.contains("link       https://example.com/log"))
-        );
+                            () -> assertTrue(output.contains("fix-relay · TASK-003"), output),
+                            () -> assertTrue(output.contains("  12:00:01  wrote     " + text), output),
+                            () -> assertTrue(output.contains("  12:00:05  changed   " + path), output),
+                            () -> assertTrue(output.contains("  12:00:10  asked     " + questionId), output));
+    }
+
+    private void serveActivity(String taskId, String body) throws IOException {
+        var target = "/api/v1/plans/fix-relay/tasks/" + taskId + "/activity";
+        fixture.start((request, response) -> {
+            if (target.equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, body);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+    }
+
+    private int execute(Clock clock, String locale, String... args) {
+        var env = new HashMap<>(fixture.environment());
+        env.put("TERM", "dumb");
+        var context = new OperatorContext(env, tempDir, true, new ClientEnvironment(locale, false, List.of(), Map.of()),
+                            null, null, clock);
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
 }

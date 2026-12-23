@@ -9,21 +9,34 @@
  */
 package de.planmarshall.mock;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
 
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -35,8 +48,11 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
+import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.process.ActivityEntry;
 import de.planmarshall.api.process.ActivityEntryKind;
+import de.planmarshall.api.process.ActivityEvent;
 import de.planmarshall.api.process.EpicProcess;
 import de.planmarshall.api.process.LeafTask;
 import de.planmarshall.api.process.NodeState;
@@ -222,17 +238,35 @@ class PlanViewScenarioTest {
                 assertEquals(OffTrackSignal.REPEATING, OffTrackSignal.fromValue(activity.offTrack().signal()));
                 assertFalse(activity.entries().isEmpty());
 
-                var kinds = activity.entries().stream()
-                        .map(entry -> ActivityEntryKind.fromValue(entry.kind())).toList();
-                assertTrue(kinds.contains(ActivityEntryKind.MODEL_TEXT));
+                var kinds = activity.entries().stream().map(ActivityEntry::knownKind).toList();
+                assertTrue(kinds.contains(ActivityEntryKind.TEXT));
                 assertTrue(kinds.contains(ActivityEntryKind.TOOL_CALL));
-                assertTrue(kinds.contains(ActivityEntryKind.FILES_CHANGED));
-                assertTrue(kinds.contains(ActivityEntryKind.QUESTIONS_ASKED));
+                assertTrue(kinds.contains(ActivityEntryKind.FILE_CHANGED));
+                assertTrue(kinds.contains(ActivityEntryKind.QUESTION));
+            }
+        }
 
-                var failedTool = activity.entries().stream()
-                        .filter(entry -> entry.toolFailed() && "bash".equals(entry.toolName()))
+        @Test
+        @DisplayName("serves a failed tool call as two entries, the call and its result")
+        void failedToolCallIsTwoEntries() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#process.failed-tool")) {
+                var entries = TaskActivity.fromJson(
+                        get(runtime, "/api/v1/plans/fix-relay/tasks/TASK-003/activity").bodyText()).entries();
+
+                var call = entries.stream()
+                        .filter(entry -> entry.tool() != null && "bash".equals(entry.tool().name()))
                         .findFirst().orElseThrow();
-                assertEquals("bash", failedTool.toolName());
+                var result = entries.stream()
+                        .filter(entry -> entry.seq() > call.seq() && entry.result() != null)
+                        .findFirst().orElseThrow();
+
+                assertAll(
+                        () -> assertEquals(ActivityEntryKind.TOOL_CALL, call.knownKind()),
+                        () -> assertEquals(new ActivityEntry.Tool("bash", "./mvnw -pl pm-relay test"), call.tool()),
+                        () -> assertNull(call.result(), "the call carries no result of its own"),
+                        () -> assertEquals(ActivityEntryKind.TOOL_RESULT, result.knownKind()),
+                        () -> assertEquals(call.attempt(), result.attempt()),
+                        () -> assertEquals(new ActivityEntry.Result(4096L, true), result.result()));
             }
         }
 
@@ -244,17 +278,19 @@ class PlanViewScenarioTest {
                         get(runtime, "/api/v1/plans/fix-relay/tasks/TASK-001/activity").bodyText());
                 assertEquals("TASK-001", activity.taskId());
                 assertEquals(25_000, activity.tokensSoFar());
-                assertEquals(ActivityEntryKind.ANSWER_ACK,
-                        ActivityEntryKind.fromValue(activity.entries().getLast().kind()));
+                assertEquals(ActivityEntryKind.ATTEMPT_END, activity.entries().getLast().knownKind());
+                assertEquals("closed", activity.entries().getLast().end());
             }
         }
 
         @Test
-        @DisplayName("streams a live activity event on the task's own stream")
+        @DisplayName("streams the event activity with an entry of the journal on the task's own stream")
         void activityStream() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
                 var client = new UnixSocketHttpClient(runtime.socketPath());
                 var auth = "Bearer " + runtime.token();
+                var served = TaskActivity.fromJson(
+                        get(runtime, "/api/v1/plans/fix-relay/tasks/TASK-003/activity").bodyText()).entries();
 
                 try (var exchange = client.open(HttpRequest
                              .get("/api/v1/plans/fix-relay/tasks/TASK-003/activity/events")
@@ -262,10 +298,42 @@ class PlanViewScenarioTest {
                     assertTrue(exchange.isEventStream());
                     var event = exchange.events().next();
                     assertNotNull(event);
-                    assertEquals("task.activity", event.event());
-                    var data = JsonTree.asObject(JsonTree.parse(event.data()));
-                    assertEquals("assistant_text", JsonTree.string(data, "kind"));
-                    assertTrue(JsonTree.string(data, "text").contains("Analyzing"));
+                    assertEquals("activity", event.event());
+                    assertEquals(ActivityEvent.EVENT_NAME, event.event());
+                    var entry = ActivityEvent.fromJson(event.data()).entry();
+                    assertAll(
+                            () -> assertEquals(ActivityEntryKind.TEXT, entry.knownKind()),
+                            () -> assertEquals("harness", entry.source()),
+                            () -> assertEquals(served.getLast().seq() + 1, entry.seq()),
+                            () -> assertEquals(1, entry.attempt()),
+                            () -> assertDoesNotThrow(() -> Instant.parse(entry.at())),
+                            () -> assertEquals("Analyzing module dependencies...", entry.text()));
+                    assertEquals(List.of(), violations("stream", List.of(
+                            withoutEnvelope(JsonTree.asObject(JsonTree.parse(event.data()))))));
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("seeds a task without a route of its own one position above the entries its read answers")
+        void activityStreamOfATemplateTask() throws Exception {
+            var taskId = "TASK-" + Generators.integers(900, 999).next();
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var path = "/api/v1/plans/fix-relay/tasks/" + taskId + "/activity";
+                var served = TaskActivity.fromJson(get(runtime, path).bodyText()).entries();
+
+                try (var exchange = client.open(HttpRequest.get(path + "/events")
+                             .withHeader(AUTH_HEADER, "Bearer " + runtime.token()))) {
+                    var event = exchange.events().next();
+                    assertNotNull(event);
+                    var entry = ActivityEvent.fromJson(event.data()).entry();
+
+                    assertAll(
+                            () -> assertFalse(served.isEmpty(), "the template answers the task's read"),
+                            () -> assertEquals(served.getLast().seq() + 1, entry.seq()),
+                            () -> assertTrue(served.stream().noneMatch(held -> held.seq() == entry.seq()),
+                                    "the live entry takes no position the read already answered"));
                 }
             }
         }
@@ -430,5 +498,303 @@ class PlanViewScenarioTest {
     private static HttpResponse get(MockRuntime runtime, String path) throws Exception {
         return new UnixSocketHttpClient(runtime.socketPath())
                 .send(HttpRequest.get(path).withHeader(AUTH_HEADER, "Bearer " + runtime.token()));
+    }
+
+    @Nested
+    @DisplayName("The activity entries the scenarios serve")
+    class ServedEntries {
+
+        @Test
+        @DisplayName("are entries of the journal: its required members, its closed kinds, and no other member, nested ones included")
+        void areJournalEntries() throws Exception {
+            var journals = new ArrayList<List<Map<String, Object>>>();
+            var found = new ArrayList<String>();
+            for (var resource : SCENARIO_RESOURCES) {
+                var before = journals.size();
+                collectJournals(JsonTree.parse(scenario(resource)), journals);
+                for (int index = before; index < journals.size(); index++) {
+                    found.addAll(violations(resource + " journal " + (index - before), journals.get(index)));
+                }
+            }
+            var kinds = journals.stream().flatMap(List::stream)
+                    .map(entry -> JsonTree.string(entry, "kind")).collect(Collectors.toCollection(TreeSet::new));
+
+            assertAll(
+                    () -> assertEquals(List.of(), found),
+                    () -> assertEquals(17, journals.size(), "the journals of both scenarios"),
+                    () -> assertEquals(new TreeSet<>(KINDS), kinds, "every kind is served at least once"));
+        }
+
+        @Test
+        @DisplayName("refuse a nested member that lacks what its schema requires or carries another member")
+        void refuseAMalformedNestedMember() {
+            var name = Generators.letterStrings(3, 8).next();
+            var bytes = Generators.integers(0, 1_000_000).next();
+            var call = head(1, "tool_call");
+            call.put("tool", Map.of("name", name));
+            var result = head(2, "tool_result");
+            result.put("result", Map.of("bytes", bytes, "failed", false, "content", name));
+
+            var found = violations("nested", List.of(call, result));
+
+            assertEquals(List.of(
+                    "nested[0]: member tool lacks target",
+                    "nested[1]: member result carries content, which is not in the schema"), found);
+        }
+
+        @Test
+        @DisplayName("refuse a value of the wrong type before the lenient reader drops or rounds it")
+        void refuseAValueOfTheWrongType() {
+            var name = Generators.letterStrings(3, 8).next();
+            var fraction = Generators.integers(1, 1_000).next() + 0.5;
+            var text = head(1, "text");
+            text.put("format_version", 1.5);
+            text.put("seq", fraction);
+            text.put("attempt", 1.5);
+            text.put("text", name);
+            var call = head(1_001, "tool_call");
+            var tool = new LinkedHashMap<String, Object>();
+            tool.put("name", name);
+            tool.put("target", 7);
+            call.put("tool", tool);
+            var result = head(1_002, "tool_result");
+            result.put("result", Map.of("bytes", String.valueOf(fraction), "failed", "true"));
+
+            var found = violations("typed", List.of(text, call, result));
+
+            assertAll(
+                    () -> assertTrue(found.contains("typed[0]: member format_version is no integer"), found::toString),
+                    () -> assertTrue(found.contains("typed[0]: member seq is no integer"), found::toString),
+                    () -> assertTrue(found.contains("typed[0]: member attempt is no integer"), found::toString),
+                    () -> assertTrue(found.contains("typed[1]: member tool carries target of the wrong type"),
+                            found::toString),
+                    () -> assertTrue(found.contains("typed[2]: member result carries bytes of the wrong type"),
+                            found::toString),
+                    () -> assertTrue(found.contains("typed[2]: member result carries failed of the wrong type"),
+                            found::toString));
+        }
+
+        @Test
+        @DisplayName("accept an integer head and a target that is null")
+        void acceptAnIntegerHeadAndANullTarget() {
+            var call = head(Generators.integers(1, 1_000).next(), "tool_call");
+            var tool = new LinkedHashMap<String, @Nullable Object>();
+            tool.put("name", Generators.letterStrings(3, 8).next());
+            tool.put("target", null);
+            call.put("tool", tool);
+
+            assertEquals(List.of(), violations("valid", List.of(call)));
+        }
+
+        @Test
+        @DisplayName("refuse the flat form the clients read before")
+        void refuseTheFlatForm() {
+            var flat = Map.<String, Object>of("timestamp", Generators.letterStrings(3, 8).next(), "kind", "tool",
+                    "tool_name", Generators.letterStrings(3, 8).next(),
+                    "tool_target", Generators.letterStrings(3, 8).next(), "tool_failed", true,
+                    "size", Generators.letterStrings(3, 8).next());
+
+            var found = violations("flat", List.of(flat));
+
+            assertAll(
+                    () -> assertTrue(found.contains("flat[0]: member timestamp is not in the schema"), found::toString),
+                    () -> assertTrue(found.contains("flat[0]: member tool_name is not in the schema"), found::toString),
+                    () -> assertTrue(found.contains("flat[0]: required member at is missing"), found::toString),
+                    () -> assertTrue(found.contains("flat[0]: kind tool is outside the closed list"), found::toString));
+        }
+    }
+
+    private static final List<String> SCENARIO_RESOURCES =
+            List.of("scenarios/fully-onboarded.json", "scenarios/running-work.json");
+
+    /** The members the journal's closed schema allows in an entry. */
+    private static final Set<String> MEMBERS = Set.of("format_version", "seq", "attempt", "source", "kind", "at",
+            "text", "truncated", "tool", "result", "path", "stop_reason", "usage", "link", "question_id", "signal",
+            "egress", "launch_model", "served_model", "end", "unmapped_lines");
+
+    private static final List<String> REQUIRED = List.of("format_version", "seq", "attempt", "source", "kind", "at");
+
+    private static final List<String> KINDS = List.of("text", "tool_call", "tool_result", "file_changed", "turn",
+            "link", "question", "answer_ack", "signal", "egress", "model_differs", "attempt_end");
+
+    private static final Set<String> SOURCES = Set.of("harness", "runtime", "server");
+
+    /** The members of the head the schema types as integers. */
+    private static final List<String> INTEGERS = List.of("format_version", "seq", "attempt", "unmapped_lines");
+
+    /**
+     * The nested members of the schema with the members each one requires, which are all it allows,
+     * and the type of each.
+     */
+    private static final Map<String, Map<String, Shape>> NESTED = Map.of(
+            "tool", Map.of("name", Shape.TEXT, "target", Shape.TEXT_OR_NULL),
+            "result", Map.of("bytes", Shape.INTEGER, "failed", Shape.BOOLEAN),
+            "link", Map.of("rel", Shape.TEXT, "target", Shape.TEXT_OR_NULL),
+            "signal", Map.of("signal", Shape.TEXT, "action", Shape.TEXT),
+            "egress", Map.of("destination", Shape.TEXT));
+
+    private static final Set<String> RELATIONS = Set.of("ack", "submit", "ask", "consult", "yield", "infeasible");
+
+    private static String scenario(String resource) throws IOException {
+        try (var in = PlanViewScenarioTest.class.getClassLoader().getResourceAsStream(resource)) {
+            assertNotNull(in, resource);
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    /**
+     * Collects every activity journal of a scenario: the {@code entries} of each object that names a
+     * task, wherever the scenario holds it (a route's representation or a state's own routes).
+     */
+    @SuppressWarnings("unchecked")
+    private static void collectJournals(Object tree, List<List<Map<String, Object>>> journals) {
+        if (tree instanceof Map<?, ?> map) {
+            if (map.get("task_id") instanceof String && map.get("entries") instanceof List<?> entries) {
+                journals.add((List<Map<String, Object>>) entries);
+            }
+            map.values().forEach(value -> collectJournals(value, journals));
+        } else if (tree instanceof List<?> list) {
+            list.forEach(value -> collectJournals(value, journals));
+        }
+    }
+
+    /**
+     * @param data the {@code data} object of a stream event
+     * @return the entry it carries: the object without the envelope's own {@code event} and {@code scope}
+     */
+    private static Map<String, Object> withoutEnvelope(Map<String, Object> data) {
+        var entry = new LinkedHashMap<>(data);
+        entry.remove("event");
+        entry.remove("scope");
+        return entry;
+    }
+
+    /**
+     * @param label   what the journal is called in a violation
+     * @param journal the entries of one journal, in the order served
+     * @return what in them the journal's schema does not allow, empty when they are entries of the journal
+     */
+    private static List<String> violations(String label, List<Map<String, Object>> journal) {
+        var found = new ArrayList<String>();
+        long lastSeq = 0;
+        for (int index = 0; index < journal.size(); index++) {
+            var raw = journal.get(index);
+            var at = label + "[" + index + "]";
+            raw.keySet().stream().filter(member -> !MEMBERS.contains(member)).sorted()
+                    .forEach(member -> found.add(at + ": member " + member + " is not in the schema"));
+            REQUIRED.stream().filter(member -> raw.get(member) == null)
+                    .forEach(member -> found.add(at + ": required member " + member + " is missing"));
+            INTEGERS.stream().filter(member -> raw.get(member) != null && !Shape.INTEGER.holds(raw.get(member)))
+                    .forEach(member -> found.add(at + ": member " + member + " is no integer"));
+            NESTED.forEach((member, shapes) -> nestedViolations(found, at, member, shapes, raw.get(member)));
+            var entry = ActivityEntry.fromMap(raw);
+            var version = JsonTree.number(raw, "format_version");
+            check(found, version != null && version.intValue() == 1, at + ": format_version is not 1");
+            check(found, entry.seq() > lastSeq, at + ": seq " + entry.seq() + " does not rise");
+            check(found, entry.attempt() >= 1, at + ": attempt " + entry.attempt() + " is below 1");
+            check(found, SOURCES.contains(entry.source()), at + ": source " + entry.source() + " is unknown");
+            check(found, KINDS.contains(entry.kind()), at + ": kind " + entry.kind() + " is outside the closed list");
+            check(found, isInstant(entry.at()), at + ": at is no instant");
+            check(found, carriesItsMember(entry), at + ": the member of kind " + entry.kind() + " is missing");
+            lastSeq = Math.max(lastSeq, entry.seq());
+        }
+        return found;
+    }
+
+    /**
+     * A nested member of the journal's schema is closed and requires every member it names; only a
+     * {@code target} may be {@code null}.
+     */
+    private static void nestedViolations(List<String> found, String at, String member, Map<String, Shape> shapes,
+            @Nullable Object value) {
+        if (!(value instanceof Map<?, ?> nested)) {
+            return;
+        }
+        nested.keySet().stream().map(String::valueOf).filter(name -> !shapes.containsKey(name)).sorted()
+                .forEach(name -> found.add(at + ": member " + member + " carries " + name
+                        + ", which is not in the schema"));
+        shapes.forEach((name, shape) -> {
+            if (!nested.containsKey(name)) {
+                found.add(at + ": member " + member + " lacks " + name);
+            } else if (!shape.holds(nested.get(name))) {
+                found.add(at + ": member " + member + " carries " + name + " of the wrong type");
+            }
+        });
+    }
+
+    /** The type the schema gives a member, checked on the value as the scenario carries it. */
+    private enum Shape {
+        TEXT, TEXT_OR_NULL, INTEGER, BOOLEAN;
+
+        boolean holds(@Nullable Object value) {
+            return switch (this) {
+                case TEXT -> value instanceof String;
+                case TEXT_OR_NULL -> value == null || value instanceof String;
+                case INTEGER -> isInteger(value);
+                case BOOLEAN -> value instanceof Boolean;
+            };
+        }
+
+        private static boolean isInteger(@Nullable Object value) {
+            return switch (value) {
+                case Integer _ -> true;
+                case Long _ -> true;
+                case JsonNumber(String text) -> text.matches("-?\\d+");
+                case null, default -> false;
+            };
+        }
+    }
+
+    /**
+     * @param seq  the entry's position
+     * @param kind the entry's kind
+     * @return the head of a valid entry of that kind, at a generated instant, to which a test adds members
+     */
+    private static Map<String, @Nullable Object> head(int seq, String kind) {
+        var head = new LinkedHashMap<String, @Nullable Object>();
+        head.put("format_version", 1);
+        head.put("seq", seq);
+        head.put("attempt", 1);
+        head.put("source", "harness");
+        head.put("kind", kind);
+        head.put("at", Instant.ofEpochSecond(Generators.integers(0, Integer.MAX_VALUE).next()).toString());
+        return head;
+    }
+
+    private static void check(List<String> found, boolean holds, String violation) {
+        if (!holds) {
+            found.add(violation);
+        }
+    }
+
+    private static boolean isInstant(String at) {
+        try {
+            Instant.parse(at);
+            return true;
+        } catch (DateTimeParseException _) {
+            return false;
+        }
+    }
+
+    private static boolean carriesItsMember(ActivityEntry entry) {
+        var kind = entry.knownKind();
+        if (kind == null) {
+            return false;
+        }
+        var link = entry.link();
+        var questionId = entry.questionId();
+        return switch (kind) {
+            case TEXT -> entry.text() != null;
+            case TOOL_CALL -> entry.tool() != null;
+            case TOOL_RESULT -> entry.result() != null;
+            case FILE_CHANGED -> entry.path() != null;
+            case TURN -> true;
+            case LINK -> link != null && RELATIONS.contains(link.rel());
+            case QUESTION, ANSWER_ACK -> questionId != null && questionId.matches("^Q-[0-9]{3,6}$");
+            case SIGNAL -> entry.signal() != null;
+            case EGRESS -> entry.egress() != null;
+            case MODEL_DIFFERS -> entry.launchModel() != null && entry.servedModel() != null;
+            case ATTEMPT_END -> entry.end() != null;
+        };
     }
 }
