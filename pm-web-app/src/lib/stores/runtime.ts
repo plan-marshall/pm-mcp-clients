@@ -130,6 +130,12 @@ export interface RuntimeState {
   /** What the column engine announces after a window shift, in the frame's polite live region. */
   quietNavigationNotice?: string | null;
   projectEventNotice?: string | null;
+  /**
+   * Counts the events that announce a changed identity mark. A place that draws a mark from a
+   * record of its own reads that record again when the count moves; unlike the notice above, a
+   * later project event in the same chunk of the stream never replaces it.
+   */
+  identityMarkChanges?: number;
   selectedPlanId?: string | null;
   selectedEpicId?: string | null;
   selectedProjectId?: string | null;
@@ -252,6 +258,7 @@ const initialState: RuntimeState = {
   quietDecisionNotice: null,
   quietNavigationNotice: null,
   projectEventNotice: null,
+  identityMarkChanges: 0,
   selectedPlanId: null,
   selectedEpicId: null,
   selectedProjectId: null,
@@ -1738,6 +1745,21 @@ function handleCleanupEvent(event: string, data: unknown): void {
   void fallBackFromCleanup(payload.job_id ?? null);
 }
 
+/**
+ * Reads the epic the shell holds again, for its mark and its project's: the trail and the tab draw
+ * them on every route of the epic, also on one whose view reads the epic only once. A failed read
+ * and an epic that is no longer the one held change nothing.
+ */
+async function readCurrentEpicResourceAgain(): Promise<void> {
+  const held = get(runtimeStore).currentEpicResource;
+  if (!held) return;
+  const fresh = await apiClient.getEpicResource(held.epic_id).catch(() => null);
+  if (!fresh || fresh.epic_id !== held.epic_id) return;
+  runtimeStore.update((s) =>
+    s.currentEpicResource?.epic_id === held.epic_id ? { ...s, currentEpicResource: fresh } : s,
+  );
+}
+
 export function handleRuntimeEvent(event: string, data: unknown): void {
   if (event === 'stream.closed') {
     if ((data as { reason?: string })?.reason === 'listener_closed') {
@@ -1754,11 +1776,17 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
   } else if (CLEANUP_EVENTS.has(event)) {
     handleCleanupEvent(event, data);
   } else if (refreshesProjectView(event)) {
-    runtimeStore.update((s) => ({ ...s, projectEventNotice: `${event}_${Date.now()}` }));
-    if (changesIdentityMark(event)) {
+    const marks = changesIdentityMark(event) ? 1 : 0;
+    runtimeStore.update((s) => ({
+      ...s,
+      projectEventNotice: `${event}_${Date.now()}`,
+      identityMarkChanges: (s.identityMarkChanges ?? 0) + marks,
+    }));
+    if (marks > 0) {
       // The list of what waits names the project and the epic of every row by their marks, and
       // only the read carries a mark: the list is read again, as every view reads its own record.
       void handleNeedsOperatorChanged();
+      void readCurrentEpicResourceAgain();
     }
   } else if (event === 'onboarding.step_completed') {
     void loadOnboardingState();

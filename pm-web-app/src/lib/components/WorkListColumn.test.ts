@@ -186,7 +186,11 @@ describe('WorkListColumn component', () => {
         const row = await screen.findByTestId('work-item-relay-hardening');
         expect(row.querySelector('.epic-mark')).toBeNull();
 
-        runtime.runtimeStore.update((state) => ({ ...state, projectEventNotice: `${event}_1` }));
+        vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue({ items: [] } as never);
+        // The store counts the mark events; a project event that follows in the same chunk of the
+        // stream replaces the notice, never the count.
+        runtime.handleRuntimeEvent(event, { project_id: 'pm-mcp-clients' });
+        runtime.handleRuntimeEvent('project.changed', { project_id: 'pm-mcp-clients' });
 
         await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
         await waitFor(() =>

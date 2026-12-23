@@ -17,7 +17,6 @@
     type ActiveEpicSummary,
     type IdentityMarkRecord,
   } from '../api/client';
-  import { changesIdentityMark } from '../stores/refreshEvents';
   import { runtimeStore, openPlanView, openEpicView, addressOfState } from '../stores/runtime';
   import { writeAddress } from '../navigation/history';
   import UpLink from './UpLink.svelte';
@@ -85,18 +84,16 @@
   });
 
   // The rows of the epics carry their marks, and only the read carries a mark: a changed mark of
-  // the project or of one of its epics reads the project again. The store stamps every project
-  // event as `<name>_<time>`, so each one is a new value and is read once.
-  let lastMarkNotice: string | null = null;
+  // the project or of one of its epics reads the project again. The store counts those events, so
+  // one that is followed by another project event in the same chunk of the stream is not lost.
+  let seenMarkChanges = get(runtimeStore).identityMarkChanges ?? 0;
   $effect(() => {
-    const notice = $runtimeStore.projectEventNotice ?? null;
-    if (notice === null || notice === lastMarkNotice) return;
-    lastMarkNotice = notice;
-    if (changesIdentityMark(notice.slice(0, notice.lastIndexOf('_')))) {
-      untrack(() => {
-        void loadDetail();
-      });
-    }
+    const changes = $runtimeStore.identityMarkChanges ?? 0;
+    if (changes === seenMarkChanges) return;
+    seenMarkChanges = changes;
+    untrack(() => {
+      void loadDetail();
+    });
   });
 
   /**

@@ -10,6 +10,7 @@ import {
 } from '../stores/attention';
 import { apiClient, type ProjectSummary } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
+import { runtimeStore } from '../stores/runtime';
 import { loadMessages } from '../../test/catalogue-fixture';
 
 /**
@@ -441,6 +442,36 @@ describe('InboxView component', () => {
           Array.from(row.querySelectorAll('.kind-mark')).map((icon) => icon.getAttribute('data-kind')),
         ),
       ).toEqual([['plan'], ['epic'], ['project']]);
+    });
+
+    it('reads the projects of the empty list again when a mark changed', async () => {
+      seedList([]);
+      const read = vi
+        .spyOn(apiClient, 'getProjects')
+        .mockResolvedValueOnce({
+          projects: [projectOf({ project_id: 'pm-mcp-clients', active_plans_count: 2, mark: CL })],
+        })
+        .mockResolvedValue({
+          projects: [
+            projectOf({
+              project_id: 'pm-mcp-clients',
+              active_plans_count: 2,
+              mark: { letters: 'C2', colour: 'rust' },
+            }),
+          ],
+        });
+      render(InboxView);
+      const running = await screen.findByTestId('inbox-running-projects');
+      expect(running.querySelector('.identity-mark')).toHaveAttribute('title', 'CL');
+
+      runtimeStore.update((s) => ({ ...s, identityMarkChanges: (s.identityMarkChanges ?? 0) + 1 }));
+
+      await vi.waitFor(() =>
+        expect(
+          screen.getByTestId('inbox-running-projects').querySelector('.identity-mark'),
+        ).toHaveAttribute('title', 'C2'),
+      );
+      expect(read).toHaveBeenCalledTimes(2);
     });
 
     it('draws the mark of each project with running work in the empty list', async () => {

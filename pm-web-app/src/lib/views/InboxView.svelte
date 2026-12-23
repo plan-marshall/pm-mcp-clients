@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
+  import { get } from 'svelte/store';
   import { t, currentLocale } from '../i18n';
   import { formatTime } from '../display/format';
   import SubjectMark from '../components/SubjectMark.svelte';
@@ -15,7 +16,7 @@
   import { projectCountsText } from '../display/projectCounts';
   import { blockWordText } from '../display/decisionBlocks';
   import { parseAddress } from '../routes';
-  import { openAddress } from '../stores/runtime';
+  import { openAddress, runtimeStore } from '../stores/runtime';
   import {
     attentionActLabelOf,
     attentionDecisionOf,
@@ -74,17 +75,36 @@
     }),
   );
 
-  onMount(() => {
-    void loadAttention();
+  /** Counts the reads of the projects: the one asked for last is the one that is shown. */
+  let projectsRead = 0;
+
+  /** Reads the projects with running work, which the empty list names by their marks. */
+  function readProjects(): void {
+    const read = ++projectsRead;
     void apiClient
       .getProjects()
       .then((summary) => {
-        projects = summary.projects ?? [];
+        if (read === projectsRead) projects = summary.projects ?? [];
       })
       .catch(() => {
         // The empty state's running work is a courtesy: a failed read leaves it out, never stalls
         // the list the page is.
       });
+  }
+
+  onMount(() => {
+    void loadAttention();
+    readProjects();
+  });
+
+  // The projects carry their marks, and only the read carries a mark: a changed mark reads them
+  // again, as the list of what waits is read again by its store.
+  let seenMarkChanges = get(runtimeStore).identityMarkChanges ?? 0;
+  $effect(() => {
+    const changes = $runtimeStore.identityMarkChanges ?? 0;
+    if (changes === seenMarkChanges) return;
+    seenMarkChanges = changes;
+    untrack(readProjects);
   });
 
   /**

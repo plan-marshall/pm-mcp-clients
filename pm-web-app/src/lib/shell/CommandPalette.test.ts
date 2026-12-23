@@ -4,6 +4,7 @@ import FilterInput from '../components/FilterInput.svelte';
 import { registerShortcut } from '../components/shortcuts';
 import CommandPalette from './CommandPalette.svelte';
 import { apiClient } from '../api/client';
+import { runtimeStore } from '../stores/runtime';
 import {
   commandPaletteOpen,
   searchIndexStore,
@@ -255,6 +256,38 @@ describe('the command palette listbox', () => {
       const icon = plan.querySelector('.kind-mark') as HTMLElement;
       expect(icon).toHaveAttribute('data-kind', 'plan');
       expect(mark.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('reads the text of the open palette again when a mark changed, and draws the new mark', async () => {
+      openPalette({
+        text: 'rel',
+        matches: [
+          { ...PLAN_MATCH, project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients', mark: CL } },
+        ],
+        status: 'done',
+      });
+      const find = vi.spyOn(apiClient, 'findWork').mockResolvedValue({
+        matches: [
+          {
+            ...PLAN_MATCH,
+            project: {
+              id: 'pm-mcp-clients',
+              title: 'pm-mcp-clients',
+              mark: { letters: 'C2', colour: 'rust' },
+            },
+          },
+        ],
+      } as never);
+      render(CommandPalette);
+      expect(optionOf('plan').querySelector('.identity-mark')).toHaveAttribute('aria-label', 'CL');
+
+      runtimeStore.update((s) => ({ ...s, identityMarkChanges: (s.identityMarkChanges ?? 0) + 1 }));
+
+      await waitFor(() =>
+        expect(optionOf('plan').querySelector('.identity-mark')).toHaveAttribute('aria-label', 'C2'),
+      );
+      expect(find).toHaveBeenCalledTimes(1);
+      expect(find.mock.calls[0][0]).toBe('rel');
     });
 
     it('draws the kind icon, and no mark, for matches whose records carry none', () => {

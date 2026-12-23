@@ -1210,6 +1210,53 @@ describe('the runtime events the store follows', () => {
     },
   );
 
+  it.each(['project.mark_changed', 'epic.mark_changed'])(
+    'counts %s for the places that read their own record, and keeps the count across a later project event',
+    (event) => {
+      vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue({ items: [] } as never);
+      const before = get(runtimeStore).identityMarkChanges ?? 0;
+
+      handleRuntimeEvent(event, { project_id: 'pm-mcp-clients' });
+      handleRuntimeEvent('project.changed', { project_id: 'pm-mcp-clients' });
+
+      expect(get(runtimeStore).identityMarkChanges).toBe(before + 1);
+      expect(get(runtimeStore).projectEventNotice).toMatch(/^project\.changed_/);
+    },
+  );
+
+  it('reads the epic the shell holds again on a mark event, and leaves another epic alone', async () => {
+    vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue({ items: [] } as never);
+    const held = { epic_id: 'relay-hardening', project_id: 'pm-mcp-clients' };
+    const read = vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue({
+      ...held,
+      mark: { letters: 'RH', colour: 'tone:2' },
+      project_mark: { letters: 'C2', colour: 'rust' },
+    } as never);
+    runtimeStore.update((s) => ({ ...s, currentEpicResource: held as never }));
+
+    handleRuntimeEvent('epic.mark_changed', { epic_id: 'relay-hardening' });
+
+    await vi.waitFor(() =>
+      expect(get(runtimeStore).currentEpicResource?.mark).toEqual({ letters: 'RH', colour: 'tone:2' }),
+    );
+    expect(read).toHaveBeenCalledWith('relay-hardening');
+
+    // An answer for an epic that is no longer the one held is dropped.
+    read.mockResolvedValue({ ...held, mark: { letters: 'XX', colour: 'tone:3' } } as never);
+    handleRuntimeEvent('epic.mark_changed', { epic_id: 'relay-hardening' });
+    runtimeStore.update((s) => ({
+      ...s,
+      currentEpicResource: { epic_id: 'web-pairing', project_id: 'pm-mcp-clients' } as never,
+    }));
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(get(runtimeStore).currentEpicResource?.epic_id).toBe('web-pairing');
+    expect(get(runtimeStore).currentEpicResource?.mark).toBeUndefined();
+    runtimeStore.update((s) => ({ ...s, currentEpicResource: null }));
+  });
+
   it('reads nothing for an event no set follows', async () => {
     // Arrange
     localStorage.setItem('pm_device_secret', 'pmw_marks');

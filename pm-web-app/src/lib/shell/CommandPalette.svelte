@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
+  import { runtimeStore } from '../stores/runtime';
   import { get } from 'svelte/store';
   import { t } from '../i18n';
   import {
@@ -441,6 +442,20 @@
   const helpShortcutKeys = $derived(
     $shortcutsStore.find((item) => item.id === 'global.help')?.keys ?? null,
   );
+
+  // The matches carry the marks of their projects and epics, and only the read carries a mark: a
+  // changed mark reads the text of an open palette again. The read is the one typing starts, so
+  // the newest text wins as it does there.
+  let seenMarkChanges = get(runtimeStore).identityMarkChanges ?? 0;
+  $effect(() => {
+    const changes = $runtimeStore.identityMarkChanges ?? 0;
+    if (changes === seenMarkChanges) return;
+    seenMarkChanges = changes;
+    untrack(() => {
+      const shown = get(searchIndexStore).text;
+      if (get(commandPaletteOpen) && shown.length > 0) setSearchText(shown);
+    });
+  });
 
   onMount(() => {
     const unregister = registerShortcuts([
