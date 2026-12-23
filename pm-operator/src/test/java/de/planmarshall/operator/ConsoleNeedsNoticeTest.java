@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -28,14 +29,22 @@ import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.control.HoldKind;
 import de.planmarshall.api.json.JsonNumber;
+import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.operator.overview.OverviewFormatting;
+import de.planmarshall.operator.overview.OverviewGroup;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * The console's notice rule for {@code needs_operator.changed} (04-console.adoc#pushed): a notice is
@@ -257,6 +266,81 @@ class ConsoleNeedsNoticeTest {
                             item("credential", "/api/v1/credentials/" + key)));
 
         assertTrue(raised.isEmpty(), raised.toString());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(HoldKind.class)
+    @DisplayName("every hold kind has its notice, badge, short word, act word and command in en and de, never another reason")
+    void everyHoldKindHasItsWords(HoldKind kind) throws Exception {
+        var plan = Generators.letterStrings(4, 12).next();
+        var cause = Generators.letterStrings(4, 12).next();
+        var needsKind = NeedsOperatorKind.fromWireOrOther(kind.value());
+        var command = OverviewFormatting.needsItemCommand(NeedsOperatorItem.fromMap(
+                            Map.of("kind", kind.value(), "plan", Map.of("id", plan))));
+        var badgeKey = ConsolePrompt.badgeKey(kind.value());
+
+        assertAll(
+                            () -> assertNotEquals(NeedsOperatorKind.OTHER, needsKind, "the kind falls to the fallback"),
+                            () -> assertNotEquals(ConsolePrompt.BADGE_FALLBACK, badgeKey),
+                            () -> assertEquals(List.of("plan", plan), command, "the command opens the hold's plan"),
+                            () -> assertEquals(OverviewGroup.of(needsKind) == OverviewGroup.REVIEW,
+                                                kind == HoldKind.LANDING_FAILED, "a hold is unblocked, a failed landing reviewed")
+        );
+        for (var locale : List.of("en", "de")) {
+            var otherWord = MessageCatalogue.format(locale, "overview.needs.other", Map.of());
+            var act = MessageCatalogue.format(locale, "operator.overview.act." + kind.value(), Map.of());
+            var notice = TestText.plain(String.valueOf(ConsoleNotice.fromEventMap(locale, "hold.opened",
+                                holdOpened(kind.value(), plan, "plan", cause))));
+            assertAll(locale,
+                                () -> assertTrue(MessageCatalogue.hasKey(locale, badgeKey), badgeKey),
+                                () -> assertTrue(MessageCatalogue.hasKey(locale, "overview.needs." + kind.value())),
+                                () -> assertTrue(MessageCatalogue.hasKey(locale, "overview.needs.short." + kind.value())),
+                                () -> assertTrue(MessageCatalogue.hasKey(locale, "operator.overview.act." + kind.value())),
+                                () -> assertTrue(MessageCatalogue.hasKey(locale, "operator.console.notice." + kind.value())),
+                                () -> assertTrue(MessageCatalogue.hasKey(locale, "control.hold.kind." + kind.value())),
+                                () -> assertNotEquals(otherWord, OverviewFormatting.needText(locale, kind.value(), 1)),
+                                () -> assertNotEquals(otherWord, OverviewFormatting.shortNeedsItemKind(needsKind, locale)),
+                                () -> assertTrue(notice.startsWith("! " + act + "  "), notice),
+                                () -> assertTrue(notice.contains(plan), notice),
+                                () -> assertFalse(notice.contains(otherWord), notice),
+                                () -> assertFalse(notice.endsWith("plans"), notice)
+            );
+        }
+    }
+
+    @Test
+    @DisplayName("hold.opened of kind overdue raises the overdue notice with the command that opens the plan")
+    void overdueHoldRaisesItsNotice() {
+        var plan = Generators.letterStrings(4, 12).next();
+        var cause = Generators.letterStrings(4, 12).next();
+        var console = console();
+
+        console.applyConsoleEvent("hold.opened", holdOpened("overdue", plan, "plan", cause), reader);
+
+        var printed = TestText.plain(output());
+        assertTrue(printed.contains("! Check  " + plan + " · " + cause + "  →  plan " + plan), printed);
+    }
+
+    @Test
+    @DisplayName("an epic's overdue hold opens the epic, in German with its own act word")
+    void overdueHoldOfAnEpicOpensTheEpic() {
+        var epic = Generators.letterStrings(4, 12).next();
+        var cause = Generators.letterStrings(4, 12).next();
+
+        var english = TestText.plain(String.valueOf(ConsoleNotice.fromEventMap("en", "hold.opened",
+                            holdOpened("overdue", epic, "epic", cause))));
+        var german = TestText.plain(String.valueOf(ConsoleNotice.fromEventMap("de", "hold.opened",
+                            holdOpened("overdue", epic, "epic", cause))));
+
+        assertAll(
+                            () -> assertEquals("! Check  " + epic + " · " + cause + "  →  epic " + epic, english),
+                            () -> assertEquals("! Nachsehen  " + epic + " · " + cause + "  →  epic " + epic, german)
+        );
+    }
+
+    private static Map<String, Object> holdOpened(String kind, String subject, String subjectKind, String cause) {
+        return Map.of("event", "hold.opened", "data", Map.of("hold_id", "H-1", "subject_id", subject,
+                            "subject_kind", subjectKind, "kind", kind, "cause", cause));
     }
 
     private PmConsole console() {

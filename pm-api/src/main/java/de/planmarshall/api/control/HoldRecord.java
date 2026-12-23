@@ -11,6 +11,7 @@ package de.planmarshall.api.control;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,6 +39,9 @@ import de.planmarshall.api.json.JsonTree;
  * @param currentDigest   the current SHA-256 digest of the tampered file, or {@code null}
  * @param acts            the acts that resolve it, in wire order
  * @param pullRequestUrl  the pull request an epic's failed landing names, or {@code null}
+ * @param since           since when the hold stands, or {@code null} where the runtime names none
+ * @param awaited         what the held scope awaits (an overdue wait), or {@code null} where it
+ *                        awaits nothing
  */
 public record HoldRecord(
         String holdId,
@@ -53,11 +57,16 @@ public record HoldRecord(
         @Nullable Long currentSize,
         @Nullable String currentDigest,
         List<String> acts,
-        @Nullable String pullRequestUrl
+        @Nullable String pullRequestUrl,
+        @Nullable Instant since,
+        @Nullable AwaitedRecord awaited
 ) {
     private static final String RECORDED_SIZE = "recorded_size";
     private static final String CURRENT_SIZE = "current_size";
     private static final String DEFAULT_SUBJECT_KIND = "plan";
+    private static final String SINCE = "since";
+    private static final String LAST_TRIED_AT = "last_tried_at";
+    private static final String AWAITED = "awaited";
 
     public HoldRecord {
         Objects.requireNonNull(holdId, "holdId");
@@ -87,9 +96,12 @@ public record HoldRecord(
         map.put("subject_kind", subjectKind);
         map.put("kind", kind);
         map.put("cause", cause);
+        if (since != null) {
+            map.put(SINCE, since.toString());
+        }
         map.put("attempts", attempts);
         if (lastTriedAt != null) {
-            map.put("last_tried_at", lastTriedAt.toString());
+            map.put(LAST_TRIED_AT, lastTriedAt.toString());
         }
         if (filePath != null) {
             map.put("file_path", filePath);
@@ -109,6 +121,9 @@ public record HoldRecord(
         map.put("acts", acts);
         if (pullRequestUrl != null) {
             map.put("pull_request_url", pullRequestUrl);
+        }
+        if (awaited != null) {
+            map.put(AWAITED, awaited.toMap());
         }
         return map;
     }
@@ -151,7 +166,7 @@ public record HoldRecord(
 
         var acts = readActs(map);
 
-        var lastTriedStr = JsonTree.string(map, "last_tried_at");
+        var awaited = JsonTree.object(map, AWAITED);
         var attempts = JsonTree.integer(map, "attempts");
         var subjectKind = JsonTree.string(map, "subject_kind");
         var cause = JsonTree.string(map, "cause");
@@ -163,15 +178,35 @@ public record HoldRecord(
                 JsonTree.string(map, "kind"),
                 cause != null ? cause : "",
                 attempts != null ? attempts : 0,
-                lastTriedStr != null ? Instant.parse(lastTriedStr) : null,
+                instant(map, LAST_TRIED_AT),
                 JsonTree.string(map, "file_path"),
                 ControlJson.optLong(map, RECORDED_SIZE),
                 JsonTree.string(map, "recorded_digest"),
                 ControlJson.optLong(map, CURRENT_SIZE),
                 JsonTree.string(map, "current_digest"),
                 acts,
-                JsonTree.string(map, "pull_request_url")
+                JsonTree.string(map, "pull_request_url"),
+                instant(map, SINCE),
+                awaited != null ? AwaitedRecord.fromMap(awaited) : null
         );
+    }
+
+    /**
+     * @param map the hold's document
+     * @param key the member that names an instant
+     * @return the instant, or {@code null} where the member is absent
+     * @throws JsonFormatException if the member is present and names no instant
+     */
+    private static @Nullable Instant instant(Map<String, Object> map, String key) throws JsonFormatException {
+        var text = JsonTree.string(map, key);
+        if (text == null) {
+            return null;
+        }
+        try {
+            return Instant.parse(text);
+        } catch (DateTimeParseException e) {
+            throw new JsonFormatException("Malformed " + key + " in HoldRecord", e);
+        }
     }
 
     /** The acts a document declares, in order; an entry that is not a string is skipped. */

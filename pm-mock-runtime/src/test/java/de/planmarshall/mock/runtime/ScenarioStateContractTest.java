@@ -79,6 +79,8 @@ class ScenarioStateContractTest {
         resources.put("control.pause", "/api/v1/plans/fix-relay/actions");
         resources.put("control.pause-withdrawn", "/api/v1/plans/fix-relay/actions");
         resources.put("control.holds", "/api/v1/plans/fix-relay/holds");
+        resources.put("control.overdue", "/api/v1/plans/fix-relay/holds");
+        resources.put("control.overdue-clears", "/api/v1/plans/fix-relay/holds");
         resources.put("control.settings", "/api/v1/plans/fix-relay/settings");
         resources.put("control.epic", "/api/v1/epics/relay-hardening");
         resources.put("control.decomposition", "/api/v1/epics/relay-hardening/decomposition");

@@ -22,6 +22,7 @@ public enum NeedsOperatorKind {
     WAIVER("waiver"),
     WAITS_FOR_YOU("waits_for_you"),
     STALLED("stalled"),
+    OVERDUE("overdue"),
     CONDITION("condition"),
     INTEGRITY_HOLD("integrity_hold"),
     HELD("held"),

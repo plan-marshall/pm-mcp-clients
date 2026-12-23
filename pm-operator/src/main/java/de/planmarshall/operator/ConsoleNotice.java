@@ -56,6 +56,7 @@ public final class ConsoleNotice {
     private static final String PLAN_KEY = "plan";
     private static final String KIND_OPERATOR_WAIT = "operator_wait";
     private static final String KIND_LANDING_FAILED = "landing_failed";
+    private static final String KIND_OVERDUE = "overdue";
     private static final String KEY_UNKNOWN = "common.unknown";
     private static final String PLAN_PREFIX = "plan ";
     private static final String EPIC_PREFIX = "epic ";
@@ -296,6 +297,8 @@ public final class ConsoleNotice {
             case "integrity_hold" -> MessageCatalogue.format(locale, "operator.console.notice.integrity_hold",
                                 Map.of(PLAN_KEY, safeScope, REASON, safeDetail));
             case "stalled" -> MessageCatalogue.format(locale, "operator.console.notice.stalled",
+                                Map.of(PLAN_KEY, safeScope, REASON, safeDetail));
+            case KIND_OVERDUE -> MessageCatalogue.format(locale, "operator.console.notice.overdue",
                                 Map.of(PLAN_KEY, safeScope, REASON, safeDetail));
             case CONDITION -> MessageCatalogue.format(locale, "operator.console.notice.condition",
                                 Map.of(PLAN_KEY, safeScope, CONDITION, safeDetail));
@@ -572,7 +575,8 @@ public final class ConsoleNotice {
             case FRESH_CODE -> freshCodeNotice(locale, payload, style);
             case OPERATOR_WAIT -> holdLine(locale, kind.notice(), scopeOf(event), detailOf(payload),
                                 isEpicScope(event, payload), style);
-            case INTEGRITY_HOLD, STALLED, CONDITION, HELD, LANDING_FAILED, FINDINGS, SETUP, CREDENTIAL, CLEANUP_DUE ->
+            case INTEGRITY_HOLD, STALLED, OVERDUE, CONDITION, HELD, LANDING_FAILED, FINDINGS, SETUP, CREDENTIAL,
+                 CLEANUP_DUE ->
                 holdLine(locale, kind.notice(), scopeOf(event), detailOf(payload),
                                     isEpicScope(event, payload), style);
             case REPORT -> formatReportNotice(locale, reportOf(payload), style);
@@ -691,6 +695,12 @@ public final class ConsoleNotice {
                 subject = "";
                 alternative = "";
                 command = "cleanup";
+            }
+            case KIND_OVERDUE -> {
+                // An overdue wait is a plan's or an epic's: the command opens the scope the hold is on.
+                subject = safeScope;
+                alternative = safeDetail;
+                command = (epic ? EPIC_PREFIX : PLAN_PREFIX) + safeScope;
             }
             case OTHER -> {
                 subject = safeScope;

@@ -71,13 +71,14 @@ class ActionsCatalogueTest {
     void uniqueMnemonics() {
         var holds = List.of(new HoldRecord("H-1", "p", "plan", "condition", "cause", 1,
                                                 Instant.parse("2026-10-16T10:00:00Z"), null, null, null, null, null,
-                                                List.of("retry", "grant", "raise_budget", "end_plan"), null),
+                                                List.of("retry", "grant", "raise_budget", "end_plan"), null, null,
+                                                null),
                             new HoldRecord("H-2", "p", "plan", "integrity_hold", "cause", 0, null,
                                                 "f", 1L, "a", 2L, "b", List.of("retry", "accept", "abort"),
-                                                null),
+                                                null, null, null),
                             new HoldRecord("H-3", "p", "plan", "stalled", "cause", 0, null,
                                                 null, null, null, null, null,
-                                                List.of("retry", "recycle", "end_plan"), null));
+                                                List.of("retry", "recycle", "end_plan"), null, null, null));
         for (var locale : List.of("en", "de")) {
             assertUnique(ActionMenus.plan(locale, actions("running", null, "pause", "cancel", "chat",
                                 "settings"), null, null, null), locale);
@@ -150,13 +151,15 @@ class ActionsCatalogueTest {
     void everyOfferedActionAppears() {
         var holds = List.of(
                             new HoldRecord("H-1", "p", "plan", "stalled", "cause", 1, null, null, null,
-                                                null, null, null, List.of("retry", "recycle", "end_plan"), null),
+                                                null, null, null, List.of("retry", "recycle", "end_plan"), null,
+                                                null, null),
                             new HoldRecord("H-2", "p", "plan", "condition", "cause", 1, null, null, null,
                                                 null, null, null,
                                                 List.of("retry", "grant", "add_credential", "raise_budget",
-                                                                    "end_plan"), null),
+                                                                    "end_plan"), null, null, null),
                             new HoldRecord("H-3", "p", "plan", "integrity_hold", "cause", 0, null, "f", 1L,
-                                                "a", 2L, "b", List.of("retry", "accept", "abort"), null));
+                                                "a", 2L, "b", List.of("retry", "accept", "abort"), null, null,
+                                                null));
         var planActions = List.of("pause", "cancel", "chat", "settings");
         for (var locale : List.of("en", "de")) {
             for (var hold : holds) {
@@ -195,7 +198,7 @@ class ActionsCatalogueTest {
     void planLandingHoldDoesNotTakePause() {
         var hold = new HoldRecord("H-4", "p", "plan", "landing_failed", "cause", 0, null, null, null,
                             null, null, null, List.of("retry", "show_pr", "give_up_removal", "end_plan"),
-                            "https://x/pull/1");
+                            "https://x/pull/1", null, null);
         var menu = ActionMenus.plan("en", actions("held", "landing_failed", "pause", "cancel", "chat",
                             "settings"), hold, null, null);
         assertTrue(menu.entries().stream().anyMatch(entry -> "pause".equals(entry.action())));

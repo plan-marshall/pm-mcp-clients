@@ -8576,6 +8576,159 @@
       },
       "links": {}
     },
+    "control.overdue": {
+      "representation": {
+        "scope": {
+          "kind": "workspace",
+          "project_id": "pm-mcp-clients"
+        },
+        "state": {
+          "state_id": "control.overdue"
+        },
+        "facts": {
+          "summary": "A CI wait passed its bound: the overdue hold, kept by an observation",
+          "runtime": {
+            "control": {
+              "holds": [
+                {
+                  "hold_id": "H-0001",
+                  "subject_id": "relay-cursor-order",
+                  "subject_kind": "plan",
+                  "kind": "integrity_hold",
+                  "cause": "the plan's store file references.json changed outside the runtime",
+                  "attempts": 0,
+                  "file_path": "references.json",
+                  "recorded_size": 4812,
+                  "recorded_digest": "3f9a6b2cc21e",
+                  "current_size": 5034,
+                  "current_digest": "b70d41aa9a44",
+                  "acts": [
+                    "retry",
+                    "accept",
+                    "abort"
+                  ]
+                },
+                {
+                  "hold_id": "H-0002",
+                  "subject_id": "relay-docs",
+                  "subject_kind": "plan",
+                  "kind": "held",
+                  "cause": "waits: overlap with relay-auth-v2 (2 files)",
+                  "attempts": 1,
+                  "last_tried_at": "2026-10-16T10:14:00Z",
+                  "acts": [
+                    "retry",
+                    "end_plan"
+                  ]
+                },
+                {
+                  "hold_id": "H-2001",
+                  "subject_id": "fix-relay",
+                  "subject_kind": "plan",
+                  "kind": "overdue",
+                  "cause": "the checks of #214 have not changed for 47 min",
+                  "attempts": 0,
+                  "since": "2026-10-16T14:49:00Z",
+                  "awaited": {
+                    "kind": "wait",
+                    "id": "ci-214",
+                    "since": "2026-10-16T13:30:00Z",
+                    "duration": 900,
+                    "last_change": "2026-10-16T14:02:00Z"
+                  },
+                  "acts": [
+                    "observe_now",
+                    "cancel_run",
+                    "end_plan"
+                  ],
+                  "pull_request_url": "https://github.com/plan-marshall/pm-mcp-clients/pull/214"
+                }
+              ]
+            }
+          }
+        },
+        "links": []
+      },
+      "links": {}
+    },
+    "control.overdue-clears": {
+      "representation": {
+        "scope": {
+          "kind": "workspace",
+          "project_id": "pm-mcp-clients"
+        },
+        "state": {
+          "state_id": "control.overdue-clears"
+        },
+        "facts": {
+          "summary": "A CI wait passed its bound: the overdue hold, released by an observation",
+          "runtime": {
+            "control": {
+              "holds": [
+                {
+                  "hold_id": "H-0001",
+                  "subject_id": "relay-cursor-order",
+                  "subject_kind": "plan",
+                  "kind": "integrity_hold",
+                  "cause": "the plan's store file references.json changed outside the runtime",
+                  "attempts": 0,
+                  "file_path": "references.json",
+                  "recorded_size": 4812,
+                  "recorded_digest": "3f9a6b2cc21e",
+                  "current_size": 5034,
+                  "current_digest": "b70d41aa9a44",
+                  "acts": [
+                    "retry",
+                    "accept",
+                    "abort"
+                  ]
+                },
+                {
+                  "hold_id": "H-0002",
+                  "subject_id": "relay-docs",
+                  "subject_kind": "plan",
+                  "kind": "held",
+                  "cause": "waits: overlap with relay-auth-v2 (2 files)",
+                  "attempts": 1,
+                  "last_tried_at": "2026-10-16T10:14:00Z",
+                  "acts": [
+                    "retry",
+                    "end_plan"
+                  ]
+                },
+                {
+                  "hold_id": "H-2001",
+                  "subject_id": "fix-relay",
+                  "subject_kind": "plan",
+                  "kind": "overdue",
+                  "cause": "the checks of #214 have not changed for 47 min",
+                  "attempts": 0,
+                  "since": "2026-10-16T14:49:00Z",
+                  "awaited": {
+                    "kind": "wait",
+                    "id": "ci-214",
+                    "since": "2026-10-16T13:30:00Z",
+                    "duration": 900,
+                    "last_change": "2026-10-16T14:02:00Z"
+                  },
+                  "acts": [
+                    "observe_now",
+                    "cancel_run",
+                    "end_plan"
+                  ],
+                  "pull_request_url": "https://github.com/plan-marshall/pm-mcp-clients/pull/214"
+                }
+              ],
+              "observed_changes": [
+                "H-2001"
+              ]
+            }
+          }
+        },
+        "links": []
+      },
+      "links": {}
+    },
     "control.settings": {
       "representation": {
         "scope": {

@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +49,20 @@ class ControlRecordsTest {
                 () -> assertNull(HoldKind.fromValue("nope")),
                 () -> assertThrows(IllegalArgumentException.class, () -> PlanAction.parse("x")),
                 () -> assertThrows(IllegalArgumentException.class, () -> HoldKind.parse("x"))
+        );
+    }
+
+    @Test
+    @DisplayName("reads the hold overdue, the sixth kind beside stalled")
+    void overdueIsAHoldKind() {
+        var kind = HoldKind.fromValue("overdue");
+
+        assertNotNull(kind, "overdue is a hold kind of the specification");
+        assertAll(
+                () -> assertEquals("overdue", kind.value()),
+                () -> assertEquals(kind, HoldKind.parse("OVERDUE")),
+                () -> assertEquals(6, HoldKind.values().length, "stalled, overdue, condition, integrity_hold, "
+                        + "held and landing_failed")
         );
     }
 
@@ -107,7 +122,7 @@ class ControlRecordsTest {
                 holdId, "relay-cursor-order", "plan", "integrity_hold",
                 cause, 0, null,
                 "references.json", recordedSize, previousDigest, 5034L, currentDigest,
-                List.of("retry", "accept", "abort"), null
+                List.of("retry", "accept", "abort"), null, null, null
         );
         var parsedHold = HoldRecord.fromJson(hold.toJson());
         assertEquals(holdId, parsedHold.holdId());
@@ -293,7 +308,8 @@ class ControlRecordsTest {
         assertThrows(NullPointerException.class,
                 () -> new ActionAvailability(null, true, null));
         assertThrows(NullPointerException.class,
-                () -> new HoldRecord(null, "p", "plan", "stalled", "c", 0, null, null, null, null, null, null, null, null));
+                () -> new HoldRecord(null, "p", "plan", "stalled", "c", 0, null, null, null, null, null, null, null, null,
+                        null, null));
         assertThrows(NullPointerException.class,
                 () -> new PlanSettingsRecord(null, 0, null));
         assertThrows(JsonFormatException.class, () -> WorkActions.fromJson("[]"));
@@ -304,12 +320,104 @@ class ControlRecordsTest {
     }
 
     @Test
+    @DisplayName("an overdue hold survives the round trip with since and with all of what it awaits")
+    void holdWithSinceAndAwaited() throws Exception {
+        var since = Instant.ofEpochSecond(Generators.integers(1, 1_000_000).next());
+        var waitSince = since.minusSeconds(Generators.integers(1, 3_600).next());
+        var lastChange = waitSince.plusSeconds(Generators.integers(1, 600).next());
+        var expected = Duration.ofSeconds(Generators.integers(1, 3_600).next());
+        var waitId = Generators.letterStrings(4, 12).next();
+        var hold = new HoldRecord("H-9", "fix-relay", "plan", "overdue", "no_change", 0, null,
+                null, null, null, null, null, List.of("observe_now", "cancel_run", "end_plan"), null,
+                since, new AwaitedRecord("wait", waitId, waitSince, expected, lastChange));
+
+        var parsed = HoldRecord.fromJson(hold.toJson());
+
+        assertEquals(hold, parsed);
+        var awaited = Objects.requireNonNull(parsed.awaited());
+        assertAll(
+                () -> assertEquals(since, parsed.since()),
+                () -> assertEquals("wait", awaited.kind()),
+                () -> assertEquals(waitId, awaited.id()),
+                () -> assertEquals(waitSince, awaited.since()),
+                () -> assertEquals(expected, awaited.duration()),
+                () -> assertEquals(lastChange, awaited.lastChange()),
+                () -> assertEquals(expected.toSeconds(),
+                        JsonTree.number(Objects.requireNonNull(JsonTree.object(hold.toMap(), "awaited")),
+                                "duration").longValue(), "the duration travels in whole seconds")
+        );
+    }
+
+    @Test
+    @DisplayName("what a hold awaits leaves out the duration and the last change where none is known")
+    void awaitedWithoutItsOptionalMembers() throws Exception {
+        var waitSince = Instant.ofEpochSecond(Generators.integers(1, 1_000_000).next());
+        var jobId = Generators.letterStrings(4, 12).next();
+        var hold = new HoldRecord("H-9", "fix-relay", "plan", "overdue", "long_running", 0, null,
+                null, null, null, null, null, List.of("observe_now"), null, null,
+                new AwaitedRecord("job", jobId, waitSince, null, null));
+
+        var written = Objects.requireNonNull(JsonTree.object(hold.toMap(), "awaited"));
+        var parsed = HoldRecord.fromJson(hold.toJson());
+
+        assertAll(
+                () -> assertEquals(List.of("kind", "id", "since"), List.copyOf(written.keySet())),
+                () -> assertFalse(hold.toMap().containsKey("since"), "a hold without since writes none"),
+                () -> assertEquals(hold, parsed),
+                () -> assertNull(Objects.requireNonNull(parsed.awaited()).duration()),
+                () -> assertNull(Objects.requireNonNull(parsed.awaited()).lastChange())
+        );
+    }
+
+    @Test
+    @DisplayName("a hold written without since and awaited still reads, and writes neither")
+    void holdWithoutSinceAndAwaited() throws Exception {
+        var cause = Generators.nonBlankStrings().next();
+        var document = JsonTree.write(Map.of("hold_id", "H-3", "subject_id", "fix-relay", "subject_kind", "plan",
+                "kind", "stalled", "cause", cause, "attempts", 1, "acts", List.of("retry", "end_plan")));
+
+        var parsed = HoldRecord.fromJson(document);
+
+        assertAll(
+                () -> assertNull(parsed.since()),
+                () -> assertNull(parsed.awaited()),
+                () -> assertEquals(cause, parsed.cause()),
+                () -> assertFalse(parsed.toMap().containsKey("since")),
+                () -> assertFalse(parsed.toMap().containsKey("awaited")),
+                () -> assertEquals(parsed, HoldRecord.fromJson(parsed.toJson()))
+        );
+    }
+
+    @Test
+    @DisplayName("what a hold awaits is refused without its kind, id or since, and with an instant that does not read")
+    void awaitedRefusesWhatItCannotRead() {
+        var since = Instant.ofEpochSecond(Generators.integers(1, 1_000_000).next()).toString();
+        var id = Generators.letterStrings(4, 12).next();
+        assertAll(
+                () -> assertThrows(JsonFormatException.class,
+                        () -> AwaitedRecord.fromMap(Map.of("id", id, "since", since))),
+                () -> assertThrows(JsonFormatException.class,
+                        () -> AwaitedRecord.fromMap(Map.of("kind", "wait", "since", since))),
+                () -> assertThrows(JsonFormatException.class,
+                        () -> AwaitedRecord.fromMap(Map.of("kind", "wait", "id", id))),
+                () -> assertThrows(JsonFormatException.class,
+                        () -> AwaitedRecord.fromMap(Map.of("kind", "wait", "id", id, "since", "yesterday"))),
+                () -> assertThrows(JsonFormatException.class,
+                        () -> AwaitedRecord.fromMap(Map.of("kind", "wait", "id", id, "since", since,
+                                "last_change", "earlier"))),
+                () -> assertThrows(JsonFormatException.class, () -> HoldRecord.fromMap(Map.of(
+                        "hold_id", "H-1", "since", "not an instant"))),
+                () -> assertThrows(NullPointerException.class, () -> AwaitedRecord.fromMap(null))
+        );
+    }
+
+    @Test
     @DisplayName("uses the recorded instant of a hold's last attempt")
     void holdLastTried() throws Exception {
         var at = Instant.ofEpochMilli(Generators.integers(0, 1_000_000).next());
         var attempts = Generators.integers(1, 10).next();
         var hold = new HoldRecord("H-1", "fix-relay", "plan", "condition", "reads cui-http", attempts, at,
-                null, null, null, null, null, List.of("retry", "grant", "end_plan"), null);
+                null, null, null, null, null, List.of("retry", "grant", "end_plan"), null, null, null);
         var parsed = HoldRecord.fromJson(hold.toJson());
         assertEquals(at, parsed.lastTriedAt());
         assertEquals(attempts, parsed.attempts());

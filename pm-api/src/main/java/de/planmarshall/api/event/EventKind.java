@@ -79,6 +79,9 @@ public enum EventKind {
     /** A plan is stalled. */
     STALLED(NeedsOperatorKind.STALLED.value(), List.of("stalled"), List.of()),
 
+    /** A plan's or an epic's stall-watched wait passed its bound. */
+    OVERDUE(NeedsOperatorKind.OVERDUE.value(), List.of("overdue"), List.of()),
+
     /** A plan needs a fix. */
     CONDITION(NeedsOperatorKind.CONDITION.value(), List.of("condition"), List.of(EventName.CONDITION_RAISED.wire())),
 

@@ -12,6 +12,7 @@ package de.planmarshall.api.overview;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -53,6 +54,7 @@ class NeedsAndFindContractTest {
                     NeedsOperatorKind.WAIVER,
                     NeedsOperatorKind.WAITS_FOR_YOU,
                     NeedsOperatorKind.STALLED,
+                    NeedsOperatorKind.OVERDUE,
                     NeedsOperatorKind.CONDITION,
                     NeedsOperatorKind.INTEGRITY_HOLD,
                     NeedsOperatorKind.HELD,
@@ -77,6 +79,20 @@ class NeedsAndFindContractTest {
         void wireValues() {
             assertEquals(NeedsOperatorKind.CREDENTIAL, NeedsOperatorKind.parse("credential"));
             assertEquals(NeedsOperatorKind.CLEANUP_DUE, NeedsOperatorKind.parse("cleanup_due"));
+        }
+
+        @Test
+        @DisplayName("reads the hold overdue as a kind of its own, never as the fallback")
+        void overdueIsAKind() {
+            var kind = NeedsOperatorKind.fromValue("overdue");
+
+            assertNotNull(kind, "overdue is a kind of the specification's closed list");
+            assertAll(
+                    () -> assertEquals("overdue", kind.value()),
+                    () -> assertEquals(kind, NeedsOperatorKind.fromWireOrOther("overdue")),
+                    () -> assertEquals(NeedsOperatorKind.STALLED.ordinal() + 1, kind.ordinal(),
+                            "overdue follows stalled, as the specification lists the holds")
+            );
         }
 
         @Test
