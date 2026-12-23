@@ -34,6 +34,7 @@
 </script>
 
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { IdentityMarkRefusal } from '../api/client';
   import { epicMarkOf, projectMarkOf, toneColour } from '../display/identityMark';
   import { t } from '../i18n';
@@ -100,6 +101,21 @@
   let tileKind = $state<'letters' | 'glyph'>(initialKind());
   /** The glyph chosen last, so that a look at Letters does not lose it. */
   let keptGlyph = $state<string | undefined>(initialGlyph());
+  /** The glyph of the mark as the control last saw it, to tell a new one from the same again. */
+  let seenGlyph = initialGlyph();
+
+  // A mark that is replaced from outside, as one saved in another browser is, brings its own tile:
+  // the control and the remembered glyph follow it. A press on the control changes the mark by
+  // itself and arrives here as the glyph it just set or took away, which changes nothing more.
+  $effect(() => {
+    const glyph = value.glyph ?? undefined;
+    if (glyph === seenGlyph) return;
+    seenGlyph = glyph;
+    untrack(() => {
+      if (glyph) keptGlyph = glyph;
+      tileKind = glyph ? 'glyph' : 'letters';
+    });
+  });
 
   /** @returns what the tile of the mark the form opened with shows */
   function initialKind(): 'letters' | 'glyph' {
@@ -385,12 +401,16 @@
           {/each}
         </div>
       </div>
-      <p class="mark-field__note">
-        {$t(
-          subject === 'epic' ? 'common.mark.colour.hint.epic' : 'common.mark.colour.hint.project',
-        )}
-      </p>
-      {#if subject === 'epic'}
+      <!-- An epic of a project without a mark has no tone to be proposed and no tile behind: the
+           two sentences about them are left out, never said of a project that has neither. -->
+      {#if subject === 'project'}
+        <p class="mark-field__note" data-testid={`${testid}-colour-hint`}>
+          {$t('common.mark.colour.hint.project')}
+        </p>
+      {:else if projectHue}
+        <p class="mark-field__note" data-testid={`${testid}-colour-hint`}>
+          {$t('common.mark.colour.hint.epic')}
+        </p>
         <p class="mark-field__note" data-testid={`${testid}-epic-back`}>
           {$t('common.mark.epic_back')}
         </p>

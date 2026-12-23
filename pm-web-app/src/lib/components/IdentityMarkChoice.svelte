@@ -208,6 +208,14 @@
       .catch(() => {
         if (read !== proposalRead) return;
         proposalFailed = true;
+        // A proposal the fields still show as it came was made for an id or a title they no longer
+        // belong to: it goes, and the line offers the read again. A held mark and a mark the
+        // person changed are theirs and stay.
+        if (draft && !touched && !current) {
+          draft = null;
+          proposal = null;
+          onchange?.(null);
+        }
       })
       .finally(() => {
         if (read === proposalRead) {

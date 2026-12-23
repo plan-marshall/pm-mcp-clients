@@ -1,7 +1,7 @@
 import type { IdentityMarkRecord } from '../api/client';
 import {
   isIdentityHue,
-  isIdentityTone,
+  IDENTITY_TONES,
   type EpicMarkData,
   type IdentityHue,
   type IdentityTone,
@@ -21,9 +21,6 @@ import { isIdentityGlyphId } from '../icons/identity/identityIcons';
 
 /** The grammar of the two letters on the wire: an upper-case letter, then a letter or a digit. */
 const LETTERS = /^[A-Z][A-Z0-9]$/;
-
-/** The wire form of an epic's tone of its project's hue. */
-const TONE = /^tone:([1-6])$/;
 
 /** An epic's mark together with the project's mark that is the tile behind it. */
 export interface EpicIdentity {
@@ -89,9 +86,9 @@ export function epicMarkOf(
  * @returns the tone it names, or `null` when it is no `tone:<n>` of the six
  */
 export function toneOf(colour: unknown): IdentityTone | null {
-  const match = typeof colour === 'string' ? TONE.exec(colour) : null;
-  const tone = match ? Number(match[1]) : null;
-  return isIdentityTone(tone) ? tone : null;
+  // The tones are the ones the marks draw: the wire form is read from them, never from a second
+  // list of numbers that would have to follow theirs.
+  return IDENTITY_TONES.find((tone) => toneColour(tone) === colour) ?? null;
 }
 
 /**

@@ -251,6 +251,71 @@ describe('the identity mark of a form', () => {
       expect(screen.getByRole('radio', { name: 'Rust' })).toBeChecked();
     });
 
+    it('drops a proposal made for another id when the one for the new id cannot be read', async () => {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal')
+        .mockResolvedValueOnce({ letters: 'PD', colour: 'lagoon' })
+        .mockRejectedValue(new Error('offline'));
+      const onchange = vi.fn();
+      const view = render(IdentityMarkChoice, { subject: 'project', projectId: 'pm-docs', onchange });
+      await waitFor(() => expect(lettersField('mark-field')).toHaveValue('PD'));
+
+      await view.rerender({ projectId: 'pm-other' });
+
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'The proposed mark could not be read.',
+      );
+      expect(screen.queryByTestId('mark-field')).toBeNull();
+      expect(onchange).toHaveBeenLastCalledWith(null);
+      await expect(view.component.settled()).resolves.toBeUndefined();
+    });
+
+    it('keeps a mark the person changed when the proposal for a new id cannot be read', async () => {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal')
+        .mockResolvedValueOnce({ letters: 'PD', colour: 'lagoon' })
+        .mockRejectedValue(new Error('offline'));
+      const view = render(IdentityMarkChoice, { subject: 'project', projectId: 'pm-docs' });
+      await waitFor(() => expect(lettersField('mark-field')).toHaveValue('PD'));
+      await fireEvent.click(screen.getByRole('radio', { name: 'Rust' }));
+
+      await view.rerender({ projectId: 'pm-other' });
+
+      await expect(view.component.settled()).resolves.toEqual({ letters: 'PD', colour: 'rust' });
+      expect(screen.getByRole('radio', { name: 'Rust' })).toBeChecked();
+    });
+
+    it('follows the tile of a mark that was replaced elsewhere, glyph and letters', async () => {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CL',
+        colour: 'lagoon',
+      });
+      const onchange = vi.fn();
+      const view = render(IdentityMarkChoice, {
+        subject: 'project',
+        projectId: 'pm-mcp-clients',
+        current: { letters: 'CL', colour: 'indigo', glyph: 'anchor' },
+        onchange,
+      });
+      await screen.findByRole('radio', { name: 'Lagoon (proposed)' });
+      expect(screen.getByRole('radio', { name: 'Anchor' })).toBeChecked();
+
+      // Another browser chose another glyph: a look at Letters and back gives that one, not the old.
+      await view.rerender({ current: { letters: 'CL', colour: 'indigo', glyph: 'kite' } });
+      await waitFor(() => expect(screen.getByRole('radio', { name: 'Kite' })).toBeChecked());
+      await fireEvent.click(screen.getByRole('radio', { name: 'Letters' }));
+      await fireEvent.click(screen.getByRole('radio', { name: 'Glyph' }));
+      expect(onchange).toHaveBeenLastCalledWith({ letters: 'CL', colour: 'indigo', glyph: 'kite' });
+
+      // Another browser took the glyph away: the control stands on Letters, as the preview does.
+      await view.rerender({ current: { letters: 'CL', colour: 'pine' } });
+      await waitFor(() => expect(screen.getByRole('radio', { name: 'Letters' })).toBeChecked());
+      expect(screen.queryByTestId('mark-field-glyphs')).toBeNull();
+
+      // And one that brings a glyph to a mark of letters shows the glyphs, with that one chosen.
+      await view.rerender({ current: { letters: 'CL', colour: 'pine', glyph: 'anchor' } });
+      await waitFor(() => expect(screen.getByRole('radio', { name: 'Glyph' })).toBeChecked());
+      expect(screen.getByRole('radio', { name: 'Anchor' })).toBeChecked();
+    });
+
     it('takes a held mark that changed elsewhere, and keeps the person’s change across an unchanged read', async () => {
       vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
         letters: 'CL',
@@ -364,6 +429,9 @@ describe('the identity mark of a form', () => {
       await waitFor(() => expect(lettersField('mark-field')).toHaveValue('WP'));
       expect(screen.queryByTestId('mark-field-tones')).toBeNull();
       expect(within(screen.getByTestId('mark-field-hues')).getAllByRole('radio')).toHaveLength(10);
+      // Nothing is said of a tone or of a tile behind, which this project has neither of.
+      expect(screen.queryByTestId('mark-field-colour-hint')).toBeNull();
+      expect(screen.queryByTestId('mark-field-epic-back')).toBeNull();
     });
   });
 

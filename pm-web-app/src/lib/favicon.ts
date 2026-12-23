@@ -50,10 +50,10 @@ export interface FaviconFacts {
 }
 
 /** The routes of an epic: its view and its decomposition. */
-const EPIC_ROUTES: readonly string[] = ['epic', 'decomposition'];
+const EPIC_ROUTES: ReadonlySet<string> = new Set(['epic', 'decomposition']);
 
 /** The routes of a project: its page, and Running work narrowed to it. */
-const PROJECT_ROUTES: readonly string[] = ['project', 'overview'];
+const PROJECT_ROUTES: ReadonlySet<string> = new Set(['project', 'overview']);
 
 /**
  * Names the project or the epic whose mark the tab shows. Each record is asked only for the object
@@ -64,12 +64,12 @@ const PROJECT_ROUTES: readonly string[] = ['project', 'overview'];
  * @returns the subject of the route, or `null` on any other route and for a subject without a mark
  */
 export function faviconSubjectOf(facts: FaviconFacts): FaviconSubject | null {
-  if (EPIC_ROUTES.includes(facts.route)) {
+  if (EPIC_ROUTES.has(facts.route)) {
     const epic = facts.epic && facts.epic.epic_id === facts.epicId ? facts.epic : null;
     const identity = epic ? epicMarkOf(epic.mark, epic.project_mark) : null;
     return identity ? { kind: 'epic', ...identity } : null;
   }
-  if (PROJECT_ROUTES.includes(facts.route) && facts.projectId) {
+  if (PROJECT_ROUTES.has(facts.route) && facts.projectId) {
     const held = facts.projectMark?.projectId === facts.projectId ? facts.projectMark.mark : null;
     const mark = projectMarkOf(held);
     return mark ? { kind: 'project', mark } : null;
