@@ -954,12 +954,19 @@
 
   async function create(): Promise<void> {
     if (!entry?.entry_id || busy) return;
+    // The entry the press was made on: the waits below can outlast it, and a start that waited
+    // for one entry's proposal is never sent to the entry that was opened meanwhile.
+    const pressedOn = entry.entry_id;
+    const generation = entryGeneration;
+    const stillPressedOn = (): boolean =>
+      !destroyed && generation === entryGeneration && entry?.entry_id === pressedOn;
     // Reading the mark and ending the chat hold the acts, so a second press cannot start twice.
     busy = true;
     let mark: IdentityMarkRecord | null | undefined;
     try {
       // `undefined` without a mark field (the proposal could not be read), `null` for no pair.
       mark = epic ? await markChoice?.settled() : undefined;
+      if (!stillPressedOn()) return;
       if (mark === null) {
         // The letters are no pair: the field names it and nothing is started.
         epicMarkErrors = true;
@@ -971,6 +978,7 @@
     } finally {
       busy = false;
     }
+    if (!stillPressedOn()) return;
     const body: Record<string, unknown> = { title: readyTitle };
     if (ready?.id_editable) {
       body['plan_id'] = readyId;
@@ -1346,8 +1354,8 @@
         onSubmit={create}
       />
       {#if epic && currentProject}
-        <section class="start-view__mark" data-testid="ready-mark">
-          <h3 class="start-view__mark-title">{$t('common.mark.title')}</h3>
+        <section class="start-view__identity" data-testid="ready-mark">
+          <h3 class="start-view__identity-title">{$t('common.mark.title')}</h3>
           <IdentityMarkChoice
             bind:this={markChoice}
             subject="epic"
@@ -1370,8 +1378,8 @@
           {$t('start.started.title', { name: createdTitle || createdId })}
         </p>
         {#if epic && epicMarkOwed}
-          <section class="start-view__mark" data-testid="started-mark">
-            <h3 class="start-view__mark-title">{$t('common.mark.title')}</h3>
+          <section class="start-view__identity" data-testid="started-mark">
+            <h3 class="start-view__identity-title">{$t('common.mark.title')}</h3>
             <IdentityMarkEditor
               subject="epic"
               projectId={currentProject}
@@ -1908,7 +1916,7 @@
     font-size: var(--text-md);
   }
 
-  .start-view__mark {
+  .start-view__identity {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
@@ -1916,7 +1924,7 @@
     border-block-start: 1px solid var(--color-border);
   }
 
-  .start-view__mark-title {
+  .start-view__identity-title {
     margin: 0;
     font-size: var(--text-md);
   }

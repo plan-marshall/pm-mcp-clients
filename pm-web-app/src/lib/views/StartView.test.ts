@@ -1526,6 +1526,42 @@ describe('the identity mark of an epic’s start', () => {
     expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'create', { title: 'Relay Hardening' });
   });
 
+  it('starts nothing on the entry that was opened while the start waited for the proposal', async () => {
+    const { proposal, act, setMark } = arrangeReady();
+    // Every read stays open until the test answers it: the first is the one the start waits for.
+    const answers: Array<(mark: { letters: string; colour: string }) => void> = [];
+    proposal.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answers.push(resolve);
+        }),
+    );
+    const rendered = render(StartView, { projectId: PROJECT, kind: 'epic' });
+    const start = await screen.findByTestId('ready-start');
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    await fireEvent.click(start);
+    await vi.waitFor(() => expect(screen.getByTestId('ready-start')).toBeDisabled());
+
+    // Another entry is addressed in the same view and stands on its step before the proposal
+    // answers.
+    vi.mocked(apiClient.getEntry).mockResolvedValue(
+      representation({
+        entry: entry({ entry_id: 'ent-other', kind: 'epic', state: 'start.ready' }),
+        ready: READY,
+      }),
+    );
+    await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'epic' });
+    await vi.waitFor(() => expect(apiClient.getEntry).toHaveBeenCalledWith('ent-other'));
+    await screen.findByTestId('ready-start');
+    for (const answer of answers) answer({ letters: 'RH', colour: 'tone:1' });
+    // The start that waited runs on once its proposal answered, and frees the control in the same
+    // turn in which it would send the act.
+    await vi.waitFor(() => expect(screen.getByTestId('ready-start')).not.toBeDisabled());
+
+    expect(act).not.toHaveBeenCalled();
+    expect(setMark).not.toHaveBeenCalled();
+  });
+
   it('starts nothing while the letters are no pair, and names them in the field', async () => {
     const { act, setMark } = arrangeReady();
     render(StartView, { projectId: PROJECT, kind: 'epic' });
