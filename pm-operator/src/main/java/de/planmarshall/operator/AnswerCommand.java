@@ -1846,6 +1846,7 @@ public final class AnswerCommand implements Callable<Integer> {
             if (!isAccepted(withResponse.status())) {
                 throw new OperatorRefusedException("withdraw " + envelope.id(), withResponse);
             }
+            answeredHere(envelope);
             printNoneFitsDone(out, envelope, locale);
             return true;
         }

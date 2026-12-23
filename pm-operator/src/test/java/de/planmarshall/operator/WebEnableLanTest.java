@@ -27,10 +27,15 @@ import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.tui.VirtualScreenTerminal;
@@ -63,8 +68,7 @@ class WebEnableLanTest {
     private static final String QUESTION = "Reach plan-marshall from a phone or another computer?";
     private static final String PROMPT = "Open to the network? y) yes   n) no, keep it on this machine [Enter]";
     private static final String NOTHING_OPENED = "Nothing was opened.";
-    private static final String LAN_URL = "https://build-box.local:7421";
-    private static final String FINGERPRINT = "4F:1A:9C:22:E2:07";
+    private static final AtomicInteger DEVICES = new AtomicInteger();
     private static final String OPEN_LISTENER = "PUT /api/v1/web";
     private static final String ISSUE = "POST /api/v1/web/pairings";
 
@@ -72,6 +76,8 @@ class WebEnableLanTest {
     private @Nullable FakeRuntimeServer server;
     private @Nullable VirtualScreenTerminal virtual;
     private String code;
+    private String lanUrl;
+    private String fingerprint;
     private String language = "en_US.UTF-8";
 
     @BeforeEach
@@ -79,6 +85,14 @@ class WebEnableLanTest {
         fixture = RuntimeFixture.create();
         PmOperatorTest.writeLiveRecord(fixture);
         code = Generators.letterStrings(8, 8).next().toUpperCase(Locale.ROOT);
+        lanUrl = "https://" + Generators.letterStrings(5, 10).next().toLowerCase(Locale.ROOT) + ".local:7421";
+        fingerprint = Stream.generate(() -> "%02X".formatted(Generators.integers(0, 255).next())).limit(6)
+                            .collect(Collectors.joining(":"));
+    }
+
+    /** @return the id of one device of a fixture, never the same twice */
+    private static String deviceId() {
+        return "d" + DEVICES.incrementAndGet() + Generators.letterStrings(3, 6).next();
     }
 
     @AfterEach
@@ -158,6 +172,28 @@ class WebEnableLanTest {
                                 () -> assertTrue(result.screen().contains(other + " is not offered here: y, n"),
                                                     result.screen()),
                                 () -> assertTrue(result.out().contains(NOTHING_OPENED), result.out())
+            );
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"en_US.UTF-8", "de_DE.UTF-8"})
+        @DisplayName("prints every line the catalogue holds for it")
+        void theQuestionPrintsEveryLineOfTheCatalogue(String lang) throws Exception {
+            serve(200, 201);
+            language = lang;
+            var locale = lang.substring(0, 2);
+            var ports = Map.of("lan_port", "7421", "loopback", "http://127.0.0.1:7420");
+            var lines = MessageCatalogue.getMessages(locale, "operator").keySet().stream()
+                                .filter(key -> key.matches("operator\\.web\\.enable_lan\\.[a-z]+\\.(label|\\d+)"))
+                                .sorted().toList();
+
+            var result = run("\n", "web", "enable", "--lan");
+
+            assertAll(
+                                () -> assertFalse(lines.isEmpty(), "the catalogue holds the lines of the question"),
+                                () -> assertAll(lines.stream().map(key -> () -> assertTrue(
+                                                    result.out().contains(MessageCatalogue.format(locale, key, ports)),
+                                                    key + " is not printed: " + result.out())))
             );
         }
 
@@ -241,12 +277,12 @@ class WebEnableLanTest {
                                 () -> assertTrue(requests().indexOf(OPEN_LISTENER) >= 0
                                                     && requests().indexOf(OPEN_LISTENER) < requests().indexOf(ISSUE),
                                                     "the listener is opened before a code is issued: " + requests()),
-                                () -> assertTrue(result.out().contains("Web access on " + LAN_URL + " and every interface;"
+                                () -> assertTrue(result.out().contains("Web access on " + lanUrl + " and every interface;"
                                                     + " http://127.0.0.1:7420 unchanged"), result.out()),
-                                () -> assertTrue(result.out().contains(LAN_URL + "/pair#code=" + code), result.out()),
+                                () -> assertTrue(result.out().contains(lanUrl + "/pair#code=" + code), result.out()),
                                 () -> assertTrue(result.out().contains("\u2588"), "the QR code is printed: " + result.out()),
                                 () -> assertTrue(result.out().contains("Code " + code + ", valid until 10:22"), result.out()),
-                                () -> assertTrue(result.out().contains("  Fingerprint SHA-256\n    " + FINGERPRINT),
+                                () -> assertTrue(result.out().contains("  Fingerprint SHA-256\n    " + fingerprint),
                                                     result.out()),
                                 () -> assertFalse(result.out().contains(NOTHING_OPENED), result.out())
             );
@@ -255,7 +291,8 @@ class WebEnableLanTest {
         @Test
         @DisplayName("a listener that does not open is named with its cause and the port to change, and no code is issued")
         void aListenerThatDoesNotOpenIssuesNoCode() throws Exception {
-            var cause = "Port 7421 is in use on 192.168.1.20";
+            var cause = "Port 7421 is in use on 192.168.%d.%d".formatted(Generators.integers(0, 255).next(),
+                                Generators.integers(1, 254).next());
             serve(409, 201, cause);
 
             var result = run("", "web", "enable", "--lan", "--yes");
@@ -298,6 +335,32 @@ class WebEnableLanTest {
         }
 
         @Test
+        @DisplayName("a listener whose certificate fingerprint the runtime does not report gets no code")
+        void anOpenListenerWithoutAFingerprintIssuesNoCode() throws Exception {
+            server = fixture.start((request, response) -> {
+                if ("PUT".equals(request.method())) {
+                    response.json(200, "{\"enabled\":true,\"lan\":true,\"port\":7420,\"open\":true}");
+                } else {
+                    response.json(200, "{\"loopback_open\":true,\"lan_enabled\":true,\"lan_url\":\"%s\"}"
+                                        .formatted(lanUrl));
+                }
+            });
+
+            var result = run("", "web", "enable", "--lan", "--yes");
+
+            assertAll(
+                                () -> assertEquals(0, result.code(), "the listener is open: " + result.err()),
+                                () -> assertFalse(requests().contains(ISSUE),
+                                                    "no code without the fingerprint to check the listener by"),
+                                () -> assertTrue(result.out().contains(lanUrl), result.out()),
+                                () -> assertTrue(result.err().contains("The network listener is open, but no pairing code was"
+                                                    + " issued"), result.err()),
+                                () -> assertTrue(result.err().contains("The runtime did not report the fingerprint of the"
+                                                    + " listener's certificate."), result.err())
+            );
+        }
+
+        @Test
         @DisplayName("a code the runtime does not issue is reported with its reason, and the listener's address stays")
         void anOpenListenerWithoutACodeSaysWhy() throws Exception {
             var reason = "no-code-" + Generators.letterStrings(5, 10).next();
@@ -308,8 +371,8 @@ class WebEnableLanTest {
             assertAll(
                                 () -> assertEquals(0, result.code(), "the listener is open: " + result.err()),
                                 () -> assertTrue(requests().contains(ISSUE), requests().toString()),
-                                () -> assertTrue(result.out().contains("Web access on " + LAN_URL), result.out()),
-                                () -> assertTrue(result.out().contains("  Fingerprint SHA-256\n    " + FINGERPRINT),
+                                () -> assertTrue(result.out().contains("Web access on " + lanUrl), result.out()),
+                                () -> assertTrue(result.out().contains("  Fingerprint SHA-256\n    " + fingerprint),
                                                     result.out()),
                                 () -> assertFalse(result.out().contains("/pair#code="), result.out()),
                                 () -> assertTrue(result.err().contains("The network listener is open, but no pairing code was"
@@ -347,7 +410,7 @@ class WebEnableLanTest {
         @DisplayName("is not a device another verb paired through the loopback listener, as over an SSH forward")
         void aDevicePairedByAnotherVerbIsNoBrowserOfThisMachine(String pairedBy) throws Exception {
             var label = Generators.letterStrings(5, 12).next();
-            devices("[{\"device_id\":\"d1\",\"label\":\"%s\",\"paired_from\":\"loopback\",\"paired_by\":\"%s\"}]"
+            devices("[{\"device_id\":\"" + deviceId() + "\",\"label\":\"%s\",\"paired_from\":\"loopback\",\"paired_by\":\"%s\"}]"
                                 .formatted(label, pairedBy));
             var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), true);
 
@@ -358,7 +421,7 @@ class WebEnableLanTest {
         @DisplayName("is the device web open or the desktop entry paired")
         void theDeviceWebOpenPairedIsTheBrowserOfThisMachine() throws Exception {
             var label = Generators.letterStrings(5, 12).next();
-            devices("[{\"device_id\":\"d1\",\"label\":\"%s\",\"paired_from\":\"loopback\",\"paired_by\":\"open\"}]"
+            devices("[{\"device_id\":\"" + deviceId() + "\",\"label\":\"%s\",\"paired_from\":\"loopback\",\"paired_by\":\"open\"}]"
                                 .formatted(label));
             var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), true);
 
@@ -370,8 +433,8 @@ class WebEnableLanTest {
         void theBrowserOfThisMachineIsFoundBehindAnotherDevice() throws Exception {
             var label = Generators.letterStrings(5, 12).next();
             var other = Generators.letterStrings(5, 12).next();
-            devices(("[{\"device_id\":\"d0\",\"label\":\"%s\",\"paired_from\":\"loopback\",\"paired_by\":\"pair\"},"
-                                + "{\"device_id\":\"d1\",\"label\":\"%s\",\"paired_from\":\"loopback\",\"paired_by\":\"open\"}]")
+            devices(("[{\"device_id\":\"" + deviceId() + "\",\"label\":\"%s\",\"paired_from\":\"loopback\",\"paired_by\":\"pair\"},"
+                                + "{\"device_id\":\"" + deviceId() + "\",\"label\":\"%s\",\"paired_from\":\"loopback\",\"paired_by\":\"open\"}]")
                                 .formatted(other, label));
             var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), true);
 
@@ -421,7 +484,7 @@ class WebEnableLanTest {
                 }
             } else if ("/api/v1/status/connection".equals(request.target())) {
                 response.json(200, "{\"loopback_open\":true,\"lan_enabled\":true,\"lan_url\":\"%s\","
-                                    .formatted(LAN_URL) + "\"lan_fingerprint\":\"%s\"}".formatted(FINGERPRINT));
+                                    .formatted(lanUrl) + "\"lan_fingerprint\":\"%s\"}".formatted(fingerprint));
             } else if ("/api/v1/web/pairings".equals(request.target()) && "POST".equals(request.method())) {
                 if (issueStatus == 201) {
                     response.json(201, "{\"code\":\"%s\",\"url\":\"http://127.0.0.1:7420/pair#code=%s\","

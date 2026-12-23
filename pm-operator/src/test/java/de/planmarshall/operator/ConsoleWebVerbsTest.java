@@ -69,6 +69,7 @@ class ConsoleWebVerbsTest {
     private static final String NOT_COPIED = "\u2013 Not copied: this terminal takes no clipboard sequence."
                         + " The text is above; select it there.";
     private static final Pattern PAIRING_URL = Pattern.compile("http://127\\.0\\.0\\.1:\\d+/pair#code=[A-Z0-9-]+");
+    private static final Pattern LAN_PAIRING_URL = Pattern.compile("https://\\S+/pair#code=[A-Z0-9-]+");
     private static final Pattern SSH_COMMAND = Pattern.compile("ssh -L \\d+:127\\.0\\.0\\.1:\\d+ \\S+@\\S+");
     /** The moment the code is issued; the mock runtime names ten minutes of validity. */
     private static final Instant ISSUED = Instant.parse("2026-10-14T10:20:00Z");
@@ -166,6 +167,37 @@ class ConsoleWebVerbsTest {
                                 () -> assertFalse(PAIRING_URL.matcher(copied).find(), copied),
                                 () -> assertFalse(copied.contains(COPY_DONE), copied)
             );
+        }
+
+        @Test
+        @DisplayName("the code web enable --lan issues in the console is the one web copy copies afterwards")
+        void theCodeOfALanOpeningIsTheOneTheConsoleHolds() throws Exception {
+            var open = start();
+            run(open, "web pair", VALID_UNTIL);
+
+            var from = run(open, "web enable --lan --yes", "Fingerprint SHA-256");
+            open.awaitPrompt();
+            var lanUrl = first(LAN_PAIRING_URL, open.virtual().rawOutput().substring(from));
+            var copied = tail(open, "web copy", COPY_DONE);
+
+            assertTrue(copied.contains(OSC_52 + base64(lanUrl) + BELL), lanUrl + " is not what was copied: " + copied);
+        }
+
+        @Test
+        @DisplayName("a code a device has redeemed is not offered again when no new one could be issued")
+        void aRedeemedCodeIsNotHeldOn() throws Exception {
+            var open = start();
+            var from = run(open, "web pair", VALID_UNTIL);
+            var redeemed = first(PAIRING_URL, open.virtual().rawOutput().substring(from));
+            open.awaitPrompt();
+            open.runtime().close();
+
+            open.console().applyConsoleEvent("device.paired", Map.of("event", "device.paired",
+                                "data", Map.of("label", Generators.letterStrings(6, 12).next())), open.eventReader());
+            open.awaitRaw("Failed to issue a fresh pairing code");
+            var copied = tail(open, "web copy", COPY_DONE);
+
+            assertFalse(copied.contains(redeemed), "the redeemed code was offered again: " + copied);
         }
 
         @Test
@@ -306,13 +338,14 @@ class ConsoleWebVerbsTest {
             var runtime = RuntimeFixture.create();
             fixture = runtime;
             var code = Generators.letterStrings(8, 8).next().toUpperCase(Locale.ROOT);
+            var device = Generators.letterStrings(5, 10).next();
+            var version = "0.%d.%d".formatted(Generators.integers(1, 99).next(), Generators.integers(0, 99).next());
             server = runtime.start((request, response) -> {
                 if ("/api/v1/status".equals(request.target())) {
-                    response.json(200, """
-                                        {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":true,"port":7420}}
-                                        """);
+                    response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"%s\","
+                                        .formatted(version) + "\"web\":{\"enabled\":true,\"port\":7420}}");
                 } else if ("/api/v1/web/devices".equals(request.target())) {
-                    response.json(200, "[{\"label\":\"Firefox\",\"paired_by\":\"open\"}]");
+                    response.json(200, "[{\"label\":\"%s\",\"paired_by\":\"open\"}]".formatted(device));
                 } else if ("/api/v1/web/pairings".equals(request.target())) {
                     response.json(201, "{\"code\":\"%s\",\"url\":\"http://127.0.0.1:7420/pair#code=%s%s\",\"expires_in_seconds\":120}"
                                         .formatted(code, code, urlTail));

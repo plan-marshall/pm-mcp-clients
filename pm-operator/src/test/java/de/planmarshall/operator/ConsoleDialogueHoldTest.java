@@ -200,6 +200,28 @@ class ConsoleDialogueHoldTest {
     }
 
     @Test
+    @DisplayName("a decision this dialogue closed with none fits leaves no notice about it behind")
+    void aWithdrawnDecisionDropsItsNotice() throws Exception {
+        var open = open(Read.ANSWER);
+        var closedHere = new Question("Q-007", "plan fix-relay", someTitle());
+        var other = Question.generated();
+
+        arrives(open, closedHere);
+        arrives(open, other);
+        open.virtual().type("x\n");
+        open.awaitRaw("thinks again and asks anew. Send?");
+        open.virtual().type("\n");
+        open.awaitRaw(other.title());
+        open.awaitPrompt();
+
+        var after = open.virtual().rawOutput();
+        assertAll(
+                            () -> assertFalse(after.contains(closedHere.title()), "the dialogue closed it: " + after),
+                            () -> assertEquals(1, ConsoleSession.count(after, other.title()), after)
+        );
+    }
+
+    @Test
     @DisplayName("Ctrl+C out of the dialogue releases what was held")
     void interruptReleasesTheHeldNotice() throws Exception {
         var open = open(Read.ANSWER);

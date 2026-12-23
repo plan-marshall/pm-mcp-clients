@@ -207,6 +207,7 @@ public final class WebCommand implements Callable<Integer> {
                 // The validity is the runtime's: the time that follows from its answer, now.
                 var pairing = EntryFlow.PairingCode.issued(issued, url,
                                     JsonTree.integer(json, "expires_in_seconds"), context.clock());
+                context.pairingIssued(pairing);
 
                 var locale = localeFor(context);
                 out.println(MessageCatalogue.format(locale, "operator.web.pair_code",

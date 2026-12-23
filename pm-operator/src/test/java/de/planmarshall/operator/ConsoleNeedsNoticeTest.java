@@ -339,7 +339,7 @@ class ConsoleNeedsNoticeTest {
     }
 
     private static Map<String, Object> holdOpened(String kind, String subject, String subjectKind, String cause) {
-        return Map.of("event", "hold.opened", "data", Map.of("hold_id", "H-1", "subject_id", subject,
+        return Map.of("event", "hold.opened", "data", Map.of("hold_id", "H-" + Generators.integers(1, 9999).next(), "subject_id", subject,
                             "subject_kind", subjectKind, "kind", kind, "cause", cause));
     }
 

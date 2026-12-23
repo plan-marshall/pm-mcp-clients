@@ -92,7 +92,7 @@ class DetachedStartTest {
                 // The wait is advisory, as it was: a start that never reports is not itself the
                 // failure, and the round trip and the marker assertions below decide.
                 try {
-                    await().atMost(START_BUDGET).pollDelay(POLL_INTERVAL).pollInterval(POLL_INTERVAL)
+                    await().dontCatchUncaughtExceptions().atMost(START_BUDGET).pollDelay(POLL_INTERVAL).pollInterval(POLL_INTERVAL)
                             .until(() -> Files.exists(marker));
                 } catch (ConditionTimeoutException _) {
                     // the fixture is started below regardless, so the client's round trip decides
@@ -133,7 +133,7 @@ class DetachedStartTest {
         var launched = new PosixDaemonLauncher(PosixPlatform.current(), Map.of())
                 .launch(script, fixture.base().resolveSibling("log"));
 
-        await().atMost(START_BUDGET).pollDelay(POLL_INTERVAL).pollInterval(POLL_INTERVAL)
+        await().dontCatchUncaughtExceptions().atMost(START_BUDGET).pollDelay(POLL_INTERVAL).pollInterval(POLL_INTERVAL)
                 .until(() -> launched.exitCode().isPresent());
 
         assertEquals(77, launched.exitCode().orElseThrow());

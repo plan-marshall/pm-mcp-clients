@@ -298,11 +298,15 @@ class EntryScenarioTest {
 
             var withLan = client.send(HttpRequest.json("PUT", "/api/v1/web",
                     "{\"enabled\":true,\"lan\":true,\"port\":7420}").withHeader("Authorization", auth));
+            var afterRefusal = client.send(HttpRequest.get("/api/v1/status").withHeader("Authorization", auth));
             var loopbackOnly = client.send(HttpRequest.json("PUT", "/api/v1/web",
                     "{\"enabled\":true,\"lan\":false,\"port\":7420}").withHeader("Authorization", auth));
 
             var refusal = JsonTree.asObject(JsonTree.parse(withLan.body()));
             assertEquals(409, withLan.status());
+            assertEquals(ListenerState.CLOSED, lanListener(RuntimeEntryResource.fromJson(
+                    new String(afterRefusal.body(), StandardCharsets.UTF_8))).state(),
+                    "the refused opening opened nothing");
             assertEquals("web_listener_conflict", JsonTree.string(refusal, "error"));
             assertEquals("Port 7421 is in use on 192.168.1.20; stop the program that uses it or choose another port",
                     JsonTree.string(refusal, "message"));

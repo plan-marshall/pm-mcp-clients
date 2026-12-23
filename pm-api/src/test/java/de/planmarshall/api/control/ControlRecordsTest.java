@@ -19,11 +19,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -327,7 +330,7 @@ class ControlRecordsTest {
         var lastChange = waitSince.plusSeconds(Generators.integers(1, 600).next());
         var expected = Duration.ofSeconds(Generators.integers(1, 3_600).next());
         var waitId = Generators.letterStrings(4, 12).next();
-        var hold = new HoldRecord("H-9", "fix-relay", "plan", "overdue", "no_change", 0, null,
+        var hold = new HoldRecord(someHoldId(), somePlanId(), "plan", "overdue", "no_change", 0, null,
                 null, null, null, null, null, List.of("observe_now", "cancel_run", "end_plan"), null,
                 since, new AwaitedRecord("wait", waitId, waitSince, expected, lastChange));
 
@@ -353,7 +356,7 @@ class ControlRecordsTest {
     void awaitedWithoutItsOptionalMembers() throws Exception {
         var waitSince = Instant.ofEpochSecond(Generators.integers(1, 1_000_000).next());
         var jobId = Generators.letterStrings(4, 12).next();
-        var hold = new HoldRecord("H-9", "fix-relay", "plan", "overdue", "long_running", 0, null,
+        var hold = new HoldRecord(someHoldId(), somePlanId(), "plan", "overdue", "long_running", 0, null,
                 null, null, null, null, null, List.of("observe_now"), null, null,
                 new AwaitedRecord("job", jobId, waitSince, null, null));
 
@@ -373,7 +376,7 @@ class ControlRecordsTest {
     @DisplayName("a hold written without since and awaited still reads, and writes neither")
     void holdWithoutSinceAndAwaited() throws Exception {
         var cause = Generators.nonBlankStrings().next();
-        var document = JsonTree.write(Map.of("hold_id", "H-3", "subject_id", "fix-relay", "subject_kind", "plan",
+        var document = JsonTree.write(Map.of("hold_id", someHoldId(), "subject_id", somePlanId(), "subject_kind", "plan",
                 "kind", "stalled", "cause", cause, "attempts", 1, "acts", List.of("retry", "end_plan")));
 
         var parsed = HoldRecord.fromJson(document);
@@ -388,25 +391,38 @@ class ControlRecordsTest {
         );
     }
 
+    @ParameterizedTest(name = "without {0}")
+    @ValueSource(strings = {"kind", "id", "since"})
+    @DisplayName("what a hold awaits is refused without one of its required members")
+    void awaitedRefusesAMissingMember(String missing) {
+        var members = new HashMap<String, Object>(Map.of("kind", "wait", "id", Generators.letterStrings(4, 12).next(),
+                "since", Instant.ofEpochSecond(Generators.integers(1, 1_000_000).next()).toString()));
+        members.remove(missing);
+
+        assertThrows(JsonFormatException.class, () -> AwaitedRecord.fromMap(members));
+    }
+
+    private static String someHoldId() {
+        return "H-" + Generators.integers(1, 9999).next();
+    }
+
+    private static String somePlanId() {
+        return Generators.letterStrings(4, 12).next();
+    }
+
     @Test
-    @DisplayName("what a hold awaits is refused without its kind, id or since, and with an instant that does not read")
+    @DisplayName("what a hold awaits is refused with an instant that does not read, and a hold with such a since")
     void awaitedRefusesWhatItCannotRead() {
         var since = Instant.ofEpochSecond(Generators.integers(1, 1_000_000).next()).toString();
         var id = Generators.letterStrings(4, 12).next();
         assertAll(
-                () -> assertThrows(JsonFormatException.class,
-                        () -> AwaitedRecord.fromMap(Map.of("id", id, "since", since))),
-                () -> assertThrows(JsonFormatException.class,
-                        () -> AwaitedRecord.fromMap(Map.of("kind", "wait", "since", since))),
-                () -> assertThrows(JsonFormatException.class,
-                        () -> AwaitedRecord.fromMap(Map.of("kind", "wait", "id", id))),
                 () -> assertThrows(JsonFormatException.class,
                         () -> AwaitedRecord.fromMap(Map.of("kind", "wait", "id", id, "since", "yesterday"))),
                 () -> assertThrows(JsonFormatException.class,
                         () -> AwaitedRecord.fromMap(Map.of("kind", "wait", "id", id, "since", since,
                                 "last_change", "earlier"))),
                 () -> assertThrows(JsonFormatException.class, () -> HoldRecord.fromMap(Map.of(
-                        "hold_id", "H-1", "since", "not an instant"))),
+                        "hold_id", someHoldId(), "since", "not an instant"))),
                 () -> assertThrows(NullPointerException.class, () -> AwaitedRecord.fromMap(null))
         );
     }

@@ -24,6 +24,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
 import org.jline.terminal.impl.DumbTerminal;
@@ -75,6 +77,7 @@ public final class OperatorContext {
     private final Path workingDirectory;
     private final ConsoleNoticeBuffer noticeBuffer = new ConsoleNoticeBuffer();
     private final ConsoleNoticeHold noticeHold = new ConsoleNoticeHold();
+    private final AtomicReference<Consumer<EntryFlow.PairingCode>> pairingHolder = new AtomicReference<>(_ -> { });
     private final NeedsListSession needsListSession = new NeedsListSession();
     private final AtomicBoolean consoleActive = new AtomicBoolean(false);
     private final Deque<Terminal> scopedTerminals = new ArrayDeque<>();
@@ -253,6 +256,26 @@ public final class OperatorContext {
     /** @return the clock of this context */
     public Clock clock() {
         return clock;
+    }
+
+    /**
+     * Names who holds the open pairing code: the console, whose own {@code web} commands show and copy
+     * it. Outside a console nobody holds it.
+     *
+     * @param holder told every pairing code a verb of this context issues
+     */
+    void onPairingIssued(Consumer<EntryFlow.PairingCode> holder) {
+        pairingHolder.set(Objects.requireNonNull(holder, "holder"));
+    }
+
+    /**
+     * Tells the holder of the open pairing code that a verb issued one: the runtime keeps one open
+     * code, so the one before it no longer works.
+     *
+     * @param pairing the code just issued, with the URL it was shown with
+     */
+    void pairingIssued(EntryFlow.PairingCode pairing) {
+        pairingHolder.get().accept(pairing);
     }
 
     /** @return the hold of what the event stream prints while a line dialogue of the console reads */

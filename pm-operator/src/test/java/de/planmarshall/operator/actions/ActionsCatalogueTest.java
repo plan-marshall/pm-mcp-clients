@@ -17,10 +17,12 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
 import de.planmarshall.api.control.ActionAvailability;
+import de.planmarshall.api.control.HoldKind;
 import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.message.MessageCatalogue;
@@ -166,8 +168,7 @@ class ActionsCatalogueTest {
                 assertOffered(ActionMenus.plan(locale, actions("held", hold.kind(),
                                     planActions.toArray(String[]::new)), hold, null, null), planActions, locale);
             }
-            for (var holdKind : List.of("stalled", "condition", "integrity_hold", "held",
-                                "landing_failed")) {
+            for (var holdKind : Arrays.stream(HoldKind.values()).map(HoldKind::value).toList()) {
                 var epicActions = List.of("next", "auto", "common_files", "decompose", "findings",
                                     "watches", "chat", "archive", "cancel");
                 assertOffered(ActionMenus.epic(locale, actions("held", holdKind,

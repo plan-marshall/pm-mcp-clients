@@ -16,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.jspecify.annotations.Nullable;
 
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+
 import de.planmarshall.mock.StandardScenarios;
 
 import org.junit.jupiter.api.AfterEach;
@@ -35,6 +37,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  * for one reader ({@code 03-dialogues.adoc}, the keys of a dialogue), with the console running
  * against the mock runtime on a virtual terminal.
  */
+@EnableGeneratorController
 @EnabledOnOs({OS.MAC, OS.LINUX})
 @Timeout(value = 120, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 @DisplayName("Leaving the console")
@@ -145,6 +148,26 @@ class ConsoleLeavingTest {
 
             assertFalse(console.virtual().rawOutput().contains(CTRL_C_HINT),
                                 "the prompt was interrupted too: " + console.virtual().rawOutput());
+        }
+
+        @Test
+        @DisplayName("a Ctrl+C typed behind the one that left the dialogue reaches the prompt")
+        void aSecondInterruptReachesThePrompt() throws Exception {
+            var console = atThePrompt(StandardScenarios.FULLY_ONBOARDED);
+            console.virtual().type("answer Q-007\n");
+            console.awaitScreen("Rebase onto main? [Enter]");
+
+            // The first ends the dialogue, the second is the copy of it a terminal hands on, and the
+            // third is the operator's next key.
+            console.virtual().type(CTRL_C + CTRL_C + CTRL_C);
+            console.awaitRaw(CTRL_C_HINT);
+            console.awaitPrompt();
+            console.virtual().type("help\n");
+            console.awaitRaw(HELP_RAN);
+            console.awaitPrompt();
+
+            var raw = console.virtual().rawOutput();
+            assertEquals(1, ConsoleSession.count(raw, CTRL_C_HINT), raw);
         }
 
         @Test

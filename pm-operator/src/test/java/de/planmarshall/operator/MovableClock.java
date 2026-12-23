@@ -17,15 +17,21 @@ import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * A clock in UTC that stands still until a test moves it, so that a test can let time pass between
+ * A clock, in UTC unless another zone is asked for, that stands still until a test moves it, so that a test can let time pass between
  * two displays of the same console.
  */
 final class MovableClock extends Clock {
 
     private final AtomicReference<Instant> now;
+    private final ZoneId zone;
 
     MovableClock(Instant start) {
-        this.now = new AtomicReference<>(start);
+        this(new AtomicReference<>(start), ZoneOffset.UTC);
+    }
+
+    private MovableClock(AtomicReference<Instant> now, ZoneId zone) {
+        this.now = now;
+        this.zone = zone;
     }
 
     /**
@@ -39,12 +45,13 @@ final class MovableClock extends Clock {
 
     @Override
     public ZoneId getZone() {
-        return ZoneOffset.UTC;
+        return zone;
     }
 
+    /** @return a clock of the given zone that moves with this one */
     @Override
     public Clock withZone(ZoneId zone) {
-        return Clock.fixed(now.get(), zone);
+        return new MovableClock(now, zone);
     }
 
     @Override

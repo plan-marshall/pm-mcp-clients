@@ -174,7 +174,10 @@ final class ConsoleSession implements AutoCloseable {
 
     private void await(BooleanSupplier condition, String what) {
         try {
-            Awaitility.await().atMost(AWAIT).pollInterval(Duration.ofMillis(20)).until(condition::getAsBoolean);
+            // Test classes run side by side: without this, the wait takes the uncaught exception of
+            // any thread of the JVM, another class's included, for its own failure.
+            Awaitility.await().dontCatchUncaughtExceptions().atMost(AWAIT).pollInterval(Duration.ofMillis(20))
+                                .until(condition::getAsBoolean);
         } catch (ConditionTimeoutException _) {
             fail("the console did not show in time: " + what + "\nScreen:\n"
                                 + String.join("\n", virtual.screen().lines()) + "\nRaw:\n" + virtual.rawOutput());

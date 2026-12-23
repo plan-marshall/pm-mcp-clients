@@ -17,9 +17,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Arrays;
 import java.util.List;
 
 import de.planmarshall.api.control.ActionAvailability;
+import de.planmarshall.api.control.HoldKind;
 import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.project.EnrolledProject;
@@ -54,6 +56,10 @@ class MnemonicCollisionTest {
                             null);
     }
 
+    /**
+     * The holds of a plan whose acts this version draws. The acts of an overdue hold
+     * ({@code observe_now}, {@code cancel_run}) have no texts and keys yet, so its menu is not built here.
+     */
     private static List<HoldRecord> planHolds() {
         return List.of(
                             hold("stalled", List.of("retry", "recycle", "end_plan")),
@@ -115,7 +121,7 @@ class MnemonicCollisionTest {
         for (var locale : List.of("en", "de")) {
             assertClean(ActionMenus.epic(locale, actions("running", null, EPIC_ACTIONS), labels, null),
                                 locale + " running epic");
-            for (var holdKind : List.of("stalled", "condition", "integrity_hold", "landing_failed", "held")) {
+            for (var holdKind : Arrays.stream(HoldKind.values()).map(HoldKind::value).toList()) {
                 assertClean(ActionMenus.epic(locale, actions("held", holdKind, EPIC_ACTIONS), labels, null),
                                     locale + " epic hold " + holdKind);
             }

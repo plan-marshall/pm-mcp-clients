@@ -207,14 +207,23 @@ final class LanListenerOpening {
                             "entry.listener.lan_open",
                             Map.of("url", listener.url(), "loopback", LOOPBACK_URL_PREFIX + port)),
                             OperatorStyle.of(context)));
+        var fingerprint = listener.fingerprint();
+        if (fingerprint == null || fingerprint.isBlank()) {
+            // The operator checks the listener's certificate by its fingerprint: without one to
+            // compare, no code that pairs through this listener is handed out.
+            out.flush();
+            refuse(NO_CODE, text(KEY + "no_fingerprint"));
+            return;
+        }
         try {
             var pairing = new EntryFlow(context).issuePairingCode(context.runtime(true), port).at(listener.url());
+            context.pairingIssued(pairing);
             out.println();
             out.print(ConsoleWebVerbs.qrCode(context, pairing));
-            printFingerprint(out, listener.fingerprint());
+            printFingerprint(out, fingerprint);
             out.flush();
         } catch (IOException failure) {
-            printFingerprint(out, listener.fingerprint());
+            printFingerprint(out, fingerprint);
             out.flush();
             refuse(NO_CODE, OperatorRefusedException.screenText(failure, locale));
         }
@@ -244,10 +253,7 @@ final class LanListenerOpening {
      * Prints the fingerprint in full, since the operator compares every byte of it with what the
      * browser shows, on as many lines as keep each within 80 columns.
      */
-    private void printFingerprint(PrintWriter out, @Nullable String fingerprint) {
-        if (fingerprint == null || fingerprint.isBlank()) {
-            return;
-        }
+    private void printFingerprint(PrintWriter out, String fingerprint) {
         out.println("  " + text("entry.listener.fingerprint"));
         for (var line : fingerprintLines(fingerprint)) {
             out.println("    " + line);

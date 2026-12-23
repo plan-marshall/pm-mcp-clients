@@ -145,6 +145,8 @@ public final class PmConsole {
     private final AtomicBoolean reconnecting = new AtomicBoolean(false);
     private final AtomicBoolean resyncPending = new AtomicBoolean(false);
     private final AtomicInteger leaveRequests = new AtomicInteger();
+    /** Whether the verb of the dialogue that is ending answered a Ctrl+C: its key is waited for once. */
+    private final AtomicBoolean verbInterrupted = new AtomicBoolean(false);
     /** The badges of the waiting items, replaced as a whole so a draw never sees a half-updated set. */
     private final AtomicReference<List<ConsoleBadge>> badges = new AtomicReference<>(List.of());
     private final ConsoleNoticeBuffer noticeBuffer;
@@ -1026,8 +1028,14 @@ public final class PmConsole {
             out.flush();
             setDialogueMode(reader, noticeHold.isActive());
             // A dialogue left with Ctrl+C can leave the key in the input; the prompt that reads next
-            // would take it for a second one and print its own hint.
-            InterruptKey.take(reader.getTerminal());
+            // would take it for a second one and print its own hint. The key is looked for once, so
+            // that a Ctrl+C the operator types next reaches the prompt: after a verb that answered
+            // the interrupt the look waits for the key, otherwise it takes what is there.
+            if (verbInterrupted.getAndSet(false)) {
+                InterruptKey.takeAfterInterrupt(reader.getTerminal());
+            } else {
+                InterruptKey.take(reader.getTerminal());
+            }
         }
     }
 
@@ -1041,8 +1049,8 @@ public final class PmConsole {
             context.useTerminal(terminal);
             try {
                 if (PmOperator.execute(context, out, out, effective) == StartPrompt.EXIT_INTERRUPTED) {
-                    // The verb's dialogue was left with Ctrl+C: its key must not reach the prompt as a second one.
-                    InterruptKey.takeAfterInterrupt(terminal);
+                    // The verb's dialogue was left with Ctrl+C: the end of the dialogue waits for its key.
+                    verbInterrupted.set(true);
                 }
             } finally {
                 try {
@@ -1510,6 +1518,9 @@ public final class PmConsole {
                                                         : MessageCatalogue.format(locale, UNKNOWN, Map.of()),
                                     style)));
             }
+            // The runtime consumed the code this device redeemed: the console lets go of it before it
+            // asks for the next, so that a refused or failed issue leaves no dead code to show or copy.
+            webVerbs.hold(null);
             issueFreshCodeAbove(reader);
         } else if ("fresh_code".equals(type)) {
             var code = JsonTree.string(payload, "code");

@@ -26,7 +26,9 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.tui.AnsiScreen;
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * An interactive process on a real pseudo-terminal: {@code script(1)} allocates the terminal, the
@@ -52,9 +54,19 @@ public final class PtySession implements AutoCloseable {
     private static final String CONSOLE_PROMPT_NEEDS = "pm !";
     private static final String CONSOLE_PROMPT_LIFECYCLE = "pm (";
 
-    /** The end of {@code operator.console.exit_open} in English and in German, also in ASCII. */
-    private static final List<String> LEAVE_AGAIN = List.of("exit or Ctrl+D again leaves.",
-                        "noch einmal verl");
+    /** The last sentence of {@code operator.console.exit_open} in every language, as written and in ASCII. */
+    private static final List<String> LEAVE_AGAIN = leaveAgain();
+
+    private static List<String> leaveAgain() {
+        var ends = new ArrayList<String>();
+        for (var locale : MessageCatalogue.SUPPORTED_LOCALES) {
+            var text = MessageCatalogue.format(locale, "operator.console.exit_open", Map.of("count", 1));
+            var end = text.substring(text.lastIndexOf(". ") + 2);
+            ends.add(end);
+            ends.add(Glyphs.ascii(end));
+        }
+        return List.copyOf(ends);
+    }
 
     private final Process process;
     private final OutputStream stdin;

@@ -17,10 +17,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Locale;
+
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+@EnableGeneratorController
 @DisplayName("QrCodeRenderer")
 class QrCodeRendererTest {
 
@@ -63,8 +68,9 @@ class QrCodeRendererTest {
     @Test
     @DisplayName("in ASCII the side lines stand below the code at its left edge, within 80 columns")
     void asciiSideLinesStandBelowTheCode() {
-        var url = "http://127.0.0.1:7420/pair#code=TBZC-HQPL";
-        var validity = "Code TBZC-HQPL, valid until 14:35";
+        var code = Generators.letterStrings(8, 8).next().toUpperCase(Locale.ROOT);
+        var url = "http://127.0.0.1:7420/pair#code=" + code;
+        var validity = "Code " + code + ", valid until 14:35";
 
         var lines = QrCodeRenderer.render(url, List.of(url, validity), true).lines().toList();
 

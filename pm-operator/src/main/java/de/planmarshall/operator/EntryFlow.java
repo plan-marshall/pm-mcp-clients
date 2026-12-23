@@ -830,7 +830,10 @@ public final class EntryFlow {
                 var url = json.get("url") instanceof String given && !given.isBlank()
                                     ? given
                                     : LOOPBACK_URL_PREFIX + port + PAIR_CODE + code;
-                return PairingCode.issued(code, url, JsonTree.integer(json, "expires_in_seconds"), context.clock());
+                var pairing = PairingCode.issued(code, url, JsonTree.integer(json, "expires_in_seconds"),
+                                    context.clock());
+                context.pairingIssued(pairing);
+                return pairing;
             }
         }
         throw new IOException(MessageCatalogue.format(locale,
