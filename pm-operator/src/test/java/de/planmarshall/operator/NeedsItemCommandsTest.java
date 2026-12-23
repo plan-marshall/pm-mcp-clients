@@ -91,6 +91,8 @@ class NeedsItemCommandsTest {
                             new Case(NeedsOperatorKind.WAITS_FOR_YOU, Place.EPIC, false, "epic {epic}"),
                             new Case(NeedsOperatorKind.STALLED, Place.PLAN_AND_EPIC, false, "plan {plan}"),
                             new Case(NeedsOperatorKind.STALLED, Place.EPIC, false, "epic {epic}"),
+                            new Case(NeedsOperatorKind.OVERDUE, Place.PLAN_AND_EPIC, false, "plan {plan}"),
+                            new Case(NeedsOperatorKind.OVERDUE, Place.EPIC, false, "epic {epic}"),
                             new Case(NeedsOperatorKind.CONDITION, Place.PLAN, false, "plan {plan}"),
                             new Case(NeedsOperatorKind.CONDITION, Place.EPIC, false, "epic {epic}"),
                             new Case(NeedsOperatorKind.INTEGRITY_HOLD, Place.PLAN, false, "plan {plan}"),

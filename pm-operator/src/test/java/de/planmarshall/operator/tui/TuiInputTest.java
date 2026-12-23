@@ -78,7 +78,7 @@ class TuiInputTest {
     }
 
     private static void await(BooleanSupplier condition) {
-        Awaitility.await()
+        Awaitility.await().dontCatchUncaughtExceptions()
                             .atMost(Duration.ofSeconds(3))
                             .pollDelay(Duration.ZERO)
                             .pollInterval(Duration.ofMillis(20))

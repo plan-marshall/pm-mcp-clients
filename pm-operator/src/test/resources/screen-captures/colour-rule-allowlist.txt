@@ -4,6 +4,4 @@
 # entry names the plan that rebuilds the screen and removes it in its own pull request. The
 # screens of PLAN-19 and PLAN-20 (the onboarding states, consents, settings and credentials) are
 # this plan's and carry no entry: they comply when this plan lands.
-console-80x24-en | PLAN-23 | console and notices PLAN-23 rebuilds
 decision-80x24-en | PLAN-24 | decision dialogue PLAN-24 rebuilds
-cleanup-80x24-en | PLAN-23 | console and notices PLAN-23 rebuilds

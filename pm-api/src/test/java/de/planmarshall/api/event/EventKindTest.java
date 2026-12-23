@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -68,11 +69,16 @@ class EventKindTest {
         assertAll(
                 () -> assertEquals(EventKind.OPERATOR_WAIT, EventKind.fromType("operator_wait")),
                 () -> assertEquals(EventKind.STALLED, EventKind.fromType("stalled")),
+                () -> assertEquals("overdue", noticeOf(EventKind.fromType("overdue"))),
                 () -> assertEquals(EventKind.CONDITION, EventKind.fromType("condition")),
                 () -> assertEquals(EventKind.LANDING_FAILED, EventKind.fromType("landing_failed")),
                 () -> assertEquals(EventKind.HELD, EventKind.fromType("held")),
                 () -> assertEquals(EventKind.SETUP, EventKind.fromType("setup"))
         );
+    }
+
+    private static @Nullable String noticeOf(@Nullable EventKind kind) {
+        return kind != null ? kind.notice() : null;
     }
 
     @ParameterizedTest(name = "{0}")

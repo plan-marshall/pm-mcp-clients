@@ -56,6 +56,8 @@ class ShortNeedKindTest {
                                             new CountCells("! 2 \u00b7 waiti\u2026", "! 2 \u00b7 wartet")),
                         Map.entry(NeedsOperatorKind.STALLED,
                                             new CountCells("! 2 \u00b7 stall\u2026", "! 2 \u00b7 steht")),
+                        Map.entry(NeedsOperatorKind.OVERDUE,
+                                            new CountCells("! 2 \u00b7 overd\u2026", "! 2 \u00b7 \u00fcberf\u2026")),
                         Map.entry(NeedsOperatorKind.CONDITION,
                                             new CountCells("! 2 \u00b7 fix n\u2026", "! 2 \u00b7 Korre\u2026")),
                         Map.entry(NeedsOperatorKind.INTEGRITY_HOLD,

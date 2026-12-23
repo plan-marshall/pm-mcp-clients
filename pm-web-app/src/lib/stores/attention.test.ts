@@ -132,6 +132,7 @@ describe('the attention store', () => {
   it('gives every kind the runtime serves its act word', () => {
     const shared: Partial<Record<AttentionKind, string>> = {
       stalled: 'check',
+      overdue: 'check',
       condition: 'check',
       landing_failed: 'check',
       integrity_hold: 'unblock',
@@ -145,9 +146,6 @@ describe('the attention store', () => {
     for (const kind of ATTENTION_KINDS) {
       expect(attentionActLabelOf(itemOf(kind)).key, `kind ${kind}`).toBe(expected.get(kind));
     }
-    expect(attentionActLabelOf(itemOf('overdue' as AttentionKind)).key).toBe(
-      'overview.needs.act.check',
-    );
     expect(attentionActLabelOf(itemOf('something_new' as AttentionKind)).key).toBe(
       'overview.needs.act.open',
     );

@@ -107,6 +107,11 @@ public final class QrCodeRenderer {
     }
 
     /**
+     * Writes the side lines the code's rows did not take. An ASCII code is two characters wide for
+     * each module and leaves no room beside it in 80 columns, so all of its side lines stand below
+     * it, at the left edge of its dark modules; lines left over from a half-block code keep the
+     * column of the ones beside it.
+     *
      * @param sb        the output
      * @param sideLines the side lines, or {@code null}
      * @param sideIndex the first side line not yet written
@@ -118,12 +123,12 @@ public final class QrCodeRenderer {
         if (sideLines == null) {
             return;
         }
-        var width = ascii ? (size + BORDER_MODULES * 2) * 2 : size + BORDER_MODULES * 2;
+        var indent = ascii
+                            ? "  " + " ".repeat(BORDER_MODULES * 2)
+                            : "  " + " ".repeat(size + BORDER_MODULES * 2) + "      ";
         var index = sideIndex;
         while (index < sideLines.size()) {
-            sb.append("  ");
-            sb.append(" ".repeat(width));
-            sb.append("      ").append(sideLines.get(index));
+            sb.append(indent).append(sideLines.get(index));
             sb.append('\n');
             index++;
         }

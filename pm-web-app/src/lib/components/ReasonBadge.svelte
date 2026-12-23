@@ -9,6 +9,7 @@
     | 'waiver'
     | 'waits_for_you'
     | 'stalled'
+    | 'overdue'
     | 'condition'
     | 'integrity_hold'
     | 'held'
@@ -25,6 +26,7 @@
     'waiver',
     'waits_for_you',
     'stalled',
+    'overdue',
     'condition',
     'integrity_hold',
     'held',

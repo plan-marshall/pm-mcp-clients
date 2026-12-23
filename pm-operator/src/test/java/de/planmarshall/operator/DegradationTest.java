@@ -173,9 +173,8 @@ class DegradationTest {
                                 () -> assertTrue(output.contains("ssh -L 7420:127.0.0.1:7420 " + user + "@" + host),
                                                     output),
                                 () -> assertFalse(output.contains("\u001b]52;c;"), output),
-                                () -> assertTrue(output.contains(
-                                                                        "\u2713 Copied, if your terminal allows it; the text is above."),
-                                                    output));
+                                () -> assertTrue(output.contains("\u2013 Not copied: this terminal takes no clipboard"
+                                                    + " sequence. The text is above; select it there."), output));
         }
     }
 

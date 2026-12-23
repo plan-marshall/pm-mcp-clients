@@ -23,6 +23,7 @@ const ACT_WORD: Record<SupportedKind, readonly [string, string]> = {
   waiver: ['Review', 'Prüfen'],
   waits_for_you: ['Answer', 'Antworten'],
   stalled: ['Check', 'Nachsehen'],
+  overdue: ['Check', 'Nachsehen'],
   condition: ['Check', 'Nachsehen'],
   integrity_hold: ['Unblock', 'Freigeben'],
   held: ['Unblock', 'Freigeben'],
@@ -34,7 +35,6 @@ const ACT_WORD: Record<SupportedKind, readonly [string, string]> = {
   other: ['Open', 'Öffnen'],
 };
 const UNKNOWN_ACT_WORDS: ReadonlyArray<readonly [string, string, string]> = [
-  ['overdue', 'Check', 'Nachsehen'],
   ['something_new', 'Open', 'Öffnen'],
 ];
 const ACT_WORDS: ReadonlyArray<readonly [string, string, string]> = [

@@ -140,6 +140,7 @@ public final class ConsolePrompt {
             case WAITS_FOR_YOU -> "operator.console.badge.operator_waits";
             case INTEGRITY_HOLD -> "operator.console.badge.integrity_holds";
             case STALLED -> "operator.console.badge.stalled";
+            case OVERDUE -> "operator.console.badge.overdue";
             case CONDITION -> "operator.console.badge.conditions";
             case HELD -> "operator.console.badge.held";
             case LANDING_FAILED -> "operator.console.badge.landing_failed";

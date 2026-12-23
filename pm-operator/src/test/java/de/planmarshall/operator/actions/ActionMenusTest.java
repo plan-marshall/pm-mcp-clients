@@ -51,7 +51,7 @@ class ActionMenusTest {
         var condition = Generators.letterStrings(5, 15).next();
         return new HoldRecord(id, subject, "plan", condition, "the plan reads cui-http", 3,
                             Instant.parse("2026-10-16T10:14:00Z"), null, null, null, null, null,
-                            List.of(acts), null);
+                            List.of(acts), null, null, null);
     }
 
     @Test

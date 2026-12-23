@@ -211,8 +211,7 @@ class ConsoleNoticeIT {
     }
 
     private static void leave(PtySession session) throws IOException, InterruptedException {
-        session.send("exit\n");
-        assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        assertTrue(session.leaveConsole(TIMEOUT), session.rawOutput());
         assertEquals(0, session.exitCode(), session.rawOutput());
     }
 

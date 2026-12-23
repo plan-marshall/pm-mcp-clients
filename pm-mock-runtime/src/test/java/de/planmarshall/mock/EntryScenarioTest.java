@@ -290,6 +290,34 @@ class EntryScenarioTest {
     }
 
     @Test
+    @DisplayName("refuses the network listener on an occupied port through the web object too, and only it")
+    void shouldRefuseOccupiedLanPortThroughTheWebObject() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ENTRY_LAN_CONFLICT)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+
+            var withLan = client.send(HttpRequest.json("PUT", "/api/v1/web",
+                    "{\"enabled\":true,\"lan\":true,\"port\":7420}").withHeader("Authorization", auth));
+            var afterRefusal = client.send(HttpRequest.get("/api/v1/status").withHeader("Authorization", auth));
+            var loopbackOnly = client.send(HttpRequest.json("PUT", "/api/v1/web",
+                    "{\"enabled\":true,\"lan\":false,\"port\":7420}").withHeader("Authorization", auth));
+
+            var refusal = JsonTree.asObject(JsonTree.parse(withLan.body()));
+            assertEquals(409, withLan.status());
+            assertEquals(ListenerState.CLOSED, lanListener(RuntimeEntryResource.fromJson(
+                            new String(afterRefusal.body(), StandardCharsets.UTF_8))).state(),
+                    "the refused opening opened nothing");
+            assertEquals("web_listener_conflict", JsonTree.string(refusal, "error"));
+            assertEquals("Port 7421 is in use on 192.168.1.20; stop the program that uses it or choose another port",
+                    JsonTree.string(refusal, "message"));
+            assertEquals(200, loopbackOnly.status());
+            var status = client.send(HttpRequest.get("/api/v1/status").withHeader("Authorization", auth));
+            var entry = RuntimeEntryResource.fromJson(new String(status.body(), StandardCharsets.UTF_8));
+            assertEquals(ListenerState.CLOSED, lanListener(entry).state());
+        }
+    }
+
+    @Test
     @DisplayName("refuses a credential on the network listener with loopback_only")
     void shouldRefuseCredentialOnNetworkListener() throws Exception {
         try (var runtime = webRuntime(StandardScenarios.ENTRY_LAN_CREDENTIALS, runtimeToken, deviceSecret)) {

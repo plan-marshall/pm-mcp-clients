@@ -135,8 +135,7 @@ class InterruptDialogueIT {
             // #exit-codes): Ctrl+C leaves the dialogue back to the console's prompt, nothing sent.
             DialogueHarness.type(session, INTERRUPT);
             awaitPrompt(session, "pm \u203a");
-            DialogueHarness.type(session, "exit\n");
-            assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(DialogueHarness.TIMEOUT), session.rawOutput());
 
             assertEquals(0, session.exitCode(), session.rawOutput());
             harness.assertNoAct();
@@ -168,7 +167,7 @@ class InterruptDialogueIT {
      * @param marker  the text the dialogue draws at its prompt
      * @throws InterruptedException if interrupted while waiting
      */
-    private static void awaitPrompt(PtySession session, String marker) throws InterruptedException {
+    static void awaitPrompt(PtySession session, String marker) throws InterruptedException {
         assertTrue(session.awaitText(marker, DialogueHarness.TIMEOUT),
                             marker + " never drawn:\n" + session.rawOutput());
         var deadline = System.nanoTime() + DialogueHarness.TIMEOUT.toNanos();

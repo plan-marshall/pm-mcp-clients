@@ -74,8 +74,7 @@ class FindIT {
             DialogueHarness.type(session, "\u001b");
             awaitConsolePrompt(session);
 
-            DialogueHarness.type(session, "exit\n");
-            assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(DialogueHarness.TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
             assertFalse(session.rawOutput().contains("Fix Relay Transport"),
                                 "no match was listed, so nothing was searched:\n" + session.rawOutput());
@@ -99,8 +98,7 @@ class FindIT {
 
             awaitConsolePrompt(session);
 
-            DialogueHarness.type(session, "exit\n");
-            assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(DialogueHarness.TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
             assertFalse(session.rawOutput().contains("Fix Relay Transport"),
                                 "no match was listed, so nothing was searched:\n" + session.rawOutput());

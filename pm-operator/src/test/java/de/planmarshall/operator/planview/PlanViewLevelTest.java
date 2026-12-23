@@ -739,7 +739,7 @@ class PlanViewLevelTest {
         var line = view.rows("en").stream().filter(row -> PlanViewLevel.SUMMARY_ROW_ID.equals(row.id()))
                             .map(TuiRow::line).findFirst().orElse("");
         var unknownKind = new HoldRecord("h-2", "fix-relay", "plan", "mystery", "cause", 1, null, null, null,
-                            null, null, null, List.of(), null);
+                            null, null, null, List.of(), null, null, null);
         assertAll(
                             () -> assertTrue(holdText.contains("holds: a condition"), String.valueOf(holdText)),
                             () -> assertTrue(line.contains("holds: a condition"), line),

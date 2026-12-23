@@ -80,7 +80,7 @@ public final class StagedDaemon {
      */
     public long[] awaitStart(Duration timeout) throws IOException {
         try {
-            await().atMost(timeout).pollDelay(POLL_INTERVAL).pollInterval(POLL_INTERVAL)
+            await().dontCatchUncaughtExceptions().atMost(timeout).pollDelay(POLL_INTERVAL).pollInterval(POLL_INTERVAL)
                     .until(() -> Files.exists(marker));
         } catch (ConditionTimeoutException _) {
             return null;

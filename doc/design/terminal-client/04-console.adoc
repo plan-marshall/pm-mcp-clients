@@ -32,7 +32,7 @@ Status: `AGREED`.
 
 The console follows the runtime's event stream (`GET /api/v1/events`) while it is open. Events are of two kinds:
 
-* *Waiting for the operator*: a change of a `needs_operator` summary of a plan, an epic, a project, or the machine that adds an item. Each new item is shown as a notice block, counted in the badge, and, while `console.notify` is `true` (the default), announced by the terminal bell, or by a desktop notification where the terminal supports one (<<notifications>>). A plan the operator paused is no item: it shows by its state in `plans` and `status`, never as a notice or a badge.
+* *Waiting for the operator*: a change of a `needs_operator` summary of a plan, an epic, a project, or the machine that adds an item. Each new item is shown as a notice block, counted in the badge, and, while `console.notify` is `true` (the default), announced by a desktop notification where the terminal shows one (<<notifications>>). A plan the operator paused is no item: it shows by its state in `plans` and `status`, never as a notice or a badge.
 * *For information*: a report the runtime wrote (a plan started or ended, an epic started its next plan, a project onboarded; link:../shared/reports.adoc#kinds[Reports]), a worker restarted, a check of a running dialogue reported. At most one quiet line, several of them coalesced into one, without the bell; a report's line names the command of its detail (xref:24-reports.adoc#notice[Reports, While the Console Is Open]), and `reports` lists the unread ones. When the console opens with unread reports, one line says how many (xref:24-reports.adoc#arrival[Reports, On Start]).
 
 Every kind of the closed list of `needs_operator` (link:../shared/plan-overview.adoc[Plan Overview]) has its notice, its badge, and the command that opens it; the label of the kind is the shared `overview.needs.<kind>`, the rest is the console's (<<texts-operator-console>>):
@@ -69,7 +69,7 @@ Every kind of the closed list of `needs_operator` (link:../shared/plan-overview.
 |`overdue`
 |`◆ Plan fix-relay overdue: the checks of #214 have not changed for 47 min` (`operator.console.notice.overdue`)
 |`1 overdue` (`operator.console.badge.overdue`)
-|`plan <id>`, with the acts of the hold (xref:19-actions.adoc#holds[What Holds a Plan])
+|`plan <id>`, with the acts of the hold (xref:19-actions.adoc#holds[What Holds a Plan]); `epic <id>` for an epic's
 
 |`condition`
 |`◆ Plan fix-relay needs a fix: <condition>` (`operator.console.notice.condition`); its acts are those of the hold, never a command as text
@@ -156,13 +156,15 @@ A pushed item never takes the focus: no keystroke typed before it was shown can 
 [#during-dialogue]
 === A Question During a Dialogue
 
-A dialogue is never interrupted. When something arrives while a dialogue runs, the console prints one line at the next state of the dialogue, before its prompt:
+A dialogue is never interrupted, and nothing is printed into it. Whatever the event stream would print while a line dialogue of the console reads is held until the dialogue ends, and then stands above the console's prompt (xref:05-transcripts-entry.adoc#t-console-dialogue[A Question During a Dialogue]):
 
-----
-◆ 1 question waiting: Q-007 · fix-relay · blocks the plan   ! shows it
-----
+* *Every read the console starts is a dialogue*: the entry, the onboarding of the machine, a project's setup, a verb that asks (`answer`, a role's dialogue, a confirmation), the project selector and the find field. *Every line of the event thread is held*: the notices of what waits, the line of a paired device, the fresh code and the two lines of the connection.
+* *The desktop notification is not held* (<<notifications>>): it is sent once, when the item arrives, and not again when its notice is printed. The badges follow the runtime as always and show at the next prompt.
+* *When the dialogue ends*, by its answer, by `q`, by `Ctrl+C` or by a failure, the held lines are printed in the order they arrived. A notice about an item this dialogue itself answered, or withdrew with _none fits_, is dropped: the operator has just dealt with it. The item is matched by its scope and its id, so `Q-007` of `fix-relay`, answered here, leaves the notice of `Q-007` of another plan standing; an answer from another console or from the web app drops nothing, because the console cannot tell from an event who answered (<<answered-elsewhere>>).
+* *At most five notices are printed*; the rest becomes one line that names how many more arrived and points to `needs` (`operator.console.held_more`). The console's own lines (a paired device, the fresh code, the connection) are always printed, because no badge and no list brings them back.
+* *A full-screen view keeps its own rule*: what arrives while it is open is counted into the one line the console prints when the view closes (<<pushed>>).
 
-`!` leaves the dialogue where it is (nothing is sent; its state stays in the runtime), opens what waits, and afterwards reads the dialogue's state again and prints it.
+*Open item*: `!` inside a dialogue, which would leave the dialogue where it is (nothing sent; its state stays in the runtime), open what waits, and afterwards read the dialogue's state again and print it (xref:03-dialogues.adoc#keys[the keys of a dialogue]). It is not built: a dialogue would have to announce what waits without printing into the line being answered, and every dialogue would have to be re-enterable at its state. Owner: the terminal design; until it is decided, what waits is opened after the dialogue, from its notice.
 
 [#answered-elsewhere]
 === Answered Elsewhere
@@ -172,7 +174,7 @@ The first valid answer wins, from the web app or the console (the channels `web`
 * the console prints `– Q-007 was answered in the web app (iPad): Rebase onto main. Nothing was sent from here.` and the badge drops from the next prompt on;
 * a question open as a dialogue is closed, the input typed into it is dropped, and the console returns to its prompt;
 * an answer from the console that arrives too late is refused by the runtime (`already_answered`); where the answer came from another channel, the console prints the same line as above, never an error;
-* a desktop notification of the question is withdrawn where the terminal allows it.
+* a desktop notification of the question stays as the terminal shows it: OSC 9, the one sequence the console sends (<<notifications>>), cannot withdraw one.
 
 An answer over the console channel (`cli`) prints no such line: a console cannot tell its own answer from another console's, and it must never claim that nothing was sent from here about an answer one console may have sent.
 
@@ -255,7 +257,7 @@ with the cursor hidden, or in keypad application mode.
 
 |`Ctrl+D`
 |deletes the character under the cursor
-|leaves the console; while questions are open it first says `2 questions stay open; you can answer them in the web app.` and leaves at the second `Ctrl+D`
+|leaves the console; while questions are open it first says `2 questions stay open; you can answer them in the web app. exit or Ctrl+D again leaves.` and leaves at the second `Ctrl+D` or `exit`
 |leaves the dialogue to the prompt
 
 |`↑`, `↓`, `Ctrl+R`
@@ -269,7 +271,8 @@ with the cursor hidden, or in keypad application mode.
 |—
 |===
 
-* `exit` leaves the console as `Ctrl+D` does.
+* `exit` leaves the console as `Ctrl+D` does, and the two count together: while questions are open the first of them, whichever it is, names the open questions and stays, and the second leaves (xref:05-transcripts-entry.adoc#t-console-exit[Leaving with Open Questions]). A line entered in between, an empty one included, starts the count again, so the next `exit` or `Ctrl+D` names the open questions once more. Without an open question either leaves at once. The exit code is `0` in every case.
+* One `Ctrl+C` is taken by one reader. It ends the read it was typed at and nothing behind it: the chat of a decision is left and the decision's prompt reads on, a dialogue is left and the console's prompt prints no hint of its own, and at the empty prompt the hint is printed once. On the system terminal the key itself can stay in the input after the interrupt has ended the read; whoever reads on takes it out first (`InterruptKey`).
 * The history holds typed commands only, in `$XDG_STATE_HOME/pm-operator/history` (default `~/.local/state/pm-operator/history`, mode `0600`), outside `<PM_MCP_BASE>`, whose only writer is the runtime; answers of dialogues and questions, and every secret, are never written to it.
 
 [#console-raw-mode-decision]
@@ -280,9 +283,8 @@ Where JLine falls back to the `exec` provider, the prompt a dialogue draws is fo
 [#notifications]
 === Notifications
 
-* While `console.notify` is `true`, what waits for the operator rings the terminal bell once, when it arrives (none on the dumb/pipe rule).
-* A desktop notification is sent instead, under the same key, where the terminal is known to support one: OSC 9 (iTerm2, Ghostty, WezTerm), OSC 777 (rxvt family), OSC 99 (kitty, which can also withdraw it). Over SSH the sequence reaches the operator's own terminal. The dumb/pipe rule sends no OSC sequence and no bell.
-* *Which terminal is known* is read once from the console's environment when it starts; the first rule that applies decides, and every terminal no rule names gets the bell, so the operator is never left with a sequence nobody shows:
+* What waits for the operator is shown as its notice block and counted in the badge on every terminal. A desktop notification is sent in addition, once, when the item arrives, and only where the terminal is known to show one. The terminal bell is never rung: it says nothing about what waits, and where no notification is shown the notice block and the badge are the signal.
+* *The terminal is known to show one* when the shared terminal decision allows OSC sequences (never on the dumb rule) and `TERM_PROGRAM` names one of three terminals:
 +
 [cols="3,1",options="header"]
 |===
@@ -291,27 +293,15 @@ Where JLine falls back to the `exec` provider, the prompt a dialogue draws is fo
 |`TERM=dumb`, `TERM=dumb-color`, or no terminal (the dumb rule)
 |none; no OSC, no bell, no SGR
 
-|`TERMINAL_EMULATOR` begins with `JetBrains` (the terminal of a JetBrains IDE, which shows no desktop notification and may have inherited `TERM_PROGRAM` from the terminal the IDE was started in)
-|the bell
-
-|`TERM_PROGRAM=tmux`, or `TERM` begins with `screen` or `tmux` (a multiplexer passes the sequence on only with `allow-passthrough on`, which the console cannot see)
-|the bell
-
-|`TERM=xterm-kitty`, or `KITTY_WINDOW_ID` is set
-|OSC 99
-
-|`TERM_PROGRAM` is `ghostty`, `iTerm.app` or `WezTerm`, or `TERM` is `xterm-ghostty` or `wezterm`
+|`TERM_PROGRAM` is `iTerm.app`, `WezTerm` or `ghostty`
 |OSC 9
 
-|`TERM` begins with `rxvt`
-|OSC 777
-
-|anything else
-|the bell
+|anything else, among them `TERM_PROGRAM=tmux`, `vscode` or `Apple_Terminal`, and no `TERM_PROGRAM` at all
+|none; no OSC 9 and no bell
 |===
 +
-Over SSH `TERM_PROGRAM` is usually not passed on, so a remote console knows the terminal by `TERM` alone, and rings the bell where `TERM` names none.
-* The machine configuration key `console.notify` (link:../../../../pm-mcp-core/doc/specification/store-schemas/12-machine-stores.adoc#machine-config[Machine Configuration Store]) turns them on and off: `true`, the default, sends the desktop notification where known and else rings the bell; `false` sends neither.
+A multiplexer passes the sequence on only with `allow-passthrough on`, which the console cannot see, so `tmux` gets none. Over SSH `TERM_PROGRAM` is usually not passed on, so a remote console sends none either. OSC 777 (the rxvt family) and OSC 99 (kitty) are not sent, and a terminal no row names is never left with a sequence nobody shows (the operator's decision of 2026-12-14: these three terminals, no bell).
+* The machine configuration key `console.notify` (link:../../../../pm-mcp-core/doc/specification/store-schemas/12-machine-stores.adoc#machine-config[Machine Configuration Store]) turns the notification off: `true`, the default, sends it where the terminal shows one; `false` sends nothing. The key is read when a notification is due, so a change holds from the next one on. A configuration that is missing, cannot be read or does not set the key to a boolean keeps the default.
 * A notification carries the scope and the kind (`plan fix-relay asks a question`, `epic storage-v2 asks a question`, `the setup of pm-mcp-clients asks a question`, `plan fix-relay asks for a waiver`), never the text of the question, which may hold content of the project.
 
 [#output-safety]
@@ -425,9 +415,9 @@ The console's own texts, area `operator`; the conventions of the texts are those
 |Recommended: {option}
 |Empfohlen: {option}
 
-|`operator.console.question.waiting`
-|{count, plural, one {# question waiting} other {# questions waiting}}: {id} · {name} · {blocks}   ! shows it
-|{count, plural, one {# Frage wartet} other {# Fragen warten}}: {id} · {name} · {blocks}   ! zeigt sie
+|`operator.console.held_more`
+|{count, plural, one {# more notice arrived} other {# more notices arrived}} during the dialogue and {count, plural, one {is} other {are}} not shown here. needs lists what waits for you.
+|{count, plural, one {# weiterer Hinweis kam} other {# weitere Hinweise kamen}} während des Dialogs und {count, plural, one {steht} other {stehen}} hier nicht. needs listet, was auf dich wartet.
 
 |`operator.console.question.not_now`
 |not now

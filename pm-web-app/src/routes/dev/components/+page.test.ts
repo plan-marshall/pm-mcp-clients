@@ -465,7 +465,7 @@ describe('/dev/components page fixture', () => {
       'draws every reason, phase and marker in both themes, in %s',
       (locale) => {
         for (const block of renderThemes(locale)) {
-          // The thirteen reasons of the closed list, the counted form, the danger tone and the row's own.
+          // Every reason of the closed list, the counted form, the danger tone and the row's own.
           expect(block.querySelectorAll('.reason-badge')).toHaveLength(REASONS.length + 3);
           // The six phases, the form that names the asking role and the two rows' phases.
           expect(block.querySelectorAll('.phase-label')).toHaveLength(PHASES.length + 3);

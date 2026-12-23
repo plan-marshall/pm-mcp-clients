@@ -98,7 +98,8 @@ class PmConsoleHandoffTest {
             assertTrue(context.ownsTerminal(virtual.terminal()),
                                 "the scope is cleared when the dispatch returns");
 
-            virtual.type("exit\n");
+            // Questions are open: the first exit names them, the second leaves.
+            virtual.type("exit\nexit\n");
             thread.join(AWAIT_MILLIS);
             assertEquals(0, exitCode.get());
         }
@@ -132,7 +133,8 @@ class PmConsoleHandoffTest {
             assertEquals(1, creations.get(), "the console's terminal is the only one created");
             assertFalse(virtual.isClosed(), "the nested verb must not close the console's terminal");
 
-            virtual.type("exit\n");
+            // Questions are open: the first exit names them, the second leaves.
+            virtual.type("exit\nexit\n");
             thread.join(AWAIT_MILLIS);
             assertEquals(0, exitCode.get());
         }

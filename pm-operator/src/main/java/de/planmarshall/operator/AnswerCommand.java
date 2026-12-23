@@ -407,6 +407,7 @@ public final class AnswerCommand implements Callable<Integer> {
                         String safeQid, String locale) throws IOException {
         var response = runtime.send(HttpRequest.json("POST", resolveDecisionPath(safeQid) + PATH_WITHDRAW, "{}"));
         if (isAccepted(response.status())) {
+            answeredHere(envelope);
             printNoneFitsDone(out, envelope, locale);
             return 0;
         }
@@ -476,6 +477,7 @@ public final class AnswerCommand implements Callable<Integer> {
         }
         var response = sendAnswer(runtime, safeQid, directPayload(effectiveAction));
         if (isAccepted(response.status())) {
+            answeredHere(envelope);
             printAnswerSuccess(out, envelope, effectiveAction, locale);
             return 0;
         }
@@ -519,6 +521,17 @@ public final class AnswerCommand implements Callable<Integer> {
             response = runtime.send(HttpRequest.json("POST", API_V1_QUESTIONS + safeQid + PATH_ANSWERS, body));
         }
         return response;
+    }
+
+    /**
+     * Tells the console that this verb's own answer was accepted, so that a notice about the same
+     * decision that arrived while the dialogue was open is not printed after it. Outside a console
+     * dialogue nothing is held and nothing is recorded.
+     *
+     * @param envelope the decision the answer was accepted for
+     */
+    private void answeredHere(DecisionEnvelope envelope) {
+        context.noticeHold().answered(envelope.subject(), envelope.id());
     }
 
     private String resolveDecisionPath(String safeQid) {
@@ -815,6 +828,7 @@ public final class AnswerCommand implements Callable<Integer> {
         var ansPath = resolveDecisionPath(OperatorUrlUtil.encodePathSegment(envelope.id())) + PATH_ANSWER;
         var ansRes = runtime.send(HttpRequest.json("POST", ansPath, JsonTree.write(payload)));
         if (isAccepted(ansRes.status())) {
+            answeredHere(envelope);
             if (ACTION_DECLINE.equals(act)) {
                 out.println(MessageCatalogue.format(locale, "operator.decision.declined", Map.of(ID_KEY, envelope.id())));
             } else {
@@ -1771,6 +1785,7 @@ public final class AnswerCommand implements Callable<Integer> {
         var answerPath = resolveDecisionPath(OperatorUrlUtil.encodePathSegment(envelope.id())) + PATH_ANSWER;
         var response = session.runtime().send(HttpRequest.json("POST", answerPath, JsonTree.write(payload)));
         if (isAccepted(response.status())) {
+            answeredHere(envelope);
             session.out().println(MessageCatalogue.format(session.locale(), "operator.decision.answered_parts",
                                 Map.of(ID_KEY, envelope.id())));
             session.out().flush();
@@ -1791,6 +1806,7 @@ public final class AnswerCommand implements Callable<Integer> {
         var answerPath = resolveDecisionPath(OperatorUrlUtil.encodePathSegment(envelope.id())) + PATH_ANSWER;
         var response = session.runtime().send(HttpRequest.json("POST", answerPath, JsonTree.write(payload)));
         if (isAccepted(response.status())) {
+            answeredHere(envelope);
             if (answeredAfterChat) {
                 session.out().println(MessageCatalogue.format(session.locale(),
                                     "operator.decision.answered_after_chat", Map.of(
@@ -1831,6 +1847,7 @@ public final class AnswerCommand implements Callable<Integer> {
             if (!isAccepted(withResponse.status())) {
                 throw new OperatorRefusedException("withdraw " + envelope.id(), withResponse);
             }
+            answeredHere(envelope);
             printNoneFitsDone(out, envelope, locale);
             return true;
         }
@@ -2020,6 +2037,7 @@ public final class AnswerCommand implements Callable<Integer> {
         var ansPath = resolveDecisionPath(OperatorUrlUtil.encodePathSegment(envelope.id())) + PATH_ANSWER;
         var ansRes = runtime.send(HttpRequest.json("POST", ansPath, JsonTree.write(payload)));
         if (isAccepted(ansRes.status())) {
+            answeredHere(envelope);
             var noteSuffix = noteText != null && !noteText.isBlank() ? " " + getMessage(locale, "operator.decision.with_note") : "";
             var goesOn = MessageCatalogue.format(locale, "operator.decision.goes_on", Map.of(
                                 SCOPE_KEY, scopeSelector(envelope),
