@@ -75,6 +75,7 @@ public final class EntryFlow {
     private static final String LOOPBACK_URL_PREFIX = "http://127.0.0.1:";
     private static final String VERSION = "version";
     private static final String PAIR_CODE = "/pair#code=";
+    private static final String KEY_LABEL = "label";
     private static final Pattern ENTRY_LINK = Pattern.compile("/entries/([^/?#]+)");
 
     private final OperatorContext context;
@@ -666,7 +667,7 @@ public final class EntryFlow {
             if (pairedDevice != null) {
                 out.println(MessageCatalogue.format(locale, "operator.entry.web_app_paired",
                                     Map.of("url", LOOPBACK_URL_PREFIX + webPort,
-                                                        "label", TerminalSanitizer.sanitizeLine(pairedDevice))));
+                                                        KEY_LABEL, TerminalSanitizer.sanitizeLine(pairedDevice))));
                 result = new EntryResult(status, badges, null, LOOPBACK_URL_PREFIX + webPort, consoleBadges);
             } else {
                 out.println(MessageCatalogue.format(locale, "operator.entry.web_access",
@@ -839,7 +840,7 @@ public final class EntryFlow {
     private static Map<String, Object> pairingRequest(@Nullable String label) {
         var body = new LinkedHashMap<String, Object>();
         if (label != null && !label.isBlank()) {
-            body.put("label", TerminalSanitizer.sanitizeLine(label));
+            body.put(KEY_LABEL, TerminalSanitizer.sanitizeLine(label));
         }
         return body;
     }
@@ -889,7 +890,7 @@ public final class EntryFlow {
             if (response.status() == 200 && JsonTree.parse(response.body()) instanceof List<?> list) {
                 for (var item : list) {
                     if (item instanceof Map<?, ?> dev && "open".equals(dev.get("paired_by"))) {
-                        return dev.get("label") instanceof String label && !label.isBlank()
+                        return dev.get(KEY_LABEL) instanceof String label && !label.isBlank()
                                             ? label
                                             : MessageCatalogue.format(locale,
                                             "operator.entry.local_browser", Map.of());

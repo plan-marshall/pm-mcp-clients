@@ -82,8 +82,7 @@ class InterruptKey {
             if (reader.peek(waitMillis) != key) {
                 return false;
             }
-            reader.read();
-            return true;
+            return reader.read() == key;
         } catch (IOException _) {
             // An input that cannot be read holds no key to take; the read that follows reports it.
             return false;

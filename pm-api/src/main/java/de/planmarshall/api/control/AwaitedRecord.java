@@ -45,16 +45,16 @@ public record AwaitedRecord(
         @Nullable Duration duration,
         @Nullable Instant lastChange
 ) {
-    private static final String KIND = "kind";
-    private static final String ID = "id";
-    private static final String SINCE = "since";
-    private static final String DURATION = "duration";
-    private static final String LAST_CHANGE = "last_change";
+    private static final String KEY_KIND = "kind";
+    private static final String KEY_ID = "id";
+    private static final String KEY_SINCE = "since";
+    private static final String KEY_DURATION = "duration";
+    private static final String KEY_LAST_CHANGE = "last_change";
 
     public AwaitedRecord {
-        Objects.requireNonNull(kind, KIND);
-        Objects.requireNonNull(id, ID);
-        Objects.requireNonNull(since, SINCE);
+        Objects.requireNonNull(kind, KEY_KIND);
+        Objects.requireNonNull(id, KEY_ID);
+        Objects.requireNonNull(since, KEY_SINCE);
     }
 
     /**
@@ -64,14 +64,14 @@ public record AwaitedRecord(
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(KIND, kind);
-        map.put(ID, id);
-        map.put(SINCE, since.toString());
+        map.put(KEY_KIND, kind);
+        map.put(KEY_ID, id);
+        map.put(KEY_SINCE, since.toString());
         if (duration != null) {
-            map.put(DURATION, duration.toSeconds());
+            map.put(KEY_DURATION, duration.toSeconds());
         }
         if (lastChange != null) {
-            map.put(LAST_CHANGE, lastChange.toString());
+            map.put(KEY_LAST_CHANGE, lastChange.toString());
         }
         return map;
     }
@@ -86,14 +86,14 @@ public record AwaitedRecord(
      */
     public static AwaitedRecord fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
-        var kind = required(map, KIND);
-        var id = required(map, ID);
-        var since = instant(required(map, SINCE), SINCE);
-        var seconds = ControlJson.optLong(map, DURATION);
-        var lastChange = JsonTree.string(map, LAST_CHANGE);
+        var kind = required(map, KEY_KIND);
+        var id = required(map, KEY_ID);
+        var since = instant(required(map, KEY_SINCE), KEY_SINCE);
+        var seconds = ControlJson.optLong(map, KEY_DURATION);
+        var lastChange = JsonTree.string(map, KEY_LAST_CHANGE);
         return new AwaitedRecord(kind, id, since,
                 seconds != null ? Duration.ofSeconds(seconds) : null,
-                lastChange != null ? instant(lastChange, LAST_CHANGE) : null);
+                lastChange != null ? instant(lastChange, KEY_LAST_CHANGE) : null);
     }
 
     private static String required(Map<String, Object> map, String key) throws JsonFormatException {

@@ -261,11 +261,14 @@ class ConsoleDialogueHoldTest {
         var written = new StringWriter();
         var out = new PrintWriter(written, true);
 
-        var thrown = assertThrows(IOError.class, () -> open.console().inDialogue(reader, out, () -> {
+        var console = open.console();
+        PmConsole.Dialogue<String, RuntimeException> dialogue = () -> {
             arrives(open, question);
             closed.set(true);
             return question.id();
-        }));
+        };
+
+        var thrown = assertThrows(IOError.class, () -> console.inDialogue(reader, out, dialogue));
 
         assertAll(
                             () -> assertEquals(question.id(), thrown.getCause().getMessage()),

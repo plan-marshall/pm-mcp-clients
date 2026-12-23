@@ -64,9 +64,9 @@ public record HoldRecord(
     private static final String RECORDED_SIZE = "recorded_size";
     private static final String CURRENT_SIZE = "current_size";
     private static final String DEFAULT_SUBJECT_KIND = "plan";
-    private static final String SINCE = "since";
+    private static final String KEY_SINCE = "since";
     private static final String LAST_TRIED_AT = "last_tried_at";
-    private static final String AWAITED = "awaited";
+    private static final String KEY_AWAITED = "awaited";
 
     public HoldRecord {
         Objects.requireNonNull(holdId, "holdId");
@@ -97,7 +97,7 @@ public record HoldRecord(
         map.put("kind", kind);
         map.put("cause", cause);
         if (since != null) {
-            map.put(SINCE, since.toString());
+            map.put(KEY_SINCE, since.toString());
         }
         map.put("attempts", attempts);
         if (lastTriedAt != null) {
@@ -123,7 +123,7 @@ public record HoldRecord(
             map.put("pull_request_url", pullRequestUrl);
         }
         if (awaited != null) {
-            map.put(AWAITED, awaited.toMap());
+            map.put(KEY_AWAITED, awaited.toMap());
         }
         return map;
     }
@@ -166,7 +166,7 @@ public record HoldRecord(
 
         var acts = readActs(map);
 
-        var awaited = JsonTree.object(map, AWAITED);
+        var awaited = JsonTree.object(map, KEY_AWAITED);
         var attempts = JsonTree.integer(map, "attempts");
         var subjectKind = JsonTree.string(map, "subject_kind");
         var cause = JsonTree.string(map, "cause");
@@ -186,7 +186,7 @@ public record HoldRecord(
                 JsonTree.string(map, "current_digest"),
                 acts,
                 JsonTree.string(map, "pull_request_url"),
-                instant(map, SINCE),
+                instant(map, KEY_SINCE),
                 awaited != null ? AwaitedRecord.fromMap(awaited) : null
         );
     }

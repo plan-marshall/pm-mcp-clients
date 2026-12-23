@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
@@ -45,7 +46,7 @@ final class ConsoleWebVerbs {
     private static final String OSC_END = "\u0007";
 
     private final OperatorContext context;
-    private volatile EntryFlow.@Nullable PairingCode open;
+    private final AtomicReference<EntryFlow.@Nullable PairingCode> open = new AtomicReference<>();
     private volatile int webPort = EntryFlow.DEFAULT_WEB_PORT;
 
     ConsoleWebVerbs(OperatorContext context) {
@@ -56,7 +57,7 @@ final class ConsoleWebVerbs {
      * @param pairing the code the console holds from now on, or {@code null} when it holds none
      */
     void hold(EntryFlow.@Nullable PairingCode pairing) {
-        open = pairing;
+        open.set(pairing);
     }
 
     /**
@@ -75,7 +76,7 @@ final class ConsoleWebVerbs {
      */
     EntryFlow.PairingCode issue(@Nullable String label) throws IOException {
         var pairing = new EntryFlow(context).issuePairingCode(context.runtime(true), webPort, label);
-        open = pairing;
+        open.set(pairing);
         return pairing;
     }
 
@@ -104,7 +105,7 @@ final class ConsoleWebVerbs {
     }
 
     private boolean showQrCode(PrintWriter out) {
-        var pairing = open;
+        var pairing = open.get();
         if (pairing == null) {
             var url = appUrl();
             out.println(QrCodeRenderer.render(url, List.of(url), asciiMode()));
@@ -116,7 +117,7 @@ final class ConsoleWebVerbs {
 
     private boolean copy(List<String> rest, PrintWriter out, Terminal terminal) {
         if (rest.isEmpty()) {
-            var pairing = open;
+            var pairing = open.get();
             if (pairing == null) {
                 copyText(appUrl(), out, terminal);
             } else if (!saidExpired(pairing, out)) {

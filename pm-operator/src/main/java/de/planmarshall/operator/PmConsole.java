@@ -358,26 +358,31 @@ public final class PmConsole {
 
     private void runRepl(PrintWriter out, LineReader reader, Terminal terminal) {
         var locale = locale();
-        while (running.get()) {
+        var stays = true;
+        while (stays && running.get()) {
             var line = readCommand(reader, out, locale);
-            if (line == null) {
-                break;
-            }
-            if ("exit".equalsIgnoreCase(line)) {
-                if (leaveConfirmed(out)) {
-                    break;
-                }
-                continue;
-            }
-            // Whatever the operator does at the prompt other than leaving starts the count again: the
-            // next exit or Ctrl+D names what stays open once more (04-console.adoc#console-keys).
-            leaveRequests.set(0);
-            if (line.isEmpty()) {
-                handleEmptyEnter(out, reader, terminal);
-            } else {
-                dispatchCommand(line, out, reader, terminal);
-            }
+            stays = line != null && runLine(line, out, reader, terminal);
         }
+    }
+
+    /**
+     * Runs one line read at the prompt.
+     *
+     * @return whether the console stays: {@code false} once {@code exit} leaves it
+     */
+    private boolean runLine(String line, PrintWriter out, LineReader reader, Terminal terminal) {
+        if ("exit".equalsIgnoreCase(line)) {
+            return !leaveConfirmed(out);
+        }
+        // Whatever the operator does at the prompt other than leaving starts the count again: the
+        // next exit or Ctrl+D names what stays open once more (04-console.adoc#console-keys).
+        leaveRequests.set(0);
+        if (line.isEmpty()) {
+            handleEmptyEnter(out, reader, terminal);
+        } else {
+            dispatchCommand(line, out, reader, terminal);
+        }
+        return true;
     }
 
     /**
