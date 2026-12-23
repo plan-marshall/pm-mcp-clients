@@ -19,6 +19,7 @@ const WORDS: Record<'en' | 'de', Record<string, string>> = {
     waiver: 'waiver',
     waits_for_you: 'waits for you',
     stalled: 'stalled',
+    overdue: 'overdue',
     condition: 'needs a fix',
     integrity_hold: 'integrity hold',
     held: 'held',
@@ -34,6 +35,7 @@ const WORDS: Record<'en' | 'de', Record<string, string>> = {
     waiver: 'Waiver',
     waits_for_you: 'wartet auf dich',
     stalled: 'steht',
+    overdue: 'überfällig',
     condition: 'braucht eine Korrektur',
     integrity_hold: 'Integritätssperre',
     held: 'aufgehalten',
@@ -53,12 +55,13 @@ function useCatalogue(locale: 'en' | 'de'): void {
 }
 
 describe('ReasonBadge', () => {
-  it('carries the thirteen reasons of the closed list', () => {
+  it('carries the fourteen reasons of the closed list', () => {
     expect([...REASONS]).toEqual([
       'decision',
       'waiver',
       'waits_for_you',
       'stalled',
+      'overdue',
       'condition',
       'integrity_hold',
       'held',

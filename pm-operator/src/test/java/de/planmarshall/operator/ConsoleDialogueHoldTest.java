@@ -250,7 +250,7 @@ class ConsoleDialogueHoldTest {
         var closed = new AtomicBoolean();
         var real = open.virtual().terminal();
         // A terminal whose device is gone answers its attributes with an IOError, as JLine's system terminal does.
-        var failing = (Terminal) Proxy.newProxyInstance(Terminal.class.getClassLoader(), new Class<?>[] {Terminal.class},
+        var failing = (Terminal) Proxy.newProxyInstance(Terminal.class.getClassLoader(), new Class<?>[]{Terminal.class},
                             (_, method, arguments) -> {
                                 if (closed.get() && "getAttributes".equals(method.getName())) {
                                     throw new IOError(new IOException(question.id()));

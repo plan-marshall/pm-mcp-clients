@@ -18,12 +18,12 @@ import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.nio.charset.StandardCharsets;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
 import org.jline.terminal.Attributes;
 import org.jline.terminal.Terminal;
-import org.jline.utils.NonBlockingReader;
 import org.jline.terminal.impl.DumbTerminal;
+import org.jline.utils.NonBlockingReader;
 
 import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
@@ -145,7 +145,7 @@ class InterruptKeyTest {
             // The key arrives 100 ms after the interrupt, as it does when the thread that hands it on is late.
             var late = new LateKey(100L);
             var terminal = (Terminal) Proxy.newProxyInstance(Terminal.class.getClassLoader(),
-                                new Class<?>[] {Terminal.class},
+                                new Class<?>[]{Terminal.class},
                                 (_, method, arguments) -> "reader".equals(method.getName())
                                                     ? late
                                                     : method.invoke(real, arguments));
