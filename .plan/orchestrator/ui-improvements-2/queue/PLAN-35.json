@@ -1,11 +1,11 @@
 {
-  "id": "PLAN-34",
-  "slug": "worker-activity-wire-form-and-web-key-tests",
+  "id": "PLAN-35",
+  "slug": "live-activity-and-mark-leftovers",
   "workstream": "WS-06",
   "status": "staged",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "",
   "landing": "",
-  "seq": 34
+  "seq": 35
 }
