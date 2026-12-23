@@ -1,7 +1,8 @@
 # REQ-2: Request to `pm-mcp-core` — a secret marker in the link grammar's free-parameter descriptor
 
 epic: ui-improvements-2
-status: DRAFTED 2026-12-19, NOT FILED. Decided in `handle-open` item 6 (the operator, "1", proposal 1, recommended at 62): the ask goes to core. Filing (a message in core's epic inbox, landed there by a pull request, as REQ-1 was) waits for the operator's word; nothing has left this machine.
+status: FILED 2026-12-23 on the operator's word ("merge, file, cleanup"), as `ui-improvements-orchestrator-007` (kind finding) in core's epic `pm-mcp-core-closure`, landed in core as PR #1193 (`84c20734e`). Re-read first at core `2ef7b2a7c`: the grammar still has no marker.
+earlier status: DRAFTED 2026-12-19, NOT FILED. Decided in `handle-open` item 6 (the operator, "1", proposal 1, recommended at 62): the ask goes to core. Filing (a message in core's epic inbox, landed there by a pull request, as REQ-1 was) waits for the operator's word; nothing has left this machine.
 origin: PLAN-19's landing analysis (`landings/PLAN-19.md`, L1-1 major, L3-1 major), decision of 2026-12-17 "the missing secret marker is core's, to be put to core".
 
 ## What the clients cannot do alone
@@ -25,3 +26,9 @@ Nothing blocks. The terminal client keeps its name heuristic until the marker ex
 
 - The operator's word to file it (core's inbox, kind `finding`, as REQ-1 was `ui-improvements-orchestrator-003`).
 - Core's answer: the grammar form, the wire name, and which parameters it marks.
+
+## Outcome 2026-12-23
+
+- The hypothesis above is settled: the web app does not read the descriptor to decide on masking. It masks in dedicated components (`CredentialEntry.svelte:82`, `SecretField.svelte`, used by `SettingsView.svelte` and `ProvidersFailedScreen.svelte`).
+- The name heuristic of the terminal client now stands at `StateDialogue.java:769` (read at `074448ca`).
+- Waiting for core: the grammar form and the marked parameters. A client deliverable then replaces the heuristic; none is staged.

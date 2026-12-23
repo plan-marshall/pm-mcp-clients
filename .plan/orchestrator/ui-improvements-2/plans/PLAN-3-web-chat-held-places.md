@@ -136,13 +136,13 @@ the ended-work follow-up waits on the epic's chat contract Open Item; `ChatPanel
 ## Claim Labels
 
 - OBSERVED: `ProjectOnboardingView` uses no page template and draws its own chat `Dialog` (`:962-1009`), sending through `applyStep('chat', { text })` (`:597`) — re-read at `c65a6abd` (the drawer `:937-1000` and the send `:578-586` at `3dea04b2`)
-  - verdict: contradicted | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: yes | evidence: no page template and no WizardPage still; chat is a Dialog at ProjectOnboardingView.svelte:962-1009, applyStep chat at :597; claim text corrected
+  - verdict: corroborated | checked_at: 074448cad617ae1369be24c8b33199068f229eed | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: ProjectOnboardingView.svelte: Dialog at :962-1009, applyStep chat at :597, no WizardPage
 - OBSERVED: `ChatRoutes.java:27-28` leaves the review and decomposition chats out "until the runtime specification names their addresses"; runtime-model `01-processes-and-transport.adoc:179,289-300` lists plan, epic, entry, decision and ended routes only — read at `3dea04b2` / documentation `origin/main`
-  - verdict: corroborated | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: ChatRoutes.java:27-28 unchanged; documentation-repository half not read
+  - verdict: contradicted | checked_at: 074448cad617ae1369be24c8b33199068f229eed | by: ui-improvements-2/cleanup | rescoped: no | evidence: ChatRoutes.java:27-28 still leaves the routes out, but 01-processes-and-transport.adoc:179 and :302 (documentation fdbfba6, PR 257) name the draft, register and item chats; the rewrite waits for the unparking
 - OBSERVED: `EpicView.svelte:842` reads the review chat through `getChat('epic:'+id)` without the item, and `:877-880` (`endReviewChat`) ends it locally only — re-read at `c65a6abd` (`:655-658` and `:693-696` at `3dea04b2`)
-  - verdict: contradicted | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: yes | evidence: getChat epic:id at EpicView.svelte:842, endReviewChat :877-880 local only; claim text corrected
+  - verdict: corroborated | checked_at: 074448cad617ae1369be24c8b33199068f229eed | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: EpicView.svelte:842 getChat epic:id; endReviewChat at :877-880 resets local state only
 - Verify-first clause: before each deliverable, re-read its block; a deliverable whose block still stands is not started and is reported.
-  - verdict: unverifiable | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause
+  - verdict: unverifiable | checked_at: 074448cad617ae1369be24c8b33199068f229eed | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause, nothing to check at a head
 
 ## Expected Surface
 

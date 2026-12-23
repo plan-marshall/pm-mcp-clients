@@ -1,7 +1,8 @@
 # REQ-4: Request to the daemon owner (`plan-marshall-mcp`) and `pm-mcp-core` — confirm or correct two candidate wire contracts
 
 epic: ui-improvements-2
-status: DRAFTED 2026-12-21, NOT FILED. Drafted on the operator's word ("1" at `handle-open` item 5, 2026-12-21). Filing waits for a second word of the operator; nothing has left this machine.
+status: FILED IN PART 2026-12-23 on the operator's word ("merge, file, cleanup"): what the specifications leave open is entry K-1 of `doc/input_from_clients.adoc` in `plan-marshall-documentation` (PR #281, `1af4a56`). The rest was answered before it was sent.
+earlier status: DRAFTED 2026-12-21, NOT FILED. Drafted on the operator's word ("1" at `handle-open` item 5, 2026-12-21). Filing waits for a second word of the operator; nothing has left this machine.
 origin: PLAN-30's mid-flight findings `rb-30-shared-non-ui-code-follow-ups-002` and `-003` (2026-12-20, archived), Open Defects G11 items D3 and D4.
 
 ## What the clients cannot do alone
@@ -37,3 +38,12 @@ The web catalogue settings (Open Defects G11, item 5 of the first `handle-open`)
 
 - The operator's word to file it (the daemon owner's inbox and, for B item 2, core's).
 - The answers above.
+
+## Outcome 2026-12-23
+
+Read at `plan-marshall-documentation` `8e18e3b`, `pm-mcp-core` `2ef7b2a7c`, `plan-marshall-mcp` `9f4fbe3`:
+
+- A: the route `POST /api/v1/config/check` is specified (Runtime Model, Local API) and planned in the daemon (`doc/plans/configuration-api.adoc`, `blocked`). Open and filed: the member names of the bodies.
+- B item 1: the routes are specified (Runtime Model, Local API, since `ce5175d` of 2026-12-15): `/api/v1/machine/catalogues/{catalogue}` and `/projects/{project_id}/catalogues/{catalogue}`, `PUT` and `DELETE` at `.../records/{key}`, a switch being a set of `enabled`. The clients' candidate differs, so the clients are wrong: Open Defects G21 item 1, not a question to anybody.
+- B item 2: the mechanism is built in core (`core.catalogue`, PLAN-CL-93); its routes are on the hub's list for the daemon.
+- B item 3 (`confirmed`) and the member names: open and filed.
