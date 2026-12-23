@@ -22,9 +22,6 @@ export type TimeStyle = 'relative' | 'short' | 'clock';
  */
 const CLOCK_ONLY = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
 
-/** The shape of a value that claims to be a clock, whether or not the clock can exist. */
-const CLOCK_SHAPED = /^\d{1,2}:\d{2}/;
-
 /** The parts of a bare clock. */
 export interface ClockParts {
   /** The hour of the day, 0 to 23. */
@@ -135,29 +132,6 @@ function ageText(ms: number, locale: Locale): string {
   const relative = new Intl.RelativeTimeFormat(languageTag(locale), { numeric: 'auto' });
   if (days < 365) return relative.format(-Math.floor(days / 30), 'month');
   return relative.format(-Math.floor(days / 365), 'year');
-}
-
-/**
- * Dates a row the runtime sends with a clock only.
- *
- * The wire may carry `14:02:11` instead of an instant; such a row belongs to the day it was read,
- * so the row takes that day with the clock it sent. The day is thus fixed when the row arrives,
- * and a page left open over midnight keeps its rows where they belong.
- *
- * @param timestamp the instant or the bare clock the runtime sends
- * @param readAt the moment the row was read
- * @returns the timestamp with a date, the value unchanged when it already carries one, and an
- *   empty string for a value shaped like a clock that cannot exist — no constructed instant ever
- *   reaches a row
- */
-export function dateOnRead(timestamp: string, readAt: Date): string {
-  const clock = clockParts(timestamp);
-  if (!clock) {
-    return CLOCK_SHAPED.test((timestamp ?? '').trim()) ? '' : timestamp;
-  }
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  const day = `${readAt.getFullYear()}-${pad(readAt.getMonth() + 1)}-${pad(readAt.getDate())}`;
-  return `${day}T${pad(clock.hours)}:${pad(clock.minutes)}:${pad(clock.seconds)}`;
 }
 
 /**

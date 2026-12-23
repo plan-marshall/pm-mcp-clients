@@ -45,18 +45,34 @@ describe('displayState', () => {
     expect(displayState('cleanup', 'read_reports')).toBe('Gelesene Berichte');
   });
 
-  it('names an activity kind, including the wire names it aliases', () => {
+  it.each([
+    ['text', 'wrote', 'schrieb'],
+    ['tool_call', 'tool', 'Werkzeug'],
+    ['tool_result', 'tool result', 'Werkzeugergebnis'],
+    ['file_changed', 'changed', 'geändert'],
+    ['turn', 'turn', 'Zug'],
+    ['link', 'link', 'Link'],
+    ['question', 'asked', 'fragte'],
+    ['answer_ack', 'answer received', 'Antwort erhalten'],
+    ['signal', 'off track', 'vom Weg ab'],
+    ['egress', 'connection refused', 'Verbindung abgelehnt'],
+    ['model_differs', 'another model answered', 'ein anderes Modell antwortete'],
+    ['attempt_end', 'attempt ended', 'Versuch beendet'],
+  ])('names the activity kind %s of the journal', (kind, english, german) => {
     useCatalogue('en');
-    expect(displayState('activity', 'tool_call')).toBe('tool');
-    expect(displayState('activity', 'tool')).toBe('tool');
-    expect(displayState('activity', 'assistant_text')).toBe('wrote');
-    expect(displayState('activity', 'file_changed')).toBe('changed');
+    expect(displayState('activity', kind)).toBe(english);
 
     useCatalogue('de');
-    expect(displayState('activity', 'assistant_text')).toBe('schrieb');
-    expect(displayState('activity', 'file_changed')).toBe('geändert');
-    expect(displayState('activity', 'gap')).toBe('entfallen');
+    expect(displayState('activity', kind)).toBe(german);
   });
+
+  it.each(['tool', 'assistant_text', 'changed', 'reasoning'])(
+    'names the kind %s, which the journal does not know, as unknown',
+    (kind) => {
+      useCatalogue('en');
+      expect(displayState('activity', kind)).toBe('unknown');
+    },
+  );
 
   it('names a node kind, which the API sends as a wire value', () => {
     useCatalogue('en');
