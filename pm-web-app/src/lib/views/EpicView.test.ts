@@ -1009,6 +1009,40 @@ describe('EpicView component', () => {
         );
       },
     );
+
+    it('draws the changed mark the resource read brings when the process read of the refresh fails', async () => {
+      let deliver: ((event: string) => void) | null = null;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((onEvent) => {
+        deliver = onEvent as (event: string) => void;
+        return () => {};
+      });
+      vi.spyOn(apiClient, 'getEpicProcess')
+        .mockResolvedValueOnce({ ...mockEpic, mark: RH, project_mark: CL })
+        .mockRejectedValue(new Error('offline'));
+      vi.spyOn(apiClient, 'getEpicResource')
+        .mockResolvedValueOnce({ ...mockResource, mark: RH, project_mark: CL })
+        .mockResolvedValue({
+          ...mockResource,
+          mark: { letters: 'R2', colour: 'tone:3' },
+          project_mark: CL,
+        });
+      render(EpicView);
+      await screen.findByTestId('epic-workstreams');
+      expect(screen.getByTestId('object-page-kind').querySelector('.epic-mark')).toHaveAttribute(
+        'title',
+        'RH',
+      );
+
+      deliver!('epic.mark_changed');
+
+      // The process on screen is the old one and still names RH: the resource answered last.
+      await waitFor(() =>
+        expect(screen.getByTestId('object-page-kind').querySelector('.epic-mark')).toHaveAttribute(
+          'title',
+          'R2',
+        ),
+      );
+    });
   });
 
   it('says a rejected refresh failed while the last read stays on screen', async () => {

@@ -768,6 +768,35 @@ describe('OverviewView component', () => {
       return screen.getByTestId(`project-row-${id}`);
     }
 
+    it('draws the mark of now on a pinned project, which the list no longer serves', async () => {
+      let onEvent: ((event: string) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback as (event: string) => void;
+        return () => {};
+      });
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
+      const detail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(markedDetail);
+      render(OverviewView);
+      await waitFor(() =>
+        expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toHaveAttribute(
+          'title',
+          'CL',
+        ),
+      );
+
+      // The project leaves the list, and its mark was changed in another browser meanwhile.
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue({
+        projects: markedProjects.projects.filter((p) => p.project_id !== 'pm-mcp-clients'),
+      });
+      detail.mockResolvedValue({ ...markedDetail, mark: { letters: 'C2', colour: 'rust' } });
+      onEvent?.('project.mark_changed');
+
+      const pinned = await screen.findByTestId('pinned-project');
+      await waitFor(() =>
+        expect(pinned.querySelector('.identity-mark')).toHaveAttribute('title', 'C2'),
+      );
+    });
+
     it('draws each project’s mark in place of the kind icon in its row, and the icon without a mark', async () => {
       vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
       render(OverviewView);

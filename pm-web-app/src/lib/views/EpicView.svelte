@@ -447,6 +447,22 @@
     setChatOpen(false);
   }
 
+  /**
+   * The record whose marks are the newest: both carry the epic's mark and its project's, and a
+   * read of one can fail while the other answers with a mark that changed.
+   */
+  let marksFrom = $state<'process' | 'resource'>('process');
+  /** The epic's mark and its project's, from the record read last, else from the other. */
+  const shownMarks = $derived.by(() => {
+    const ofProcess = { mark: epic?.mark, project: epic?.project_mark };
+    const ofResource = { mark: shownResource?.mark, project: shownResource?.project_mark };
+    const [first, second] = marksFrom === 'resource' ? [ofResource, ofProcess] : [ofProcess, ofResource];
+    return {
+      mark: first.mark ?? second.mark ?? null,
+      project: first.project ?? second.project ?? null,
+    };
+  });
+
   let epicLoadGeneration = 0;
   async function loadEpic(initial = false) {
     if (!epicId) return;
@@ -464,6 +480,9 @@
     ]);
     if (gen !== epicLoadGeneration) return;
     resourceLoading = false;
+    // The marks come from the record that answered: the process where it did, else the resource.
+    if (process.status === 'fulfilled') marksFrom = 'process';
+    else if (epicResource.status === 'fulfilled') marksFrom = 'resource';
     if (process.status === 'fulfilled') {
       epic = process.value;
       errorCode = null;
@@ -931,8 +950,8 @@
       <span slot="kind"
         ><SubjectMark
           kind="epic"
-          mark={epic.mark ?? shownResource?.mark}
-          projectMark={epic.project_mark ?? shownResource?.project_mark}
+          mark={shownMarks.mark}
+          projectMark={shownMarks.project}
           size={24}
           decorative
           wordHidden={false}
@@ -993,7 +1012,7 @@
           nextPlan={resourceErrorCode === null ? nextPlanId() : ''}
           autoStart={resource?.auto_start ?? null}
           epicTitle={epic.title}
-          epicMark={epic.mark ?? shownResource?.mark ?? null}
+          epicMark={shownMarks.mark}
           overlapMaxFiles={resource?.overlap_max_files ?? null}
           onReview={(register) => void openReview(register)}
           onDecompose={decompose}

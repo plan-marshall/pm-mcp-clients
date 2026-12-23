@@ -59,6 +59,8 @@
   let hasShownList = $state(false);
   /** The generation of the newest list read; an answer older than it is dropped. */
   let loadGeneration = 0;
+  /** Whether the older reports were added to the list, which a read of the marks then covers too. */
+  let olderShown = false;
   /** How many list mutations an event made, so a snapshot taken before one is not applied. */
   let listEpoch = 0;
 
@@ -557,7 +559,7 @@
   function handleEvent(event: string, data: unknown) {
     // A report names its project and its epic by their marks, and only the read carries a mark.
     if (isMounted && changesIdentityMark(event)) {
-      void loadReports();
+      void readMarksAgain();
       return;
     }
     if (!isMounted || !handlesReportsViewEvent(event)) return;
@@ -708,10 +710,70 @@
     await (action ?? loadReports)();
   }
 
+  /** Counts the reads of the marks: the one asked for last is the one that is drawn. */
+  let marksRead = 0;
+
+  /**
+   * Reads the marks of the projects and epics the rows name again, and changes nothing else. The
+   * rows stay as they are: the older ones that were shown and a row kept beside its open detail
+   * are neither dropped nor read for their state. The marks come from the reports the runtime
+   * serves now, and for a project or an epic none of them names any more, from the project itself.
+   */
+  async function readMarksAgain(): Promise<void> {
+    const read = ++marksRead;
+    const projectMarks = new Map<string, IdentityMarkRecord | null>();
+    const epicMarks = new Map<string, IdentityMarkRecord | null>();
+    const epicKey = (project: string, epic: string): string => `${project}\n${epic}`;
+    const pages = await Promise.all([
+      apiClient.getReports().catch(() => null),
+      olderShown ? apiClient.getReports(true).catch(() => null) : null,
+    ]);
+    for (const row of pages.flatMap((page) => page?.items ?? [])) {
+      const project = row.from?.project;
+      if (!project) continue;
+      projectMarks.set(project, row.from?.project_mark ?? null);
+      if (row.from?.epic) epicMarks.set(epicKey(project, row.from.epic), row.from.epic_mark ?? null);
+    }
+    const unread = new Set<string>();
+    for (const row of items) {
+      const project = row.from?.project;
+      if (!project) continue;
+      const epic = row.from?.epic;
+      if (!projectMarks.has(project) || (epic && !epicMarks.has(epicKey(project, epic)))) {
+        unread.add(project);
+      }
+    }
+    await Promise.all(
+      [...unread].map(async (project) => {
+        const detail = await apiClient.getProjectDetail(project).catch(() => null);
+        if (!detail) return;
+        projectMarks.set(project, detail.mark ?? null);
+        for (const epic of detail.epics ?? []) {
+          epicMarks.set(epicKey(project, epic.epic_id), epic.mark ?? null);
+        }
+      }),
+    );
+    if (!isMounted || read !== marksRead) return;
+    items = items.map((row) => {
+      const project = row.from?.project;
+      if (!row.from || !project || !projectMarks.has(project)) return row;
+      const epic = row.from.epic ? epicKey(project, row.from.epic) : null;
+      return {
+        ...row,
+        from: {
+          ...row.from,
+          project_mark: projectMarks.get(project) ?? null,
+          epic_mark: epic && epicMarks.has(epic) ? (epicMarks.get(epic) ?? null) : row.from.epic_mark,
+        },
+      };
+    });
+  }
+
   async function loadOlder() {
     isLoadingOlder = true;
     try {
       const page: ReportsPage = await apiClient.getReports(true);
+      olderShown = true;
       const existingIds = new Set(items.map((i) => i.id));
       const newItems = (page.items || []).filter((i) => !existingIds.has(i.id));
       items = [...items, ...newItems];

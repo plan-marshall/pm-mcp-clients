@@ -250,6 +250,39 @@ describe('CleanupView component', () => {
     );
   });
 
+  it('reads the marks once the first load has ended when a mark changed while it ran', async () => {
+    let first: (job: CleanupJob) => void = () => {};
+    const read = vi
+      .spyOn(apiClient, 'getCleanupJob')
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            first = resolve;
+          }),
+      )
+      .mockResolvedValue({
+        ...mockJob,
+        projects: mockJob.projects.map((project, index) =>
+          index === 0 ? { ...project, mark: { letters: 'CL', colour: 'indigo' } } : project,
+        ),
+      });
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    render(CleanupView);
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+
+    // The load was sent before the mark changed, and answers with the job as it was then.
+    eventHandler?.('project.mark_changed', { project_id: 'pm-mcp-clients' });
+    first(mockJob);
+
+    await waitFor(() =>
+      expect(document.querySelector('.project-name h3 .identity-mark')).toHaveAttribute(
+        'title',
+        'CL',
+      ),
+    );
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it('scrolls to the item a report asked for once, and not again when a mark is read', async () => {
     const scroll = vi.fn();
     const own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');

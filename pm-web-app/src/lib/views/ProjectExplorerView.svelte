@@ -322,7 +322,10 @@
       detail = loaded;
     } catch (err: unknown) {
       if (generation !== pageGeneration) return;
-      detail = null;
+      // A read again of the project on screen that fails keeps what the last one brought: the
+      // Setup tab's mark fields, with what the person typed in them, do not vanish for an event
+      // that only asked to read again. The failure is said where the work is listed.
+      if (detail?.project_id !== projectId) detail = null;
       detailError = errorCodeOf(err);
     } finally {
       if (generation === pageGeneration) isLoadingDetail = false;

@@ -73,6 +73,8 @@
   let isDestroyed = false;
   /** Counts the reads of the job: the one asked for last is the one that is shown. */
   let jobRead = 0;
+  /** Whether a mark changed while a load or a delete ran, which reads the marks when it ends. */
+  let marksOwed = false;
 
   onDestroy(() => {
     isDestroyed = true;
@@ -138,8 +140,14 @@
    */
   async function readMarksAgain(): Promise<void> {
     const shown = job;
-    // A load or a delete under way reads the job itself when it ends.
-    if (isDestroyed || !shown || isLoading || isDeleting) return;
+    if (isDestroyed) return;
+    if (isLoading || isDeleting) {
+      // The read under way may have been answered before the mark changed: the marks are read
+      // once it has ended, by the load that ends a delete as well.
+      marksOwed = true;
+      return;
+    }
+    if (!shown) return;
     const read = ++jobRead;
     const fresh = await apiClient.getCleanupJob().catch(() => null);
     // The read asked for last wins: an answer a later read or a load overtook is dropped.
@@ -180,6 +188,10 @@
       loadError = errorCodeOf(err);
     } finally {
       isLoading = false;
+      if (marksOwed) {
+        marksOwed = false;
+        void readMarksAgain();
+      }
     }
   }
 

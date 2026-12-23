@@ -537,6 +537,16 @@
               : previousProjects.find((p) => p.project_id === selectedProjectId);
           pinnedProject = stillKnown ?? pinnedProject;
           await loadProjectDetail(selectedProjectId, true);
+          // The pinned row is the list's last word about the project, its mark is not: the detail
+          // just read carries the mark of now, and a read that failed leaves the one held.
+          if (
+            pinnedProject &&
+            detail?.project_id === pinnedProject.project_id &&
+            detail.mark &&
+            !sameMark(detail.mark, pinnedProject.mark)
+          ) {
+            pinnedProject = { ...pinnedProject, mark: detail.mark };
+          }
         }
       }
     } catch (err: unknown) {

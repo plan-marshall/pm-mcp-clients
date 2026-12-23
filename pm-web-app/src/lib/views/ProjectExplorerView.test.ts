@@ -3,6 +3,7 @@ import path from 'node:path';
 import { get } from 'svelte/store';
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/svelte';
 import ProjectExplorerView from './ProjectExplorerView.svelte';
+import { tick } from 'svelte';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
@@ -1506,6 +1507,38 @@ describe('the one project page', () => {
         expect(apiClient.getProjectExplorer).toHaveBeenCalledTimes(explorerReads + 1);
       },
     );
+
+    it('keeps the mark’s fields, with what was chosen in them, when a read again of the project fails', async () => {
+      arrangeMarks();
+      let onEvent: ((event: string, data: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback as (event: string, data: unknown) => void;
+        return () => {};
+      });
+      runtimeStore.update((held) => ({ ...held, objectTab: 'setup' }));
+      render(ProjectExplorerView);
+      const section = await screen.findByTestId('project-mark-section');
+      await within(section).findByRole('radio', { name: 'Lagoon (proposed)' });
+      await fireEvent.click(within(section).getByRole('radio', { name: 'Rust' }));
+      const reads = vi.mocked(apiClient.getProjectDetail).mock.calls.length;
+      vi.mocked(apiClient.getProjectDetail).mockRejectedValue(new Error('offline'));
+
+      // The mark of an epic changed somewhere: the project is read again, and the read fails.
+      onEvent?.('epic.mark_changed', { epic_id: 'relay-hardening' });
+      await waitFor(() =>
+        expect(vi.mocked(apiClient.getProjectDetail).mock.calls.length).toBeGreaterThan(reads),
+      );
+      await waitFor(() =>
+        expect(vi.mocked(apiClient.getProjectDetail).mock.results.at(-1)?.type).toBe('return'),
+      );
+      await vi.mocked(apiClient.getProjectDetail).mock.results.at(-1)?.value.catch(() => undefined);
+      await tick();
+
+      expect(screen.getByTestId('project-mark-section')).toBeInTheDocument();
+      expect(
+        within(screen.getByTestId('project-mark-section')).getByRole('radio', { name: 'Rust' }),
+      ).toBeChecked();
+    });
 
     it('offers the mark’s fields in the setup tab on the mark the project holds, and applies a change', async () => {
       arrangeMarks();
