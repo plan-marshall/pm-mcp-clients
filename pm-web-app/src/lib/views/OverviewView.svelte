@@ -97,6 +97,13 @@
   let refreshing = false;
   /** How many refreshes are in flight, so the spinner ends only when the last one does. */
   let refreshesInFlight = 0;
+  /**
+   * Counts the reads of the list of projects, the first one and every refresh: the read asked for
+   * last is the one that is kept, so an older answer that arrives after it changes nothing.
+   */
+  let listReads = 0;
+  /** Whether a refresh was asked for while the first read ran, which reads again once it ended. */
+  let refreshOwed = false;
   let refreshError: string | null = null;
   $: refreshError = listError ?? detailRefreshError;
   /** The code of a failed read of the ended-work page, or `null`. */
@@ -437,10 +444,12 @@
   });
 
   async function loadProjects() {
+    const read = ++listReads;
     isLoadingProjects = true;
     errorCode = null;
     try {
       const res = await apiClient.getProjects();
+      if (read !== listReads) return;
       projects = res.projects || [];
       hasShownProjects = true;
       if (projects.length > 0) {
@@ -462,9 +471,13 @@
         detail = null;
       }
     } catch (err: unknown) {
-      errorCode = errorCodeOf(err);
+      if (read === listReads) errorCode = errorCodeOf(err);
     } finally {
-      isLoadingProjects = false;
+      if (read === listReads) isLoadingProjects = false;
+      if (refreshOwed && !isLoadingProjects) {
+        refreshOwed = false;
+        void refreshAll();
+      }
     }
   }
 
@@ -519,12 +532,22 @@
   }
 
   async function refreshAll() {
+    if (isLoadingProjects) {
+      // The first read chooses the project the view opens on, which a refresh does not: the
+      // refresh waits for it, and then reads what changed while it ran.
+      refreshOwed = true;
+      return;
+    }
+    const read = ++listReads;
     refreshesInFlight += 1;
     refreshing = true;
     try {
       const previousProjects = projects;
       const previousSelected = selectedProject;
       const res = await apiClient.getProjects();
+      // A refresh that a newer read overtook changes nothing: not the list, not the pinned row,
+      // and it starts no read of a detail.
+      if (read !== listReads) return;
       projects = res.projects || [];
       hasShownProjects = true;
       listError = null;
@@ -559,8 +582,10 @@
         }
       }
     } catch (err: unknown) {
-      // The rows the view already shows stay: the notice beside them says the read failed.
-      listError = errorCodeOf(err);
+      // The rows the view already shows stay: the notice beside them says the read failed. The
+      // failure of a refresh that a newer one overtook is said only while that newer one still
+      // runs, which then clears or replaces it: after it, the older failure says nothing true.
+      if (read === listReads || refreshesInFlight > 1) listError = errorCodeOf(err);
     } finally {
       refreshesInFlight -= 1;
       refreshing = refreshesInFlight > 0;

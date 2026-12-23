@@ -13,6 +13,7 @@
   import { tick, untrack } from 'svelte';
   import { otherProjectMarks, sameMark } from '../display/identityMark';
   import { t } from '../i18n';
+  import { runtimeStore } from '../stores/runtime';
   import Button from './Button.svelte';
   import IdentityMarkField, { markToSend } from './IdentityMarkField.svelte';
 
@@ -90,6 +91,9 @@
   let projectMark = $state<IdentityMarkRecord | null>(null);
   let readOthers = $state.raw<IdentityMarkRecord[]>([]);
   const shownOthers = $derived(subject === 'project' && others ? others : readOthers);
+
+  /** The mark events the runtime announced; a derived value, so no other change of the store counts. */
+  const markChanges = $derived($runtimeStore.identityMarkChanges ?? 0);
 
   /** The reads answered last win: an older answer that arrives late is dropped. */
   let proposalRead = 0;
@@ -260,6 +264,9 @@
   $effect(() => {
     const id = projectId.trim();
     const epic = epicId;
+    // The marks around the fields are read again when a mark changed: the tones of an epic are
+    // drawn in the colour its project has now, beside the marks its neighbours have now.
+    void markChanges;
     if (!id) return;
     const read = ++contextRead;
     if (subject === 'epic') {

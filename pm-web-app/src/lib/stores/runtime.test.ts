@@ -1257,6 +1257,34 @@ describe('the runtime events the store follows', () => {
     runtimeStore.update((s) => ({ ...s, currentEpicResource: null }));
   });
 
+  it('keeps the answer of the read of the held epic that was asked for last', async () => {
+    vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue({ items: [] } as never);
+    const held = { epic_id: 'relay-hardening', project_id: 'pm-mcp-clients' };
+    const answers: Array<(resource: unknown) => void> = [];
+    const read = vi.spyOn(apiClient, 'getEpicResource').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answers.push(resolve as (resource: unknown) => void);
+        }),
+    );
+    runtimeStore.update((s) => ({ ...s, currentEpicResource: held as never }));
+
+    handleRuntimeEvent('epic.mark_changed', { epic_id: 'relay-hardening' });
+    handleRuntimeEvent('epic.mark_changed', { epic_id: 'relay-hardening' });
+    expect(read).toHaveBeenCalledTimes(2);
+    // The second read answers first, with the mark of now; the first one after it, with the old.
+    answers[1]?.({ ...held, mark: { letters: 'R2', colour: 'tone:2' } });
+    await vi.waitFor(() =>
+      expect(get(runtimeStore).currentEpicResource?.mark).toEqual({ letters: 'R2', colour: 'tone:2' }),
+    );
+    answers[0]?.({ ...held, mark: { letters: 'RH', colour: 'tone:1' } });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(get(runtimeStore).currentEpicResource?.mark).toEqual({ letters: 'R2', colour: 'tone:2' });
+    runtimeStore.update((s) => ({ ...s, currentEpicResource: null }));
+  });
+
   it('reads nothing for an event no set follows', async () => {
     // Arrange
     localStorage.setItem('pm_device_secret', 'pmw_marks');

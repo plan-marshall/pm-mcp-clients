@@ -17,6 +17,7 @@
     groupFindMatches,
     openCommandPalette,
     resetSearchIndex,
+    readSearchTextAgain,
     searchIndexStore,
     setSearchText,
   } from '../stores/searchIndex';
@@ -444,16 +445,15 @@
   );
 
   // The matches carry the marks of their projects and epics, and only the read carries a mark: a
-  // changed mark reads the text of an open palette again. The read is the one typing starts, so
-  // the newest text wins as it does there.
+  // changed mark reads the text of an open palette again. The rows stay until the answer is there,
+  // so the selection stays where the operator put it; a text typed meanwhile wins.
   let seenMarkChanges = get(runtimeStore).identityMarkChanges ?? 0;
   $effect(() => {
     const changes = $runtimeStore.identityMarkChanges ?? 0;
     if (changes === seenMarkChanges) return;
     seenMarkChanges = changes;
     untrack(() => {
-      const shown = get(searchIndexStore).text;
-      if (get(commandPaletteOpen) && shown.length > 0) setSearchText(shown);
+      if (get(commandPaletteOpen)) readSearchTextAgain();
     });
   });
 

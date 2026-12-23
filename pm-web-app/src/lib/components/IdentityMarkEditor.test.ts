@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import IdentityMarkChoice from './IdentityMarkChoice.svelte';
 import IdentityMarkEditor from './IdentityMarkEditor.svelte';
+import { tick } from 'svelte';
 import { apiClient } from '../api/client';
+import { runtimeStore } from '../stores/runtime';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 
@@ -427,6 +429,45 @@ describe('the identity mark of a form', () => {
           .getAllByRole('img')
           .map((mark) => mark.getAttribute('aria-label')),
       ).toEqual(['RH', 'U2']);
+    });
+
+    it('draws the tones in the colour the project has now when its mark changed elsewhere', async () => {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'WP',
+        colour: 'tone:3',
+      });
+      const detail = vi
+        .spyOn(apiClient, 'getProjectDetail')
+        .mockResolvedValueOnce({
+          project_id: 'pm-mcp-clients',
+          display_name: 'pm-mcp-clients',
+          mark: { letters: 'CL', colour: 'indigo' },
+          epics: [],
+        } as never)
+        .mockResolvedValue({
+          project_id: 'pm-mcp-clients',
+          display_name: 'pm-mcp-clients',
+          mark: { letters: 'CL', colour: 'rust' },
+          epics: [],
+        } as never);
+      render(IdentityMarkChoice, {
+        subject: 'epic',
+        projectId: 'pm-mcp-clients',
+        title: 'Web pairing',
+      });
+      const tone = (): string =>
+        screen.getByTestId('mark-field-tones').querySelector('[data-tone="1"]')?.getAttribute('style') ??
+        '';
+      await waitFor(() => expect(tone()).toContain('indigo'));
+
+      // Any other change of the store reads nothing again.
+      runtimeStore.update((s) => ({ ...s, projectEventNotice: 'project.changed_1' }));
+      await tick();
+      expect(detail).toHaveBeenCalledTimes(1);
+      runtimeStore.update((s) => ({ ...s, identityMarkChanges: (s.identityMarkChanges ?? 0) + 1 }));
+
+      await waitFor(() => expect(tone()).toContain('rust'));
+      expect(detail).toHaveBeenCalledTimes(2);
     });
 
     it('asks for no proposal for an epic without a title', () => {

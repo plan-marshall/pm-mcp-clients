@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import FilterInput from '../components/FilterInput.svelte';
 import { registerShortcut } from '../components/shortcuts';
+import { tick } from 'svelte';
 import CommandPalette from './CommandPalette.svelte';
 import { apiClient } from '../api/client';
 import { runtimeStore } from '../stores/runtime';
@@ -288,6 +289,48 @@ describe('the command palette listbox', () => {
       );
       expect(find).toHaveBeenCalledTimes(1);
       expect(find.mock.calls[0][0]).toBe('rel');
+    });
+
+    it('keeps the rows and the selected one while a changed mark reads the text again, and when that read fails', async () => {
+      openPalette({
+        text: 'rel',
+        matches: [PROJECT_MATCH, EPIC_MATCH, PLAN_MATCH],
+        status: 'done',
+      });
+      let answer: (page: { matches: unknown[] }) => void = () => {};
+      const find = vi
+        .spyOn(apiClient, 'findWork')
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              answer = resolve as typeof answer;
+            }),
+        )
+        .mockRejectedValue(new Error('offline'));
+      render(CommandPalette);
+      const field = screen.getByTestId('command-palette-field');
+      await fireEvent.keyDown(field, { key: 'ArrowDown' });
+      await waitFor(() => expect(optionOf('epic')).toHaveAttribute('aria-selected', 'true'));
+
+      runtimeStore.update((s) => ({ ...s, identityMarkChanges: (s.identityMarkChanges ?? 0) + 1 }));
+      await waitFor(() => expect(find).toHaveBeenCalledTimes(1));
+
+      // The read is on its way: the rows of the last answer stand, with the row that was selected.
+      expect(screen.getAllByTestId('command-palette-match')).toHaveLength(3);
+      expect(optionOf('epic')).toHaveAttribute('aria-selected', 'true');
+      answer({ matches: [PROJECT_MATCH, EPIC_MATCH, PLAN_MATCH] });
+      await find.mock.results[0]?.value;
+      await tick();
+      expect(optionOf('epic')).toHaveAttribute('aria-selected', 'true');
+
+      // A read again that fails leaves the rows: nothing the operator typed changed.
+      runtimeStore.update((s) => ({ ...s, identityMarkChanges: (s.identityMarkChanges ?? 0) + 1 }));
+      await waitFor(() => expect(find).toHaveBeenCalledTimes(2));
+      await find.mock.results[1]?.value.catch(() => undefined);
+      await tick();
+      expect(screen.getAllByTestId('command-palette-match')).toHaveLength(3);
+      expect(optionOf('epic')).toHaveAttribute('aria-selected', 'true');
+      expect(document.querySelector('.command-palette__failed')).toBeNull();
     });
 
     it('draws the kind icon, and no mark, for matches whose records carry none', () => {

@@ -628,6 +628,7 @@
   async function loadReports() {
     const generation = ++loadGeneration;
     const epochAtStart = listEpoch;
+    rowReads += 1;
     // The refresh form of the loading pattern: a list that was ever on screen is not replaced by
     // skeletons — that would take the scroll position, the focus and an open row menu with it.
     // Only a read before the page was shown draws the skeletons.
@@ -681,6 +682,8 @@
         isLoading = false;
         refreshing = false;
       }
+      rowReads -= 1;
+      readOwedMarks();
     }
   }
 
@@ -712,6 +715,17 @@
 
   /** Counts the reads of the marks: the one asked for last is the one that is drawn. */
   let marksRead = 0;
+  /** The reads on their way that bring rows: the list's and the one for the older reports. */
+  let rowReads = 0;
+  /** Whether a mark changed while such a read ran, which reads the marks when the last has ended. */
+  let marksOwed = false;
+
+  /** Reads the marks a row-bringing read left owed, once none of those reads runs any more. */
+  function readOwedMarks(): void {
+    if (!marksOwed || rowReads > 0 || !isMounted) return;
+    marksOwed = false;
+    void readMarksAgain();
+  }
 
   /**
    * Reads the marks of the projects and epics the rows name again, and changes nothing else. The
@@ -720,6 +734,12 @@
    * serves now, and for a project or an epic none of them names any more, from the project itself.
    */
   async function readMarksAgain(): Promise<void> {
+    if (rowReads > 0) {
+      // A read that brings rows is on its way and may have been answered before the mark
+      // changed: the marks are read once it has put its rows on screen.
+      marksOwed = true;
+      return;
+    }
     const read = ++marksRead;
     const projectMarks = new Map<string, IdentityMarkRecord | null>();
     const epicMarks = new Map<string, IdentityMarkRecord | null>();
@@ -771,6 +791,7 @@
 
   async function loadOlder() {
     isLoadingOlder = true;
+    rowReads += 1;
     try {
       const page: ReportsPage = await apiClient.getReports(true);
       olderShown = true;
@@ -784,6 +805,8 @@
       actionError = actFailureText(err, $t('report.list.older_failed'));
     } finally {
       isLoadingOlder = false;
+      rowReads -= 1;
+      readOwedMarks();
     }
   }
 

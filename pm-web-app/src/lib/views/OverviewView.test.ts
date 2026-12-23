@@ -798,6 +798,93 @@ describe('OverviewView component', () => {
       );
     });
 
+    it('keeps the list of the refresh asked for last when an older one answers after it', async () => {
+      let onEvent: ((event: string) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback as (event: string) => void;
+        return () => {};
+      });
+      const withMark = (letters: string): ProjectOverviewResponse => ({
+        projects: markedProjects.projects.map((project) =>
+          project.project_id === 'pm-mcp-clients'
+            ? { ...project, mark: { letters, colour: 'indigo' } }
+            : project,
+        ),
+      });
+      const list = vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetailClients);
+      render(OverviewView);
+      await waitFor(() =>
+        expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toHaveAttribute(
+          'title',
+          'CL',
+        ),
+      );
+      const answers: Array<(response: ProjectOverviewResponse) => void> = [];
+      list.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answers.push(resolve);
+          }),
+      );
+
+      onEvent?.('project.mark_changed');
+      onEvent?.('project.mark_changed');
+      await waitFor(() => expect(answers).toHaveLength(2));
+      // The second refresh answers first, with the mark of now; the first one after it.
+      answers[1]?.(withMark('C2'));
+      await waitFor(() =>
+        expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toHaveAttribute(
+          'title',
+          'C2',
+        ),
+      );
+      answers[0]?.(withMark('C1'));
+      await tick();
+      await tick();
+
+      expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toHaveAttribute(
+        'title',
+        'C2',
+      );
+    });
+
+    it('reads the list again after the first read when a mark changed while it ran, and opens on a project', async () => {
+      let onEvent: ((event: string) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback as (event: string) => void;
+        return () => {};
+      });
+      let first: (response: ProjectOverviewResponse) => void = () => {};
+      const list = vi
+        .spyOn(apiClient, 'getProjects')
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              first = resolve;
+            }),
+        )
+        .mockResolvedValue(markedProjects);
+      const detail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(markedDetail);
+      render(OverviewView);
+      await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+
+      // The first read was sent before the mark changed, and answers with the list as it was.
+      onEvent?.('project.mark_changed');
+      expect(list).toHaveBeenCalledTimes(1);
+      first({ projects: mockProjects.projects });
+
+      await waitFor(() =>
+        expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toHaveAttribute(
+          'title',
+          'CL',
+        ),
+      );
+      expect(list).toHaveBeenCalledTimes(2);
+      // The first read chose the project the view opens on.
+      expect(detail).toHaveBeenCalledWith('pm-mcp-clients');
+    });
+
     it('leaves the mark of a pinned project as the list had it when the read of its detail fails', async () => {
       let onEvent: ((event: string) => void) | undefined;
       vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {

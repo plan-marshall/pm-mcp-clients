@@ -2705,6 +2705,73 @@ describe('ReportsView component', () => {
       expect(screen.getByText('An older report')).toBeInTheDocument();
     });
 
+    it('reads the marks once the list is there when a mark changed while it was read', async () => {
+      const C2 = { letters: 'C2', colour: 'rust' };
+      let first: (page: ReportsPage) => void = () => {};
+      const reports = vi
+        .spyOn(apiClient, 'getReports')
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              first = resolve;
+            }),
+        )
+        .mockResolvedValue(pageWith(C2, RH));
+      render(ReportsView);
+      await waitFor(() => expect(reports).toHaveBeenCalledTimes(1));
+
+      // The list was asked for before the mark changed, and answers with the marks of then.
+      eventHandler?.('project.mark_changed', { project_id: 'pm-mcp-clients' });
+      expect(reports).toHaveBeenCalledTimes(1);
+      first(pageWith(CL, RH));
+
+      await waitFor(() => expect(headMark()).toHaveAttribute('title', 'C2'));
+    });
+
+    it('reads the marks once the older reports are there when a mark changed while they were read', async () => {
+      const C2 = { letters: 'C2', colour: 'rust' };
+      const older = (mark: object): ReportsPage =>
+        ({
+          items: [
+            {
+              ...mockReports[1]!,
+              id: 'rep-0090',
+              subject: 'An older report',
+              from: { project: 'pm-mcp-core', project_mark: mark },
+            },
+          ],
+          unread_count: 4,
+          has_older: false,
+          older_count: 0,
+        }) as ReportsPage;
+      let answerOlder: (page: ReportsPage) => void = () => {};
+      let olderReads = 0;
+      vi.spyOn(apiClient, 'getReports').mockImplementation((wantOlder?: boolean) => {
+        if (!wantOlder) return Promise.resolve(pageWith(CL, RH));
+        olderReads += 1;
+        if (olderReads > 1) return Promise.resolve(older(C2));
+        return new Promise((resolve) => {
+          answerOlder = resolve;
+        });
+      });
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getByRole('button', { name: /Show 5 older/i }));
+      await waitFor(() => expect(olderReads).toBe(1));
+
+      eventHandler?.('project.mark_changed', { project_id: 'pm-mcp-core' });
+      answerOlder(older(CR));
+
+      await waitFor(() =>
+        expect(
+          screen
+            .getByRole('heading', { level: 2, name: /pm-mcp-core/i })
+            .querySelector('.identity-mark'),
+        ).toHaveAttribute('title', 'C2'),
+      );
+      expect(screen.getByText('An older report')).toBeInTheDocument();
+    });
+
     it('reads the mark from the project itself for a row no served report names any more', async () => {
       const C2 = { letters: 'C2', colour: 'rust' };
       vi.spyOn(apiClient, 'getReports')

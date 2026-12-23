@@ -1745,6 +1745,9 @@ function handleCleanupEvent(event: string, data: unknown): void {
   void fallBackFromCleanup(payload.job_id ?? null);
 }
 
+/** Counts the reads of the held epic that mark events started. */
+let heldEpicReads = 0;
+
 /**
  * Reads the epic the shell holds again, for its mark and its project's: the trail and the tab draw
  * them on every route of the epic, also on one whose view reads the epic only once. A failed read
@@ -1753,8 +1756,11 @@ function handleCleanupEvent(event: string, data: unknown): void {
 async function readCurrentEpicResourceAgain(): Promise<void> {
   const held = get(runtimeStore).currentEpicResource;
   if (!held) return;
+  // The read asked for last is the one that is kept: an older answer that arrives after it
+  // would put the mark of before back.
+  const read = ++heldEpicReads;
   const fresh = await apiClient.getEpicResource(held.epic_id).catch(() => null);
-  if (fresh?.epic_id !== held.epic_id) return;
+  if (read !== heldEpicReads || fresh?.epic_id !== held.epic_id) return;
   runtimeStore.update((s) =>
     s.currentEpicResource?.epic_id === held.epic_id ? { ...s, currentEpicResource: fresh } : s,
   );
