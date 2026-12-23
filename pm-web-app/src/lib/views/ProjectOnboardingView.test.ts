@@ -1062,6 +1062,43 @@ describe('ProjectOnboardingView component', () => {
       expect(byHref).not.toHaveBeenCalled();
     });
 
+    it('leaves the mark a project holds out of the step while its fields were not changed', async () => {
+      vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+        ...RUN,
+        step: 2,
+        state: 'project.identity',
+        summary: 'Identity',
+        links: { set: { href: '/api/v1/projects/pm-mcp-clients/onboarding/step' } },
+      });
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        epics: [],
+        mark: { letters: 'CL', colour: 'indigo', glyph: 'anchor' },
+      } as never);
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(EXPLORER_WITH_MARKS);
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CL',
+        colour: 'lagoon',
+      });
+      const step = vi
+        .spyOn(apiClient, 'stepProjectOnboarding')
+        .mockResolvedValue({ ...RUN, step: 3, state: 'project.enrolment' });
+      render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+      await waitFor(() => expect(lettersField()).toHaveValue('CL'));
+
+      await fireEvent.click(screen.getByTestId('project-identity-save'));
+
+      // The mark may have been changed elsewhere since the step opened: it is not written back.
+      await waitFor(() =>
+        expect(step).toHaveBeenCalledWith('pm-mcp-clients', 'set', {
+          id: 'pm-mcp-clients',
+          name: 'pm-mcp-clients',
+          pilot: false,
+        }),
+      );
+    });
+
     it('opens an enrolled project on the mark it holds and shows a refused pair of its step, not as the run', async () => {
       vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
         ...RUN,

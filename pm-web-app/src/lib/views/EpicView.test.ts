@@ -12,6 +12,7 @@ import { makeRuntimeState } from '../test/runtimeState';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
+import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
 
 /** The container query that draws the compact workstream row, as the style source writes it. */
 const COMPACT_ROW = '@container epic-plans (max-width: 480px)';
@@ -983,7 +984,7 @@ describe('EpicView component', () => {
       expect(kind).toHaveTextContent('epic');
     });
 
-    it.each(['epic.mark_changed', 'project.mark_changed'])(
+    it.each([...IDENTITY_MARK_EVENTS])(
       'reads the epic again when %s announces a changed mark',
       async (event) => {
         let deliver: ((event: string) => void) | null = null;

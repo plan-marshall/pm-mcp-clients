@@ -17,6 +17,7 @@ import {
   type ProjectDetailResponse,
   type EndedWorkPage,
 } from '../api/client';
+import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
 
 describe('OverviewView component', () => {
   const mockProjects: ProjectOverviewResponse = {
@@ -1022,7 +1023,7 @@ describe('OverviewView component', () => {
       );
     });
 
-    it.each(['project.mark_changed', 'epic.mark_changed'])(
+    it.each([...IDENTITY_MARK_EVENTS])(
       'reads the projects again when %s announces a changed mark',
       async (event) => {
         let deliver: ((event: string, data: unknown) => void) | null = null;

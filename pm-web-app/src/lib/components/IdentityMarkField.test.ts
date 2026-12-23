@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import IdentityMarkField, { lettersOf, markToSend } from './IdentityMarkField.svelte';
+import { IDENTITY_HUES } from './ProjectMark.svelte';
 import type { IdentityMarkRecord } from '../api/client';
 import { IDENTITY_GLYPH_IDS } from '../icons/identity/identityIcons';
 import { currentLocale, messagesStore } from '../i18n';
@@ -21,6 +22,36 @@ function useCatalogue(locale: 'en' | 'de'): void {
   currentLocale.set(locale);
   messagesStore.set(loadMessages(locale));
 }
+
+describe('the names of the colours and the glyphs in the catalogue', () => {
+  /**
+   * @param messages the messages of one locale
+   * @param prefix the prefix of a family of names
+   * @returns the last part of every key of that family that names one member, sorted
+   */
+  function namedBy(messages: Record<string, string>, prefix: string): string[] {
+    return Object.keys(messages)
+      .filter((key) => key.startsWith(prefix))
+      .map((key) => key.slice(prefix.length))
+      .filter((name) => !name.includes('.') && name !== 'proposed')
+      .sort((one, other) => one.localeCompare(other));
+  }
+
+  it.each(['en', 'de'] as const)(
+    'names every colour and every glyph the registries hold, and no other, in %s',
+    (locale) => {
+      const messages = loadMessages(locale);
+
+      // The registries are what the field offers: a member added to one of them needs its name.
+      expect(namedBy(messages, 'common.mark.colour.')).toEqual(
+        [...IDENTITY_HUES].sort((one, other) => one.localeCompare(other)),
+      );
+      expect(namedBy(messages, 'common.mark.glyph.')).toEqual(
+        [...IDENTITY_GLYPH_IDS].sort((one, other) => one.localeCompare(other)),
+      );
+    },
+  );
+});
 
 const PROPOSAL = { letters: 'CL', colour: 'ocean' };
 const PROJECT = { letters: 'CL', colour: 'indigo' };

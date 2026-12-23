@@ -11,6 +11,7 @@ import { apiClient, type CleanupJob, type CleanupKeptItem } from '../api/client'
 import { ClientError } from '../api/errors';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
+import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
 
 /**
  * @param locale the language the catalogue is loaded in
@@ -177,7 +178,7 @@ describe('CleanupView component', () => {
     expect(heads[1].childElementCount).toBe(0);
   });
 
-  it.each(['project.mark_changed', 'epic.mark_changed'])(
+  it.each([...IDENTITY_MARK_EVENTS])(
     'reads the job again when %s announces a changed mark, and keeps the checks',
     async (event) => {
       const read = vi

@@ -9,6 +9,7 @@ import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type DecisionEnvelope } from '../api/client';
 import { ClientError } from '../api/errors';
 import { ruleOf, stylesheetOf, withoutComments } from '../test/stylesheet';
+import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
 
 /**
  * `DecisionView` as the decisions lens (`decisions.adoc`): the open decisions in the list column and
@@ -613,7 +614,7 @@ describe('DecisionView component', () => {
       expect(head.firstElementChild).toHaveClass('decisions-group__title');
     });
 
-    it.each(['project.mark_changed', 'epic.mark_changed'])(
+    it.each([...IDENTITY_MARK_EVENTS])(
       'reads the decisions again when %s announces a changed mark',
       async (event) => {
         let handler: ((event: string, data: unknown) => void) | null = null;

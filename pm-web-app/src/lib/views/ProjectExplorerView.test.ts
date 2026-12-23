@@ -11,6 +11,7 @@ import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type ProjectExplorer, type WorkflowUnit } from '../api/client';
 import { ClientError } from '../api/errors';
+import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
 
 /**
  * The Projects lens (PLAN-59 D1, D4): the list of rows, the one project page beside it, and the acts
@@ -1487,7 +1488,7 @@ describe('the one project page', () => {
       );
     });
 
-    it.each(['project.mark_changed', 'epic.mark_changed'])(
+    it.each([...IDENTITY_MARK_EVENTS])(
       'reads the list and the page again when %s arrives',
       async (name) => {
         arrangeMarks();

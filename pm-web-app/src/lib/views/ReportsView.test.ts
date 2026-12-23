@@ -16,6 +16,7 @@ import {
   type ReportItem,
   type ReportsPage,
 } from '../api/client';
+import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
 
 describe('ReportsView component', () => {
   let eventHandler: ((event: string, data: unknown) => void) | null = null;
@@ -2641,7 +2642,7 @@ describe('ReportsView component', () => {
         .querySelector('.identity-mark');
     }
 
-    it.each(['project.mark_changed', 'epic.mark_changed'])(
+    it.each([...IDENTITY_MARK_EVENTS])(
       'reads the marks again when %s announces a changed mark, and draws them',
       async (event) => {
         const C2 = { letters: 'C2', colour: 'rust' };

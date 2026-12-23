@@ -62,7 +62,7 @@ import { makeRuntimeState } from '../test/runtimeState';
 import { writeRememberedPlace } from '../navigation/rememberedPlace';
 import { formatAddress } from '../routes';
 import { resetOpenedFromOutside } from '../navigation/history';
-import { PROJECT_REFRESH_EVENTS } from './refreshEvents';
+import { IDENTITY_MARK_EVENTS, PROJECT_REFRESH_EVENTS } from './refreshEvents';
 import { attentionStore, resetAttention } from './attention';
 
 const PAIRED_STATUS: StatusResponse = {
@@ -1173,7 +1173,7 @@ describe('the runtime events the store follows', () => {
     },
   );
 
-  it.each(['project.mark_changed', 'epic.mark_changed'])(
+  it.each([...IDENTITY_MARK_EVENTS])(
     'reads the list of what waits again when %s announces a changed mark',
     async (event) => {
       // Arrange: a paired browser whose list carries the mark of its project
@@ -1210,7 +1210,7 @@ describe('the runtime events the store follows', () => {
     },
   );
 
-  it.each(['project.mark_changed', 'epic.mark_changed'])(
+  it.each([...IDENTITY_MARK_EVENTS])(
     'counts %s for the places that read their own record, and keeps the count across a later project event',
     (event) => {
       vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue({ items: [] } as never);

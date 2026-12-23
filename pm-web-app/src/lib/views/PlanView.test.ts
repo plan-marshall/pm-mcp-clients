@@ -22,7 +22,7 @@ import { workflowIconUrl } from '../icons/workflowIcons';
 import { formatTime } from '../display/format';
 import { runtimeStore, openPlanView, adoptRouteFromLocation } from '../stores/runtime';
 import { resetChatStores } from '../chat/registry';
-import { PLAN_PROCESS_REFRESH_EVENTS } from '../stores/refreshEvents';
+import { IDENTITY_MARK_EVENTS, PLAN_PROCESS_REFRESH_EVENTS } from '../stores/refreshEvents';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { styleRulesOf } from '../../test/templateStyle';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -3857,7 +3857,7 @@ describe('PlanView head on the object page (PLAN-55 D1)', () => {
     expect(getDecisions).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['project.mark_changed', 'epic.mark_changed'])(
+  it.each([...IDENTITY_MARK_EVENTS])(
     'reads the process again when %s announces a changed mark, which the trail draws',
     async (event) => {
       vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);

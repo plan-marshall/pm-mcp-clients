@@ -27,7 +27,7 @@
     ProjectOnboardingStepStatus,
     StartStateResource,
   } from '../api/client';
-  import { otherProjectMarks } from '../display/identityMark';
+  import { otherProjectMarks, sameMark } from '../display/identityMark';
   import { navigateTo, runtimeStore } from '../stores/runtime';
   import {
     PROJECT_STEPS,
@@ -297,8 +297,10 @@
       name: identity.name,
       pilot: identity.pilot,
     };
-    // The runtime assigns no mark by itself, so the step sends the one its fields show.
-    if (chosenMark) payload['mark'] = chosenMark;
+    // The runtime assigns no mark by itself, so the step sends the one its fields show. A mark the
+    // project holds and the fields show unchanged is left out: sent again, it would be written
+    // over a change that was made elsewhere since the step was opened.
+    if (chosenMark && !sameMark(chosenMark, heldMark)) payload['mark'] = chosenMark;
     if (activeProjectId) {
       await applyStep('set', payload);
       return;
