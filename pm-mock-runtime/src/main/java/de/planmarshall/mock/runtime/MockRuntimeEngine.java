@@ -5423,7 +5423,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var proposal = title == null || title.isBlank()
                 ? MockIdentityMarks.proposeProject(projectId, otherActiveProjects(projectId))
                 : MockIdentityMarks.proposeEpic(title,
-                        otherActiveEpics(projectId, epicId == null || epicId.isBlank() ? null : epicId));
+                otherActiveEpics(projectId, epicId == null || epicId.isBlank() ? null : epicId));
         response.json(200, proposal.toMap());
     }
 

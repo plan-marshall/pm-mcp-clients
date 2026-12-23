@@ -138,7 +138,7 @@ class IdentityMarkCatalogueTest {
         var named = english.stream()
                 .filter(key -> key.startsWith(PREFIX + "glyph.")
                         || key.startsWith(PREFIX + "colour.") && !key.startsWith(PREFIX + "colour.hint.")
-                                && !key.equals(PREFIX + "colour.proposed"))
+                        && !key.equals(PREFIX + "colour.proposed"))
                 .collect(Collectors.toCollection(TreeSet::new));
 
         assertAll(
@@ -194,7 +194,7 @@ class IdentityMarkCatalogueTest {
                 // Indigo and Planet are spelt alike in both languages.
                 .filter(entry -> ENGLISH_WORDS.matcher(PLACEHOLDER.matcher(entry.getValue()).replaceAll("")).find()
                         || entry.getValue().equals(english.get(entry.getKey()))
-                                && !List.of("Indigo", "Planet").contains(entry.getValue()))
+                        && !List.of("Indigo", "Planet").contains(entry.getValue()))
                 .map(entry -> entry.getKey() + "=" + entry.getValue())
                 .toList();
 
