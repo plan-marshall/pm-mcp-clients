@@ -163,7 +163,6 @@ class OperatorGateScopeTest {
                             new String[]{"web", "enable"},
                             new String[]{"web", "disable"},
                             new String[]{"web", "pair"},
-                            new String[]{"web", "qr"},
                             new String[]{"web", "open"},
                             new String[]{"web", "devices", "revoke", "dev-1"},
                             new String[]{"web", "devices", "revoke", "--all"},

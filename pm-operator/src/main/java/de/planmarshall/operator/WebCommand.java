@@ -14,7 +14,6 @@ import java.io.PrintWriter;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -67,7 +66,6 @@ public final class WebCommand implements Callable<Integer> {
 
     private final OperatorContext context;
     private static final String LOOPBACK_URL_PREFIX = "http://127.0.0.1:";
-    private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
     private static final String LABEL = "label";
     private static final String STATUS = "status";
     private static final String INDEX = "index";
@@ -201,20 +199,18 @@ public final class WebCommand implements Callable<Integer> {
                     throw new IOException(MessageCatalogue.format(localeFor(context), "operator.entry.no_code",
                                         Map.of(STATUS, response.status())));
                 }
-                var code = issued;
                 var url = json.get("url") instanceof String u && !u.isBlank()
                                     ? u
-                                    : LOOPBACK_URL_PREFIX + DEFAULT_PORT + "/pair#code=" + code;
-                var validUntil = LocalTime.now(context.clock()).plusMinutes(10).format(TIME_FORMATTER);
+                                    : LOOPBACK_URL_PREFIX + DEFAULT_PORT + "/pair#code=" + issued;
+                // The validity is the runtime's: the time that follows from its answer, now.
+                var pairing = EntryFlow.PairingCode.issued(issued, url,
+                                    JsonTree.integer(json, "expires_in_seconds"), context.clock());
 
                 var locale = localeFor(context);
                 out.println(MessageCatalogue.format(locale, "operator.web.pair_code",
-                                    Map.of("code", code, "time", validUntil)));
+                                    Map.of("code", issued, "time", pairing.validUntil(context.clock()))));
                 out.println(MessageCatalogue.format(locale, "operator.web.pair_url", Map.of("url", url)) + "\n");
-                var sideLines = List.of(url, MessageCatalogue.format(locale, "operator.web.code_valid_until",
-                                    Map.of("code", code, "time", validUntil)));
-                out.println(QrCodeRenderer.render(url, sideLines, Glyphs.asciiMode(
-                                    context.clientEnvironment().buildEnvironment())));
+                out.println(ConsoleWebVerbs.qrCode(context, pairing));
                 out.flush();
                 return 0;
             }
@@ -271,8 +267,14 @@ public final class WebCommand implements Callable<Integer> {
         }
     }
 
-    @Command(name = "qr", description = "Displays QR code for active web pairing.")
-    @OperatorVerb
+    /**
+     * {@code web qr} in the shell. The QR code of the open code is the console's to show, which
+     * holds the code; the runtime keeps only its digest, so the shell has nothing to show and
+     * issues no code in its place, which would end the one another device is about to use. The verb
+     * stays registered so that the console completes it, and answers in the shell with what to do
+     * instead (01-commands.adoc, <em>In the console only</em>).
+     */
+    @Command(name = "qr", description = "In the console: the QR code of the open pairing code again.")
     static final class QrCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
@@ -283,20 +285,10 @@ public final class WebCommand implements Callable<Integer> {
         }
 
         @Override
-        public Integer call() throws IOException {
-            context.gate().verify();
-            var runtime = context.runtime(true);
-            var status = StatusCommand.fetch(runtime);
-            var port = EntryFlow.getWebPort(status);
-            var pairing = new EntryFlow(context).issuePairingCode(runtime, port);
-            var validUntil = LocalTime.now(context.clock()).plusMinutes(10).format(TIME_FORMATTER);
-            var sideLines = List.of(pairing.url(), MessageCatalogue.format(localeFor(context),
-                                "operator.web.code_valid_until", Map.of("code", pairing.code(), "time", validUntil)));
-            var out = spec.commandLine().getOut();
-            out.println(QrCodeRenderer.render(pairing.url(), sideLines,
-                                Glyphs.asciiMode(context.clientEnvironment().buildEnvironment())));
-            out.flush();
-            return 0;
+        public Integer call() {
+            RefusalRenderer.renderParts(spec.commandLine().getErr(), localeFor(context), OperatorStyle.of(context),
+                                "operator.web.qr_shell", Map.of());
+            return PmOperator.EXIT_FAILURE;
         }
     }
 

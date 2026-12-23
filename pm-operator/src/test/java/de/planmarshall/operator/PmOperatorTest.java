@@ -554,23 +554,6 @@ class PmOperatorTest {
         }
 
         @Test
-        @DisplayName("web qr displays pairing QR code")
-        void qr() throws Exception {
-            runtime((request, response) -> {
-                if ("/api/v1/status".equals(request.target())) {
-                    response.json(200, STATUS);
-                } else if ("/api/v1/web/pairings".equals(request.target())) {
-                    response.json(201, "{\"code\":\"QR-42\",\"url\":\"http://127.0.0.1:7420/pair#code=QR-42\"}");
-                } else {
-                    response.send(404, null, "");
-                }
-            });
-
-            assertEquals(0, run("web", "qr"));
-            assertTrue(out.toString().contains("http://127.0.0.1:7420/pair#code=QR-42"));
-        }
-
-        @Test
         @DisplayName("web open opens browser with paired url or new code")
         void open() throws Exception {
             runtime((request, response) -> {

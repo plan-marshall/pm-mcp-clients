@@ -1183,7 +1183,10 @@ class EntryFlowTest {
 
             var pairing = new EntryFlow(context).issuePairingCode(context.runtime(true), 7421);
 
-            assertEquals(new EntryFlow.PairingCode(code, "http://127.0.0.1:7421/pair#code=" + code), pairing);
+            assertAll(
+                                () -> assertEquals(code, pairing.code()),
+                                () -> assertEquals("http://127.0.0.1:7421/pair#code=" + code, pairing.url())
+            );
         }
 
         @Test

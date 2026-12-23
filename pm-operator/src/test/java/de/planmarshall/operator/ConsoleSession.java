@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
@@ -64,6 +65,20 @@ final class ConsoleSession implements AutoCloseable {
      * @throws IOException if the runtime or the terminal cannot be started
      */
     static ConsoleSession start(String scenario) throws IOException {
+        return start(scenario, null);
+    }
+
+    /**
+     * Starts the mock runtime on the scenario and builds the console on a virtual terminal, with the
+     * clock the console reads.
+     *
+     * @param scenario the scenario of the mock runtime, with {@code #state} for a state other than
+     *                 its start
+     * @param clock    the clock of the console, or {@code null} for the system's
+     * @return the console, not yet running
+     * @throws IOException if the runtime or the terminal cannot be started
+     */
+    static ConsoleSession start(String scenario, @Nullable Clock clock) throws IOException {
         var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(scenario).timing(MockTiming.ORDERED)
                             .build());
         var self = ProcessHandle.current();
@@ -74,7 +89,7 @@ final class ConsoleSession implements AutoCloseable {
         environment.put("LANG", "en_US.UTF-8");
         environment.put("TERM_PROGRAM", "iTerm.app");
         var context = new OperatorContext(environment, runtime.base().getParent(), true,
-                            ClientEnvironment.capture(environment), virtual::terminal, null);
+                            ClientEnvironment.capture(environment), virtual::terminal, null, clock);
         return new ConsoleSession(runtime, virtual, new PmConsole(context),
                             LineReaderBuilder.builder().terminal(virtual.terminal()).build());
     }
@@ -137,6 +152,16 @@ final class ConsoleSession implements AutoCloseable {
      */
     void awaitRaw(String text, int times) {
         await(() -> count(virtual.rawOutput(), text) >= times, times + " times " + text);
+    }
+
+    /**
+     * Waits until the console wrote the text after a point of its raw output.
+     *
+     * @param from the length of the raw output at that point
+     * @param text the text
+     */
+    void awaitRawSince(int from, String text) {
+        await(() -> virtual.rawOutput().substring(from).contains(text), text);
     }
 
     void awaitPrompt() {

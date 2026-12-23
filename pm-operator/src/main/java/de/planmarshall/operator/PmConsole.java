@@ -12,15 +12,11 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.net.InetAddress;
-import java.net.UnknownHostException;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -172,9 +168,7 @@ public final class PmConsole {
     private @Nullable ConsoleCompleter installedCompleter;
     private final AtomicReference<@Nullable Thread> resyncThread = new AtomicReference<>();
 
-    private volatile @Nullable String activePairingCode;
-    private volatile @Nullable String activePairingUrl;
-    private volatile int webPort = EntryFlow.DEFAULT_WEB_PORT;
+    private final ConsoleWebVerbs webVerbs;
     private final int machineSteps;
 
     /**
@@ -201,6 +195,7 @@ public final class PmConsole {
         this.context = Objects.requireNonNull(context, "context");
         this.noticeBuffer = context.noticeBuffer();
         this.noticeHold = context.noticeHold();
+        this.webVerbs = new ConsoleWebVerbs(context);
         this.entryFlow = Objects.requireNonNull(entryFlow, "entryFlow");
         this.machineSteps = entryFlow.aspects().size();
         this.refreshBound = Objects.requireNonNull(refreshBound, "refreshBound");
@@ -287,9 +282,8 @@ public final class PmConsole {
         }
         var entryResult = inDialogue(reader, out, () -> entryFlow.run(out, reader));
 
-        activePairingCode = entryResult.activeCode();
-        activePairingUrl = entryResult.activeUrl();
-        webPort = EntryFlow.getWebPort(entryResult.status());
+        webVerbs.hold(entryResult.activePairing());
+        webVerbs.webPort(EntryFlow.getWebPort(entryResult.status()));
         // What the start's status read showed was badged before: only items beyond it are announced.
         needsNotices.seedFromStatus(entryResult.status());
         List<ConsoleBadge> initialBadges = entryResult.consoleBadges();
@@ -1084,9 +1078,9 @@ public final class PmConsole {
     }
 
     /**
-     * Runs {@code web}: {@code qr}, {@code copy ssh} and {@code pair} are the console's own, every
-     * other form is the verb, run as every verb of the console is — from the typed line, on the
-     * console's terminal.
+     * Runs {@code web}: {@code qr}, {@code copy}, {@code copy ssh} and {@code pair} are the console's
+     * own ({@link ConsoleWebVerbs}), every other form is the verb, run as every verb of the console
+     * is — from the typed line, on the console's terminal.
      */
     private void handleWebCommand(String line, PrintWriter out, String[] parts, LineReader reader,
                         Terminal terminal) {
@@ -1095,32 +1089,9 @@ public final class PmConsole {
             out.flush();
             return;
         }
-        if (parts.length >= 2 && "qr".equals(parts[1])) {
-            printWebQr(out);
-            return;
+        if (!webVerbs.run(line, out, terminal)) {
+            runOperatorVerb(line, out, reader, terminal);
         }
-        if (parts.length >= 3 && "copy".equals(parts[1]) && "ssh".equals(parts[2])) {
-            copySshCommand(out, terminal);
-            return;
-        }
-        if (parts.length >= 2 && "pair".equals(parts[1])) {
-            issueNewPairingCode(out);
-            return;
-        }
-        runOperatorVerb(line, out, reader, terminal);
-    }
-
-    private void printWebQr(PrintWriter out) {
-        var url = activePairingUrl != null ? activePairingUrl : "http://127.0.0.1:" + webPort;
-        var validUntil = LocalTime.now(ZoneId.systemDefault()).plusMinutes(10).format(TIME_FORMATTER);
-        var sideLines = new ArrayList<String>();
-        sideLines.add(url);
-        if (activePairingCode != null) {
-            sideLines.add(MessageCatalogue.format(locale(), "operator.web.code_valid_until",
-                                Map.of("code", activePairingCode, "time", validUntil)));
-        }
-        out.println(QrCodeRenderer.render(url, sideLines,
-                            Glyphs.asciiMode(context.clientEnvironment().buildEnvironment())));
     }
 
     /**
@@ -1130,42 +1101,6 @@ public final class PmConsole {
      */
     private String ascii(String text) {
         return Glyphs.asciiMode(context.clientEnvironment().buildEnvironment()) ? Glyphs.ascii(text) : text;
-    }
-
-    private void copySshCommand(PrintWriter out, Terminal terminal) {
-        var user = context.environment().getOrDefault("USER", System.getProperty("user.name", "user"));
-        var host = getHostname();
-        var sshCmd = MessageCatalogue.format(locale(), "operator.entry.ssh_command",
-                            Map.of("port", webPort, "user", user, "host", host)).strip();
-        if (TerminalCapability.forEnvironment(context.isInteractiveTerminal(), context.environment(),
-                            terminal.getType()).oscEnabled()) {
-            // ANSI OSC 52 clipboard escape sequence
-            var base64 = Base64.getEncoder().encodeToString(sshCmd.getBytes(StandardCharsets.UTF_8));
-            out.print("\033]52;c;" + base64 + "\007");
-        } else {
-            // The clipboard is unreachable on the degraded rule: print the command for copying.
-            out.println(sshCmd);
-        }
-        out.flush();
-        out.println(MessageCatalogue.format(locale(), "operator.console.copy_done", Map.of()));
-    }
-
-    private void issueNewPairingCode(PrintWriter out) {
-        var locale = locale();
-        try {
-            var pairing = new EntryFlow(context).issuePairingCode(context.runtime(true), webPort);
-            activePairingCode = pairing.code();
-            activePairingUrl = pairing.url();
-            var validUntil = LocalTime.now(ZoneId.systemDefault()).plusMinutes(10).format(TIME_FORMATTER);
-            out.println(MessageCatalogue.format(locale, "operator.console.new_code",
-                                Map.of("code", pairing.code(), "time", validUntil)));
-            out.println(MessageCatalogue.format(locale, "operator.console.url_indent",
-                                Map.of("url", pairing.url())));
-        } catch (IOException e) {
-            out.println(MessageCatalogue.format(locale, "operator.console.code_failed",
-                                Map.of(PARAM_REASON,
-                                                    TerminalSanitizer.sanitize(OperatorRefusedException.screenText(e, locale)))));
-        }
     }
 
     private void printHelp(PrintWriter out, String[] parts, @Nullable Terminal terminal) {
@@ -1568,8 +1503,13 @@ public final class PmConsole {
             }
             issueFreshCodeAbove(reader);
         } else if ("fresh_code".equals(type)) {
-            activePairingCode = JsonTree.string(payload, "code");
-            activePairingUrl = JsonTree.string(payload, "url");
+            var code = JsonTree.string(payload, "code");
+            var url = JsonTree.string(payload, "url");
+            if (code != null && url != null) {
+                // The event is the issue as the console sees it: the validity counts from here.
+                webVerbs.hold(EntryFlow.PairingCode.issued(code, url,
+                                    JsonTree.integer(payload, "expires_in_seconds"), context.clock()));
+            }
         }
     }
 
@@ -2104,10 +2044,8 @@ public final class PmConsole {
         }
         var locale = locale();
         try {
-            var pairing = new EntryFlow(context).issuePairingCode(context.runtime(true), webPort);
-            activePairingCode = pairing.code();
-            activePairingUrl = pairing.url();
-            var validUntil = LocalTime.now(ZoneId.systemDefault()).plusMinutes(10).format(TIME_FORMATTER);
+            var pairing = webVerbs.issue(null);
+            var validUntil = pairing.validUntil(context.clock());
             printOwnLinesOrBuffer(reader, List.of(
                                 MessageCatalogue.format(locale, "operator.console.new_code_above",
                                                     Map.of("code", pairing.code(), "time", validUntil)),
@@ -2249,19 +2187,6 @@ public final class PmConsole {
         if (quoted || !sb.isEmpty()) {
             args.add(sb.toString());
             sb.setLength(0);
-        }
-    }
-
-    private String getHostname() {
-        var host = context.environment().get("HOSTNAME");
-        if (host != null && !host.isBlank()) {
-            return host;
-        }
-        try {
-            return InetAddress.getLocalHost().getHostName();
-        }
-        catch (UnknownHostException _) {
-            return "localhost";
         }
     }
 
