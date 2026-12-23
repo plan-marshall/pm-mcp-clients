@@ -253,7 +253,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String KEY_SCENARIO = "scenario";
 
     /* The wire and fixture spellings the engine compares against are named once here, each keeping its exact spelling. */
-    private static final String EVENT_TASK_ACTIVITY = "task.activity";
     private static final String KEY_TASK_ID = "task_id";
     private static final String PATH_PROJECT_ONBOARDINGS = "/api/v1/project-onboardings";
     private static final String PATH_SYSTEM = "/api/v1/system";
@@ -2795,7 +2794,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         payload.remove(INTERNAL_KEY);
         var scope = scopeOf(event, payload);
 
-        var targets = streamTargetsOf(event, scope, payload);
+        var targets = streamTargetsOf(event, scope);
         var framed = new ArrayList<FramedEvent>();
         synchronized (eventLock) {
             for (var target : targets) {
@@ -2987,9 +2986,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * @return every stream scope the event belongs to: the runtime-wide stream always, the scope it
-     *         names, and the reports or task-activity stream it belongs to
+     *         names, and the reports stream it belongs to. A task's activity stream receives only
+     *         what is sent to it directly: an entry of the journal names no task.
      */
-    private static List<String> streamTargetsOf(String event, EventScope scope, Map<String, Object> payload) {
+    private static List<String> streamTargetsOf(String event, EventScope scope) {
         var targets = new LinkedHashSet<String>();
         targets.add(STREAM_MACHINE);
         switch (scope.kind()) {
@@ -3003,12 +3003,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         if (event.startsWith("report.")) {
             targets.add(STREAM_REPORTS);
-        }
-        if (EVENT_TASK_ACTIVITY.equals(event) && scope.kind() == EventScopeKind.PLAN) {
-            var taskId = stringMember(payload, KEY_TASK_ID);
-            if (taskId != null) {
-                targets.add(STREAM_ACTIVITY_PREFIX + scope.id() + ":" + taskId);
-            }
         }
         return List.copyOf(targets);
     }
@@ -9058,6 +9052,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return new EventScope(EventScopeKind.RUNTIME, null, null);
     }
 
+    /**
+     * Sends the one live entry a task's activity stream opens with: the event {@code activity},
+     * whose payload is one entry of the task's journal in the journal's own form, one position
+     * above the entries the task's route serves.
+     */
     private void sendActivitySeed(MockEventStream stream, String scope) {
         var rest = scope.substring(STREAM_ACTIVITY_PREFIX.length());
         var separator = rest.indexOf(':');
@@ -9067,25 +9066,40 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         var payload = new LinkedHashMap<String, Object>();
-        payload.put("kind", "assistant_text");
+        payload.put("format_version", 1);
+        payload.put("seq", servedActivityEntries(planId, taskId) + 1);
+        payload.put("attempt", 1);
+        payload.put("source", "harness");
+        payload.put("kind", "text");
+        payload.put(EventEnvelope.FIELD_AT, Instant.now().toString());
         payload.put("text", "Analyzing module dependencies...");
-        payload.put("tokens", 450);
-        payload.put("timestamp", Instant.now().toString());
-        if (taskId != null) {
-            payload.put(KEY_TASK_ID, taskId);
-        }
+        var event = EventName.ACTIVITY.wire();
         long id;
         String envelope;
         synchronized (eventLock) {
             id = nextStreamId(scope);
-            envelope = envelopeJson(EVENT_TASK_ACTIVITY, id,
-                    new EventScope(EventScopeKind.PLAN, planId, null), payload);
+            envelope = envelopeJson(event, id, new EventScope(EventScopeKind.PLAN, planId, null), payload);
         }
         try {
-            stream.sendJson(EVENT_TASK_ACTIVITY, id, envelope);
+            stream.sendJson(event, id, envelope);
         } catch (IOException _) {
             dropStream(stream);
         }
+    }
+
+    /**
+     * @param planId the plan named by the activity scope
+     * @param taskId the task named by the activity scope, or {@code null}
+     * @return how many entries the task's activity route serves, {@code 0} without a route of its own
+     */
+    private int servedActivityEntries(String planId, @Nullable String taskId) {
+        if (taskId == null) {
+            return 0;
+        }
+        var route = activeRoute("GET", PATH_PLANS_PREFIX + planId + "/tasks/" + taskId + "/activity");
+        return route != null
+                && route.representation() instanceof Map<?, ?> representation
+                && representation.get("entries") instanceof List<?> entries ? entries.size() : 0;
     }
 
     /**

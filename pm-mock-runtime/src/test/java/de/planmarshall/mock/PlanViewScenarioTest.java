@@ -9,19 +9,31 @@
  */
 package de.planmarshall.mock;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
 
 
 import org.junit.jupiter.api.DisplayName;
@@ -36,7 +48,9 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.process.ActivityEntry;
 import de.planmarshall.api.process.ActivityEntryKind;
+import de.planmarshall.api.process.ActivityEvent;
 import de.planmarshall.api.process.EpicProcess;
 import de.planmarshall.api.process.LeafTask;
 import de.planmarshall.api.process.NodeState;
@@ -222,17 +236,35 @@ class PlanViewScenarioTest {
                 assertEquals(OffTrackSignal.REPEATING, OffTrackSignal.fromValue(activity.offTrack().signal()));
                 assertFalse(activity.entries().isEmpty());
 
-                var kinds = activity.entries().stream()
-                        .map(entry -> ActivityEntryKind.fromValue(entry.kind())).toList();
-                assertTrue(kinds.contains(ActivityEntryKind.MODEL_TEXT));
+                var kinds = activity.entries().stream().map(ActivityEntry::knownKind).toList();
+                assertTrue(kinds.contains(ActivityEntryKind.TEXT));
                 assertTrue(kinds.contains(ActivityEntryKind.TOOL_CALL));
-                assertTrue(kinds.contains(ActivityEntryKind.FILES_CHANGED));
-                assertTrue(kinds.contains(ActivityEntryKind.QUESTIONS_ASKED));
+                assertTrue(kinds.contains(ActivityEntryKind.FILE_CHANGED));
+                assertTrue(kinds.contains(ActivityEntryKind.QUESTION));
+            }
+        }
 
-                var failedTool = activity.entries().stream()
-                        .filter(entry -> entry.toolFailed() && "bash".equals(entry.toolName()))
+        @Test
+        @DisplayName("serves a failed tool call as two entries, the call and its result")
+        void failedToolCallIsTwoEntries() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#process.failed-tool")) {
+                var entries = TaskActivity.fromJson(
+                        get(runtime, "/api/v1/plans/fix-relay/tasks/TASK-003/activity").bodyText()).entries();
+
+                var call = entries.stream()
+                        .filter(entry -> entry.tool() != null && "bash".equals(entry.tool().name()))
                         .findFirst().orElseThrow();
-                assertEquals("bash", failedTool.toolName());
+                var result = entries.stream()
+                        .filter(entry -> entry.seq() > call.seq() && entry.result() != null)
+                        .findFirst().orElseThrow();
+
+                assertAll(
+                        () -> assertEquals(ActivityEntryKind.TOOL_CALL, call.knownKind()),
+                        () -> assertEquals(new ActivityEntry.Tool("bash", "./mvnw -pl pm-relay test"), call.tool()),
+                        () -> assertNull(call.result(), "the call carries no result of its own"),
+                        () -> assertEquals(ActivityEntryKind.TOOL_RESULT, result.knownKind()),
+                        () -> assertEquals(call.attempt(), result.attempt()),
+                        () -> assertEquals(new ActivityEntry.Result(4096L, true), result.result()));
             }
         }
 
@@ -244,17 +276,19 @@ class PlanViewScenarioTest {
                         get(runtime, "/api/v1/plans/fix-relay/tasks/TASK-001/activity").bodyText());
                 assertEquals("TASK-001", activity.taskId());
                 assertEquals(25_000, activity.tokensSoFar());
-                assertEquals(ActivityEntryKind.ANSWER_ACK,
-                        ActivityEntryKind.fromValue(activity.entries().getLast().kind()));
+                assertEquals(ActivityEntryKind.ATTEMPT_END, activity.entries().getLast().knownKind());
+                assertEquals("closed", activity.entries().getLast().end());
             }
         }
 
         @Test
-        @DisplayName("streams a live activity event on the task's own stream")
+        @DisplayName("streams the event activity with an entry of the journal on the task's own stream")
         void activityStream() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
                 var client = new UnixSocketHttpClient(runtime.socketPath());
                 var auth = "Bearer " + runtime.token();
+                var served = TaskActivity.fromJson(
+                        get(runtime, "/api/v1/plans/fix-relay/tasks/TASK-003/activity").bodyText()).entries();
 
                 try (var exchange = client.open(HttpRequest
                              .get("/api/v1/plans/fix-relay/tasks/TASK-003/activity/events")
@@ -262,10 +296,18 @@ class PlanViewScenarioTest {
                     assertTrue(exchange.isEventStream());
                     var event = exchange.events().next();
                     assertNotNull(event);
-                    assertEquals("task.activity", event.event());
-                    var data = JsonTree.asObject(JsonTree.parse(event.data()));
-                    assertEquals("assistant_text", JsonTree.string(data, "kind"));
-                    assertTrue(JsonTree.string(data, "text").contains("Analyzing"));
+                    assertEquals("activity", event.event());
+                    assertEquals(ActivityEvent.EVENT_NAME, event.event());
+                    var entry = ActivityEvent.fromJson(event.data()).entry();
+                    assertAll(
+                            () -> assertEquals(ActivityEntryKind.TEXT, entry.knownKind()),
+                            () -> assertEquals("harness", entry.source()),
+                            () -> assertEquals(served.getLast().seq() + 1, entry.seq()),
+                            () -> assertEquals(1, entry.attempt()),
+                            () -> assertDoesNotThrow(() -> Instant.parse(entry.at())),
+                            () -> assertEquals("Analyzing module dependencies...", entry.text()));
+                    assertEquals(List.of(), violations("stream", List.of(
+                            withoutEnvelope(JsonTree.asObject(JsonTree.parse(event.data()))))));
                 }
             }
         }
@@ -430,5 +472,163 @@ class PlanViewScenarioTest {
     private static HttpResponse get(MockRuntime runtime, String path) throws Exception {
         return new UnixSocketHttpClient(runtime.socketPath())
                 .send(HttpRequest.get(path).withHeader(AUTH_HEADER, "Bearer " + runtime.token()));
+    }
+
+    @Nested
+    @DisplayName("The activity entries the scenarios serve")
+    class ServedEntries {
+
+        @Test
+        @DisplayName("are entries of the journal: its required members, its closed kinds, and no other member")
+        void areJournalEntries() throws Exception {
+            var journals = new ArrayList<List<Map<String, Object>>>();
+            var found = new ArrayList<String>();
+            for (var resource : SCENARIO_RESOURCES) {
+                var before = journals.size();
+                collectJournals(JsonTree.parse(scenario(resource)), journals);
+                for (int index = before; index < journals.size(); index++) {
+                    found.addAll(violations(resource + " journal " + (index - before), journals.get(index)));
+                }
+            }
+            var kinds = journals.stream().flatMap(List::stream)
+                    .map(entry -> JsonTree.string(entry, "kind")).collect(Collectors.toCollection(TreeSet::new));
+
+            assertAll(
+                    () -> assertEquals(List.of(), found),
+                    () -> assertEquals(17, journals.size(), "the journals of both scenarios"),
+                    () -> assertEquals(new TreeSet<>(KINDS), kinds, "every kind is served at least once"));
+        }
+
+        @Test
+        @DisplayName("refuse the flat form the clients read before")
+        void refuseTheFlatForm() {
+            var flat = Map.<String, Object>of("timestamp", "14:02:20", "kind", "tool", "tool_name", "bash",
+                    "tool_target", "./mvnw test", "tool_failed", true, "size", "4 KiB");
+
+            var found = violations("flat", List.of(flat));
+
+            assertAll(
+                    () -> assertTrue(found.contains("flat[0]: member timestamp is not in the schema"), found::toString),
+                    () -> assertTrue(found.contains("flat[0]: member tool_name is not in the schema"), found::toString),
+                    () -> assertTrue(found.contains("flat[0]: required member at is missing"), found::toString),
+                    () -> assertTrue(found.contains("flat[0]: kind tool is outside the closed list"), found::toString));
+        }
+    }
+
+    private static final List<String> SCENARIO_RESOURCES =
+            List.of("scenarios/fully-onboarded.json", "scenarios/running-work.json");
+
+    /** The members the journal's closed schema allows in an entry. */
+    private static final Set<String> MEMBERS = Set.of("format_version", "seq", "attempt", "source", "kind", "at",
+            "text", "truncated", "tool", "result", "path", "stop_reason", "usage", "link", "question_id", "signal",
+            "egress", "launch_model", "served_model", "end", "unmapped_lines");
+
+    private static final List<String> REQUIRED = List.of("format_version", "seq", "attempt", "source", "kind", "at");
+
+    private static final List<String> KINDS = List.of("text", "tool_call", "tool_result", "file_changed", "turn",
+            "link", "question", "answer_ack", "signal", "egress", "model_differs", "attempt_end");
+
+    private static final Set<String> SOURCES = Set.of("harness", "runtime", "server");
+
+    private static final Set<String> RELATIONS = Set.of("ack", "submit", "ask", "consult", "yield", "infeasible");
+
+    private static String scenario(String resource) throws IOException {
+        try (var in = PlanViewScenarioTest.class.getClassLoader().getResourceAsStream(resource)) {
+            assertNotNull(in, resource);
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    /**
+     * Collects every activity journal of a scenario: the {@code entries} of each object that names a
+     * task, wherever the scenario holds it (a route's representation or a state's own routes).
+     */
+    @SuppressWarnings("unchecked")
+    private static void collectJournals(Object tree, List<List<Map<String, Object>>> journals) {
+        if (tree instanceof Map<?, ?> map) {
+            if (map.get("task_id") instanceof String && map.get("entries") instanceof List<?> entries) {
+                journals.add((List<Map<String, Object>>) entries);
+            }
+            map.values().forEach(value -> collectJournals(value, journals));
+        } else if (tree instanceof List<?> list) {
+            list.forEach(value -> collectJournals(value, journals));
+        }
+    }
+
+    /**
+     * @param data the {@code data} object of a stream event
+     * @return the entry it carries: the object without the envelope's own {@code event} and {@code scope}
+     */
+    private static Map<String, Object> withoutEnvelope(Map<String, Object> data) {
+        var entry = new LinkedHashMap<>(data);
+        entry.remove("event");
+        entry.remove("scope");
+        return entry;
+    }
+
+    /**
+     * @param label   what the journal is called in a violation
+     * @param journal the entries of one journal, in the order served
+     * @return what in them the journal's schema does not allow, empty when they are entries of the journal
+     */
+    private static List<String> violations(String label, List<Map<String, Object>> journal) {
+        var found = new ArrayList<String>();
+        long lastSeq = 0;
+        for (int index = 0; index < journal.size(); index++) {
+            var raw = journal.get(index);
+            var at = label + "[" + index + "]";
+            raw.keySet().stream().filter(member -> !MEMBERS.contains(member)).sorted()
+                    .forEach(member -> found.add(at + ": member " + member + " is not in the schema"));
+            REQUIRED.stream().filter(member -> raw.get(member) == null)
+                    .forEach(member -> found.add(at + ": required member " + member + " is missing"));
+            var entry = ActivityEntry.fromMap(raw);
+            var version = JsonTree.number(raw, "format_version");
+            check(found, version != null && version.intValue() == 1, at + ": format_version is not 1");
+            check(found, entry.seq() > lastSeq, at + ": seq " + entry.seq() + " does not rise");
+            check(found, entry.attempt() >= 1, at + ": attempt " + entry.attempt() + " is below 1");
+            check(found, SOURCES.contains(entry.source()), at + ": source " + entry.source() + " is unknown");
+            check(found, KINDS.contains(entry.kind()), at + ": kind " + entry.kind() + " is outside the closed list");
+            check(found, isInstant(entry.at()), at + ": at is no instant");
+            check(found, carriesItsMember(entry), at + ": the member of kind " + entry.kind() + " is missing");
+            lastSeq = Math.max(lastSeq, entry.seq());
+        }
+        return found;
+    }
+
+    private static void check(List<String> found, boolean holds, String violation) {
+        if (!holds) {
+            found.add(violation);
+        }
+    }
+
+    private static boolean isInstant(String at) {
+        try {
+            Instant.parse(at);
+            return true;
+        } catch (DateTimeParseException _) {
+            return false;
+        }
+    }
+
+    private static boolean carriesItsMember(ActivityEntry entry) {
+        var kind = entry.knownKind();
+        if (kind == null) {
+            return false;
+        }
+        var link = entry.link();
+        var questionId = entry.questionId();
+        return switch (kind) {
+            case TEXT -> entry.text() != null;
+            case TOOL_CALL -> entry.tool() != null;
+            case TOOL_RESULT -> entry.result() != null;
+            case FILE_CHANGED -> entry.path() != null;
+            case TURN -> true;
+            case LINK -> link != null && RELATIONS.contains(link.rel());
+            case QUESTION, ANSWER_ACK -> questionId != null && questionId.matches("^Q-[0-9]{3,6}$");
+            case SIGNAL -> entry.signal() != null;
+            case EGRESS -> entry.egress() != null;
+            case MODEL_DIFFERS -> entry.launchModel() != null && entry.servedModel() != null;
+            case ATTEMPT_END -> entry.end() != null;
+        };
     }
 }

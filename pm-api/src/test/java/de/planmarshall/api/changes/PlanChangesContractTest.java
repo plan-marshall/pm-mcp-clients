@@ -480,14 +480,16 @@ class PlanChangesContractTest {
         void modelDiffers() throws Exception {
             assertEquals(ActivityEntryKind.MODEL_DIFFERS, ActivityEntryKind.fromValue("model_differs"));
 
-            var entry = ActivityEntry.fromJson("{\"timestamp\":\"14:03:20\",\"kind\":\"model_differs\","
-                    + "\"launch_model\":\"sonnet\",\"served_model\":\"sonnet-5.5\"}");
+            var json = "{\"format_version\":1,\"seq\":5,\"attempt\":1,\"source\":\"server\","
+                    + "\"kind\":\"model_differs\",\"at\":\"2026-12-23T14:03:20Z\",\"launch_model\":\"sonnet\","
+                    + "\"served_model\":\"sonnet-5.5\"}";
+
+            var entry = ActivityEntry.fromJson(json);
 
             assertEquals("model_differs", entry.kind());
             assertEquals("sonnet", entry.launchModel());
             assertEquals("sonnet-5.5", entry.servedModel());
-            assertEquals("{\"timestamp\":\"14:03:20\",\"kind\":\"model_differs\",\"launch_model\":\"sonnet\","
-                    + "\"served_model\":\"sonnet-5.5\"}", JsonTree.write(entry.toMap()));
+            assertEquals(json, JsonTree.write(entry.toMap()));
         }
     }
 
