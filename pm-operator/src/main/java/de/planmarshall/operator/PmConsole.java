@@ -174,7 +174,6 @@ public final class PmConsole {
     private volatile @Nullable String activePairingCode;
     private volatile @Nullable String activePairingUrl;
     private volatile int webPort = EntryFlow.DEFAULT_WEB_PORT;
-    private volatile boolean notify = true;
     private final int machineSteps;
 
     /**
@@ -1763,9 +1762,10 @@ public final class PmConsole {
     }
 
     /**
-     * Sends the desktop notification of one notice, where the terminal supports one, and the bell
-     * everywhere else ({@code 04-console.adoc#notifications}): the scope and the kind, never the
-     * text of a question, and never the item's own content.
+     * Sends the desktop notification of one notice where the terminal shows one and
+     * {@code console.notify} allows it, and nothing everywhere else, never a bell
+     * ({@code 04-console.adoc#notifications}): the scope and the kind, never the text of a question,
+     * and never the item's own content.
      *
      * @param terminal the terminal to notify on
      * @param kind     the notice kind, or {@code null}
@@ -1774,19 +1774,14 @@ public final class PmConsole {
      */
     private void notifyOperator(Terminal terminal, @Nullable String kind, Map<String, Object> eventMap,
                         @Nullable String scope) {
-        if (!notify || kind == null || UNNOTIFIED_KINDS.contains(kind)
-                            || !TerminalCapability.forEnvironment(context.isInteractiveTerminal(),
-                            context.environment(), terminal.getType()).oscEnabled()) {
+        if (kind == null || UNNOTIFIED_KINDS.contains(kind) || !TerminalNotifier.shows(context, terminal)) {
             return;
         }
         var named = TerminalSanitizer.sanitizeLine(namedScope(scope, eventMap));
         if (named.isBlank()) {
             return;
         }
-        var payload = notificationPayload(kind, eventMap, named);
-        terminal.writer().write("\u001B]9;"
-                            + AsciiOutput.text(context, TerminalSanitizer.sanitizeNotification(payload)) + "\u0007");
-        terminal.writer().flush();
+        TerminalNotifier.send(context, terminal, notificationPayload(kind, eventMap, named));
     }
 
     /**

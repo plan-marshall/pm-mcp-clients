@@ -574,7 +574,11 @@ class AsciiOutputPromptsTest {
         try (var terminal = new DumbTerminal("xterm", "xterm-256color",
                                  new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
-            var context = langCContext("", rendered);
+            var env = langCEnv();
+            // A terminal that shows desktop notifications, so that the payload is written at all.
+            env.put("TERM_PROGRAM", "WezTerm");
+            var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
+                                () -> terminal, null);
             var console = new PmConsole(context);
             var event = Map.<String, Object>of("event", "decision.opened",
                                 "id", 7,

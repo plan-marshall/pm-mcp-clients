@@ -162,7 +162,7 @@ public final class TerminalSanitizer {
     }
 
     /**
-     * Neutralizes a text used as a payload of a desktop notification ({@code OSC 9}/{@code 777}/99).
+     * Neutralizes a text used as a payload of a desktop notification ({@code OSC 9}).
      *
      * @param text the raw payload, may be {@code null}
      * @return the neutralized payload

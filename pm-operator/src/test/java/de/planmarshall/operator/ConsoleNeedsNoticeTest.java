@@ -345,6 +345,8 @@ class ConsoleNeedsNoticeTest {
 
     private PmConsole console() {
         var environment = fixture.environment();
+        // A terminal that shows desktop notifications, so that their count can be asserted.
+        environment.put("TERM_PROGRAM", "iTerm.app");
         var context = new OperatorContext(environment, tempDir, true,
                             ClientEnvironment.capture(environment),
                             () -> terminal, null);

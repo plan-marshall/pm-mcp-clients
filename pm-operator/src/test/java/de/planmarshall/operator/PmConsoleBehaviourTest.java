@@ -88,6 +88,13 @@ class PmConsoleBehaviourTest {
                             () -> new DumbTerminal(input, rendered), null);
     }
 
+    /** The fixture's environment on a terminal that shows desktop notifications. */
+    private Map<String, String> notifyingEnvironment() {
+        var environment = fixture.environment();
+        environment.put("TERM_PROGRAM", "iTerm.app");
+        return environment;
+    }
+
     private void onboardedWithQuestion() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/status".equals(request.target())) {
@@ -165,8 +172,8 @@ class PmConsoleBehaviourTest {
         try (var terminal = new DumbTerminal("xterm", "xterm-256color",
                                  new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
-            var context = new OperatorContext(fixture.environment(), tempDir, true,
-                                ClientEnvironment.capture(fixture.environment()),
+            var context = new OperatorContext(notifyingEnvironment(), tempDir, true,
+                                ClientEnvironment.capture(notifyingEnvironment()),
                                 () -> terminal, null);
             new PmConsole(context).applyConsoleEvent("decision.opened", Map.of(
                                                     "event", "decision.opened",
@@ -320,8 +327,8 @@ class PmConsoleBehaviourTest {
         try (var terminal = new DumbTerminal("xterm", "xterm-256color",
                                  new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
-            var context = new OperatorContext(fixture.environment(), tempDir, true,
-                                ClientEnvironment.capture(fixture.environment()),
+            var context = new OperatorContext(notifyingEnvironment(), tempDir, true,
+                                ClientEnvironment.capture(notifyingEnvironment()),
                                 () -> terminal, null);
             new PmConsole(context).applyConsoleEvent("question", Map.of(
                                 "type", "question", "id", "Q-1", "scope", "plan fix-relay",
@@ -341,8 +348,8 @@ class PmConsoleBehaviourTest {
         try (var terminal = new DumbTerminal("xterm", "xterm-256color",
                                  new ByteArrayInputStream(new byte[0]), rendered, StandardCharsets.UTF_8)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
-            var context = new OperatorContext(fixture.environment(), tempDir, true,
-                                ClientEnvironment.capture(fixture.environment()), () -> terminal, null);
+            var context = new OperatorContext(notifyingEnvironment(), tempDir, true,
+                                ClientEnvironment.capture(notifyingEnvironment()), () -> terminal, null);
             new PmConsole(context).applyConsoleEvent(eventName, eventMap, reader);
         }
         var text = rendered.toString(StandardCharsets.UTF_8);

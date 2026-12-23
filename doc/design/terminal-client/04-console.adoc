@@ -32,7 +32,7 @@ Status: `AGREED`.
 
 The console follows the runtime's event stream (`GET /api/v1/events`) while it is open. Events are of two kinds:
 
-* *Waiting for the operator*: a change of a `needs_operator` summary of a plan, an epic, a project, or the machine that adds an item. Each new item is shown as a notice block, counted in the badge, and, while `console.notify` is `true` (the default), announced by the terminal bell, or by a desktop notification where the terminal supports one (<<notifications>>). A plan the operator paused is no item: it shows by its state in `plans` and `status`, never as a notice or a badge.
+* *Waiting for the operator*: a change of a `needs_operator` summary of a plan, an epic, a project, or the machine that adds an item. Each new item is shown as a notice block, counted in the badge, and, while `console.notify` is `true` (the default), announced by a desktop notification where the terminal shows one (<<notifications>>). A plan the operator paused is no item: it shows by its state in `plans` and `status`, never as a notice or a badge.
 * *For information*: a report the runtime wrote (a plan started or ended, an epic started its next plan, a project onboarded; link:../shared/reports.adoc#kinds[Reports]), a worker restarted, a check of a running dialogue reported. At most one quiet line, several of them coalesced into one, without the bell; a report's line names the command of its detail (xref:24-reports.adoc#notice[Reports, While the Console Is Open]), and `reports` lists the unread ones. When the console opens with unread reports, one line says how many (xref:24-reports.adoc#arrival[Reports, On Start]).
 
 Every kind of the closed list of `needs_operator` (link:../shared/plan-overview.adoc[Plan Overview]) has its notice, its badge, and the command that opens it; the label of the kind is the shared `overview.needs.<kind>`, the rest is the console's (<<texts-operator-console>>):
@@ -172,7 +172,7 @@ The first valid answer wins, from the web app or the console (the channels `web`
 * the console prints `– Q-007 was answered in the web app (iPad): Rebase onto main. Nothing was sent from here.` and the badge drops from the next prompt on;
 * a question open as a dialogue is closed, the input typed into it is dropped, and the console returns to its prompt;
 * an answer from the console that arrives too late is refused by the runtime (`already_answered`); where the answer came from another channel, the console prints the same line as above, never an error;
-* a desktop notification of the question is withdrawn where the terminal allows it.
+* a desktop notification of the question stays as the terminal shows it: OSC 9, the one sequence the console sends (<<notifications>>), cannot withdraw one.
 
 An answer over the console channel (`cli`) prints no such line: a console cannot tell its own answer from another console's, and it must never claim that nothing was sent from here about an answer one console may have sent.
 
@@ -280,9 +280,8 @@ Where JLine falls back to the `exec` provider, the prompt a dialogue draws is fo
 [#notifications]
 === Notifications
 
-* While `console.notify` is `true`, what waits for the operator rings the terminal bell once, when it arrives (none on the dumb/pipe rule).
-* A desktop notification is sent instead, under the same key, where the terminal is known to support one: OSC 9 (iTerm2, Ghostty, WezTerm), OSC 777 (rxvt family), OSC 99 (kitty, which can also withdraw it). Over SSH the sequence reaches the operator's own terminal. The dumb/pipe rule sends no OSC sequence and no bell.
-* *Which terminal is known* is read once from the console's environment when it starts; the first rule that applies decides, and every terminal no rule names gets the bell, so the operator is never left with a sequence nobody shows:
+* What waits for the operator is shown as its notice block and counted in the badge on every terminal. A desktop notification is sent in addition, once, when the item arrives, and only where the terminal is known to show one. The terminal bell is never rung: it says nothing about what waits, and where no notification is shown the notice block and the badge are the signal.
+* *The terminal is known to show one* when the shared terminal decision allows OSC sequences (never on the dumb rule) and `TERM_PROGRAM` names one of three terminals:
 +
 [cols="3,1",options="header"]
 |===
@@ -291,27 +290,15 @@ Where JLine falls back to the `exec` provider, the prompt a dialogue draws is fo
 |`TERM=dumb`, `TERM=dumb-color`, or no terminal (the dumb rule)
 |none; no OSC, no bell, no SGR
 
-|`TERMINAL_EMULATOR` begins with `JetBrains` (the terminal of a JetBrains IDE, which shows no desktop notification and may have inherited `TERM_PROGRAM` from the terminal the IDE was started in)
-|the bell
-
-|`TERM_PROGRAM=tmux`, or `TERM` begins with `screen` or `tmux` (a multiplexer passes the sequence on only with `allow-passthrough on`, which the console cannot see)
-|the bell
-
-|`TERM=xterm-kitty`, or `KITTY_WINDOW_ID` is set
-|OSC 99
-
-|`TERM_PROGRAM` is `ghostty`, `iTerm.app` or `WezTerm`, or `TERM` is `xterm-ghostty` or `wezterm`
+|`TERM_PROGRAM` is `iTerm.app`, `WezTerm` or `ghostty`
 |OSC 9
 
-|`TERM` begins with `rxvt`
-|OSC 777
-
-|anything else
-|the bell
+|anything else, among them `TERM_PROGRAM=tmux`, `vscode` or `Apple_Terminal`, and no `TERM_PROGRAM` at all
+|none; no OSC 9 and no bell
 |===
 +
-Over SSH `TERM_PROGRAM` is usually not passed on, so a remote console knows the terminal by `TERM` alone, and rings the bell where `TERM` names none.
-* The machine configuration key `console.notify` (link:../../../../pm-mcp-core/doc/specification/store-schemas/12-machine-stores.adoc#machine-config[Machine Configuration Store]) turns them on and off: `true`, the default, sends the desktop notification where known and else rings the bell; `false` sends neither.
+A multiplexer passes the sequence on only with `allow-passthrough on`, which the console cannot see, so `tmux` gets none. Over SSH `TERM_PROGRAM` is usually not passed on, so a remote console sends none either. OSC 777 (the rxvt family) and OSC 99 (kitty) are not sent, and a terminal no row names is never left with a sequence nobody shows (the operator's decision of 2026-12-14: these three terminals, no bell).
+* The machine configuration key `console.notify` (link:../../../../pm-mcp-core/doc/specification/store-schemas/12-machine-stores.adoc#machine-config[Machine Configuration Store]) turns the notification off: `true`, the default, sends it where the terminal shows one; `false` sends nothing. The key is read when a notification is due, so a change holds from the next one on. A configuration that is missing, cannot be read or does not set the key to a boolean keeps the default.
 * A notification carries the scope and the kind (`plan fix-relay asks a question`, `epic storage-v2 asks a question`, `the setup of pm-mcp-clients asks a question`, `plan fix-relay asks for a waiver`), never the text of the question, which may hold content of the project.
 
 [#output-safety]
