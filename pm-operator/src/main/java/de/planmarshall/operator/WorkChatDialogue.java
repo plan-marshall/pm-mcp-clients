@@ -382,7 +382,9 @@ final class WorkChatDialogue {
             return new Outcome(StartDialogue.EXIT_MISSING_INPUT, null, null, false);
         } catch (StartPrompt.InterruptException _) {
             // The chat is one of the view's other dialogues (04-console.adoc#console-dialogue-handoff):
-            // q and Ctrl+C both leave it back to the view, and nothing is sent.
+            // q and Ctrl+C both leave it back to the view, and nothing is sent. Whoever opened the
+            // chat reads on, so the key of that Ctrl+C must not reach it as a second one.
+            InterruptKey.take(prompt.reader().getTerminal());
             return new Outcome(0, dialogue.openRequest, dialogue.proposedAnswer, dialogue.answeredElsewhere);
         } catch (StartPrompt.StartLeftException _) {
             prompt.out().println(MessageCatalogue.format(prompt.locale(), KEY_CHAT_LEFT,

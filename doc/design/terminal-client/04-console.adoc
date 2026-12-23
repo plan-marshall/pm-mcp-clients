@@ -257,7 +257,7 @@ with the cursor hidden, or in keypad application mode.
 
 |`Ctrl+D`
 |deletes the character under the cursor
-|leaves the console; while questions are open it first says `2 questions stay open; you can answer them in the web app.` and leaves at the second `Ctrl+D`
+|leaves the console; while questions are open it first says `2 questions stay open; you can answer them in the web app. exit or Ctrl+D again leaves.` and leaves at the second `Ctrl+D` or `exit`
 |leaves the dialogue to the prompt
 
 |`↑`, `↓`, `Ctrl+R`
@@ -271,7 +271,8 @@ with the cursor hidden, or in keypad application mode.
 |—
 |===
 
-* `exit` leaves the console as `Ctrl+D` does.
+* `exit` leaves the console as `Ctrl+D` does, and the two count together: while questions are open the first of them, whichever it is, names the open questions and stays, and the second leaves (xref:05-transcripts-entry.adoc#t-console-exit[Leaving with Open Questions]). A line entered in between, an empty one included, starts the count again, so the next `exit` or `Ctrl+D` names the open questions once more. Without an open question either leaves at once. The exit code is `0` in every case.
+* One `Ctrl+C` is taken by one reader. It ends the read it was typed at and nothing behind it: the chat of a decision is left and the decision's prompt reads on, a dialogue is left and the console's prompt prints no hint of its own, and at the empty prompt the hint is printed once. On the system terminal the key itself can stay in the input after the interrupt has ended the read; whoever reads on takes it out first (`InterruptKey`).
 * The history holds typed commands only, in `$XDG_STATE_HOME/pm-operator/history` (default `~/.local/state/pm-operator/history`, mode `0600`), outside `<PM_MCP_BASE>`, whose only writer is the runtime; answers of dialogues and questions, and every secret, are never written to it.
 
 [#console-raw-mode-decision]

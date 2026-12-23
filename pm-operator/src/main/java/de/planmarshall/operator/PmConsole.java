@@ -148,7 +148,7 @@ public final class PmConsole {
     private final AtomicBoolean running = new AtomicBoolean(true);
     private final AtomicBoolean reconnecting = new AtomicBoolean(false);
     private final AtomicBoolean resyncPending = new AtomicBoolean(false);
-    private final AtomicInteger controlDCounter = new AtomicInteger();
+    private final AtomicInteger leaveRequests = new AtomicInteger();
     /** The badges of the waiting items, replaced as a whole so a draw never sees a half-updated set. */
     private final AtomicReference<List<ConsoleBadge>> badges = new AtomicReference<>(List.of());
     private final ConsoleNoticeBuffer noticeBuffer;
@@ -366,9 +366,18 @@ public final class PmConsole {
         var locale = locale();
         while (running.get()) {
             var line = readCommand(reader, out, locale);
-            if (line == null || "exit".equalsIgnoreCase(line)) {
+            if (line == null) {
                 break;
             }
+            if ("exit".equalsIgnoreCase(line)) {
+                if (leaveConfirmed(out)) {
+                    break;
+                }
+                continue;
+            }
+            // Whatever the operator does at the prompt other than leaving starts the count again: the
+            // next exit or Ctrl+D names what stays open once more (04-console.adoc#console-keys).
+            leaveRequests.set(0);
             if (line.isEmpty()) {
                 handleEmptyEnter(out, reader, terminal);
             } else {
@@ -379,7 +388,8 @@ public final class PmConsole {
 
     /**
      * Reads one line at the prompt and answers the interrupt keys: {@code Ctrl+C} on an empty line
-     * prints the hint, {@code Ctrl+D} names the questions that stay open once before it leaves.
+     * prints the hint, {@code Ctrl+D} names the questions that stay open once before it leaves, as
+     * {@code exit} does.
      *
      * @return the trimmed line, or {@code null} when the console is to leave
      */
@@ -397,6 +407,7 @@ public final class PmConsole {
                 var line = reader.readLine(ascii(prompt));
                 return line == null ? null : line.trim();
             } catch (UserInterruptException e) {
+                InterruptKey.take(reader.getTerminal());
                 var partial = e.getPartialLine();
                 if (partial == null || partial.isBlank()) {
                     out.println(MessageCatalogue.format(locale, "operator.console.ctrl_c_hint", Map.of()));
@@ -418,13 +429,25 @@ public final class PmConsole {
 
     @Nullable
     String handleControlD(PrintWriter out) {
-        if (!hasOpenQuestions() || controlDCounter.getAndIncrement() > 0) {
-            return null;
+        return leaveConfirmed(out) ? null : "";
+    }
+
+    /**
+     * Answers {@code exit} and {@code Ctrl+D}, which count together: while questions are open the
+     * first of them names what stays open and the console stays, the next one leaves. Without an
+     * open question the console is left at once.
+     *
+     * @param out the console's writer
+     * @return whether the console is to be left
+     */
+    boolean leaveConfirmed(PrintWriter out) {
+        if (!hasOpenQuestions() || leaveRequests.getAndIncrement() > 0) {
+            return true;
         }
         out.println(MessageCatalogue.format(locale(), "operator.console.exit_open",
                             Map.of(PARAM_COUNT, questionCount())));
         out.flush();
-        return "";
+        return false;
     }
 
     boolean hasOpenQuestions() {
@@ -981,7 +1004,8 @@ public final class PmConsole {
      * Runs one line dialogue of the console: every read the console starts goes through here. While
      * it runs, the line reader keeps no history and completes nothing, and what the event stream
      * would print is held ({@link ConsoleNoticeHold}); however the dialogue ends, also by an
-     * exception or {@code Ctrl+C}, what was held is printed, so it stands above the next prompt.
+     * exception or {@code Ctrl+C}, what was held is printed, so it stands above the next prompt, and
+     * the key of a {@code Ctrl+C} that left the dialogue is taken from the input ({@link InterruptKey}).
      *
      * @param <T>      what the dialogue answers
      * @param <X>      the failure the dialogue may end with
@@ -998,6 +1022,9 @@ public final class PmConsole {
         try {
             return dialogue.run();
         } finally {
+            // A dialogue left with Ctrl+C can leave the key in the input; the prompt that reads next
+            // would take it for a second one and print its own hint.
+            InterruptKey.take(reader.getTerminal());
             noticeHold.leave(locale(), out::println);
             out.flush();
             setDialogueMode(reader, noticeHold.isActive());

@@ -365,8 +365,7 @@ class TuiCapabilityIT {
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
             assertTrue(session.alternateScreenExits() >= 1, session.screenText());
 
-            session.send("exit\n");
-            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
         }
     }
@@ -457,8 +456,7 @@ class TuiCapabilityIT {
             assertTrue(session.alternateScreenExits() >= 1, session.screenText());
             assertTrue(session.cursorVisible(), session.screenText());
 
-            session.send("exit\n");
-            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
         }
     }
@@ -477,8 +475,7 @@ class TuiCapabilityIT {
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
             assertTrue(session.alternateScreenExits() >= 1, session.screenText());
 
-            session.send("exit\n");
-            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
         }
     }
@@ -613,8 +610,7 @@ class TuiCapabilityIT {
             session.send("q");
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
 
-            session.send("exit\n");
-            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(TIMEOUT), session.rawOutput());
         }
     }
 
@@ -642,8 +638,7 @@ class TuiCapabilityIT {
             assertTrue(session.awaitConsolePrompt(TIMEOUT),
                                 "exit=" + session.exitCode() + " raw=" + session.rawOutput());
             assertFalse(session.awaitExit(Duration.ofMillis(200)), session.rawOutput());
-            session.send("exit\n");
-            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
         }
     }
@@ -882,8 +877,7 @@ class TuiCapabilityIT {
             session.send("q");
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
 
-            session.send("exit\n");
-            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(TIMEOUT), session.rawOutput());
         }
     }
 
@@ -933,8 +927,7 @@ class TuiCapabilityIT {
             var screen = session.screenText();
             assertNoHighByte("ConsolePrompt", screen);
             assertTrue(screen.contains("pm !5 >"), screen);
-            session.send("exit\n");
-            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(TIMEOUT), session.rawOutput());
         }
     }
 
@@ -964,8 +957,7 @@ class TuiCapabilityIT {
             assertNoHighByte("ConsolePrompt and ConsoleNotice", screen);
             assertTrue(screen.contains("pm-mcpd 0.9.1 running"), screen);
             assertTrue(screen.contains("pm !18 >"), screen);
-            session.send("exit\n");
-            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(TIMEOUT), session.rawOutput());
         }
 
         // WorkActionDialogue and printed system on REPORTS_AND_SYSTEM

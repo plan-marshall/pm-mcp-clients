@@ -52,6 +52,10 @@ public final class PtySession implements AutoCloseable {
     private static final String CONSOLE_PROMPT_NEEDS = "pm !";
     private static final String CONSOLE_PROMPT_LIFECYCLE = "pm (";
 
+    /** The end of {@code operator.console.exit_open} in English and in German, also in ASCII. */
+    private static final List<String> LEAVE_AGAIN = List.of("exit or Ctrl+D again leaves.",
+                        "noch einmal verl");
+
     private final Process process;
     private final OutputStream stdin;
     private final ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -180,6 +184,45 @@ public final class PtySession implements AutoCloseable {
                             || screen.contains(CONSOLE_PROMPT_BADGED)
                             || screen.contains(CONSOLE_PROMPT_NEEDS)
                             || screen.contains(CONSOLE_PROMPT_LIFECYCLE);
+    }
+
+    /**
+     * Leaves the console as an operator does: {@code exit}, and while questions are open, where the
+     * console first names them and stays, {@code exit} once more
+     * ({@code 04-console.adoc}, <em>Keys of the Console</em>).
+     *
+     * @param timeout the maximum wait for the console's answer and for its end
+     * @return {@code true} when the process ended
+     * @throws IOException          if the process no longer accepts input
+     * @throws InterruptedException if interrupted while waiting
+     */
+    public boolean leaveConsole(Duration timeout) throws IOException, InterruptedException {
+        return leaveWith("exit\n", timeout);
+    }
+
+    /**
+     * Types the keys that end a run and waits for its end. Where the keys end with the console's
+     * {@code exit} and questions are open, the console names them first and stays; it is then left
+     * with {@code exit} once more, as {@link #leaveConsole(Duration)} does.
+     *
+     * @param keys    the keys that end the run, such as {@code q} out of a view and {@code exit}
+     * @param timeout the maximum wait for the console's answer and for the end
+     * @return {@code true} when the process ended
+     * @throws IOException          if the process no longer accepts input
+     * @throws InterruptedException if interrupted while waiting
+     */
+    public boolean leaveWith(String keys, Duration timeout) throws IOException, InterruptedException {
+        var from = rawOutput().length();
+        send(keys);
+        // The wait ends when the console named the open questions, or when the process left at once.
+        if (awaitScreen(_ -> namesOpenQuestions(rawOutput().substring(from)), timeout).isPresent()) {
+            send("exit\n");
+        }
+        return awaitExit(timeout);
+    }
+
+    private static boolean namesOpenQuestions(String written) {
+        return LEAVE_AGAIN.stream().anyMatch(written::contains);
     }
 
     /**

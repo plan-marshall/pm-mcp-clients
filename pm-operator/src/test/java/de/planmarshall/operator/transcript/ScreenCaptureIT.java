@@ -194,8 +194,9 @@ class ScreenCaptureIT {
                     Files.writeString(output.resolve(capture.name() + ".stdout.txt"),
                                         session.rawOutput(), StandardCharsets.UTF_8);
                 } else {
-                    DialogueHarness.type(session, capture.keys());
-                    assertTrue(session.awaitExit(READY_TIMEOUT),
+                    // The keys of a console capture end with `exit`: with questions open the console
+                    // names them first, and the capture leaves with the second `exit` an operator types.
+                    assertTrue(session.leaveWith(capture.keys(), READY_TIMEOUT),
                                         capture.name() + " did not exit within " + READY_TIMEOUT);
                     assertTrue(session.awaitReader(READY_TIMEOUT),
                                         capture.name() + "'s output reader did not finish");
