@@ -89,7 +89,10 @@ class IdentityLettersRuleTest {
     @MethodSource("takenChainOfCore")
     @DisplayName("the letters after a taken pair start behind the second letter chosen, as core's rule does")
     void fallbackStartsBehindTheSecondLetter(Set<String> taken, String letters) {
-        var proposed = IdentityLettersRule.propose("core", List.of(), taken);
+        // The one name whose second letter is chosen behind its first consonant: the case of the rule.
+        var name = Generators.fixedValues("core").next();
+
+        var proposed = IdentityLettersRule.propose(name, List.of(), taken);
 
         assertEquals(letters, proposed);
     }

@@ -157,27 +157,40 @@ describe('the attention store', () => {
    * `overdue` is one of the last: the enum has no such kind, so a served `overdue` is `other` like
    * any kind this client predates, and asks for `Open`.
    */
+  type ActWord = readonly [key: string, en: string, de: string];
+
+  /** The act word of each kind: a kind added to `ATTENTION_KINDS` does not compile without one. */
+  const ACT_WORDS: Readonly<Record<AttentionKind, ActWord>> = {
+    decision: ['overview.needs.act.decision', 'Decide', 'Entscheiden'],
+    waiver: ['overview.needs.act.waiver', 'Review', 'Prüfen'],
+    waits_for_you: ['overview.needs.act.waits_for_you', 'Answer', 'Antworten'],
+    stalled: ['overview.needs.act.check', 'Check', 'Nachsehen'],
+    condition: ['overview.needs.act.check', 'Check', 'Nachsehen'],
+    landing_failed: ['overview.needs.act.check', 'Check', 'Nachsehen'],
+    integrity_hold: ['overview.needs.act.unblock', 'Unblock', 'Freigeben'],
+    held: ['overview.needs.act.unblock', 'Unblock', 'Freigeben'],
+    findings: ['overview.needs.act.findings', 'Triage', 'Sichten'],
+    setup: ['overview.needs.act.setup', 'Set up', 'Einrichten'],
+    credential: ['overview.needs.act.credential', 'Renew', 'Erneuern'],
+    cleanup_due: ['overview.needs.act.cleanup_due', 'Clean up', 'Aufräumen'],
+    other: ['overview.needs.act.open', 'Open', 'Öffnen'],
+  };
+
+  /** The other spellings the runtime may send, each with the kind it is read as. */
+  const WIRE_ALIASES: ReadonlyArray<readonly [wire: string, kind: AttentionKind]> = [
+    ['waiver_request', 'waiver'],
+    ['operator_wait', 'waits_for_you'],
+    ['integrity_pause', 'integrity_hold'],
+    ['overdue', 'other'],
+    ['something_new', 'other'],
+  ];
+
+  /** Every wire kind with its act word: the kinds themselves, read from their set, then the aliases. */
   const WIRE_ACT_WORDS: ReadonlyArray<
     readonly [wire: string, key: string, en: string, de: string]
   > = [
-    ['decision', 'overview.needs.act.decision', 'Decide', 'Entscheiden'],
-    ['waiver', 'overview.needs.act.waiver', 'Review', 'Prüfen'],
-    ['waiver_request', 'overview.needs.act.waiver', 'Review', 'Prüfen'],
-    ['waits_for_you', 'overview.needs.act.waits_for_you', 'Answer', 'Antworten'],
-    ['operator_wait', 'overview.needs.act.waits_for_you', 'Answer', 'Antworten'],
-    ['stalled', 'overview.needs.act.check', 'Check', 'Nachsehen'],
-    ['condition', 'overview.needs.act.check', 'Check', 'Nachsehen'],
-    ['landing_failed', 'overview.needs.act.check', 'Check', 'Nachsehen'],
-    ['integrity_hold', 'overview.needs.act.unblock', 'Unblock', 'Freigeben'],
-    ['integrity_pause', 'overview.needs.act.unblock', 'Unblock', 'Freigeben'],
-    ['held', 'overview.needs.act.unblock', 'Unblock', 'Freigeben'],
-    ['findings', 'overview.needs.act.findings', 'Triage', 'Sichten'],
-    ['setup', 'overview.needs.act.setup', 'Set up', 'Einrichten'],
-    ['credential', 'overview.needs.act.credential', 'Renew', 'Erneuern'],
-    ['cleanup_due', 'overview.needs.act.cleanup_due', 'Clean up', 'Aufräumen'],
-    ['other', 'overview.needs.act.open', 'Open', 'Öffnen'],
-    ['overdue', 'overview.needs.act.open', 'Open', 'Öffnen'],
-    ['something_new', 'overview.needs.act.open', 'Open', 'Öffnen'],
+    ...ATTENTION_KINDS.map((kind) => [kind, ...ACT_WORDS[kind]] as const),
+    ...WIRE_ALIASES.map(([wire, kind]) => [wire, ...ACT_WORDS[kind]] as const),
   ];
 
   it('reaches the act word of every wire kind from an item the runtime served', async () => {

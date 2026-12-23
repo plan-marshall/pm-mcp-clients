@@ -465,12 +465,16 @@ class IdentityMarkScenarioTest {
     @DisplayName("the proposal for an epic that holds a mark leaves its own pair and tone out of the taken ones")
     void proposalForAnEpicThatHoldsAMark() throws Exception {
         try (var mock = Mock.start()) {
+            // The title whose letters the rule proposes as RH, and the mark the epic is started with.
+            var title = Generators.fixedValues("Relay Hardening").next();
+            var held = mark(Generators.fixedValues("RH").next(), Generators.fixedValues("tone:1").next());
             var request = new LinkedHashMap<String, Object>();
-            request.put("title", "Relay Hardening");
+            request.put("title", title);
             request.put("objective", Generators.letterStrings(8, 20).next());
-            request.put("mark", mark("RH", "tone:1"));
+            request.put("mark", held);
             var started = mock.send("POST", "/api/v1/projects/pm-mcp-clients/epics/start", request);
-            var query = "/api/v1/identity-mark/proposal?project_id=pm-mcp-clients&title=Relay%20Hardening";
+            var query = "/api/v1/identity-mark/proposal?project_id=pm-mcp-clients&title="
+                    + title.replace(" ", "%20");
 
             var own = mock.get(query + "&epic_id=" + body(started).get("id"));
             var another = mock.get(query);
