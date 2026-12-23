@@ -894,14 +894,13 @@ class PlanChangesScenarioTest {
                 var response = get(runtime, "/api/v1/plans/" + FIX_RELAY + "/tasks/TASK-003/activity");
                 var activity = TaskActivity.fromMap(JsonTree.asObject(JsonTree.parse(response.body())));
                 var differs = activity.entries().stream()
-                        .filter(entry -> ActivityEntryKind.MODEL_DIFFERS
-                                .equals(ActivityEntryKind.fromValue(entry.kind())))
+                        .filter(entry -> entry.knownKind() == ActivityEntryKind.MODEL_DIFFERS)
                         .toList();
 
                 assertEquals(1, differs.size(), "the fixture holds one model_differs entry");
-                assertEquals(new ActivityEntry(
-                        differs.getFirst().timestamp(), "model_differs", null, null, false, null, null,
-                        List.of(), List.of(), "sonnet", "sonnet-5.5"), differs.getFirst());
+                assertEquals(ActivityEntry.fromJson("{\"format_version\":1,\"seq\":9,\"attempt\":1,"
+                        + "\"source\":\"server\",\"kind\":\"model_differs\",\"at\":\"2026-10-16T14:03:30Z\","
+                        + "\"launch_model\":\"sonnet\",\"served_model\":\"sonnet-5.5\"}"), differs.getFirst());
             }
         }
 

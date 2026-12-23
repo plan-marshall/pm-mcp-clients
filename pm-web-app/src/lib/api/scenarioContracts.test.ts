@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { scenario, scenarioFetch, type ScenarioFile } from './scenarioMockFetch';
+import { readActivityEntries } from './client';
+import { activityKindOf, activityRows } from '../display/activity';
 
 /**
  * The process and worker-activity contracts the canonical scenarios owe the web app.
@@ -182,6 +184,55 @@ describe('canonical scenario process contracts', () => {
           [],
         );
       }
+    });
+
+    it(`${name} serves journal entries the app reads whole and draws by a kind it knows`, () => {
+      const file = scenario(name);
+      let journals = 0;
+
+      for (const [route, served] of Object.entries(file.routes)) {
+        if (!/^GET \/api\/v1\/plans\/[^/]+\/tasks\/[^/]+\/activity$/.test(route)) continue;
+        const raw = (served.representation as { entries?: unknown }).entries;
+        expect(Array.isArray(raw), route).toBe(true);
+        const wire = raw as Array<Record<string, unknown>>;
+        const entries = readActivityEntries(wire);
+        if (entries.length > 0) journals++;
+
+        // Nothing the scenario serves is dropped or left without its head.
+        expect(entries, route).toHaveLength(wire.length);
+        expect(
+          entries.map((entry) => entry.seq),
+          route,
+        ).toEqual(wire.map((_, index) => index + 1));
+        for (const entry of entries) {
+          expect(activityKindOf(entry.kind), `${route} #${entry.seq}`).not.toBe('unknown');
+          expect(Number.isNaN(Date.parse(entry.at)), `${route} #${entry.seq}`).toBe(false);
+          expect(entry.attempt, `${route} #${entry.seq}`).toBeGreaterThan(0);
+        }
+        // The member of each kind arrives through the reader as the wire carries it.
+        entries.forEach((entry, index) => {
+          const members = Object.fromEntries(
+            Object.entries(entry).filter(
+              ([member, value]) => value !== null && !(member === 'truncated' && value === false),
+            ),
+          );
+          const { format_version: _version, usage: _usage, ...expected } = wire[index];
+          expect(members, `${route} #${entry.seq}`).toEqual(expected);
+        });
+        // Every result the scenario serves stands on the row of a call.
+        const results = entries.filter((entry) => entry.kind === 'tool_result').length;
+        const rows = activityRows(entries);
+        expect(
+          rows.filter((row) => row.result !== null),
+          route,
+        ).toHaveLength(results);
+        expect(
+          rows.some((row) => row.kind === 'tool_result' || row.kind === 'turn'),
+          route,
+        ).toBe(false);
+      }
+
+      expect(journals).toBeGreaterThan(0);
     });
   }
 });

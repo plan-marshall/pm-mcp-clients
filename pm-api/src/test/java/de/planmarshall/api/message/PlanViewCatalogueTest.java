@@ -144,6 +144,14 @@ class PlanViewCatalogueTest {
                 "plan.activity.kind.link",
                 "plan.activity.kind.question",
                 "plan.activity.kind.answer_ack",
+                "plan.activity.kind.signal",
+                "plan.activity.kind.egress",
+                "plan.activity.kind.attempt_end",
+                "plan.activity.kind.unknown",
+                "plan.activity.text_cut",
+                "plan.activity.signal",
+                "plan.activity.egress",
+                "plan.activity.attempt_end",
                 "plan.activity.model_differs",
                 "plan.activity.server_only",
                 "plan.activity.gap",
@@ -228,6 +236,38 @@ class PlanViewCatalogueTest {
                 assertFalse(planView.get(planKey).isBlank(), "Blank " + planKey + " in " + locale);
             }
         }
+    }
+
+    @Test
+    @DisplayName("should carry an action word for the six relations of an activity link, and for no other")
+    void shouldCarryTheSixLinkRelations() {
+        var prefix = "plan.activity.link.";
+        for (var locale : MessageCatalogue.SUPPORTED_LOCALES) {
+            var relations = new TreeSet<String>();
+            for (var key : MessageCatalogue.getMessages(locale, "plan_view").keySet()) {
+                if (key.startsWith(prefix)) {
+                    relations.add(key.substring(prefix.length()));
+                }
+            }
+
+            assertEquals(new TreeSet<>(List.of("ack", "submit", "ask", "consult", "yield", "infeasible")),
+                    relations, "The link relations with a word in " + locale);
+        }
+        assertAll(
+                () -> assertEquals("acknowledges", MessageCatalogue.format("en", prefix + "ack", Map.of())),
+                () -> assertEquals("submits", MessageCatalogue.format("en", prefix + "submit", Map.of())),
+                () -> assertEquals("asks", MessageCatalogue.format("en", prefix + "ask", Map.of())),
+                () -> assertEquals("consults", MessageCatalogue.format("en", prefix + "consult", Map.of())),
+                () -> assertEquals("yields", MessageCatalogue.format("en", prefix + "yield", Map.of())),
+                () -> assertEquals("reports infeasible",
+                        MessageCatalogue.format("en", prefix + "infeasible", Map.of())),
+                () -> assertEquals("best\u00e4tigt", MessageCatalogue.format("de", prefix + "ack", Map.of())),
+                () -> assertEquals("\u00fcbergibt", MessageCatalogue.format("de", prefix + "submit", Map.of())),
+                () -> assertEquals("fragt", MessageCatalogue.format("de", prefix + "ask", Map.of())),
+                () -> assertEquals("konsultiert", MessageCatalogue.format("de", prefix + "consult", Map.of())),
+                () -> assertEquals("gibt ab", MessageCatalogue.format("de", prefix + "yield", Map.of())),
+                () -> assertEquals("meldet undurchf\u00fchrbar",
+                        MessageCatalogue.format("de", prefix + "infeasible", Map.of())));
     }
 
     @Test

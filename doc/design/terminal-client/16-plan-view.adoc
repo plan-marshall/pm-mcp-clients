@@ -99,17 +99,27 @@ columns it is `↑↓ move   Enter open   Esc back   a actions   q leave   e epi
 ----
   fix-relay › execute › execute.envelope · TASK-003
   implement · claude sonnet · attempt 1 · running 6 min · 48 k tokens
-  14:02:11  wrote      Reading the relay's transport before changing it.
-  14:02:14  tool       read pm-relay/src/main/java/…/Transport.java
-  14:02:20  tool       bash ./mvnw -pl pm-relay test        failed · 4 KiB
-  14:03:02  changed    pm-relay/src/main/java/…/Transport.java
-  14:03:40  submits    Fix Relay Transport
-  14:03:41  ⚠ off track  repeating (5 of 5): shown
+  ⚠ off track  repeating (5 of 5): shown
+  14:02:11  wrote     Reading the relay's transport before changing it.
+  14:02:14  tool      read pm-relay/src/main/java/…/Transport.java  2 KB
+  14:02:20  tool      bash ./mvnw -pl pm-relay test  failed · 4 KB
+  14:02:59  tool      read pm-relay/src/main/java/…/Frame.java
+  14:03:02  changed   pm-relay/src/main/java/…/Transport.java
+  14:03:40  link      submits TASK-003
+  14:03:41  asked     Q-014
+  14:03:50  answer received Q-014
+  14:03:55  off track repeating: nudged
+  14:04:00  refused   connection to registry.example.org:443
+  14:04:05  model     answered by sonnet-5.5 instead of sonnet
+  14:04:10  ended     attempt 1: closed the task
 ----
 
-* The head, the entries and their kinds, the gap where entries gave way to the journal's bound (`plan.activity.gap`), and a harness without an event stream (`plan.activity.server_only`) are those of the shared design; every text and target is printed after the control sequences are removed (xref:04-console.adoc#output-safety[Output Safety]). A link event prints what the link does and the target's title, never the relation word followed by the id; a target without a title falls back to its id, and the id is added in brackets where two targets share a title.
-* *Off track*: the head and the entry name the signal (`repeating`, `no_progress`, `failing_again`, `edit_churn`, `agent_started`), its value and threshold, and what the server did (`show`, `nudge`, `yield`, `restart`); it needs no act and is never a badge of what needs the operator. A `yield` or a `restart` is also the report `task.off_track` (xref:24-reports.adoc[Reports]).
-* `Enter` on an entry opens it: its full text is drawn wrapped below the row, never cut before its command, so a question the worker asked is readable in full; the footer offers `Enter open` only while an entry is selected. The stream is opened only while the level is shown and closed when it is left.
+* The head, the twelve kinds of an entry and what each shows, the gap where entries gave way to the journal's bound (`plan.activity.gap`), and a harness without an event stream (`plan.activity.server_only`) are those of the shared design; the full-screen level and the scrollback draw the same lines. A row is the time of its entry (`HH:mm:ss` in the terminal's time zone), the word of its kind in a column ten cells wide, and what the kind shows.
+* A `tool_result` is no row: its size follows the call it answers after two spaces (`2 KB`), with `failed ·` before it where the call failed, and a call whose result has not arrived is drawn without them. A `turn` draws no row. A kind the terminal does not know draws its time, the word `other` and the name of the kind.
+* A link prints what the link does and the id of its target (`submits TASK-003`); a relation outside the six of the shared design prints as it came. The off-track banner of the task stands below the head in the full-screen level and below the entries in the scrollback.
+* Every text, tool target, path, destination and id is printed after the control sequences are removed (xref:04-console.adoc#output-safety[Output Safety]).
+* *Off track*: the banner names the signal (`repeating`, `no_progress`, `failing_again`, `edit_churn`, `agent_started`), its value and threshold, and what the server did (`show`, `nudge`, `yield`, `restart`), and a `signal` entry names the signal and what the server did; it needs no act and is never a badge of what needs the operator. A `yield` or a `restart` is also the report `task.off_track` (xref:24-reports.adoc[Reports]).
+* `Enter` on an entry opens it: its full text is drawn wrapped below the row, never cut before its command, so a long text or command is readable in full; the footer offers `Enter open` only while an entry is selected. The stream is opened only while the level is shown and closed when it is left.
 
 [#changes]
 === The Changes

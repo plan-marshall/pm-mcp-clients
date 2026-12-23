@@ -16,47 +16,6 @@ export type { Locale };
 export type TimeStyle = 'relative' | 'short' | 'clock';
 
 /**
- * A bare clock as the runtime sends it: `14:02` or `14:02:11`, without a date.
- *
- * The activity stream may carry a clock alone, and a clock is the day it was read.
- */
-const CLOCK_ONLY = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
-
-/** The shape of a value that claims to be a clock, whether or not the clock can exist. */
-const CLOCK_SHAPED = /^\d{1,2}:\d{2}/;
-
-/** The parts of a bare clock. */
-export interface ClockParts {
-  /** The hour of the day, 0 to 23. */
-  hours: number;
-  /** The minute of the hour, 0 to 59. */
-  minutes: number;
-  /** The second of the minute, 0 to 59; `:00` when the clock carries none. */
-  seconds: number;
-}
-
-/**
- * Reads a bare clock a row carries instead of an instant.
- *
- * A clock that cannot exist (`25:99`) is not a clock: nothing is built from it, so no constructed
- * instant reaches a screen.
- *
- * @param timestamp the value a row carries
- * @returns the clock's parts, or `null` when the value is not a clock the runtime could have sent
- */
-export function clockParts(timestamp: string | null | undefined): ClockParts | null {
-  const match = CLOCK_ONLY.exec((timestamp ?? '').trim());
-  if (!match) return null;
-  const parts = {
-    hours: Number(match[1]),
-    minutes: Number(match[2]),
-    seconds: Number(match[3] ?? '0'),
-  };
-  if (parts.hours > 23 || parts.minutes > 59 || parts.seconds > 59) return null;
-  return parts;
-}
-
-/**
  * @param locale the locale whose words are wanted
  * @param key the catalogue key of the word or the unit mark
  * @param params the ICU parameters of the text
@@ -135,29 +94,6 @@ function ageText(ms: number, locale: Locale): string {
   const relative = new Intl.RelativeTimeFormat(languageTag(locale), { numeric: 'auto' });
   if (days < 365) return relative.format(-Math.floor(days / 30), 'month');
   return relative.format(-Math.floor(days / 365), 'year');
-}
-
-/**
- * Dates a row the runtime sends with a clock only.
- *
- * The wire may carry `14:02:11` instead of an instant; such a row belongs to the day it was read,
- * so the row takes that day with the clock it sent. The day is thus fixed when the row arrives,
- * and a page left open over midnight keeps its rows where they belong.
- *
- * @param timestamp the instant or the bare clock the runtime sends
- * @param readAt the moment the row was read
- * @returns the timestamp with a date, the value unchanged when it already carries one, and an
- *   empty string for a value shaped like a clock that cannot exist — no constructed instant ever
- *   reaches a row
- */
-export function dateOnRead(timestamp: string, readAt: Date): string {
-  const clock = clockParts(timestamp);
-  if (!clock) {
-    return CLOCK_SHAPED.test((timestamp ?? '').trim()) ? '' : timestamp;
-  }
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  const day = `${readAt.getFullYear()}-${pad(readAt.getMonth() + 1)}-${pad(readAt.getDate())}`;
-  return `${day}T${pad(clock.hours)}:${pad(clock.minutes)}:${pad(clock.seconds)}`;
 }
 
 /**
@@ -256,15 +192,11 @@ export function formatLastUsed(
 /**
  * The calendar day a runtime timestamp belongs to, for the header of a group of rows.
  *
- * A row may carry a bare clock instead of an instant (`14:02:11`): a clock is read from the live
- * stream, so it belongs to the day it was read.
- *
- * @param timestamp the instant or the bare clock the runtime sends
- * @param now the instant "now" means, so a test can pin it
- * @returns midnight of that day, in local time, or `null` when the value carries neither
+ * @param timestamp the instant the runtime sends
+ * @returns midnight of that day, in local time, or `null` when the value is no instant
  */
-export function dayOf(timestamp: string | null | undefined, now: Date = new Date()): Date | null {
-  const moment = parseInstant(timestamp) ?? (clockParts(timestamp) ? now : null);
+export function dayOf(timestamp: string | null | undefined): Date | null {
+  const moment = parseInstant(timestamp);
   return moment === null ? null : startOfDay(moment);
 }
 
@@ -275,17 +207,17 @@ export function dayOf(timestamp: string | null | undefined, now: Date = new Date
  * day and month (`16 Oct` / `16. Okt.`) for anything older. The rows below it carry the `clock`
  * rendering of their own moments.
  *
- * @param iso the instant or the bare clock the runtime sends
+ * @param iso the instant the runtime sends
  * @param locale the interface locale
  * @param now the instant "now" means, so a test can pin it
- * @returns the day label, or an empty string when the value carries neither a date nor a clock
+ * @returns the day label, or an empty string when the value is no instant
  */
 export function formatDay(
   iso: string | null | undefined,
   locale: Locale = 'en',
   now: Date = new Date(),
 ): string {
-  const day = dayOf(iso, now);
+  const day = dayOf(iso);
   if (!day) return '';
   const distance = dayDistance(now, day);
   if (distance === 0) return word(locale, 'common.time.today');

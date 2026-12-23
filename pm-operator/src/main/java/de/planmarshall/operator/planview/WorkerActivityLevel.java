@@ -9,8 +9,8 @@
  */
 package de.planmarshall.operator.planview;
 
+import java.time.Clock;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -21,10 +21,8 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.process.ActivityEntry;
-import de.planmarshall.api.process.ActivityEntryKind;
 import de.planmarshall.api.process.TaskActivity;
 import de.planmarshall.api.report.TokenFormat;
-import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiSegment;
@@ -33,18 +31,15 @@ import de.planmarshall.operator.tui.TuiSegment;
  * The live level of one worker at work: the task's head and the activity stream as plain text
  * ({@code doc/design/terminal-client/16-plan-view.adoc#activity}).
  *
- * <p>Nothing of a stream entry is markup or a terminal sequence: the harness writes untrusted
- * text, so every timestamp, tool target, file name, question, and content cell is stripped of
- * control sequences before it becomes a row.
+ * <p>The entries are drawn by {@link ActivityLines}, as the scrollback draws them. Nothing of an
+ * entry is markup or a terminal sequence: the harness writes untrusted text, so every text, tool
+ * target, path, destination and id is stripped of control sequences before it becomes a row.
  */
 public final class WorkerActivityLevel {
 
     /** The row id of the task's head. */
     public static final String SUBHEADER_ROW_ID = "activity:subheader";
     private static final String ENTRY_PREFIX = "activity:entry:";
-    private static final String INDENT = "  ";
-    private static final String KEY_SEPARATOR = "  ";
-    private static final int KIND_COLUMN = 10;
     private static final int WRAP_MARGIN = 6;
 
     private TaskActivity activity;
@@ -52,6 +47,7 @@ public final class WorkerActivityLevel {
     private final @Nullable String planTitle;
     private final String nodeId;
     private String taskState;
+    private final Clock clock;
     private final Set<EntryKey> openedEntries = new HashSet<>();
 
     /**
@@ -91,6 +87,20 @@ public final class WorkerActivityLevel {
      */
     public WorkerActivityLevel(String planId, @Nullable String planTitle, @Nullable String nodeId,
                         TaskActivity activity, @Nullable String taskState) {
+        this(planId, planTitle, nodeId, activity, taskState, Clock.systemDefaultZone());
+    }
+
+    /**
+     * @param planId    the plan id
+     * @param planTitle the plan's title, or {@code null} to fall back to the id
+     * @param nodeId    the leaf's node id
+     * @param activity  the task's activity
+     * @param taskState the leaf task's wire status, or {@code null} when the caller has none
+     * @param clock     the clock whose zone the times of the entries are shown in
+     */
+    public WorkerActivityLevel(String planId, @Nullable String planTitle, @Nullable String nodeId,
+                        TaskActivity activity, @Nullable String taskState, Clock clock) {
+        this.clock = Objects.requireNonNull(clock, "clock");
         this.planId = Objects.requireNonNull(planId, "planId");
         this.planTitle = planTitle;
         this.nodeId = nodeId != null ? nodeId : "";
@@ -221,18 +231,18 @@ public final class WorkerActivityLevel {
             rows.add(TuiRow.leaf("activity:server_only",
                                 MessageCatalogue.format(locale, "plan.activity.server_only", Map.of())));
         }
-        if (activity.entries().isEmpty()) {
+        var entries = activity.entries();
+        var lines = ActivityLines.of(locale, clock, entries);
+        if (lines.isEmpty()) {
             rows.add(TuiRow.leaf("activity:empty",
                                 MessageCatalogue.format(locale, "plan.activity.empty", Map.of())));
         }
-        var sharedTitles = sharedLinkTitles();
-        var entries = activity.entries();
-        for (int index = 0; index < entries.size(); index++) {
-            var entry = entries.get(index);
-            var line = entryLine(locale, entry, sharedTitles);
-            var details = openedEntries.contains(entryKey(entries, index))
-                                ? String.join("\n", wrap(line, Math.max(20, columns - WRAP_MARGIN))) : null;
-            rows.add(new TuiRow(ENTRY_PREFIX + index, List.of(TuiSegment.plain(line)), details, false, false));
+        for (var line : lines) {
+            var text = line.text();
+            var details = openedEntries.contains(entryKey(entries, line.entryIndex()))
+                                ? String.join("\n", wrap(text, Math.max(20, columns - WRAP_MARGIN))) : null;
+            rows.add(new TuiRow(ENTRY_PREFIX + line.entryIndex(), List.of(TuiSegment.plain(text)), details,
+                                false, false));
         }
         return rows;
     }
@@ -280,27 +290,6 @@ public final class WorkerActivityLevel {
     }
 
     /**
-     * @return the link target titles that two different target ids share in this activity
-     */
-    private Set<String> sharedLinkTitles() {
-        var idsByTitle = new HashMap<String, Set<String>>();
-        for (var entry : activity.entries()) {
-            var title = safe(entry.targetTitle());
-            if (ActivityEntryKind.fromValue(entry.kind()) == ActivityEntryKind.LINK && !title.isEmpty()) {
-                var targetId = linkTargetId(entry);
-                idsByTitle.computeIfAbsent(title, key -> new HashSet<>()).add(targetId);
-            }
-        }
-        var shared = new HashSet<String>();
-        idsByTitle.forEach((title, ids) -> {
-            if (ids.size() > 1) {
-                shared.add(title);
-            }
-        });
-        return shared;
-    }
-
-    /**
      * @return the row a live update should keep at the bottom
      */
     public String lastRowId() {
@@ -320,89 +309,5 @@ public final class WorkerActivityLevel {
                             "state", PlanViewFormatting.shortTaskState(locale, taskState),
                             "duration", duration,
                             "tokens", tokens));
-    }
-
-    private static String entryLine(String locale, ActivityEntry entry, Set<String> sharedTitles) {
-        var timestamp = PlanViewFormatting.clean(entry.timestamp());
-        var kind = ActivityEntryKind.fromValue(entry.kind());
-        var kindWord = switch (kind) {
-            case MODEL_TEXT -> MessageCatalogue.format(locale, "plan.activity.kind.text", Map.of());
-            case TOOL_CALL -> MessageCatalogue.format(locale, "plan.activity.kind.tool_call", Map.of());
-            case FILES_CHANGED -> MessageCatalogue.format(locale, "plan.activity.kind.file_changed", Map.of());
-            case QUESTIONS_ASKED -> MessageCatalogue.format(locale, "plan.activity.kind.question", Map.of());
-            case LINK -> MessageCatalogue.format(locale, "plan.activity.kind.link", Map.of());
-            case ANSWER_ACK -> MessageCatalogue.format(locale, "plan.activity.kind.answer_ack", Map.of());
-            case MODEL_DIFFERS -> MessageCatalogue.format(locale, "plan.activity.kind.model_differs", Map.of());
-        };
-        var body = switch (kind) {
-            case MODEL_TEXT -> safe(entry.content());
-            case TOOL_CALL -> toolCall(locale, entry);
-            case FILES_CHANGED -> String.join(", ", entry.files().stream()
-                                .map(PlanViewFormatting::clean).toList());
-            case QUESTIONS_ASKED -> asked(entry);
-            case LINK -> linkEvent(locale, entry, sharedTitles);
-            case ANSWER_ACK -> safe(entry.content());
-            case MODEL_DIFFERS -> MessageCatalogue.format(locale, "plan.activity.model_differs",
-                                Map.of("served", safe(entry.servedModel()), "launched", safe(entry.launchModel())));
-        };
-        var padding = " ".repeat(Math.max(1, KIND_COLUMN - TuiLayout.displayWidth(kindWord)));
-        return INDENT + timestamp + KEY_SEPARATOR + PlanViewFormatting.clean(kindWord) + padding + body;
-    }
-
-    /**
-     * Renders a link event as what the link does and the target's title, never the relation word
-     * followed by the raw id. The id stands in for a target without a title, and tells two targets
-     * of the same title apart in brackets.
-     *
-     * @param locale       the interface locale
-     * @param entry        the link entry
-     * @param sharedTitles titles two different targets share
-     * @return the entry's body
-     */
-    private static String linkEvent(String locale, ActivityEntry entry, Set<String> sharedTitles) {
-        var raw = safe(entry.toolTarget());
-        var colon = raw.indexOf(':');
-        var relation = colon > 0 ? raw.substring(0, colon) : raw;
-        var targetId = colon >= 0 && colon + 1 < raw.length() ? raw.substring(colon + 1) : "";
-        var key = "plan.activity.link." + relation;
-        var action = MessageCatalogue.hasKey(locale, key)
-                            ? MessageCatalogue.format(locale, key, Map.of())
-                            : PlanViewFormatting.clean(relation);
-        var title = safe(entry.targetTitle());
-        if (title.isEmpty()) {
-            title = PlanViewFormatting.clean(targetId);
-        } else if (!targetId.isEmpty() && sharedTitles.contains(title)) {
-            title = title + " [" + PlanViewFormatting.clean(targetId) + "]";
-        }
-        return title.isEmpty() ? action : action + " " + title;
-    }
-
-    private static String linkTargetId(ActivityEntry entry) {
-        var raw = safe(entry.toolTarget());
-        var colon = raw.indexOf(':');
-        return colon >= 0 && colon + 1 < raw.length() ? raw.substring(colon + 1) : raw;
-    }
-
-    private static String toolCall(String locale, ActivityEntry entry) {
-        var name = safe(entry.toolName());
-        var target = safe(entry.toolTarget());
-        var call = target.isEmpty() ? name : name + " " + target;
-        if (!entry.toolFailed()) {
-            return call;
-        }
-        var failed = MessageCatalogue.format(locale, "plan.activity.kind.tool_failed",
-                            Map.of("size", safe(entry.size())));
-        return call + INDENT + failed;
-    }
-
-    private static String asked(ActivityEntry entry) {
-        var text = entry.content() != null && !entry.content().isBlank()
-                            ? entry.content()
-                            : String.join(Glyphs.SEP, entry.questions());
-        return safe(text);
-    }
-
-    private static String safe(@Nullable String text) {
-        return PlanViewFormatting.clean(text);
     }
 }

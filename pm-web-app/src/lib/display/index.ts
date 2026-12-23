@@ -20,25 +20,12 @@ export type StateKind =
   | 'model'
   | 'landing'
   | 'cleanup'
-  | 'activity'
   | 'decision'
   | 'gate'
   | 'signal'
   | 'action'
   | 'change_map'
   | 'node_kind';
-
-/**
- * The wire names an activity entry carries for a value the vocabulary names differently.
- *
- * The live-activity stream sends `assistant_text`, `tool` and `changed` beside the values the
- * vocabulary uses, so the layer resolves both spellings to one word.
- */
-const ACTIVITY_ALIASES: Readonly<Record<string, string>> = Object.freeze({
-  assistant_text: 'text',
-  tool: 'tool_call',
-  changed: 'file_changed',
-});
 
 /** The word every value the layer does not name reads as. */
 const STATE_UNKNOWN_KEY = 'state.unknown';
@@ -90,8 +77,7 @@ export function displayState(
   if (!normalized) {
     return lookup(STATE_UNKNOWN_KEY);
   }
-  const aliased = kind === 'activity' ? (ACTIVITY_ALIASES[normalized] ?? normalized) : normalized;
-  return word(`state.${kind}.${aliased}`, STATE_UNKNOWN_KEY, lookup);
+  return word(`state.${kind}.${normalized}`, STATE_UNKNOWN_KEY, lookup);
 }
 
 /**

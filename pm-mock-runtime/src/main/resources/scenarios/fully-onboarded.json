@@ -719,44 +719,91 @@
         "tokens_so_far": 48000,
         "entries": [
           {
-            "timestamp": "14:02:11",
+            "format_version": 1,
+            "seq": 1,
+            "attempt": 1,
+            "source": "harness",
             "kind": "text",
-            "content": "Reading the relay's transport before changing it."
+            "at": "2026-10-16T14:02:11Z",
+            "text": "Reading the relay's transport before changing it."
           },
           {
-            "timestamp": "14:02:14",
+            "format_version": 1,
+            "seq": 2,
+            "attempt": 1,
+            "source": "harness",
             "kind": "tool_call",
-            "tool_name": "read",
-            "tool_target": "pm-relay/src/main/java/\u2026/Transport.java",
-            "tool_failed": false
+            "at": "2026-10-16T14:02:14Z",
+            "tool": {
+              "name": "read",
+              "target": "pm-relay/src/main/java/\u2026/Transport.java"
+            }
           },
           {
-            "timestamp": "14:02:20",
+            "format_version": 1,
+            "seq": 3,
+            "attempt": 1,
+            "source": "harness",
+            "kind": "tool_result",
+            "at": "2026-10-16T14:02:15Z",
+            "result": {
+              "bytes": 2048,
+              "failed": false
+            }
+          },
+          {
+            "format_version": 1,
+            "seq": 4,
+            "attempt": 1,
+            "source": "harness",
             "kind": "tool_call",
-            "tool_name": "bash",
-            "tool_target": "./mvnw -pl pm-relay test",
-            "tool_failed": true,
-            "size": "4 KiB"
+            "at": "2026-10-16T14:02:20Z",
+            "tool": {
+              "name": "bash",
+              "target": "./mvnw -pl pm-relay test"
+            }
           },
           {
-            "timestamp": "14:03:02",
+            "format_version": 1,
+            "seq": 5,
+            "attempt": 1,
+            "source": "harness",
+            "kind": "tool_result",
+            "at": "2026-10-16T14:02:58Z",
+            "result": {
+              "bytes": 4096,
+              "failed": true
+            }
+          },
+          {
+            "format_version": 1,
+            "seq": 6,
+            "attempt": 1,
+            "source": "runtime",
             "kind": "file_changed",
-            "files": [
-              "pm-relay/src/main/java/\u2026/Transport.java"
-            ]
+            "at": "2026-10-16T14:03:02Z",
+            "path": "pm-relay/src/main/java/\u2026/Transport.java"
           },
           {
-            "timestamp": "14:03:40",
+            "format_version": 1,
+            "seq": 7,
+            "attempt": 1,
+            "source": "server",
             "kind": "link",
-            "tool_target": "submit:TASK-003"
+            "at": "2026-10-16T14:03:40Z",
+            "link": {
+              "rel": "submit",
+              "target": "TASK-003"
+            }
           },
           {
-            "timestamp": "14:03:41",
+            "format_version": 1,
+            "seq": 8,
+            "attempt": 1,
+            "source": "server",
             "kind": "question",
-            "content": "Should we retain backwards compatibility with v1 token format?",
-            "questions": [
-              "Retain v1 token compatibility?"
-            ]
+            "at": "2026-10-16T14:03:41Z",
+            "question_id": "Q-014"
           }
         ],
         "off_track": {
@@ -780,21 +827,44 @@
         "tokens_so_far": 25000,
         "entries": [
           {
-            "timestamp": "13:40:02",
+            "format_version": 1,
+            "seq": 1,
+            "attempt": 1,
+            "source": "harness",
             "kind": "text",
-            "content": "The transport now reconnects with backoff."
+            "at": "2026-10-16T13:40:02Z",
+            "text": "The transport now reconnects with backoff."
           },
           {
-            "timestamp": "13:41:10",
+            "format_version": 1,
+            "seq": 2,
+            "attempt": 1,
+            "source": "runtime",
             "kind": "file_changed",
-            "files": [
-              "pm-relay/src/main/java/\u2026/Transport.java"
-            ]
+            "at": "2026-10-16T13:41:10Z",
+            "path": "pm-relay/src/main/java/\u2026/Transport.java"
           },
           {
-            "timestamp": "13:41:12",
-            "kind": "answer_ack",
-            "content": "TASK-001 submitted for review."
+            "format_version": 1,
+            "seq": 3,
+            "attempt": 1,
+            "source": "server",
+            "kind": "link",
+            "at": "2026-10-16T13:41:12Z",
+            "link": {
+              "rel": "submit",
+              "target": "TASK-001"
+            }
+          },
+          {
+            "format_version": 1,
+            "seq": 4,
+            "attempt": 1,
+            "source": "server",
+            "kind": "attempt_end",
+            "at": "2026-10-16T13:41:13Z",
+            "end": "closed",
+            "unmapped_lines": 0
           }
         ],
         "server_only": false,
@@ -1534,14 +1604,35 @@
         "tokens_so_far": 18000,
         "entries": [
           {
-            "timestamp": "11:40:05",
+            "format_version": 1,
+            "seq": 1,
+            "attempt": 1,
+            "source": "harness",
             "kind": "text",
-            "content": "Storage v2 baseline schema verified."
+            "at": "2026-10-16T11:40:05Z",
+            "text": "Storage v2 baseline schema verified."
           },
           {
-            "timestamp": "11:41:20",
-            "kind": "answer_ack",
-            "content": "TASK-001 completed."
+            "format_version": 1,
+            "seq": 2,
+            "attempt": 1,
+            "source": "server",
+            "kind": "link",
+            "at": "2026-10-16T11:41:20Z",
+            "link": {
+              "rel": "submit",
+              "target": "TASK-001"
+            }
+          },
+          {
+            "format_version": 1,
+            "seq": 3,
+            "attempt": 1,
+            "source": "server",
+            "kind": "attempt_end",
+            "at": "2026-10-16T11:41:21Z",
+            "end": "closed",
+            "unmapped_lines": 0
           }
         ],
         "server_only": false,
@@ -1559,16 +1650,25 @@
         "tokens_so_far": 30000,
         "entries": [
           {
-            "timestamp": "11:43:10",
+            "format_version": 1,
+            "seq": 1,
+            "attempt": 1,
+            "source": "harness",
             "kind": "text",
-            "content": "Applying storage v2 index migration across checkpoints."
+            "at": "2026-10-16T11:43:10Z",
+            "text": "Applying storage v2 index migration across checkpoints."
           },
           {
-            "timestamp": "11:44:02",
+            "format_version": 1,
+            "seq": 2,
+            "attempt": 1,
+            "source": "harness",
             "kind": "tool_call",
-            "tool_name": "read",
-            "tool_target": "pm-mcp-core/src/main/java/…/StorageMigration.java",
-            "tool_failed": false
+            "at": "2026-10-16T11:44:02Z",
+            "tool": {
+              "name": "read",
+              "target": "pm-mcp-core/src/main/java/\u2026/StorageMigration.java"
+            }
           }
         ],
         "server_only": false,
@@ -1733,36 +1833,76 @@
         "tokens_so_far": 22000,
         "entries": [
           {
-            "timestamp": "12:10:02",
+            "format_version": 1,
+            "seq": 1,
+            "attempt": 1,
+            "source": "harness",
             "kind": "text",
-            "content": "The session log now keeps its narrative per generation."
+            "at": "2026-10-16T12:10:02Z",
+            "text": "The session log now keeps its narrative per generation."
           },
           {
-            "timestamp": "12:10:18",
+            "format_version": 1,
+            "seq": 2,
+            "attempt": 1,
+            "source": "harness",
             "kind": "tool_call",
-            "tool_name": "read",
-            "tool_target": "pm-mcp-core/src/main/java/\u2026/SessionLog.java",
-            "tool_failed": false
+            "at": "2026-10-16T12:10:18Z",
+            "tool": {
+              "name": "read",
+              "target": "pm-mcp-core/src/main/java/\u2026/SessionLog.java"
+            }
           },
           {
-            "timestamp": "12:11:04",
+            "format_version": 1,
+            "seq": 3,
+            "attempt": 1,
+            "source": "harness",
+            "kind": "tool_result",
+            "at": "2026-10-16T12:10:19Z",
+            "result": {
+              "bytes": 2048,
+              "failed": false
+            }
+          },
+          {
+            "format_version": 1,
+            "seq": 4,
+            "attempt": 1,
+            "source": "runtime",
             "kind": "file_changed",
-            "files": [
-              "pm-mcp-core/src/main/java/\u2026/SessionLog.java"
-            ]
+            "at": "2026-10-16T12:11:04Z",
+            "path": "pm-mcp-core/src/main/java/\u2026/SessionLog.java"
           },
           {
-            "timestamp": "12:11:20",
+            "format_version": 1,
+            "seq": 5,
+            "attempt": 1,
+            "source": "server",
             "kind": "link",
-            "tool_target": "submit:TASK-001"
+            "at": "2026-10-16T12:11:20Z",
+            "link": {
+              "rel": "submit",
+              "target": "TASK-001"
+            }
           },
           {
-            "timestamp": "12:11:32",
+            "format_version": 1,
+            "seq": 6,
+            "attempt": 1,
+            "source": "server",
             "kind": "question",
-            "content": "Should the narrative keep the previous generation inline?",
-            "questions": [
-              "Keep the previous generation inline?"
-            ]
+            "at": "2026-10-16T12:11:32Z",
+            "question_id": "Q-021"
+          },
+          {
+            "format_version": 1,
+            "seq": 7,
+            "attempt": 1,
+            "source": "server",
+            "kind": "answer_ack",
+            "at": "2026-10-16T12:12:32Z",
+            "question_id": "Q-021"
           }
         ],
         "server_only": false,
@@ -1794,36 +1934,67 @@
         "tokens_so_far": 39000,
         "entries": [
           {
-            "timestamp": "12:20:11",
+            "format_version": 1,
+            "seq": 1,
+            "attempt": 1,
+            "source": "harness",
             "kind": "text",
-            "content": "Reading the generation store before changing the narrative."
+            "at": "2026-10-16T12:20:11Z",
+            "text": "Reading the generation store before changing the narrative."
           },
           {
-            "timestamp": "12:20:15",
+            "format_version": 1,
+            "seq": 2,
+            "attempt": 1,
+            "source": "harness",
             "kind": "tool_call",
-            "tool_name": "read",
-            "tool_target": "pm-mcp-core/src/main/java/\u2026/GenerationStore.java",
-            "tool_failed": false
+            "at": "2026-10-16T12:20:15Z",
+            "tool": {
+              "name": "read",
+              "target": "pm-mcp-core/src/main/java/\u2026/GenerationStore.java"
+            }
           },
           {
-            "timestamp": "12:20:42",
+            "format_version": 1,
+            "seq": 3,
+            "attempt": 1,
+            "source": "harness",
+            "kind": "tool_result",
+            "at": "2026-10-16T12:20:16Z",
+            "result": {
+              "bytes": 2048,
+              "failed": false
+            }
+          },
+          {
+            "format_version": 1,
+            "seq": 4,
+            "attempt": 1,
+            "source": "runtime",
             "kind": "file_changed",
-            "files": [
-              "pm-mcp-core/src/main/java/\u2026/GenerationStore.java"
-            ]
+            "at": "2026-10-16T12:20:42Z",
+            "path": "pm-mcp-core/src/main/java/\u2026/GenerationStore.java"
           },
           {
-            "timestamp": "12:21:03",
+            "format_version": 1,
+            "seq": 5,
+            "attempt": 1,
+            "source": "server",
             "kind": "link",
-            "tool_target": "submit:TASK-003"
+            "at": "2026-10-16T12:21:03Z",
+            "link": {
+              "rel": "submit",
+              "target": "TASK-003"
+            }
           },
           {
-            "timestamp": "12:21:09",
+            "format_version": 1,
+            "seq": 6,
+            "attempt": 1,
+            "source": "server",
             "kind": "question",
-            "content": "Should a generation without activity still appear in the log?",
-            "questions": [
-              "Show generations without activity?"
-            ]
+            "at": "2026-10-16T12:21:09Z",
+            "question_id": "Q-022"
           }
         ],
         "server_only": false,
