@@ -101,5 +101,6 @@ Routed by the `default` profile and the operator's leftover rule (majors and tes
 
 - L3-1 with its test, and L3-2: folded into **PLAN-32 Deliverable 2**, which prefills and restores the proposal and cannot be met without them. No new deliverable (PLAN-32 stays at eight).
 - The premises of PLAN-32 the merge made wrong or incomplete (the glyph conflict, "web only", the two events no web store follows, the third mark the mock does not seed, the mapping from the wire to the components): corrected in its spec.
-- L1-1 and L1-2 are questions to core. Nothing is drafted or filed: drafting and filing wait for the operator's word (Open Defects G20).
+- L1-1 goes to core as `requests/REQ-6-glyph-names-of-the-identity-mark.md`, drafted 2026-12-23 on the operator's word, not filed (Open Defects G20).
+- L1-2 is no question to core (corrected 2026-12-23 after reading core's ADR `workflow-setup/004`): core announces EVERY accepted change, colour and glyph included, and expects the clients to read the subject again. What the daemon puts on the wire is REQ-5 item 3.
 - The reformat pull request #934 is the lane's own and still open.
