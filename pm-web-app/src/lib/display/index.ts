@@ -20,7 +20,6 @@ export type StateKind =
   | 'model'
   | 'landing'
   | 'cleanup'
-  | 'activity'
   | 'decision'
   | 'gate'
   | 'signal'

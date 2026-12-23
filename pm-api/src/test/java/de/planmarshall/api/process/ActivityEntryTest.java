@@ -42,6 +42,11 @@ class ActivityEntryTest {
     private static final String HEAD = "\"format_version\":1,\"seq\":%d,\"attempt\":%d,\"source\":\"%s\","
             + "\"kind\":\"%s\",\"at\":\"2026-12-23T14:02:11Z\"";
 
+    /** A generated word of letters, which needs no escaping in the JSON a test writes. */
+    private static String word() {
+        return Generators.letterStrings(3, 12).next();
+    }
+
     private static ActivityEntry read(long seq, int attempt, String source, String kind, String members)
             throws Exception {
         return ActivityEntry.fromJson("{" + HEAD.formatted(seq, attempt, source, kind)
@@ -72,69 +77,84 @@ class ActivityEntryTest {
         @Test
         @DisplayName("should read text with its text and its cut mark")
         void shouldReadText() throws Exception {
-            var entry = read(1, 1, "harness", "text",
-                    "\"text\":\"Reading the transport.\",\"truncated\":true");
+            var text = word();
+
+            var entry = read(1, 1, "harness", "text", "\"text\":\"" + text + "\",\"truncated\":true");
 
             assertAll(
-                    () -> assertEquals("Reading the transport.", entry.text()),
+                    () -> assertEquals(text, entry.text()),
                     () -> assertTrue(entry.truncated()));
         }
 
         @Test
         @DisplayName("should read tool_call with the tool's name and target, and a null target")
         void shouldReadToolCall() throws Exception {
+            var name = word();
+            var target = word();
+
             var entry = read(2, 1, "harness", "tool_call",
-                    "\"tool\":{\"name\":\"bash\",\"target\":\"./mvnw -pl pm-relay test\"}");
-            var bare = read(3, 1, "harness", "tool_call", "\"tool\":{\"name\":\"todo\",\"target\":null}");
+                    "\"tool\":{\"name\":\"" + name + "\",\"target\":\"" + target + "\"}");
+            var bare = read(3, 1, "harness", "tool_call", "\"tool\":{\"name\":\"" + name + "\",\"target\":null}");
 
             assertAll(
                     () -> assertEquals(ActivityEntryKind.TOOL_CALL, entry.knownKind()),
-                    () -> assertEquals(new ActivityEntry.Tool("bash", "./mvnw -pl pm-relay test"), entry.tool()),
-                    () -> assertEquals(new ActivityEntry.Tool("todo", null), bare.tool()));
+                    () -> assertEquals(new ActivityEntry.Tool(name, target), entry.tool()),
+                    () -> assertEquals(new ActivityEntry.Tool(name, null), bare.tool()));
         }
 
-        @Test
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
         @DisplayName("should read tool_result with its size and its failure")
-        void shouldReadToolResult() throws Exception {
-            var entry = read(4, 1, "harness", "tool_result", "\"result\":{\"bytes\":4096,\"failed\":true}");
+        void shouldReadToolResult(boolean failed) throws Exception {
+            var bytes = (long) Generators.integers(0, 1_000_000).next();
+
+            var entry = read(4, 1, "harness", "tool_result",
+                    "\"result\":{\"bytes\":" + bytes + ",\"failed\":" + failed + "}");
 
             assertAll(
                     () -> assertEquals(ActivityEntryKind.TOOL_RESULT, entry.knownKind()),
-                    () -> assertEquals(new ActivityEntry.Result(4096L, true), entry.result()));
+                    () -> assertEquals(new ActivityEntry.Result(bytes, failed), entry.result()));
         }
 
         @Test
         @DisplayName("should read file_changed with its one path, from the harness and from the runtime")
         void shouldReadFileChanged() throws Exception {
-            var entry = read(5, 1, "runtime", "file_changed", "\"path\":\"pm-relay/src/Transport.java\"");
+            var path = word() + "/" + word() + ".java";
+
+            var entry = read(5, 1, "runtime", "file_changed", "\"path\":\"" + path + "\"");
 
             assertAll(
                     () -> assertEquals(ActivityEntryKind.FILE_CHANGED, entry.knownKind()),
                     () -> assertEquals("runtime", entry.source()),
-                    () -> assertEquals("pm-relay/src/Transport.java", entry.path()));
+                    () -> assertEquals(path, entry.path()));
         }
 
         @Test
         @DisplayName("should read turn with its stop reason and read past its usage")
         void shouldReadTurn() throws Exception {
-            var entry = read(6, 1, "harness", "turn",
-                    "\"stop_reason\":\"tool_use\",\"usage\":{\"input_tokens\":1200,\"cost_usd\":\"unmeasured\"}");
+            var stopReason = word();
+            var tokens = Generators.integers(1, 100_000).next();
+
+            var entry = read(6, 1, "harness", "turn", "\"stop_reason\":\"" + stopReason
+                    + "\",\"usage\":{\"input_tokens\":" + tokens + ",\"cost_usd\":\"unmeasured\"}");
 
             assertAll(
                     () -> assertEquals(ActivityEntryKind.TURN, entry.knownKind()),
-                    () -> assertEquals("tool_use", entry.stopReason()),
+                    () -> assertEquals(stopReason, entry.stopReason()),
                     () -> assertFalse(entry.toMap().containsKey("usage")));
         }
 
         @Test
         @DisplayName("should read link with its relation and its target as two members")
         void shouldReadLink() throws Exception {
-            var entry = read(7, 1, "server", "link", "\"link\":{\"rel\":\"submit\",\"target\":\"TASK-003\"}");
+            var target = word();
+
+            var entry = read(7, 1, "server", "link", "\"link\":{\"rel\":\"submit\",\"target\":\"" + target + "\"}");
             var bare = read(8, 1, "server", "link", "\"link\":{\"rel\":\"yield\",\"target\":null}");
 
             assertAll(
                     () -> assertEquals(ActivityEntryKind.LINK, entry.knownKind()),
-                    () -> assertEquals(new ActivityEntry.Link("submit", "TASK-003"), entry.link()),
+                    () -> assertEquals(new ActivityEntry.Link("submit", target), entry.link()),
                     () -> assertEquals(new ActivityEntry.Link("yield", null), bare.link()));
         }
 
@@ -142,12 +162,14 @@ class ActivityEntryTest {
         @ValueSource(strings = {"question", "answer_ack"})
         @DisplayName("should read question and answer_ack with the question's id")
         void shouldReadQuestionId(String kind) throws Exception {
-            var entry = read(9, 1, "server", kind, "\"question_id\":\"Q-014\"");
+            var questionId = "Q-" + Generators.integers(100, 999_999).next();
+
+            var entry = read(9, 1, "server", kind, "\"question_id\":\"" + questionId + "\"");
 
             assertAll(
                     () -> assertEquals(kind, entry.kind()),
                     () -> assertNotNull(entry.knownKind()),
-                    () -> assertEquals("Q-014", entry.questionId()));
+                    () -> assertEquals(questionId, entry.questionId()));
         }
 
         @Test
@@ -164,34 +186,41 @@ class ActivityEntryTest {
         @Test
         @DisplayName("should read egress with the refused destination")
         void shouldReadEgress() throws Exception {
-            var entry = read(11, 1, "server", "egress", "\"egress\":{\"destination\":\"example.org:443\"}");
+            var destination = word() + ".example.org:" + Generators.integers(1, 65_535).next();
+
+            var entry = read(11, 1, "server", "egress", "\"egress\":{\"destination\":\"" + destination + "\"}");
 
             assertAll(
                     () -> assertEquals(ActivityEntryKind.EGRESS, entry.knownKind()),
-                    () -> assertEquals(new ActivityEntry.Egress("example.org:443"), entry.egress()));
+                    () -> assertEquals(new ActivityEntry.Egress(destination), entry.egress()));
         }
 
         @Test
         @DisplayName("should read model_differs with both models")
         void shouldReadModelDiffers() throws Exception {
+            var launched = word();
+            var served = word();
+
             var entry = read(12, 1, "server", "model_differs",
-                    "\"launch_model\":\"sonnet\",\"served_model\":\"sonnet-5.5\"");
+                    "\"launch_model\":\"" + launched + "\",\"served_model\":\"" + served + "\"");
 
             assertAll(
                     () -> assertEquals(ActivityEntryKind.MODEL_DIFFERS, entry.knownKind()),
-                    () -> assertEquals("sonnet", entry.launchModel()),
-                    () -> assertEquals("sonnet-5.5", entry.servedModel()));
+                    () -> assertEquals(launched, entry.launchModel()),
+                    () -> assertEquals(served, entry.servedModel()));
         }
 
         @Test
         @DisplayName("should read attempt_end with the attempt's end and its unmapped lines")
         void shouldReadAttemptEnd() throws Exception {
-            var entry = read(13, 2, "server", "attempt_end", "\"end\":\"submitted\",\"unmapped_lines\":3");
+            var unmapped = (long) Generators.integers(0, 10_000).next();
+
+            var entry = read(13, 2, "server", "attempt_end", "\"end\":\"submitted\",\"unmapped_lines\":" + unmapped);
 
             assertAll(
                     () -> assertEquals(ActivityEntryKind.ATTEMPT_END, entry.knownKind()),
                     () -> assertEquals("submitted", entry.end()),
-                    () -> assertEquals(3L, entry.unmappedLines()));
+                    () -> assertEquals(unmapped, entry.unmappedLines()));
         }
     }
 
@@ -269,6 +298,18 @@ class ActivityEntryTest {
                     () -> assertNull(entry.link()),
                     () -> assertNull(entry.signal()),
                     () -> assertNull(entry.egress()));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"{\"bytes\":%d}", "{\"failed\":true}", "{\"bytes\":%d,\"failed\":\"true\"}",
+                "{\"bytes\":\"big\",\"failed\":false}"})
+        @DisplayName("should drop a result that lacks its size or its failure, so no call is marked by half a result")
+        void shouldDropAnIncompleteResult(String result) throws Exception {
+            var bytes = Generators.integers(0, 1_000_000).next();
+
+            var entry = read(1, 1, "harness", "tool_result", "\"result\":" + result.formatted(bytes));
+
+            assertNull(entry.result());
         }
 
         @Test

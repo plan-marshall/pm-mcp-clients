@@ -1967,13 +1967,22 @@
 
   /**
    * @param row an activity row
-   * @returns the word of its kind: the catalogue's word, and the neutral word for a kind the
-   *   client does not know, never the word of what the model wrote
+   * @returns the word of its kind, the one the terminal prints in its kind column: the catalogue's
+   *   word, and the neutral word for a kind the client does not know, never the word of what the
+   *   model wrote
    */
   function activityKindWord(row: ActivityRow): string {
-    return row.kind === 'unknown'
-      ? $t('plan.activity.kind.unknown')
-      : displayState('activity', row.kind, $t);
+    return $t(`plan.activity.kind.${row.kind}`);
+  }
+
+  /**
+   * @param key the catalogue key of a value's word
+   * @param value the value as the entry carries it
+   * @returns the word, or the value as it came, without control sequences, where the catalogue has
+   *   no word for it
+   */
+  function wordOrValue(key: string, value: string): string {
+    return value && hasMessage(key) ? $t(key) : stripControlSequences(value).trim();
   }
 
   /**
@@ -2005,8 +2014,8 @@
     const raised = row.entry.signal;
     if (!raised) return '';
     return $t('plan.activity.signal', {
-      signal: displayState('signal', raised.signal, $t),
-      action: displayState('action', raised.action, $t),
+      signal: wordOrValue(`plan.signal.${raised.signal}`, raised.signal),
+      action: wordOrValue(`plan.signal.action.${raised.action}`, raised.action),
     });
   }
 
@@ -2029,10 +2038,9 @@
    */
   function activityAttemptEnd(row: ActivityRow): string {
     const end = row.entry.end ?? '';
-    const key = `plan.activity.end.${end}`;
     return $t('plan.activity.attempt_end', {
       attempt: row.entry.attempt,
-      end: end && hasMessage(key) ? $t(key) : stripControlSequences(end).trim(),
+      end: wordOrValue(`plan.activity.end.${end}`, end),
     }).trim();
   }
 
@@ -2421,8 +2429,8 @@
                         data-model-text
                       >
                         {$t('plan.activity.model_differs', {
-                          served: stripControlSequences(entry.served_model ?? '?'),
-                          launched: stripControlSequences(entry.launch_model ?? '?'),
+                          served: stripControlSequences(entry.served_model).trim(),
+                          launched: stripControlSequences(entry.launch_model).trim(),
                         })}
                       </div>
                     {:else if row.kind === 'attempt_end'}

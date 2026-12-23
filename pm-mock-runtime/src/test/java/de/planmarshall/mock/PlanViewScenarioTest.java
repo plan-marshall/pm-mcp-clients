@@ -36,6 +36,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -313,6 +314,30 @@ class PlanViewScenarioTest {
         }
 
         @Test
+        @DisplayName("seeds a task without a route of its own one position above the entries its read answers")
+        void activityStreamOfATemplateTask() throws Exception {
+            var taskId = "TASK-" + Generators.integers(900, 999).next();
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var path = "/api/v1/plans/fix-relay/tasks/" + taskId + "/activity";
+                var served = TaskActivity.fromJson(get(runtime, path).bodyText()).entries();
+
+                try (var exchange = client.open(HttpRequest.get(path + "/events")
+                             .withHeader(AUTH_HEADER, "Bearer " + runtime.token()))) {
+                    var event = exchange.events().next();
+                    assertNotNull(event);
+                    var entry = ActivityEvent.fromJson(event.data()).entry();
+
+                    assertAll(
+                            () -> assertFalse(served.isEmpty(), "the template answers the task's read"),
+                            () -> assertEquals(served.getLast().seq() + 1, entry.seq()),
+                            () -> assertTrue(served.stream().noneMatch(held -> held.seq() == entry.seq()),
+                                    "the live entry takes no position the read already answered"));
+                }
+            }
+        }
+
+        @Test
         @DisplayName("does not seed an explicitly empty task activity route")
         void emptyActivityDoesNotSeed() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
@@ -479,7 +504,7 @@ class PlanViewScenarioTest {
     class ServedEntries {
 
         @Test
-        @DisplayName("are entries of the journal: its required members, its closed kinds, and no other member")
+        @DisplayName("are entries of the journal: its required members, its closed kinds, and no other member, nested ones included")
         void areJournalEntries() throws Exception {
             var journals = new ArrayList<List<Map<String, Object>>>();
             var found = new ArrayList<String>();
@@ -500,10 +525,33 @@ class PlanViewScenarioTest {
         }
 
         @Test
+        @DisplayName("refuse a nested member that lacks what its schema requires or carries another member")
+        void refuseAMalformedNestedMember() {
+            var name = Generators.letterStrings(3, 8).next();
+            var head = Map.<String, Object>of("format_version", 1, "seq", 1, "attempt", 1, "source", "harness",
+                    "at", "2026-12-23T14:02:11Z");
+            var call = new LinkedHashMap<>(head);
+            call.put("kind", "tool_call");
+            call.put("tool", Map.of("name", name));
+            var result = new LinkedHashMap<>(head);
+            result.put("seq", 2);
+            result.put("kind", "tool_result");
+            result.put("result", Map.of("bytes", 1, "failed", false, "content", name));
+
+            var found = violations("nested", List.of(call, result));
+
+            assertEquals(List.of(
+                    "nested[0]: member tool lacks target",
+                    "nested[1]: member result carries content, which is not in the schema"), found);
+        }
+
+        @Test
         @DisplayName("refuse the flat form the clients read before")
         void refuseTheFlatForm() {
-            var flat = Map.<String, Object>of("timestamp", "14:02:20", "kind", "tool", "tool_name", "bash",
-                    "tool_target", "./mvnw test", "tool_failed", true, "size", "4 KiB");
+            var flat = Map.<String, Object>of("timestamp", Generators.letterStrings(3, 8).next(), "kind", "tool",
+                    "tool_name", Generators.letterStrings(3, 8).next(),
+                    "tool_target", Generators.letterStrings(3, 8).next(), "tool_failed", true,
+                    "size", Generators.letterStrings(3, 8).next());
 
             var found = violations("flat", List.of(flat));
 
@@ -529,6 +577,14 @@ class PlanViewScenarioTest {
             "link", "question", "answer_ack", "signal", "egress", "model_differs", "attempt_end");
 
     private static final Set<String> SOURCES = Set.of("harness", "runtime", "server");
+
+    /** The nested members of the schema with the members each one requires, which are all it allows. */
+    private static final Map<String, List<String>> NESTED = Map.of(
+            "tool", List.of("name", "target"),
+            "result", List.of("bytes", "failed"),
+            "link", List.of("rel", "target"),
+            "signal", List.of("signal", "action"),
+            "egress", List.of("destination"));
 
     private static final Set<String> RELATIONS = Set.of("ack", "submit", "ask", "consult", "yield", "infeasible");
 
@@ -581,6 +637,7 @@ class PlanViewScenarioTest {
                     .forEach(member -> found.add(at + ": member " + member + " is not in the schema"));
             REQUIRED.stream().filter(member -> raw.get(member) == null)
                     .forEach(member -> found.add(at + ": required member " + member + " is missing"));
+            NESTED.forEach((member, allowed) -> nestedViolations(found, at, member, allowed, raw.get(member)));
             var entry = ActivityEntry.fromMap(raw);
             var version = JsonTree.number(raw, "format_version");
             check(found, version != null && version.intValue() == 1, at + ": format_version is not 1");
@@ -593,6 +650,22 @@ class PlanViewScenarioTest {
             lastSeq = Math.max(lastSeq, entry.seq());
         }
         return found;
+    }
+
+    /**
+     * A nested member of the journal's schema is closed and requires every member it names; only a
+     * {@code target} may be {@code null}.
+     */
+    private static void nestedViolations(List<String> found, String at, String member, List<String> allowed,
+            @Nullable Object value) {
+        if (!(value instanceof Map<?, ?> nested)) {
+            return;
+        }
+        nested.keySet().stream().map(String::valueOf).filter(name -> !allowed.contains(name)).sorted()
+                .forEach(name -> found.add(at + ": member " + member + " carries " + name
+                        + ", which is not in the schema"));
+        allowed.stream().filter(name -> !nested.containsKey(name))
+                .forEach(name -> found.add(at + ": member " + member + " lacks " + name));
     }
 
     private static void check(List<String> found, boolean holds, String violation) {

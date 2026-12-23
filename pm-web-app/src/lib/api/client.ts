@@ -617,7 +617,7 @@ function readActivitySignal(value: unknown): ActivitySignal | null {
  */
 function readActivityEgress(value: unknown): ActivityEgress | null {
   const destination = wireText(wireObject(value)?.destination);
-  return destination !== null ? { destination } : null;
+  return destination === null ? null : { destination };
 }
 
 /**

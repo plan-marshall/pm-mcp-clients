@@ -730,6 +730,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String FIXTURE_EPIC_INTENT = "/api/v1/epics/relay-hardening/intent";
     private static final String SEGMENT_DECISIONS = "/decisions/";
     private static final String SUFFIX_PROCESS = "/process";
+    private static final String SEGMENT_TASKS = "/tasks/";
+    private static final String SUFFIX_ACTIVITY = "/activity";
+    /** The activity route every task without a route of its own is answered from. */
+    private static final String TEMPLATE_ACTIVITY_PATH = "/api/v1/plans/fix-relay/tasks/TASK-003/activity";
     private static final String CONST_DOMAIN = "domain";
     private static final String CONST_STANDARD = "standard";
     private static final String CONST_COVERAGE = "coverage";
@@ -9055,7 +9059,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /**
      * Sends the one live entry a task's activity stream opens with: the event {@code activity},
      * whose payload is one entry of the task's journal in the journal's own form, one position
-     * above the entries the task's route serves.
+     * above the entries the task's activity read answers: those of its own route, or those of the
+     * template route a task without one is answered from.
      */
     private void sendActivitySeed(MockEventStream stream, String scope) {
         var rest = scope.substring(STREAM_ACTIVITY_PREFIX.length());
@@ -9090,16 +9095,23 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /**
      * @param planId the plan named by the activity scope
      * @param taskId the task named by the activity scope, or {@code null}
-     * @return how many entries the task's activity route serves, {@code 0} without a route of its own
+     * @return how many entries the task's activity read answers: those of its own route, or those
+     *         of the template route a task without one is answered from; {@code 0} where neither
+     *         is declared
      */
     private int servedActivityEntries(String planId, @Nullable String taskId) {
         if (taskId == null) {
             return 0;
         }
-        var route = activeRoute("GET", PATH_PLANS_PREFIX + planId + "/tasks/" + taskId + "/activity");
+        var own = activeRoute("GET", activityPath(planId, taskId));
+        var route = own != null ? own : activeRoute("GET", TEMPLATE_ACTIVITY_PATH);
         return route != null
                 && route.representation() instanceof Map<?, ?> representation
                 && representation.get("entries") instanceof List<?> entries ? entries.size() : 0;
+    }
+
+    private static String activityPath(String planId, String taskId) {
+        return PATH_PLANS_PREFIX + planId + SEGMENT_TASKS + taskId + SUFFIX_ACTIVITY;
     }
 
     /**
@@ -9108,7 +9120,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @return {@code true} when the scenario declares an explicit activity route with no entries
      */
     boolean hasEmptyActivityRoute(String planId, String taskId) {
-        var route = activeRoute("GET", PATH_PLANS_PREFIX + planId + "/tasks/" + taskId + "/activity");
+        var route = activeRoute("GET", activityPath(planId, taskId));
         return route != null
                 && route.representation() instanceof Map<?, ?> representation
                 && representation.get("entries") instanceof List<?> entries
@@ -13347,7 +13359,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return false;
         }
 
-        var isPlanActivity = path.startsWith(PATH_PLANS_PREFIX) && path.contains("/tasks/") && path.endsWith("/activity");
+        var isPlanActivity = path.startsWith(PATH_PLANS_PREFIX) && path.contains(SEGMENT_TASKS) && path.endsWith(SUFFIX_ACTIVITY);
         var isPlanProcess = path.startsWith(PATH_PLANS_PREFIX) && path.endsWith(SUFFIX_PROCESS);
         var isEpicProcess = path.startsWith(PATH_EPICS_PREFIX) && path.endsWith(SUFFIX_PROCESS);
 
@@ -13412,7 +13424,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
         var taskId = parts[6];
-        var defaultRoute = activeRoute("GET", "/api/v1/plans/fix-relay/tasks/TASK-003/activity");
+        var defaultRoute = activeRoute("GET", TEMPLATE_ACTIVITY_PATH);
         if (defaultRoute != null && defaultRoute.representation() instanceof Map<?, ?> repMap) {
             var copy = new LinkedHashMap<String, Object>();
             repMap.forEach((k, v) -> copy.put(String.valueOf(k), v));

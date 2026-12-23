@@ -78,9 +78,13 @@ public record ActivityEntry(
     private static final String KEY_KIND = "kind";
     private static final String KEY_TARGET = "target";
     private static final String KEY_SIGNAL = "signal";
+    private static final String KEY_SOURCE = "source";
+    private static final String KEY_ACTION = "action";
+    private static final String KEY_DESTINATION = "destination";
+    private static final String KEY_FAILED = "failed";
 
     public ActivityEntry {
-        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(source, KEY_SOURCE);
         Objects.requireNonNull(kind, KEY_KIND);
         Objects.requireNonNull(at, "at");
     }
@@ -122,14 +126,16 @@ public record ActivityEntry(
         private Map<String, Object> toMap() {
             var map = new LinkedHashMap<String, Object>();
             map.put("bytes", bytes);
-            map.put("failed", failed);
+            map.put(KEY_FAILED, failed);
             return map;
         }
 
         private static @Nullable Result read(@Nullable Object value) {
             var map = JsonTree.asObject(value);
             var bytes = JsonTree.number(map, "bytes");
-            return bytes != null ? new Result(bytes.longValue(), isTrue(map, "failed")) : null;
+            return bytes != null && map != null && map.get(KEY_FAILED) instanceof Boolean failed
+                    ? new Result(bytes.longValue(), failed)
+                    : null;
         }
     }
 
@@ -170,20 +176,20 @@ public record ActivityEntry(
 
         public Signal {
             Objects.requireNonNull(signal, KEY_SIGNAL);
-            Objects.requireNonNull(action, "action");
+            Objects.requireNonNull(action, KEY_ACTION);
         }
 
         private Map<String, Object> toMap() {
             var map = new LinkedHashMap<String, Object>();
             map.put(KEY_SIGNAL, signal);
-            map.put("action", action);
+            map.put(KEY_ACTION, action);
             return map;
         }
 
         private static @Nullable Signal read(@Nullable Object value) {
             var map = JsonTree.asObject(value);
             var signal = JsonTree.string(map, KEY_SIGNAL);
-            var action = JsonTree.string(map, "action");
+            var action = JsonTree.string(map, KEY_ACTION);
             return signal != null && action != null ? new Signal(signal, action) : null;
         }
     }
@@ -196,11 +202,11 @@ public record ActivityEntry(
     public record Egress(String destination) {
 
         public Egress {
-            Objects.requireNonNull(destination, "destination");
+            Objects.requireNonNull(destination, KEY_DESTINATION);
         }
 
         private static @Nullable Egress read(@Nullable Object value) {
-            var destination = JsonTree.string(JsonTree.asObject(value), "destination");
+            var destination = JsonTree.string(JsonTree.asObject(value), KEY_DESTINATION);
             return destination != null ? new Egress(destination) : null;
         }
     }
@@ -221,7 +227,7 @@ public record ActivityEntry(
         map.put("format_version", FORMAT_VERSION);
         map.put("seq", seq);
         map.put("attempt", attempt);
-        map.put("source", source);
+        map.put(KEY_SOURCE, source);
         map.put(KEY_KIND, kind);
         map.put("at", at);
         putIfPresent(map, "text", text);
@@ -235,7 +241,7 @@ public record ActivityEntry(
         putIfPresent(map, "link", link != null ? link.toMap() : null);
         putIfPresent(map, "question_id", questionId);
         putIfPresent(map, KEY_SIGNAL, signal != null ? signal.toMap() : null);
-        putIfPresent(map, "egress", egress != null ? Map.of("destination", egress.destination()) : null);
+        putIfPresent(map, "egress", egress != null ? Map.of(KEY_DESTINATION, egress.destination()) : null);
         putIfPresent(map, "launch_model", launchModel);
         putIfPresent(map, "served_model", servedModel);
         putIfPresent(map, "end", end);
@@ -270,7 +276,7 @@ public record ActivityEntry(
         return new ActivityEntry(
                 seq != null ? seq.longValue() : 0L,
                 attempt != null ? attempt.intValue() : 0,
-                orEmpty(JsonTree.string(map, "source")),
+                orEmpty(JsonTree.string(map, KEY_SOURCE)),
                 orEmpty(JsonTree.string(map, KEY_KIND)),
                 orEmpty(JsonTree.string(map, "at")),
                 JsonTree.string(map, "text"),
