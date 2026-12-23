@@ -77,7 +77,7 @@ public final class OperatorContext {
     private final Path workingDirectory;
     private final ConsoleNoticeBuffer noticeBuffer = new ConsoleNoticeBuffer();
     private final ConsoleNoticeHold noticeHold = new ConsoleNoticeHold();
-    private final AtomicReference<Consumer<EntryFlow.PairingCode>> pairingHolder = new AtomicReference<>(_ -> { });
+    private final AtomicReference<@Nullable Consumer<EntryFlow.PairingCode>> pairingHolder = new AtomicReference<>();
     private final NeedsListSession needsListSession = new NeedsListSession();
     private final AtomicBoolean consoleActive = new AtomicBoolean(false);
     private final Deque<Terminal> scopedTerminals = new ArrayDeque<>();
@@ -275,7 +275,10 @@ public final class OperatorContext {
      * @param pairing the code just issued, with the URL it was shown with
      */
     void pairingIssued(EntryFlow.PairingCode pairing) {
-        pairingHolder.get().accept(pairing);
+        var holder = pairingHolder.get();
+        if (holder != null) {
+            holder.accept(pairing);
+        }
     }
 
     /** @return the hold of what the event stream prints while a line dialogue of the console reads */

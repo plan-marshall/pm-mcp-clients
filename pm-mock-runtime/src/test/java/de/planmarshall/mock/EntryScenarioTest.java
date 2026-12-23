@@ -305,7 +305,7 @@ class EntryScenarioTest {
             var refusal = JsonTree.asObject(JsonTree.parse(withLan.body()));
             assertEquals(409, withLan.status());
             assertEquals(ListenerState.CLOSED, lanListener(RuntimeEntryResource.fromJson(
-                    new String(afterRefusal.body(), StandardCharsets.UTF_8))).state(),
+                            new String(afterRefusal.body(), StandardCharsets.UTF_8))).state(),
                     "the refused opening opened nothing");
             assertEquals("web_listener_conflict", JsonTree.string(refusal, "error"));
             assertEquals("Port 7421 is in use on 192.168.1.20; stop the program that uses it or choose another port",
