@@ -200,8 +200,8 @@ public final class EntryFlow {
          * @return the minutes the code stays valid from now, rounded up, never below zero
          */
         public long validMinutes(Clock clock) {
-            var seconds = Math.max(0L, Duration.between(clock.instant(), expiresAt).toSeconds());
-            return (seconds + 59) / 60;
+            var left = Duration.between(clock.instant(), expiresAt);
+            return left.isPositive() ? (left.toMillis() + 59_999) / 60_000 : 0L;
         }
     }
 

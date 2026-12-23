@@ -44,6 +44,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * The validity of a pairing code as the entry and the shell's verbs show it: the time that follows
@@ -93,6 +95,16 @@ class PairingValidityTest {
                             () -> assertTrue(text.contains("Code   " + code + "   " + VALID_UNTIL), text),
                             () -> assertEquals(URI.create(pairingUrl()), opened.get())
         );
+    }
+
+    @ParameterizedTest(name = "{0} ms before the end are {1} minutes")
+    @CsvSource({"600000, 10", "60500, 2", "60000, 1", "500, 1", "0, 0"})
+    @DisplayName("the minutes a code stays valid are rounded up from what is left, to the millisecond")
+    void theMinutesLeftAreRoundedUp(long millisLeft, long minutes) {
+        var pairing = EntryFlow.PairingCode.issued(code, pairingUrl(), 600, CLOCK);
+        var now = Clock.fixed(CLOCK.instant().plusSeconds(600).minusMillis(millisLeft), ZoneOffset.UTC);
+
+        assertEquals(minutes, pairing.validMinutes(now));
     }
 
     @Test

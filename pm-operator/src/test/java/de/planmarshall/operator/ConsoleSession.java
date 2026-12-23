@@ -44,16 +44,18 @@ final class ConsoleSession implements AutoCloseable {
 
     private final MockRuntime runtime;
     private final VirtualScreenTerminal virtual;
+    private final OperatorContext context;
     private final PmConsole console;
     private final LineReader eventReader;
     private final AtomicInteger exitCode = new AtomicInteger(-1);
     private @Nullable Thread thread;
 
-    private ConsoleSession(MockRuntime runtime, VirtualScreenTerminal virtual, PmConsole console,
+    private ConsoleSession(MockRuntime runtime, VirtualScreenTerminal virtual, OperatorContext context,
                         LineReader eventReader) {
         this.runtime = runtime;
         this.virtual = virtual;
-        this.console = console;
+        this.context = context;
+        this.console = new PmConsole(context);
         this.eventReader = eventReader;
     }
 
@@ -90,7 +92,7 @@ final class ConsoleSession implements AutoCloseable {
         environment.put("TERM_PROGRAM", "iTerm.app");
         var context = new OperatorContext(environment, runtime.base().getParent(), true,
                             ClientEnvironment.capture(environment), virtual::terminal, null, clock);
-        return new ConsoleSession(runtime, virtual, new PmConsole(context),
+        return new ConsoleSession(runtime, virtual, context,
                             LineReaderBuilder.builder().terminal(virtual.terminal()).build());
     }
 
@@ -113,6 +115,11 @@ final class ConsoleSession implements AutoCloseable {
     /** @return the console */
     PmConsole console() {
         return console;
+    }
+
+    /** @return the context of the console, for a verb a test runs as the console would */
+    OperatorContext context() {
+        return context;
     }
 
     /** @return the reader the event stream's thread prints above */

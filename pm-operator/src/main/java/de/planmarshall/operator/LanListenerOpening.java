@@ -216,8 +216,9 @@ final class LanListenerOpening {
             return;
         }
         try {
+            // The issue tells a console the code with the address of this machine. The network link is
+            // shown here only, with the fingerprint to check it by: a console repeats neither.
             var pairing = new EntryFlow(context).issuePairingCode(context.runtime(true), port).at(listener.url());
-            context.pairingIssued(pairing);
             out.println();
             out.print(ConsoleWebVerbs.qrCode(context, pairing));
             printFingerprint(out, fingerprint);

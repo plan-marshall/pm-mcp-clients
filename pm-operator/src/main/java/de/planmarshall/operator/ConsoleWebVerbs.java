@@ -51,7 +51,8 @@ final class ConsoleWebVerbs {
 
     ConsoleWebVerbs(OperatorContext context) {
         this.context = context;
-        // A verb the console hands on (web enable --lan, web open) issues a code too: it is the open one then.
+        // A verb the console hands on (web enable --lan, web open) issues a code too: it is the open one
+        // then, held with the address of this machine as the runtime answers it.
         context.onPairingIssued(open::set);
     }
 

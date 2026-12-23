@@ -222,6 +222,32 @@ class ConsoleDialogueHoldTest {
     }
 
     @Test
+    @DisplayName("a decision the direct command withdrew leaves no notice about it behind either")
+    void aDirectWithdrawalDropsItsNotice() throws Exception {
+        var open = start(StandardScenarios.FULLY_ONBOARDED);
+        var closedHere = new Question("Q-007", "plan fix-relay", someTitle());
+        var other = Question.generated();
+        var written = new StringWriter();
+        var out = new PrintWriter(written, true);
+        var console = open.console();
+        var context = open.context();
+        PmConsole.Dialogue<Integer, RuntimeException> dialogue = () -> {
+            arrives(open, closedHere);
+            arrives(open, other);
+            return PmOperator.execute(context, out, out, "answer", closedHere.id(), "--action", "withdraw");
+        };
+
+        var exitCode = console.inDialogue(open.eventReader(), out, dialogue);
+
+        var after = written.toString();
+        assertAll(
+                            () -> assertEquals(0, exitCode, after),
+                            () -> assertFalse(after.contains(closedHere.title()), "the command closed it: " + after),
+                            () -> assertEquals(1, ConsoleSession.count(after, other.title()), after)
+        );
+    }
+
+    @Test
     @DisplayName("Ctrl+C out of the dialogue releases what was held")
     void interruptReleasesTheHeldNotice() throws Exception {
         var open = open(Read.ANSWER);

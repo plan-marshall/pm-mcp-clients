@@ -407,6 +407,7 @@ public final class AnswerCommand implements Callable<Integer> {
                         String safeQid, String locale) throws IOException {
         var response = runtime.send(HttpRequest.json("POST", resolveDecisionPath(safeQid) + PATH_WITHDRAW, "{}"));
         if (isAccepted(response.status())) {
+            answeredHere(envelope);
             printNoneFitsDone(out, envelope, locale);
             return 0;
         }

@@ -170,17 +170,26 @@ class ConsoleWebVerbsTest {
         }
 
         @Test
-        @DisplayName("the code web enable --lan issues in the console is the one web copy copies afterwards")
-        void theCodeOfALanOpeningIsTheOneTheConsoleHolds() throws Exception {
+        @DisplayName("the code web enable --lan issues is the one the console holds, with the address of this machine")
+        void theCodeOfALanOpeningIsHeldWithTheAddressOfThisMachine() throws Exception {
             var open = start();
             run(open, "web pair", VALID_UNTIL);
+            clock.advance(Duration.ofMinutes(5));
 
             var from = run(open, "web enable --lan --yes", "Fingerprint SHA-256");
             open.awaitPrompt();
             var lanUrl = first(LAN_PAIRING_URL, open.virtual().rawOutput().substring(from));
+            var shown = tail(open, "web qr", "valid until");
             var copied = tail(open, "web copy", COPY_DONE);
 
-            assertTrue(copied.contains(OSC_52 + base64(lanUrl) + BELL), lanUrl + " is not what was copied: " + copied);
+            // The network link belongs with the fingerprint web enable --lan prints: the console repeats neither.
+            assertAll(
+                                () -> assertTrue(shown.contains("valid until 10:35"), "the code of the opening: " + shown),
+                                () -> assertTrue(PAIRING_URL.matcher(shown).find(), shown),
+                                () -> assertFalse(shown.contains(lanUrl), "no network link without its fingerprint: " + shown),
+                                () -> assertTrue(PAIRING_URL.matcher(copied).find(), copied),
+                                () -> assertFalse(copied.contains(OSC_52 + base64(lanUrl) + BELL), copied)
+            );
         }
 
         @Test
