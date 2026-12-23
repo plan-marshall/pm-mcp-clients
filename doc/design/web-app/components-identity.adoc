@@ -10,7 +10,7 @@ link:../README.adoc[Design] » link:README.adoc[Web App] » link:components.adoc
 
 _Relies on: link:components.adoc#rules[Components, Rules Every Component Keeps], link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour], link:theme-readability.adoc[Theme Readability] (the contrast every colour pair owes), link:workflow-visual-language.adoc[Workflow Visual Language] (the icon contract), link:../terminal-client/15-overview.adoc[Terminal Client, The Overview], link:../terminal-client/17-projects.adoc[Terminal Client, Projects]_
 
-Status: `FINAL`. This part of link:components.adoc[Components] is the contract of the two identity marks: the project's mark and the epic's stacked mark. It states the marks, the letters, the glyph set, the ten identity colours with the six epic tones, the sizes and the forced-colour and print drawing. The choice fields, the uniqueness enforcement and the machine-local storage belong to PLAN-28; this document states the visual scheme only.
+Status: `FINAL`. This part of link:components.adoc[Components] is the contract of the two identity marks: the project's mark and the epic's stacked mark. It states the marks, the letters, the glyph set, the ten identity colours with the six epic tones, the sizes and the forced-colour and print drawing, where the marks stand (<<place>>) and the components the operator chooses a mark with (<<choosing>>). The rules of the choice — the proposal, the uniqueness of the letters, the restore rule and the machine-local storage — are stated once, in link:../shared/project-onboarding.adoc#identity-mark[Project Onboarding, The Identity Mark] and, for what differs for an epic, in link:../shared/starting-work.adoc#identity-mark[Starting Work, The Identity Mark].
 
 [#marks]
 == The Two Marks
@@ -19,19 +19,70 @@ image::../../resources/diagrams/web-component-identity-marks.svg[The project and
 
 * *The project mark* is a tile in the project's identity colour, with two letters, or with a glyph the operator picked in place of the letters. It is one tile.
 * *The epic mark* is a stacked tile: the front tile takes a tone of the project's colour by default, or any identity colour the operator chose for the epic; the tile behind is always the project's colour. The stack says *epic* and *whose*.
+* *The ring*: the front tile is set off from the tile behind by a ring in the colour of the ground the mark stands on (`--identity-ring`, by default `--color-bg-surface`), 6 % of the tile's size and at least 1 px. Two tones of one hue can measure below 2:1 against each other, so the ring and not the colours tells the two tiles apart; it is the ground's colour and never an identity colour, so the colour rule below holds.
 * *The letters* are always present and never empty. A mark given no letters is refused: the component draws a refusal in development and never an empty tile. This is the _Letters_ rule of the components' contract.
-* *The glyph* is shown only by explicit choice: it replaces the letters in the tile everywhere, while the letters stay the mark's name in the tooltip, the accessible name, the terminal and search. Two projects may pick the same glyph; only the letters must be unique (the uniqueness rule and the field for the choice belong to PLAN-28).
-* *The mark replaces the kind icon in rows*: the project mark replaces the project kind icon in rows of projects, and the epic mark replaces the epic kind icon in rows of epics. The word `project` or `epic` stays where kinds are mixed (search, reports). The mark stands first in every row where projects mix (What waits, Decisions, Find, reports), and in the breadcrumb, the head of a project's and an epic's view, the favourites, and the browser tab. The components are delivered by this plan; the views still draw the kind icons until PLAN-28 places the marks, so the replacement in the views is *planned, built by PLAN-28*.
+* *The glyph* is shown only by explicit choice: it replaces the letters in the tile everywhere, while the letters stay the mark's name in the tooltip, the accessible name, the terminal and search. Two projects may pick the same glyph; only the letters must be unique.
+* *The mark replaces the kind icon in rows*: the project mark replaces the project kind icon in rows of projects, and the epic mark replaces the epic kind icon in rows of epics. The word `project` or `epic` stays where kinds are mixed (search, reports). The mark stands first in every row where projects mix (What waits, Decisions, Find, reports), and in the breadcrumb, the head of a project's and an epic's view, the favourites, and the browser tab (<<place>>).
+* *Closed lists*: a hue, a tone and a size are checked against the lists of this document (<<colours>>, <<tones>>, <<sizes>>) before any of them reaches a style. A value outside them draws the refusal tile the missing letters draw, and no part of the value stands in the mark's style.
+* *The decorative form*: a mark whose name follows it is hidden from the accessibility tree (`decorative`: `aria-hidden`, no role and no label), so the letters are not read before the name they abbreviate; the letters stay its tooltip. A mark that stands for its project or epic without the name beside it keeps `role="img"` with the letters as its accessible name.
 * *The colour rule*: an identity colour fills a tile and nothing else — never a dot, an edge, a word or a ground. See link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour] for the four registers (state, reason, kind, identity).
 
-Source and surface: `pm-web-app/src/lib/components/ProjectMark.svelte` and `pm-web-app/src/lib/components/EpicMark.svelte` (new), tests beside them; the props are the mark, the size (`20`, `24`, `32` or `48`) and, for `EpicMark`, the project's mark as well. The letters are the mark's accessible name, with a glyph shown and without. The stack is drawn so that it survives forced colours. Both stand on the components page (`pm-web-app/src/routes/dev/components/+page.svelte`).
+Source and surface: `pm-web-app/src/lib/components/ProjectMark.svelte` and `pm-web-app/src/lib/components/EpicMark.svelte`, tests beside them; the props are the mark, the size (`20`, `24`, `32` or `48`), `decorative` and, for `EpicMark`, the project's mark as well. The letters are the mark's accessible name, with a glyph shown and without. The stack is drawn so that it survives forced colours. Both stand on the components page (`pm-web-app/src/routes/dev/components/+page.svelte`).
+
+[#place]
+== Where the Marks Stand
+
+A view never decides between a mark and a kind icon itself: `SubjectMark` (`pm-web-app/src/lib/components/SubjectMark.svelte`) draws the identity mark of a record that carries one, and the kind icon as before for a project or an epic whose record carries none or one this client cannot draw (link:components-tags.adoc[Tags and Kinds]). It has two forms:
+
+* *In place of the kind icon*, in a row or a head of the project or the epic itself. The kind's word stays, shown or visually hidden as it was. Where the name follows, the mark is decorative.
+* *Alone*, first in a row of something else, to say whose it is. It carries no word, and a record without a mark draws nothing there; the row's own kind icon follows it.
+
+[cols="2,4",options="header"]
+|===
+|Place |What stands there
+
+|Rows of projects: the overview's project list and its favourites, the project explorer, What waits by project
+|The project's mark in place of the kind icon, decorative, at `20` px.
+
+|Rows of epics: the lists of a project's epics in the overview and the project explorer, ended work, the work list column
+|The epic's mark in place of the kind icon, decorative, at `20` px, the tile behind in the project's colour.
+
+|The head of a project's page, in the overview and in the project explorer, and the head of an epic's view
+|The mark at `24` px before the name, decorative.
+
+|The breadcrumb
+|The mark of the project's and of the epic's step, decorative, in place of the step's kind icon.
+
+|What waits and Find (the command palette): rows of items of several projects
+|For a project or an epic, its mark in place of the kind icon. For every other kind, the project's mark alone and then the kind icon of the item; the letters are the mark's accessible name there, because the project's name does not follow.
+
+|Decisions, Reports and Cleanup: the head of a project's group
+|The project's mark before the group's name, decorative; in Reports the epic's mark before an epic's group likewise. The rows below a group's head carry no mark of their own: the head says whose they are.
+
+|A report's head
+|The mark of the project or the epic the report is about, with the kind's word.
+
+|The browser tab
+|On a project's and an epic's route, the mark as the tab's icon (<<sizes>>).
+|===
+
+*Changes from elsewhere*: the runtime announces a changed mark with `project.mark_changed` and `epic.mark_changed` (link:../../specification/runtime-model/06-event-catalogue.adoc[Event Catalogue]). An event carries no mark a view draws from: every store and view that shows a mark follows the two events by reading its record again (`IDENTITY_MARK_EVENTS` of `pm-web-app/src/lib/stores/refreshEvents.ts`), so a mark changed in another browser shows without a reload.
+
+[#choosing]
+== Choosing a Mark
+
+Three components carry the choice, and every place that offers it uses them (link:../shared/project-onboarding.adoc#identity-mark[Project Onboarding, The Identity Mark]):
+
+* *`IdentityMarkField`* (`pm-web-app/src/lib/components/IdentityMarkField.svelte`) draws the fields and reads nothing: _Letters_, for a project _Mark_ with the grid of the glyphs, _Colour_ (for an epic the six tones of the project's colour and then _Other colours_), and the _Preview_ at the four sizes with the marks it stands beside. The colours and the glyphs are radio groups in a `fieldset` with its legend; each option is named in words (the colour's name, _Tone 3_, the glyph's name), the chosen one is marked by a border and the proposed one by its name and a dot, never by colour alone. A refused pair is said under _Letters_ with one button per free pair.
+* *`IdentityMarkChoice`* reads the proposal and the marks the new one stands beside, and reports the mark to send: the proposal's letters for an emptied field, and nothing while the letters are no pair. It is the form's part in ② Identity of a project and ② Ready of an epic, where the step's own act sends the mark.
+* *`IdentityMarkEditor`* is the choice with _Save the mark_ and its result line, for a mark that is set by its own act: the setup tab of a project's page, _Epic settings…_, and ✓ Started of an epic whose mark was not taken.
 
 [#letters]
 == Letters
 
 A mark always carries its two letters. The letters are the mark's name: the accessible name, the tooltip, the terminal and search use them even when the tile shows a glyph. A mark with no letters is refused with a development-time refusal and never draws an empty tile (<<marks>>).
 
-The proposal's derivation, its uniqueness among the active projects and epics of the machine, and the fields that carry it belong to PLAN-28 (link:components-identity.adoc#marks[Identity Marks, The Two Marks]).
+The letters are proposed by the runtime and unique among the active projects of the machine, an epic's among the active epics of its project (link:../shared/project-onboarding.adoc#identity-mark[Project Onboarding, The Identity Mark]).
 
 [#glyphs]
 == The Glyph Set
@@ -73,7 +124,7 @@ There are ten identity colours for projects, one hue in both themes: a dark fill
 |slate |`0.48 0.03 250` |`#515f6e` |`0.72 0.03 250` |`#97a7b7`
 |===
 
-The tokens are `--color-id-<hue>` for the ten fills, with their letter colour in `--color-on-id` (white in the light theme, ink in the dark theme). The least-used colour among active projects is the proposal; that rule and its field belong to PLAN-28.
+The tokens are `--color-id-<hue>` for the ten fills, with their letter colour in `--color-on-id` (white in the light theme, ink in the dark theme). The least-used colour among active projects is the proposal.
 
 [#tones]
 == Epic Tones
@@ -105,6 +156,6 @@ The unit test recomputes every tone hex from this rule and fails a literal that 
 == Sizes and Forced Colours
 
 * *Sizes*: a tile is drawn at `20`, `24`, `32` or `48` px; `20` px is the smallest tile. The favicon alone is drawn for `16` px with both letters bold.
-* *Favicon drawing*: the 16 px drawing is delivered as a file beside `brand-mark.svg` in `pm-web-app/static/`; the drawing only. Wiring it into the per-route tab icon (`favicon.ts`, `app.html`) is PLAN-28's.
+* *The tab's icon*: on a project's and an epic's route the tab shows the mark, drawn from the mark's values after the 16 px drawing `identity-mark-favicon.svg` beside `brand-mark.svg` in `pm-web-app/static/` (`identityFaviconSvg` of `pm-web-app/src/lib/favicon.ts`): the tile in the identity colour with both letters bold, an epic's with the edge of the tile behind. The colours are read from the tokens of the theme in use. The page's content security policy allows images from the app's own origin and from `blob:` only, so the drawing is set as a `blob:` URL, which is revoked when the next icon replaces it, and never as a `data:` URL. While something waits for the operator, the drawing carries the attention dot the brand mark carries. Every other route, and a project or an epic without a mark, keeps the brand mark.
 * *Forced colours and print*: the tile is drawn in outline and the epic stack with its second edge, so the mark stays legible when colours are forced or printed in one colour.
 * *Terminal*: the letters stand in brackets, `[CL]` and `[RH]`; colour is optional and never needed to tell two marks apart (link:../terminal-client/15-overview.adoc[Terminal Client, The Overview], link:../terminal-client/17-projects.adoc[Terminal Client, Projects]).

@@ -1,7 +1,15 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FAVICON_ATTENTION_HREF, FAVICON_CALM_HREF, applyFavicon, faviconHref } from './favicon';
+import {
+  FAVICON_ATTENTION_HREF,
+  FAVICON_CALM_HREF,
+  applyFavicon,
+  faviconHref,
+  faviconSubjectOf,
+  identityFaviconSvg,
+  type FaviconSubject,
+} from './favicon';
 import { ROUTE_TITLES } from './routes';
 import { formatString } from './i18n';
 import { loadMessages } from '../test/catalogue-fixture';
@@ -82,6 +90,194 @@ describe('the tab icon', () => {
 
     expect(applyFavicon(1)).toBe(FAVICON_ATTENTION_HREF);
     expect(currentIcon()).toBeNull();
+  });
+});
+
+describe('the tab icon on the route of a project or an epic', () => {
+  const PROJECT: FaviconSubject = { kind: 'project', mark: { hue: 'indigo', letters: 'CL' } };
+  const EPIC: FaviconSubject = {
+    kind: 'epic',
+    mark: { hue: 'indigo', letters: 'RH', tone: 1 },
+    project: { hue: 'indigo', letters: 'CL' },
+  };
+  /** The drawings handed to the browser, by the object URL each was given. */
+  let drawings: Map<string, Blob>;
+  let released: string[];
+
+  beforeEach(() => {
+    plantIcon(FAVICON_CALM_HREF);
+    drawings = new Map();
+    released = [];
+    const root = document.documentElement.style;
+    root.setProperty('--color-id-indigo', lightTokenValue('--color-id-indigo'));
+    root.setProperty('--color-id-indigo-tone-1', lightTokenValue('--color-id-indigo-tone-1'));
+    root.setProperty('--color-id-rust', lightTokenValue('--color-id-rust'));
+    root.setProperty('--color-on-id', '#ffffff');
+    root.setProperty('--color-on-id-tone-1', '#ffffff');
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: (blob: Blob) => {
+          const url = `blob:test/${drawings.size + 1}`;
+          drawings.set(url, blob);
+          return url;
+        },
+        revokeObjectURL: (url: string) => {
+          released.push(url);
+        },
+      }),
+    );
+  });
+
+  afterEach(() => {
+    applyFavicon(0);
+    document.documentElement.removeAttribute('style');
+    vi.unstubAllGlobals();
+  });
+
+  it('draws the project mark: its colour and its two letters', () => {
+    const svg = identityFaviconSvg(PROJECT, document, false) ?? '';
+    const drawing = new DOMParser().parseFromString(svg, 'image/svg+xml');
+
+    expect(drawing.querySelector('parsererror')).toBeNull();
+    expect(drawing.querySelector('rect')?.getAttribute('fill')).toBe('#3f53a3');
+    expect(drawing.querySelector('text')?.textContent).toBe('CL');
+    expect(drawing.querySelector('text')?.getAttribute('font-weight')).toBe('700');
+    expect(drawing.querySelectorAll('rect')).toHaveLength(1);
+    expect(drawing.querySelector('circle')).toBeNull();
+  });
+
+  it('draws the epic mark as its tile in front of a tile in the project colour', () => {
+    const svg = identityFaviconSvg(EPIC, document, false) ?? '';
+    const tiles = [
+      ...new DOMParser().parseFromString(svg, 'image/svg+xml').querySelectorAll('rect'),
+    ];
+
+    expect(tiles.map((tile) => tile.getAttribute('fill'))).toEqual(['#3f53a3', '#293986']);
+    expect(svg).toContain('>RH</text>');
+  });
+
+  it('adds the attention dot while items wait', () => {
+    const svg = identityFaviconSvg(PROJECT, document, true) ?? '';
+
+    expect(
+      new DOMParser().parseFromString(svg, 'image/svg+xml').querySelectorAll('circle'),
+    ).toHaveLength(1);
+    expect(svg).toContain(lightTokenValue('--color-attention').toUpperCase());
+  });
+
+  it('points the tab at the drawing through a blob URL, never a data URL', async () => {
+    const href = applyFavicon(0, PROJECT);
+
+    expect(href).toMatch(/^blob:/);
+    expect(currentIcon()).toBe(href);
+    expect(drawings.get(href)?.type).toBe('image/svg+xml');
+    const text = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error ?? new Error('unreadable drawing'));
+      reader.readAsText(drawings.get(href) as Blob);
+    });
+    expect(text).toContain('>CL</text>');
+  });
+
+  it('goes back to the brand mark on another route and releases the drawing', () => {
+    const drawn = applyFavicon(0, PROJECT);
+
+    expect(applyFavicon(2, null)).toBe(FAVICON_ATTENTION_HREF);
+    expect(currentIcon()).toBe(FAVICON_ATTENTION_HREF);
+    expect(released).toEqual([drawn]);
+  });
+
+  it('draws an unchanged mark once, and a changed one anew', () => {
+    const first = applyFavicon(0, PROJECT);
+
+    expect(applyFavicon(0, PROJECT)).toBe(first);
+    const second = applyFavicon(0, EPIC);
+    expect(second).not.toBe(first);
+    expect(released).toEqual([first]);
+  });
+
+  it.each([
+    ['letters outside the grammar', { kind: 'project', mark: { hue: 'indigo', letters: '<b' } }],
+    ['a hue no token names', { kind: 'project', mark: { hue: 'teal', letters: 'CL' } }],
+    [
+      'an epic whose project hue no token names',
+      {
+        kind: 'epic',
+        mark: { hue: 'rust', letters: 'RH' },
+        project: { hue: 'teal', letters: 'CL' },
+      },
+    ],
+  ])('keeps the brand mark for %s', (_name, subject) => {
+    expect(identityFaviconSvg(subject as FaviconSubject, document, false)).toBeNull();
+    expect(applyFavicon(0, subject as FaviconSubject)).toBe(FAVICON_CALM_HREF);
+    expect(currentIcon()).toBe(FAVICON_CALM_HREF);
+  });
+});
+
+describe('whose mark the tab shows', () => {
+  const CL = { letters: 'CL', colour: 'indigo' };
+  const EPIC = {
+    epic_id: 'relay-hardening',
+    mark: { letters: 'RH', colour: 'tone:1' },
+    project_mark: CL,
+  };
+
+  it.each(['epic', 'decomposition'])('names the epic on the %s route', (route) => {
+    expect(faviconSubjectOf({ route, epicId: 'relay-hardening', epic: EPIC })).toEqual({
+      kind: 'epic',
+      mark: { hue: 'indigo', letters: 'RH', tone: 1 },
+      project: { hue: 'indigo', letters: 'CL' },
+    });
+  });
+
+  it.each(['project', 'overview'])('names the project on the %s route', (route) => {
+    expect(
+      faviconSubjectOf({
+        route,
+        projectId: 'pm-mcp-clients',
+        projectMark: { projectId: 'pm-mcp-clients', mark: CL },
+      }),
+    ).toEqual({ kind: 'project', mark: { hue: 'indigo', letters: 'CL' } });
+  });
+
+  it.each([
+    [
+      'another route',
+      {
+        route: 'plan',
+        projectId: 'pm-mcp-clients',
+        projectMark: { projectId: 'pm-mcp-clients', mark: CL },
+      },
+    ],
+    [
+      'Running work with no project chosen',
+      { route: 'overview', projectMark: { projectId: 'pm-mcp-clients', mark: CL } },
+    ],
+    [
+      'a mark read for another project',
+      {
+        route: 'project',
+        projectId: 'pm-mcp-core',
+        projectMark: { projectId: 'pm-mcp-clients', mark: CL },
+      },
+    ],
+    [
+      'a project without a mark',
+      {
+        route: 'project',
+        projectId: 'pm-mcp-clients',
+        projectMark: { projectId: 'pm-mcp-clients' },
+      },
+    ],
+    ['the resource of another epic', { route: 'epic', epicId: 'other', epic: EPIC }],
+    [
+      'an epic whose project carries no mark',
+      { route: 'epic', epicId: 'relay-hardening', epic: { ...EPIC, project_mark: null } },
+    ],
+  ])('names nobody for %s', (_name, facts) => {
+    expect(faviconSubjectOf(facts)).toBeNull();
   });
 });
 

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { get } from 'svelte/store';
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/svelte';
 import ProjectExplorerView from './ProjectExplorerView.svelte';
+import { tick } from 'svelte';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
@@ -10,6 +11,7 @@ import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type ProjectExplorer, type WorkflowUnit } from '../api/client';
 import { ClientError } from '../api/errors';
+import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
 
 /**
  * The Projects lens (PLAN-59 D1, D4): the list of rows, the one project page beside it, and the acts
@@ -649,6 +651,11 @@ describe('the one project page', () => {
     vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
       project_id: 'pm-mcp-clients',
       steps: [{ step: 4, summary: 'Build environment', status: 'current' }],
+    });
+    // The proposal the mark's fields of the setup tab ask the runtime for.
+    vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+      letters: 'CL',
+      colour: 'lagoon',
     });
     vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([
       {
@@ -1302,6 +1309,34 @@ describe('the one project page', () => {
     expect(rule).toMatch(/color:\s*var\(--color-text-muted\);/);
   });
 
+  // Reads the style source: jsdom applies no container query. The widths the rule gives a name are
+  // measured in the browser (pm-web-e2e, projects.spec.js).
+  it('gives a narrow project row its name on a line of its own, the acts below it (style source)', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectExplorerView.svelte'));
+    // The row's own container, not the window: the list column is narrow inside a wide window.
+    const narrow = blockOf(sheet, '@container (max-width: 32rem)');
+    const grid = ruleOf(narrow, '.project-row :global(.row-link__grid--kind)');
+    expect(grid).toMatch(/grid-template-columns:\s*auto minmax\(0, 1fr\);/);
+    expect(grid).toMatch(/grid-template-areas:\s*'kind title'\s*'tags tags';/);
+    const acts = ruleOf(narrow, '.project-row :global(.row-link__acts)');
+    expect(acts).toMatch(/grid-area:\s*auto;/);
+    expect(acts).toMatch(/grid-column:\s*1 \/ -1;/);
+    expect(sheet).not.toMatch(/@media[^{]*\{[^}]*\.project-row/);
+  });
+
+  it('keeps the three acts of a project row in the row: the favourite, Add a plan and the row menu', async () => {
+    render(ProjectExplorerView);
+
+    const row = await screen.findByTestId('project-row-pm-mcp-clients');
+    const acts = row.querySelector('.row-link__acts');
+    expect(acts).not.toBeNull();
+    expect(within(acts as HTMLElement).getByTestId('star-btn-pm-mcp-clients')).toBeInTheDocument();
+    expect(within(acts as HTMLElement).getByTestId('add-plan-pm-mcp-clients')).toBeInTheDocument();
+    expect(
+      within(acts as HTMLElement).getByRole('button', { name: 'Actions for pm-mcp-clients' }),
+    ).toBeInTheDocument();
+  });
+
   it('bounds the explorer’s list column by the shared list-column bound and keeps its fixed state slot', async () => {
     render(ProjectExplorerView);
     await screen.findByTestId('section-all-projects');
@@ -1330,5 +1365,251 @@ describe('the one project page', () => {
 
     const list = screen.getByTestId('triage-list').querySelector('.projects-list');
     expect(list).toHaveClass('projects-list--bounded');
+  });
+
+  describe('the identity marks', () => {
+    /** The explorer with a mark on the open project and none on `pm-mcp-core`. */
+    function explorerWithMarks(): ProjectExplorer {
+      const marked = (project: ProjectExplorer['all_projects'][number]) =>
+        project.project_id === 'pm-mcp-clients'
+          ? { ...project, mark: { letters: 'CL', colour: 'indigo' } }
+          : project;
+      return {
+        ...mockExplorer,
+        favourites: mockExplorer.favourites.map(marked),
+        recent: mockExplorer.recent.map(marked),
+        all_projects: mockExplorer.all_projects.map(marked),
+      };
+    }
+
+    /** Answers the project's own record with its mark and two epics, one of them without a mark. */
+    function arrangeMarks(): void {
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(explorerWithMarks());
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        mark: { letters: 'CL', colour: 'indigo' },
+        plans: [],
+        epics: [
+          {
+            epic_id: 'relay-hardening',
+            title: 'Relay Hardening',
+            running_plans_count: 1,
+            staged_plans_count: 0,
+            plans: [],
+            mark: { letters: 'RH', colour: 'tone:1' },
+          },
+          {
+            epic_id: 'terminal-chat',
+            title: 'Terminal chat',
+            running_plans_count: 0,
+            staged_plans_count: 1,
+            plans: [],
+          },
+        ],
+        alongside_landings: [],
+      });
+    }
+
+    it('draws the mark of a project in its row, and the kind icon for a project without one', async () => {
+      arrangeMarks();
+
+      render(ProjectExplorerView);
+
+      const marked = (await screen.findAllByTestId('project-row-pm-mcp-clients'))[0];
+      const tile = marked.querySelector('.identity-mark') as HTMLElement;
+      expect(tile).toHaveAttribute('title', 'CL');
+      expect(tile).toHaveAttribute('data-hue', 'indigo');
+      // The name follows the mark, so the letters are not read before it.
+      expect(tile).toHaveAttribute('aria-hidden', 'true');
+      expect(marked.querySelector('.kind-mark')).toBeNull();
+      const unmarked = (await screen.findAllByTestId('project-row-pm-mcp-core'))[0];
+      expect(unmarked.querySelector('.identity-mark')).toBeNull();
+      expect(unmarked.querySelector('.kind-mark')).not.toBeNull();
+    });
+
+    it('draws the mark at 24 px in the head of the page and keeps the word project', async () => {
+      arrangeMarks();
+
+      render(ProjectExplorerView);
+
+      const page = await screen.findByTestId('project-page');
+      const identity = page.querySelector('.project-page__identity') as HTMLElement;
+      await waitFor(() => expect(identity.querySelector('.identity-mark')).not.toBeNull());
+      const tile = identity.querySelector('.identity-mark') as HTMLElement;
+      expect(tile).toHaveAttribute('data-size', '24');
+      expect(tile).toHaveAttribute('title', 'CL');
+      expect(identity.querySelector('.subject-mark__word')).toHaveTextContent('project');
+      expect(identity.querySelector('.subject-mark__word')).not.toHaveClass('sr-only');
+    });
+
+    it('draws an epic’s stacked mark over the project’s tile in its row, and the kind icon without one', async () => {
+      arrangeMarks();
+
+      render(ProjectExplorerView);
+
+      const rows = await screen.findByTestId('project-page-work');
+      const marked = (await within(rows).findByText('Relay Hardening')).closest('li') as HTMLElement;
+      const stack = marked.querySelector('.epic-mark') as HTMLElement;
+      expect(stack).toHaveAttribute('title', 'RH');
+      expect(stack.getAttribute('style')).toContain('--identity-back-fill: var(--color-id-indigo);');
+      expect(stack.getAttribute('style')).toContain('--identity-fill: var(--color-id-indigo-tone-1);');
+      const unmarked = within(rows).getByText('Terminal chat').closest('li') as HTMLElement;
+      expect(unmarked.querySelector('.epic-mark')).toBeNull();
+      expect(unmarked.querySelector('.kind-mark')).not.toBeNull();
+    });
+
+    it('publishes the mark of the open project for the trail and the tab’s icon', async () => {
+      arrangeMarks();
+
+      render(ProjectExplorerView);
+
+      await waitFor(() =>
+        expect(get(runtimeStore).currentProjectMark).toEqual({
+          projectId: 'pm-mcp-clients',
+          mark: { letters: 'CL', colour: 'indigo' },
+        }),
+      );
+    });
+
+    it('publishes that a project without a mark has none', async () => {
+      runtimeStore.update((held) => ({
+        ...held,
+        currentProjectMark: { projectId: 'other', mark: { letters: 'XX', colour: 'rust' } },
+      }));
+
+      render(ProjectExplorerView);
+
+      await waitFor(() =>
+        expect(get(runtimeStore).currentProjectMark).toEqual({
+          projectId: 'pm-mcp-clients',
+          mark: null,
+        }),
+      );
+    });
+
+    it.each([...IDENTITY_MARK_EVENTS])(
+      'reads the list and the page again when %s arrives',
+      async (name) => {
+        arrangeMarks();
+        let onEvent: ((event: string, data?: unknown) => void) | undefined;
+        vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+          onEvent = callback as (event: string, data?: unknown) => void;
+          return () => {};
+        });
+        render(ProjectExplorerView);
+        await screen.findByTestId('project-page');
+        await waitFor(() => expect(apiClient.getProjectDetail).toHaveBeenCalledTimes(1));
+        const explorerReads = vi.mocked(apiClient.getProjectExplorer).mock.calls.length;
+
+        onEvent?.(name, { project_id: 'pm-mcp-clients' });
+
+        await waitFor(() => expect(apiClient.getProjectDetail).toHaveBeenCalledTimes(2));
+        expect(apiClient.getProjectExplorer).toHaveBeenCalledTimes(explorerReads + 1);
+      },
+    );
+
+    it('keeps the mark’s fields, with what was chosen in them, when a read again of the project fails', async () => {
+      arrangeMarks();
+      let onEvent: ((event: string, data: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback as (event: string, data: unknown) => void;
+        return () => {};
+      });
+      runtimeStore.update((held) => ({ ...held, objectTab: 'setup' }));
+      render(ProjectExplorerView);
+      const section = await screen.findByTestId('project-mark-section');
+      await within(section).findByRole('radio', { name: 'Lagoon (proposed)' });
+      await fireEvent.click(within(section).getByRole('radio', { name: 'Rust' }));
+      const reads = vi.mocked(apiClient.getProjectDetail).mock.calls.length;
+      vi.mocked(apiClient.getProjectDetail).mockRejectedValue(new Error('offline'));
+
+      // The mark of an epic changed somewhere: the project is read again, and the read fails.
+      onEvent?.('epic.mark_changed', { epic_id: 'relay-hardening' });
+      await waitFor(() =>
+        expect(vi.mocked(apiClient.getProjectDetail).mock.calls.length).toBeGreaterThan(reads),
+      );
+      await waitFor(() =>
+        expect(vi.mocked(apiClient.getProjectDetail).mock.results.at(-1)?.type).toBe('return'),
+      );
+      await vi.mocked(apiClient.getProjectDetail).mock.results.at(-1)?.value.catch(() => undefined);
+      await tick();
+
+      expect(screen.getByTestId('project-mark-section')).toBeInTheDocument();
+      expect(
+        within(screen.getByTestId('project-mark-section')).getByRole('radio', { name: 'Rust' }),
+      ).toBeChecked();
+
+      // The failure is said beside the fields, with the act that reads once more.
+      const unread = screen.getByTestId('project-mark-unread');
+      arrangeMarks();
+      await fireEvent.click(within(unread).getByRole('button', { name: 'Try again' }));
+
+      await waitFor(() => expect(screen.queryByTestId('project-mark-unread')).toBeNull());
+      expect(
+        within(screen.getByTestId('project-mark-section')).getByRole('radio', { name: 'Rust' }),
+      ).toBeChecked();
+    });
+
+    it('offers the mark’s fields in the setup tab on the mark the project holds, and applies a change', async () => {
+      arrangeMarks();
+      const setMark = vi
+        .spyOn(apiClient, 'setProjectMark')
+        .mockResolvedValue({ mark: { letters: 'CL', colour: 'rust', glyph: 'kite' } });
+      runtimeStore.update((held) => ({ ...held, objectTab: 'setup' }));
+
+      render(ProjectExplorerView);
+
+      const section = await screen.findByTestId('project-mark-section');
+      expect(within(section).getByRole('heading', { name: 'Identity mark' })).toBeInTheDocument();
+      expect(within(section).getByRole('textbox', { name: 'Letters' })).toHaveValue('CL');
+      expect(within(section).getByRole('radio', { name: 'Indigo' })).toBeChecked();
+      await within(section).findByRole('radio', { name: 'Lagoon (proposed)' });
+      expect(apiClient.getIdentityMarkProposal).toHaveBeenCalledWith('pm-mcp-clients', undefined);
+
+      await fireEvent.click(within(section).getByRole('radio', { name: 'Glyph' }));
+      await fireEvent.click(within(section).getByRole('radio', { name: 'Kite' }));
+      await fireEvent.click(within(section).getByRole('radio', { name: 'Rust' }));
+      await fireEvent.click(screen.getByTestId('project-mark-editor-save'));
+
+      await waitFor(() =>
+        expect(setMark).toHaveBeenCalledWith('pm-mcp-clients', {
+          letters: 'CL',
+          colour: 'rust',
+          glyph: 'kite',
+        }),
+      );
+      expect(await within(section).findByText('The mark is saved.')).toBeInTheDocument();
+      // The mark is no value of the settings record: no setting is saved with it.
+      expect(apiClient.saveProjectSettings).not.toHaveBeenCalled();
+    });
+
+    it('refuses a pair in use in the setup tab with its holder and the free pairs', async () => {
+      arrangeMarks();
+      vi.spyOn(apiClient, 'setProjectMark').mockRejectedValue(
+        Object.assign(new Error('identity_mark_in_use'), {
+          status: 409,
+          body: {
+            error: 'identity_mark_in_use',
+            holder: 'pm-mcp-core',
+            pair: 'CR',
+            free_pairs: ['CI', 'CN', 'C2'],
+          },
+        }),
+      );
+      runtimeStore.update((held) => ({ ...held, objectTab: 'setup' }));
+      render(ProjectExplorerView);
+      const section = await screen.findByTestId('project-mark-section');
+      await within(section).findByRole('radio', { name: 'Lagoon (proposed)' });
+
+      await fireEvent.input(within(section).getByRole('textbox', { name: 'Letters' }), {
+        target: { value: 'cr' },
+      });
+      await fireEvent.click(screen.getByTestId('project-mark-editor-save'));
+
+      expect(await within(section).findByRole('alert')).toHaveTextContent(
+        'pm-mcp-core uses CR. Free pairs: CI, CN, C2.',
+      );
+    });
   });
 });

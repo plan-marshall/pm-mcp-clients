@@ -17,7 +17,7 @@
   import { subjectKeyFor } from '../chat/routes';
   import type { ChatStore } from '../chat/store';
   import Chip from '../components/Chip.svelte';
-  import KindMark from '../components/KindMark.svelte';
+  import SubjectMark from '../components/SubjectMark.svelte';
   import StatusLabel from '../components/StatusLabel.svelte';
   import EpicIntentPanel from '../components/EpicIntentPanel.svelte';
   import Tabs, { type TabItem } from '../components/Tabs.svelte';
@@ -447,6 +447,22 @@
     setChatOpen(false);
   }
 
+  /**
+   * The record whose marks are the newest: both carry the epic's mark and its project's, and a
+   * read of one can fail while the other answers with a mark that changed.
+   */
+  let marksFrom = $state<'process' | 'resource'>('process');
+  /** The epic's mark and its project's, from the record read last, else from the other. */
+  const shownMarks = $derived.by(() => {
+    const ofProcess = { mark: epic?.mark, project: epic?.project_mark };
+    const ofResource = { mark: shownResource?.mark, project: shownResource?.project_mark };
+    const [first, second] = marksFrom === 'resource' ? [ofResource, ofProcess] : [ofProcess, ofResource];
+    return {
+      mark: first.mark ?? second.mark ?? null,
+      project: first.project ?? second.project ?? null,
+    };
+  });
+
   let epicLoadGeneration = 0;
   async function loadEpic(initial = false) {
     if (!epicId) return;
@@ -464,6 +480,9 @@
     ]);
     if (gen !== epicLoadGeneration) return;
     resourceLoading = false;
+    // The marks come from the record that answered: the process where it did, else the resource.
+    if (process.status === 'fulfilled') marksFrom = 'process';
+    else if (epicResource.status === 'fulfilled') marksFrom = 'resource';
     if (process.status === 'fulfilled') {
       epic = process.value;
       errorCode = null;
@@ -926,7 +945,18 @@
       sideOpen={chatShown}
       onHideSide={hideEpicChat}
     >
-      <span slot="kind"><KindMark kind="epic" /></span>
+      <!-- The head names the epic: its mark replaces the kind icon, hidden beside the title
+           below it, and the kind's word stays as it stood. -->
+      <span slot="kind"
+        ><SubjectMark
+          kind="epic"
+          mark={shownMarks.mark}
+          projectMark={shownMarks.project}
+          size={24}
+          decorative
+          wordHidden={false}
+        /></span
+      >
       <span slot="title" data-testid="epic-title">{epic.title}</span>
       <span slot="id">{epic.epic_id}</span>
 
@@ -981,6 +1011,8 @@
           running={resource?.running ?? null}
           nextPlan={resourceErrorCode === null ? nextPlanId() : ''}
           autoStart={resource?.auto_start ?? null}
+          epicTitle={epic.title}
+          epicMark={shownMarks.mark}
           overlapMaxFiles={resource?.overlap_max_files ?? null}
           onReview={(register) => void openReview(register)}
           onDecompose={decompose}
@@ -1499,6 +1531,13 @@
     gap: var(--space-3);
   }
 
+  /* The plans measure the column they stand in: the object page's body, or the narrow list column
+     beside an open plan. The compact row below asks this container, never the window. */
+  .plans-section {
+    container-type: inline-size;
+    container-name: epic-plans;
+  }
+
   .section-title {
     font-size: var(--text-base);
     font-weight: 600;
@@ -1719,7 +1758,9 @@
     text-align: start;
   }
 
-  @media (max-width: 480px) {
+  /* The compact row. It follows the width of the column the plans stand in, so the list column
+     beside an open plan gets it inside a wide window as a phone does. */
+  @container epic-plans (max-width: 480px) {
     .workstream {
       padding: var(--space-2);
     }
@@ -1738,10 +1779,13 @@
       column-gap: var(--space-1);
     }
 
+    /* The second line holds the id chip, the pull request and the state; it wraps only to give the
+       wait text the line below it. */
     .workstream__row__meta {
       flex: 1 1 100%;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
       column-gap: var(--space-1);
+      row-gap: 2px;
       overflow: hidden;
     }
 
@@ -1749,16 +1793,22 @@
       flex: 0 0 auto;
     }
 
+    /* The chip asks for little and takes what the line has left, so a long id is cut in the chip
+       and never pushes the pull request or the state onto a line of their own. */
     .workstream__row__meta .workstream__row__chip {
       display: inline-flex;
-      flex: 0 1 auto;
+      justify-content: flex-end;
+      flex: 1 1 3rem;
       min-inline-size: 0;
       max-inline-size: 100%;
     }
 
+    /* The state stays one line and keeps the state slot as its least width: the compact row also
+       stands in a column of a wide window, where the dots of a list share one edge. */
     .workstream__row :global(.status-label--fixed) {
       display: inline-flex;
       inline-size: auto;
+      min-inline-size: var(--state-slot-width);
       max-inline-size: none;
       white-space: nowrap;
     }
@@ -1768,20 +1818,23 @@
       overflow-wrap: normal;
     }
 
+    /* Why the plan waits and since when stand on a third line below the row's two and wrap there:
+       a touch screen has no hover that could reach a text cut off with an ellipsis. */
     .workstream__wait {
       display: block;
-      flex: 1 1 0;
-      min-width: 0;
-      max-width: 100%;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      order: 1;
+      flex: 1 1 100%;
+      min-inline-size: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
 
     .workstream__wait > :global(*) {
       display: inline;
     }
+  }
 
+  @media (max-width: 480px) {
     .epic-registers {
       flex-direction: column;
     }

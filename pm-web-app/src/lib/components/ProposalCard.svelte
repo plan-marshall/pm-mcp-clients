@@ -121,8 +121,19 @@
 
   let acceptedRevision = $derived(proposal.state === 'accepted' && proposal.kind !== 'follow_up');
   let acceptedFollowUp = $derived(proposal.state === 'applied' && proposal.kind === 'follow_up');
+  /** The entry the applied follow-up opened, where the record names one. */
+  let openedEntry = $derived((proposal.entry_id ?? '').trim());
   let followUpOpened = $derived(
-    $t('control.chat.follow_up.opened', { project: followUpProject ?? planId }),
+    openedEntry
+      ? $t('control.chat.follow_up.opened_entry', {
+          project: followUpProject ?? planId,
+          entry: openedEntry,
+        })
+      : $t('control.chat.follow_up.opened', { project: followUpProject ?? planId }),
+  );
+  /** The way beside the line: the opened entry itself where it is named, else the start. */
+  let followUpHref = $derived(
+    openedEntry ? `/entries/${encodeURIComponent(openedEntry)}` : '/start',
   );
 
   /**
@@ -204,7 +215,7 @@
       {folded}
     {/if}
     {#if acceptedFollowUp}
-      <Link look="button" href="/start" label={$t('control.chat.card.open')} />
+      <Link look="button" href={followUpHref} label={$t('control.chat.card.open')} />
     {/if}
   </div>
 {:else if isOpen}

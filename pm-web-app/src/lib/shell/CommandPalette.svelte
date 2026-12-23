@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
+  import { runtimeStore } from '../stores/runtime';
   import { get } from 'svelte/store';
   import { t } from '../i18n';
   import {
@@ -16,6 +17,7 @@
     groupFindMatches,
     openCommandPalette,
     resetSearchIndex,
+    readSearchTextAgain,
     searchIndexStore,
     setSearchText,
   } from '../stores/searchIndex';
@@ -33,6 +35,7 @@
   import Button from '../components/Button.svelte';
   import TextField from '../components/TextField.svelte';
   import KindMark from '../components/KindMark.svelte';
+  import SubjectMark from '../components/SubjectMark.svelte';
 
   /**
    * The command palette (UX-P-02, UC-PLN-8): the search button of the top bar and `Ctrl+K`/`⌘K` or
@@ -441,6 +444,19 @@
     $shortcutsStore.find((item) => item.id === 'global.help')?.keys ?? null,
   );
 
+  // The matches carry the marks of their projects and epics, and only the read carries a mark: a
+  // changed mark reads the text of an open palette again. The rows stay until the answer is there,
+  // so the selection stays where the operator put it; a text typed meanwhile wins.
+  let seenMarkChanges = get(runtimeStore).identityMarkChanges ?? 0;
+  $effect(() => {
+    const changes = $runtimeStore.identityMarkChanges ?? 0;
+    if (changes === seenMarkChanges) return;
+    seenMarkChanges = changes;
+    untrack(() => {
+      if (get(commandPaletteOpen)) readSearchTextAgain();
+    });
+  });
+
   onMount(() => {
     const unregister = registerShortcuts([
       {
@@ -571,7 +587,22 @@
                   onclick={() => openRow({ key: matchKey(match), kind: match.kind, match })}
                   onmouseenter={() => (selectedKey = matchKey(match))}
                 >
-                  <KindMark kind={match.kind} wordHidden />
+                  <!-- Projects mix in the matches, so the mark says first whose a match is. A
+                       project or an epic is named by its own mark in place of the kind icon; the
+                       group's heading and the hidden word keep the kind's word. -->
+                  {#if match.kind === 'project'}
+                    <SubjectMark kind="project" mark={match.project?.mark} decorative />
+                  {:else if match.kind === 'epic'}
+                    <SubjectMark
+                      kind="epic"
+                      mark={match.epic?.mark}
+                      projectMark={match.project?.mark}
+                      decorative
+                    />
+                  {:else}
+                    <SubjectMark kind="project" mark={match.project?.mark} alone />
+                    <KindMark kind={match.kind} wordHidden />
+                  {/if}
                   <span class="command-palette__match-title">{plain(match.title)}</span>
                   {#if locationOf(match).length > 0}
                     <span class="command-palette__match-location">{locationOf(match)}</span>

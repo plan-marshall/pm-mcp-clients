@@ -63,18 +63,48 @@ class IdentityLettersRuleTest {
         assertEquals(letters, proposed);
     }
 
+    /**
+     * @param pairs the pairs in use
+     * @return them as the set the rule is given: input of the rule, so it comes from a generator
+     */
+    private static Set<String> taken(String... pairs) {
+        return Generators.fixedValues(List.of(Set.of(pairs))).next();
+    }
+
     static Stream<Arguments> takenChain() {
+        // The pairs taken are the input of the rule; the letters it then proposes stay literal.
         return Stream.of(
-                Arguments.of(Set.of("CL"), "CN"),
-                Arguments.of(Set.of("CL", "CN", "CT", "CS"), "CI"),
-                Arguments.of(Set.of("CL", "CN", "CT", "CS", "CI", "CE"), "C2"));
+                Arguments.of(taken("CL"), "CN"),
+                Arguments.of(taken("CL", "CN", "CT", "CS"), "CI"),
+                Arguments.of(taken("CL", "CN", "CT", "CS", "CI", "CE"), "C2"));
     }
 
     @ParameterizedTest(name = "with {0} taken: {1}")
     @MethodSource("takenChain")
     @DisplayName("a taken pair moves on to the next consonant, then the next letter, then a digit")
     void takenPairsAreSkipped(Set<String> taken, String letters) {
-        var proposed = IdentityLettersRule.propose("clients", List.of(), taken);
+        var name = Generators.fixedValues("clients").next();
+
+        var proposed = IdentityLettersRule.propose(name, List.of(), taken);
+
+        assertEquals(letters, proposed);
+    }
+
+    static Stream<Arguments> takenChainOfCore() {
+        // The pairs taken are the input of the rule; the letters it then proposes stay literal.
+        return Stream.of(
+                Arguments.of(taken("CR"), "CE"),
+                Arguments.of(taken("CR", "CE"), "C2"));
+    }
+
+    @ParameterizedTest(name = "core with {0} taken: {1}")
+    @MethodSource("takenChainOfCore")
+    @DisplayName("the letters after a taken pair start behind the second letter chosen, as core's rule does")
+    void fallbackStartsBehindTheSecondLetter(Set<String> taken, String letters) {
+        // The one name whose second letter is chosen behind its first consonant: the case of the rule.
+        var name = Generators.fixedValues("core").next();
+
+        var proposed = IdentityLettersRule.propose(name, List.of(), taken);
 
         assertEquals(letters, proposed);
     }

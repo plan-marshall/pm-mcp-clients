@@ -1,5 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { get } from 'svelte/store';
+import { cleanup, render, screen } from '@testing-library/svelte';
+import { apiClient } from '../api/client';
+import ProposalCard from '../components/ProposalCard.svelte';
+import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
+import { createChatStore } from './store';
+import type { ChatProposal, ChatResource } from './types';
 
 /**
  * The chat's notices, one test per notice, in English and in German.
@@ -52,6 +59,11 @@ const NOTICES: Array<[key: string, en: string, de: string]> = [
     'control.chat.follow_up.opened',
     'A new plan is being started in {project} with this description; go on with its sources.',
     'Ein neuer Plan wird in {project} mit dieser Beschreibung gestartet; mach mit seinen Quellen weiter.',
+  ],
+  [
+    'control.chat.follow_up.opened_entry',
+    'A new plan is being started in {project} with this description, as entry {entry}; go on with its sources.',
+    'Ein neuer Plan wird in {project} mit dieser Beschreibung gestartet, als Eintrag {entry}; mach mit seinen Quellen weiter.',
   ],
   [
     'control.chat.ended',
@@ -131,5 +143,115 @@ describe('the chat notices', () => {
       );
     }
     expect(english['control.chat.follow_up.opened']).toContain('go on with its sources');
+  });
+});
+
+/**
+ * The notice of an accepted follow-up, from the `chat.proposal` payload to the line the card shows:
+ * the store carries the payload's `entry_id`, and the notice names the entry by it where the record
+ * carries one. The expected lines are literals, the words of the contract.
+ */
+describe('the notice of an accepted follow-up', () => {
+  const FOLLOW_UP: ChatProposal = {
+    turn_id: 't-prop',
+    reply_turn_id: 't-1',
+    kind: 'follow_up',
+    summary: 'Codeberg issues, second pass',
+    applies: null,
+    before: null,
+    after: 'Read the Codeberg issues the first pass left open.',
+    state: 'open',
+    finding: null,
+  };
+  const CHAT: ChatResource = {
+    id: 'chat-1',
+    subject: { kind: 'plan', id: 'codeberg-issues' },
+    role: { name: 'planner', model: 'sonnet' },
+    scope: 'archive',
+    state: 'chat.read-back',
+    context: { knows: [], as_of: '2026-11-27T10:00:00Z' },
+    proposal: FOLLOW_UP,
+    turns: [],
+    before: null,
+  };
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    currentLocale.set('en');
+    messagesStore.set(loadMessages('en'));
+  });
+
+  /**
+   * @param payload the members the `chat.proposal` event adds to the applied follow-up
+   * @returns the proposal as the store keeps it after the event
+   */
+  async function appliedFollowUp(payload: { entry_id?: string }): Promise<ChatProposal> {
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'request').mockResolvedValue(CHAT);
+    const store = createChatStore({ kind: 'plan', id: 'codeberg-issues' });
+    await store.connect();
+
+    onEvent?.('chat.proposal', {
+      chat_id: 'chat-1',
+      turn_id: 't-prop',
+      reply_turn_id: 't-1',
+      kind: 'follow_up',
+      state: 'applied',
+      ...payload,
+    });
+
+    await vi.waitFor(() => expect(get(store).chat?.proposal?.state).toBe('applied'));
+    const proposal = get(store).chat?.proposal;
+    store.disconnect();
+    if (!proposal) {
+      throw new Error('the store kept no proposal');
+    }
+    return proposal;
+  }
+
+  it.each([
+    [
+      'en',
+      'A new plan is being started in pm-mcp-clients with this description, as entry codeberg-issues-2; go on with its sources.',
+    ],
+    [
+      'de',
+      'Ein neuer Plan wird in pm-mcp-clients mit dieser Beschreibung gestartet, als Eintrag codeberg-issues-2; mach mit seinen Quellen weiter.',
+    ],
+  ] as const)('names the opened entry by the payload’s entry_id (%s)', async (locale, line) => {
+    currentLocale.set(locale);
+    messagesStore.set(loadMessages(locale));
+    const proposal = await appliedFollowUp({ entry_id: 'codeberg-issues-2' });
+
+    render(ProposalCard, { props: { proposal, followUpProject: 'pm-mcp-clients' } });
+
+    expect(screen.getByTestId('proposal-folded')).toHaveTextContent(line);
+    // The way beside the line leads to that entry, not to the list of starts.
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/entries/codeberg-issues-2');
+  });
+
+  it.each([
+    [
+      'en',
+      'A new plan is being started in pm-mcp-clients with this description; go on with its sources.',
+    ],
+    [
+      'de',
+      'Ein neuer Plan wird in pm-mcp-clients mit dieser Beschreibung gestartet; mach mit seinen Quellen weiter.',
+    ],
+  ] as const)('reads as before where the payload names no entry (%s)', async (locale, line) => {
+    currentLocale.set(locale);
+    messagesStore.set(loadMessages(locale));
+    const proposal = await appliedFollowUp({});
+
+    render(ProposalCard, { props: { proposal, followUpProject: 'pm-mcp-clients' } });
+
+    expect(screen.getByTestId('proposal-folded')).toHaveTextContent(line);
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/start');
   });
 });

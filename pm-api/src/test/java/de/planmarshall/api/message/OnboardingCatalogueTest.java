@@ -9,8 +9,10 @@
  */
 package de.planmarshall.api.message;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
@@ -20,9 +22,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.onboarding.ConsentKind;
 
 @DisplayName("Onboarding and machine settings catalogue")
+@EnableGeneratorController
 class OnboardingCatalogueTest {
 
     @ParameterizedTest
@@ -65,6 +70,23 @@ class OnboardingCatalogueTest {
             assertTrue(en.containsKey(key), "Key '" + key + "' must exist in onboarding.en.properties");
             assertFalse(en.get(key).isBlank(), "Value for '" + key + "' must not be blank");
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("the unavailable-store title says so, names the store and is neither the choose nor the check title")
+    void shouldTitleTheUnavailableStore(String locale) {
+        var store = Generators.letterStrings(3, 24).next();
+
+        var title = MessageCatalogue.format(locale, "onboard.store.unavailable.title", Map.of("store", store));
+
+        assertAll(
+                () -> assertEquals("en".equals(locale) ? "The " + store + " is not available now"
+                        : store + " ist jetzt nicht verf\u00fcgbar", title),
+                () -> assertTrue(MessageCatalogue.get(locale, "onboard.store.unavailable.title")
+                        .contains("{store}"), "the title takes the store's name"),
+                () -> assertNotEquals(MessageCatalogue.get(locale, "onboard.store.choose.title"), title),
+                () -> assertNotEquals(MessageCatalogue.get(locale, "onboard.store.check.title"), title));
     }
 
     @Test

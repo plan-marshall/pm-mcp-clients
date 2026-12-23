@@ -5,6 +5,7 @@
   import { formatDay, formatTime as formatInstant } from '../display/format';
   import Button from '../components/Button.svelte';
   import KindMark, { type Kind } from '../components/KindMark.svelte';
+  import SubjectMark from '../components/SubjectMark.svelte';
   import Link from '../components/Link.svelte';
   import RowMenu from '../components/RowMenu.svelte';
   import StatusLabel from '../components/StatusLabel.svelte';
@@ -13,7 +14,13 @@
   import ErrorState from '../components/ErrorState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import TriagePage, { type Level } from '../templates/TriagePage.svelte';
-  import { apiClient, normaliseReportItem, type ReportItem, type ReportsPage } from '../api/client';
+  import {
+    apiClient,
+    normaliseReportItem,
+    type IdentityMarkRecord,
+    type ReportItem,
+    type ReportsPage,
+  } from '../api/client';
   import { actFailureText, errorCodeOf } from '../api/errors';
   import { pathForRoute } from '../routes';
   import { runtimeStore, openProjectInExplorer, refreshReportsCount, navigateTo, announceNavigation } from '../stores/runtime';
@@ -21,6 +28,7 @@
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
   import CompletionReportView from './CompletionReportView.svelte';
   import { REPORTS_EVENTS, handlesReportsViewEvent } from './reportsEvents';
+  import { changesIdentityMark } from '../stores/refreshEvents';
 
   /**
    * The group key of the reports the machine itself writes (`system.*`); it stands apart. The NUL
@@ -51,6 +59,8 @@
   let hasShownList = $state(false);
   /** The generation of the newest list read; an answer older than it is dropped. */
   let loadGeneration = 0;
+  /** Whether the older reports were added to the list, which a read of the marks then covers too. */
+  let olderShown = false;
   /** How many list mutations an event made, so a snapshot taken before one is not applied. */
   let listEpoch = 0;
 
@@ -150,6 +160,10 @@
     epicGroups: Record<string, ReportItem[]>;
     planItems: ReportItem[];
     projectItems: ReportItem[];
+    /** The project's identity mark, from the first of its reports that carries one. */
+    mark: IdentityMarkRecord | null;
+    /** The identity mark of each epic of the group, from the first of its reports that carries one. */
+    epicMarks: Record<string, IdentityMarkRecord | null>;
   }
 
   /** The normalized query tokens, computed once per keystroke rather than once per item. */
@@ -190,13 +204,18 @@
           epicGroups: {},
           planItems: [],
           projectItems: [],
+          mark: null,
+          epicMarks: {},
         };
       }
       const group = projectMap[key];
+      // A machine report can name the project that happened to run; its group is the machine's.
+      if (!group.isMachine) group.mark ??= item.from?.project_mark ?? null;
       if (item.from?.epic) {
         if (!group.epicGroups[item.from.epic]) {
           group.epicGroups[item.from.epic] = [];
         }
+        group.epicMarks[item.from.epic] ??= item.from.epic_mark ?? null;
         group.epicGroups[item.from.epic].push(item);
       } else if (item.from?.plan) {
         group.planItems.push(item);
@@ -480,6 +499,9 @@
 
     if (requestedReportId && !requestedReport && isMounted) {
       if ($runtimeStore.selectedReportId !== requestedReportId) return;
+      // The report read by its id brings a row too: a mark that changes meanwhile is read once
+      // the row is there.
+      rowReads += 1;
       try {
         const fetched = await apiClient.getReport(requestedReportId);
         if (!isMounted || $runtimeStore.selectedReportId !== requestedReportId) return;
@@ -491,6 +513,9 @@
         }
       } catch {
         // Not found
+      } finally {
+        rowReads -= 1;
+        readOwedMarks();
       }
     }
 
@@ -538,6 +563,11 @@
   });
 
   function handleEvent(event: string, data: unknown) {
+    // A report names its project and its epic by their marks, and only the read carries a mark.
+    if (isMounted && changesIdentityMark(event)) {
+      void readMarksAgain();
+      return;
+    }
     if (!isMounted || !handlesReportsViewEvent(event)) return;
     if (event === REPORTS_EVENTS.SENT) {
       // The runtime announces a report wrapped as `{ report: … }`; a fixture may send it bare.
@@ -604,6 +634,7 @@
   async function loadReports() {
     const generation = ++loadGeneration;
     const epochAtStart = listEpoch;
+    rowReads += 1;
     // The refresh form of the loading pattern: a list that was ever on screen is not replaced by
     // skeletons — that would take the scroll position, the focus and an open row menu with it.
     // Only a read before the page was shown draws the skeletons.
@@ -657,6 +688,8 @@
         isLoading = false;
         refreshing = false;
       }
+      rowReads -= 1;
+      readOwedMarks();
     }
   }
 
@@ -686,10 +719,88 @@
     await (action ?? loadReports)();
   }
 
+  /** Counts the reads of the marks: the one asked for last is the one that is drawn. */
+  let marksRead = 0;
+  /** The reads on their way that bring rows: the list's and the one for the older reports. */
+  let rowReads = 0;
+  /** Whether a mark changed while such a read ran, which reads the marks when the last has ended. */
+  let marksOwed = false;
+
+  /** Reads the marks a row-bringing read left owed, once none of those reads runs any more. */
+  function readOwedMarks(): void {
+    if (!marksOwed || rowReads > 0 || !isMounted) return;
+    marksOwed = false;
+    void readMarksAgain();
+  }
+
+  /**
+   * Reads the marks of the projects and epics the rows name again, and changes nothing else. The
+   * rows stay as they are: the older ones that were shown and a row kept beside its open detail
+   * are neither dropped nor read for their state. The marks come from the reports the runtime
+   * serves now, and for a project or an epic none of them names any more, from the project itself.
+   */
+  async function readMarksAgain(): Promise<void> {
+    if (rowReads > 0) {
+      // A read that brings rows is on its way and may have been answered before the mark
+      // changed: the marks are read once it has put its rows on screen.
+      marksOwed = true;
+      return;
+    }
+    const read = ++marksRead;
+    const projectMarks = new Map<string, IdentityMarkRecord | null>();
+    const epicMarks = new Map<string, IdentityMarkRecord | null>();
+    const epicKey = (project: string, epic: string): string => `${project}\n${epic}`;
+    const pages = await Promise.all([
+      apiClient.getReports().catch(() => null),
+      olderShown ? apiClient.getReports(true).catch(() => null) : null,
+    ]);
+    for (const row of pages.flatMap((page) => page?.items ?? [])) {
+      const project = row.from?.project;
+      if (!project) continue;
+      projectMarks.set(project, row.from?.project_mark ?? null);
+      if (row.from?.epic) epicMarks.set(epicKey(project, row.from.epic), row.from.epic_mark ?? null);
+    }
+    const unread = new Set<string>();
+    for (const row of items) {
+      const project = row.from?.project;
+      if (!project) continue;
+      const epic = row.from?.epic;
+      if (!projectMarks.has(project) || (epic && !epicMarks.has(epicKey(project, epic)))) {
+        unread.add(project);
+      }
+    }
+    await Promise.all(
+      [...unread].map(async (project) => {
+        const detail = await apiClient.getProjectDetail(project).catch(() => null);
+        if (!detail) return;
+        projectMarks.set(project, detail.mark ?? null);
+        for (const epic of detail.epics ?? []) {
+          epicMarks.set(epicKey(project, epic.epic_id), epic.mark ?? null);
+        }
+      }),
+    );
+    if (!isMounted || read !== marksRead) return;
+    items = items.map((row) => {
+      const project = row.from?.project;
+      if (!row.from || !project || !projectMarks.has(project)) return row;
+      const epic = row.from.epic ? epicKey(project, row.from.epic) : null;
+      return {
+        ...row,
+        from: {
+          ...row.from,
+          project_mark: projectMarks.get(project) ?? null,
+          epic_mark: epic && epicMarks.has(epic) ? (epicMarks.get(epic) ?? null) : row.from.epic_mark,
+        },
+      };
+    });
+  }
+
   async function loadOlder() {
     isLoadingOlder = true;
+    rowReads += 1;
     try {
       const page: ReportsPage = await apiClient.getReports(true);
+      olderShown = true;
       const existingIds = new Set(items.map((i) => i.id));
       const newItems = (page.items || []).filter((i) => !existingIds.has(i.id));
       items = [...items, ...newItems];
@@ -700,6 +811,8 @@
       actionError = actFailureText(err, $t('report.list.older_failed'));
     } finally {
       isLoadingOlder = false;
+      rowReads -= 1;
+      readOwedMarks();
     }
   }
 
@@ -1296,7 +1409,11 @@
         {#each groupedReports as pGroup (pGroup.key)}
           <section class="project-section">
             <h2 class="project-header">
-              <KindMark kind={pGroup.isMachine ? 'machine' : 'project'} wordHidden />
+              {#if pGroup.isMachine}
+                <KindMark kind="machine" wordHidden />
+              {:else}
+                <SubjectMark kind="project" mark={pGroup.mark} decorative />
+              {/if}
               <span class="project-title">
                 {pGroup.isMachine ? $t('report.list.machine') : pGroup.key}
               </span>
@@ -1307,7 +1424,12 @@
               {#each Object.entries(pGroup.epicGroups) as [epicName, epicItems] (epicName)}
                 <div class="epic-section">
                   <h3 class="epic-header">
-                    <KindMark kind="epic" wordHidden />
+                    <SubjectMark
+                      kind="epic"
+                      mark={pGroup.epicMarks[epicName]}
+                      projectMark={pGroup.mark}
+                      decorative
+                    />
                     <span class="epic-title">{epicName}</span>
                   </h3>
                   <div class="items-list list-rows">
@@ -1396,7 +1518,19 @@
   >
     <div class="report-card__header">
       <span class="report-card__lead">
-        <KindMark kind={kindMarkOf(item)} wordHidden />
+        <!-- A report about the project or the epic itself is led by that one's mark. Its subject is
+             the report's own line, not the name, so the letters are the mark's name here. -->
+        {#if kindMarkOf(item) === 'project'}
+          <SubjectMark kind="project" mark={item.from?.project_mark} />
+        {:else if kindMarkOf(item) === 'epic'}
+          <SubjectMark
+            kind="epic"
+            mark={item.from?.epic_mark}
+            projectMark={item.from?.project_mark}
+          />
+        {:else}
+          <KindMark kind={kindMarkOf(item)} wordHidden />
+        {/if}
         <span class="report-card__subject" class:report-card__subject--unread={unread}>
           {item.subject}
         </span>

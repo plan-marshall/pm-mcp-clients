@@ -11,6 +11,7 @@ import {
   type ProcessNode,
   type ProcessTree,
   type EpicResource,
+  type IdentityMarkRecord,
 } from '../api/client';
 import {
   matchPath,
@@ -49,7 +50,7 @@ import {
 import { formatTime } from '../display/format';
 import { actFailureReason, errorCodeOf } from '../api/errors';
 import { isLoopbackSession } from '../utils/loopback';
-import { refreshesProjectView, PROJECT_REFRESH_EVENTS } from './refreshEvents';
+import { changesIdentityMark, refreshesProjectView, PROJECT_REFRESH_EVENTS } from './refreshEvents';
 import { handleNeedsOperatorChanged, loadAttention, resetAttention } from './attention';
 
 export type { AppRoute, RouteParams };
@@ -129,6 +130,12 @@ export interface RuntimeState {
   /** What the column engine announces after a window shift, in the frame's polite live region. */
   quietNavigationNotice?: string | null;
   projectEventNotice?: string | null;
+  /**
+   * Counts the events that announce a changed identity mark. A place that draws a mark from a
+   * record of its own reads that record again when the count moves; unlike the notice above, a
+   * later project event in the same chunk of the stream never replaces it.
+   */
+  identityMarkChanges?: number;
   selectedPlanId?: string | null;
   selectedEpicId?: string | null;
   selectedProjectId?: string | null;
@@ -183,6 +190,11 @@ export interface RuntimeState {
   currentEpicTitle?: EpicTitle | null;
   /** The display name of the project the Projects lens shows, for the trail. */
   currentProjectTitle?: string | null;
+  /**
+   * The identity mark of the project a view shows, with the project it was read for, so the trail
+   * and the tab's icon draw it and never lend it to another project.
+   */
+  currentProjectMark?: { projectId: string; mark?: IdentityMarkRecord | null } | null;
   /** The title of the decision the decisions view shows, for the trail. */
   currentDecisionTitle?: string | null;
   /** The title of the report the reports view shows, for the trail. */
@@ -246,6 +258,7 @@ const initialState: RuntimeState = {
   quietDecisionNotice: null,
   quietNavigationNotice: null,
   projectEventNotice: null,
+  identityMarkChanges: 0,
   selectedPlanId: null,
   selectedEpicId: null,
   selectedProjectId: null,
@@ -281,6 +294,7 @@ const initialState: RuntimeState = {
   currentEpicResource: null,
   currentEpicTitle: null,
   currentProjectTitle: null,
+  currentProjectMark: null,
   currentDecisionTitle: null,
   currentReportTitle: null,
   currentOnboardingProjectName: null,
@@ -1731,6 +1745,66 @@ function handleCleanupEvent(event: string, data: unknown): void {
   void fallBackFromCleanup(payload.job_id ?? null);
 }
 
+/** Counts the reads of the held epic that mark events started. */
+let heldEpicReads = 0;
+
+/** The selected epic a mark changed for while the shell did not hold it yet, or `null`. */
+let heldEpicReadOwedFor: string | null = null;
+
+/**
+ * Reads the epic the shell holds again, for its mark and its project's: the trail and the tab draw
+ * them on every route of the epic, also on one whose view reads the epic only once. A failed read
+ * and an epic that is no longer the one held change nothing.
+ */
+async function readCurrentEpicResourceAgain(): Promise<void> {
+  const state = get(runtimeStore);
+  const held = state.currentEpicResource;
+  if (!held) {
+    // A view that holds its epic once may be reading it right now, and its answer can be the one
+    // of before the change: the epic is read again once it is held.
+    heldEpicReadOwedFor = state.selectedEpicId ?? null;
+    return;
+  }
+  heldEpicReadOwedFor = null;
+  // The read asked for last is the one that is kept: an older answer that arrives after it
+  // would put the mark of before back.
+  const read = ++heldEpicReads;
+  const fresh = await apiClient.getEpicResource(held.epic_id).catch(() => null);
+  if (read !== heldEpicReads || fresh?.epic_id !== held.epic_id) return;
+  runtimeStore.update((s) =>
+    s.currentEpicResource?.epic_id === held.epic_id ? { ...s, currentEpicResource: fresh } : s,
+  );
+}
+
+// The epic a mark event found selected and not yet held is read again when it comes to be held.
+runtimeStore.subscribe((state) => {
+  const owedFor = heldEpicReadOwedFor;
+  const held = state.currentEpicResource;
+  if (owedFor === null || !held) return;
+  heldEpicReadOwedFor = null;
+  if (held.epic_id === owedFor) void readCurrentEpicResourceAgain();
+});
+
+/**
+ * Notes an event the project views read again for, and counts it where it changed an identity
+ * mark: the places that draw a mark from their own record follow the count.
+ *
+ * @param event the name of the event
+ */
+function handleProjectViewEvent(event: string): void {
+  const marks = changesIdentityMark(event) ? 1 : 0;
+  runtimeStore.update((s) => ({
+    ...s,
+    projectEventNotice: `${event}_${Date.now()}`,
+    identityMarkChanges: (s.identityMarkChanges ?? 0) + marks,
+  }));
+  if (marks === 0) return;
+  // The list of what waits names the project and the epic of every row by their marks, and
+  // only the read carries a mark: the list is read again, as every view reads its own record.
+  void handleNeedsOperatorChanged();
+  void readCurrentEpicResourceAgain();
+}
+
 export function handleRuntimeEvent(event: string, data: unknown): void {
   if (event === 'stream.closed') {
     if ((data as { reason?: string })?.reason === 'listener_closed') {
@@ -1747,7 +1821,7 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
   } else if (CLEANUP_EVENTS.has(event)) {
     handleCleanupEvent(event, data);
   } else if (refreshesProjectView(event)) {
-    runtimeStore.update((s) => ({ ...s, projectEventNotice: `${event}_${Date.now()}` }));
+    handleProjectViewEvent(event);
   } else if (event === 'onboarding.step_completed') {
     void loadOnboardingState();
   } else if (event === 'machine.settings_changed') {

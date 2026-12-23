@@ -6,11 +6,18 @@
   import NumberField from './NumberField.svelte';
   import Button from './Button.svelte';
   import FormStatus from './FormStatus.svelte';
+  import IdentityMarkEditor from './IdentityMarkEditor.svelte';
+  import type { IdentityMarkRecord } from '../api/client';
 
   /**
    * Epic settings dialogue (`work-actions.adoc` § An Epic's Settings): shows the epic's existing
    * values (`auto_start`, `overlap_max_files`, `scope`) without inventing origins the epic resource
    * does not serve, and applies editable changes through the host's action callbacks.
+   *
+   * The epic's identity mark stands in a group of its own, with its own _Save the mark_: it is no
+   * value of the epic's settings, so it is set by its own act and never with _Save_
+   * (starting-work.adoc, the identity mark). The group is drawn where the host names the epic's
+   * project, which the proposal and the tile behind are read for.
    */
   interface Props {
     /** Identifier of the epic whose settings are shown. */
@@ -19,6 +26,14 @@
     open?: boolean;
     /** Whether an action is currently running in the host. */
     busy?: boolean;
+    /** The project of the epic; without it the dialogue shows no identity mark. */
+    projectId?: string;
+    /** The epic's title, which its letters are proposed from; the id stands in without one. */
+    epicTitle?: string;
+    /** The mark the epic holds, where it holds one. */
+    mark?: IdentityMarkRecord | null;
+    /** Whether the epic has ended: an ended epic keeps its mark, and the group is not offered. */
+    ended?: boolean;
     /** Current automatic-start value of the epic. */
     autoStart: boolean;
     /** Current common-files limit (`overlap_max_files`) of the epic. */
@@ -53,6 +68,10 @@
     epicId,
     open = false,
     busy = false,
+    projectId = '',
+    epicTitle = '',
+    mark = null,
+    ended = false,
     autoStart,
     commonFiles,
     scope,
@@ -303,6 +322,21 @@
     </section>
   </form>
 
+  {#if open && projectId && !ended}
+    <section class="epic-settings__group epic-settings__mark" data-testid="epic-settings-mark">
+      <h3>{$t('common.mark.title')}</h3>
+      <IdentityMarkEditor
+        subject="epic"
+        {projectId}
+        {epicId}
+        title={epicTitle || epicId}
+        current={mark}
+        disabled={busy}
+        testid="epic-settings-mark-editor"
+      />
+    </section>
+  {/if}
+
   <svelte:fragment slot="footer">
     <div class="epic-settings__footer">
       <FormStatus
@@ -345,6 +379,13 @@
   .epic-settings__group h3 {
     margin: 0;
     font-size: var(--text-base);
+  }
+
+  /* The mark is saved by its own act: a rule sets its group apart from the form above it. */
+  .epic-settings__mark {
+    margin-block-start: var(--space-4);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
   }
 
   .epic-settings__row {

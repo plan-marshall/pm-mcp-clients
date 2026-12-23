@@ -6,6 +6,18 @@
  */
 
 /**
+ * The two events that announce a set or changed identity mark, of a project and of an epic.
+ * <p>
+ * A client reads the record again on either and never draws from the event's payload: the runtime's
+ * events name the subject and its letters, not the whole mark, and only the read carries the mark
+ * as every place draws it. So a mark changed in another browser shows without a reload.
+ */
+export const IDENTITY_MARK_EVENTS: readonly string[] = [
+  'project.mark_changed',
+  'epic.mark_changed',
+];
+
+/**
  * The events of the project stream that change what the explorer and the runtime store show.
  * <p>
  * The closed `EventName` catalogue holds `project.changed` for this stream and no name for a release
@@ -13,8 +25,14 @@
  * the act as `project.changed` beside its own `project.released` payload event
  * (`MockRuntimeEngine`, release), and the enrolment does the same — so the refresh survives on the
  * catalogued name, and no view refreshes differently from before.
+ * <p>
+ * A changed mark is one of them: the project rows carry the project's mark and the epic rows the
+ * epic's.
  */
-export const PROJECT_REFRESH_EVENTS: readonly string[] = ['project.changed'];
+export const PROJECT_REFRESH_EVENTS: readonly string[] = [
+  'project.changed',
+  ...IDENTITY_MARK_EVENTS,
+];
 
 /**
  * The events of the entry stream that change what the entry resource holds: its sources, their
@@ -49,6 +67,15 @@ export const PLAN_PROCESS_REFRESH_EVENTS: readonly string[] = [
  */
 export function refreshesProjectView(event: string): boolean {
   return PROJECT_REFRESH_EVENTS.includes(event);
+}
+
+/**
+ * @param event the event name the stream delivered
+ * @returns `true` when the event announces a changed identity mark, so every place that draws a
+ *   mark reads its record again
+ */
+export function changesIdentityMark(event: string): boolean {
+  return IDENTITY_MARK_EVENTS.includes(event);
 }
 
 /**

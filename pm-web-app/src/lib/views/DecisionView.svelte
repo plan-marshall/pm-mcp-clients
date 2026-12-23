@@ -22,12 +22,15 @@
   import TriagePage, { type Level, type PinnedRow } from '../templates/TriagePage.svelte';
   import { actFailureText, errorCodeOf } from '../api/errors';
   import { DECISION_EVENTS, handlesDecisionViewEvent } from './decisionEvents';
+  import { changesIdentityMark } from '../stores/refreshEvents';
   import {
     apiClient,
     type DecisionEnvelope,
     type DecisionPart,
     type DecisionInterpretation,
+    type IdentityMarkRecord,
   } from '../api/client';
+  import SubjectMark from '../components/SubjectMark.svelte';
   import {
     runtimeStore,
     refreshDecisionsCount,
@@ -201,6 +204,8 @@
     key: string;
     title: string;
     items: DecisionEnvelope[];
+    /** The project's identity mark, from the first of its decisions that carries one. */
+    mark: IdentityMarkRecord | null;
   }
 
   /** The matching decisions grouped by the project they belong to, in the list's order. */
@@ -214,6 +219,7 @@
       key,
       title: key === '' ? $t('decisions.list.other_group') : key,
       items,
+      mark: key === '' ? null : (items.find((dec) => dec.project_mark)?.project_mark ?? null),
     }));
   });
 
@@ -874,6 +880,12 @@
   }
 
   function handleEvent(event: string, data: unknown) {
+    // A decision names its project by the project's mark, and only the read carries a mark. The
+    // banner of an act stays: a changed mark answers for no act.
+    if (isMounted && changesIdentityMark(event)) {
+      void loadDecisions(true);
+      return;
+    }
     if (!isMounted || !handlesDecisionViewEvent(event)) return;
     if (event === DECISION_EVENTS.OPENED) {
       sawDecisionEvent = true;
@@ -1938,6 +1950,10 @@
           {#each groups as group (group.key)}
             <section class="decisions-group" data-testid="decisions-group">
               <h3 class="decisions-group__head">
+                <!-- Projects mix in this list, and the head is the row that names each: its mark
+                     stands first. The name follows, so the letters are not read before it; a
+                     project without a mark keeps the head as it was. -->
+                <SubjectMark kind="project" mark={group.mark} alone decorative />
                 <span class="decisions-group__title">{group.title}</span>
                 <CountBadge
                   count={group.items.length}

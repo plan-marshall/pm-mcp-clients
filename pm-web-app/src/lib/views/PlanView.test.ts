@@ -22,7 +22,7 @@ import { workflowIconUrl } from '../icons/workflowIcons';
 import { formatTime } from '../display/format';
 import { runtimeStore, openPlanView, adoptRouteFromLocation } from '../stores/runtime';
 import { resetChatStores } from '../chat/registry';
-import { PLAN_PROCESS_REFRESH_EVENTS } from '../stores/refreshEvents';
+import { IDENTITY_MARK_EVENTS, PLAN_PROCESS_REFRESH_EVENTS } from '../stores/refreshEvents';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { styleRulesOf } from '../../test/templateStyle';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -3856,6 +3856,27 @@ describe('PlanView head on the object page (PLAN-55 D1)', () => {
 
     expect(getDecisions).toHaveBeenCalledTimes(1);
   });
+
+  it.each([...IDENTITY_MARK_EVENTS])(
+    'reads the process again when %s announces a changed mark, which the trail draws',
+    async (event) => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+      const getPlanProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(headPlan({}));
+      let onEvent: ((event: string, data?: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback;
+        return () => {};
+      });
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      const reads = getPlanProcess.mock.calls.length;
+
+      onEvent?.(event, { project_id: 'pm-mcp-clients', epic_id: 'relay-hardening' });
+
+      await waitFor(() => expect(getPlanProcess).toHaveBeenCalledTimes(reads + 1));
+    },
+  );
 
   it('renders the decision opened in place beside the plan, and closes back to it', async () => {
     vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(

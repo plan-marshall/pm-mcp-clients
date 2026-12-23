@@ -462,6 +462,35 @@ class IdentityMarkScenarioTest {
     }
 
     @Test
+    @DisplayName("the proposal for an epic that holds a mark leaves its own pair and tone out of the taken ones")
+    void proposalForAnEpicThatHoldsAMark() throws Exception {
+        try (var mock = Mock.start()) {
+            // The title whose letters the rule proposes as RH, and the mark the epic is started with.
+            var title = Generators.fixedValues("Relay Hardening").next();
+            var held = mark(Generators.fixedValues("RH").next(), Generators.fixedValues("tone:1").next());
+            var request = new LinkedHashMap<String, Object>();
+            request.put("title", title);
+            request.put("objective", Generators.letterStrings(8, 20).next());
+            request.put("mark", held);
+            var started = mock.send("POST", "/api/v1/projects/pm-mcp-clients/epics/start", request);
+            var query = "/api/v1/identity-mark/proposal?project_id=pm-mcp-clients&title="
+                    + title.replace(" ", "%20");
+
+            var own = mock.get(query + "&epic_id=" + body(started).get("id"));
+            var another = mock.get(query);
+
+            assertAll(
+                    () -> assertEquals(201, started.status(), started.bodyText()),
+                    () -> assertEquals(200, own.status(), own.bodyText()),
+                    () -> assertEquals(mark("RH", "tone:1"), body(own)),
+                    // Without the epic's id the read is for one not started yet: RH and the tone are held.
+                    () -> assertEquals(200, another.status(), another.bodyText()),
+                    () -> assertNotEquals("RH", body(another).get("letters"), another.bodyText()),
+                    () -> assertEquals("tone:2", body(another).get("colour"), another.bodyText()));
+        }
+    }
+
+    @Test
     @DisplayName("an epic's mark is changed in its settings")
     void epicSettingsChange() throws Exception {
         try (var mock = Mock.start()) {

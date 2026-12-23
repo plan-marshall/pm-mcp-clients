@@ -5472,14 +5472,20 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return false;
     }
 
-    /** A proposal for a project, or with a {@code title} for an epic of that project. */
+    /**
+     * A proposal for a project, or with a {@code title} for an epic of that project. An {@code epic_id}
+     * names the epic the proposal is for: its own pair and tone are then not among the taken ones, so
+     * the settings of an epic that holds a mark are offered that mark again.
+     */
     private void handleIdentityMarkProposal(MockHttpRequest request, MockHttpResponse response)
             throws IOException {
         String projectId;
         String title;
+        String epicId;
         try {
             projectId = queryParameter(request, KEY_PROJECT_ID);
             title = queryParameter(request, KEY_TITLE);
+            epicId = queryParameter(request, KEY_EPIC_ID);
         } catch (IllegalArgumentException _) {
             response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS,
                     KEY_MESSAGE, "The query has malformed percent-encoding"));
@@ -5489,9 +5495,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS, KEY_MESSAGE, "project_id is required"));
             return;
         }
+        // The epic the proposal is for, where the read names one: its own pair and tone are not taken.
+        var ownEpic = epicId == null || epicId.isBlank() ? null : epicId;
         var proposal = title == null || title.isBlank()
                 ? MockIdentityMarks.proposeProject(projectId, otherActiveProjects(projectId))
-                : MockIdentityMarks.proposeEpic(title, otherActiveEpics(projectId, null));
+                : MockIdentityMarks.proposeEpic(title, otherActiveEpics(projectId, ownEpic));
         response.json(200, proposal.toMap());
     }
 

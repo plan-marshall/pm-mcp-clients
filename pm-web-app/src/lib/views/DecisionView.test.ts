@@ -9,6 +9,7 @@ import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type DecisionEnvelope } from '../api/client';
 import { ClientError } from '../api/errors';
 import { ruleOf, stylesheetOf, withoutComments } from '../test/stylesheet';
+import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
 
 /**
  * `DecisionView` as the decisions lens (`decisions.adoc`): the open decisions in the list column and
@@ -586,6 +587,60 @@ describe('DecisionView component', () => {
       expect(head).toHaveTextContent('pm-mcp-clients');
       expect(within(head).getByTestId('count-badge')).toHaveTextContent('2');
     });
+
+    it('puts the project’s identity mark first in the head of its group, hidden beside the name', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        { ...mockDecision, project_mark: { letters: 'CL', colour: 'indigo' } },
+        mockWaiver,
+      ]);
+
+      render(DecisionView);
+      await screen.findByText('Decisions');
+
+      const head = document.querySelector('.decisions-group__head') as HTMLElement;
+      const mark = head.querySelector('.identity-mark') as HTMLElement;
+      expect(mark).toHaveAttribute('title', 'CL');
+      expect(mark).toHaveAttribute('aria-hidden', 'true');
+      expect(head.firstElementChild?.contains(mark)).toBe(true);
+      expect(head).toHaveTextContent('pm-mcp-clients');
+    });
+
+    it('draws no mark in the head of a project whose decisions carry none', async () => {
+      render(DecisionView);
+      await screen.findByText('Decisions');
+
+      const head = document.querySelector('.decisions-group__head') as HTMLElement;
+      expect(head.querySelector('.identity-mark, .kind-mark')).toBeNull();
+      expect(head.firstElementChild).toHaveClass('decisions-group__title');
+    });
+
+    it.each([...IDENTITY_MARK_EVENTS])(
+      'reads the decisions again when %s announces a changed mark',
+      async (event) => {
+        let handler: ((event: string, data: unknown) => void) | null = null;
+        vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((registered) => {
+          handler = registered;
+          return () => {};
+        });
+        render(DecisionView);
+        await screen.findByText('Decisions');
+        expect(apiClient.getDecisions).toHaveBeenCalledTimes(1);
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([
+          { ...mockDecision, project_mark: { letters: 'C2', colour: 'rust' } },
+          mockWaiver,
+        ]);
+
+        handler!(event, { project_id: 'pm-mcp-clients' });
+
+        await waitFor(() => expect(apiClient.getDecisions).toHaveBeenCalledTimes(2));
+        await waitFor(() =>
+          expect(document.querySelector('.decisions-group__head .identity-mark')).toHaveAttribute(
+            'title',
+            'C2',
+          ),
+        );
+      },
+    );
 
     it('carries no layout or grouping control in its head', async () => {
       render(DecisionView);

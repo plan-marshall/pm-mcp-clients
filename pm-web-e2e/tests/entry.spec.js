@@ -63,6 +63,50 @@ test.describe('Web Client Entry & Connection (UC-ENT-1)', () => {
     await expect(page.locator('[data-testid^="change-aspect-"]')).toHaveCount(0);
   });
 
+  test('draws no ring on the token field the page focuses on load, until a key is pressed', async ({
+    page,
+    request,
+  }) => {
+    const switched = await request.post(`${MOCK_RUNTIME_URL}/mock/scenario`, {
+      data: { scenario: 'entry-device-lifecycle' },
+    });
+    expect(switched.ok()).toBeTruthy();
+    // A machine without a stored credential opens the entry itself; the mock's machine has some.
+    await page.route('**/api/v1/machine/settings', async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.continue();
+        return;
+      }
+      const response = await route.fetch();
+      const settings = await response.json();
+      await route.fulfill({ response, json: { ...settings, credentials: [] } });
+    });
+
+    await page.goto('/settings?tab=credentials');
+    const field = page.getByTestId('credential-secret-input');
+    // The focus is the entry's own `focus()` call on mount: nothing here clicks or tabs to it.
+    await expect(field).toBeFocused();
+
+    const drawn = () =>
+      field.evaluate((input) => ({
+        focusVisible: input.matches(':focus-visible'),
+        ring: getComputedStyle(input).boxShadow,
+      }));
+
+    // A text field matches :focus-visible however it was focused, so only the drawn ring says
+    // whether the page's own focus shows one.
+    expect(await drawn()).toEqual({ focusVisible: true, ring: 'none' });
+
+    await page.keyboard.type('g');
+
+    await expect(field).toHaveValue('g');
+    const afterKey = await drawn();
+    expect(afterKey.focusVisible).toBe(true);
+    expect(afterKey.ring).not.toBe('none');
+    // The ring is the focus token's two shadows, not another rule's.
+    expect(afterKey.ring.split('0px 0px 0px').length - 1).toBe(2);
+  });
+
   test('shows the pairing page for an unpaired browser', async ({ page }) => {
     await page.goto('/');
     await page.evaluate(() => localStorage.clear());

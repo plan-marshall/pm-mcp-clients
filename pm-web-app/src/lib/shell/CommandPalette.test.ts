@@ -2,8 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import FilterInput from '../components/FilterInput.svelte';
 import { registerShortcut } from '../components/shortcuts';
+import { tick } from 'svelte';
 import CommandPalette from './CommandPalette.svelte';
 import { apiClient } from '../api/client';
+import { runtimeStore } from '../stores/runtime';
 import {
   commandPaletteOpen,
   searchIndexStore,
@@ -195,6 +197,152 @@ describe('the command palette listbox', () => {
       expect(mark).not.toBeNull();
       expect(mark?.getAttribute('data-kind')).toBe(option.getAttribute('data-kind'));
     }
+  });
+
+  describe('the identity marks of the matches', () => {
+    const CR = { letters: 'CR', colour: 'ocean' };
+    const CL = { letters: 'CL', colour: 'indigo' };
+    const RH = { letters: 'RH', colour: 'tone:1' };
+
+    /** @param kind a kind of match @returns the option of the one match of that kind */
+    function optionOf(kind: string): HTMLElement {
+      return screen
+        .getByRole('listbox')
+        .querySelector(`[data-testid="command-palette-match"][data-kind="${kind}"]`) as HTMLElement;
+    }
+
+    it('draws the mark of a project and of an epic in place of the kind icon, and keeps the kind’s word', () => {
+      openPalette({
+        text: 'rel',
+        matches: [
+          { ...PROJECT_MATCH, project: { id: 'pm-mcp-core', title: 'pm-mcp-core', mark: CR } },
+          {
+            ...EPIC_MATCH,
+            project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients', mark: CL },
+            epic: { id: 'relay-hardening', title: 'Relay Hardening', mark: RH },
+          },
+        ],
+        status: 'done',
+      });
+
+      render(CommandPalette);
+
+      const project = optionOf('project');
+      expect(project.querySelector('.identity-mark')).toHaveAttribute('title', 'CR');
+      expect(project.querySelector('.kind-mark')).toBeNull();
+      // Kinds mix in the matches: the word stays with the mark, hidden as it was beside the icon.
+      expect(project.querySelector('.subject-mark')).toHaveTextContent('project');
+      const epic = optionOf('epic');
+      expect(epic.querySelector('.epic-mark')).toHaveAttribute('title', 'RH');
+      expect(epic.querySelector('.kind-mark')).toBeNull();
+      expect(epic.querySelector('.subject-mark')).toHaveTextContent('epic');
+      expectOptionsAndGroupsOnly(screen.getByRole('listbox'));
+    });
+
+    it('puts the project’s mark first in a match of a plan, named by its letters, before the plan’s icon', () => {
+      openPalette({
+        text: 'rel',
+        matches: [
+          { ...PLAN_MATCH, project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients', mark: CL } },
+        ],
+        status: 'done',
+      });
+
+      render(CommandPalette);
+
+      const plan = optionOf('plan');
+      const mark = plan.querySelector('.identity-mark') as HTMLElement;
+      expect(mark).toHaveAttribute('aria-label', 'CL');
+      expect(plan.firstElementChild?.contains(mark)).toBe(true);
+      const icon = plan.querySelector('.kind-mark') as HTMLElement;
+      expect(icon).toHaveAttribute('data-kind', 'plan');
+      expect(mark.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('reads the text of the open palette again when a mark changed, and draws the new mark', async () => {
+      openPalette({
+        text: 'rel',
+        matches: [
+          { ...PLAN_MATCH, project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients', mark: CL } },
+        ],
+        status: 'done',
+      });
+      const find = vi.spyOn(apiClient, 'findWork').mockResolvedValue({
+        matches: [
+          {
+            ...PLAN_MATCH,
+            project: {
+              id: 'pm-mcp-clients',
+              title: 'pm-mcp-clients',
+              mark: { letters: 'C2', colour: 'rust' },
+            },
+          },
+        ],
+      } as never);
+      render(CommandPalette);
+      expect(optionOf('plan').querySelector('.identity-mark')).toHaveAttribute('aria-label', 'CL');
+
+      runtimeStore.update((s) => ({ ...s, identityMarkChanges: (s.identityMarkChanges ?? 0) + 1 }));
+
+      await waitFor(() =>
+        expect(optionOf('plan').querySelector('.identity-mark')).toHaveAttribute('aria-label', 'C2'),
+      );
+      expect(find).toHaveBeenCalledTimes(1);
+      expect(find.mock.calls[0][0]).toBe('rel');
+    });
+
+    it('keeps the rows and the selected one while a changed mark reads the text again, and when that read fails', async () => {
+      openPalette({
+        text: 'rel',
+        matches: [PROJECT_MATCH, EPIC_MATCH, PLAN_MATCH],
+        status: 'done',
+      });
+      let answer: (page: { matches: unknown[] }) => void = () => {};
+      const find = vi
+        .spyOn(apiClient, 'findWork')
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              answer = resolve as typeof answer;
+            }),
+        )
+        .mockRejectedValue(new Error('offline'));
+      render(CommandPalette);
+      const field = screen.getByTestId('command-palette-field');
+      await fireEvent.keyDown(field, { key: 'ArrowDown' });
+      await waitFor(() => expect(optionOf('epic')).toHaveAttribute('aria-selected', 'true'));
+
+      runtimeStore.update((s) => ({ ...s, identityMarkChanges: (s.identityMarkChanges ?? 0) + 1 }));
+      await waitFor(() => expect(find).toHaveBeenCalledTimes(1));
+
+      // The read is on its way: the rows of the last answer stand, with the row that was selected.
+      expect(screen.getAllByTestId('command-palette-match')).toHaveLength(3);
+      expect(optionOf('epic')).toHaveAttribute('aria-selected', 'true');
+      answer({ matches: [PROJECT_MATCH, EPIC_MATCH, PLAN_MATCH] });
+      await find.mock.results[0]?.value;
+      await tick();
+      expect(optionOf('epic')).toHaveAttribute('aria-selected', 'true');
+
+      // A read again that fails leaves the rows: nothing the operator typed changed.
+      runtimeStore.update((s) => ({ ...s, identityMarkChanges: (s.identityMarkChanges ?? 0) + 1 }));
+      await waitFor(() => expect(find).toHaveBeenCalledTimes(2));
+      await find.mock.results[1]?.value.catch(() => undefined);
+      await tick();
+      expect(screen.getAllByTestId('command-palette-match')).toHaveLength(3);
+      expect(optionOf('epic')).toHaveAttribute('aria-selected', 'true');
+      expect(document.querySelector('.command-palette__failed')).toBeNull();
+    });
+
+    it('draws the kind icon, and no mark, for matches whose records carry none', () => {
+      openPalette({ text: 'rel', matches: [PROJECT_MATCH, EPIC_MATCH, PLAN_MATCH], status: 'done' });
+
+      render(CommandPalette);
+
+      expect(screen.getByRole('listbox').querySelector('.identity-mark, .epic-mark')).toBeNull();
+      for (const kind of ['project', 'epic', 'plan']) {
+        expect(optionOf(kind).querySelector('.kind-mark')).toHaveAttribute('data-kind', kind);
+      }
+    });
   });
 
   it('keeps the empty text outside the listbox when nothing matches', () => {

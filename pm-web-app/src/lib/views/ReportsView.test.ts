@@ -16,6 +16,7 @@ import {
   type ReportItem,
   type ReportsPage,
 } from '../api/client';
+import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
 
 describe('ReportsView component', () => {
   let eventHandler: ((event: string, data: unknown) => void) | null = null;
@@ -2552,6 +2553,288 @@ describe('ReportsView component', () => {
       expect(within(filterEmpty).queryByTestId('mascot-figure')).toBeNull();
       expect(screen.queryByTestId('mascot-figure')).toBeNull();
       expect(screen.queryByTestId('empty-state')).toBeNull();
+    });
+  });
+
+  describe('the identity marks of the groups and the rows', () => {
+    const CL = { letters: 'CL', colour: 'indigo' };
+    const CR = { letters: 'CR', colour: 'ocean', glyph: 'anchor' };
+    const RH = { letters: 'RH', colour: 'tone:1' };
+
+    it('draws the mark of a project and of an epic on its group head, and of the project on its own report', async () => {
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+        ...mockPage,
+        items: [
+          { ...mockReports[0]!, from: { ...mockReports[0]!.from, project_mark: CL, epic_mark: RH } },
+          { ...mockReports[1]!, from: { ...mockReports[1]!.from, project_mark: CL } },
+          { ...mockReports[2]!, from: { ...mockReports[2]!.from, project_mark: CR } },
+        ],
+      });
+
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+
+      // The head names the project, so its mark is not read before the name; the kind's word stays.
+      const projectHeading = screen.getByRole('heading', { level: 2, name: /pm-mcp-clients/i });
+      const projectMark = projectHeading.querySelector('.identity-mark') as HTMLElement;
+      expect(projectMark).toHaveAttribute('title', 'CL');
+      expect(projectMark).toHaveAttribute('aria-hidden', 'true');
+      expect(projectHeading.querySelector('.kind-mark')).toBeNull();
+      expect(projectHeading.querySelector('.subject-mark')).toHaveTextContent('project');
+
+      const epicHeading = screen.getByRole('heading', { level: 3, name: /relay-hardening/i });
+      expect(epicHeading.querySelector('.epic-mark')).toHaveAttribute('title', 'RH');
+      expect(epicHeading.querySelector('.kind-mark')).toBeNull();
+      expect(epicHeading.querySelector('.subject-mark')).toHaveTextContent('epic');
+
+      // A report about the project itself is led by the project's mark: its subject is the
+      // report's line, so the letters name the mark, also where a glyph is drawn in their place.
+      const projectCard = document.querySelector('[data-report-id="rep-0131"]') as HTMLElement;
+      const lead = projectCard.querySelector('.report-card__lead') as HTMLElement;
+      expect(within(lead).getByRole('img', { name: 'CR' })).toBeInTheDocument();
+      expect(lead.querySelector('.kind-mark')).toBeNull();
+      // A report about a plan keeps the plan's icon; its group's head carries the mark.
+      const planCard = document.querySelector('[data-report-id="rep-0139"]') as HTMLElement;
+      expect(planCard.querySelector('.identity-mark, .epic-mark')).toBeNull();
+      expect(planCard.querySelector('.kind-mark')).toHaveAttribute('data-kind', 'plan');
+    });
+
+    it('never gives the machine’s group the mark of a project its report names', async () => {
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+        ...mockPage,
+        items: [
+          {
+            ...mockReports[2]!,
+            kind: 'system.cleanup',
+            from: { project: 'pm-mcp-core', project_mark: CR },
+          },
+        ],
+      });
+
+      render(ReportsView);
+      await screen.findByText('Onboarded');
+
+      const heading = screen.getByRole('heading', { level: 2 });
+      expect(heading.querySelector('.identity-mark')).toBeNull();
+      expect(heading.querySelector('.kind-mark')).toHaveAttribute('data-kind', 'machine');
+    });
+
+    /**
+     * @param project the mark of pm-mcp-clients
+     * @param epic the mark of relay-hardening
+     * @returns the fixture's page with those marks on the reports of that project
+     */
+    function pageWith(project: object, epic: object): ReportsPage {
+      return {
+        ...mockPage,
+        items: [
+          { ...mockReports[0]!, from: { ...mockReports[0]!.from, project_mark: project, epic_mark: epic } },
+          { ...mockReports[1]!, from: { ...mockReports[1]!.from, project_mark: project } },
+          mockReports[2]!,
+        ],
+      } as ReportsPage;
+    }
+
+    /** @returns the mark the group head of pm-mcp-clients draws */
+    function headMark(): Element | null {
+      return screen
+        .getByRole('heading', { level: 2, name: /pm-mcp-clients/i })
+        .querySelector('.identity-mark');
+    }
+
+    it.each([...IDENTITY_MARK_EVENTS])(
+      'reads the marks again when %s announces a changed mark, and draws them',
+      async (event) => {
+        const C2 = { letters: 'C2', colour: 'rust' };
+        vi.spyOn(apiClient, 'getReports')
+          .mockResolvedValueOnce(pageWith(CL, RH))
+          .mockResolvedValue(pageWith(C2, { letters: 'R2', colour: 'tone:3' }));
+        render(ReportsView);
+        await screen.findByText('Ended: merged (#214)');
+        expect(headMark()).toHaveAttribute('title', 'CL');
+
+        eventHandler?.(event, { project_id: 'pm-mcp-clients' });
+
+        await waitFor(() => expect(headMark()).toHaveAttribute('title', 'C2'));
+        expect(
+          screen
+            .getByRole('heading', { level: 3, name: /relay-hardening/i })
+            .querySelector('.epic-mark'),
+        ).toHaveAttribute('title', 'R2');
+        expect(apiClient.getReports).toHaveBeenCalledTimes(2);
+        // The read is quiet: the list is not drawn again from nothing.
+        expect(screen.queryByTestId('skeleton')).toBeNull();
+      },
+    );
+
+    it('keeps the older reports that were shown when a mark changed, and reads their marks too', async () => {
+      const C2 = { letters: 'C2', colour: 'rust' };
+      const older = (mark: object): ReportsPage =>
+        ({
+          items: [
+            {
+              ...mockReports[1]!,
+              id: 'rep-0090',
+              subject: 'An older report',
+              from: { project: 'pm-mcp-core', project_mark: mark },
+            },
+          ],
+          unread_count: 4,
+          has_older: false,
+          older_count: 0,
+        }) as ReportsPage;
+      let changed = false;
+      vi.spyOn(apiClient, 'getReports').mockImplementation(async (wantOlder?: boolean) => {
+        if (wantOlder) return older(changed ? C2 : CR);
+        return pageWith(CL, RH);
+      });
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getByRole('button', { name: /Show 5 older/i }));
+      await screen.findByText('An older report');
+
+      changed = true;
+      eventHandler?.('project.mark_changed', { project_id: 'pm-mcp-core' });
+
+      await waitFor(() =>
+        expect(
+          screen
+            .getByRole('heading', { level: 2, name: /pm-mcp-core/i })
+            .querySelector('.identity-mark'),
+        ).toHaveAttribute('title', 'C2'),
+      );
+      expect(screen.getByText('An older report')).toBeInTheDocument();
+    });
+
+    it('reads the marks once the list is there when a mark changed while it was read', async () => {
+      const C2 = { letters: 'C2', colour: 'rust' };
+      let first: (page: ReportsPage) => void = () => {};
+      const reports = vi
+        .spyOn(apiClient, 'getReports')
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              first = resolve;
+            }),
+        )
+        .mockResolvedValue(pageWith(C2, RH));
+      render(ReportsView);
+      await waitFor(() => expect(reports).toHaveBeenCalledTimes(1));
+
+      // The list was asked for before the mark changed, and answers with the marks of then.
+      eventHandler?.('project.mark_changed', { project_id: 'pm-mcp-clients' });
+      expect(reports).toHaveBeenCalledTimes(1);
+      first(pageWith(CL, RH));
+
+      await waitFor(() => expect(headMark()).toHaveAttribute('title', 'C2'));
+    });
+
+    it('reads the marks once the older reports are there when a mark changed while they were read', async () => {
+      const C2 = { letters: 'C2', colour: 'rust' };
+      const older = (mark: object): ReportsPage =>
+        ({
+          items: [
+            {
+              ...mockReports[1]!,
+              id: 'rep-0090',
+              subject: 'An older report',
+              from: { project: 'pm-mcp-core', project_mark: mark },
+            },
+          ],
+          unread_count: 4,
+          has_older: false,
+          older_count: 0,
+        }) as ReportsPage;
+      let answerOlder: (page: ReportsPage) => void = () => {};
+      let olderReads = 0;
+      vi.spyOn(apiClient, 'getReports').mockImplementation((wantOlder?: boolean) => {
+        if (!wantOlder) return Promise.resolve(pageWith(CL, RH));
+        olderReads += 1;
+        if (olderReads > 1) return Promise.resolve(older(C2));
+        return new Promise((resolve) => {
+          answerOlder = resolve;
+        });
+      });
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      await fireEvent.click(screen.getByRole('button', { name: /Show 5 older/i }));
+      await waitFor(() => expect(olderReads).toBe(1));
+
+      eventHandler?.('project.mark_changed', { project_id: 'pm-mcp-core' });
+      answerOlder(older(CR));
+
+      await waitFor(() =>
+        expect(
+          screen
+            .getByRole('heading', { level: 2, name: /pm-mcp-core/i })
+            .querySelector('.identity-mark'),
+        ).toHaveAttribute('title', 'C2'),
+      );
+      expect(screen.getByText('An older report')).toBeInTheDocument();
+    });
+
+    it('reads the marks once a report read by its id is there when a mark changed while it was read', async () => {
+      const C2 = { letters: 'C2', colour: 'rust' };
+      window.history.replaceState(null, '', '/reports/rep-0077');
+      runtimeStore.update((s) => ({ ...s, currentRoute: 'report', selectedReportId: 'rep-0077' }));
+      // The pages serve no report of pm-mcp-clients: the one the address names is read by its id.
+      const reports = vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+        ...mockPage,
+        items: [mockReports[2]!],
+        has_older: false,
+        older_count: 0,
+      } as ReportsPage);
+      let answer: (report: ReportItem) => void = () => {};
+      const byId = vi.spyOn(apiClient, 'getReport').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      );
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        mark: C2,
+        epics: [{ epic_id: 'relay-hardening', title: 'Relay Hardening', mark: RH }],
+      } as never);
+      render(ReportsView);
+      await waitFor(() => expect(byId).toHaveBeenCalledWith('rep-0077'));
+      const readsBefore = reports.mock.calls.length;
+
+      // The report was asked for before the mark changed, and answers with the mark of then: no
+      // read of the marks starts while its row is not there, it would end without that row.
+      eventHandler?.('project.mark_changed', { project_id: 'pm-mcp-clients' });
+      expect(reports).toHaveBeenCalledTimes(readsBefore);
+      answer({
+        ...mockReports[0]!,
+        id: 'rep-0077',
+        from: { ...mockReports[0]!.from, project_mark: CL, epic_mark: RH },
+      } as ReportItem);
+
+      await waitFor(() => expect(headMark()).toHaveAttribute('title', 'C2'));
+    });
+
+    it('reads the mark from the project itself for a row no served report names any more', async () => {
+      const C2 = { letters: 'C2', colour: 'rust' };
+      vi.spyOn(apiClient, 'getReports')
+        .mockResolvedValueOnce(pageWith(CL, RH))
+        // The reports of pm-mcp-clients are read by now: the runtime serves the other one only.
+        .mockResolvedValue({ ...mockPage, items: [mockReports[2]!] } as ReportsPage);
+      const detail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        mark: C2,
+        epics: [{ epic_id: 'relay-hardening', title: 'Relay Hardening', mark: RH }],
+      } as never);
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+
+      eventHandler?.('project.mark_changed', { project_id: 'pm-mcp-clients' });
+
+      await waitFor(() => expect(headMark()).toHaveAttribute('title', 'C2'));
+      expect(detail).toHaveBeenCalledWith('pm-mcp-clients');
+      // The rows the runtime no longer serves are not dropped by a read of the marks.
+      expect(screen.getByText('Ended: merged (#214)')).toBeInTheDocument();
     });
   });
 

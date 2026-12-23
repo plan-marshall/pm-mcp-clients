@@ -102,6 +102,52 @@ describe('ProjectMark', () => {
     expect(container.querySelector('[data-refused]')).not.toBeNull();
   });
 
+  it.each([
+    ['a hue no list names', { hue: 'teal', size: 24 }],
+    [
+      'a hue that would leave the style attribute',
+      { hue: 'indigo); color: red; --x: (', size: 24 },
+    ],
+    ['a size no list names', { hue: 'indigo', size: 17 }],
+    ['a size that would leave the style attribute', { hue: 'indigo', size: '24px; color: red' }],
+  ])('refuses %s and writes it into no style', (_name, given) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { container } = render(ProjectMark, {
+      props: { mark: { hue: given.hue as never, letters: 'CL' }, size: given.size as never },
+    });
+
+    const refused = container.querySelector('[data-refused]') as HTMLElement;
+    expect(refused).toHaveClass('identity-mark--refused');
+    expect(container.querySelector('.identity-mark__letters')).toBeNull();
+    for (const styled of container.querySelectorAll('[style]')) {
+      expect(styled.getAttribute('style')).not.toContain(
+        String(given.hue === 'indigo' ? given.size : given.hue),
+      );
+      expect(styled.getAttribute('style')).not.toContain('red');
+    }
+    expect(refused.getAttribute('style')).toBe('--identity-size: 24px;');
+  });
+
+  it('names the mark by its letters, and is hidden from the accessibility tree when decorative', () => {
+    const named = render(ProjectMark, { props: { mark: { hue: 'indigo', letters: 'CL' } } });
+    const namedMark = named.container.querySelector('.identity-mark') as HTMLElement;
+    expect(namedMark.getAttribute('role')).toBe('img');
+    expect(namedMark.getAttribute('aria-label')).toBe('CL');
+    expect(namedMark.hasAttribute('aria-hidden')).toBe(false);
+    named.unmount();
+
+    const { container } = render(ProjectMark, {
+      props: { mark: { hue: 'indigo', letters: 'CL' }, decorative: true },
+    });
+    const mark = container.querySelector('.identity-mark') as HTMLElement;
+
+    expect(mark.getAttribute('aria-hidden')).toBe('true');
+    expect(mark.hasAttribute('role')).toBe(false);
+    expect(mark.hasAttribute('aria-label')).toBe(false);
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(mark).toHaveTextContent('CL');
+  });
+
   it('draws the tile from the identity tokens and in outline in forced colours and print', () => {
     const style = stylesheetOf(path.resolve(__dirname, 'ProjectMark.svelte'));
     const forced = blockOf(style, '@media (forced-colors: active)');

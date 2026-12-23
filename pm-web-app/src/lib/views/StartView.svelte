@@ -4,7 +4,10 @@
   import { t } from '../i18n';
   import {
     apiClient,
+    identityMarkRefusalOf,
     type EpicDecomposition,
+    type IdentityMarkRecord,
+    type IdentityMarkRefusal,
     type LocalChangesPreview,
     type RecipeRef,
     type StagedPlanRecord,
@@ -31,6 +34,8 @@
   import type { ChatStore } from '../chat/store';
   import { isChatEndedState, type ChatTarget } from '../chat/types';
   import RecipeReadyView from './RecipeReadyView.svelte';
+  import IdentityMarkChoice from '../components/IdentityMarkChoice.svelte';
+  import IdentityMarkEditor from '../components/IdentityMarkEditor.svelte';
   import EpicAdoptView from './EpicAdoptView.svelte';
   import DecompositionReviewView from './DecompositionReviewView.svelte';
   import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
@@ -164,6 +169,18 @@
   let justCreated = false;
   let createdId = '';
   let createdTitle = '';
+  /**
+   * The mark fields of ② Ready, asked for the mark at the start: they wait for a proposal that is
+   * still on its way, so a quick press never starts the epic without the mark the step shows.
+   */
+  let markChoice: IdentityMarkChoice | undefined;
+  /** Whether a start was held back for the mark's letters, which the field then names. */
+  let epicMarkErrors = false;
+  /**
+   * The started epic's mark that the runtime did not take: the epic exists without it, and the
+   * started step offers the fields again, with the refusal where the pair was in use.
+   */
+  let epicMarkOwed: { mark: IdentityMarkRecord; refusal: IdentityMarkRefusal | null } | null = null;
 
   /** Whether the abandon question is open; the entry is deleted only on its confirm. */
   let abandonOpen = false;
@@ -937,13 +954,31 @@
 
   async function create(): Promise<void> {
     if (!entry?.entry_id || busy) return;
-    // Ending the chat holds the acts too, so a second press cannot submit the start twice.
+    // The entry the press was made on: the waits below can outlast it, and a start that waited
+    // for one entry's proposal is never sent to the entry that was opened meanwhile.
+    const pressedOn = entry.entry_id;
+    const generation = entryGeneration;
+    const stillPressedOn = (): boolean =>
+      !destroyed && generation === entryGeneration && entry?.entry_id === pressedOn;
+    // Reading the mark and ending the chat hold the acts, so a second press cannot start twice.
     busy = true;
+    let mark: IdentityMarkRecord | null | undefined;
     try {
+      // `undefined` without a mark field (the proposal could not be read), `null` for no pair.
+      mark = epic ? await markChoice?.settled() : undefined;
+      if (!stillPressedOn()) return;
+      if (mark === null) {
+        // The letters are no pair: the field names it and nothing is started.
+        epicMarkErrors = true;
+        return;
+      }
+      epicMarkErrors = false;
+      epicMarkOwed = null;
       await endLiveChat();
     } finally {
       busy = false;
     }
+    if (!stillPressedOn()) return;
     const body: Record<string, unknown> = { title: readyTitle };
     if (ready?.id_editable) {
       body['plan_id'] = readyId;
@@ -952,7 +987,42 @@
     if (result) {
       createdId = result.ready?.plan_id ?? readyId;
       createdTitle = result.ready?.title ?? readyTitle;
+      if (mark && createdId) {
+        const owed = await setStartedEpicMark(createdId, mark);
+        // The mark's write can outlast the entry too: the started step and the mark it still owes
+        // belong to the entry the epic was started on, never to the one that was opened meanwhile.
+        if (!stillPressedOn()) return;
+        epicMarkOwed = owed;
+      }
       justCreated = true;
+    }
+  }
+
+  /**
+   * Sets the mark of the epic the start created. The entry's `create` link carries no mark, so the
+   * mark follows with its own act; the runtime assigns none by itself. A mark it does not take
+   * leaves the epic started, and the started step offers the fields again.
+   *
+   * The write is addressed to the epic that was created and is never repeated as a start. It
+   * changes nothing of what the view shows: its caller notes what is owed, for the entry the start
+   * was pressed on only.
+   *
+   * @param epicId the epic the start created
+   * @param mark the mark ② Ready showed
+   * @returns the mark that is still owed with the refusal it met, or `null` once it is written
+   */
+  async function setStartedEpicMark(
+    epicId: string,
+    mark: IdentityMarkRecord,
+  ): Promise<typeof epicMarkOwed> {
+    busy = true;
+    try {
+      await apiClient.setEpicMark(epicId, mark);
+      return null;
+    } catch (e) {
+      return { mark, refusal: identityMarkRefusalOf(e) };
+    } finally {
+      busy = false;
     }
   }
 
@@ -1295,6 +1365,20 @@
         }}
         onSubmit={create}
       />
+      {#if epic && currentProject}
+        <section class="start-view__identity" data-testid="ready-mark">
+          <h3 class="start-view__identity-title">{$t('common.mark.title')}</h3>
+          <IdentityMarkChoice
+            bind:this={markChoice}
+            subject="epic"
+            projectId={currentProject}
+            title={readyTitle}
+            showErrors={epicMarkErrors}
+            disabled={busy}
+            testid="ready-mark-field"
+          />
+        </section>
+      {/if}
       {#if ready?.landing && ready.landing === 'landing.files'}
         <p class="start-view__hint" data-testid="ready-landing">
           {$t('start.sources.local_changes_landing', { landing: ready.landing })}
@@ -1305,6 +1389,21 @@
         <p class="start-view__started" data-testid="started-title">
           {$t('start.started.title', { name: createdTitle || createdId })}
         </p>
+        {#if epic && epicMarkOwed}
+          <section class="start-view__identity" data-testid="started-mark">
+            <h3 class="start-view__identity-title">{$t('common.mark.title')}</h3>
+            <IdentityMarkEditor
+              subject="epic"
+              projectId={currentProject}
+              epicId={createdId}
+              title={createdTitle}
+              current={epicMarkOwed.mark}
+              refused={epicMarkOwed.refusal}
+              failed={!epicMarkOwed.refusal}
+              testid="started-mark-editor"
+            />
+          </section>
+        {/if}
         <div class="start-view__actions">
           {#if epic}
             <Button
@@ -1825,6 +1924,19 @@
   }
 
   .start-view__card-title {
+    margin: 0;
+    font-size: var(--text-md);
+  }
+
+  .start-view__identity {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-block: var(--space-3);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .start-view__identity-title {
     margin: 0;
     font-size: var(--text-md);
   }

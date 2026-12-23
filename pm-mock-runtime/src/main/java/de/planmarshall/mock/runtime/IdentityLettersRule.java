@@ -112,8 +112,11 @@ final class IdentityLettersRule {
         if (next < 0) {
             next = firstLetter(word, at + 1);
         }
-        candidates.add(pair(first, word.charAt(next < 0 ? at : next)));
-        addFromStream(candidates, first, word.substring(at + 1));
+        var second = next < 0 ? at : next;
+        candidates.add(pair(first, word.charAt(second)));
+        // The letters after a taken pair are those behind the second letter chosen, as core's rule
+        // reads them: `core` with CR taken moves on to CE, never back to the O it passed.
+        addFromStream(candidates, first, word.substring(second + 1));
     }
 
     private static void addWords(Set<String> candidates, List<String> words) {

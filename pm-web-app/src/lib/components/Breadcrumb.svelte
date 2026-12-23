@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import type { IdentityMarkRecord } from '../api/client';
   import type { Kind } from './KindMark.svelte';
 
   /** One segment of the trail: what it says and where it leads, when it leads anywhere. */
@@ -14,6 +15,10 @@
     id?: boolean;
     /** The kind of the object, for the KindMark. */
     kind?: Kind;
+    /** The identity mark of the project or the epic the segment names; it replaces the kind icon. */
+    mark?: IdentityMarkRecord | null;
+    /** For an epic's segment: the mark of its project, the tile behind the epic's. */
+    projectMark?: IdentityMarkRecord | null;
     /** An optional action when the segment is clicked (e.g. pushState). */
     onclick?: () => void;
   }
@@ -23,6 +28,7 @@
   import { onMount } from 'svelte';
   import { shortenMiddle } from '../utils/shortenMiddle';
   import KindMark from './KindMark.svelte';
+  import SubjectMark from './SubjectMark.svelte';
 
   /**
    * The trail to the page a person stands on (VD-P-05, VD-S-03): links in
@@ -33,6 +39,10 @@
    * shortened in its middle — the head names the kind, the tail tells two ids apart — while a
    * desktop draws every segment in full. A trail that still does not fit wraps rather than clipping
    * a word.
+   *
+   * The segment of a project or an epic carries its identity mark in place of the kind icon, and
+   * the kind icon where the record carries no mark. The name follows the mark, so the mark is
+   * decorative there.
    */
   export let crumbs: Crumb[] = [];
   /** The accessible name of the trail, from the view's catalogue key. */
@@ -72,6 +82,14 @@
   });
 </script>
 
+{#snippet mark(row: Crumb)}
+  {#if row.kind === 'project' || row.kind === 'epic'}
+    <SubjectMark kind={row.kind} mark={row.mark} projectMark={row.projectMark} decorative />
+  {:else if row.kind}
+    <KindMark kind={row.kind} wordHidden />
+  {/if}
+{/snippet}
+
 <nav class="breadcrumb" data-testid="breadcrumb" aria-label={label}>
   <ol class="breadcrumb__list">
     {#each rows as row}
@@ -88,15 +106,17 @@
                 e.preventDefault();
                 row.onclick();
               }
-            }}
-          >{#if row.kind}<KindMark kind={row.kind} wordHidden />{/if}{row.shown}</a>
+            }}>{@render mark(row)}{row.shown}</a
+          >
         {:else if row.shortened}
           <span class="breadcrumb__current" aria-current={row.current ? 'page' : undefined}>
-            {#if row.kind}<KindMark kind={row.kind} wordHidden />{/if}<span aria-hidden="true">{row.shown}</span><span class="sr-only">{row.label}</span>
+            {@render mark(row)}<span aria-hidden="true">{row.shown}</span><span class="sr-only"
+              >{row.label}</span
+            >
           </span>
         {:else}
           <span class="breadcrumb__current" aria-current={row.current ? 'page' : undefined}>
-            {#if row.kind}<KindMark kind={row.kind} wordHidden />{/if}{row.label}
+            {@render mark(row)}{row.label}
           </span>
         {/if}
       </li>

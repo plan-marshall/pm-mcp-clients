@@ -62,7 +62,7 @@ import { makeRuntimeState } from '../test/runtimeState';
 import { writeRememberedPlace } from '../navigation/rememberedPlace';
 import { formatAddress } from '../routes';
 import { resetOpenedFromOutside } from '../navigation/history';
-import { PROJECT_REFRESH_EVENTS } from './refreshEvents';
+import { IDENTITY_MARK_EVENTS, PROJECT_REFRESH_EVENTS } from './refreshEvents';
 import { attentionStore, resetAttention } from './attention';
 
 const PAIRED_STATUS: StatusResponse = {
@@ -1172,6 +1172,173 @@ describe('the runtime events the store follows', () => {
       expect(get(runtimeStore).projectEventNotice).toMatch(new RegExp(`^${event}_\\d+$`));
     },
   );
+
+  it.each([...IDENTITY_MARK_EVENTS])(
+    'reads the list of what waits again when %s announces a changed mark',
+    async (event) => {
+      // Arrange: a paired browser whose list carries the mark of its project
+      localStorage.setItem('pm_device_secret', 'pmw_marks');
+      resetAttention();
+      const needs = vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue({
+        page: 1,
+        total_pages: 1,
+        has_newer: false,
+        has_older: false,
+        total: 1,
+        items: [
+          {
+            kind: 'decision',
+            blocks: 'plan',
+            project: { id: 'pm-mcp-clients', mark: { letters: 'C2', colour: 'rust' } },
+          },
+        ],
+      } as never);
+
+      // Act
+      handleRuntimeEvent(event, { project_id: 'pm-mcp-clients' });
+
+      // Assert: the record is read again, and the store holds the mark the read carried
+      await vi.waitFor(() => expect(needs).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() =>
+        expect(get(attentionStore).items[0]?.project?.mark).toEqual({
+          letters: 'C2',
+          colour: 'rust',
+        }),
+      );
+      // The followed set is what makes it a refresh: a name removed from it reads nothing.
+      expect(PROJECT_REFRESH_EVENTS).toContain(event);
+    },
+  );
+
+  it.each([...IDENTITY_MARK_EVENTS])(
+    'counts %s for the places that read their own record, and keeps the count across a later project event',
+    (event) => {
+      vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue({ items: [] } as never);
+      const before = get(runtimeStore).identityMarkChanges ?? 0;
+
+      handleRuntimeEvent(event, { project_id: 'pm-mcp-clients' });
+      handleRuntimeEvent('project.changed', { project_id: 'pm-mcp-clients' });
+
+      expect(get(runtimeStore).identityMarkChanges).toBe(before + 1);
+      expect(get(runtimeStore).projectEventNotice).toMatch(/^project\.changed_/);
+    },
+  );
+
+  it('reads the epic the shell holds again on a mark event, and leaves another epic alone', async () => {
+    vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue({ items: [] } as never);
+    const held = { epic_id: 'relay-hardening', project_id: 'pm-mcp-clients' };
+    const read = vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue({
+      ...held,
+      mark: { letters: 'RH', colour: 'tone:2' },
+      project_mark: { letters: 'C2', colour: 'rust' },
+    } as never);
+    runtimeStore.update((s) => ({ ...s, currentEpicResource: held as never }));
+
+    handleRuntimeEvent('epic.mark_changed', { epic_id: 'relay-hardening' });
+
+    await vi.waitFor(() =>
+      expect(get(runtimeStore).currentEpicResource?.mark).toEqual({ letters: 'RH', colour: 'tone:2' }),
+    );
+    expect(read).toHaveBeenCalledWith('relay-hardening');
+
+    // An answer for an epic that is no longer the one held is dropped.
+    read.mockResolvedValue({ ...held, mark: { letters: 'XX', colour: 'tone:3' } } as never);
+    handleRuntimeEvent('epic.mark_changed', { epic_id: 'relay-hardening' });
+    runtimeStore.update((s) => ({
+      ...s,
+      currentEpicResource: { epic_id: 'web-pairing', project_id: 'pm-mcp-clients' } as never,
+    }));
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(get(runtimeStore).currentEpicResource?.epic_id).toBe('web-pairing');
+    expect(get(runtimeStore).currentEpicResource?.mark).toBeUndefined();
+    runtimeStore.update((s) => ({ ...s, currentEpicResource: null }));
+  });
+
+  it('keeps the answer of the read of the held epic that was asked for last', async () => {
+    vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue({ items: [] } as never);
+    const held = { epic_id: 'relay-hardening', project_id: 'pm-mcp-clients' };
+    const answers: Array<(resource: unknown) => void> = [];
+    const read = vi.spyOn(apiClient, 'getEpicResource').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answers.push(resolve as (resource: unknown) => void);
+        }),
+    );
+    runtimeStore.update((s) => ({ ...s, currentEpicResource: held as never }));
+
+    handleRuntimeEvent('epic.mark_changed', { epic_id: 'relay-hardening' });
+    handleRuntimeEvent('epic.mark_changed', { epic_id: 'relay-hardening' });
+    expect(read).toHaveBeenCalledTimes(2);
+    // The second read answers first, with the mark of now; the first one after it, with the old.
+    answers[1]?.({ ...held, mark: { letters: 'R2', colour: 'tone:2' } });
+    await vi.waitFor(() =>
+      expect(get(runtimeStore).currentEpicResource?.mark).toEqual({ letters: 'R2', colour: 'tone:2' }),
+    );
+    answers[0]?.({ ...held, mark: { letters: 'RH', colour: 'tone:1' } });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(get(runtimeStore).currentEpicResource?.mark).toEqual({ letters: 'R2', colour: 'tone:2' });
+    runtimeStore.update((s) => ({ ...s, currentEpicResource: null }));
+  });
+
+  it('reads the selected epic again once it is held when its mark changed while a view was reading it', async () => {
+    vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue({ items: [] } as never);
+    const held = { epic_id: 'relay-hardening', project_id: 'pm-mcp-clients' };
+    const read = vi
+      .spyOn(apiClient, 'getEpicResource')
+      .mockResolvedValue({ ...held, mark: { letters: 'R2', colour: 'tone:2' } } as never);
+    runtimeStore.update((s) => ({
+      ...s,
+      selectedEpicId: 'relay-hardening',
+      currentEpicResource: null,
+    }));
+
+    handleRuntimeEvent('epic.mark_changed', { epic_id: 'relay-hardening' });
+    expect(read).not.toHaveBeenCalled();
+    // The view's own read was sent before the change: it answers with the mark of then.
+    runtimeStore.update((s) => ({
+      ...s,
+      currentEpicResource: { ...held, mark: { letters: 'RH', colour: 'tone:1' } } as never,
+    }));
+
+    await vi.waitFor(() =>
+      expect(get(runtimeStore).currentEpicResource?.mark).toEqual({ letters: 'R2', colour: 'tone:2' }),
+    );
+    expect(read).toHaveBeenCalledTimes(1);
+    runtimeStore.update((s) => ({ ...s, selectedEpicId: null, currentEpicResource: null }));
+  });
+
+  it('reads no epic again that comes to be held without a change of a mark before it', async () => {
+    const held = { epic_id: 'relay-hardening', project_id: 'pm-mcp-clients' };
+    const read = vi.spyOn(apiClient, 'getEpicResource');
+
+    runtimeStore.update((s) => ({
+      ...s,
+      selectedEpicId: 'relay-hardening',
+      currentEpicResource: held as never,
+    }));
+    await Promise.resolve();
+
+    expect(read).not.toHaveBeenCalled();
+    runtimeStore.update((s) => ({ ...s, selectedEpicId: null, currentEpicResource: null }));
+  });
+
+  it('reads nothing for an event no set follows', async () => {
+    // Arrange
+    localStorage.setItem('pm_device_secret', 'pmw_marks');
+    const needs = vi.spyOn(apiClient, 'getNeedsOperator');
+
+    // Act
+    handleRuntimeEvent('project.work_started', { project_id: 'pm-mcp-clients' });
+
+    // Assert
+    expect(needs).not.toHaveBeenCalled();
+    expect(get(runtimeStore).projectEventNotice ?? null).toBeNull();
+  });
 
   it.each([
     ['onboarding.step_completed', 'getOnboardingState'],
@@ -2757,6 +2924,8 @@ describe('the runtime events the store matches', () => {
       'cleanup.decided',
       'cleanup.done',
       'project.changed',
+      'project.mark_changed',
+      'epic.mark_changed',
       'onboarding.step_completed',
       'machine.settings_changed',
       'needs_operator.changed',

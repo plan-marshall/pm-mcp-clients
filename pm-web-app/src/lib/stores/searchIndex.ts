@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import { apiClient, type FindKind, type FindMatch, type FindPage } from '../api/client';
 
 export type { FindKind, FindMatch, FindPage };
@@ -91,8 +91,10 @@ export function groupFindMatches(
  *
  * @param text the text to look for
  * @param request the sequence this read belongs to
+ * @param again whether the text was read before and its matches are on screen: a read again that
+ *   fails leaves them, because nothing the operator typed changed
  */
-async function read(text: string, request: number): Promise<void> {
+async function read(text: string, request: number, again = false): Promise<void> {
   const controller = new AbortController();
   inFlight = controller;
   try {
@@ -102,7 +104,7 @@ async function read(text: string, request: number): Promise<void> {
     }
     searchIndexStore.set({ text, matches: page.matches ?? [], status: 'done' });
   } catch {
-    if (request !== sequence || controller.signal.aborted) {
+    if (request !== sequence || controller.signal.aborted || again) {
       return;
     }
     searchIndexStore.set({ text, matches: [], status: 'failed' });
@@ -135,6 +137,25 @@ export function setSearchText(text: string): void {
     pauseTimer = null;
     void read(query, request);
   }, SEARCH_DEBOUNCE_MS);
+}
+
+/**
+ * Reads the text the field holds again, for what its matches carry beside the text: the marks of
+ * their projects and epics. The matches on screen stay until the answer replaces them, so the row
+ * the operator selected stays selected, and a read that fails leaves them as they are. A text
+ * typed meanwhile wins, as it does over every read. A text whose first read has not answered, or
+ * failed, shows no match to keep and is read as typing reads it.
+ */
+export function readSearchTextAgain(): void {
+  const held = get(searchIndexStore);
+  if (held.text.length === 0) return;
+  if (held.status !== 'done') {
+    setSearchText(held.text);
+    return;
+  }
+  cancelPending();
+  sequence += 1;
+  void read(held.text, sequence, true);
 }
 
 /**

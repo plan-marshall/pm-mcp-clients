@@ -15,9 +15,32 @@
   /** The field the entry opens into, so the operator lands where they type. */
   let secretInput: HTMLInputElement | null = null;
 
+  /**
+   * Whether the field holds the focus the entry gave it on load. A text field matches
+   * `:focus-visible` however it was focused, so the page's own focus would draw the ring before the
+   * operator did anything; this focus is quiet until a key is pressed in the field.
+   */
+  let quietFocus = false;
+
   onMount(() => {
-    if (isLoopback) secretInput?.focus();
+    if (isLoopback && secretInput) {
+      quietFocus = true;
+      secretInput.focus();
+    }
   });
+
+  /** The first key in the field is the operator's own keyboard: from then on the ring is drawn. */
+  function lift(): void {
+    quietFocus = false;
+  }
+
+  /**
+   * A focus that leaves the field ends the quiet one; a window that loses the focus leaves the
+   * field the document's active element, and the focus that returns with the window stays quiet.
+   */
+  function liftWhenLeft(): void {
+    if (document.activeElement !== secretInput) quietFocus = false;
+  }
 
   let secret = '';
   let isSaving = false;
@@ -84,6 +107,9 @@
         autocomplete="off"
         bind:this={secretInput}
         bind:value={secret}
+        data-focus-quiet={quietFocus ? '' : undefined}
+        on:keydown={lift}
+        on:blur={liftWhenLeft}
         data-testid="credential-secret-input"
       />
       <Button type="submit" variant="primary" loading={isSaving} disabled={!secret}>
@@ -159,6 +185,12 @@
   .credential-entry__input:focus-visible {
     outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
+  }
+
+  /* The focus the entry gives the field on load draws no ring; the first key in the field lifts
+     the mark. The transparent outline stays, so forced colours still show where the focus is. */
+  .credential-entry__input[data-focus-quiet]:focus-visible {
+    box-shadow: none;
   }
 
   .credential-entry__loopback-warning {

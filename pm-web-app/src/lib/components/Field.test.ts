@@ -11,6 +11,7 @@ import CheckField from './CheckField.svelte';
 import SecretField from './SecretField.svelte';
 import CodeField from './CodeField.svelte';
 import FilterInput from './FilterInput.svelte';
+import IdentityMarkField from './IdentityMarkField.svelte';
 import { styleOf } from '../../test/templateStyle';
 import { REMOVED_OUTLINE } from '../../test/fieldContract';
 
@@ -90,6 +91,13 @@ describe('Field', () => {
       {
         name: 'FilterInput',
         draw: () => render(FilterInput, { props: { label: 'Filter', onchange: () => {} } }),
+      },
+      {
+        name: 'IdentityMarkField',
+        draw: () =>
+          render(IdentityMarkField, {
+            props: { subject: 'project', value: { letters: 'CL', colour: 'indigo' } },
+          }),
       },
     ];
 

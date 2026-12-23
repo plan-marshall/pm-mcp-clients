@@ -5,6 +5,7 @@ import { get } from 'svelte/store';
 import {
   ATTENTION_KINDS,
   attentionActLabelOf,
+  attentionDecisionOf,
   attentionFallbackKeyOf,
   attentionStore,
   attentionTargetOf,
@@ -18,6 +19,7 @@ import {
 } from './attention';
 import type { NeedsOperatorItem, NeedsOperatorPage } from '../api/client';
 import { apiClient } from '../api/client';
+import { loadMessages } from '../../test/catalogue-fixture';
 
 /**
  * The attention store (shared/needs-and-find.adoc, The List of What Waits): the runtime's list as
@@ -146,9 +148,89 @@ describe('the attention store', () => {
     for (const kind of ATTENTION_KINDS) {
       expect(attentionActLabelOf(itemOf(kind)).key, `kind ${kind}`).toBe(expected.get(kind));
     }
-    expect(attentionActLabelOf(itemOf('something_new' as AttentionKind)).key).toBe(
-      'overview.needs.act.open',
+  });
+
+  /**
+   * The act word of every wire kind, in English and in German: the table of the row anatomy
+   * (`needs-and-find.adoc`, Texts), read from an item as the runtime serves it. A wire kind is a
+   * spelling the runtime may send — the kinds of `NeedsOperatorKind`, the specification's
+   * `waiver_request`, `operator_wait` and `integrity_pause`, and a kind the contract does not name,
+   * which is `other` like any kind this client predates, and asks for `Open`.
+   */
+  type ActWord = readonly [key: string, en: string, de: string];
+
+  /** The act word of each kind: a kind added to `ATTENTION_KINDS` does not compile without one. */
+  const ACT_WORDS: Readonly<Record<AttentionKind, ActWord>> = {
+    decision: ['overview.needs.act.decision', 'Decide', 'Entscheiden'],
+    waiver: ['overview.needs.act.waiver', 'Review', 'Prüfen'],
+    waits_for_you: ['overview.needs.act.waits_for_you', 'Answer', 'Antworten'],
+    stalled: ['overview.needs.act.check', 'Check', 'Nachsehen'],
+    overdue: ['overview.needs.act.check', 'Check', 'Nachsehen'],
+    condition: ['overview.needs.act.check', 'Check', 'Nachsehen'],
+    landing_failed: ['overview.needs.act.check', 'Check', 'Nachsehen'],
+    integrity_hold: ['overview.needs.act.unblock', 'Unblock', 'Freigeben'],
+    held: ['overview.needs.act.unblock', 'Unblock', 'Freigeben'],
+    findings: ['overview.needs.act.findings', 'Triage', 'Sichten'],
+    setup: ['overview.needs.act.setup', 'Set up', 'Einrichten'],
+    credential: ['overview.needs.act.credential', 'Renew', 'Erneuern'],
+    cleanup_due: ['overview.needs.act.cleanup_due', 'Clean up', 'Aufräumen'],
+    other: ['overview.needs.act.open', 'Open', 'Öffnen'],
+  };
+
+  /** The other spellings the runtime may send, each with the kind it is read as. */
+  const WIRE_ALIASES: ReadonlyArray<readonly [wire: string, kind: AttentionKind]> = [
+    ['waiver_request', 'waiver'],
+    ['operator_wait', 'waits_for_you'],
+    ['integrity_pause', 'integrity_hold'],
+    ['something_new', 'other'],
+  ];
+
+  /** Every wire kind with its act word: the kinds themselves, read from their set, then the aliases. */
+  const WIRE_ACT_WORDS: ReadonlyArray<
+    readonly [wire: string, key: string, en: string, de: string]
+  > = [
+    ...ATTENTION_KINDS.map((kind) => [kind, ...ACT_WORDS[kind]] as const),
+    ...WIRE_ALIASES.map(([wire, kind]) => [wire, ...ACT_WORDS[kind]] as const),
+  ];
+
+  it('reaches the act word of every wire kind from an item the runtime served', async () => {
+    servePages(
+      pageOf(
+        WIRE_ACT_WORDS.map(([kind], index) => ({
+          kind,
+          link: `/api/v1/plans/plan-${index}`,
+          blocks: 'nothing',
+        })),
+      ),
     );
+    const english = loadMessages('en');
+    const german = loadMessages('de');
+
+    await loadAttention();
+
+    const items = get(attentionStore).items;
+    expect(items).toHaveLength(WIRE_ACT_WORDS.length);
+    WIRE_ACT_WORDS.forEach(([wire, key, en, de], index) => {
+      const act = attentionActLabelOf(items[index]).key;
+      expect(act, `wire kind ${wire}`).toBe(key);
+      expect(english[act], `wire kind ${wire}, en`).toBe(en);
+      expect(german[act], `wire kind ${wire}, de`).toBe(de);
+    });
+    // Every kind an item can have is reached from the wire, so no arm of the act words is dead.
+    expect(new Set(items.map((item) => item.kind))).toEqual(new Set(ATTENTION_KINDS));
+  });
+
+  it('names the decision an item’s link names, and none for a link to its plan', () => {
+    expect(attentionDecisionOf(itemOf('decision', { link: '/api/v1/decisions/Q-009' }))).toBe(
+      'Q-009',
+    );
+    expect(
+      attentionDecisionOf(itemOf('waiver', { link: '/api/v1/decisions/W%2F3?from=inbox' })),
+    ).toBe('W/3');
+    expect(
+      attentionDecisionOf(itemOf('decision', { link: '/api/v1/plans/drop-legacy-api' })),
+    ).toBeNull();
+    expect(attentionDecisionOf(itemOf('decision'))).toBeNull();
   });
 
   it('gives every kind the runtime serves a place and an act', () => {

@@ -10,12 +10,43 @@ describe('CredentialEntry', () => {
     vi.restoreAllMocks();
   });
 
-  it('draws the focus ring on keyboard focus only, never on load', () => {
+  // Reads the style source only: jsdom computes no `:focus-visible`. That the field the page focuses
+  // on load draws no ring is measured in the browser (pm-web-e2e, entry.spec.js).
+  it('declares the ring on :focus-visible, none on :focus, and none for the quiet focus (style source)', () => {
     const style = stylesheetOf(path.resolve(__dirname, 'CredentialEntry.svelte'));
     expect(ruleOf(style, '.credential-entry__input:focus-visible')).toContain(
       'box-shadow: var(--focus-ring)',
     );
     expect(style).not.toMatch(/\.credential-entry__input:focus\s*\{[^}]*--focus-ring/);
+    expect(ruleOf(style, '.credential-entry__input[data-focus-quiet]:focus-visible')).toContain(
+      'box-shadow: none',
+    );
+  });
+
+  it('marks the focus it gives the field on load as quiet, and lifts the mark at the first key', async () => {
+    render(CredentialEntry, { props: { credentialKey: 'github', label: 'GitHub' } });
+    const input = screen.getByTestId('credential-secret-input');
+    await waitFor(() => expect(input).toHaveFocus());
+
+    expect(input).toHaveAttribute('data-focus-quiet');
+
+    await fireEvent.keyDown(input, { key: 'g' });
+
+    expect(input).not.toHaveAttribute('data-focus-quiet');
+    expect(input).toHaveFocus();
+  });
+
+  it('lifts the quiet mark when the focus leaves the field, and keeps it while only the window loses it', async () => {
+    render(CredentialEntry, { props: { credentialKey: 'github', label: 'GitHub' } });
+    const input = screen.getByTestId('credential-secret-input');
+    await waitFor(() => expect(input).toHaveAttribute('data-focus-quiet'));
+
+    // The window lost the focus: the field is still the document's active element.
+    await fireEvent.blur(input);
+    expect(input).toHaveAttribute('data-focus-quiet');
+
+    input.blur();
+    await waitFor(() => expect(input).not.toHaveAttribute('data-focus-quiet'));
   });
 
   it('opens with the focus in its token field', async () => {

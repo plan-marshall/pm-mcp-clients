@@ -718,6 +718,9 @@ export function createChatStore(
           ...current,
           state: nextProposalState,
           finding: payload.finding ?? null,
+          // The applied follow-up's event names the entry it opened; an event that names none
+          // keeps the one the record already carries.
+          entry_id: payload.entry_id ?? current.entry_id ?? null,
         },
       },
     });

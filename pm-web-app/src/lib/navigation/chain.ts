@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import { t } from '../i18n';
 import type { AppRoute, Address, TitleState } from '../routes';
-import type { ProcessTree, EpicResource } from '../api/client';
+import type { IdentityMarkRecord, ProcessTree, EpicResource } from '../api/client';
 import type { Kind } from '../components/KindMark.svelte';
 import { pathOf } from '../shell/nav';
 
@@ -14,6 +14,10 @@ export interface ChainSegment {
   title: string;
   address?: Address;
   id?: boolean;
+  /** The identity mark of the project or the epic the segment names, as the wire carries it. */
+  mark?: IdentityMarkRecord | null;
+  /** For an epic's segment: the mark of its project, the tile behind the epic's. */
+  projectMark?: IdentityMarkRecord | null;
 }
 
 /**
@@ -26,6 +30,8 @@ export interface ChainFacts {
   epicId?: string | null;
   projectId?: string | null;
   projectDisplayName?: string | null;
+  /** The mark of a project as a view read it, with the project it belongs to. */
+  projectMark?: { projectId: string; mark?: IdentityMarkRecord | null } | null;
   /** The shown epic's own title, which the epic's process carries (never `display_name`). */
   epicTitle?: string | null;
   taskId?: string | null;
@@ -42,6 +48,49 @@ export interface ChainFacts {
 }
 
 type Translator = (key: string, args?: Record<string, string | number>) => string;
+
+/**
+ * The mark of a project of the chain. Each record is asked only for the project it names, so a
+ * stale selection never lends its mark to another project.
+ *
+ * @param facts the facts the app loaded
+ * @param projectId the project the segment names
+ * @returns its mark as the wire carries it, or `null` when no loaded record holds one
+ */
+function projectMarkIn(facts: ChainFacts, projectId: string): IdentityMarkRecord | null {
+  if (!projectId) return null;
+  if (facts.plan?.project?.project_id === projectId && facts.plan.project.mark) {
+    return facts.plan.project.mark;
+  }
+  if (facts.epic?.project_id === projectId && facts.epic.project_mark) {
+    return facts.epic.project_mark;
+  }
+  return facts.projectMark?.projectId === projectId ? (facts.projectMark.mark ?? null) : null;
+}
+
+/**
+ * @param facts the facts the app loaded
+ * @param projectId the project the segment names
+ * @returns the segment's mark member, or no member when no loaded record holds a mark
+ */
+function projectMarkOfSegment(facts: ChainFacts, projectId: string): Pick<ChainSegment, 'mark'> {
+  const mark = projectMarkIn(facts, projectId);
+  return mark ? { mark } : {};
+}
+
+/**
+ * @param facts the facts the app loaded
+ * @param mark the epic's own mark as its record carries it
+ * @param projectId the project the epic belongs to
+ * @returns the segment's two mark members, or none when the epic's record holds no mark
+ */
+function epicMarkOfSegment(
+  facts: ChainFacts,
+  mark: IdentityMarkRecord | null | undefined,
+  projectId: string,
+): Pick<ChainSegment, 'mark' | 'projectMark'> {
+  return mark ? { mark, projectMark: projectMarkIn(facts, projectId) } : {};
+}
 
 function buildTaskChain(facts: ChainFacts, translate: Translator): ChainSegment[] {
   const plan = facts.plan;
@@ -64,6 +113,7 @@ function buildTaskChain(facts: ChainFacts, translate: Translator): ChainSegment[
       kind: 'project',
       title: projectTitle,
       address: { route: 'overview', project: projectId },
+      ...projectMarkOfSegment(facts, projectId),
     });
   }
 
@@ -75,6 +125,7 @@ function buildTaskChain(facts: ChainFacts, translate: Translator): ChainSegment[
       // An epic with no title of its own shows its id, so only that case is shortened on a phone.
       ...(epicTitle === '' ? { id: true } : {}),
       address: { route: 'epic', epicId: epic.epic_id },
+      ...epicMarkOfSegment(facts, epic.mark, projectId),
     });
   }
 
@@ -118,6 +169,7 @@ function buildPlanChain(facts: ChainFacts, translate: Translator): ChainSegment[
       kind: 'project',
       title: projectTitle,
       address: { route: 'overview', project: projectId },
+      ...projectMarkOfSegment(facts, projectId),
     });
   }
 
@@ -126,6 +178,7 @@ function buildPlanChain(facts: ChainFacts, translate: Translator): ChainSegment[
       kind: 'epic',
       title: epic.title || epic.epic_id,
       address: { route: 'epic', epicId: epic.epic_id },
+      ...epicMarkOfSegment(facts, epic.mark, projectId),
     });
   }
 
@@ -162,6 +215,7 @@ function buildEpicChain(facts: ChainFacts, translate: Translator): ChainSegment[
       kind: 'project',
       title: projectTitle,
       address: { route: 'overview', project: projectId },
+      ...projectMarkOfSegment(facts, projectId),
     });
   }
 
@@ -170,6 +224,8 @@ function buildEpicChain(facts: ChainFacts, translate: Translator): ChainSegment[
     title: epicTitle,
     // The epic's own title is copy; only a read that answered no title shows its id.
     ...(facts.epicTitle ? {} : { id: true }),
+    // The loaded resource is asked only for the epic it is the resource of.
+    ...epicMarkOfSegment(facts, epic?.epic_id === epicId ? epic.mark : null, projectId),
   });
 
   return segments;
@@ -191,6 +247,7 @@ function buildOverviewChain(facts: ChainFacts, translate: Translator): ChainSegm
         title: projectTitle,
         // A project's display name is copy; only a project with no name shows its id.
         ...(facts.projectDisplayName ? {} : { id: true }),
+        ...projectMarkOfSegment(facts, projectId),
       },
     ];
   }
@@ -219,6 +276,7 @@ function buildProjectChain(facts: ChainFacts, translate: Translator): ChainSegme
       title: projectTitle,
       // A project's display name is copy; only a project with no name shows its id.
       ...(facts.projectDisplayName ? {} : { id: true }),
+      ...projectMarkOfSegment(facts, projectId),
     });
   }
   return segments;

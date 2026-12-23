@@ -10,6 +10,9 @@
   import FilterInput from '../components/FilterInput.svelte';
   import WorkControlPanel from '../components/WorkControlPanel.svelte';
   import KindMark from '../components/KindMark.svelte';
+  import SubjectMark from '../components/SubjectMark.svelte';
+  import { changesIdentityMark } from '../stores/refreshEvents';
+  import { sameMark } from '../display/identityMark';
   import ReasonBadge from '../components/ReasonBadge.svelte';
   import PhaseLabel from '../components/PhaseLabel.svelte';
   import StatusLabel from '../components/StatusLabel.svelte';
@@ -31,6 +34,7 @@
     apiClient,
     type ActionAvailability,
     type ProjectSummary,
+    type IdentityMarkRecord,
     type ProjectDetailResponse,
     type ActivePlanSummary,
     type ActiveEpicSummary,
@@ -93,6 +97,13 @@
   let refreshing = false;
   /** How many refreshes are in flight, so the spinner ends only when the last one does. */
   let refreshesInFlight = 0;
+  /**
+   * Counts the reads of the list of projects, the first one and every refresh: the read asked for
+   * last is the one that is kept, so an older answer that arrives after it changes nothing.
+   */
+  let listReads = 0;
+  /** Whether a refresh was asked for while the first read ran, which reads again once it ended. */
+  let refreshOwed = false;
   let refreshError: string | null = null;
   $: refreshError = listError ?? detailRefreshError;
   /** The code of a failed read of the ended-work page, or `null`. */
@@ -255,6 +266,25 @@
     projects.find((p) => p.project_id === selectedProjectId) ??
     (pinnedProject && pinnedProject.project_id === selectedProjectId ? pinnedProject : null);
 
+  /** The mark of the selected project: its row's, or the one its detail carries. */
+  $: selectedProjectMark =
+    selectedProject?.mark ?? (detail?.project_id === selectedProjectId ? detail?.mark : null) ?? null;
+
+  // The trail and the tab's icon draw the mark of the project the lens is narrowed to; the store
+  // keeps it with the project it was read for, and is written only when it changed.
+  $: publishProjectMark(selectedProjectId, selectedProjectMark);
+
+  /**
+   * @param projectId the selected project
+   * @param mark its identity mark, or `null` when its record carries none
+   */
+  function publishProjectMark(projectId: string | null, mark: IdentityMarkRecord | null): void {
+    const held = get(runtimeStore).currentProjectMark ?? null;
+    if (projectId === null) return;
+    if (held?.projectId === projectId && sameMark(held.mark, mark)) return;
+    runtimeStore.update((s) => ({ ...s, currentProjectMark: { projectId, mark } }));
+  }
+
   function syncFromAddress(address: RuntimeState): void {
     const focus = address.overviewFocus;
     if (focus === 'plans') {
@@ -392,7 +422,9 @@
         event === 'phase.changed' ||
         event === 'activity.changed' ||
         event === 'needs_operator.changed' ||
-        event === 'task.off_track'
+        event === 'task.off_track' ||
+        // The rows carry the marks of the projects and the epics, and only the read carries one.
+        changesIdentityMark(event)
       ) {
         void refreshAll();
       }
@@ -412,10 +444,12 @@
   });
 
   async function loadProjects() {
+    const read = ++listReads;
     isLoadingProjects = true;
     errorCode = null;
     try {
       const res = await apiClient.getProjects();
+      if (read !== listReads) return;
       projects = res.projects || [];
       hasShownProjects = true;
       if (projects.length > 0) {
@@ -437,9 +471,15 @@
         detail = null;
       }
     } catch (err: unknown) {
-      errorCode = errorCodeOf(err);
+      if (read === listReads) errorCode = errorCodeOf(err);
     } finally {
-      isLoadingProjects = false;
+      if (read === listReads) isLoadingProjects = false;
+      if (refreshOwed && !isLoadingProjects) {
+        refreshOwed = false;
+        // A first read that failed chose no project and left its error on screen: what is owed
+        // then is the first read again, which a refresh is not.
+        void (errorCode === null ? refreshAll() : loadProjects());
+      }
     }
   }
 
@@ -453,7 +493,12 @@
    * @param projectId the project to read
    * @param background whether the read is a refresh behind the rows already shown
    */
-  async function loadProjectDetail(projectId: string, background = false) {
+  /**
+   * @returns whether this read answered and is the newest for the selected project: only then is
+   *   `detail` what the runtime holds now
+   */
+  async function loadProjectDetail(projectId: string, background = false): Promise<boolean> {
+    let answered = false;
     const requestGeneration = ++detailRequestGeneration;
     if (!background) {
       isLoadingDetail = true;
@@ -465,6 +510,7 @@
         detail = res;
         detailError = null;
         detailRefreshError = null;
+        answered = true;
       }
     } catch (err: unknown) {
       if (projectId === selectedProjectId && requestGeneration === detailRequestGeneration) {
@@ -484,15 +530,26 @@
         isLoadingDetail = false;
       }
     }
+    return answered;
   }
 
   async function refreshAll() {
+    if (isLoadingProjects) {
+      // The first read chooses the project the view opens on, which a refresh does not: the
+      // refresh waits for it, and then reads what changed while it ran.
+      refreshOwed = true;
+      return;
+    }
+    const read = ++listReads;
     refreshesInFlight += 1;
     refreshing = true;
     try {
       const previousProjects = projects;
       const previousSelected = selectedProject;
       const res = await apiClient.getProjects();
+      // A refresh that a newer read overtook changes nothing: not the list, not the pinned row,
+      // and it starts no read of a detail.
+      if (read !== listReads) return;
       projects = res.projects || [];
       hasShownProjects = true;
       listError = null;
@@ -511,12 +568,26 @@
               ? previousSelected
               : previousProjects.find((p) => p.project_id === selectedProjectId);
           pinnedProject = stillKnown ?? pinnedProject;
-          await loadProjectDetail(selectedProjectId, true);
+          const detailRead = await loadProjectDetail(selectedProjectId, true);
+          // The pinned row is the list's last word about the project, its mark is not: the detail
+          // just read carries the mark of now. A read that failed, or one a newer read overtook,
+          // leaves the mark held: the detail on screen is then an older one.
+          if (
+            detailRead &&
+            pinnedProject &&
+            detail?.project_id === pinnedProject.project_id &&
+            detail.mark &&
+            !sameMark(detail.mark, pinnedProject.mark)
+          ) {
+            pinnedProject = { ...pinnedProject, mark: detail.mark };
+          }
         }
       }
     } catch (err: unknown) {
-      // The rows the view already shows stay: the notice beside them says the read failed.
-      listError = errorCodeOf(err);
+      // The rows the view already shows stay: the notice beside them says the read failed. The
+      // failure of a refresh that a newer one overtook is said only while that newer one still
+      // runs, which then clears or replaces it: after it, the older failure says nothing true.
+      if (read === listReads || refreshesInFlight > 1) listError = errorCodeOf(err);
     } finally {
       refreshesInFlight -= 1;
       refreshing = refreshesInFlight > 0;
@@ -1160,7 +1231,11 @@
               title={pinnedProject.display_name}
               current
             >
-              {#snippet kind()}<KindMark kind="project" wordHidden />{/snippet}
+              {#snippet kind()}<SubjectMark
+                  kind="project"
+                  mark={pinnedProject?.mark}
+                  decorative
+                />{/snippet}
               {#snippet tags()}
                 <span class="project-row__pinned-reason">{$t('web.nav.pinned.ended')}</span>
               {/snippet}
@@ -1180,7 +1255,7 @@
               title={proj.display_name}
               current={proj.project_id === selectedProjectId}
             >
-              {#snippet kind()}<KindMark kind="project" wordHidden />{/snippet}
+              {#snippet kind()}<SubjectMark kind="project" mark={proj.mark} decorative />{/snippet}
               {#snippet tags()}
                 {#if proj.needs_operator_count > 0 || proj.setup_needs_operator}
                   <ReasonBadge
@@ -1300,7 +1375,17 @@
                   {#each filteredEndedItems as item (endedKeyOf(item))}
                     <tr class="ended-row" data-testid="ended-item">
                       <td>
-                        <KindMark kind={item.kind === 'epic' ? 'epic' : 'plan'} />
+                        {#if item.kind === 'epic'}
+                          <SubjectMark
+                            kind="epic"
+                            mark={item.mark}
+                            projectMark={endedPage?.mark ?? selectedProjectMark}
+                            decorative
+                            wordHidden={false}
+                          />
+                        {:else}
+                          <KindMark kind="plan" />
+                        {/if}
                       </td>
                       <td>
                         <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
@@ -1403,7 +1488,11 @@
         <!-- Project Title Bar & Controls -->
         <div class="project-header">
           <div class="project-header__info">
-            <h1 class="project-title">{selectedProject.display_name}</h1>
+            <h1 class="project-title">
+              <!-- The head names the project: its mark stands first, hidden beside the name. -->
+              <SubjectMark kind="project" mark={selectedProjectMark} size={24} alone decorative />
+              {selectedProject.display_name}
+            </h1>
             <span class="project-header__counts">{formatProjectCounts(selectedProject)}</span>
           </div>
 
@@ -1639,7 +1728,13 @@
                           onclick={(event) => onEpicRowClick(event, epicIdOf(epic))}
                         >
                           <RowLink href={`/epics/${epicIdOf(epic)}`} title={epic.title}>
-                            {#snippet kind()}<KindMark kind="epic" />{/snippet}
+                            {#snippet kind()}<SubjectMark
+                                kind="epic"
+                                mark={epic.mark}
+                                projectMark={selectedProjectMark}
+                                decorative
+                                wordHidden={false}
+                              />{/snippet}
                             {#snippet tags()}
                               {#if getNeedsOperatorCount(epic) > 0}
                                 <span data-testid="needs-badge-epic-{epicIdOf(epic)}">
@@ -1807,14 +1902,21 @@
     font-size: var(--text-sm);
   }
 
+  /* The one rule of the running-work list. Beside the main panel (768 px and wider) the list is
+     bounded to the band below the top bar and scrolls inside it, and a scroll comes to rest on a
+     row's edge. On a phone the bound is removed (the 767 px block below): the list is as long as its
+     rows, the page grows with them, and nothing is left to snap. */
   .project-list {
     display: flex;
     flex-direction: column;
+    max-block-size: var(--view-band-block-size);
     overflow-y: auto;
     scroll-snap-type: y proximity;
   }
 
+  /* A row keeps its height, so the bounded list scrolls instead of squeezing its rows. */
   .project-row {
+    flex: 0 0 auto;
     border-block-end: 1px solid var(--color-border);
     scroll-snap-align: start;
   }
@@ -1865,6 +1967,10 @@
   }
 
   .project-title {
+    /* The mark stands first in the line of the name. */
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     font-size: var(--text-xl);
     font-weight: 700;
     margin: 0 0 var(--space-1) 0;
@@ -2081,7 +2187,13 @@
       width: 100%;
       border-right: none;
       border-bottom: 1px solid var(--color-border);
-      max-height: none;
+    }
+
+    /* The phone half of the list's one rule: no bound, no scroll box of its own and so no snap. */
+    .project-list {
+      max-block-size: none;
+      overflow-y: visible;
+      scroll-snap-type: none;
     }
 
     .overview-main {

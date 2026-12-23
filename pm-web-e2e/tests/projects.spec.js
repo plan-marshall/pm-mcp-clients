@@ -262,6 +262,110 @@ test.describe('Projects lens (UC-PRJ-1..3)', () => {
     expect(second.y).toBeGreaterThan(first.y);
   });
 
+  test('keeps every project name readable beside the open project page at 1440 px in German, with the three acts in reach', async ({
+    page,
+  }) => {
+    await page.evaluate(() => localStorage.setItem('pm_locale', 'de'));
+    // The list is the narrow column here: the project page stands to its right.
+    await page.goto('/projects/pm-mcp-clients');
+    await expect(page.getByTestId('project-page')).toBeVisible();
+    await expect(page.getByTestId('section-all-projects')).toBeVisible();
+
+    const reading = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('[data-testid^="project-row-"]')];
+      const titles = rows.map((row) => row.querySelector('.row-link__title'));
+      const longest = titles.reduce((a, b) =>
+        b.textContent.length > a.textContent.length ? b : a,
+      );
+      // The laid-out width of the first twelve characters, in the title's own font: text-overflow
+      // changes the painting only, so the range measures the characters where they are laid out.
+      const range = document.createRange();
+      range.setStart(longest.firstChild, 0);
+      range.setEnd(longest.firstChild, 12);
+      return {
+        longestName: longest.textContent,
+        twelve: range.getBoundingClientRect().width,
+        rows: rows.map((row, index) => {
+          const title = titles[index].getBoundingClientRect();
+          const box = row.getBoundingClientRect();
+          // The favourite, Add a plan and the row menu, each by its own test id.
+          const acts = ['star-btn-', 'add-plan-', 'row-menu-']
+            .map((prefix) => row.querySelector(`.row-link__acts [data-testid^="${prefix}"]`))
+            .filter((act) => act !== null)
+            .map((act) => act.getBoundingClientRect());
+          return {
+            id: row.getAttribute('data-testid'),
+            shown: titles[index].clientWidth,
+            needed: titles[index].scrollWidth,
+            acts: acts.length,
+            actsInsideRow: acts.every(
+              (act) => act.width > 0 && act.left >= box.left && act.right <= box.right,
+            ),
+            actsBelowTitle: acts.every((act) => act.top >= title.bottom),
+          };
+        }),
+      };
+    });
+
+    expect(reading.longestName).toBe('plan-marshall/pm-mcp-clients');
+    expect(reading.twelve).toBeGreaterThan(60);
+    expect(reading.rows.length).toBeGreaterThanOrEqual(8);
+    for (const row of reading.rows) {
+      // No name is narrower than the first twelve characters of the longest one …
+      expect(row.shown, `${row.id} shows ${row.shown} px`).toBeGreaterThanOrEqual(reading.twelve);
+      // … and here every name is shown whole, because the acts stand on a line below it.
+      expect(row.shown, `${row.id} is cut`).toBeGreaterThanOrEqual(row.needed);
+      expect(row.acts, `${row.id} keeps its three acts`).toBe(3);
+      expect(row.actsInsideRow, `${row.id} keeps its acts inside the row`).toBe(true);
+      expect(row.actsBelowTitle, `${row.id} draws its acts below the name`).toBe(true);
+    }
+
+    // Each act is a target of its own: a trial click reaches it, nothing lies over it.
+    const row = page.getByTestId('section-favourites').getByTestId('project-row-pm-mcp-core');
+    await row.getByTestId('star-btn-pm-mcp-core').click({ trial: true });
+    await row.getByTestId('add-plan-pm-mcp-core').click({ trial: true });
+    await expect(row.getByTestId('add-plan-pm-mcp-core')).toHaveText('Füge einen Plan hinzu');
+    await row.getByRole('button', { name: 'Aktionen für plan-marshall/pm-mcp-core' }).click();
+    await expect(row.getByTestId('action-add_epic')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(row.getByTestId('action-add_epic')).toHaveCount(0);
+
+    // The name is still the row's link: it opens the other project's page.
+    await row.getByRole('link', { name: 'plan-marshall/pm-mcp-core' }).click();
+    await expect(page).toHaveURL(/\/projects\/pm-mcp-core$/);
+  });
+
+  test("keeps the acts on the name's line in the wide list, and renders the by-name heading with its space", async ({
+    page,
+  }) => {
+    for (const [locale, heading] of [
+      ['de', 'Alle Projekte (nach Name)'],
+      ['en', 'All projects (by name)'],
+    ]) {
+      await page.evaluate((active) => localStorage.setItem('pm_locale', active), locale);
+      await page.goto('/projects');
+      const all = page.getByTestId('section-all-projects');
+      await expect(all).toBeVisible();
+
+      // innerText is the rendered text: a space the layout collapsed would be missing from it.
+      expect(await all.getByRole('heading', { level: 2 }).evaluate((h) => h.innerText)).toBe(
+        heading,
+      );
+
+      const row = page.getByTestId('section-favourites').getByTestId('project-row-pm-mcp-clients');
+      const line = await row.evaluate((element) => {
+        const title = element.querySelector('.row-link__title');
+        const box = title.getBoundingClientRect();
+        const acts = element.querySelector('.row-link__acts').getBoundingClientRect();
+        return {
+          whole: title.clientWidth >= title.scrollWidth,
+          sameLine: acts.top < box.bottom && acts.bottom > box.top,
+        };
+      });
+      expect(line).toEqual({ whole: true, sameLine: true });
+    }
+  });
+
   test('opens the one project page from a row', async ({ page }) => {
     await page
       .getByTestId('section-favourites')

@@ -99,6 +99,8 @@ export interface ChatProposal {
   after?: string | null;
   state: ProposalState;
   finding?: MessageText | null;
+  /** The id of the entry the applied proposal opened; only an applied follow-up names one. */
+  entry_id?: string | null;
 }
 
 export interface ChatResource {
@@ -183,6 +185,8 @@ export interface ChatProposalPayload {
   kind: ProposalKind;
   state: ProposalState;
   finding?: MessageText | null;
+  /** The id of the entry the applied proposal opened; only an applied follow-up names one. */
+  entry_id?: string | null;
 }
 
 export interface ChatEndedPayload {

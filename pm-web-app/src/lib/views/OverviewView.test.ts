@@ -1,8 +1,9 @@
 import path from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import OverviewView from './OverviewView.svelte';
-import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
+import { tick } from 'svelte';
+import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
 import { workflowIconUrl } from '../icons/workflowIcons';
 import { runtimeStore } from '../stores/runtime';
 import { ClientError } from '../api/errors';
@@ -16,6 +17,7 @@ import {
   type ProjectDetailResponse,
   type EndedWorkPage,
 } from '../api/client';
+import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
 
 describe('OverviewView component', () => {
   const mockProjects: ProjectOverviewResponse = {
@@ -742,6 +744,343 @@ describe('OverviewView component', () => {
       expect(screen.getByText('Session log and generations')).toBeInTheDocument();
       expect(screen.queryByText('Console history of answers')).not.toBeInTheDocument();
     });
+  });
+
+  describe('the identity marks of the projects and the epics', () => {
+    const CL = { letters: 'CL', colour: 'indigo' };
+    const CR = { letters: 'CR', colour: 'ocean', glyph: 'anchor' };
+    const CW = { letters: 'CW', colour: 'tone:1' };
+    const markedProjects: ProjectOverviewResponse = {
+      projects: mockProjects.projects.map((project) =>
+        project.project_id === 'pm-mcp-clients'
+          ? { ...project, mark: CL }
+          : project.project_id === 'pm-mcp-core'
+            ? { ...project, mark: CR }
+            : project,
+      ),
+    };
+    const markedDetail: ProjectDetailResponse = {
+      ...mockDetailClients,
+      mark: CL,
+      epics: mockDetailClients.epics.map((epic) => ({ ...epic, mark: CW })),
+    };
+
+    /** @param id a project @returns its row in the list of projects */
+    function projectRow(id: string): HTMLElement {
+      return screen.getByTestId(`project-row-${id}`);
+    }
+
+    it('draws the mark of now on a pinned project, which the list no longer serves', async () => {
+      let onEvent: ((event: string) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback as (event: string) => void;
+        return () => {};
+      });
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
+      const detail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(markedDetail);
+      render(OverviewView);
+      await waitFor(() =>
+        expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toHaveAttribute(
+          'title',
+          'CL',
+        ),
+      );
+
+      // The project leaves the list, and its mark was changed in another browser meanwhile.
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue({
+        projects: markedProjects.projects.filter((p) => p.project_id !== 'pm-mcp-clients'),
+      });
+      detail.mockResolvedValue({ ...markedDetail, mark: { letters: 'C2', colour: 'rust' } });
+      onEvent?.('project.mark_changed');
+
+      const pinned = await screen.findByTestId('pinned-project');
+      await waitFor(() =>
+        expect(pinned.querySelector('.identity-mark')).toHaveAttribute('title', 'C2'),
+      );
+    });
+
+    it('keeps the list of the refresh asked for last when an older one answers after it', async () => {
+      let onEvent: ((event: string) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback as (event: string) => void;
+        return () => {};
+      });
+      const withMark = (letters: string): ProjectOverviewResponse => ({
+        projects: markedProjects.projects.map((project) =>
+          project.project_id === 'pm-mcp-clients'
+            ? { ...project, mark: { letters, colour: 'indigo' } }
+            : project,
+        ),
+      });
+      const list = vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetailClients);
+      render(OverviewView);
+      await waitFor(() =>
+        expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toHaveAttribute(
+          'title',
+          'CL',
+        ),
+      );
+      const answers: Array<(response: ProjectOverviewResponse) => void> = [];
+      list.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answers.push(resolve);
+          }),
+      );
+
+      onEvent?.('project.mark_changed');
+      onEvent?.('project.mark_changed');
+      await waitFor(() => expect(answers).toHaveLength(2));
+      // The second refresh answers first, with the mark of now; the first one after it.
+      answers[1]?.(withMark('C2'));
+      await waitFor(() =>
+        expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toHaveAttribute(
+          'title',
+          'C2',
+        ),
+      );
+      answers[0]?.(withMark('C1'));
+      await tick();
+      await tick();
+
+      expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toHaveAttribute(
+        'title',
+        'C2',
+      );
+    });
+
+    it('reads the list again after the first read when a mark changed while it ran, and opens on a project', async () => {
+      let onEvent: ((event: string) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback as (event: string) => void;
+        return () => {};
+      });
+      let first: (response: ProjectOverviewResponse) => void = () => {};
+      const list = vi
+        .spyOn(apiClient, 'getProjects')
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              first = resolve;
+            }),
+        )
+        .mockResolvedValue(markedProjects);
+      const detail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(markedDetail);
+      render(OverviewView);
+      await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+
+      // The first read was sent before the mark changed, and answers with the list as it was.
+      onEvent?.('project.mark_changed');
+      expect(list).toHaveBeenCalledTimes(1);
+      first({ projects: mockProjects.projects });
+
+      await waitFor(() =>
+        expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toHaveAttribute(
+          'title',
+          'CL',
+        ),
+      );
+      expect(list).toHaveBeenCalledTimes(2);
+      // The first read chose the project the view opens on.
+      expect(detail).toHaveBeenCalledWith('pm-mcp-clients');
+    });
+
+    it('reads the list as a first read again when a mark changed while the first read failed', async () => {
+      let onEvent: ((event: string) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback as (event: string) => void;
+        return () => {};
+      });
+      let fail: (reason: Error) => void = () => {};
+      const list = vi
+        .spyOn(apiClient, 'getProjects')
+        .mockImplementationOnce(
+          () =>
+            new Promise((_resolve, reject) => {
+              fail = reject;
+            }),
+        )
+        .mockResolvedValue(markedProjects);
+      const detail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(markedDetail);
+      render(OverviewView);
+      await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+
+      onEvent?.('project.mark_changed');
+      fail(new Error('offline'));
+
+      // The read that is owed is the first read: it takes its error away and opens on a project.
+      await waitFor(() =>
+        expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toHaveAttribute(
+          'title',
+          'CL',
+        ),
+      );
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+      expect(detail).toHaveBeenCalledWith('pm-mcp-clients');
+    });
+
+    it('leaves the mark of a pinned project as the list had it when the read of its detail fails', async () => {
+      let onEvent: ((event: string) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback as (event: string) => void;
+        return () => {};
+      });
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
+      // The detail on screen is older than the list: it still carries the mark of before.
+      const detail = vi
+        .spyOn(apiClient, 'getProjectDetail')
+        .mockResolvedValue({ ...markedDetail, mark: { letters: 'C0', colour: 'rust' } });
+      render(OverviewView);
+      await waitFor(() =>
+        expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toHaveAttribute(
+          'title',
+          'CL',
+        ),
+      );
+      await waitFor(() => expect(detail).toHaveBeenCalled());
+
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue({
+        projects: markedProjects.projects.filter((p) => p.project_id !== 'pm-mcp-clients'),
+      });
+      const reads = detail.mock.calls.length;
+      detail.mockRejectedValue(new Error('offline'));
+      onEvent?.('project.mark_changed');
+
+      const pinned = await screen.findByTestId('pinned-project');
+      await waitFor(() => expect(detail.mock.calls.length).toBeGreaterThan(reads));
+      await detail.mock.results.at(-1)?.value.catch(() => undefined);
+      await tick();
+      expect(pinned.querySelector('.identity-mark')).toHaveAttribute('title', 'CL');
+    });
+
+    it('draws each project’s mark in place of the kind icon in its row, and the icon without a mark', async () => {
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
+      render(OverviewView);
+      await screen.findByText('Overview resource of the runtime');
+
+      const clients = projectRow('pm-mcp-clients').querySelector('.identity-mark') as HTMLElement;
+      expect(clients).toHaveAttribute('title', 'CL');
+      // The row's link names the project, so the letters are not read before the name.
+      expect(clients).toHaveAttribute('aria-hidden', 'true');
+      expect(projectRow('pm-mcp-clients').querySelector('.kind-mark')).toBeNull();
+      // A chosen glyph replaces the letters in the tile; the letters stay the mark's name.
+      const core = projectRow('pm-mcp-core').querySelector('.identity-mark') as HTMLElement;
+      expect(core).toHaveAttribute('title', 'CR');
+      expect(core.querySelector('.identity-mark__glyph')).not.toBeNull();
+      expect(core.querySelector('.identity-mark__letters')).toBeNull();
+      // The third project carries no mark: the kind icon as before, and no tile.
+      const unmarked = projectRow('plan-marshall');
+      expect(unmarked.querySelector('.identity-mark')).toBeNull();
+      expect(unmarked.querySelector('.kind-mark')).toHaveAttribute('data-kind', 'project');
+    });
+
+    it('puts the selected project’s mark first in the head, hidden beside the name', async () => {
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
+      render(OverviewView);
+
+      const heading = await screen.findByRole('heading', { level: 1, name: 'pm-mcp-clients' });
+      const mark = heading.querySelector('.identity-mark') as HTMLElement;
+      expect(mark).toHaveAttribute('title', 'CL');
+      expect(mark).toHaveAttribute('aria-hidden', 'true');
+      expect(heading.firstElementChild?.contains(mark)).toBe(true);
+    });
+
+    it('draws no mark and no icon in the head of a project whose record carries none', async () => {
+      render(OverviewView);
+
+      const heading = await screen.findByRole('heading', { level: 1, name: 'pm-mcp-clients' });
+      expect(heading.querySelector('.identity-mark, .kind-mark')).toBeNull();
+    });
+
+    it('draws an epic’s mark on its project’s tile in its row, beside the word, and the icon without a mark', async () => {
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
+      const detail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(markedDetail);
+      render(OverviewView);
+      await screen.findByText('Overview resource of the runtime');
+      await fireEvent.click(screen.getByRole('radio', { name: 'by epic' }));
+
+      // The epic's own row: the card also holds the rows of its plans, which keep their icons.
+      const card = (await screen.findByTestId('epic-card')).querySelector(
+        '.epic-card__row',
+      ) as HTMLElement;
+      const mark = card.querySelector('.epic-mark') as HTMLElement;
+      expect(mark).toHaveAttribute('title', 'CW');
+      expect(mark).toHaveAttribute('aria-hidden', 'true');
+      expect(card.querySelector('.kind-mark')).toBeNull();
+      expect(card.querySelector('.subject-mark__word')).toHaveTextContent('epic');
+      expect(card.querySelector('.subject-mark__word')).not.toHaveClass('sr-only');
+
+      // Without a mark on the epic's record the row keeps the kind icon.
+      detail.mockResolvedValue(mockDetailClients);
+      cleanup();
+      render(OverviewView);
+      await screen.findByText('Overview resource of the runtime');
+      await fireEvent.click(screen.getByRole('radio', { name: 'by epic' }));
+      const plain = (await screen.findByTestId('epic-card')).querySelector(
+        '.epic-card__row',
+      ) as HTMLElement;
+      expect(plain.querySelector('.epic-mark')).toBeNull();
+      expect(plain.querySelector('.kind-mark')).toHaveAttribute('data-kind', 'epic');
+    });
+
+    it('draws an ended epic’s mark on the tile of the page’s project', async () => {
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
+      vi.spyOn(apiClient, 'getEndedWork').mockResolvedValue({
+        ...mockEndedPage,
+        mark: CL,
+        items: mockEndedPage.items.map((item) =>
+          item.kind === 'epic' ? { ...item, mark: { letters: 'CB', colour: 'tone:2' } } : item,
+        ),
+      });
+      render(OverviewView);
+      await fireEvent.click(await screen.findByText('Ended work'));
+      await screen.findByText('Relay drops events on reconnect');
+
+      const rows = screen.getAllByTestId('ended-item');
+      expect(rows[2].querySelector('.epic-mark')).toHaveAttribute('title', 'CB');
+      expect(rows[2].querySelector('.kind-mark')).toBeNull();
+      expect(rows[0].querySelector('.kind-mark')).toHaveAttribute('data-kind', 'plan');
+    });
+
+    it('tells the trail and the tab whose mark the lens shows', async () => {
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
+      render(OverviewView);
+      await screen.findByText('Overview resource of the runtime');
+
+      expect(get(runtimeStore).currentProjectMark).toEqual({ projectId: 'pm-mcp-clients', mark: CL });
+
+      await fireEvent.click(within(projectRow('pm-mcp-core')).getByRole('link'));
+
+      await waitFor(() =>
+        expect(get(runtimeStore).currentProjectMark).toEqual({ projectId: 'pm-mcp-core', mark: CR }),
+      );
+    });
+
+    it.each([...IDENTITY_MARK_EVENTS])(
+      'reads the projects again when %s announces a changed mark',
+      async (event) => {
+        let deliver: ((event: string, data: unknown) => void) | null = null;
+        vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+          deliver = callback;
+          return () => {};
+        });
+        const projects = vi.spyOn(apiClient, 'getProjects').mockResolvedValue(mockProjects);
+        render(OverviewView);
+        await screen.findByText('Overview resource of the runtime');
+        expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toBeNull();
+        projects.mockResolvedValue(markedProjects);
+
+        deliver!(event, { project_id: 'pm-mcp-clients' });
+
+        await waitFor(() =>
+          expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toHaveAttribute(
+            'title',
+            'CL',
+          ),
+        );
+      },
+    );
   });
 
   it('says an ended-work page that could not be read failed, never that nothing ended', async () => {
@@ -1688,18 +2027,55 @@ describe('OverviewView component', () => {
     expect(ruleOf(stylesheet, '.project-header__actions')).toMatch(/flex-wrap:\s*wrap\s*;/);
   });
 
-  it('ends the bounded running-work list on a row edge and lets a side job line wrap at the phone width', async () => {
+  it('lets a side job line wrap at the phone width', async () => {
     render(OverviewView);
     await screen.findByTestId('alongside-section');
     expect(document.querySelector('.alongside-row .alongside-desc')).not.toBeNull();
 
     const sheet = stylesheetOf(path.resolve(__dirname, 'OverviewView.svelte'));
-    expect(ruleOf(sheet, '.project-list')).toMatch(/scroll-snap-type:\s*y proximity;/);
-    expect(ruleOf(sheet, '.project-row')).toMatch(/scroll-snap-align:\s*start;/);
-    const phone = blockOf(sheet, '@media (max-width: 767px)');
-    expect(ruleOf(phone, '.overview-sidebar')).toMatch(/max-height:\s*none;/);
     expect(ruleOf(sheet, '.alongside-row')).toMatch(/flex-wrap:\s*wrap;/);
     expect(ruleOf(sheet, '.alongside-desc')).toMatch(/overflow-wrap:\s*anywhere;/);
+  });
+
+  it('states one rule for the running-work list: bounded with a row-edge snap from 768 px, unbounded on a phone', async () => {
+    render(OverviewView);
+    // The rule is the list's own: the rows it snaps are the children of the element it bounds.
+    const row = await screen.findByTestId('project-row-pm-mcp-clients');
+    expect(row).toHaveClass('project-row');
+    expect(row.parentElement).toHaveClass('project-list');
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'OverviewView.svelte'));
+    const phoneQuery = '@media (max-width: 767px)';
+    // What applies at 768 px is the sheet without the phone block; 390 px adds that block.
+    const wide = withoutBlocks(sheet, phoneQuery);
+    const phone = blockOf(sheet, phoneQuery);
+
+    // 768 px: the bound exists, the list scrolls inside it and a scroll rests on a row's edge.
+    const bounded = ruleOf(wide, '.project-list');
+    expect(bounded).toMatch(/max-block-size:\s*var\(--view-band-block-size\);/);
+    expect(bounded).toMatch(/overflow-y:\s*auto;/);
+    expect(bounded).toMatch(/scroll-snap-type:\s*y proximity;/);
+    const snapped = ruleOf(wide, '.project-row');
+    expect(snapped).toMatch(/scroll-snap-align:\s*start;/);
+    expect(snapped).toMatch(/flex:\s*0\s+0\s+auto;/);
+
+    // 390 px: the rule removes the bound and says so; the page grows with the rows, nothing snaps.
+    const unbounded = ruleOf(phone, '.project-list');
+    expect(unbounded).toMatch(/max-block-size:\s*none;/);
+    expect(unbounded).toMatch(/overflow-y:\s*visible;/);
+    expect(unbounded).toMatch(/scroll-snap-type:\s*none;/);
+
+    // Neither width carries the other's half.
+    expect(bounded).not.toMatch(
+      /max-block-size:\s*none|overflow-y:\s*visible|scroll-snap-type:\s*none/,
+    );
+    expect(unbounded).not.toMatch(/view-band-block-size|overflow-y:\s*auto|proximity|mandatory/);
+
+    // One rule: the list is styled in these two places only, and no second bound stands on the
+    // column around it.
+    expect(sheet.match(/\.project-list\s*\{/g)).toHaveLength(2);
+    expect(ruleOf(wide, '.overview-sidebar')).not.toMatch(/max-(height|block-size)/);
+    expect(ruleOf(phone, '.overview-sidebar')).not.toMatch(/max-(height|block-size)/);
   });
 
   it('counts and displays nested epic.plans rows even when detail.plans omits them', async () => {

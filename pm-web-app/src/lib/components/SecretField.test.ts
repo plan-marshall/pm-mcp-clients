@@ -300,7 +300,11 @@ describe('SecretField', () => {
   describe('focus in forced-colors mode and generated ids', () => {
     const file = path.resolve(__dirname, './SecretField.svelte');
 
-    it('uses --control-height and keeps a transparent focus outline beside the focus ring', () => {
+    // Reads the style source only: jsdom computes no `:focus-visible`, so this says which rule
+    // declares the ring, not when a browser draws it. No page focuses a SecretField on load (it has
+    // no focus call and no autofocus); the field that is focused on load is CredentialEntry's, and
+    // its ring is measured in the browser (pm-web-e2e, entry.spec.js).
+    it('declares --control-height and the ring with a transparent outline on :focus-visible, none on :focus (style source)', () => {
       const style = styleOf(file);
       expect(style).toContain('var(--control-height)');
       expect(style).not.toMatch(REMOVED_OUTLINE);

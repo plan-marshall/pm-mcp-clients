@@ -175,6 +175,67 @@ describe('Breadcrumb', () => {
     expect(marks[3]).toHaveAttribute('data-kind', 'plan');
   });
 
+  it('draws the identity mark of a project and an epic in place of the kind icon, hidden beside the name', () => {
+    stubMediaQuery(false);
+    render(Breadcrumb, {
+      props: {
+        crumbs: [
+          { label: 'Running work', href: '/overview', kind: 'plan' },
+          {
+            label: 'pm-mcp-clients',
+            href: '/overview?project=pm-mcp-clients',
+            kind: 'project',
+            mark: { letters: 'CL', colour: 'indigo' },
+          },
+          {
+            label: 'Relay Hardening',
+            href: '/epics/relay-hardening',
+            kind: 'epic',
+            mark: { letters: 'RH', colour: 'tone:1' },
+            projectMark: { letters: 'CL', colour: 'indigo' },
+          },
+          { label: 'Fix Relay', kind: 'plan' },
+        ],
+        label: LABEL,
+      },
+    });
+
+    const project = document.querySelector('.identity-mark') as HTMLElement;
+    const epic = document.querySelector('.epic-mark') as HTMLElement;
+    expect(project.getAttribute('title')).toBe('CL');
+    expect(epic.getAttribute('title')).toBe('RH');
+    // The name follows the mark, so the letters are not read before it.
+    expect(project.getAttribute('aria-hidden')).toBe('true');
+    expect(epic.getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByRole('link', { name: /pm-mcp-clients/ })).toContainElement(project);
+    // Only the lens and the plan keep a kind icon.
+    expect(
+      Array.from(document.querySelectorAll('.kind-mark')).map((mark) =>
+        mark.getAttribute('data-kind'),
+      ),
+    ).toEqual(['plan', 'plan']);
+  });
+
+  it('keeps the kind icon for a project and an epic whose record carries no mark', () => {
+    stubMediaQuery(false);
+    render(Breadcrumb, {
+      props: {
+        crumbs: [
+          { label: 'pm-mcp-clients', href: '/overview?project=pm-mcp-clients', kind: 'project' },
+          { label: 'Relay Hardening', kind: 'epic', mark: { letters: 'RH', colour: 'tone:1' } },
+        ],
+        label: LABEL,
+      },
+    });
+
+    expect(document.querySelector('.identity-mark, .epic-mark')).toBeNull();
+    expect(
+      Array.from(document.querySelectorAll('.kind-mark')).map((mark) =>
+        mark.getAttribute('data-kind'),
+      ),
+    ).toEqual(['project', 'epic']);
+  });
+
   it('invokes onclick and prevents default navigation when segment is clicked', async () => {
     stubMediaQuery(false);
     const onclickSpy = vi.fn();

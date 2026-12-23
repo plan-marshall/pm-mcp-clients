@@ -9,6 +9,7 @@
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import DashboardPage from '../templates/DashboardPage.svelte';
   import KindMark, { type Kind } from '../components/KindMark.svelte';
+  import SubjectMark from '../components/SubjectMark.svelte';
   import Link from '../components/Link.svelte';
   import Tabs from '../components/Tabs.svelte';
   import KeyValueList, { type KeyValueItem } from '../components/KeyValueList.svelte';
@@ -20,6 +21,7 @@
     type CleanupKeptItem,
   } from '../api/client';
   import { navigateTo, runtimeStore } from '../stores/runtime';
+  import { changesIdentityMark } from '../stores/refreshEvents';
   import { formatBytes } from '../display/format';
   import { displayState } from '../display';
 
@@ -49,8 +51,15 @@
   // Selected kept items for release
   let selectedKeptIds = $state<Record<string, boolean>>({});
 
+  /** Ends the view's subscription to the runtime's events. */
+  let unsubscribeEvents: (() => void) | null = null;
+
   onMount(() => {
     void loadData();
+    // A card names its project by its mark, and only the read carries a mark.
+    unsubscribeEvents = apiClient.subscribeEvents((event) => {
+      if (changesIdentityMark(event)) void readMarksAgain();
+    });
   });
 
   /**
@@ -62,9 +71,15 @@
   let leaveTimer: ReturnType<typeof setTimeout> | null = null;
   /** Whether this view was destroyed, so a request that answers later schedules nothing. */
   let isDestroyed = false;
+  /** Counts the reads of the job: the one asked for last is the one that is shown. */
+  let jobRead = 0;
+  /** Whether a mark changed while a load or a delete ran, which reads the marks when it ends. */
+  let marksOwed = false;
 
   onDestroy(() => {
     isDestroyed = true;
+    unsubscribeEvents?.();
+    unsubscribeEvents = null;
     if (leaveTimer !== null) {
       clearTimeout(leaveTimer);
       leaveTimer = null;
@@ -119,7 +134,29 @@
     runtimeStore.update((s) => ({ ...s, cleanupPreviewItemId: null }));
   }
 
+  /**
+   * Reads the job again for the marks of its projects. The read is quiet: no skeleton, the checks
+   * and the open preview stay, and a job that is no longer the one shown is left to the next load.
+   */
+  async function readMarksAgain(): Promise<void> {
+    const shown = job;
+    if (isDestroyed) return;
+    if (isLoading || isDeleting) {
+      // The read under way may have been answered before the mark changed: the marks are read
+      // once it has ended, by the load that ends a delete as well.
+      marksOwed = true;
+      return;
+    }
+    if (!shown) return;
+    const read = ++jobRead;
+    const fresh = await apiClient.getCleanupJob().catch(() => null);
+    // The read asked for last wins: an answer a later read or a load overtook is dropped.
+    if (isDestroyed || read !== jobRead || !fresh) return;
+    if (job?.job_id === shown.job_id && fresh.job_id === shown.job_id) job = fresh;
+  }
+
   async function loadData() {
+    jobRead += 1;
     isLoading = true;
     loadError = null;
     try {
@@ -151,6 +188,10 @@
       loadError = errorCodeOf(err);
     } finally {
       isLoading = false;
+      if (marksOwed) {
+        marksOwed = false;
+        void readMarksAgain();
+      }
     }
   }
 
@@ -200,9 +241,12 @@
   /** The item a report's detail asked this visit to highlight, where it named one. */
   let highlightedItemId = $derived($runtimeStore.cleanupHighlightItemId ?? null);
 
+  /** Whether a job is shown; a job read again for its marks is the same job, and scrolls nothing. */
+  let hasJob = $derived(job !== null);
+
   $effect(() => {
     const id = highlightedItemId;
-    if (!id || !job || typeof document === 'undefined') return;
+    if (!id || !hasJob || typeof document === 'undefined') return;
     const target =
       document.getElementById(`cleanup-item-${id}`) ?? document.getElementById('cleanup-summary');
     target?.scrollIntoView?.({ block: 'center' });
@@ -252,6 +296,11 @@
       actionError = actFailureText(err, $t('system.cleanup.failed'));
     } finally {
       isDeleting = false;
+      // A delete that failed starts no load, so a mark that changed while it ran is read here.
+      if (marksOwed && !isLoading) {
+        marksOwed = false;
+        void readMarksAgain();
+      }
     }
   }
 
@@ -568,7 +617,12 @@
             <div class="card project-card">
               <div class="project-header">
                 <div class="project-name">
-                  <h3>{project.display_name}</h3>
+                  <!-- The cards are one per project: the mark stands first in the head that
+                       names it, hidden beside the name; a project without one keeps the head. -->
+                  <h3>
+                    <SubjectMark kind="project" mark={project.mark} alone decorative />
+                    {project.display_name}
+                  </h3>
                   {#if project.display_name !== project.project_id}
                     <span class="mono text-muted text-xs">{project.project_id}</span>
                   {/if}
@@ -821,7 +875,11 @@
     border-bottom: 1px solid var(--color-border);
   }
 
+  /* The mark stands first in the line of the name. */
   .project-name h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     margin: 0;
     font-size: var(--text-base);
     font-weight: 600;

@@ -8,10 +8,17 @@
   import Skeleton from '../components/Skeleton.svelte';
   import TextField from '../components/TextField.svelte';
   import CheckField from '../components/CheckField.svelte';
+  import IdentityMarkChoice from '../components/IdentityMarkChoice.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Dialog from '../components/Dialog.svelte';
   import { actFailureText, errorCodeOf } from '../api/errors';
-  import { apiClient } from '../api/client';
+  import {
+    apiClient,
+    identityMarkRefusalIn,
+    identityMarkRefusalOf,
+    type IdentityMarkRecord,
+    type IdentityMarkRefusal,
+  } from '../api/client';
   import type {
     BeingAddedProject,
     ProjectBuildEnvironment,
@@ -20,6 +27,7 @@
     ProjectOnboardingStepStatus,
     StartStateResource,
   } from '../api/client';
+  import { otherProjectMarks, sameMark } from '../display/identityMark';
   import { navigateTo, runtimeStore } from '../stores/runtime';
   import {
     PROJECT_STEPS,
@@ -88,6 +96,33 @@
   let identityDraft = $state<IdentityDraft | null>(null);
   let identityKey = $state('');
 
+  /**
+   * The mark fields of step 2, asked for the mark when the identity is sent: they wait for a
+   * proposal that is still on its way, so a quick press never sends the step without its mark.
+   */
+  let markChoice = $state<IdentityMarkChoice | undefined>(undefined);
+  /** The pair the runtime refused as in use, with its holder and the free pairs. */
+  let markRefusal = $state<IdentityMarkRefusal | null>(null);
+  /** Whether a submit was held back for the mark's letters, which the field then names. */
+  let markErrors = $state(false);
+  /**
+   * The mark an enrolled project holds, read from the project itself because the onboarding run
+   * carries none: `undefined` until it is read and where the read failed, `null` for a project
+   * without one. Without a read no field is drawn and no mark is sent: a mark the project may hold
+   * is never replaced by the proposal.
+   */
+  let heldMark = $state<IdentityMarkRecord | null | undefined>(undefined);
+  /** Whether that read failed: the step then says so and offers the read again. */
+  let heldMarkFailed = $state(false);
+  let heldMarkReading = $state(false);
+  /** Whether a press on the identity's save waits for the mark's proposal; a second press does nothing. */
+  let awaitingMark = $state(false);
+  /**
+   * The marks of the other active projects, from the explorer the being-added run was found in;
+   * `undefined` where the screen read no explorer, and the mark's fields read them.
+   */
+  let otherMarks = $state.raw<IdentityMarkRecord[] | undefined>(undefined);
+
   const currentStep = $derived(stepOf(run));
   /**
    * The project the step actions address: the one the page was opened for, or — after a reload at
@@ -133,6 +168,9 @@
     if (key === identityKey) return;
     identityKey = key;
     identityDraft = identityProposal(run);
+    markRefusal = null;
+    markErrors = false;
+    readHeldMark();
   });
 
   onMount(() => {
@@ -206,13 +244,68 @@
     identityDraft = { ...identity, [field]: value } as IdentityDraft;
   }
 
-  /** Records the identity and moves the run on. */
+  /**
+   * Reads the mark of the project the run is for. A project that is only being added holds none
+   * yet, so its fields open on the proposal.
+   */
+  function readHeldMark(): void {
+    const id = activeProjectId;
+    if (currentStep !== 2 || !id) {
+      heldMark = currentStep === 2 ? null : undefined;
+      heldMarkFailed = false;
+      heldMarkReading = false;
+      return;
+    }
+    heldMark = undefined;
+    heldMarkReading = true;
+    const isShown = (): boolean => activeProjectId === id && currentStep === 2;
+    void apiClient
+      .getProjectDetail(id)
+      .then((detail) => {
+        if (!isShown()) return;
+        heldMark = detail.mark ?? null;
+        heldMarkFailed = false;
+      })
+      // A failed read leaves the step without mark fields: it says so and offers the read again.
+      .catch(() => {
+        if (isShown()) heldMarkFailed = true;
+      })
+      .finally(() => {
+        if (isShown()) heldMarkReading = false;
+      });
+  }
+
+  /** Records the identity with its mark and moves the run on. */
   async function saveIdentity(): Promise<void> {
-    const payload = {
+    if (isSubmitting || awaitingMark) return;
+    // `undefined` without a mark field, `null` while the letters are no pair.
+    let chosenMark: IdentityMarkRecord | null | undefined;
+    // The project the press was for: the wait below may outlast it.
+    const pressedFor = activeProjectId;
+    awaitingMark = true;
+    try {
+      chosenMark = markChoice ? await markChoice.settled() : undefined;
+    } finally {
+      awaitingMark = false;
+    }
+    // The identity on screen is the one of the project it was read for: it is never sent to
+    // another project the view was given while the press waited.
+    if (pressedFor !== activeProjectId) return;
+    if (chosenMark === null) {
+      // The letters are no pair: the field names it and nothing is sent.
+      markErrors = true;
+      return;
+    }
+    markErrors = false;
+    const payload: Record<string, unknown> = {
       id: identity.id,
       name: identity.name,
       pilot: identity.pilot,
     };
+    // The runtime assigns no mark by itself, so the step sends the one its fields show. A mark the
+    // project holds and the fields show unchanged is left out: sent again, it would be written
+    // over a change that was made elsewhere since the step was opened.
+    if (chosenMark && !sameMark(chosenMark, heldMark)) payload['mark'] = chosenMark;
     if (activeProjectId) {
       await applyStep('set', payload);
       return;
@@ -231,7 +324,9 @@
         // started from the checkout form (which has no `onboardingId`) stays on screen.
         await load(run?.checkout_path ?? undefined);
       } catch (err: unknown) {
-        error = actFailureText(err, $t('project.settings.update_failed'));
+        // A pair in use is said in its field, with the free pairs; the step stays where it was.
+        markRefusal = identityMarkRefusalOf(err);
+        if (!markRefusal) error = actFailureText(err, $t('project.settings.update_failed'));
       } finally {
         isSubmitting = false;
       }
@@ -371,6 +466,7 @@
       return;
     }
     const explorer = await apiClient.getProjectExplorer();
+    otherMarks = otherProjectMarks(explorer.all_projects ?? [], activeProjectId ?? '');
     const match = explorer.being_added.find(
       (entry) => entry.checkout_path === wanted || entryOnboardingId(entry) === wanted,
     );
@@ -503,6 +599,12 @@
     conflict = null;
     try {
       const result = await apiClient.stepProjectOnboarding(activeProjectId, step, body);
+      // The step answers its `409` as a body: a pair in use is no state of the run to show.
+      const refusal = identityMarkRefusalIn(result);
+      if (refusal) {
+        markRefusal = refusal;
+        return;
+      }
       if (result.conflict) {
         // A step that sent fields replays them; a step the link itself answered replays the value
         // the runtime named as wanted.
@@ -784,6 +886,34 @@
                 onchange={(checked) => setIdentityField('pilot', checked)}
               />
             {/if}
+            {#if heldMarkFailed}
+              <div class="identity-mark-unread" data-testid="project-identity-mark-unread">
+                <p class="identity-mark-unread__text" role="status">
+                  {$t('common.mark.held_failed')}
+                </p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={heldMarkReading}
+                  on:click={readHeldMark}
+                  data-testid="project-identity-mark-read-again"
+                >
+                  {$t('common.action.retry')}
+                </Button>
+              </div>
+            {:else if heldMark !== undefined}
+              <IdentityMarkChoice
+                bind:this={markChoice}
+                subject="project"
+                projectId={identity.id}
+                current={heldMark}
+                others={otherMarks}
+                refusal={markRefusal}
+                showErrors={markErrors}
+                disabled={isSubmitting || awaitingMark}
+                testid="project-identity-mark"
+              />
+            {/if}
           </section>
         {/if}
 
@@ -911,7 +1041,7 @@
             {#if currentStep === 2}
               <Button
                 variant="primary"
-                loading={isSubmitting}
+                loading={isSubmitting || awaitingMark}
                 disabled={!identity.id.trim() || !identity.name.trim() || !canSave}
                 disabledReason={!canSave ? $t('project.identity.enrol_in_terminal') : undefined}
                 on:click={saveIdentity}
@@ -1030,6 +1160,19 @@
     gap: var(--space-3);
     padding-block: var(--space-4);
     border-block-start: 1px solid var(--color-border);
+  }
+
+  .identity-mark-unread {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .identity-mark-unread__text {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
   }
 
   .identity__title {

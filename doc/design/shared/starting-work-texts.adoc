@@ -422,3 +422,268 @@ Keys of the area `start`, shared by both clients (link:texts-and-languages.adoc#
 |—
 |—
 |===
+
+[#identity-mark]
+== Texts of the Identity Mark
+
+Keys of the area `common`, because a project's and an epic's mark are chosen with the same fields (link:project-onboarding.adoc#identity-mark[Project Onboarding, The Identity Mark], link:starting-work.adoc#identity-mark[Starting Work, The Identity Mark]). Only the web app shows them: the terminal client prints a mark and offers no field for it. The refusal of a pair in use is said with the holder, the pair and the free pairs the runtime sent.
+
+[cols="3,3,3",options="header"]
+|===
+|Key |English |German
+
+|`common.mark.title`
+|Identity mark
+|Kennzeichen
+
+|`common.mark.letters`
+|Letters
+|Buchstaben
+
+|`common.mark.letters.hint`
+|Two characters: a letter, then a letter or a digit. Empty the field to take the proposal again.
+|Zwei Zeichen: ein Buchstabe, dann ein Buchstabe oder eine Ziffer. Leere das Feld, um den Vorschlag wieder zu übernehmen.
+
+|`common.mark.letters.invalid`
+|Enter a letter, then a letter or a digit.
+|Gib einen Buchstaben ein, dann einen Buchstaben oder eine Ziffer.
+
+|`common.mark.in_use`
+|{holder} uses {pair}. Free pairs: {pairs}.
+|{holder} verwendet {pair}. Freie Paare: {pairs}.
+
+|`common.mark.in_use.none_free`
+|{holder} uses {pair}.
+|{holder} verwendet {pair}.
+
+|`common.mark.take`
+|Take {pair}
+|{pair} übernehmen
+
+|`common.mark.kind`
+|Mark
+|Zeichen
+
+|`common.mark.kind.letters`
+|Letters
+|Buchstaben
+
+|`common.mark.kind.glyph`
+|Glyph
+|Symbol
+
+|`common.mark.kind.letters.note`
+|The tile shows the letters.
+|Die Kachel zeigt die Buchstaben.
+
+|`common.mark.kind.glyph.note`
+|The glyph stands in the tile; the letters stay the name of the mark.
+|Das Symbol steht in der Kachel; die Buchstaben bleiben der Name des Kennzeichens.
+
+|`common.mark.glyphs`
+|Glyph
+|Symbol
+
+|`common.mark.colour`
+|Colour
+|Farbe
+
+|`common.mark.colour.proposed`
+|{colour} (proposed)
+|{colour} (vorgeschlagen)
+
+|`common.mark.tones`
+|Tones of the project's colour
+|Töne der Projektfarbe
+
+|`common.mark.tone`
+|Tone {number}
+|Ton {number}
+
+|`common.mark.other_colours`
+|Other colours
+|Andere Farben
+
+|`common.mark.epic_back`
+|The tile behind always takes the project's colour.
+|Die Kachel dahinter hat immer die Farbe des Projekts.
+
+|`common.mark.preview`
+|Preview
+|Vorschau
+
+|`common.mark.proposal_failed`
+|The proposed mark could not be read.
+|Das vorgeschlagene Kennzeichen konnte nicht gelesen werden.
+
+|`common.mark.held_failed`
+|The mark of the project could not be read.
+|Das Kennzeichen des Projekts konnte nicht gelesen werden.
+
+|`common.mark.save`
+|Save the mark
+|Kennzeichen speichern
+
+|`common.mark.saved`
+|The mark is saved.
+|Das Kennzeichen ist gespeichert.
+
+|`common.mark.save_failed`
+|The mark could not be saved.
+|Das Kennzeichen konnte nicht gespeichert werden.
+
+|`common.mark.colour.hint.project`
+|Proposed: the least used colour among the active projects.
+|Vorgeschlagen: die am wenigsten verwendete Farbe unter den aktiven Projekten.
+
+|`common.mark.colour.hint.epic`
+|Proposed: the first tone no active epic of the project uses.
+|Vorgeschlagen: der erste Ton, den kein aktives Epic des Projekts verwendet.
+
+|`common.mark.preview.others`
+|Beside the others
+|Neben den anderen
+|===
+
+The ten colours and the twenty-four glyphs are named, because a colour and a drawing alone name nothing to a screen reader:
+
+[cols="3,3,3",options="header"]
+|===
+|Key |English |German
+
+|`common.mark.colour.indigo`
+|Indigo
+|Indigo
+
+|`common.mark.colour.ocean`
+|Ocean
+|Ozean
+
+|`common.mark.colour.lagoon`
+|Lagoon
+|Lagune
+
+|`common.mark.colour.pine`
+|Pine
+|Kiefer
+
+|`common.mark.colour.moss`
+|Moss
+|Moos
+
+|`common.mark.colour.ochre`
+|Ochre
+|Ocker
+
+|`common.mark.colour.rust`
+|Rust
+|Rost
+
+|`common.mark.colour.brick`
+|Brick
+|Ziegel
+
+|`common.mark.colour.plum`
+|Plum
+|Pflaume
+
+|`common.mark.colour.slate`
+|Slate
+|Schiefer
+
+|`common.mark.glyph.feather`
+|Feather
+|Feder
+
+|`common.mark.glyph.wave`
+|Wave
+|Welle
+
+|`common.mark.glyph.mountain`
+|Mountain
+|Berg
+
+|`common.mark.glyph.flame`
+|Flame
+|Flamme
+
+|`common.mark.glyph.drop`
+|Drop
+|Tropfen
+
+|`common.mark.glyph.key`
+|Key
+|Schlüssel
+
+|`common.mark.glyph.compass`
+|Compass
+|Kompass
+
+|`common.mark.glyph.anchor`
+|Anchor
+|Anker
+
+|`common.mark.glyph.cup`
+|Cup
+|Tasse
+
+|`common.mark.glyph.moon`
+|Moon
+|Mond
+
+|`common.mark.glyph.cloud`
+|Cloud
+|Wolke
+
+|`common.mark.glyph.rocket`
+|Rocket
+|Rakete
+
+|`common.mark.glyph.bridge`
+|Bridge
+|Brücke
+
+|`common.mark.glyph.leaf`
+|Leaf
+|Blatt
+
+|`common.mark.glyph.gem`
+|Gem
+|Edelstein
+
+|`common.mark.glyph.tree`
+|Tree
+|Baum
+
+|`common.mark.glyph.fish`
+|Fish
+|Fisch
+
+|`common.mark.glyph.sprout`
+|Sprout
+|Spross
+
+|`common.mark.glyph.bolt`
+|Bolt
+|Blitz
+
+|`common.mark.glyph.spark`
+|Spark
+|Funke
+
+|`common.mark.glyph.planet`
+|Planet
+|Planet
+
+|`common.mark.glyph.shell`
+|Shell
+|Muschel
+
+|`common.mark.glyph.lantern`
+|Lantern
+|Laterne
+
+|`common.mark.glyph.kite`
+|Kite
+|Drachen
+|===
