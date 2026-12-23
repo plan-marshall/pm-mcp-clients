@@ -83,6 +83,9 @@ describe('CleanupView component', () => {
     },
   };
 
+  /** The handler the view gave the event subscription. */
+  let eventHandler: ((event: string, data: unknown) => void) | null = null;
+
   const mockKeptItems: CleanupKeptItem[] = [
     {
       item_id: 'kept-1',
@@ -126,6 +129,11 @@ describe('CleanupView component', () => {
       }),
     );
     vi.restoreAllMocks();
+    eventHandler = null;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
+      eventHandler = handler;
+      return () => {};
+    });
   });
 
   afterEach(() => {
@@ -166,6 +174,49 @@ describe('CleanupView component', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'pm-mcp-clients' })).toBe(heads[0]);
     expect(heads[1].querySelector('.identity-mark')).toBeNull();
     expect(heads[1].childElementCount).toBe(0);
+  });
+
+  it.each(['project.mark_changed', 'epic.mark_changed'])(
+    'reads the job again when %s announces a changed mark, and keeps the checks',
+    async (event) => {
+      const read = vi
+        .spyOn(apiClient, 'getCleanupJob')
+        .mockResolvedValueOnce(mockJob)
+        .mockResolvedValue({
+          ...mockJob,
+          projects: mockJob.projects.map((project, index) =>
+            index === 0 ? { ...project, mark: { letters: 'CL', colour: 'indigo' } } : project,
+          ),
+        });
+      vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+      render(CleanupView);
+      await screen.findByText('Summary');
+      expect(document.querySelector('.project-name h3 .identity-mark')).toBeNull();
+      const boxes = screen.getAllByRole('checkbox');
+      await fireEvent.click(boxes[0]);
+      expect(boxes[0]).not.toBeChecked();
+
+      eventHandler?.(event, { project_id: 'pm-mcp-clients' });
+
+      await waitFor(() =>
+        expect(document.querySelector('.project-name h3 .identity-mark')).toHaveAttribute('title', 'CL'),
+      );
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(screen.queryByTestId('skeleton')).toBeNull();
+      expect(screen.getAllByRole('checkbox')[0]).not.toBeChecked();
+    },
+  );
+
+  it('reads nothing again for an event that changes no mark', async () => {
+    const read = vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    render(CleanupView);
+    await screen.findByText('Summary');
+
+    eventHandler?.('plan.phase_changed', { plan_id: 'docs-typo' });
+    await Promise.resolve();
+
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it('renders cleanup job summary and project item checklists', async () => {

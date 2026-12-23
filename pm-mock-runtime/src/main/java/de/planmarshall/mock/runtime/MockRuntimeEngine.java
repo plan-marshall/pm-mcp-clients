@@ -5420,10 +5420,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS, KEY_MESSAGE, "project_id is required"));
             return;
         }
+        // The epic the proposal is for, where the read names one: its own pair and tone are not taken.
+        var ownEpic = epicId == null || epicId.isBlank() ? null : epicId;
         var proposal = title == null || title.isBlank()
                 ? MockIdentityMarks.proposeProject(projectId, otherActiveProjects(projectId))
-                : MockIdentityMarks.proposeEpic(title,
-                otherActiveEpics(projectId, epicId == null || epicId.isBlank() ? null : epicId));
+                : MockIdentityMarks.proposeEpic(title, otherActiveEpics(projectId, ownEpic));
         response.json(200, proposal.toMap());
     }
 

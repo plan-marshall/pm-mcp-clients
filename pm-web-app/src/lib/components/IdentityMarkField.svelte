@@ -173,6 +173,9 @@
    */
   function takePair(pair: string): void {
     emit({ ...value, letters: pair });
+    // The list of free pairs leaves with the refusal, and the pressed button with it: the focus
+    // goes to the field that now holds the pair, never to the page.
+    document.getElementById(`${fieldId}-letters`)?.focus();
   }
 
   /**
@@ -268,16 +271,20 @@
 
     {#if subject === 'project'}
       <div class="mark-field__kind">
-        <span class="mark-field__label" id={`${fieldId}-kind`}>{$t('common.mark.kind')}</span>
-        <SegmentedControl
-          label={$t('common.mark.kind')}
-          value={tileKind}
-          options={[
-            { id: 'letters', label: $t('common.mark.kind.letters') },
-            { id: 'glyph', label: $t('common.mark.kind.glyph') },
-          ]}
-          onChange={selectKind}
-        />
+        <span class="mark-field__label">{$t('common.mark.kind')}</span>
+        <!-- The control has no disabled state of its own: the field set disables its options
+             while the form is sent, and names nothing, because the control names itself. -->
+        <fieldset class="mark-field__kind-set" role="presentation" {disabled}>
+          <SegmentedControl
+            label={$t('common.mark.kind')}
+            value={tileKind}
+            options={[
+              { id: 'letters', label: $t('common.mark.kind.letters') },
+              { id: 'glyph', label: $t('common.mark.kind.glyph') },
+            ]}
+            onChange={selectKind}
+          />
+        </fieldset>
         {#if tileKind === 'letters'}
           <p class="mark-field__note">{$t('common.mark.kind.letters.note')}</p>
         {:else}
@@ -346,7 +353,7 @@
       {/if}
       <div
         class="mark-field__colour-set"
-        role="group"
+        role={subject === 'epic' ? 'group' : undefined}
         aria-labelledby={subject === 'epic' ? `${fieldId}-hues` : undefined}
         data-testid={`${testid}-hues`}
       >
@@ -409,7 +416,7 @@
       {#if others.length > 0}
         <span class="mark-field__sublabel">{$t('common.mark.preview.others')}</span>
         <div class="mark-field__others" data-testid={`${testid}-others`}>
-          {#each others as other (other.letters)}
+          {#each others as other, place (`${place}:${other.letters}`)}
             {@const otherProject = subject === 'project' ? projectMarkOf(other) : null}
             {@const otherEpic = subject === 'epic' ? epicMarkOf(other, projectMark) : null}
             {#if otherProject}
@@ -450,6 +457,17 @@
     flex-direction: column;
     align-items: flex-start;
     gap: var(--space-2);
+  }
+
+  .mark-field__kind-set {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .mark-field__kind-set:disabled {
+    opacity: 0.6;
   }
 
   .mark-field__label {

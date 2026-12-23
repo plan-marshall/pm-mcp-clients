@@ -9,7 +9,7 @@
   import { t } from '../i18n';
   import Button from './Button.svelte';
   import FormStatus from './FormStatus.svelte';
-  import IdentityMarkChoice from './IdentityMarkChoice.svelte';
+  import IdentityMarkChoice, { type IdentityMarkChoiceState } from './IdentityMarkChoice.svelte';
 
   /**
    * The identity mark of a project or an epic that exists, with its own _Save the mark_
@@ -20,6 +20,9 @@
    * its own act and never with theirs. A pair in use stays in the field with its holder and the
    * free pairs; the runtime announces a saved mark with its event, which the places that draw it
    * follow.
+   *
+   * _Save the mark_ stands only with the fields: where the proposal cannot be read and no mark is
+   * held, there is nothing to save, and the fields' own line offers the read again.
    */
   interface Props {
     /** Whose mark it is. */
@@ -62,6 +65,8 @@
   let refusal = $state<IdentityMarkRefusal | null>(openingRefusal());
   let showErrors = $state(false);
   let saving = $state(false);
+  /** Whether the fields stand; the act is drawn only with them. */
+  let fieldState = $state<IdentityMarkChoiceState>(openingState());
   let result = $state<'saved' | 'failed' | null>(openingResult());
 
   const statusText = $derived.by(() => {
@@ -73,6 +78,11 @@
   /** @returns the mark the editor opens on */
   function openingMark(): IdentityMarkRecord | null {
     return current ? { ...current } : null;
+  }
+
+  /** @returns the state the fields open in: drawn at once on a held mark, else being read */
+  function openingState(): IdentityMarkChoiceState {
+    return current ? 'ready' : 'reading';
   }
 
   /** @returns the result the editor opens on */
@@ -134,20 +144,23 @@
     {showErrors}
     disabled={disabled || saving}
     onchange={onChosen}
+    onstate={(state) => (fieldState = state)}
     testid={`${testid}-field`}
   />
   <FormStatus message={statusText} tone={result === 'failed' ? 'danger' : 'success'} />
-  <div class="mark-editor__actions">
-    <Button
-      variant="secondary"
-      {disabled}
-      loading={saving}
-      on:click={save}
-      data-testid={`${testid}-save`}
-    >
-      {$t('common.mark.save')}
-    </Button>
-  </div>
+  {#if fieldState === 'ready'}
+    <div class="mark-editor__actions">
+      <Button
+        variant="secondary"
+        {disabled}
+        loading={saving}
+        on:click={save}
+        data-testid={`${testid}-save`}
+      >
+        {$t('common.mark.save')}
+      </Button>
+    </div>
+  {/if}
 </div>
 
 <style>

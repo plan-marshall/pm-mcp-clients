@@ -1,5 +1,5 @@
 import type { EpicResource, IdentityMarkRecord } from './api/client';
-import { epicMarkOf, projectMarkOf, type EpicIdentity } from './display/identityMark';
+import { epicMarkOf, isMarkLetters, projectMarkOf, type EpicIdentity } from './display/identityMark';
 import type { Mark } from './components/ProjectMark.svelte';
 
 /**
@@ -87,9 +87,6 @@ const ATTENTION_DOT =
 /** A colour a token resolves to: a literal hex value, the only form the drawing takes. */
 const HEX_COLOUR = /^#[0-9a-fA-F]{3,8}$/;
 
-/** The two letters a drawing prints; anything else is no mark's letters. */
-const LETTERS = /^[A-Z][A-Z0-9]$/;
-
 /** The object URL of the drawing the tab currently shows, kept so it is released when replaced. */
 let drawnUrl: string | null = null;
 
@@ -129,7 +126,7 @@ export function identityFaviconSvg(
   attention: boolean,
 ): string | null {
   const mark = subject.mark;
-  if (!LETTERS.test(mark.letters)) return null;
+  if (!isMarkLetters(mark.letters)) return null;
   const toned = subject.kind === 'epic' && subject.mark.tone !== undefined;
   const fill = tokenColour(
     doc,

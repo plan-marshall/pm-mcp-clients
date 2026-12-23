@@ -972,15 +972,6 @@ export interface ReportItem {
 }
 
 /**
- * Normalises the origin of a report from either wire spelling.
- *
- * The runtime writes the identifiers as `project_id`, `epic_id`, and `plan_id`; older fixtures
- * and the browser's own tests use `project`, `epic`, and `plan`. The views read the short names.
- *
- * @param raw the origin as the runtime sent it
- * @returns the same origin under the short names
- */
-/**
  * Reads an identity mark off a record whose members are not typed yet.
  *
  * @param raw the member as the runtime sent it
@@ -1040,6 +1031,15 @@ export function identityMarkRefusalIn(body: unknown): IdentityMarkRefusal | null
   };
 }
 
+/**
+ * Normalises the origin of a report from either wire spelling.
+ *
+ * The runtime writes the identifiers as `project_id`, `epic_id`, and `plan_id`; older fixtures
+ * and the browser's own tests use `project`, `epic`, and `plan`. The views read the short names.
+ *
+ * @param raw the origin as the runtime sent it
+ * @returns the same origin under the short names
+ */
 function normaliseReportFrom(raw: unknown): ReportFrom {
   const from = (raw ?? {}) as Record<string, unknown>;
   const text = (key: string, fallbackKey?: string): string | undefined => {

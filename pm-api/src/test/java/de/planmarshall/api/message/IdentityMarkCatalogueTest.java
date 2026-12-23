@@ -173,12 +173,13 @@ class IdentityMarkCatalogueTest {
     @DisplayName("the proposed colour and a tone take their value")
     void valuesInTexts() {
         var tone = Generators.integers(1, 6).next();
+        var colour = Generators.letterStrings(3, 10).next();
 
         assertAll(
-                () -> assertEquals("Ocean (proposed)",
-                        MessageCatalogue.format("en", PREFIX + "colour.proposed", Map.of("colour", "Ocean"))),
-                () -> assertEquals("Ozean (vorgeschlagen)",
-                        MessageCatalogue.format("de", PREFIX + "colour.proposed", Map.of("colour", "Ozean"))),
+                () -> assertEquals(colour + " (proposed)",
+                        MessageCatalogue.format("en", PREFIX + "colour.proposed", Map.of("colour", colour))),
+                () -> assertEquals(colour + " (vorgeschlagen)",
+                        MessageCatalogue.format("de", PREFIX + "colour.proposed", Map.of("colour", colour))),
                 () -> assertEquals("Tone " + tone,
                         MessageCatalogue.format("en", PREFIX + "tone", Map.of("number", tone))),
                 () -> assertEquals("Ton " + tone,

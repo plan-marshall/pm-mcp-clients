@@ -170,10 +170,10 @@
   let createdId = '';
   let createdTitle = '';
   /**
-   * The mark ② Ready sends for an epic: `undefined` while no mark field stands on the step (the
-   * proposal could not be read), `null` while its letters are no pair.
+   * The mark fields of ② Ready, asked for the mark at the start: they wait for a proposal that is
+   * still on its way, so a quick press never starts the epic without the mark the step shows.
    */
-  let epicMark: IdentityMarkRecord | null | undefined = undefined;
+  let markChoice: IdentityMarkChoice | undefined;
   /** Whether a start was held back for the mark's letters, which the field then names. */
   let epicMarkErrors = false;
   /**
@@ -954,15 +954,19 @@
 
   async function create(): Promise<void> {
     if (!entry?.entry_id || busy) return;
-    const mark = epic ? epicMark : undefined;
-    if (mark === null) {
-      // The letters are no pair: the field names it and nothing is started.
-      epicMarkErrors = true;
-      return;
-    }
-    // Ending the chat holds the acts too, so a second press cannot submit the start twice.
+    // Reading the mark and ending the chat hold the acts, so a second press cannot start twice.
     busy = true;
+    let mark: IdentityMarkRecord | null | undefined;
     try {
+      // `undefined` without a mark field (the proposal could not be read), `null` for no pair.
+      mark = epic ? await markChoice?.settled() : undefined;
+      if (mark === null) {
+        // The letters are no pair: the field names it and nothing is started.
+        epicMarkErrors = true;
+        return;
+      }
+      epicMarkErrors = false;
+      epicMarkOwed = null;
       await endLiveChat();
     } finally {
       busy = false;
@@ -1345,12 +1349,12 @@
         <section class="start-view__mark" data-testid="ready-mark">
           <h3 class="start-view__mark-title">{$t('common.mark.title')}</h3>
           <IdentityMarkChoice
+            bind:this={markChoice}
             subject="epic"
             projectId={currentProject}
             title={readyTitle}
             showErrors={epicMarkErrors}
             disabled={busy}
-            onchange={(mark) => (epicMark = mark)}
             testid="ready-mark-field"
           />
         </section>

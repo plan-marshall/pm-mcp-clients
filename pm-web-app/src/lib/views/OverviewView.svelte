@@ -12,6 +12,7 @@
   import KindMark from '../components/KindMark.svelte';
   import SubjectMark from '../components/SubjectMark.svelte';
   import { changesIdentityMark } from '../stores/refreshEvents';
+  import { sameMark } from '../display/identityMark';
   import ReasonBadge from '../components/ReasonBadge.svelte';
   import PhaseLabel from '../components/PhaseLabel.svelte';
   import StatusLabel from '../components/StatusLabel.svelte';
@@ -273,9 +274,7 @@
   function publishProjectMark(projectId: string | null, mark: IdentityMarkRecord | null): void {
     const held = get(runtimeStore).currentProjectMark ?? null;
     if (projectId === null) return;
-    if (held?.projectId === projectId && JSON.stringify(held.mark ?? null) === JSON.stringify(mark)) {
-      return;
-    }
+    if (held?.projectId === projectId && sameMark(held.mark, mark)) return;
     runtimeStore.update((s) => ({ ...s, currentProjectMark: { projectId, mark } }));
   }
 

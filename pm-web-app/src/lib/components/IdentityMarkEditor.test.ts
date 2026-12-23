@@ -154,6 +154,81 @@ describe('the identity mark of a form', () => {
       expect(screen.queryByTestId('mark-field')).toBeNull();
     });
 
+    it('reads the proposal again on Try again, and then draws the fields', async () => {
+      const proposal = vi
+        .spyOn(apiClient, 'getIdentityMarkProposal')
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue({ letters: 'PD', colour: 'lagoon' });
+      const onstate = vi.fn();
+      render(IdentityMarkChoice, { subject: 'project', projectId: 'pm-docs', onstate });
+      await screen.findByRole('status');
+      expect(onstate).toHaveBeenLastCalledWith('failed');
+
+      await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+      await waitFor(() => expect(lettersField('mark-field')).toHaveValue('PD'));
+      expect(proposal).toHaveBeenCalledTimes(2);
+      expect(onstate).toHaveBeenLastCalledWith('ready');
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    });
+
+    it('takes a held mark that changed elsewhere, and keeps the person’s change across an unchanged read', async () => {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CL',
+        colour: 'lagoon',
+      });
+      const onchange = vi.fn();
+      const view = render(IdentityMarkChoice, {
+        subject: 'project',
+        projectId: 'pm-mcp-clients',
+        current: { letters: 'CL', colour: 'indigo' },
+        onchange,
+      });
+      await screen.findByRole('radio', { name: 'Lagoon (proposed)' });
+      await fireEvent.click(screen.getByRole('radio', { name: 'Rust' }));
+
+      // The same mark read again, as a new record: the person's colour stands.
+      await view.rerender({ current: { letters: 'CL', colour: 'indigo' } });
+      expect(screen.getByRole('radio', { name: 'Rust' })).toBeChecked();
+
+      // Another browser saved another mark: the fields show it, and it is the mark to send.
+      await view.rerender({ current: { letters: 'C2', colour: 'pine' } });
+      await waitFor(() => expect(lettersField('mark-field')).toHaveValue('C2'));
+      expect(screen.getByRole('radio', { name: 'Pine' })).toBeChecked();
+      expect(onchange).toHaveBeenLastCalledWith({ letters: 'C2', colour: 'pine' });
+    });
+
+    it('answers the mark to send only once the proposal on its way has answered', async () => {
+      let answer: (proposal: { letters: string; colour: string }) => void = () => {};
+      const read = vi.spyOn(apiClient, 'getIdentityMarkProposal').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      );
+      const view = render(IdentityMarkChoice, { subject: 'project', projectId: 'pm-docs' });
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+      const settled = vi.fn();
+      void view.component.settled().then(settled);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(settled).not.toHaveBeenCalled();
+
+      answer({ letters: 'PD', colour: 'lagoon' });
+
+      await waitFor(() =>
+        expect(settled).toHaveBeenCalledWith({ letters: 'PD', colour: 'lagoon' }),
+      );
+    });
+
+    it('answers no mark to send where the proposal could not be read and none is held', async () => {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockRejectedValue(new Error('offline'));
+      const view = render(IdentityMarkChoice, { subject: 'project', projectId: 'pm-docs' });
+      await screen.findByRole('status');
+
+      await expect(view.component.settled()).resolves.toBeUndefined();
+    });
+
     it('proposes an epic’s mark from its title, over the tile and beside the epics of its project', async () => {
       const proposal = vi
         .spyOn(apiClient, 'getIdentityMarkProposal')
@@ -214,6 +289,22 @@ describe('the identity mark of a form', () => {
   });
 
   describe('the editor of a project’s mark', () => {
+    it('draws no Save the mark while no field stands, and draws it once the proposal is read again', async () => {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal')
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue({ letters: 'PM', colour: 'pine' });
+      const set = vi.spyOn(apiClient, 'setProjectMark');
+      render(IdentityMarkEditor, { subject: 'project', projectId: 'plan-marshall' });
+      await screen.findByText('The proposed mark could not be read.');
+      expect(screen.queryByTestId('mark-editor-save')).toBeNull();
+
+      await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+      expect(await screen.findByTestId('mark-editor-save')).toBeInTheDocument();
+      expect(lettersField('mark-editor-field')).toHaveValue('PM');
+      expect(set).not.toHaveBeenCalled();
+    });
+
     it('opens on the mark the project holds, with the proposal only marked', async () => {
       vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
         letters: 'CL',

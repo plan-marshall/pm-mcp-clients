@@ -180,6 +180,26 @@ describe('IdentityMarkField', () => {
       // The refusal named CR: with another pair in the field it is no longer said.
       expect(screen.queryByRole('alert')).toBeNull();
       expect(screen.queryByTestId('mark-field-free-pairs')).toBeNull();
+      // The pressed button left with the list: the focus stands in the field that holds the pair.
+      expect(lettersField()).toHaveFocus();
+    });
+
+    it('disables Letters and Glyph while the form is disabled', () => {
+      const onchange = vi.fn();
+      render(IdentityMarkField, {
+        subject: 'project',
+        value: { letters: 'CR', colour: 'ocean', glyph: 'anchor' },
+        proposal: PROPOSAL,
+        disabled: true,
+        onchange,
+      });
+
+      // A disabled option takes no press: the browser sends it none, and the choice stands.
+      expect(screen.getByRole('radio', { name: 'Letters' })).toBeDisabled();
+      expect(screen.getByRole('radio', { name: 'Glyph' })).toBeDisabled();
+      expect(onchange).not.toHaveBeenCalled();
+      expect(screen.getByRole('radio', { name: 'Glyph' })).toBeChecked();
+      expect(screen.getByTestId('mark-field-glyphs')).toBeInTheDocument();
     });
 
     it('says a taken pair without alternatives in its own sentence', () => {

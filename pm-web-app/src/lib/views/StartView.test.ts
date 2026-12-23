@@ -1501,6 +1501,31 @@ describe('the identity mark of an epic’s start', () => {
     expect(screen.queryByTestId('started-mark')).toBeNull();
   });
 
+  it('waits for a proposal on its way before it starts, and sets the mark it brings', async () => {
+    const { proposal, act, setMark } = arrangeReady();
+    let answer: (mark: { letters: string; colour: string }) => void = () => {};
+    proposal.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+    const start = await screen.findByTestId('ready-start');
+    await vi.waitFor(() => expect(proposal).toHaveBeenCalledTimes(1));
+
+    await fireEvent.click(start);
+    // The press came before the proposal: the epic is not started without the mark of the step.
+    expect(act).not.toHaveBeenCalled();
+
+    answer({ letters: 'RH', colour: 'tone:1' });
+
+    await vi.waitFor(() =>
+      expect(setMark).toHaveBeenCalledWith('relay-hardening', { letters: 'RH', colour: 'tone:1' }),
+    );
+    expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'create', { title: 'Relay Hardening' });
+  });
+
   it('starts nothing while the letters are no pair, and names them in the field', async () => {
     const { act, setMark } = arrangeReady();
     render(StartView, { projectId: PROJECT, kind: 'epic' });

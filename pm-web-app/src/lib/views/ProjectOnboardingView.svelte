@@ -97,17 +97,19 @@
   let identityKey = $state('');
 
   /**
-   * The mark step 2 sends with the identity: `undefined` while no mark field stands on the step
-   * (the proposal could not be read), `null` while its letters are no pair.
+   * The mark fields of step 2, asked for the mark when the identity is sent: they wait for a
+   * proposal that is still on its way, so a quick press never sends the step without its mark.
    */
-  let chosenMark = $state<IdentityMarkRecord | null | undefined>(undefined);
+  let markChoice = $state<IdentityMarkChoice | undefined>(undefined);
   /** The pair the runtime refused as in use, with its holder and the free pairs. */
   let markRefusal = $state<IdentityMarkRefusal | null>(null);
   /** Whether a submit was held back for the mark's letters, which the field then names. */
   let markErrors = $state(false);
   /**
    * The mark an enrolled project holds, read from the project itself because the onboarding run
-   * carries none: `undefined` until it is read, `null` for a project without one.
+   * carries none: `undefined` until it is read and where the read failed, `null` for a project
+   * without one. Without a read no field is drawn and no mark is sent: a mark the project may hold
+   * is never replaced by the proposal.
    */
   let heldMark = $state<IdentityMarkRecord | null | undefined>(undefined);
   /**
@@ -161,7 +163,6 @@
     if (key === identityKey) return;
     identityKey = key;
     identityDraft = identityProposal(run);
-    chosenMark = undefined;
     markRefusal = null;
     markErrors = false;
     readHeldMark();
@@ -251,20 +252,24 @@
     heldMark = undefined;
     void apiClient
       .getProjectDetail(id)
-      .then((detail) => detail.mark ?? null)
-      .catch(() => null)
-      .then((mark) => {
-        if (activeProjectId === id && currentStep === 2) heldMark = mark;
-      });
+      .then((detail) => {
+        if (activeProjectId === id && currentStep === 2) heldMark = detail.mark ?? null;
+      })
+      // A failed read leaves the step without mark fields; the mark stays in the project's setup.
+      .catch(() => undefined);
   }
 
   /** Records the identity with its mark and moves the run on. */
   async function saveIdentity(): Promise<void> {
+    if (isSubmitting) return;
+    // `undefined` without a mark field, `null` while the letters are no pair.
+    const chosenMark = markChoice ? await markChoice.settled() : undefined;
     if (chosenMark === null) {
       // The letters are no pair: the field names it and nothing is sent.
       markErrors = true;
       return;
     }
+    markErrors = false;
     const payload: Record<string, unknown> = {
       id: identity.id,
       name: identity.name,
@@ -432,7 +437,7 @@
       return;
     }
     const explorer = await apiClient.getProjectExplorer();
-    otherMarks = otherProjectMarks(explorer.all_projects ?? [], '');
+    otherMarks = otherProjectMarks(explorer.all_projects ?? [], activeProjectId ?? '');
     const match = explorer.being_added.find(
       (entry) => entry.checkout_path === wanted || entryOnboardingId(entry) === wanted,
     );
@@ -854,6 +859,7 @@
             {/if}
             {#if heldMark !== undefined}
               <IdentityMarkChoice
+                bind:this={markChoice}
                 subject="project"
                 projectId={identity.id}
                 current={heldMark}
@@ -861,7 +867,6 @@
                 refusal={markRefusal}
                 showErrors={markErrors}
                 disabled={isSubmitting}
-                onchange={(mark) => (chosenMark = mark)}
                 testid="project-identity-mark"
               />
             {/if}

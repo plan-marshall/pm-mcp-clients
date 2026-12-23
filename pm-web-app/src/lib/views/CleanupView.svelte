@@ -21,6 +21,7 @@
     type CleanupKeptItem,
   } from '../api/client';
   import { navigateTo, runtimeStore } from '../stores/runtime';
+  import { changesIdentityMark } from '../stores/refreshEvents';
   import { formatBytes } from '../display/format';
   import { displayState } from '../display';
 
@@ -50,8 +51,15 @@
   // Selected kept items for release
   let selectedKeptIds = $state<Record<string, boolean>>({});
 
+  /** Ends the view's subscription to the runtime's events. */
+  let unsubscribeEvents: (() => void) | null = null;
+
   onMount(() => {
     void loadData();
+    // A card names its project by its mark, and only the read carries a mark.
+    unsubscribeEvents = apiClient.subscribeEvents((event) => {
+      if (changesIdentityMark(event)) void readMarksAgain();
+    });
   });
 
   /**
@@ -66,6 +74,8 @@
 
   onDestroy(() => {
     isDestroyed = true;
+    unsubscribeEvents?.();
+    unsubscribeEvents = null;
     if (leaveTimer !== null) {
       clearTimeout(leaveTimer);
       leaveTimer = null;
@@ -118,6 +128,19 @@
   function closePreview(): void {
     previewItemId = null;
     runtimeStore.update((s) => ({ ...s, cleanupPreviewItemId: null }));
+  }
+
+  /**
+   * Reads the job again for the marks of its projects. The read is quiet: no skeleton, the checks
+   * and the open preview stay, and a job that is no longer the one shown is left to the next load.
+   */
+  async function readMarksAgain(): Promise<void> {
+    const shown = job;
+    if (isDestroyed || !shown) return;
+    const fresh = await apiClient.getCleanupJob().catch(() => null);
+    if (!isDestroyed && fresh && job?.job_id === shown.job_id && fresh.job_id === shown.job_id) {
+      job = fresh;
+    }
   }
 
   async function loadData() {
