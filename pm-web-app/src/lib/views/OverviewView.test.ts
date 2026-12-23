@@ -2,6 +2,7 @@ import path from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import OverviewView from './OverviewView.svelte';
+import { tick } from 'svelte';
 import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
 import { workflowIconUrl } from '../icons/workflowIcons';
 import { runtimeStore } from '../stores/runtime';
@@ -795,6 +796,40 @@ describe('OverviewView component', () => {
       await waitFor(() =>
         expect(pinned.querySelector('.identity-mark')).toHaveAttribute('title', 'C2'),
       );
+    });
+
+    it('leaves the mark of a pinned project as the list had it when the read of its detail fails', async () => {
+      let onEvent: ((event: string) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback as (event: string) => void;
+        return () => {};
+      });
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
+      // The detail on screen is older than the list: it still carries the mark of before.
+      const detail = vi
+        .spyOn(apiClient, 'getProjectDetail')
+        .mockResolvedValue({ ...markedDetail, mark: { letters: 'C0', colour: 'rust' } });
+      render(OverviewView);
+      await waitFor(() =>
+        expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toHaveAttribute(
+          'title',
+          'CL',
+        ),
+      );
+      await waitFor(() => expect(detail).toHaveBeenCalled());
+
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue({
+        projects: markedProjects.projects.filter((p) => p.project_id !== 'pm-mcp-clients'),
+      });
+      const reads = detail.mock.calls.length;
+      detail.mockRejectedValue(new Error('offline'));
+      onEvent?.('project.mark_changed');
+
+      const pinned = await screen.findByTestId('pinned-project');
+      await waitFor(() => expect(detail.mock.calls.length).toBeGreaterThan(reads));
+      await detail.mock.results.at(-1)?.value.catch(() => undefined);
+      await tick();
+      expect(pinned.querySelector('.identity-mark')).toHaveAttribute('title', 'CL');
     });
 
     it('draws each project’s mark in place of the kind icon in its row, and the icon without a mark', async () => {

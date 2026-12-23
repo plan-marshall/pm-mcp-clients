@@ -283,6 +283,42 @@ describe('CleanupView component', () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
+  it('reads the marks after a delete that failed when a mark changed while it ran', async () => {
+    const read = vi
+      .spyOn(apiClient, 'getCleanupJob')
+      .mockResolvedValueOnce(mockJob)
+      .mockResolvedValue({
+        ...mockJob,
+        projects: mockJob.projects.map((project, index) =>
+          index === 0 ? { ...project, mark: { letters: 'CL', colour: 'indigo' } } : project,
+        ),
+      });
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    let failDelete: (reason: Error) => void = () => {};
+    vi.spyOn(apiClient, 'executeCleanup').mockReturnValue(
+      new Promise((_, reject) => {
+        failDelete = reject;
+      }),
+    );
+    render(CleanupView);
+    await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
+    await fireEvent.click(screen.getByRole('button', { name: /Delete 1 plan/i }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Delete$/i }));
+
+    // The delete runs: the event is remembered, and the delete then fails and starts no load.
+    eventHandler?.('project.mark_changed', { project_id: 'pm-mcp-clients' });
+    expect(read).toHaveBeenCalledTimes(1);
+    failDelete(new ClientError('timeout'));
+
+    await waitFor(() =>
+      expect(document.querySelector('.project-name h3 .identity-mark')).toHaveAttribute(
+        'title',
+        'CL',
+      ),
+    );
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it('scrolls to the item a report asked for once, and not again when a mark is read', async () => {
     const scroll = vi.fn();
     const own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');

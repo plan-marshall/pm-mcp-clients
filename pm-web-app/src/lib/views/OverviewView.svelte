@@ -478,7 +478,12 @@
    * @param projectId the project to read
    * @param background whether the read is a refresh behind the rows already shown
    */
-  async function loadProjectDetail(projectId: string, background = false) {
+  /**
+   * @returns whether this read answered and is the newest for the selected project: only then is
+   *   `detail` what the runtime holds now
+   */
+  async function loadProjectDetail(projectId: string, background = false): Promise<boolean> {
+    let answered = false;
     const requestGeneration = ++detailRequestGeneration;
     if (!background) {
       isLoadingDetail = true;
@@ -490,6 +495,7 @@
         detail = res;
         detailError = null;
         detailRefreshError = null;
+        answered = true;
       }
     } catch (err: unknown) {
       if (projectId === selectedProjectId && requestGeneration === detailRequestGeneration) {
@@ -509,6 +515,7 @@
         isLoadingDetail = false;
       }
     }
+    return answered;
   }
 
   async function refreshAll() {
@@ -536,10 +543,12 @@
               ? previousSelected
               : previousProjects.find((p) => p.project_id === selectedProjectId);
           pinnedProject = stillKnown ?? pinnedProject;
-          await loadProjectDetail(selectedProjectId, true);
+          const detailRead = await loadProjectDetail(selectedProjectId, true);
           // The pinned row is the list's last word about the project, its mark is not: the detail
-          // just read carries the mark of now, and a read that failed leaves the one held.
+          // just read carries the mark of now. A read that failed, or one a newer read overtook,
+          // leaves the mark held: the detail on screen is then an older one.
           if (
+            detailRead &&
             pinnedProject &&
             detail?.project_id === pinnedProject.project_id &&
             detail.mark &&

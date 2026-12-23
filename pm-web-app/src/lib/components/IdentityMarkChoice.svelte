@@ -118,6 +118,14 @@
   }
 
   /**
+   * @returns whether the fields show the held mark they followed last: a record read without its
+   *   mark for a while leaves that mark in the fields, and no proposal replaces or removes it
+   */
+  function showsHeldMark(): boolean {
+    return followed !== null && sameMark(draft, followed);
+  }
+
+  /**
    * @param next the mark the fields hold now
    */
   function report(next: IdentityMarkRecord | null): void {
@@ -199,7 +207,7 @@
         if (read !== proposalRead) return;
         proposal = answer;
         proposalFailed = false;
-        if (!touched && !current) {
+        if (!touched && !current && !showsHeldMark()) {
           draft = { letters: answer.letters, colour: answer.colour };
         }
         report(draft);
@@ -210,8 +218,9 @@
         proposalFailed = true;
         // A proposal the fields still show as it came was made for an id or a title they no longer
         // belong to: it goes, and the line offers the read again. A held mark and a mark the
-        // person changed are theirs and stay.
-        if (draft && !touched && !current) {
+        // person changed are theirs and stay, and so does a held mark whose record is read
+        // without it for a while.
+        if (draft && !touched && !current && !showsHeldMark()) {
           draft = null;
           proposal = null;
           onchange?.(null);

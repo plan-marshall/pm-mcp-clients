@@ -1538,6 +1538,16 @@ describe('the one project page', () => {
       expect(
         within(screen.getByTestId('project-mark-section')).getByRole('radio', { name: 'Rust' }),
       ).toBeChecked();
+
+      // The failure is said beside the fields, with the act that reads once more.
+      const unread = screen.getByTestId('project-mark-unread');
+      arrangeMarks();
+      await fireEvent.click(within(unread).getByRole('button', { name: 'Try again' }));
+
+      await waitFor(() => expect(screen.queryByTestId('project-mark-unread')).toBeNull());
+      expect(
+        within(screen.getByTestId('project-mark-section')).getByRole('radio', { name: 'Rust' }),
+      ).toBeChecked();
     });
 
     it('offers the mark’s fields in the setup tab on the mark the project holds, and applies a change', async () => {

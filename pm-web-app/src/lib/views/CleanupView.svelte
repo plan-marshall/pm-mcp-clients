@@ -296,6 +296,11 @@
       actionError = actFailureText(err, $t('system.cleanup.failed'));
     } finally {
       isDeleting = false;
+      // A delete that failed starts no load, so a mark that changed while it ran is read here.
+      if (marksOwed && !isLoading) {
+        marksOwed = false;
+        void readMarksAgain();
+      }
     }
   }
 

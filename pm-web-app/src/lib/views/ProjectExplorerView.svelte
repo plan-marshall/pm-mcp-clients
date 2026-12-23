@@ -1699,6 +1699,18 @@
             {#if !selectedProject.is_released && detail?.project_id === selectedProject.project_id}
               <section class="settings-section" data-testid="project-mark-section">
                 <h2 class="section-title">{$t('common.mark.title')}</h2>
+                {#if detailError !== null}
+                  <!-- The fields stay on the mark of the last read: the failure of the read again
+                       is said beside them, with the act that reads once more. -->
+                  <div class="alert alert--danger" data-testid="project-mark-unread">
+                    <ErrorState
+                      code={detailError}
+                      actionLabel={$t('common.action.retry')}
+                      onAct={() => requestedProjectId && loadProjectPage(requestedProjectId)}
+                      titleLevel={3}
+                    />
+                  </div>
+                {/if}
                 {#key selectedProject.project_id}
                   <IdentityMarkEditor
                     subject="project"

@@ -269,6 +269,34 @@ describe('the identity mark of a form', () => {
       await expect(view.component.settled()).resolves.toBeUndefined();
     });
 
+    it('keeps the held mark of a record read without it, whether the proposal for a new title fails or answers', async () => {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal')
+        .mockResolvedValueOnce({ letters: 'RH', colour: 'tone:1' })
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue({ letters: 'XX', colour: 'tone:2' });
+      const held = { letters: 'RH', colour: 'tone:1' };
+      const view = render(IdentityMarkChoice, {
+        subject: 'epic',
+        projectId: 'pm-mcp-clients',
+        title: 'Relay Hardening',
+        epicId: 'relay-hardening',
+        current: held,
+      });
+      await waitFor(() => expect(lettersField('mark-field')).toHaveValue('RH'));
+
+      // The record is read without its mark for a while, and the epic was renamed meanwhile.
+      await view.rerender({ current: null, title: 'Relay Hardening 2' });
+      await expect(view.component.settled()).resolves.toEqual(held);
+      expect(lettersField('mark-field')).toHaveValue('RH');
+
+      await view.rerender({ title: 'Relay Hardening 3' });
+      await expect(view.component.settled()).resolves.toEqual(held);
+      expect(lettersField('mark-field')).toHaveValue('RH');
+
+      await view.rerender({ current: held });
+      expect(lettersField('mark-field')).toHaveValue('RH');
+    });
+
     it('keeps a mark the person changed when the proposal for a new id cannot be read', async () => {
       vi.spyOn(apiClient, 'getIdentityMarkProposal')
         .mockResolvedValueOnce({ letters: 'PD', colour: 'lagoon' })
