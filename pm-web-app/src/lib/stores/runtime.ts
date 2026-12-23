@@ -1754,10 +1754,30 @@ async function readCurrentEpicResourceAgain(): Promise<void> {
   const held = get(runtimeStore).currentEpicResource;
   if (!held) return;
   const fresh = await apiClient.getEpicResource(held.epic_id).catch(() => null);
-  if (!fresh || fresh.epic_id !== held.epic_id) return;
+  if (fresh?.epic_id !== held.epic_id) return;
   runtimeStore.update((s) =>
     s.currentEpicResource?.epic_id === held.epic_id ? { ...s, currentEpicResource: fresh } : s,
   );
+}
+
+/**
+ * Notes an event the project views read again for, and counts it where it changed an identity
+ * mark: the places that draw a mark from their own record follow the count.
+ *
+ * @param event the name of the event
+ */
+function handleProjectViewEvent(event: string): void {
+  const marks = changesIdentityMark(event) ? 1 : 0;
+  runtimeStore.update((s) => ({
+    ...s,
+    projectEventNotice: `${event}_${Date.now()}`,
+    identityMarkChanges: (s.identityMarkChanges ?? 0) + marks,
+  }));
+  if (marks === 0) return;
+  // The list of what waits names the project and the epic of every row by their marks, and
+  // only the read carries a mark: the list is read again, as every view reads its own record.
+  void handleNeedsOperatorChanged();
+  void readCurrentEpicResourceAgain();
 }
 
 export function handleRuntimeEvent(event: string, data: unknown): void {
@@ -1776,18 +1796,7 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
   } else if (CLEANUP_EVENTS.has(event)) {
     handleCleanupEvent(event, data);
   } else if (refreshesProjectView(event)) {
-    const marks = changesIdentityMark(event) ? 1 : 0;
-    runtimeStore.update((s) => ({
-      ...s,
-      projectEventNotice: `${event}_${Date.now()}`,
-      identityMarkChanges: (s.identityMarkChanges ?? 0) + marks,
-    }));
-    if (marks > 0) {
-      // The list of what waits names the project and the epic of every row by their marks, and
-      // only the read carries a mark: the list is read again, as every view reads its own record.
-      void handleNeedsOperatorChanged();
-      void readCurrentEpicResourceAgain();
-    }
+    handleProjectViewEvent(event);
   } else if (event === 'onboarding.step_completed') {
     void loadOnboardingState();
   } else if (event === 'machine.settings_changed') {
