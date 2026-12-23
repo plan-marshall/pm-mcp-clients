@@ -655,7 +655,8 @@ that blocks emission on a corroborated HOLD), the build-server hang in the `pm-m
   [item 4 filed 2026-12-24 on the operator's word ("file and land them"): P-1, N-1, A-1 and a third question of I-1 at the hub (documentation #282), `ui-improvements-orchestrator-008` at core (#1210). Found on the way: core pages the activity by a cursor with at most 200 entries, the clients read one answer; that change waits for A-1 and is not staged]
   [keep: open_item — items 1 to 3 close with PLAN-35, item 5 with PLAN-24; item 4 waits for the owners' answers]
 - **G23. Work packages offered to this epic by document ingestion (inbox `freefall-ingestion-2026-12-22-001` and `secure-local-environment-ingestion-2026-12-22-001`, archived 2026-12-23).** The operator decides whether this epic takes them; nothing is staged. (1) `doc/plans/web-voice-input.adoc` (Milestone 11, open, five tasks: the speech role in contract and mock, the roles step of both clients, the microphone, method and language, failure cases): it is UI work and needs at least two plans; it carries `PM-WATCH-CLI-34`. (2) `exec-hardening`, withheld files in `pm-exec` (Milestone 4, `PM-WATCH-JOB-54`; needs the mount namespace, the option's name to be agreed with core): no UI work. (3) `doc/plans/npm-release-age.adoc`: small, stands alone, ends with a change in the documentation repository; no UI work.
-  [keep: open_item — waits for the operator's decision, item by item]
+  [decided in part 2026-12-24 (the operator, "take the voice input"): item 1 is this epic's and is staged in at least two plans; items 2 and 3 were recommended to stay outside and are not decided]
+  [keep: open_item — items 2 and 3 wait for the operator's decision]
 
 ## Watches
 
