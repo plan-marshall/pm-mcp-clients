@@ -78,11 +78,11 @@ workstream: WS-04
 ## Claim Labels
 
 - OBSERVED: the findings of this cluster, with their evidence lines, are in `doc/claude_review/ux/terminal-assessment-2026-12.adoc`, walked at `65b6a045` (before PLAN-6 and PLAN-7 landed) and written on `5391324c`; the captures are on the operator's machine and not in the repository
-  - verdict: corroborated | checked_at: 074448cad617ae1369be24c8b33199068f229eed | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment unchanged since b9e2adf3; TE-268 to TE-291 at :952-975, TE-248 at :932
+  - verdict: corroborated | checked_at: e1dd326d64e8caf8f90bbc95af0b169577a29dcf | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment :22; TE-268 to TE-291 at :952-975, TE-248 at :932
 - OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held
-  - verdict: corroborated | checked_at: 074448cad617ae1369be24c8b33199068f229eed | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: counts re-read at :263, :301, :652, :678; the 25 and 22 part not re-verified
+  - verdict: corroborated | checked_at: e1dd326d64e8caf8f90bbc95af0b169577a29dcf | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: recounted: 245 sections :301, 293 findings :652 and :678; the 25 and 22 part not re-verified
 - Verify-first clause: before each deliverable, re-read the findings it names at HEAD (their cited `file:line`); a finding the code no longer shows is recorded, not built.
-  - verdict: unverifiable | checked_at: 074448cad617ae1369be24c8b33199068f229eed | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause, nothing to check at a head
+  - verdict: unverifiable | checked_at: e1dd326d64e8caf8f90bbc95af0b169577a29dcf | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause, nothing to check at a head
 
 ## Expected Surface
 
@@ -100,6 +100,8 @@ workstream: WS-04
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiKeyRegistry.java` (the package-private `validate(registry)` hook of Deliverable 1)
 - OBSERVED: `pm-mock-runtime/src/main/resources/scenarios/*.json` (the scenario states Deliverable 3 reaches: `onboarding`, `fully-onboarded`, `running-work`, `projects-and-start`, `reports-and-system`)
 - OBSERVED: `pm-api/src/main/resources/messages/*.properties` (Deliverable 5: keys referenced or removed)
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/message/ReportCatalogueTest.java` (Deliverable 5: it pins the three `operator.reports.*` keys, `:164-170`; added by the cleanup of 2026-12-24)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/ChoicePrompt.java` (Deliverable 7, only if its private `terminalCancelState` needs a hook; added by the cleanup of 2026-12-24)
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/PmOperatorProcessIT.java`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/PmOperatorTest.java`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/ActionsFullScreenTest.java`

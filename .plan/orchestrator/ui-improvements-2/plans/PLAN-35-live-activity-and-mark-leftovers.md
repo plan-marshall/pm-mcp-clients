@@ -51,10 +51,15 @@ Three leftovers. (1) The web app loses entries of a worker's live activity for g
 ## Claim Labels
 
 - OBSERVED: `loadTaskActivity` ignores every event but `activity`, and compares `seq` only to drop a repeated entry (`PlanView.svelte:1475-1487`, `:1963`) — read at `13ac091b`
+  - verdict: corroborated | checked_at: e1dd326d64e8caf8f90bbc95af0b169577a29dcf | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: PlanView.svelte:1475-1476 takes ACTIVITY_EVENT only; seq used in isKnownEntry :1962 only
 - OBSERVED: the kind's word is only the `aria-label` of the icon (`PlanView.svelte:2385-2393`), and `activityRowTexts()` reads it (`PlanView.test.ts:73`) — read at `13ac091b`
+  - verdict: corroborated | checked_at: e1dd326d64e8caf8f90bbc95af0b169577a29dcf | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: PlanView.svelte:2386-2393, the word only in aria-label :2390; PlanView.test.ts:73-79 reads it
 - OBSERVED: `git grep activity/events` finds no production code of `pm-operator`; `printTaskActivity` prints neither note — read at `13ac091b`
+  - verdict: corroborated | checked_at: e1dd326d64e8caf8f90bbc95af0b169577a29dcf | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: no activity/events in pm-operator; printTaskActivity :604-635 prints none of the three notes
 - OBSERVED: `startedEpics` is read by the check of marks, Find and `knowsEpic` only (`MockRuntimeEngine.java:5575,5630,5644,8598,13614`); `gateAllows` names two projects — read at `13ac091b`
+  - verdict: corroborated | checked_at: e1dd326d64e8caf8f90bbc95af0b169577a29dcf | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: MockRuntimeEngine.java reads at :5575, :5630, :5644, :8598, :13614 only; gateAllows :5983-5998 names two projects
 - HYPOTHESIS: a reconnect of the mock's activity stream answers `reset`, because its seed takes a stream id and is not buffered — read by a sub-agent only; re-read before Deliverable 1's end-to-end part relies on it
+  - verdict: corroborated | checked_at: e1dd326d64e8caf8f90bbc95af0b169577a29dcf | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: MockRuntimeEngine.java:9158-9188 never buffers the seed; an unknown Last-Event-ID gives reset :9084-9091
 
 ## Expected Surface
 
@@ -66,8 +71,12 @@ Three leftovers. (1) The web app loses entries of a worker's live activity for g
 - OBSERVED: `pm-web-e2e/tests/identity-marks.spec.js`
 - OBSERVED: `pm-api/src/main/resources/messages/common.en.properties`
 - OBSERVED: `pm-api/src/main/resources/messages/common.de.properties`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/message/IdentityMarkCatalogueTest.java` (Deliverable 4: it pins the old hint at `:88`; added by the cleanup of 2026-12-24)
+- OBSERVED: `doc/design/shared/starting-work-texts.adoc` (Deliverable 4: the design's table carries the same hint, `:539`; added by the cleanup of 2026-12-24)
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/PlanCommand.java`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/planview/WorkerActivityLevel.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/overview/OverviewFullScreenApp.java` (Deliverable 3: it opens the level and holds the connection, the level is a view model; added by the cleanup of 2026-12-24)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/overview/OverviewFullScreenAppTest.java` (added by the cleanup of 2026-12-24)
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/PlanViewCommandTest.java`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/planview/WorkerActivityLevelTest.java`
 - OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java` (the started epics, the gate of a start, the mark of a checkout being added)

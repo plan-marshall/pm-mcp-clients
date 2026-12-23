@@ -116,13 +116,13 @@ Done when: (Provenance: folded in 2026-12-23 by the cleanup from Open Defects G6
 ## Claim Labels
 
 - OBSERVED: the findings of this cluster, with their evidence lines, are in `doc/claude_review/ux/terminal-assessment-2026-12.adoc`, walked at `65b6a045` (before PLAN-6 and PLAN-7 landed) and written on `5391324c`; the captures are on the operator's machine and not in the repository
-  - verdict: corroborated | checked_at: 074448cad617ae1369be24c8b33199068f229eed | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment has the single commit b9e2adf3; findings TE-154 to TE-203 at :838-887
+  - verdict: corroborated | checked_at: e1dd326d64e8caf8f90bbc95af0b169577a29dcf | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment :22, TE-154 to TE-203 at :838-887
 - OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held
-  - verdict: corroborated | checked_at: 074448cad617ae1369be24c8b33199068f229eed | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: counts re-read: 245 sections at :263 and :301, 293 findings at :652 and :678; the 25 re-read and 22 held part not re-verified
+  - verdict: corroborated | checked_at: e1dd326d64e8caf8f90bbc95af0b169577a29dcf | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: recounted: 245 sections :301, 293 findings :652 and :678; the 25 and 22 part not re-verified
 - OBSERVED (the orchestrator, 2026-12-15, at `7bd903d8`): the declined-waiver line reads "the plan takes its next step without the waiver" at `pm-api/src/main/resources/messages/decisions.en.properties:118` (`operator.decision.declined`), and `pm-operator/.../AnswerCommand.java:588` and `:819` print it (re-read at `c65a6abd`; `:575` and `:806` at `7bd903d8`); the specification says a decline ends the remediation unit `exhausted` (D9 of Deliverable 6)
-  - verdict: corroborated | checked_at: 074448cad617ae1369be24c8b33199068f229eed | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: decisions.en.properties:118, decisions.de.properties:120, AnswerCommand.java:588 and :819, 02-operator-channel.adoc:151
+  - verdict: corroborated | checked_at: e1dd326d64e8caf8f90bbc95af0b169577a29dcf | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: decisions.en.properties:118, decisions.de.properties:120, AnswerCommand.java:601 and :833
 - Verify-first clause: before each deliverable, re-read the findings it names at HEAD (their cited `file:line`); a finding the code no longer shows is recorded, not built.
-  - verdict: unverifiable | checked_at: 074448cad617ae1369be24c8b33199068f229eed | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause, nothing to check at a head
+  - verdict: unverifiable | checked_at: e1dd326d64e8caf8f90bbc95af0b169577a29dcf | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause, nothing to check at a head
 
 ## Expected Surface
 
@@ -164,6 +164,9 @@ Done when: (Provenance: folded in 2026-12-23 by the cleanup from Open Defects G6
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/dialogue/OnboardingKeySetTest.java`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/dialogue/StateDialogueTest.java` (`:603` pins `o,choose_another`; changes only if Deliverable 7 gives `choose_another` the new English key; added by the cleanup of 2026-12-23)
 - OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java` (Deliverable 3, the overdue item; added by the `analyze` of 2026-12-23)
+- OBSERVED: `pm-mock-runtime/src/main/resources/scenarios/running-work.json` (Deliverable 3, the overdue item: the mock serves the needs-operator list from the scenario's route only, `MockRuntimeEngine.java:8474-8490`; added by the cleanup of 2026-12-24)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/actions/MnemonicCollisionTest.java` (Deliverable 3, the excluded overdue acts, `:60-62`; added by the cleanup of 2026-12-24)
+- OBSERVED: `doc/design/shared/work-actions-review-texts.adoc` (Deliverable 3, `control.hold.title` at `:121`; added by the cleanup of 2026-12-24)
 
 ## Dependencies and Sequencing
 
