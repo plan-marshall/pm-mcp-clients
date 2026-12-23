@@ -20,9 +20,10 @@ Opened 2026-12-21 on the operator's word ("cleanup, distribute, land as it fits 
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| PLAN-31-landing-leftovers-terminal-and-launcher | staged | The shared leftover plan: PLAN-25's reports and acts (G17), the width API and the printed-width evidence (G14, G15), the revoke by id (G14), PLAN-21's proof (G10), the flaky tests (G16), the launcher's self-check (G12): six deliverables, the cap |
+| PLAN-31-landing-leftovers-terminal-and-launcher | shipped (#915) | The shared leftover plan: PLAN-25's reports and acts (G17), the width API and the printed-width evidence (G14, G15), the revoke by id (G14), PLAN-21's proof (G10), the flaky tests (G16), the launcher's self-check (G12): six deliverables, the cap |
+| PLAN-34-worker-activity-wire-form-and-web-key-tests | staged | The second shared leftover plan, staged 2026-12-23: the activity entry in core's form in `pm-api`, the mock and both clients (G21), the web's keys pressed on the real components (G19): four deliverables |
 
 ## Sequencing and Surface Notes
 
-- One plan. Later leftovers of the same kind fill it only while it is staged; once launched, a new leftover goes to another staged plan or to a second shared plan.
+- One shared plan at a time (PLAN-31 shipped, PLAN-34 open; the web app is in scope since PLAN-34). Later leftovers of the same kind fill it only while it is staged; once launched, a new leftover goes to another staged plan or to a second shared plan.
 - Shared surface with other workstreams: `PlanCommand.java`, `PmOperator.java`, the overview code and `doc/Traceability.adoc` with PLAN-24 and PLAN-27 (WS-04); `Launcher.java` and `NativeKernel.java` with nobody.

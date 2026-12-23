@@ -178,11 +178,11 @@ Read at `cec6bcba` (#924) on 2026-12-23 by the landing analysis (`landings/PLAN-
 ## Claim Labels
 
 - OBSERVED: the project and epic kind icons stand first in every row and object head, tinted `--color-kind-project` and `--color-kind-epic` (`doc/design/web-app/components-tags.adoc:153-258`) — read at `29d2a8dae`
-  - verdict: corroborated | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: components-tags.adoc:167,172,221,226 carry the kind tokens; ProjectMark and EpicMark used only in routes/dev/components/+page.svelte:732, in no row
+  - verdict: corroborated | checked_at: 074448cad617ae1369be24c8b33199068f229eed | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: components-tags.adoc:166-172 still draws the kind marks; ProjectMark and EpicMark are used only in routes/dev/components/+page.svelte:32-38
 - OBSERVED: the project onboarding has ten steps, ② Identity (`project.identity`) proposing the id and the display name (`doc/design/shared/project-onboarding.adoc:17-29`); the epic's ② Ready (`start-epic.ready`) holds the title and id (`doc/design/shared/starting-work.adoc:28`) — read at `29d2a8dae`
-  - verdict: corroborated | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: project-onboarding.adoc:29 project.identity, starting-work.adoc:28 start-epic.ready
+  - verdict: corroborated | checked_at: 074448cad617ae1369be24c8b33199068f229eed | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: project-onboarding.adoc:29 project.identity, starting-work.adoc:28 start-epic.ready
 - OBSERVED (the cleanup of 2026-12-15; this REPLACES the hypothesis of a data URL): the content security policy is `img-src 'self' blob:` (`doc/specification/cli-and-security/03-web-server.adoc:66` in `plan-marshall-documentation`), so a `data:` URL icon is blocked and a generated `blob:` URL is admitted; the cited `03-web-app.adoc#web-app` is in this repository and carries no policy text. HYPOTHESIS: the tab's icon can be set per route without a dependency by a generated `blob:` URL in `<link rel="icon">` — confirm at outline; if the policy forbids it, keep the app's icon and report
-  - verdict: corroborated | checked_at: c65a6abd9f857dd627555d85de184c7e65b73501 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: brand-mark-mascot.adoc:76 says img-src self blob:; the 03-web-server.adoc half is in another repository and not read
+  - verdict: corroborated | checked_at: 074448cad617ae1369be24c8b33199068f229eed | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: brand-mark-mascot.adoc:76 says img-src self blob:; the 03-web-server.adoc half is in another repository and not read
 
 ## Expected Surface
 
