@@ -58,7 +58,7 @@ There are three acts in the process, and none of them stands in for another:
 
 |Select a task
 |a leaf task's `treeitem` row in the outline
-|The task opens as the next level (`/plans/{id}/tasks/{task}`, a push): its object column shows the task's head, its live activity and its off-track banner, and subscribes to its stream; the plan becomes a list column whose list is the rail or the outline.
+|The task opens as the next level (`/plans/{id}/tasks/{task}`, a push): its object column shows the task's head, its live activity and its off-track banner, and subscribes to its stream; the plan becomes a list column whose list is the rail or the outline. A task row of the outline selects and carries no link, so it offers no _open in a new tab_ and no _copy link_; the task's address is reached from the open task, from the child-task links of the node narrative and from chat reference chips.
 
 |Open one step down
 |_Open ›_ on a rail node that has sub-workflows, or `O`
