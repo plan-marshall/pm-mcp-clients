@@ -132,8 +132,11 @@ public record ActivityEntry(
 
         private static @Nullable Result read(@Nullable Object value) {
             var map = JsonTree.asObject(value);
+            if (map == null) {
+                return null;
+            }
             var bytes = JsonTree.number(map, "bytes");
-            return bytes != null && map != null && map.get(KEY_FAILED) instanceof Boolean failed
+            return bytes != null && map.get(KEY_FAILED) instanceof Boolean failed
                     ? new Result(bytes.longValue(), failed)
                     : null;
         }
