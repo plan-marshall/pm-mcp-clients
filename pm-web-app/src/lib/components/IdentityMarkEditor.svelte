@@ -68,6 +68,7 @@
   /** Whether the fields stand; the act is drawn only with them. */
   let fieldState = $state<IdentityMarkChoiceState>(openingState());
   let result = $state<'saved' | 'failed' | null>(openingResult());
+  let choice = $state<IdentityMarkChoice | undefined>(undefined);
 
   const statusText = $derived.by(() => {
     if (result === 'saved') return $t('common.mark.saved');
@@ -119,10 +120,13 @@
         subject === 'epic' && epicId
           ? await apiClient.setEpicMark(epicId, mark)
           : await apiClient.setProjectMark(projectId, mark);
+      const keptMark = answer.mark ?? mark;
       refusal = null;
       showErrors = false;
+      // The fields follow the mark the runtime keeps: its announcement then replaces no later change.
+      choice?.kept(keptMark);
       result = 'saved';
-      onsaved?.(answer.mark ?? mark);
+      onsaved?.(keptMark);
     } catch (failure: unknown) {
       refusal = identityMarkRefusalOf(failure);
       // A pair in use is said in its field, with the free pairs; any other failure by the form.
@@ -135,6 +139,7 @@
 
 <div class="mark-editor" data-testid={testid}>
   <IdentityMarkChoice
+    bind:this={choice}
     {subject}
     {projectId}
     {epicId}

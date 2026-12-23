@@ -10,7 +10,7 @@
     type IdentityMarkRecord,
     type IdentityMarkRefusal,
   } from '../api/client';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { otherProjectMarks, sameMark } from '../display/identityMark';
   import { t } from '../i18n';
   import Button from './Button.svelte';
@@ -29,7 +29,9 @@
    * mark, which waits for a proposal still on its way.
    *
    * Where the proposal cannot be read and no mark is held, no field is drawn: the line says so and
-   * offers the read again, and the host is told that there is nothing to save (`onstate`).
+   * offers the read again, and the host is told that there is nothing to save (`onstate`). The line
+   * stays while the read runs again, and the fields that follow it take the focus the pressed
+   * control held.
    */
   interface Props {
     /** Whose mark it is. */
@@ -96,6 +98,13 @@
   let proposalPending: Promise<void> | null = null;
   /** Counts the reads the person asked for again after a failed one. */
   let retries = $state(0);
+  /** Whether a proposal read is on its way, which the control that asks again shows. */
+  let reading = $state(false);
+  /** Whether the read on its way was asked for by the person: its fields then take the focus. */
+  let askedAgain = false;
+  let root = $state<HTMLElement | null>(null);
+  /** Whether the proposal can be read at all: an epic without a title has none. */
+  const readable = $derived(projectId.trim() !== '' && (subject !== 'epic' || title.trim() !== ''));
   /** The held mark the fields last followed, by its value. */
   let followed: IdentityMarkRecord | null = heldMark();
 
@@ -137,10 +146,35 @@
     return draft ? markToSend(draft, proposal) : undefined;
   }
 
-  /** Reads the proposal again after a read that failed. */
+  /**
+   * Reads the proposal again after a read that failed. The line stays until the read answers: a
+   * second failure leaves it as it is, and the control that was pressed never vanishes under it.
+   */
   function readAgain(): void {
-    proposalFailed = false;
+    if (!readable || reading) return;
+    askedAgain = true;
     retries += 1;
+  }
+
+  /**
+   * Tells the fields which mark the runtime keeps after a save from them. It is the mark they
+   * follow from then on, so its announcement, read after the person went on typing, replaces
+   * nothing.
+   *
+   * @param mark the mark the runtime answered the save with
+   */
+  export function kept(mark: IdentityMarkRecord): void {
+    followed = { ...mark };
+    if (sameMark(mark, draft)) return;
+    draft = { ...mark };
+    touched = false;
+    report(draft);
+  }
+
+  /** Moves the focus to the first field, once the fields a read brought are drawn. */
+  async function focusFields(): Promise<void> {
+    await tick();
+    root?.querySelector<HTMLElement>('input')?.focus();
   }
 
   // The proposal is the runtime's read; it is asked for again when what it is made from changes.
@@ -149,8 +183,13 @@
     const epicTitle = title.trim();
     const epic = epicId;
     void retries;
-    if (!id || (subject === 'epic' && !epicTitle)) return;
+    // A read that started for what the fields no longer show is dropped with its answer.
     const read = ++proposalRead;
+    if (!id || (subject === 'epic' && !epicTitle)) {
+      reading = false;
+      return;
+    }
+    reading = true;
     const pending = apiClient
       .getIdentityMarkProposal(
         id,
@@ -164,25 +203,30 @@
           draft = { letters: answer.letters, colour: answer.colour };
         }
         report(draft);
+        if (askedAgain) void focusFields();
       })
       .catch(() => {
         if (read !== proposalRead) return;
         proposalFailed = true;
       })
       .finally(() => {
+        if (read === proposalRead) {
+          reading = false;
+          askedAgain = false;
+        }
         if (proposalPending === pending) proposalPending = null;
       });
     proposalPending = pending;
   });
 
   // A held mark that changes elsewhere, by its value, replaces what the fields show: a save from
-  // these fields would else write the old mark back. The mark the fields just saved is the same
-  // value, and changes nothing.
+  // these fields would else write the old mark back. The mark the fields just saved (`kept`) is
+  // the same value and changes nothing, and so does a record that is read without its mark for a
+  // while: a mark is never taken away, so the one followed last still stands.
   $effect(() => {
     const held = current;
-    if (sameMark(held, followed)) return;
-    followed = held ? { ...held } : null;
-    if (!held) return;
+    if (!held || sameMark(held, followed)) return;
+    followed = { ...held };
     untrack(() => {
       if (sameMark(held, draft)) return;
       draft = { ...held };
@@ -225,35 +269,43 @@
   });
 </script>
 
-{#if draft}
-  <IdentityMarkField
-    {subject}
-    value={draft}
-    {proposal}
-    {projectMark}
-    others={shownOthers}
-    {refusal}
-    {showErrors}
-    {disabled}
-    onchange={onFieldChange}
-    {testid}
-  />
-{:else if proposalFailed}
-  <div class="mark-choice__failed" data-testid={`${testid}-proposal-failed`}>
-    <p class="mark-choice__failed-text" role="status">{$t('common.mark.proposal_failed')}</p>
-    <Button
-      variant="secondary"
-      size="sm"
+<!-- The wrapper is no box of its own: it only lets the fields a read brought be found for the focus. -->
+<div class="mark-choice" bind:this={root}>
+  {#if draft}
+    <IdentityMarkField
+      {subject}
+      value={draft}
+      {proposal}
+      {projectMark}
+      others={shownOthers}
+      {refusal}
+      {showErrors}
       {disabled}
-      on:click={readAgain}
-      data-testid={`${testid}-proposal-retry`}
-    >
-      {$t('common.action.retry')}
-    </Button>
-  </div>
-{/if}
+      onchange={onFieldChange}
+      {testid}
+    />
+  {:else if proposalFailed}
+    <div class="mark-choice__failed" data-testid={`${testid}-proposal-failed`}>
+      <p class="mark-choice__failed-text" role="status">{$t('common.mark.proposal_failed')}</p>
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={disabled || !readable}
+        loading={reading}
+        on:click={readAgain}
+        data-testid={`${testid}-proposal-retry`}
+      >
+        {$t('common.action.retry')}
+      </Button>
+    </div>
+  {/if}
+</div>
 
 <style>
+  .mark-choice {
+    display: contents;
+  }
+
   .mark-choice__failed {
     display: flex;
     flex-wrap: wrap;

@@ -93,6 +93,7 @@ class IdentityMarkCatalogueTest {
             preview              | Preview | Vorschau
             preview.others       | Beside the others | Neben den anderen
             proposal_failed      | The proposed mark could not be read. | Das vorgeschlagene Kennzeichen konnte nicht gelesen werden.
+            held_failed          | The mark of the project could not be read. | Das Kennzeichen des Projekts konnte nicht gelesen werden.
             save                 | Save the mark | Kennzeichen speichern
             saved                | The mark is saved. | Das Kennzeichen ist gespeichert.
             save_failed          | The mark could not be saved. | Das Kennzeichen konnte nicht gespeichert werden.

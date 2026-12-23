@@ -5,6 +5,7 @@ import CleanupView from './CleanupView.svelte';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { runtimeStore } from '../stores/runtime';
 import { get } from 'svelte/store';
+import { tick } from 'svelte';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type CleanupJob, type CleanupKeptItem } from '../api/client';
 import { ClientError } from '../api/errors';
@@ -206,6 +207,81 @@ describe('CleanupView component', () => {
       expect(screen.getAllByRole('checkbox')[0]).not.toBeChecked();
     },
   );
+
+  it('shows the mark of the read asked for last when an older answer arrives after it', async () => {
+    const marked = (letters: string): CleanupJob => ({
+      ...mockJob,
+      projects: mockJob.projects.map((project, index) =>
+        index === 0 ? { ...project, mark: { letters, colour: 'indigo' } } : project,
+      ),
+    });
+    const answers: Array<(job: CleanupJob) => void> = [];
+    vi.spyOn(apiClient, 'getCleanupJob')
+      .mockResolvedValueOnce(mockJob)
+      .mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answers.push(resolve);
+          }),
+      );
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    render(CleanupView);
+    await screen.findByText('Summary');
+    eventHandler?.('project.mark_changed', { project_id: 'pm-mcp-clients' });
+    eventHandler?.('project.mark_changed', { project_id: 'pm-mcp-clients' });
+    await waitFor(() => expect(answers).toHaveLength(2));
+
+    answers[1](marked('C2'));
+    await waitFor(() =>
+      expect(document.querySelector('.project-name h3 .identity-mark')).toHaveAttribute(
+        'title',
+        'C2',
+      ),
+    );
+    answers[0](marked('CL'));
+    // Nothing is to change, so there is no condition to wait for: the answer's continuation runs in
+    // the microtasks that follow it, and `tick` draws whatever it changed.
+    for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+    await tick();
+
+    expect(document.querySelector('.project-name h3 .identity-mark')).toHaveAttribute(
+      'title',
+      'C2',
+    );
+  });
+
+  it('scrolls to the item a report asked for once, and not again when a mark is read', async () => {
+    const scroll = vi.fn();
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      vi.spyOn(apiClient, 'getCleanupJob')
+        .mockResolvedValueOnce(mockJob)
+        .mockResolvedValue({
+          ...mockJob,
+          projects: mockJob.projects.map((project, index) =>
+            index === 0 ? { ...project, mark: { letters: 'CL', colour: 'indigo' } } : project,
+          ),
+        });
+      vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+      runtimeStore.update((s) => ({ ...s, cleanupHighlightItemId: 'plan-1' }));
+      render(CleanupView);
+      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+
+      eventHandler?.('project.mark_changed', { project_id: 'pm-mcp-clients' });
+      await waitFor(() =>
+        expect(document.querySelector('.project-name h3 .identity-mark')).toHaveAttribute(
+          'title',
+          'CL',
+        ),
+      );
+
+      expect(scroll).toHaveBeenCalledTimes(1);
+    } finally {
+      if (own) Object.defineProperty(Element.prototype, 'scrollIntoView', own);
+      else delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
 
   it('reads nothing again for an event that changes no mark', async () => {
     const read = vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);

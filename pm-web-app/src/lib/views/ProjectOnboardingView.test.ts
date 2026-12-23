@@ -153,7 +153,14 @@ describe('ProjectOnboardingView component', () => {
     expect(rows).toHaveLength(1);
     expect(within(card).getByTestId('project-chat-open')).toBeInTheDocument();
     expect(within(card).getByTestId('project-identity-save')).toBeInTheDocument();
-    for (const button of within(card).getAllByRole('button')) {
+    // The project's record cannot be read here, so the step offers that read again where the mark's
+    // fields would stand. A read offered again is no act of the step: it changes nothing of the run.
+    const readAgain = within(card).getByTestId('project-identity-mark-read-again');
+    const acts = within(card)
+      .getAllByRole('button')
+      .filter((button) => button !== readAgain);
+    expect(acts.length).toBeGreaterThan(1);
+    for (const button of acts) {
       expect(rows[0].contains(button), button.textContent?.trim() ?? '').toBe(true);
     }
   });
@@ -1135,6 +1142,31 @@ describe('ProjectOnboardingView component', () => {
       );
     });
 
+    it('sends the identity once when its save is pressed twice before the proposal answers', async () => {
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(EXPLORER_WITH_MARKS);
+      let answer: (proposal: { letters: string; colour: string }) => void = () => {};
+      const proposal = vi.spyOn(apiClient, 'getIdentityMarkProposal').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      );
+      const byHref = vi.spyOn(apiClient, 'actByHref').mockResolvedValue({} as never);
+      render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+      const save = await screen.findByTestId('project-identity-save');
+      await waitFor(() => expect(proposal).toHaveBeenCalledTimes(1));
+
+      await fireEvent.click(save);
+      // The press is taken: the control says so while it waits for the proposal.
+      await waitFor(() => expect(save).toHaveAttribute('aria-busy', 'true'));
+      await fireEvent.click(save);
+      answer({ letters: 'CP', colour: 'lagoon' });
+
+      await waitFor(() => expect(byHref).toHaveBeenCalled());
+      await waitFor(() => expect(save).not.toHaveAttribute('aria-busy'));
+      expect(byHref).toHaveBeenCalledTimes(1);
+    });
+
     it('draws no mark field and sends no mark for an enrolled project whose record cannot be read', async () => {
       vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
         ...RUN,
@@ -1143,7 +1175,15 @@ describe('ProjectOnboardingView component', () => {
         summary: 'Identity',
         links: { set: { href: '/api/v1/projects/pm-mcp-clients/onboarding/step' } },
       });
-      const detail = vi.spyOn(apiClient, 'getProjectDetail').mockRejectedValue(new Error('offline'));
+      const detail = vi
+        .spyOn(apiClient, 'getProjectDetail')
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue({
+          project_id: 'pm-mcp-clients',
+          display_name: 'pm-mcp-clients',
+          epics: [],
+          mark: { letters: 'CL', colour: 'indigo' },
+        } as never);
       vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(EXPLORER_WITH_MARKS);
       const proposal = vi
         .spyOn(apiClient, 'getIdentityMarkProposal')
@@ -1166,6 +1206,44 @@ describe('ProjectOnboardingView component', () => {
       });
       expect(proposal).not.toHaveBeenCalled();
       expect(screen.queryByTestId('project-identity-mark')).toBeNull();
+    });
+
+    it('says that the mark of an enrolled project could not be read, and draws it once it is read again', async () => {
+      vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+        ...RUN,
+        step: 2,
+        state: 'project.identity',
+        summary: 'Identity',
+        links: { set: { href: '/api/v1/projects/pm-mcp-clients/onboarding/step' } },
+      });
+      const detail = vi
+        .spyOn(apiClient, 'getProjectDetail')
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue({
+          project_id: 'pm-mcp-clients',
+          display_name: 'pm-mcp-clients',
+          epics: [],
+          mark: { letters: 'CL', colour: 'indigo' },
+        } as never);
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(EXPLORER_WITH_MARKS);
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CL',
+        colour: 'lagoon',
+      });
+      render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+      const unread = await screen.findByTestId('project-identity-mark-unread');
+      expect(within(unread).getByRole('status')).toHaveTextContent(
+        'The mark of the project could not be read.',
+      );
+      expect(screen.queryByTestId('project-identity-mark')).toBeNull();
+
+      await fireEvent.click(within(unread).getByRole('button', { name: 'Try again' }));
+
+      await waitFor(() => expect(lettersField()).toHaveValue('CL'));
+      expect(detail).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('radio', { name: 'Indigo' })).toBeChecked();
+      expect(screen.queryByTestId('project-identity-mark-unread')).toBeNull();
     });
   });
 });

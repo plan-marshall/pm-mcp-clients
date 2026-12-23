@@ -172,6 +172,85 @@ describe('the identity mark of a form', () => {
       expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     });
 
+    it('keeps the line and its control while the proposal is read again, and gives the fields the focus', async () => {
+      let answer: (proposal: { letters: string; colour: string }) => void = () => {};
+      const proposal = vi
+        .spyOn(apiClient, 'getIdentityMarkProposal')
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockImplementation(
+          () =>
+            new Promise((resolve) => {
+              answer = resolve;
+            }),
+        );
+      render(IdentityMarkChoice, { subject: 'project', projectId: 'pm-docs' });
+      const again = await screen.findByRole('button', { name: 'Try again' });
+
+      await fireEvent.click(again);
+      await waitFor(() => expect(proposal).toHaveBeenCalledTimes(2));
+
+      // The pressed control does not vanish under the person: it stays, busy, with its line.
+      expect(screen.getByRole('button', { name: 'Try again' })).toHaveAttribute(
+        'aria-busy',
+        'true',
+      );
+      expect(screen.getByRole('status')).toHaveTextContent('The proposed mark could not be read.');
+      await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(proposal).toHaveBeenCalledTimes(2);
+
+      answer({ letters: 'PD', colour: 'lagoon' });
+
+      await waitFor(() => expect(lettersField('mark-field')).toHaveFocus());
+      expect(lettersField('mark-field')).toHaveValue('PD');
+    });
+
+    it('offers no read again for an epic whose title was emptied, and drops the answer for the old title', async () => {
+      let fail: (reason: Error) => void = () => {};
+      vi.spyOn(apiClient, 'getIdentityMarkProposal')
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockImplementation(
+          () =>
+            new Promise((_resolve, reject) => {
+              fail = reject;
+            }),
+        );
+      const view = render(IdentityMarkChoice, {
+        subject: 'epic',
+        projectId: 'pm-mcp-clients',
+        title: 'Relay Hardening',
+      });
+      await screen.findByRole('button', { name: 'Try again' });
+      await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+      await view.rerender({ title: '' });
+
+      // Without a title there is no proposal to read: the line stays, its control cannot be pressed.
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled());
+      expect(screen.getByRole('button', { name: 'Try again' })).not.toHaveAttribute('aria-busy');
+      fail(new Error('late'));
+      await expect(view.component.settled()).resolves.toBeUndefined();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
+    });
+
+    it('keeps the person’s change when the record is read without its mark and then with it again', async () => {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CL',
+        colour: 'lagoon',
+      });
+      const view = render(IdentityMarkChoice, {
+        subject: 'project',
+        projectId: 'pm-mcp-clients',
+        current: { letters: 'CL', colour: 'indigo' },
+      });
+      await screen.findByRole('radio', { name: 'Lagoon (proposed)' });
+      await fireEvent.click(screen.getByRole('radio', { name: 'Rust' }));
+
+      await view.rerender({ current: null });
+      await view.rerender({ current: { letters: 'CL', colour: 'indigo' } });
+
+      expect(screen.getByRole('radio', { name: 'Rust' })).toBeChecked();
+    });
+
     it('takes a held mark that changed elsewhere, and keeps the person’s change across an unchanged read', async () => {
       vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
         letters: 'CL',
@@ -346,6 +425,55 @@ describe('the identity mark of a form', () => {
 
       await waitFor(() => expect(onsaved).toHaveBeenCalledWith({ letters: 'CL', colour: 'rust' }));
       expect(set).toHaveBeenCalledWith('pm-mcp-clients', { letters: 'CL', colour: 'rust' });
+      expect(screen.getByRole('status')).toHaveTextContent('The mark is saved.');
+    });
+
+    it('keeps a change made after a save when the saved mark is announced', async () => {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CL',
+        colour: 'lagoon',
+      });
+      vi.spyOn(apiClient, 'setProjectMark').mockResolvedValue({
+        mark: { letters: 'CL', colour: 'rust' },
+      });
+      const view = render(IdentityMarkEditor, {
+        subject: 'project',
+        projectId: 'pm-mcp-clients',
+        current: { letters: 'CL', colour: 'indigo' },
+      });
+      await screen.findByRole('radio', { name: 'Lagoon (proposed)' });
+      await fireEvent.click(screen.getByRole('radio', { name: 'Rust' }));
+      await fireEvent.click(screen.getByTestId('mark-editor-save'));
+      await waitFor(() =>
+        expect(screen.getByRole('status')).toHaveTextContent('The mark is saved.'),
+      );
+
+      // The person goes on, and only then the event of their own save brings the saved mark.
+      await fireEvent.click(screen.getByRole('radio', { name: 'Plum' }));
+      await view.rerender({ current: { letters: 'CL', colour: 'rust' } });
+
+      expect(screen.getByRole('radio', { name: 'Plum' })).toBeChecked();
+    });
+
+    it('shows the mark the runtime keeps where it answers the save with another one', async () => {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CL',
+        colour: 'lagoon',
+      });
+      vi.spyOn(apiClient, 'setProjectMark').mockResolvedValue({
+        mark: { letters: 'CL', colour: 'pine' },
+      });
+      render(IdentityMarkEditor, {
+        subject: 'project',
+        projectId: 'pm-mcp-clients',
+        current: { letters: 'CL', colour: 'indigo' },
+      });
+      await screen.findByRole('radio', { name: 'Lagoon (proposed)' });
+      await fireEvent.click(screen.getByRole('radio', { name: 'Rust' }));
+
+      await fireEvent.click(screen.getByTestId('mark-editor-save'));
+
+      await waitFor(() => expect(screen.getByRole('radio', { name: 'Pine' })).toBeChecked());
       expect(screen.getByRole('status')).toHaveTextContent('The mark is saved.');
     });
 

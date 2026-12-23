@@ -71,6 +71,8 @@
   let leaveTimer: ReturnType<typeof setTimeout> | null = null;
   /** Whether this view was destroyed, so a request that answers later schedules nothing. */
   let isDestroyed = false;
+  /** Counts the reads of the job: the one asked for last is the one that is shown. */
+  let jobRead = 0;
 
   onDestroy(() => {
     isDestroyed = true;
@@ -136,14 +138,17 @@
    */
   async function readMarksAgain(): Promise<void> {
     const shown = job;
-    if (isDestroyed || !shown) return;
+    // A load or a delete under way reads the job itself when it ends.
+    if (isDestroyed || !shown || isLoading || isDeleting) return;
+    const read = ++jobRead;
     const fresh = await apiClient.getCleanupJob().catch(() => null);
-    if (!isDestroyed && fresh && job?.job_id === shown.job_id && fresh.job_id === shown.job_id) {
-      job = fresh;
-    }
+    // The read asked for last wins: an answer a later read or a load overtook is dropped.
+    if (isDestroyed || read !== jobRead || !fresh) return;
+    if (job?.job_id === shown.job_id && fresh.job_id === shown.job_id) job = fresh;
   }
 
   async function loadData() {
+    jobRead += 1;
     isLoading = true;
     loadError = null;
     try {
@@ -224,9 +229,12 @@
   /** The item a report's detail asked this visit to highlight, where it named one. */
   let highlightedItemId = $derived($runtimeStore.cleanupHighlightItemId ?? null);
 
+  /** Whether a job is shown; a job read again for its marks is the same job, and scrolls nothing. */
+  let hasJob = $derived(job !== null);
+
   $effect(() => {
     const id = highlightedItemId;
-    if (!id || !job || typeof document === 'undefined') return;
+    if (!id || !hasJob || typeof document === 'undefined') return;
     const target =
       document.getElementById(`cleanup-item-${id}`) ?? document.getElementById('cleanup-summary');
     target?.scrollIntoView?.({ block: 'center' });

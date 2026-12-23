@@ -112,6 +112,11 @@
    * is never replaced by the proposal.
    */
   let heldMark = $state<IdentityMarkRecord | null | undefined>(undefined);
+  /** Whether that read failed: the step then says so and offers the read again. */
+  let heldMarkFailed = $state(false);
+  let heldMarkReading = $state(false);
+  /** Whether a press on the identity's save waits for the mark's proposal; a second press does nothing. */
+  let awaitingMark = $state(false);
   /**
    * The marks of the other active projects, from the explorer the being-added run was found in;
    * `undefined` where the screen read no explorer, and the mark's fields read them.
@@ -247,23 +252,40 @@
     const id = activeProjectId;
     if (currentStep !== 2 || !id) {
       heldMark = currentStep === 2 ? null : undefined;
+      heldMarkFailed = false;
+      heldMarkReading = false;
       return;
     }
     heldMark = undefined;
+    heldMarkReading = true;
+    const isShown = (): boolean => activeProjectId === id && currentStep === 2;
     void apiClient
       .getProjectDetail(id)
       .then((detail) => {
-        if (activeProjectId === id && currentStep === 2) heldMark = detail.mark ?? null;
+        if (!isShown()) return;
+        heldMark = detail.mark ?? null;
+        heldMarkFailed = false;
       })
-      // A failed read leaves the step without mark fields; the mark stays in the project's setup.
-      .catch(() => undefined);
+      // A failed read leaves the step without mark fields: it says so and offers the read again.
+      .catch(() => {
+        if (isShown()) heldMarkFailed = true;
+      })
+      .finally(() => {
+        if (isShown()) heldMarkReading = false;
+      });
   }
 
   /** Records the identity with its mark and moves the run on. */
   async function saveIdentity(): Promise<void> {
-    if (isSubmitting) return;
+    if (isSubmitting || awaitingMark) return;
     // `undefined` without a mark field, `null` while the letters are no pair.
-    const chosenMark = markChoice ? await markChoice.settled() : undefined;
+    let chosenMark: IdentityMarkRecord | null | undefined;
+    awaitingMark = true;
+    try {
+      chosenMark = markChoice ? await markChoice.settled() : undefined;
+    } finally {
+      awaitingMark = false;
+    }
     if (chosenMark === null) {
       // The letters are no pair: the field names it and nothing is sent.
       markErrors = true;
@@ -857,7 +879,22 @@
                 onchange={(checked) => setIdentityField('pilot', checked)}
               />
             {/if}
-            {#if heldMark !== undefined}
+            {#if heldMarkFailed}
+              <div class="identity-mark-unread" data-testid="project-identity-mark-unread">
+                <p class="identity-mark-unread__text" role="status">
+                  {$t('common.mark.held_failed')}
+                </p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={heldMarkReading}
+                  on:click={readHeldMark}
+                  data-testid="project-identity-mark-read-again"
+                >
+                  {$t('common.action.retry')}
+                </Button>
+              </div>
+            {:else if heldMark !== undefined}
               <IdentityMarkChoice
                 bind:this={markChoice}
                 subject="project"
@@ -866,7 +903,7 @@
                 others={otherMarks}
                 refusal={markRefusal}
                 showErrors={markErrors}
-                disabled={isSubmitting}
+                disabled={isSubmitting || awaitingMark}
                 testid="project-identity-mark"
               />
             {/if}
@@ -997,7 +1034,7 @@
             {#if currentStep === 2}
               <Button
                 variant="primary"
-                loading={isSubmitting}
+                loading={isSubmitting || awaitingMark}
                 disabled={!identity.id.trim() || !identity.name.trim() || !canSave}
                 disabledReason={!canSave ? $t('project.identity.enrol_in_terminal') : undefined}
                 on:click={saveIdentity}
@@ -1116,6 +1153,19 @@
     gap: var(--space-3);
     padding-block: var(--space-4);
     border-block-start: 1px solid var(--color-border);
+  }
+
+  .identity-mark-unread {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .identity-mark-unread__text {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
   }
 
   .identity__title {
