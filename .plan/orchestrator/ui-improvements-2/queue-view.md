@@ -4,7 +4,7 @@
 
 ## START HERE
 
-**Resume anchor**: 2026-12-24: the ledger is on main with #945. PLAN-24 and PLAN-35 are emitted (launched, not confirmed as running; 2 shared code files). PLAN-27 waits for PLAN-24. PLAN-3 stays parked. REQ-7 is filed (documentation #282, core #1210) and waits for the owners. Waiting for the operator: the three work packages of G23, pull request #934 (superseded by #942) with the worktree 28-gate-reformat. Next: on the operator's word that a plan runs, set it to running; on a landing, analyze.
+**Resume anchor**: PLAN-24, PLAN-35 and PLAN-36 are emitted (2026-12-24); the operator starts them. PLAN-37 follows PLAN-36, PLAN-27 follows PLAN-24, PLAN-3 is parked. Next: analyze the first landing. Open for the operator: exec-hardening and npm-release-age (G23), whether to close #934 and remove the worktree 28-gate-reformat, whether to ask the daemon's owner about detail_link (owner-register.md), the design of the web catalogue settings.
 **Phase**: orchestrating
 **Archived**: 31 rows in queue/archive/, 31 files in plans/archive/ and 3 charters in workstreams/archive/
 **Parked**:
