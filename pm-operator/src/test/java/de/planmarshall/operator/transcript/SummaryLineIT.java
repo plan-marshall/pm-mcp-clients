@@ -93,8 +93,7 @@ class SummaryLineIT {
             assertEquals(1, DialogueHarness.times(session.rawOutput(), OVERVIEW_PREFIX),
                                 "the view and the console must not print the line twice");
 
-            session.send("exit\n");
-            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(TIMEOUT), session.rawOutput());
         }
     }
 

@@ -14,7 +14,6 @@ import java.io.PrintWriter;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -67,7 +66,6 @@ public final class WebCommand implements Callable<Integer> {
 
     private final OperatorContext context;
     private static final String LOOPBACK_URL_PREFIX = "http://127.0.0.1:";
-    private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
     private static final String LABEL = "label";
     private static final String STATUS = "status";
     private static final String INDEX = "index";
@@ -133,18 +131,20 @@ public final class WebCommand implements Callable<Integer> {
                             description = "TCP port, default ${DEFAULT-VALUE}.")
         int port;
 
+        @Option(names = {"-y", "--yes"}, description = "With --lan: opens the network listener without asking.")
+        boolean yes;
+
         EnableCommand(OperatorContext context) {
             this.context = context;
         }
 
         @Override
         public Integer call() throws IOException {
-            context.gate().verify();
-            int code = put(context, spec, true, lan, port);
             if (lan) {
-                printLanDetails(context, spec, port);
+                return new LanListenerOpening(context, spec, port).run(yes);
             }
-            return code;
+            context.gate().verify();
+            return put(context, spec, true, false, port);
         }
     }
 
@@ -201,20 +201,19 @@ public final class WebCommand implements Callable<Integer> {
                     throw new IOException(MessageCatalogue.format(localeFor(context), "operator.entry.no_code",
                                         Map.of(STATUS, response.status())));
                 }
-                var code = issued;
                 var url = json.get("url") instanceof String u && !u.isBlank()
                                     ? u
-                                    : LOOPBACK_URL_PREFIX + DEFAULT_PORT + "/pair#code=" + code;
-                var validUntil = LocalTime.now(context.clock()).plusMinutes(10).format(TIME_FORMATTER);
+                                    : LOOPBACK_URL_PREFIX + DEFAULT_PORT + "/pair#code=" + issued;
+                // The validity is the runtime's: the time that follows from its answer, now.
+                var pairing = EntryFlow.PairingCode.issued(issued, url,
+                                    JsonTree.integer(json, "expires_in_seconds"), context.clock());
+                context.pairingIssued(pairing);
 
                 var locale = localeFor(context);
                 out.println(MessageCatalogue.format(locale, "operator.web.pair_code",
-                                    Map.of("code", code, "time", validUntil)));
+                                    Map.of("code", issued, "time", pairing.validUntil(context.clock()))));
                 out.println(MessageCatalogue.format(locale, "operator.web.pair_url", Map.of("url", url)) + "\n");
-                var sideLines = List.of(url, MessageCatalogue.format(locale, "operator.web.code_valid_until",
-                                    Map.of("code", code, "time", validUntil)));
-                out.println(QrCodeRenderer.render(url, sideLines, Glyphs.asciiMode(
-                                    context.clientEnvironment().buildEnvironment())));
+                out.println(ConsoleWebVerbs.qrCode(context, pairing));
                 out.flush();
                 return 0;
             }
@@ -271,8 +270,14 @@ public final class WebCommand implements Callable<Integer> {
         }
     }
 
-    @Command(name = "qr", description = "Displays QR code for active web pairing.")
-    @OperatorVerb
+    /**
+     * {@code web qr} in the shell. The QR code of the open code is the console's to show, which
+     * holds the code; the runtime keeps only its digest, so the shell has nothing to show and
+     * issues no code in its place, which would end the one another device is about to use. The verb
+     * stays registered so that the console completes it, and answers in the shell with what to do
+     * instead (01-commands.adoc, <em>In the console only</em>).
+     */
+    @Command(name = "qr", description = "In the console: the QR code of the open pairing code again.")
     static final class QrCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
@@ -283,20 +288,10 @@ public final class WebCommand implements Callable<Integer> {
         }
 
         @Override
-        public Integer call() throws IOException {
-            context.gate().verify();
-            var runtime = context.runtime(true);
-            var status = StatusCommand.fetch(runtime);
-            var port = EntryFlow.getWebPort(status);
-            var pairing = new EntryFlow(context).issuePairingCode(runtime, port);
-            var validUntil = LocalTime.now(context.clock()).plusMinutes(10).format(TIME_FORMATTER);
-            var sideLines = List.of(pairing.url(), MessageCatalogue.format(localeFor(context),
-                                "operator.web.code_valid_until", Map.of("code", pairing.code(), "time", validUntil)));
-            var out = spec.commandLine().getOut();
-            out.println(QrCodeRenderer.render(pairing.url(), sideLines,
-                                Glyphs.asciiMode(context.clientEnvironment().buildEnvironment())));
-            out.flush();
-            return 0;
+        public Integer call() {
+            RefusalRenderer.renderParts(spec.commandLine().getErr(), localeFor(context), OperatorStyle.of(context),
+                                "operator.web.qr_shell", Map.of());
+            return PmOperator.EXIT_FAILURE;
         }
     }
 
@@ -739,45 +734,6 @@ public final class WebCommand implements Callable<Integer> {
                                                 JsonTree.asObject(JsonTree.parse(response.body()))))));
         out.flush();
         return 0;
-    }
-
-    /**
-     * Reports the LAN listener's URL and certificate fingerprint after it was opened, so the
-     * operator can compare the fingerprint with the browser's certificate details
-     * (03-web-server.adoc#web-listener).
-     *
-     * @param context      the operator context
-     * @param spec         the command spec, for its output
-     * @param loopbackPort the loopback port that stays open beside the LAN listener
-     */
-    static void printLanDetails(OperatorContext context, CommandSpec spec, int loopbackPort) {
-        var out = spec.commandLine().getOut();
-        var locale = context.clientEnvironment().locale();
-        try {
-            var response = context.runtime(true).send(HttpRequest.get("/api/v1/status/connection"));
-            if (response.status() != 200) {
-                return;
-            }
-            var json = JsonTree.asObject(JsonTree.parse(response.body()));
-            if (json == null) {
-                return;
-            }
-            var lanUrl = JsonTree.string(json, "lan_url");
-            if (lanUrl == null) {
-                return;
-            }
-            out.println("  " + MessageCatalogue.format(locale, "entry.listener.lan_open", Map.of(
-                                "url", lanUrl,
-                                LOOPBACK, LOOPBACK_URL_PREFIX + loopbackPort)));
-            var fingerprint = JsonTree.string(json, "lan_fingerprint");
-            if (fingerprint != null) {
-                out.println("  " + MessageCatalogue.format(locale, "entry.listener.fingerprint", Map.of())
-                                    + "  " + fingerprint);
-            }
-            out.flush();
-        } catch (IOException _) {
-            // best-effort fingerprint report
-        }
     }
 
     /**

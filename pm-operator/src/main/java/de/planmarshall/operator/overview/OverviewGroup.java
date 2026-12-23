@@ -67,7 +67,7 @@ public enum OverviewGroup {
         return switch (kind) {
             case DECISION, WAIVER -> DECIDE;
             case FINDINGS, LANDING_FAILED -> REVIEW;
-            case HELD, CONDITION, STALLED, INTEGRITY_HOLD, WAITS_FOR_YOU, OTHER -> UNBLOCK;
+            case HELD, CONDITION, STALLED, OVERDUE, INTEGRITY_HOLD, WAITS_FOR_YOU, OTHER -> UNBLOCK;
             case SETUP, CREDENTIAL, CLEANUP_DUE -> MACHINE;
         };
     }

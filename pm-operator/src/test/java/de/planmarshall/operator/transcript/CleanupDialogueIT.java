@@ -100,8 +100,7 @@ class CleanupDialogueIT {
             DialogueHarness.type(session, "q\n");
             assertTrue(session.awaitText("Nothing was sent.", DialogueHarness.TIMEOUT), session.rawOutput());
 
-            DialogueHarness.type(session, "exit\n");
-            assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(DialogueHarness.TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
             assertNoCleanupAct(harness);
         }
@@ -133,8 +132,7 @@ class CleanupDialogueIT {
                                 .toList();
             assertEquals(1, delete.size(), "expected one delete act, got " + delete);
 
-            DialogueHarness.type(session, "exit\n");
-            assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(DialogueHarness.TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
         }
     }
@@ -155,8 +153,7 @@ class CleanupDialogueIT {
             DialogueHarness.type(session, "y\n");
             assertTrue(session.awaitText("Deleted", DialogueHarness.TIMEOUT), session.rawOutput());
 
-            DialogueHarness.type(session, "exit\n");
-            assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(DialogueHarness.TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
             var recorded = harness.acts();
             assertTrue(recorded.stream().anyMatch(act -> "POST".equals(act.method())

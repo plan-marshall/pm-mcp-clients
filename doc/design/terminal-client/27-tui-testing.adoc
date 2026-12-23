@@ -222,6 +222,12 @@ act verb refused by the gate), so the refusal's output is written instead of fai
 |Keys typed once the broadcast has settled, before the capture is written, so that the capture shows
  what they drew — `changes` printing a folded notice (`\n` for Enter, `-` for none). A broadcast body
  may name several events separated by `;;`, each sent in order.
+
+|keys before the broadcast (optional)
+|Keys typed once the screen has settled and before the broadcast is sent, so that the event arrives in
+ the state they opened: a dialogue that holds a notice back until it ends, which the keys after the
+ broadcast then leave (`\c` for Ctrl+C, `-` for none). It is the field after the keys after the
+ broadcast.
 |===
 
 Every capture writes its files below `target/screens/{set}/` (or `-Dpm.screens.out`):

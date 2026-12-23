@@ -134,6 +134,7 @@ describe('the attention store', () => {
   it('gives every kind the runtime serves its act word', () => {
     const shared: Partial<Record<AttentionKind, string>> = {
       stalled: 'check',
+      overdue: 'check',
       condition: 'check',
       landing_failed: 'check',
       integrity_hold: 'unblock',
@@ -153,9 +154,8 @@ describe('the attention store', () => {
    * The act word of every wire kind, in English and in German: the table of the row anatomy
    * (`needs-and-find.adoc`, Texts), read from an item as the runtime serves it. A wire kind is a
    * spelling the runtime may send — the kinds of `NeedsOperatorKind`, the specification's
-   * `waiver_request`, `operator_wait` and `integrity_pause`, and a kind the contract does not name.
-   * `overdue` is one of the last: the enum has no such kind, so a served `overdue` is `other` like
-   * any kind this client predates, and asks for `Open`.
+   * `waiver_request`, `operator_wait` and `integrity_pause`, and a kind the contract does not name,
+   * which is `other` like any kind this client predates, and asks for `Open`.
    */
   type ActWord = readonly [key: string, en: string, de: string];
 
@@ -165,6 +165,7 @@ describe('the attention store', () => {
     waiver: ['overview.needs.act.waiver', 'Review', 'Prüfen'],
     waits_for_you: ['overview.needs.act.waits_for_you', 'Answer', 'Antworten'],
     stalled: ['overview.needs.act.check', 'Check', 'Nachsehen'],
+    overdue: ['overview.needs.act.check', 'Check', 'Nachsehen'],
     condition: ['overview.needs.act.check', 'Check', 'Nachsehen'],
     landing_failed: ['overview.needs.act.check', 'Check', 'Nachsehen'],
     integrity_hold: ['overview.needs.act.unblock', 'Unblock', 'Freigeben'],
@@ -181,7 +182,6 @@ describe('the attention store', () => {
     ['waiver_request', 'waiver'],
     ['operator_wait', 'waits_for_you'],
     ['integrity_pause', 'integrity_hold'],
-    ['overdue', 'other'],
     ['something_new', 'other'],
   ];
 

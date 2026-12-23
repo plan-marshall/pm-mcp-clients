@@ -85,8 +85,7 @@ class OnboardingDialogueIT {
 
             DialogueHarness.type(session, "q\n");
             assertTrue(session.awaitText("Nothing was sent.", DialogueHarness.TIMEOUT), session.rawOutput());
-            DialogueHarness.type(session, "exit\n");
-            assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(DialogueHarness.TIMEOUT), session.rawOutput());
 
             assertEquals(0, session.exitCode(), session.rawOutput());
             harness.assertNoAct();
@@ -103,8 +102,7 @@ class OnboardingDialogueIT {
 
             DialogueHarness.type(session, unknown + "\nq\n");
             assertTrue(session.awaitText("Nothing was sent.", DialogueHarness.TIMEOUT), session.rawOutput());
-            DialogueHarness.type(session, "exit\n");
-            assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(DialogueHarness.TIMEOUT), session.rawOutput());
 
             // The re-ask is the dialogue's answer to the input it did not offer, drawn once. A
             // title redraw can repeat the frame title; only a re-ask says the input was rejected.
@@ -127,8 +125,8 @@ class OnboardingDialogueIT {
                                     step.title() + " never reached:\n" + session.rawOutput());
             }
 
-            DialogueHarness.type(session, "n\nexit\n");
-            assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
+            DialogueHarness.type(session, "n\n");
+            assertTrue(session.leaveConsole(DialogueHarness.TIMEOUT), session.rawOutput());
             harness.assertAct("POST", "/api/v1/onboarding/step");
         }
     }

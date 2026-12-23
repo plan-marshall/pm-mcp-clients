@@ -230,6 +230,7 @@ public final class OverviewFormatting {
             case "waits_for_you", "operator_wait" -> "overview.needs.waits_for_you";
             case "integrity_hold" -> "overview.needs.integrity_hold";
             case "stalled" -> "overview.needs.stalled";
+            case "overdue" -> "overview.needs.overdue";
             case "condition" -> "overview.needs.condition";
             case "held" -> "overview.needs.held";
             case "landing_failed" -> "overview.needs.landing_failed";
@@ -1043,7 +1044,7 @@ public final class OverviewFormatting {
             case CREDENTIAL -> List.of("credentials");
             case CLEANUP_DUE -> List.of("cleanup");
             case HELD, LANDING_FAILED -> epicOrPlanCommand(planId, epicId);
-            case CONDITION, STALLED, INTEGRITY_HOLD, WAITS_FOR_YOU -> planOrEpicCommand(planId, epicId);
+            case CONDITION, STALLED, OVERDUE, INTEGRITY_HOLD, WAITS_FOR_YOU -> planOrEpicCommand(planId, epicId);
             case OTHER -> List.of(CMD_PLANS);
         };
     }

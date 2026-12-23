@@ -924,8 +924,10 @@ class MockRuntimeEngineTest {
             "{ \"plans\": [ { \"state\": \"running\" } ] }|facts.runtime.control.plans names a plan without plan_id",
             "{ \"epics\": [ { \"epic_id\": \" \" } ] }|facts.runtime.control.epics names an epic without epic_id",
             "{ \"epics\": [ { \"epic_id\": \"e-1\", \"reviews\": [] } ] }|facts.runtime.control.epics.e-1.reviews must be an object",
-            "{ \"epics\": [ { \"epic_id\": \"e-1\", \"reviews\": { \"plan\": 1 } } ] }|facts.runtime.control.epics.e-1.reviews.plan must be an object"})
-    @DisplayName("refuses a control fixture that names work without its id or a review that is no object")
+            "{ \"epics\": [ { \"epic_id\": \"e-1\", \"reviews\": { \"plan\": 1 } } ] }|facts.runtime.control.epics.e-1.reviews.plan must be an object",
+            "{ \"observed_changes\": \"H-1\" }|facts.runtime.control.observed_changes must be an array of hold ids",
+            "{ \"observed_changes\": [ \"H-1\" ] }|facts.runtime.control.observed_changes names a hold the fixture does not declare: H-1"})
+    @DisplayName("refuses a control fixture that names work without its id, a review that is no object or an observation of no hold")
     void refusesAnIncompleteControlFixture(String control, String expected) {
         var scenario = ScenarioLoader.load(controlFixtureJson(control), brokenName);
 

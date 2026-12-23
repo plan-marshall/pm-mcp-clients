@@ -69,22 +69,35 @@ $ pm-operator
        http://127.0.0.1:7420/pair#code=KXQB-MRTN
     Code KXQB-MRTN, valid until 14:32
 pm › web copy ssh
+ssh -L 7420:127.0.0.1:7420 oliver@build-box
 ✓ Copied, if your terminal allows it; the text is above.
-pm › web pair
+pm › web pair --label "My phone"
 ✓ New code: TBZC-HQPL, valid until 14:35. The previous code no longer works.
-  http://127.0.0.1:7420/pair#code=TBZC-HQPL
+  ▄▄▄▄▄▄▄ ▄ ▄▄ ▄▄▄▄▄▄▄
+  █ ▄▄▄ █ ▀█▄▀ █ ▄▄▄ █      http://127.0.0.1:7420/pair#code=TBZC-HQPL
+  █ ███ █ ▄▀▀█ █ ███ █      Code TBZC-HQPL, valid until 14:35
+  █▄▄▄▄▄█ █▀▄▀ █▄▄▄▄▄█
+  …
+pm › web copy
+http://127.0.0.1:7420/pair#code=TBZC-HQPL
+✓ Copied, if your terminal allows it; the text is above.
 pm › web qr
   ▄▄▄▄▄▄▄ ▄ ▄▄ ▄▄▄▄▄▄▄
   █ ▄▄▄ █ ▀█▄▀ █ ▄▄▄ █      http://127.0.0.1:7420/pair#code=TBZC-HQPL
   █ ███ █ ▄▀▀█ █ ███ █      Code TBZC-HQPL, valid until 14:35
   █▄▄▄▄▄█ █▀▄▀ █▄▄▄▄▄█
   …
+pm › web qr
+– The code TBZC-HQPL expired at 14:35; no device can pair with it any more. web pair issues a new one.
 pm ›
 ----
 
 * Over SSH `entry.pairing` always issues a code, whatever browser of this machine is paired, since the browser is on the operator's own computer; a browser that holds a valid device secret does not redeem it (link:../../specification/cli-and-security/01-cli-and-installer.adoc#start[The Terminal Client as the Entry]).
 * The operator may forward to another local port (`ssh -L 8000:127.0.0.1:7420 oliver@build-box`, then `http://127.0.0.1:8000/pair#code=…`): the app works the same, since the loopback listener accepts its `Host` with any port (link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#loopback-host[`Host` Validation]).
 * `web qr` prints the QR code of the open code with its URL again, for a phone at hand; it issues no new code. After a redemption the fresh code is reported above the prompt (`operator.entry.fresh_code`), and `web qr` shows its QR code (link:../../specification/cli-and-security/01-cli-and-installer.adoc#fresh-code[A Fresh Code after a Redemption]). The code and its URL are shown only where the operator checks pass: `web` and every verb below it is an act, because the code it shows or copies is the way into the web app (xref:04-console.adoc#console-security[The Operator Checks]).
+* The time behind `valid until` is the runtime's: it follows from the `expires_in_seconds` of the answer that issued the code and is fixed at that moment, so the entry, `web pair`, the fresh code after a pairing and every later `web qr` show the same time for the same code. Once it has passed, `web qr` and `web copy` show and copy nothing of the code: they say that it has expired and name `web pair` (the last `web qr` above, typed after 14:35).
+* `web copy` and `web copy ssh` print what they copy above their line, on every terminal; on a terminal that takes no clipboard sequence the line is `– Not copied: this terminal takes no clipboard sequence. The text is above; select it there.` (xref:03-dialogues.adoc[Dialogues], _Copying_).
+* `web pair` in the console takes `--label` as the verb does and prints the QR code of the new code; the code before it no longer works, which the line says.
 
 [#t-entry-other]
 ==== Another Device (`entry.other-device`, `entry.lan`)
@@ -106,16 +119,25 @@ Open to the network? y) yes   n) no, keep it on this machine [Enter]   › ⏎
 pm › web enable --lan
 …
 Open to the network? y) yes   n) no, keep it on this machine [Enter]   › y
-✓ Web access on https://mbp-oliver.local:7421 and every interface; 127.0.0.1:7420 unchanged
+web       enabled (lan), port 7420, open
+✓ Web access on https://mbp-oliver.local:7421 and every interface; http://127.0.0.1:7420 unchanged
 
   ▄▄▄▄▄▄▄ ▄ ▄▄ ▄▄▄▄▄▄▄
   █ ▄▄▄ █ ▀█▄▀ █ ▄▄▄ █      https://mbp-oliver.local:7421/pair#code=HVNQ-SXKD
   █ ███ █ ▄▀▀█ █ ███ █      Code HVNQ-SXKD, valid until 14:38
-  █▄▄▄▄▄█ █▀▄▀ █▄▄▄▄▄█      Fingerprint SHA-256
-  ▄▄▄▄ ▄▄▄▀█▄▀▄▄▄▄ ▄ ▄        4F:1A:9C:…:E2:07   ? shows it in full
+  █▄▄▄▄▄█ █▀▄▀ █▄▄▄▄▄█
   …
+  Fingerprint SHA-256
+    4F:1A:9C:6D:2B:88:71:03:C5:9E:44:AF:20:DB:16:E2
+    07:5B:D0:3E:91:AC:68:F4:12:7D:B9:C3:5A:E6:80:2F
 pm ›
 ----
+
+* The verb sends nothing before the operator says yes: the port the question names is `web.lan_port` of the machine configuration, read from its file, and the loopback URL carries the port the verb was given. `Enter`, `n` and `Ctrl+D` end with `Nothing was opened.` and exit code `0`, `Ctrl+C` with the same line and exit code `130`. An answer that is not offered is named with the two that are (`operator.dialogue.not_offered`), and the question is asked again.
+* `-y` or `--yes` answers the question, for a script, as on `web devices revoke`. The operator checks hold with it: without a terminal, or in the environment of a coding agent, the verb prints `Nothing was opened.` and the refusal of the checks, and sends nothing. `web enable` without `--lan` opens the loopback listener and asks nothing.
+* After a yes the verb opens the listener, asks the runtime for the listener's address and fingerprint, issues a pairing code and shows it with the listener's own URL: the URL the runtime answers a pairing with is the loopback one, which no other device reaches. The validity is the runtime's, as for every code (<<t-entry-ssh>>). A console in which the verb ran holds the code it issued with the address of this machine, so `web qr` and `web copy` repeat that code and never the network link: the link stands only where its fingerprint stands, in the output of this verb.
+* The fingerprint stands below the code in full, sixteen bytes to a line: the operator compares every byte with what the browser shows, a verb has no `?` to unfold an abridged one, and two lines stay within 80 columns. On a terminal without UTF-8 the code is drawn two characters to a module, so its URL and validity stand below it too, at its left edge.
+* A listener that is open while no code could be shown says so and why, and the verb ends with exit code `0`, because the listener is open: `✗ The network listener is open, but no pairing code was issued`, the runtime's reason, and the fix, to run `pm-operator web enable --lan` again or to close the listener with `pm-operator web devices listener-off`. Where the runtime reported no address for the listener or no fingerprint of its certificate, no code is asked for: the operator checks the listener by its fingerprint, and a code that pairs through an unchecked listener is not handed out. The fix then names only what helps (`operator.web.enable_lan.not_reported`): `listener-off` closes the listener, and the verb issues a code only once the runtime reports what is missing.
 
 * `entry.other-device` is a choice of the network exposure, not a consent of the onboarding: its preselection is the safe answer `n`, which `Enter` takes, as the use case marks it (`no ←`).
 * `entry.lan` opens the LAN listener on its own port `web.lan_port` beside the loopback listener, which stays open with its URL and any SSH forward (link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#two-listeners[Loopback and LAN Listeners Side by Side]).
@@ -124,11 +146,13 @@ pm ›
 [source,text]
 ----
 Open to the network? y) yes   n) no, keep it on this machine [Enter]   › y
-✗ The network listener did not open: port 7421 is in use on 192.168.1.20
-  → stop the program that uses it, or choose another port:
-    pm-operator config set web.lan_port <port>
+✗ The network listener did not open
+Port 7421 is in use on 192.168.1.20
+→ Free the port or choose another: pm-operator config set web.lan_port <port>
 pm ›
 ----
+
+* The three lines are the title, the cause in the runtime's words (`web_listener_conflict`, which names the port and the interface) and the fix; no pairing code is issued, and the exit code is `1`. Any other refusal of the listener is shown as the runtime's refusal, without the line about the port.
 
 * Turning it off again is `web devices listener-off` (xref:08-transcripts-later.adoc#t-devices[Paired Devices]), which leaves the loopback listener open; `web disable` closes both.
 
@@ -259,25 +283,33 @@ pm ›
 [#t-console-dialogue]
 ==== A Question During a Dialogue
 
+A question of another plan arrives while the operator answers `Q-007`. Nothing is printed into the dialogue; the notice stands above the prompt when the dialogue has ended (xref:04-console.adoc#during-dialogue[A Question During a Dialogue]):
+
 [source,text]
 ----
-[3/7] Models · Choose the models plans may use
-  …
-Allow 4 models? [Enter]   toggle: 1-5   b) back   ?   › 3
-◆ 1 question waiting: Q-007 · fix-relay · blocks the plan   ! shows it
-    3) [x] haiku-5.5        ✎
-Allow 5 models? [Enter]   toggle: 1-5   b) back   ?   › !
-  [3/7] Models stays where it is; nothing was sent.
-Question Q-007 · plan fix-relay · blocks the plan
+pm [1 question] › answer Q-007
+Question Q-007 · plan fix-relay · phase 5 execute · blocks the plan
+  The change conflicts with main in RelayServer.java.
   …
 Rebase onto main? [Enter]   other: 1-3   w) in my own words   m) add a note   h) chat   x) none fits   l) later   ?   › ⏎
-✓ Q-007 answered: Rebase onto main.
-Back to [3/7] Models.
-[3/7] Models · Choose the models plans may use
-  …
-    3) [x] haiku-5.5        ✎
-Allow 5 models? [Enter]   toggle: 1-5   b) back   ?   ›
+✓ Q-007 answered: Rebase onto main. The plan goes on.
+! Decide Q-012  Which store holds the index? · blocks the plan  →  answer Q-012
+pm [1 question] ›
 ----
+
+With more than five notices held, the first five are printed and one line names the rest:
+
+[source,text]
+----
+✓ Q-007 answered: Rebase onto main. The plan goes on.
+! Decide Q-012  Which store holds the index? · blocks the plan  →  answer Q-012
+  …
+! Decide Q-016  Drop the old endpoint? · blocks the plan  →  answer Q-016
+2 more notices arrived during the dialogue and are not shown here. needs lists what waits for you.
+pm [7 questions] ›
+----
+
+A notice about `Q-007` of `fix-relay` itself, which arrived while the operator was answering it, is not printed: this dialogue answered it.
 
 [#t-console-kinds]
 ==== Other Things That Wait

@@ -405,9 +405,9 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 |`harness-decision-log-hold-names`; `relay-session-mode-removal`
 |client work
 
-|link:console-notification-signal.adoc[`console-notification-signal`]
-|The console rings the bell or sends OSC 9, 99 or 777 by the terminal it runs in, never OSC 9 to every terminal
-|`open`
+|`console-notification-signal`
+|The console sends OSC 9 only to the terminals that show it, never to every terminal
+|`done` (built as the operator decided on 2026-12-14: iTerm2, WezTerm and Ghostty, no bell; OSC 99 with its withdrawal and OSC 777 fell away)
 |nothing
 |client work
 

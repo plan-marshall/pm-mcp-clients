@@ -1183,13 +1183,17 @@ class EntryFlowTest {
 
             var pairing = new EntryFlow(context).issuePairingCode(context.runtime(true), 7421);
 
-            assertEquals(new EntryFlow.PairingCode(code, "http://127.0.0.1:7421/pair#code=" + code), pairing);
+            assertAll(
+                                () -> assertEquals(code, pairing.code()),
+                                () -> assertEquals("http://127.0.0.1:7421/pair#code=" + code, pairing.url())
+            );
         }
 
         @Test
         @DisplayName("a paired browser the runtime names without a label is called a browser on this machine")
         void pairedBrowserWithoutLabel() throws Exception {
-            serve(ONBOARDED, "[{\"device_id\":\"d1\",\"paired_from\":7},{\"device_id\":\"d2\",\"paired_from\":\"loopback\"}]",
+            serve(ONBOARDED, "[{\"device_id\":\"d1\",\"paired_by\":7},"
+                                + "{\"device_id\":\"d2\",\"paired_from\":\"loopback\",\"paired_by\":\"open\"}]",
                                 500, "{}");
             var writer = new StringWriter();
 

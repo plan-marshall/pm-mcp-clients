@@ -18,9 +18,10 @@ import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -40,6 +41,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.PmVersion;
 import de.planmarshall.api.display.Display;
+import de.planmarshall.api.entry.PairingResource;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
@@ -73,6 +75,7 @@ public final class EntryFlow {
     private static final String LOOPBACK_URL_PREFIX = "http://127.0.0.1:";
     private static final String VERSION = "version";
     private static final String PAIR_CODE = "/pair#code=";
+    private static final String KEY_LABEL = "label";
     private static final Pattern ENTRY_LINK = Pattern.compile("/entries/([^/?#]+)");
 
     private final OperatorContext context;
@@ -109,26 +112,97 @@ public final class EntryFlow {
      *
      * @param status         the fetched status map
      * @param initialBadges  initial prompt badges
-     * @param activeCode     active pairing code, if one was issued
+     * @param activePairing  the open pairing code with its validity, if one was issued
      * @param activeUrl      active web or pairing URL
      * @param consoleBadges  structured prompt badges
      */
     public record EntryResult(Map<String, Object> status, List<String> initialBadges,
-    @Nullable String activeCode, @Nullable String activeUrl, List<ConsoleBadge> consoleBadges) {
+    @Nullable PairingCode activePairing, @Nullable String activeUrl, List<ConsoleBadge> consoleBadges) {
 
-        public EntryResult(Map<String, Object> status, List<String> initialBadges,
-                            @Nullable String activeCode, @Nullable String activeUrl) {
-            this(status, initialBadges, activeCode, activeUrl, List.of());
+        /**
+         * @return the open pairing code, or {@code null} when none was issued
+         */
+        public @Nullable String activeCode() {
+            return activePairing == null ? null : activePairing.code();
         }
     }
 
     /**
-     * Pairing code result from runtime.
+     * A pairing code the runtime issued, with the moment its validity ends. That moment is fixed
+     * when the code is issued, from the {@code expires_in_seconds} of the runtime's answer, so every
+     * later display of the code shows the same time and never one counted from the display
+     * (link:../../specification/cli-and-security/01-cli-and-installer.adoc#fresh-code).
      *
-     * @param code pairing code
-     * @param url  pairing URL
+     * @param code      pairing code
+     * @param url       pairing URL
+     * @param expiresAt the moment the code stops being valid
      */
-    public record PairingCode(String code, String url) {
+    public record PairingCode(String code, String url, Instant expiresAt) {
+
+        /**
+         * The code and the URL are the runtime's text and are printed, copied and drawn as a QR
+         * code: they are held without control sequences.
+         */
+        public PairingCode {
+            code = TerminalSanitizer.sanitizeLine(Objects.requireNonNull(code, "code"));
+            url = TerminalSanitizer.sanitizeLine(Objects.requireNonNull(url, "url"));
+            Objects.requireNonNull(expiresAt, "expiresAt");
+        }
+
+        /**
+         * The same code with the pairing URL of another listener: the runtime answers a pairing with
+         * the URL of the loopback listener, which a device on the network does not reach.
+         *
+         * @param listenerUrl the URL of the listener, as {@code https://host:7421}
+         * @return this code with the pairing URL of that listener
+         */
+        PairingCode at(String listenerUrl) {
+            var base = listenerUrl.endsWith("/") ? listenerUrl.substring(0, listenerUrl.length() - 1) : listenerUrl;
+            return new PairingCode(code, base + PAIR_CODE + code, expiresAt);
+        }
+
+        /**
+         * The code as it is at the moment the runtime answered.
+         *
+         * @param code         pairing code
+         * @param url          pairing URL
+         * @param validSeconds the {@code expires_in_seconds} of the answer, or {@code null} when it
+         *                     names none, which is the lifetime the contract gives a code
+         *                     ({@link PairingResource#DEFAULT_LIFETIME_SECONDS})
+         * @param clock        the clock that reads the moment of the answer
+         * @return the code with the moment its validity ends
+         */
+        public static PairingCode issued(String code, String url, @Nullable Integer validSeconds, Clock clock) {
+            long seconds = validSeconds != null && validSeconds > 0
+                                ? validSeconds
+                                : PairingResource.DEFAULT_LIFETIME_SECONDS;
+            return new PairingCode(code, url, clock.instant().plusSeconds(seconds));
+        }
+
+        /**
+         * @param clock the clock whose zone the time is shown in
+         * @return the time of day the validity ends, as the lines {@code valid until} show it
+         */
+        public String validUntil(Clock clock) {
+            return LocalTime.ofInstant(expiresAt, clock.getZone()).format(TIME_FORMATTER);
+        }
+
+        /**
+         * @param clock the clock that reads now
+         * @return whether the validity has ended, so that no device can pair with the code any more
+         */
+        public boolean expired(Clock clock) {
+            return !clock.instant().isBefore(expiresAt);
+        }
+
+        /**
+         * @param clock the clock that reads now
+         * @return the minutes the code stays valid from now, rounded up, never below zero
+         */
+        public long validMinutes(Clock clock) {
+            var left = Duration.between(clock.instant(), expiresAt);
+            return left.isPositive() ? (left.toMillis() + 59_999) / 60_000 : 0L;
+        }
     }
 
     /**
@@ -205,7 +279,7 @@ public final class EntryFlow {
                 // asks for one again.
                 return new EntryResult(status, badges, null, null, cBadges);
             }
-            return new EntryResult(status, badges, pairing.code(), pairing.url(), cBadges);
+            return new EntryResult(status, badges, pairing, pairing.url(), cBadges);
         }
         if ("w".equals(choice)) {
             // The web app is offered by opening the listener and issuing a pairing code, both acts:
@@ -337,9 +411,9 @@ public final class EntryFlow {
             return null;
         }
         if (!isSsh) {
-            tryOpenBrowser(out, pairing.url(), pairing.code(), webPort, locale);
+            tryOpenBrowser(out, pairing, webPort, locale);
         } else {
-            printSshWaysIn(out, webPort, pairing.code(), locale);
+            printSshWaysIn(out, webPort, pairing, locale);
         }
         out.println(MessageCatalogue.format(locale, "operator.entry.web_opens_setup", Map.of()));
         out.flush();
@@ -586,14 +660,14 @@ public final class EntryFlow {
             if (pairing == null) {
                 return new EntryResult(status, badges, null, null, consoleBadges);
             }
-            printSshWaysIn(out, webPort, pairing.code(), locale);
-            result = new EntryResult(status, badges, pairing.code(), pairing.url(), consoleBadges);
+            printSshWaysIn(out, webPort, pairing, locale);
+            result = new EntryResult(status, badges, pairing, pairing.url(), consoleBadges);
         } else {
             var pairedDevice = findPairedBrowser(runtime, locale);
             if (pairedDevice != null) {
                 out.println(MessageCatalogue.format(locale, "operator.entry.web_app_paired",
                                     Map.of("url", LOOPBACK_URL_PREFIX + webPort,
-                                                        "label", TerminalSanitizer.sanitizeLine(pairedDevice))));
+                                                        KEY_LABEL, TerminalSanitizer.sanitizeLine(pairedDevice))));
                 result = new EntryResult(status, badges, null, LOOPBACK_URL_PREFIX + webPort, consoleBadges);
             } else {
                 out.println(MessageCatalogue.format(locale, "operator.entry.web_access",
@@ -602,8 +676,8 @@ public final class EntryFlow {
                 if (pairing == null) {
                     return new EntryResult(status, badges, null, null, consoleBadges);
                 }
-                tryOpenBrowser(out, pairing.url(), pairing.code(), webPort, locale);
-                result = new EntryResult(status, badges, pairing.code(), pairing.url(), consoleBadges);
+                tryOpenBrowser(out, pairing, webPort, locale);
+                result = new EntryResult(status, badges, pairing, pairing.url(), consoleBadges);
             }
         }
         return result;
@@ -639,40 +713,55 @@ public final class EntryFlow {
         }
     }
 
-    private void tryOpenBrowser(PrintWriter out, String url, String code, int port, String locale) {
-        var validUntil = LocalTime.now(ZoneId.systemDefault()).plusMinutes(10).format(TIME_FORMATTER);
+    private void tryOpenBrowser(PrintWriter out, PairingCode pairing, int port, String locale) {
+        var url = pairing.url();
         try {
             context.openBrowser(URI.create(url));
-            out.println(MessageCatalogue.format(locale, "operator.entry.browser_opened", Map.of("minutes", 10)));
+            out.println(MessageCatalogue.format(locale, "operator.entry.browser_opened",
+                                Map.of("minutes", pairing.validMinutes(context.clock()))));
             out.println(MessageCatalogue.format(locale, "operator.entry.browser_url", Map.of("url", url)));
             out.println(MessageCatalogue.format(locale, "operator.entry.browser_code",
-                                Map.of("code", code, "time", validUntil)));
+                                Map.of("code", pairing.code(), "time", pairing.validUntil(context.clock()))));
         } catch (IOException | IllegalArgumentException e) {
             out.println(MessageCatalogue.format(locale, "operator.entry.no_browser",
                                 Map.of("reason", TerminalSanitizer.sanitizeLine(e.getMessage() != null
                                                     ? e.getMessage() : e.getClass().getSimpleName()))));
-            printWaysIn(out, port, code, locale);
+            printWaysIn(out, port, pairing, locale);
         }
     }
 
-    private void printSshWaysIn(PrintWriter out, int port, String code, String locale) {
+    private void printSshWaysIn(PrintWriter out, int port, PairingCode pairing, String locale) {
         out.println(MessageCatalogue.format(locale, "operator.entry.ssh_session", Map.of()));
-        printWaysIn(out, port, code, locale);
+        printWaysIn(out, port, pairing, locale);
     }
 
-    private void printWaysIn(PrintWriter out, int port, String code, String locale) {
-        var validUntil = LocalTime.now(ZoneId.systemDefault()).plusMinutes(10).format(TIME_FORMATTER);
-        var user = context.environment().getOrDefault("USER", System.getProperty("user.name", "user"));
-        var host = getHostname();
+    private void printWaysIn(PrintWriter out, int port, PairingCode pairing, String locale) {
+        var code = pairing.code();
+        var validUntil = pairing.validUntil(context.clock());
         out.println(MessageCatalogue.format(locale, "operator.entry.ways_in", Map.of()));
         out.println(MessageCatalogue.format(locale, "operator.entry.forward", Map.of()));
-        out.println(MessageCatalogue.format(locale, "operator.entry.ssh_command",
-                            Map.of("port", port, "user", user, "host", host)));
+        out.println(sshCommandLine(locale, port));
         out.println(MessageCatalogue.format(locale, "operator.entry.open", Map.of()));
         out.println(MessageCatalogue.format(locale, "operator.entry.open_url",
                             Map.of("url", LOOPBACK_URL_PREFIX + port + PAIR_CODE + code)));
         out.println(MessageCatalogue.format(locale, "operator.entry.code",
                             Map.of("code", code, "time", validUntil)));
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param port   the port of the loopback listener
+     * @return the command that forwards the port from the operator's own computer, without the
+     *         indentation the ways in print it with
+     */
+    String sshCommand(String locale, int port) {
+        return sshCommandLine(locale, port).strip();
+    }
+
+    private String sshCommandLine(String locale, int port) {
+        var user = context.environment().getOrDefault("USER", System.getProperty("user.name", "user"));
+        return MessageCatalogue.format(locale, "operator.entry.ssh_command",
+                            Map.of("port", port, "user", user, "host", getHostname()));
     }
 
     /**
@@ -707,11 +796,27 @@ public final class EntryFlow {
      *                     the screen shows the runtime's reason in the operator's locale
      */
     public PairingCode issuePairingCode(RuntimeClient runtime, int port) throws IOException {
-        return issuePairingCode(runtime, port, context.clientEnvironment().locale());
+        return issuePairingCode(runtime, port, null, context.clientEnvironment().locale());
     }
 
-    private PairingCode issuePairingCode(RuntimeClient runtime, int port, String locale) throws IOException {
-        var response = runtime.send(HttpRequest.json("POST", "/api/v1/web/pairings", "{}"));
+    /**
+     * Issues a pairing code that carries the label the device is to be recorded with.
+     *
+     * @param runtime the runtime client
+     * @param port    the web port
+     * @param label   the label of the device, or {@code null} when the operator named none
+     * @return the issued pairing code, its url and the moment its validity ends
+     * @throws IOException on transport failure, or when the runtime issues no code, as
+     *                     {@link #issuePairingCode(RuntimeClient, int)} has it
+     */
+    public PairingCode issuePairingCode(RuntimeClient runtime, int port, @Nullable String label) throws IOException {
+        return issuePairingCode(runtime, port, label, context.clientEnvironment().locale());
+    }
+
+    private PairingCode issuePairingCode(RuntimeClient runtime, int port, @Nullable String label, String locale)
+                        throws IOException {
+        var response = runtime.send(HttpRequest.json("POST", "/api/v1/web/pairings",
+                            JsonTree.write(pairingRequest(label))));
         if (response.status() >= 400) {
             var refusal = new OperatorRefusedException("web pair", response);
             var message = refusal.serverMessage();
@@ -725,11 +830,22 @@ public final class EntryFlow {
                 var url = json.get("url") instanceof String given && !given.isBlank()
                                     ? given
                                     : LOOPBACK_URL_PREFIX + port + PAIR_CODE + code;
-                return new PairingCode(code, url);
+                var pairing = PairingCode.issued(code, url, JsonTree.integer(json, "expires_in_seconds"),
+                                    context.clock());
+                context.pairingIssued(pairing);
+                return pairing;
             }
         }
         throw new IOException(MessageCatalogue.format(locale,
                             "operator.entry.no_code", Map.of("status", response.status())));
+    }
+
+    private static Map<String, Object> pairingRequest(@Nullable String label) {
+        var body = new LinkedHashMap<String, Object>();
+        if (label != null && !label.isBlank()) {
+            body.put(KEY_LABEL, TerminalSanitizer.sanitizeLine(label));
+        }
+        return body;
     }
 
     /**
@@ -744,7 +860,7 @@ public final class EntryFlow {
     private @Nullable PairingCode issueOrReport(RuntimeClient runtime, int port, PrintWriter out,
                         String locale) {
         try {
-            return issuePairingCode(runtime, port, locale);
+            return issuePairingCode(runtime, port, null, locale);
         } catch (IOException e) {
             var reason = OperatorRefusedException.screenText(e, locale);
             out.println(MessageCatalogue.format(locale, "operator.console.code_failed",
@@ -755,10 +871,17 @@ public final class EntryFlow {
     }
 
     /**
-     * Finds an already-paired local browser from {@code GET /api/v1/web/devices}.
+     * Finds the browser of this machine among the paired devices of {@code GET /api/v1/web/devices}:
+     * a device that {@code web open} or the desktop entry paired ({@code paired_by: open}).
+     * <p>
+     * The listener a pairing arrived on does not tell: a browser on another computer that pairs
+     * through an SSH forward arrives on the loopback listener as well, with the code {@code web pair}
+     * or the SSH entry issued, and the desktop entry must still issue a code for the browser here
+     * ({@code 01-cli-and-installer.adoc}, <em>Open on the same machine</em>).
      *
      * @param runtime the runtime client
-     * @return device label if paired, or {@code null}
+     * @return the label of that device, or {@code null} when none was paired from this machine or
+     *         the devices cannot be read
      */
     public @Nullable String findPairedBrowser(RuntimeClient runtime) {
         return findPairedBrowser(runtime, context.clientEnvironment().locale());
@@ -769,9 +892,8 @@ public final class EntryFlow {
             var response = runtime.send(HttpRequest.get("/api/v1/web/devices"));
             if (response.status() == 200 && JsonTree.parse(response.body()) instanceof List<?> list) {
                 for (var item : list) {
-                    if (item instanceof Map<?, ?> dev
-                                        && ("loopback".equals(dev.get("paired_from")) || "open".equals(dev.get("paired_by")))) {
-                        return dev.get("label") instanceof String label && !label.isBlank()
+                    if (item instanceof Map<?, ?> dev && "open".equals(dev.get("paired_by"))) {
+                        return dev.get(KEY_LABEL) instanceof String label && !label.isBlank()
                                             ? label
                                             : MessageCatalogue.format(locale,
                                             "operator.entry.local_browser", Map.of());

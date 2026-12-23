@@ -24,6 +24,7 @@ const ACT_WORD: Record<SupportedKind, readonly [string, string]> = {
   waiver: ['Review', 'Prüfen'],
   waits_for_you: ['Answer', 'Antworten'],
   stalled: ['Check', 'Nachsehen'],
+  overdue: ['Check', 'Nachsehen'],
   condition: ['Check', 'Nachsehen'],
   integrity_hold: ['Unblock', 'Freigeben'],
   held: ['Unblock', 'Freigeben'],

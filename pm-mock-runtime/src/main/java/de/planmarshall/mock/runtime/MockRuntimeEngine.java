@@ -386,6 +386,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final Set<String> EPIC_FLAT_ACTIONS = Set.of(ACTION_AUTO, ACTION_CANCEL);
     private static final String ACTION_RETRY = "retry";
     private static final String ACTION_ABORT = "abort";
+    private static final String ACTION_OBSERVE_NOW = "observe_now";
+    private static final String ACTION_CANCEL_RUN = "cancel_run";
+    private static final String KEY_OBSERVED_CHANGES = "observed_changes";
+    private static final String PATH_OBSERVED_CHANGES = "facts.runtime.control.observed_changes";
     private static final String SEGMENT_PROJECT_ENTRIES = "/entries";
     private static final String SEGMENT_PROJECT_FILES = "/files";
     private static final String PATH_EPICS = "/api/v1/epics";
@@ -1016,6 +1020,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final Map<String, Integer> controlEpicRunning = new LinkedHashMap<>();
     private final Map<String, Integer> controlEpicOverlap = new LinkedHashMap<>();
     private final Map<String, HoldRecord> controlHolds = new LinkedHashMap<>();
+    /** The keys of the overdue holds whose awaited object an observation finds changed. */
+    private final Set<String> controlObservedChanges = new HashSet<>();
     private final Map<String, Integer> controlSettingsRevisions = new LinkedHashMap<>();
     private final Map<String, Map<String, PlanSettingsValue>> controlSettings = new LinkedHashMap<>();
     private final Map<String, EpicResource> controlEpics = new LinkedHashMap<>();
@@ -1874,6 +1880,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (!seedDevicesFromStateFixture() && !seedDevicesFromFixture()) {
                 pairedDevices.add(new PairedDevice("dev-1", "Firefox on mbp-oliver", KEY_LOOPBACK,
                         Instant.parse("2026-05-12T10:00:00Z"), Instant.parse("2026-10-16T14:02:00Z")));
+                // The browser of this machine: the one device web open paired, which the entry reuses.
+                devicePairedBy.put("dev-1", "open");
                 pairedDevices.add(new PairedDevice("dev-2", "Safari on iPad", "network",
                         Instant.parse("2026-05-20T10:00:00Z"), Instant.parse("2026-10-13T10:00:00Z")));
                 pairedDevices.add(new PairedDevice("dev-3", "Chrome on build-box", KEY_LOOPBACK,
@@ -3798,16 +3806,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private void handleUpdateWebConfig(MockHttpRequest request, MockHttpResponse response) throws IOException {
         boolean previousLan = lanListenerOn;
-        if (request.body().length > 0) {
-            try {
-                var parsed = JsonTree.asObject(JsonTree.parse(request.body()));
-                if (parsed != null && parsed.containsKey(FIELD_LAN)) {
-                    lanListenerOn = Boolean.TRUE.equals(parsed.get(FIELD_LAN));
-                }
-            } catch (IOException _) {
-                // Ignore body parsing failures and retain existing listener state
-            }
+        var asked = lanAsked(request);
+        if (asked.orElse(false) && refusedForTakenLanPort(response)) {
+            return;
         }
+        asked.ifPresent(on -> lanListenerOn = on);
         if (previousLan != lanListenerOn) {
             broadcastListenerChanged(lanListenerOn ? ListenerState.OPEN : ListenerState.CLOSED);
         }
@@ -3817,6 +3820,44 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         resp.put("port", effectiveWebPort());
         resp.put("open", true);
         response.json(200, resp);
+    }
+
+    /**
+     * @param request the request that sets the {@code web} object
+     * @return what the body asks of the LAN listener, or nothing when it names no {@code lan} or
+     *         cannot be read, which keeps the listener as it is
+     */
+    private static Optional<Boolean> lanAsked(MockHttpRequest request) {
+        if (request.body().length == 0) {
+            return Optional.empty();
+        }
+        try {
+            var parsed = JsonTree.asObject(JsonTree.parse(request.body()));
+            return parsed != null && parsed.containsKey(FIELD_LAN)
+                    ? Optional.of(Boolean.TRUE.equals(parsed.get(FIELD_LAN)))
+                    : Optional.empty();
+        } catch (IOException _) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Refuses the opening of the LAN listener through the {@code web} object while the state holds a
+     * taken port, as the listener's own {@code PUT} does.
+     *
+     * @param response the response
+     * @return {@code true} when the refusal was written
+     * @throws IOException on write failure
+     */
+    private boolean refusedForTakenLanPort(MockHttpResponse response) throws IOException {
+        var runtime = currentRuntimeFixture();
+        if (runtime != null && runtime.get(FIXTURE_LAN_CONFLICT) instanceof Map<?, ?> conflict) {
+            broadcastListenerChanged(ListenerState.PORT_OCCUPIED);
+            response.json(409, Map.of(KEY_ERROR, ERR_WEB_LISTENER_CONFLICT, KEY_MESSAGE,
+                    String.valueOf(conflict.get(KEY_MESSAGE))));
+            return true;
+        }
+        return false;
     }
 
     private Map<String, Object> cliOnly(String act) {
@@ -4347,6 +4388,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             controlEpicRunning.clear();
             controlEpicOverlap.clear();
             controlHolds.clear();
+            controlObservedChanges.clear();
             controlSettingsRevisions.clear();
             controlSettings.clear();
             controlEpics.clear();
@@ -4373,6 +4415,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             controlEpicRunning.putAll(seed.epicRunning());
             controlEpicOverlap.putAll(seed.epicOverlap());
             controlHolds.putAll(seed.holds());
+            controlObservedChanges.addAll(seed.observedChanges());
             controlSettingsRevisions.putAll(seed.settingsRevisions());
             controlSettings.putAll(seed.settings());
             controlEpics.putAll(seed.epics());
@@ -4395,6 +4438,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     Map<String, Integer> epicRunning,
     Map<String, Integer> epicOverlap,
     Map<String, HoldRecord> holds,
+    Set<String> observedChanges,
     Map<String, Integer> settingsRevisions,
     Map<String, Map<String, PlanSettingsValue>> settings,
     Map<String, EpicResource> epics,
@@ -4502,6 +4546,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var holdRecord = readFixture(() -> HoldRecord.fromMap(hold), "facts.runtime.control.holds");
             holds.put(holdKey(holdRecord.subjectId(), holdRecord.holdId()), holdRecord);
         }
+        var observedChanges = readObservedChanges(control, holds);
 
         var settingsRevisions = new LinkedHashMap<String, Integer>();
         var settings = new LinkedHashMap<String, Map<String, PlanSettingsValue>>();
@@ -4519,7 +4564,39 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
 
         return new ControlSeed(planStates, pausePoints, planEpics, epicStates, epicAuto, epicScope,
-                epicRunning, epicOverlap, holds, settingsRevisions, settings, epics, reviews, archiveChecks);
+                epicRunning, epicOverlap, holds, observedChanges, settingsRevisions, settings, epics, reviews,
+                archiveChecks);
+    }
+
+    /**
+     * Reads which overdue holds an observation releases: {@code observed_changes} lists the ids of the
+     * holds whose awaited object has changed since the wait last looked, so {@code observe_now}
+     * releases those and keeps every other hold.
+     *
+     * @param control the control fixture
+     * @param holds   the holds the fixture declares, by their key
+     * @return the keys of the holds an observation releases
+     * @throws IllegalStateException when the member is no array of hold ids, or names a hold the fixture
+     *                               does not declare
+     */
+    private static Set<String> readObservedChanges(Map<String, Object> control, Map<String, HoldRecord> holds) {
+        if (!control.containsKey(KEY_OBSERVED_CHANGES)) {
+            return Set.of();
+        }
+        if (!(control.get(KEY_OBSERVED_CHANGES) instanceof List<?> listed)) {
+            throw new IllegalStateException(PATH_OBSERVED_CHANGES + " must be an array of hold ids");
+        }
+        var keys = new HashSet<String>();
+        for (var element : listed) {
+            var key = holds.entrySet().stream()
+                    .filter(entry -> entry.getValue().holdId().equals(element))
+                    .map(Map.Entry::getKey)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException(PATH_OBSERVED_CHANGES
+                            + " names a hold the fixture does not declare: " + element));
+            keys.add(key);
+        }
+        return keys;
     }
 
     /**
@@ -7188,8 +7265,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var act = resolution.act();
             if (isEndingHoldAct(act)) {
                 result = endPlanByHold(planId, holdId, act, resolution.reason(), published);
-            } else if (releasesHold(hold, act)) {
+            } else if (releasesHold(hold, act) || observationReleases(planId, holdId, act)) {
                 result = releaseHold(planId, holdId, hold, published);
+            } else if (ACTION_OBSERVE_NOW.equals(act)) {
+                // An observation that finds no change leaves the hold as it stands: it is no attempt.
+                result = new HoldResolutionResult(holdId, false, hold.cause(), planId);
             } else {
                 result = retryHold(planId, holdId, hold, published);
             }
@@ -7207,8 +7287,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static boolean releasesHold(HoldRecord hold, String act) {
         var released = ACTION_ACCEPT.equals(act) || ACTION_RETRY.equals(act) || "grant".equals(act)
                 || "add_credential".equals(act) || "raise_budget".equals(act)
-                || "give_up_removal".equals(act) || "recycle".equals(act);
+                || "give_up_removal".equals(act) || "recycle".equals(act) || ACTION_CANCEL_RUN.equals(act);
         return released && !("integrity_hold".equals(hold.kind()) && ACTION_RETRY.equals(act));
+    }
+
+    /** True when the act observes an overdue wait whose awaited object the state scripts as changed. */
+    private boolean observationReleases(String planId, String holdId, String act) {
+        return ACTION_OBSERVE_NOW.equals(act) && controlObservedChanges.contains(holdKey(planId, holdId));
     }
 
     /** Ends the plan: clears its holds, then queues the cancellation; called under the control lock. */
@@ -7247,7 +7332,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var updated = new HoldRecord(hold.holdId(), hold.subjectId(), hold.subjectKind(), hold.kind(),
                 hold.cause(), hold.attempts() + 1, Instant.now(), hold.filePath(), hold.recordedSize(),
                 hold.recordedDigest(), hold.currentSize(), hold.currentDigest(), hold.acts(),
-                hold.pullRequestUrl());
+                hold.pullRequestUrl(), hold.since(), hold.awaited());
         controlHolds.put(holdKey(planId, holdId), updated);
         var changed = new HoldChangedEvent(HoldChangedEvent.EVENT_CHANGED, updated.holdId(),
                 updated.subjectId(), updated.subjectKind(), updated.kind(), updated.cause()).toMap();

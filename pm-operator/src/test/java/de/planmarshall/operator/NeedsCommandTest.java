@@ -97,9 +97,10 @@ class NeedsCommandTest {
                                 () -> assertTrue(output.contains("credentials"), "should contain command credentials"),
                                 () -> assertTrue(output.contains("project setup"), "should contain command project setup")
             );
-            // Every kind the scenario serves is named by the catalogue's own label of its row.
+            // Every kind the scenario serves is named by the catalogue's own label of its row. The overdue hold is
+            // a state of its own (control.overdue), so that the counts of this list stay.
             for (var kind : NeedsOperatorKind.values()) {
-                if (kind != NeedsOperatorKind.OTHER) {
+                if (kind != NeedsOperatorKind.OTHER && kind != NeedsOperatorKind.OVERDUE) {
                     assertTrue(output.contains(rowLabel(kind)), "should contain the " + kind + " row: " + output);
                 }
             }

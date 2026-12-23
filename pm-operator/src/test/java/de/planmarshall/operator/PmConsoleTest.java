@@ -376,7 +376,11 @@ class PmConsoleTest {
                             () -> assertTrue(output.contains("\"id\":\"storage-v2\""), "Should show epic details"),
                             () -> assertTrue(output.contains("Q-007 (pending)"), "Should show questions"),
                             () -> assertTrue(output.contains("✓ Q-007 answered: 2.") || output.contains("✓ Q-007 beantwortet: 2."), () -> "Should answer question, but was:\n" + output),
-                            () -> assertTrue(output.contains("✓ Copied, if your terminal allows it; the text is above."), "Should copy ssh"),
+                            // The terminal of this test takes no clipboard sequence: the command is printed
+                            // and the line claims no copy.
+                            () -> assertTrue(output.contains("ssh -L 7420:127.0.0.1:7420 "), "Should print the ssh command"),
+                            () -> assertTrue(output.contains("– Not copied: this terminal takes no clipboard sequence."),
+                                                "Should say that nothing was copied"),
                             () -> assertTrue(output.contains("✓ New code: NEW-CODE1"), "Should issue new pairing code")
         );
     }

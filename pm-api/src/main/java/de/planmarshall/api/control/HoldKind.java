@@ -14,11 +14,14 @@ import org.jspecify.annotations.Nullable;
 /**
  * Closed enumeration of what holds a plan, an epic, or a landing (UC-CTL-4).
  *
- * <p>A hold is exactly one of these five kinds; a paused plan is no hold, since pausing is the
- * operator's own choice and the plan shows it by its state.
+ * <p>A hold is exactly one of these six kinds; a paused plan is no hold, since pausing is the
+ * operator's own choice and the plan shows it by its state. {@link #OVERDUE} is the hold of a plan
+ * or an epic whose stall-watched wait passed its bound: the wait goes on, and the hold names what
+ * it awaits ({@link HoldRecord#awaited()}).
  */
 public enum HoldKind {
     STALLED("stalled"),
+    OVERDUE("overdue"),
     CONDITION("condition"),
     INTEGRITY_HOLD("integrity_hold"),
     HELD("held"),

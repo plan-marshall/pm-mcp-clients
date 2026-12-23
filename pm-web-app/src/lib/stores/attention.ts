@@ -31,6 +31,7 @@ export const ATTENTION_KINDS = Object.freeze([
   'waiver',
   'waits_for_you',
   'stalled',
+  'overdue',
   'condition',
   'integrity_hold',
   'held',
@@ -302,7 +303,7 @@ export interface AttentionActLabel {
  *
  * It takes the kinds an item of the store can have and no other: the wire's other spellings
  * (`waiver_request`, `operator_wait`, `integrity_pause`) are one of these by the time an item
- * exists, and a kind the contract does not name, `overdue` among them, is `other`.
+ * exists, and a kind the contract does not name is `other`.
  *
  * @param kind one kind of the list
  * @returns the key of its act word
@@ -318,6 +319,7 @@ export function attentionActKeyOf(kind: AttentionKind): string {
     case 'stalled':
     case 'condition':
     case 'landing_failed':
+    case 'overdue':
       return 'overview.needs.act.check';
     case 'integrity_hold':
     case 'held':

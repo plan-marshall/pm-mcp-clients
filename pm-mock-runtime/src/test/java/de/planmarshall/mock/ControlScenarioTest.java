@@ -16,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +30,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -43,6 +47,7 @@ import de.planmarshall.api.control.ArchiveCheck;
 import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.api.control.EpicWaitReason;
 import de.planmarshall.api.control.HoldChangedEvent;
+import de.planmarshall.api.control.HoldKind;
 import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.control.PlanControlEvent;
 import de.planmarshall.api.control.PlanSettingsRecord;
@@ -248,6 +253,127 @@ class ControlScenarioTest {
                             () -> assertEquals(reason, JsonTree.string(
                                     JsonTree.asObject(JsonTree.parse(planCancelled.getFirst().data())), "reason")));
                 }
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("The overdue hold")
+    class OverdueHold {
+
+        private static final String OVERDUE = StandardScenarios.RUNNING_WORK + "#control.overdue";
+        private static final String OVERDUE_CLEARS = StandardScenarios.RUNNING_WORK + "#control.overdue-clears";
+
+        @Test
+        @DisplayName("serves one overdue hold with what it awaits and its three acts, in a state of its own")
+        void servesTheOverdueHold() throws Exception {
+            try (var runtime = MockRuntime.start(OVERDUE)) {
+                var holds = holds(runtime, "fix-relay");
+                assertEquals(1, holds.size(), holds.toString());
+                var hold = HoldRecord.fromMap(JsonTree.asObject(holds.getFirst()));
+                var awaited = hold.awaited();
+                assertNotNull(awaited, "an overdue hold names what its scope awaits");
+                assertAll(
+                        () -> assertEquals(HoldKind.OVERDUE, HoldKind.fromValue(hold.kind())),
+                        () -> assertEquals(List.of("observe_now", "cancel_run", "end_plan"), hold.acts()),
+                        () -> assertEquals(Instant.parse("2026-10-16T14:49:00Z"), hold.since()),
+                        () -> assertEquals("wait", awaited.kind()),
+                        () -> assertEquals("ci-214", awaited.id()),
+                        () -> assertEquals(Instant.parse("2026-10-16T13:30:00Z"), awaited.since()),
+                        () -> assertEquals(Duration.ofMinutes(15), awaited.duration()),
+                        () -> assertEquals(Instant.parse("2026-10-16T14:02:00Z"), awaited.lastChange()),
+                        () -> assertEquals("running", actions(runtime, "fix-relay").state(),
+                                "an overdue wait goes on: the plan's route is unchanged"));
+            }
+        }
+
+        @Test
+        @DisplayName("leaves the holds and the need counts of the scenario's start state as they are")
+        void leavesTheStartStateAsItIs() throws Exception {
+            String startNeeds;
+            Object startCounts;
+            try (var start = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                startNeeds = get(start, "/api/v1/machine/needs-operator").bodyText();
+                startCounts = JsonTree.asObject(JsonTree.parse(get(start, "/api/v1/status").body()))
+                        .get("needs_operator");
+                assertTrue(holds(start, "fix-relay").isEmpty(), "the start state has no hold on fix-relay");
+            }
+            try (var overdue = MockRuntime.start(OVERDUE)) {
+                var overdueStatus = JsonTree.asObject(JsonTree.parse(get(overdue, "/api/v1/status").body()));
+                assertAll(
+                        () -> assertFalse(startNeeds.contains("\"overdue\""), startNeeds),
+                        () -> assertEquals(startNeeds, get(overdue, "/api/v1/machine/needs-operator").bodyText()),
+                        () -> assertEquals(startCounts, overdueStatus.get("needs_operator")));
+            }
+        }
+
+        @Test
+        @DisplayName("observe_now keeps the hold where the state scripts no change, and counts no attempt")
+        void observeNowKeepsTheHold() throws Exception {
+            try (var runtime = MockRuntime.start(OVERDUE)) {
+                var observed = resolve(runtime, "fix-relay", "H-2001", "observe_now");
+
+                var holds = holds(runtime, "fix-relay");
+                assertAll(
+                        () -> assertEquals(Boolean.FALSE, observed.get("released")),
+                        () -> assertNotNull(observed.get("cause")),
+                        () -> assertEquals(1, holds.size()),
+                        () -> assertEquals(0, HoldRecord.fromMap(JsonTree.asObject(holds.getFirst())).attempts()),
+                        () -> assertNotNull(HoldRecord.fromMap(JsonTree.asObject(holds.getFirst())).awaited()));
+            }
+        }
+
+        @Test
+        @DisplayName("observe_now releases the hold where the state scripts an observed change")
+        void observeNowReleasesTheHold() throws Exception {
+            try (var runtime = MockRuntime.start(OVERDUE_CLEARS)) {
+                var observed = resolve(runtime, "fix-relay", "H-2001", "observe_now");
+
+                assertAll(
+                        () -> assertEquals(Boolean.TRUE, observed.get("released")),
+                        () -> assertTrue(holds(runtime, "fix-relay").isEmpty()),
+                        () -> assertEquals("running", actions(runtime, "fix-relay").state()));
+            }
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"control.overdue", "control.overdue-clears"})
+        @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+        @DisplayName("cancel_run releases the hold and announces hold.cleared, whatever the state scripts for observe_now")
+        void cancelRunReleasesTheHold(String state) throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#" + state)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                try (var stream = client.open(HttpRequest.get("/api/v1/plans/fix-relay/events")
+                             .withHeader(AUTH_HEADER, "Bearer " + runtime.token()))) {
+                    var cancelled = resolve(runtime, "fix-relay", "H-2001", "cancel_run");
+
+                    var cleared = drainPlanEvents(runtime, stream, "fix-relay").stream()
+                            .filter(e -> HoldChangedEvent.EVENT_CLEARED.equals(e.event()))
+                            .toList();
+                    assertAll(
+                            () -> assertEquals(Boolean.TRUE, cancelled.get("released")),
+                            () -> assertTrue(holds(runtime, "fix-relay").isEmpty()),
+                            () -> assertEquals(1, cleared.size(), cleared.toString()),
+                            () -> assertEquals("H-2001", HoldChangedEvent.fromJson(
+                                    HoldChangedEvent.EVENT_CLEARED, cleared.getFirst().data()).holdId()),
+                            () -> assertEquals("running", actions(runtime, "fix-relay").state(),
+                                    "the plan goes on: the wait routes the cancelled run"));
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("end_plan ends the plan from its overdue hold, and an act the hold does not offer is refused")
+        void endPlanEndsThePlan() throws Exception {
+            try (var runtime = MockRuntime.start(OVERDUE)) {
+                var refused = post(runtime, "/api/v1/plans/fix-relay/holds/H-2001/resolve",
+                        JsonTree.write(Map.of("act", "retry")));
+                var ended = resolve(runtime, "fix-relay", "H-2001", "end_plan");
+
+                assertAll(
+                        () -> assertEquals(409, refused.status(), refused.bodyText()),
+                        () -> assertEquals(Boolean.TRUE, ended.get("released")),
+                        () -> assertEquals("ended", actions(runtime, "fix-relay").state()));
             }
         }
     }
