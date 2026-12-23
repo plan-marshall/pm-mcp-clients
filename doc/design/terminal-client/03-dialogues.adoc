@@ -49,7 +49,7 @@ with the interrupt status (an action, a hold, a review, a runtime act and the de
 the program with `130`; the view's other dialogues return to the view as `q` does), and nothing is sent. `Alt+letter`
 is read as one key and never pops a level first; `Ctrl+Z` restores the terminal before it suspends and `fg` enters
 the view again and redraws it.
-* *`!`* opens what is waiting for the operator (a question, a waiver request) while a dialogue runs, and returns to the same state afterwards; like `?` it is the same in every language (xref:04-console.adoc#during-dialogue[A Question During a Dialogue]).
+* *`!`* is reserved in every dialogue and the same in every language, like `?`: it is to open what is waiting for the operator (a question, a waiver request) while a dialogue runs and to return to the same state afterwards. It is an open item and not built; until then what arrives during a dialogue is held and printed when the dialogue ends (xref:04-console.adoc#during-dialogue[A Question During a Dialogue]).
 * An input the state does not offer is answered with one line (`3 is not offered here: 1-2, a, l, q`) and the same prompt; nothing is sent.
 
 This table names the keys for reading; their values are texts of the catalogue, defined once with their texts (xref:13-texts-operator.adoc#texts-operator-keys[Keys]), and the collision test of the implementation (work package `cli-onboarding`) checks the catalogue, not this table.

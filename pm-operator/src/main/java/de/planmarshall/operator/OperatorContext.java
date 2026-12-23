@@ -74,6 +74,7 @@ public final class OperatorContext {
     private final Clock clock;
     private final Path workingDirectory;
     private final ConsoleNoticeBuffer noticeBuffer = new ConsoleNoticeBuffer();
+    private final ConsoleNoticeHold noticeHold = new ConsoleNoticeHold();
     private final NeedsListSession needsListSession = new NeedsListSession();
     private final AtomicBoolean consoleActive = new AtomicBoolean(false);
     private final Deque<Terminal> scopedTerminals = new ArrayDeque<>();
@@ -252,6 +253,11 @@ public final class OperatorContext {
     /** @return the clock of this context */
     public Clock clock() {
         return clock;
+    }
+
+    /** @return the hold of what the event stream prints while a line dialogue of the console reads */
+    ConsoleNoticeHold noticeHold() {
+        return noticeHold;
     }
 
     /** @return the console session's memory of the last printed needs list */

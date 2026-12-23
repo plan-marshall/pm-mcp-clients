@@ -156,13 +156,15 @@ A pushed item never takes the focus: no keystroke typed before it was shown can 
 [#during-dialogue]
 === A Question During a Dialogue
 
-A dialogue is never interrupted. When something arrives while a dialogue runs, the console prints one line at the next state of the dialogue, before its prompt:
+A dialogue is never interrupted, and nothing is printed into it. Whatever the event stream would print while a line dialogue of the console reads is held until the dialogue ends, and then stands above the console's prompt (xref:05-transcripts-entry.adoc#t-console-dialogue[A Question During a Dialogue]):
 
-----
-◆ 1 question waiting: Q-007 · fix-relay · blocks the plan   ! shows it
-----
+* *Every read the console starts is a dialogue*: the entry, the onboarding of the machine, a project's setup, a verb that asks (`answer`, a role's dialogue, a confirmation), the project selector and the find field. *Every line of the event thread is held*: the notices of what waits, the line of a paired device, the fresh code and the two lines of the connection.
+* *The desktop notification is not held* (<<notifications>>): it is sent once, when the item arrives, and not again when its notice is printed. The badges follow the runtime as always and show at the next prompt.
+* *When the dialogue ends*, by its answer, by `q`, by `Ctrl+C` or by a failure, the held lines are printed in the order they arrived. A notice about an item this dialogue itself answered is dropped: the operator has just dealt with it. The item is matched by its scope and its id, so `Q-007` of `fix-relay`, answered here, leaves the notice of `Q-007` of another plan standing; an answer from another console or from the web app drops nothing, because the console cannot tell from an event who answered (<<answered-elsewhere>>).
+* *At most five notices are printed*; the rest becomes one line that names how many more arrived and points to `needs` (`operator.console.held_more`). The console's own lines (a paired device, the fresh code, the connection) are always printed, because no badge and no list brings them back.
+* *A full-screen view keeps its own rule*: what arrives while it is open is counted into the one line the console prints when the view closes (<<pushed>>).
 
-`!` leaves the dialogue where it is (nothing is sent; its state stays in the runtime), opens what waits, and afterwards reads the dialogue's state again and prints it.
+*Open item*: `!` inside a dialogue, which would leave the dialogue where it is (nothing sent; its state stays in the runtime), open what waits, and afterwards read the dialogue's state again and print it (xref:03-dialogues.adoc#keys[the keys of a dialogue]). It is not built: a dialogue would have to announce what waits without printing into the line being answered, and every dialogue would have to be re-enterable at its state. Owner: the terminal design; until it is decided, what waits is opened after the dialogue, from its notice.
 
 [#answered-elsewhere]
 === Answered Elsewhere
@@ -412,9 +414,9 @@ The console's own texts, area `operator`; the conventions of the texts are those
 |Recommended: {option}
 |Empfohlen: {option}
 
-|`operator.console.question.waiting`
-|{count, plural, one {# question waiting} other {# questions waiting}}: {id} · {name} · {blocks}   ! shows it
-|{count, plural, one {# Frage wartet} other {# Fragen warten}}: {id} · {name} · {blocks}   ! zeigt sie
+|`operator.console.held_more`
+|{count, plural, one {# more notice arrived} other {# more notices arrived}} during the dialogue and {count, plural, one {is} other {are}} not shown here. needs lists what waits for you.
+|{count, plural, one {# weiterer Hinweis kam} other {# weitere Hinweise kamen}} während des Dialogs und {count, plural, one {steht} other {stehen}} hier nicht. needs listet, was auf dich wartet.
 
 |`operator.console.question.not_now`
 |not now

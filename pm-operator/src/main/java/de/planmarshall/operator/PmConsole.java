@@ -152,6 +152,7 @@ public final class PmConsole {
     /** The badges of the waiting items, replaced as a whole so a draw never sees a half-updated set. */
     private final AtomicReference<List<ConsoleBadge>> badges = new AtomicReference<>(List.of());
     private final ConsoleNoticeBuffer noticeBuffer;
+    private final ConsoleNoticeHold noticeHold;
     private final NeedsOperatorNotices needsNotices = new NeedsOperatorNotices();
     /** The runtime's last status read, from which the status block, prompt and title are drawn. */
     private final AtomicReference<Map<String, Object>> lastStatus = new AtomicReference<>(Map.of());
@@ -199,6 +200,7 @@ public final class PmConsole {
     PmConsole(OperatorContext context, EntryFlow entryFlow, Duration refreshBound) {
         this.context = Objects.requireNonNull(context, "context");
         this.noticeBuffer = context.noticeBuffer();
+        this.noticeHold = context.noticeHold();
         this.entryFlow = Objects.requireNonNull(entryFlow, "entryFlow");
         this.machineSteps = entryFlow.aspects().size();
         this.refreshBound = Objects.requireNonNull(refreshBound, "refreshBound");
@@ -283,13 +285,7 @@ public final class PmConsole {
         if (mainKeyMap != null && capability.attributesEnabled()) {
             mainKeyMap.bind(new Reference(ConsoleHistorySearch.NAME), "\u0012");
         }
-        setDialogueMode(reader, true);
-        EntryFlow.EntryResult entryResult;
-        try {
-            entryResult = entryFlow.run(out, reader);
-        } finally {
-            setDialogueMode(reader, false);
-        }
+        var entryResult = inDialogue(reader, out, () -> entryFlow.run(out, reader));
 
         activePairingCode = entryResult.activeCode();
         activePairingUrl = entryResult.activeUrl();
@@ -519,7 +515,13 @@ public final class PmConsole {
      * @param terminal the terminal whose window title carries the badges
      */
     private void continueOnboarding(PrintWriter out, LineReader reader, String locale, Terminal terminal) {
-        setDialogueMode(reader, true);
+        inDialogue(reader, out, () -> {
+            runOnboarding(out, reader, locale, terminal);
+            return true;
+        });
+    }
+
+    private void runOnboarding(PrintWriter out, LineReader reader, String locale, Terminal terminal) {
         try {
             var runtime = context.runtime(true);
             var style = OperatorStyle.of(context, terminal);
@@ -537,7 +539,6 @@ public final class PmConsole {
             out.println(MessageCatalogue.format(locale, "onboard.error.no_state", Map.of()));
             out.flush();
         } finally {
-            setDialogueMode(reader, false);
             // Every way out of the dialogue ends here, `q` included: the badge and the title never
             // state a step the operator has already left. (PR 275 called this low value; the lane
             // does it rather than answering it: one refresh closes the window either way.)
@@ -889,14 +890,9 @@ public final class PmConsole {
         if (query.isEmpty()) {
             out.println(MessageCatalogue.format(locale, "overview.find.title", Map.of()));
             out.flush();
-            setDialogueMode(reader, true);
-            try {
-                query = FindCommand.readField(reader, context.environment(),
-                                    MessageCatalogue.format(locale, "overview.find.hint", Map.of())
-                                                        + StartPrompt.SUFFIX);
-            } finally {
-                setDialogueMode(reader, false);
-            }
+            query = inDialogue(reader, out, () -> FindCommand.readField(reader, context.environment(),
+                                MessageCatalogue.format(locale, "overview.find.hint", Map.of())
+                                                    + StartPrompt.SUFFIX));
             if (query == null) {
                 // Esc leaves the field: nothing is sent, and the console draws its prompt again.
                 return;
@@ -959,11 +955,52 @@ public final class PmConsole {
     }
 
     private void runOperatorVerb(List<String> args, PrintWriter out, LineReader reader, Terminal terminal) {
-        setDialogueMode(reader, true);
-        try {
+        inDialogue(reader, out, () -> {
             executeOperatorVerb(args, out, reader, terminal);
+            return true;
+        });
+    }
+
+    /**
+     * What a line dialogue of the console does between its first prompt and its end.
+     *
+     * @param <T> what the dialogue answers
+     * @param <X> the failure the dialogue may end with
+     */
+    @FunctionalInterface
+    interface Dialogue<T extends @Nullable Object, X extends Exception> {
+
+        /**
+         * @return what the dialogue answers
+         * @throws X when the dialogue fails
+         */
+        T run() throws X;
+    }
+
+    /**
+     * Runs one line dialogue of the console: every read the console starts goes through here. While
+     * it runs, the line reader keeps no history and completes nothing, and what the event stream
+     * would print is held ({@link ConsoleNoticeHold}); however the dialogue ends, also by an
+     * exception or {@code Ctrl+C}, what was held is printed, so it stands above the next prompt.
+     *
+     * @param <T>      what the dialogue answers
+     * @param <X>      the failure the dialogue may end with
+     * @param reader   the console's line reader
+     * @param out      the console's writer, which prints what was held
+     * @param dialogue the dialogue
+     * @return what the dialogue answers
+     * @throws X when the dialogue fails
+     */
+    <T extends @Nullable Object, X extends Exception> T inDialogue(LineReader reader, PrintWriter out,
+                        Dialogue<T, X> dialogue) throws X {
+        setDialogueMode(reader, true);
+        noticeHold.enter();
+        try {
+            return dialogue.run();
         } finally {
-            setDialogueMode(reader, false);
+            noticeHold.leave(locale(), out::println);
+            out.flush();
+            setDialogueMode(reader, noticeHold.isActive());
         }
     }
 
@@ -1317,7 +1354,7 @@ public final class PmConsole {
      *
      * @param reader the line reader the line is printed above
      */
-    private void printReconnected(LineReader reader) {
+    void printReconnected(LineReader reader) {
         var status = lastStatus.get();
         var version = JsonTree.string(status, PARAM_VERSION);
         var time = LocalTime.now(ZoneId.systemDefault()).format(TIME_FORMATTER);
@@ -1328,7 +1365,7 @@ public final class PmConsole {
                                                 ? TerminalSanitizer.sanitizeLine(version)
                                                 : MessageCatalogue.format(locale(), UNKNOWN, Map.of()),
                             "time", time, "questions", questions, PLANS, runningPlans.get()));
-        printAboveIfOpen(reader, line);
+        printOwnLines(reader, List.of(line));
     }
 
     void printAboveIfOpen(LineReader reader, String line) {
@@ -1372,13 +1409,7 @@ public final class PmConsole {
         if (!running.get()) {
             return false;
         }
-        if (!reconnecting.getAndSet(true)) {
-            var text = MessageCatalogue.format(locale(), "operator.console.connection.lost", Map.of(
-                                PARAM_REASON, reason != null && !reason.isBlank()
-                                                    ? TerminalSanitizer.sanitizeLine(reason)
-                                                    : MessageCatalogue.format(locale(), UNKNOWN, Map.of())));
-            printAboveIfOpen(reader, text);
-        }
+        printConnectionLost(reader, reason);
         reconnectAttempts++;
         var delay = reconnectDelayMillis(reconnectAttempts, retryMillis,
                             ThreadLocalRandom.current());
@@ -1388,6 +1419,22 @@ public final class PmConsole {
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
             return false;
+        }
+    }
+
+    /**
+     * Reports the lost connection once, above the prompt, until the stream is back.
+     *
+     * @param reader the line reader the line is printed above
+     * @param reason the reason the connection failed, or {@code null} when the stream ended
+     */
+    void printConnectionLost(LineReader reader, @Nullable String reason) {
+        if (!reconnecting.getAndSet(true)) {
+            var text = MessageCatalogue.format(locale(), "operator.console.connection.lost", Map.of(
+                                PARAM_REASON, reason != null && !reason.isBlank()
+                                                    ? TerminalSanitizer.sanitizeLine(reason)
+                                                    : MessageCatalogue.format(locale(), UNKNOWN, Map.of())));
+            printOwnLines(reader, List.of(text));
         }
     }
 
@@ -1461,10 +1508,23 @@ public final class PmConsole {
         for (var notice : notices) {
             var category = categoryOf(notice.kind());
             if (!noticeBuffer.hold(category, countOf(eventMap, category))) {
-                printAboveIfOpen(reader, notice.text());
+                noticeHold.offer(ConsoleNoticeHold.Held.notice(notice.text(), itemOf(notice, eventMap)),
+                                    line -> printAboveIfOpen(reader, line));
             }
             notifyOperator(reader.getTerminal(), notice.kind(), eventMap, notice.place());
         }
+    }
+
+    /**
+     * @param notice   the notice
+     * @param eventMap the event that raised it
+     * @return the question or waiver request the notice is about, by its scope and id, or
+     *         {@code null} for a notice a dialogue's own answer cannot concern
+     */
+    private static ConsoleNoticeHold.@Nullable Item itemOf(NeedsOperatorNotices.Notice notice,
+                        Map<String, Object> eventMap) {
+        var kind = notice.kind();
+        return KIND_QUESTION.equals(kind) || KIND_WAIVER.equals(kind) ? ConsoleNotice.decisionItemOf(eventMap) : null;
     }
 
     private void handlePairingEvent(String name, String type, Map<String, Object> payload, String locale,
@@ -1473,10 +1533,11 @@ public final class PmConsole {
             // A legacy paired notice above already named the device; the line is printed once.
             if (!"paired".equals(type)) {
                 var label = JsonTree.string(payload, "label");
-                printAboveOrHold(reader, ConsoleNotice.formatPairedNotice(locale, label != null && !label.isBlank()
+                printOwnLinesOrBuffer(reader, List.of(ConsoleNotice.formatPairedNotice(locale,
+                                    label != null && !label.isBlank()
                                                         ? label
                                                         : MessageCatalogue.format(locale, UNKNOWN, Map.of()),
-                                    style));
+                                    style)));
             }
             issueFreshCodeAbove(reader);
         } else if ("fresh_code".equals(type)) {
@@ -1712,16 +1773,30 @@ public final class PmConsole {
     }
 
     /**
-     * Prints a line above the prompt, or keeps it for the end of the full-screen view.
+     * Prints lines of the console itself (a paired device, a fresh code) above the prompt, or keeps
+     * them for the end of the full-screen view or of the dialogue that is open.
      *
      * @param reader the line reader
-     * @param line   the line to print
+     * @param lines  the lines, which stay together
      */
-    private void printAboveOrHold(LineReader reader, String line) {
-        var converted = ascii(line);
-        if (!noticeBuffer.holdLine(converted)) {
-            reader.printAbove(converted);
+    private void printOwnLinesOrBuffer(LineReader reader, List<String> lines) {
+        // The buffer answers for each line whether it took it, in one step with the view's state: a
+        // view that leaves between two lines takes the first and lets the second be printed.
+        var open = lines.stream().map(this::ascii).filter(line -> !noticeBuffer.holdLine(line)).toList();
+        if (!open.isEmpty()) {
+            printOwnLines(reader, open);
         }
+    }
+
+    /**
+     * Prints lines of the console itself above the prompt, or keeps them until the dialogue that is
+     * open ends.
+     *
+     * @param reader the line reader
+     * @param lines  the lines, which stay together
+     */
+    private void printOwnLines(LineReader reader, List<String> lines) {
+        noticeHold.offer(ConsoleNoticeHold.Held.own(lines), line -> printAboveIfOpen(reader, line));
     }
 
     private static ConsoleNoticeBuffer.Category categoryOf(@Nullable String kind) {
@@ -2006,13 +2081,15 @@ public final class PmConsole {
             activePairingCode = pairing.code();
             activePairingUrl = pairing.url();
             var validUntil = LocalTime.now(ZoneId.systemDefault()).plusMinutes(10).format(TIME_FORMATTER);
-            printAboveOrHold(reader, MessageCatalogue.format(locale, "operator.console.new_code_above",
-                                Map.of("code", pairing.code(), "time", validUntil)));
-            printAboveOrHold(reader, MessageCatalogue.format(locale, "operator.console.url_indent",
-                                Map.of("url", pairing.url())));
+            printOwnLinesOrBuffer(reader, List.of(
+                                MessageCatalogue.format(locale, "operator.console.new_code_above",
+                                                    Map.of("code", pairing.code(), "time", validUntil)),
+                                MessageCatalogue.format(locale, "operator.console.url_indent",
+                                                    Map.of("url", pairing.url()))));
         } catch (IOException e) {
-            printAboveOrHold(reader, MessageCatalogue.format(locale, "operator.console.code_failed_fresh",
-                                Map.of(PARAM_REASON, TerminalSanitizer.sanitize(OperatorRefusedException.screenText(e, locale)))));
+            printOwnLinesOrBuffer(reader, List.of(MessageCatalogue.format(locale, "operator.console.code_failed_fresh",
+                                Map.of(PARAM_REASON,
+                                                    TerminalSanitizer.sanitize(OperatorRefusedException.screenText(e, locale))))));
         }
     }
 

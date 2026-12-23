@@ -957,6 +957,44 @@ public final class ConsoleNotice {
     }
 
     /**
+     * Names the decision an event is about, so that the console can tell whether a dialogue's own
+     * answer concerns the notice the event raised. The scope is the decision's {@code subject} as
+     * the runtime writes it ({@code plan fix-relay}), which is also what the answering dialogue
+     * reads; where the event carries none, the kind and id of the scope its frame declares.
+     *
+     * @param event the parsed event frame
+     * @return the decision by scope and id, or {@code null} when the event names no id or no scope
+     */
+    static ConsoleNoticeHold.@Nullable Item decisionItemOf(Map<String, Object> event) {
+        var payload = payloadOf(event);
+        var source = decisionSource(payload);
+        var id = firstText(source, payload, ID, ID, null);
+        var scope = firstText(source, payload, SUBJECT, SUBJECT, null);
+        if (scope == null || scope.isBlank()) {
+            scope = declaredScope(event);
+        }
+        if (id == null || id.isBlank() || scope == null || scope.isBlank()) {
+            return null;
+        }
+        return new ConsoleNoticeHold.Item(scope, id);
+    }
+
+    /**
+     * @param event the parsed event frame
+     * @return the scope the frame declares as its kind and id ({@code plan fix-relay}), the scope it
+     *         spells as one text, or {@code null}
+     */
+    private static @Nullable String declaredScope(Map<String, Object> event) {
+        var declared = JsonTree.object(event, SCOPE);
+        if (declared == null) {
+            return stringOf(event, SCOPE);
+        }
+        var kind = stringOf(declared, "kind");
+        var id = stringOf(declared, ID);
+        return kind == null || id == null ? null : kind + " " + id;
+    }
+
+    /**
      * @param event the event data, or the decision envelope
      * @return {@code true} when the runtime opened a waiver request rather than a question
      */
