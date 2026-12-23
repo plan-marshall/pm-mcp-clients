@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-28",
+  "slug": "identity-marks-wire-and-choice",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-28-identity-marks-wire-and-choice",
+  "pr": "924",
+  "landing": "landings/PLAN-28.md",
+  "seq": 28
+}
