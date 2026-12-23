@@ -349,7 +349,7 @@ class PmOperatorTest {
             var server = runtime((request, response) -> response.json(200,
                                 "{\"enabled\":true,\"lan\":true,\"port\":" + port + ",\"open\":true}"));
 
-            assertEquals(0, run("web", "enable", "--lan", "--port", String.valueOf(port)));
+            assertEquals(0, run("web", "enable", "--lan", "--yes", "--port", String.valueOf(port)));
 
             var request = server.awaitRequest(Duration.ofSeconds(1));
             assertEquals("PUT", request.method());
@@ -374,7 +374,7 @@ class PmOperatorTest {
                 }
             });
 
-            assertEquals(0, run("web", "enable", "--lan"));
+            assertEquals(0, run("web", "enable", "--lan", "--yes"));
 
             var output = out.toString();
             assertTrue(output.contains("web       enabled (lan), port 7420, open"));
@@ -394,7 +394,7 @@ class PmOperatorTest {
                 }
             });
 
-            assertEquals(0, run("web", "enable", "--lan"));
+            assertEquals(0, run("web", "enable", "--lan", "--yes"));
 
             var output = out.toString();
             assertTrue(output.contains("https://host:7421"), "LAN URL is reported");
@@ -412,7 +412,7 @@ class PmOperatorTest {
                 }
             });
 
-            assertEquals(0, run("web", "enable", "--lan"));
+            assertEquals(0, run("web", "enable", "--lan", "--yes"));
             assertEquals("web       enabled (lan), port 7420, open", out.toString().strip());
         }
 
@@ -560,7 +560,8 @@ class PmOperatorTest {
                 if ("/api/v1/status".equals(request.target())) {
                     response.json(200, STATUS);
                 } else if ("/api/v1/web/devices".equals(request.target())) {
-                    response.json(200, "[{\"label\":\"paired-device\",\"paired_from\":\"loopback\"}]");
+                    response.json(200, "[{\"label\":\"paired-device\",\"paired_from\":\"loopback\","
+                                        + "\"paired_by\":\"open\"}]");
                 } else {
                     response.send(404, null, "");
                 }

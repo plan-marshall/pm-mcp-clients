@@ -37,7 +37,7 @@
           "enabled": true,
           "lan": true,
           "port": 7420,
-          "lan_port": 7420,
+          "lan_port": 7421,
           "open": true
         }
       }
@@ -3428,7 +3428,7 @@
                 "label": "Primary Desktop Browser",
                 "created_at": "2026-09-20T09:00:00Z",
                 "last_used_at": "2026-10-20T08:42:00Z",
-                "paired_by": "pair",
+                "paired_by": "open",
                 "paired_from": "loopback"
               },
               {
@@ -3436,7 +3436,7 @@
                 "label": "Terminal Companion",
                 "created_at": "2026-09-22T11:30:00Z",
                 "last_used_at": "2026-10-20T07:58:00Z",
-                "paired_by": "open",
+                "paired_by": "pair",
                 "paired_from": "lan"
               }
             ],
@@ -3444,7 +3444,7 @@
               "enabled": true,
               "open": true,
               "lan": true,
-              "lan_port": 7420,
+              "lan_port": 7421,
               "port": 7420
             },
             "reports": [

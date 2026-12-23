@@ -52,6 +52,7 @@ class OverviewFormattingTest {
                         Map.entry(NeedsOperatorKind.WAIVER, "waiver"),
                         Map.entry(NeedsOperatorKind.WAITS_FOR_YOU, "waits for you"),
                         Map.entry(NeedsOperatorKind.STALLED, "stalled"),
+                        Map.entry(NeedsOperatorKind.OVERDUE, "overdue"),
                         Map.entry(NeedsOperatorKind.CONDITION, "needs a fix"),
                         Map.entry(NeedsOperatorKind.INTEGRITY_HOLD, "integrity hold"),
                         Map.entry(NeedsOperatorKind.HELD, "held"),

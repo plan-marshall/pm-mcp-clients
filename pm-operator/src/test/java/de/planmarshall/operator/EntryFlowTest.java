@@ -1192,7 +1192,8 @@ class EntryFlowTest {
         @Test
         @DisplayName("a paired browser the runtime names without a label is called a browser on this machine")
         void pairedBrowserWithoutLabel() throws Exception {
-            serve(ONBOARDED, "[{\"device_id\":\"d1\",\"paired_from\":7},{\"device_id\":\"d2\",\"paired_from\":\"loopback\"}]",
+            serve(ONBOARDED, "[{\"device_id\":\"d1\",\"paired_by\":7},"
+                                + "{\"device_id\":\"d2\",\"paired_from\":\"loopback\",\"paired_by\":\"open\"}]",
                                 500, "{}");
             var writer = new StringWriter();
 

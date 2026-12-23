@@ -96,11 +96,14 @@ class ScreenCaptureIT {
      *                   that the capture shows what the pushed event drew; empty for none
      * @param expectedExit the exit code the capture expects, {@code 0} when the line names none
      * @param declaresExit whether the line names an expected exit at all
+     * @param beforeBroadcast the keys typed once the screen settled and before the broadcast is sent,
+     *                        so that the event arrives in the state they opened, a dialogue that
+     *                        holds the notice back; empty for none
      */
     record Capture(String name, String scenario, List<String> states, List<String> command,
     String keys, int columns, int rows, String locale, Map<String, String> environment,
     String beforeKeys, String broadcast, int expectedExit, boolean declaresExit, String timing,
-    String afterBroadcast) {
+    String afterBroadcast, String beforeBroadcast) {
     }
 
     private final BinaryUnderTest binary = BinaryUnderTest.locate("pm-operator", PmOperator.class,
@@ -142,6 +145,13 @@ class ScreenCaptureIT {
                 var consoleCapture = capture.command().isEmpty();
                 assertTrue(awaitQuiet(session, !capture.keys().isEmpty(), consoleCapture, capture.expectedExit()),
                                     capture.name() + " did not settle within " + READY_TIMEOUT);
+                if (!capture.beforeBroadcast().isEmpty()) {
+                    var drawn = session.rawOutput().length();
+                    DialogueHarness.type(session, capture.beforeBroadcast());
+                    assertTrue(awaitRedraw(session, drawn, capture.beforeBroadcast()),
+                                        capture.name() + " did not redraw after its pre-broadcast keys within "
+                                                            + READY_TIMEOUT);
+                }
                 if (!capture.broadcast().isEmpty()) {
                     var drawn = session.rawOutput().length();
                     broadcast(runtime, capture.broadcast());
@@ -151,7 +161,7 @@ class ScreenCaptureIT {
                 if (!capture.afterBroadcast().isEmpty()) {
                     var drawn = session.rawOutput().length();
                     DialogueHarness.type(session, capture.afterBroadcast());
-                    assertTrue(awaitRedraw(session, drawn),
+                    assertTrue(awaitRedraw(session, drawn, capture.afterBroadcast()),
                                         capture.name() + " did not redraw after its post-broadcast keys within "
                                                             + READY_TIMEOUT);
                 }
@@ -173,7 +183,7 @@ class ScreenCaptureIT {
                 if (!capture.beforeKeys().isEmpty()) {
                     var drawn = session.rawOutput().length();
                     DialogueHarness.type(session, capture.beforeKeys());
-                    assertTrue(awaitRedraw(session, drawn),
+                    assertTrue(awaitRedraw(session, drawn, capture.beforeKeys()),
                                         capture.name() + " did not redraw after its keys within " + READY_TIMEOUT);
                     var after = session.screen();
                     Files.writeString(output.resolve(capture.name() + ".after.txt"),
@@ -329,10 +339,11 @@ class ScreenCaptureIT {
      *
      * @param session the running session
      * @param drawn   the output length before the keys were typed
+     * @param typed   the keys that were typed, whose last line the console must have answered
      * @return {@code true} when the screen was redrawn and settled before the deadline
      * @throws InterruptedException if interrupted
      */
-    private static boolean awaitRedraw(PtySession session, int drawn) throws InterruptedException {
+    private static boolean awaitRedraw(PtySession session, int drawn, String typed) throws InterruptedException {
         var start = System.nanoTime();
         var deadline = start + READY_TIMEOUT.toNanos();
         var lastLength = drawn;
@@ -342,7 +353,7 @@ class ScreenCaptureIT {
             if (length > drawn && length == lastLength) {
                 if (quietSince == 0L) {
                     quietSince = System.nanoTime();
-                } else if (System.nanoTime() - quietSince >= SETTLE.toNanos()) {
+                } else if (System.nanoTime() - quietSince >= SETTLE.toNanos() && answered(session, typed)) {
                     return true;
                 }
             } else {
@@ -355,6 +366,31 @@ class ScreenCaptureIT {
             }
         }
         return false;
+    }
+
+    /**
+     * Tells a quiet screen that still waits for the answer to a typed line from one that shows it.
+     * The first verb a console runs can take longer than the settle window before it prints, and
+     * until then the screen ends with the echo of the line: the prompt's mark and what was typed.
+     * A line sent with Enter is always answered by something below that echo, so such a screen is
+     * not the state the keys opened.
+     *
+     * @param session the running session
+     * @param typed   the keys that were typed
+     * @return {@code false} while the last line of the screen is the echo of the last typed line
+     */
+    private static boolean answered(PtySession session, String typed) {
+        if (!typed.endsWith("\n")) {
+            return true;
+        }
+        var lines = typed.split("\n");
+        var last = lines.length == 0 ? "" : lines[lines.length - 1].strip();
+        if (last.isEmpty()) {
+            return true;
+        }
+        var bottom = session.screen().lines().stream().map(String::stripTrailing)
+                            .filter(line -> !line.isEmpty()).reduce((_, line) -> line).orElse("");
+        return !bottom.endsWith("\u203a " + last) && !bottom.endsWith("> " + last);
     }
 
     private static String attributes(AnsiScreen screen) {
@@ -402,10 +438,9 @@ class ScreenCaptureIT {
 
     private static Capture parse(String line) {
         var fields = line.split("\\|", -1);
-        if (fields.length != 8 && fields.length != 9 && fields.length != 10 && fields.length != 11
-                            && fields.length != 12 && fields.length != 13) {
+        if (fields.length < 8 || fields.length > 14) {
             throw new IllegalArgumentException(
-                                "A capture line names 8 fields and up to 5 optional ones, got " + fields.length + ": " + line);
+                                "A capture line names 8 fields and up to 6 optional ones, got " + fields.length + ": " + line);
         }
         var size = fields[5].strip().split("x");
         if (size.length != 2) {
@@ -443,10 +478,11 @@ class ScreenCaptureIT {
         var timing = fields.length > timingIndex && !"-".equals(fields[timingIndex].strip())
                             ? fields[timingIndex].strip() : "ordered";
         var afterBroadcast = fields.length > timingIndex + 1 ? keys(fields[timingIndex + 1].strip()) : "";
+        var beforeBroadcast = fields.length > timingIndex + 2 ? keys(fields[timingIndex + 2].strip()) : "";
         return new Capture(fields[0].strip(), fields[1].strip(), List.copyOf(states), List.copyOf(command),
                             keys(fields[4].strip()), Integer.parseInt(size[0].strip()),
                             Integer.parseInt(size[1].strip()), fields[6].strip(), Map.copyOf(environment),
-                            beforeKeys, broadcast, expectedExit, declaresExit, timing, afterBroadcast);
+                            beforeKeys, broadcast, expectedExit, declaresExit, timing, afterBroadcast, beforeBroadcast);
     }
 
     /**

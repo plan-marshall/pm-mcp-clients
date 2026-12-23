@@ -1877,6 +1877,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (!seedDevicesFromStateFixture() && !seedDevicesFromFixture()) {
                 pairedDevices.add(new PairedDevice("dev-1", "Firefox on mbp-oliver", KEY_LOOPBACK,
                         Instant.parse("2026-05-12T10:00:00Z"), Instant.parse("2026-10-16T14:02:00Z")));
+                // The browser of this machine: the one device web open paired, which the entry reuses.
+                devicePairedBy.put("dev-1", "open");
                 pairedDevices.add(new PairedDevice("dev-2", "Safari on iPad", "network",
                         Instant.parse("2026-05-20T10:00:00Z"), Instant.parse("2026-10-13T10:00:00Z")));
                 pairedDevices.add(new PairedDevice("dev-3", "Chrome on build-box", KEY_LOOPBACK,
@@ -3806,15 +3808,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private void handleUpdateWebConfig(MockHttpRequest request, MockHttpResponse response) throws IOException {
         boolean previousLan = lanListenerOn;
-        if (request.body().length > 0) {
-            try {
-                var parsed = JsonTree.asObject(JsonTree.parse(request.body()));
-                if (parsed != null && parsed.containsKey(FIELD_LAN)) {
-                    lanListenerOn = Boolean.TRUE.equals(parsed.get(FIELD_LAN));
-                }
-            } catch (IOException _) {
-                // Ignore body parsing failures and retain existing listener state
-            }
+        var lanAsked = lanAsked(request);
+        if (Boolean.TRUE.equals(lanAsked) && refusedForTakenLanPort(response)) {
+            return;
+        }
+        if (lanAsked != null) {
+            lanListenerOn = lanAsked;
         }
         if (previousLan != lanListenerOn) {
             broadcastListenerChanged(lanListenerOn ? ListenerState.OPEN : ListenerState.CLOSED);
@@ -3825,6 +3824,42 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         resp.put("port", effectiveWebPort());
         resp.put("open", true);
         response.json(200, resp);
+    }
+
+    /**
+     * @param request the request that sets the {@code web} object
+     * @return what the body asks of the LAN listener, or {@code null} when it names no {@code lan}
+     *         or cannot be read, which keeps the listener as it is
+     */
+    private @Nullable Boolean lanAsked(MockHttpRequest request) {
+        if (request.body().length == 0) {
+            return null;
+        }
+        try {
+            var parsed = JsonTree.asObject(JsonTree.parse(request.body()));
+            return parsed != null && parsed.containsKey(FIELD_LAN) ? Boolean.TRUE.equals(parsed.get(FIELD_LAN)) : null;
+        } catch (IOException _) {
+            return null;
+        }
+    }
+
+    /**
+     * Refuses the opening of the LAN listener through the {@code web} object while the state holds a
+     * taken port, as the listener's own {@code PUT} does.
+     *
+     * @param response the response
+     * @return {@code true} when the refusal was written
+     * @throws IOException on write failure
+     */
+    private boolean refusedForTakenLanPort(MockHttpResponse response) throws IOException {
+        var runtime = currentRuntimeFixture();
+        if (runtime != null && runtime.get(FIXTURE_LAN_CONFLICT) instanceof Map<?, ?> conflict) {
+            broadcastListenerChanged(ListenerState.PORT_OCCUPIED);
+            response.json(409, Map.of(KEY_ERROR, ERR_WEB_LISTENER_CONFLICT, KEY_MESSAGE,
+                    String.valueOf(conflict.get(KEY_MESSAGE))));
+            return true;
+        }
+        return false;
     }
 
     private Map<String, Object> cliOnly(String act) {

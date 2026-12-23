@@ -86,7 +86,7 @@ pm-operator (terminal)
   pm-operator runtime upgrade ...                [op]  check for and install a newer release (Runtime Lifecycle)
   pm-operator harness install|update|remove ... [op]  install, update, or remove a harness bundle (Harness Bundle Installer)
   pm-operator harness status                           the installed bundles and their drift (Bundle Drift Notice)
-  pm-operator web enable|disable [--lan]         [op]  web access of the runtime (Web Access & Pairing)
+  pm-operator web enable|disable [--lan [--yes]] [op]  web access of the runtime; --lan asks first (Web Access & Pairing)
   pm-operator web pair [--label <label>]         [op]  pairing code, URL, and QR code
   pm-operator web open [--pair]                  [op]  open the web app in the local browser, pairing it when needed
   pm-operator web devices [list]                       the paired devices (Devices in Both Clients)

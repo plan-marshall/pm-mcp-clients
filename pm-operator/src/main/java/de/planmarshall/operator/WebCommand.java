@@ -131,18 +131,20 @@ public final class WebCommand implements Callable<Integer> {
                             description = "TCP port, default ${DEFAULT-VALUE}.")
         int port;
 
+        @Option(names = {"-y", "--yes"}, description = "With --lan: opens the network listener without asking.")
+        boolean yes;
+
         EnableCommand(OperatorContext context) {
             this.context = context;
         }
 
         @Override
         public Integer call() throws IOException {
-            context.gate().verify();
-            int code = put(context, spec, true, lan, port);
             if (lan) {
-                printLanDetails(context, spec, port);
+                return new LanListenerOpening(context, spec, port).run(yes);
             }
-            return code;
+            context.gate().verify();
+            return put(context, spec, true, false, port);
         }
     }
 
@@ -731,45 +733,6 @@ public final class WebCommand implements Callable<Integer> {
                                                 JsonTree.asObject(JsonTree.parse(response.body()))))));
         out.flush();
         return 0;
-    }
-
-    /**
-     * Reports the LAN listener's URL and certificate fingerprint after it was opened, so the
-     * operator can compare the fingerprint with the browser's certificate details
-     * (03-web-server.adoc#web-listener).
-     *
-     * @param context      the operator context
-     * @param spec         the command spec, for its output
-     * @param loopbackPort the loopback port that stays open beside the LAN listener
-     */
-    static void printLanDetails(OperatorContext context, CommandSpec spec, int loopbackPort) {
-        var out = spec.commandLine().getOut();
-        var locale = context.clientEnvironment().locale();
-        try {
-            var response = context.runtime(true).send(HttpRequest.get("/api/v1/status/connection"));
-            if (response.status() != 200) {
-                return;
-            }
-            var json = JsonTree.asObject(JsonTree.parse(response.body()));
-            if (json == null) {
-                return;
-            }
-            var lanUrl = JsonTree.string(json, "lan_url");
-            if (lanUrl == null) {
-                return;
-            }
-            out.println("  " + MessageCatalogue.format(locale, "entry.listener.lan_open", Map.of(
-                                "url", lanUrl,
-                                LOOPBACK, LOOPBACK_URL_PREFIX + loopbackPort)));
-            var fingerprint = JsonTree.string(json, "lan_fingerprint");
-            if (fingerprint != null) {
-                out.println("  " + MessageCatalogue.format(locale, "entry.listener.fingerprint", Map.of())
-                                    + "  " + fingerprint);
-            }
-            out.flush();
-        } catch (IOException _) {
-            // best-effort fingerprint report
-        }
     }
 
     /**

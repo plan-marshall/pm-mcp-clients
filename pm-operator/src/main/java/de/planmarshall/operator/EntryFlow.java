@@ -145,6 +145,18 @@ public final class EntryFlow {
         }
 
         /**
+         * The same code with the pairing URL of another listener: the runtime answers a pairing with
+         * the URL of the loopback listener, which a device on the network does not reach.
+         *
+         * @param listenerUrl the URL of the listener, as {@code https://host:7421}
+         * @return this code with the pairing URL of that listener
+         */
+        PairingCode at(String listenerUrl) {
+            var base = listenerUrl.endsWith("/") ? listenerUrl.substring(0, listenerUrl.length() - 1) : listenerUrl;
+            return new PairingCode(code, base + PAIR_CODE + code, expiresAt);
+        }
+
+        /**
          * The code as it is at the moment the runtime answered.
          *
          * @param code         pairing code
@@ -846,10 +858,17 @@ public final class EntryFlow {
     }
 
     /**
-     * Finds an already-paired local browser from {@code GET /api/v1/web/devices}.
+     * Finds the browser of this machine among the paired devices of {@code GET /api/v1/web/devices}:
+     * a device that {@code web open} or the desktop entry paired ({@code paired_by: open}).
+     * <p>
+     * The listener a pairing arrived on does not tell: a browser on another computer that pairs
+     * through an SSH forward arrives on the loopback listener as well, with the code {@code web pair}
+     * or the SSH entry issued, and the desktop entry must still issue a code for the browser here
+     * ({@code 01-cli-and-installer.adoc}, <em>Open on the same machine</em>).
      *
      * @param runtime the runtime client
-     * @return device label if paired, or {@code null}
+     * @return the label of that device, or {@code null} when none was paired from this machine or
+     *         the devices cannot be read
      */
     public @Nullable String findPairedBrowser(RuntimeClient runtime) {
         return findPairedBrowser(runtime, context.clientEnvironment().locale());
@@ -860,8 +879,7 @@ public final class EntryFlow {
             var response = runtime.send(HttpRequest.get("/api/v1/web/devices"));
             if (response.status() == 200 && JsonTree.parse(response.body()) instanceof List<?> list) {
                 for (var item : list) {
-                    if (item instanceof Map<?, ?> dev
-                                        && ("loopback".equals(dev.get("paired_from")) || "open".equals(dev.get("paired_by")))) {
+                    if (item instanceof Map<?, ?> dev && "open".equals(dev.get("paired_by"))) {
                         return dev.get("label") instanceof String label && !label.isBlank()
                                             ? label
                                             : MessageCatalogue.format(locale,

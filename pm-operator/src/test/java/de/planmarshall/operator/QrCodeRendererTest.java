@@ -10,6 +10,7 @@
 package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -56,6 +57,22 @@ class QrCodeRendererTest {
         assertAll(
                             () -> assertTrue(output.contains("http://127.0.0.1:7420/pair#code=TBZC-HQPL")),
                             () -> assertTrue(output.contains("Code TBZC-HQPL, valid until 14:35"))
+        );
+    }
+
+    @Test
+    @DisplayName("in ASCII the side lines stand below the code at its left edge, within 80 columns")
+    void asciiSideLinesStandBelowTheCode() {
+        var url = "http://127.0.0.1:7420/pair#code=TBZC-HQPL";
+        var validity = "Code TBZC-HQPL, valid until 14:35";
+
+        var lines = QrCodeRenderer.render(url, List.of(url, validity), true).lines().toList();
+
+        assertAll(
+                            () -> assertEquals("      " + url, lines.get(lines.size() - 2)),
+                            () -> assertEquals("      " + validity, lines.getLast()),
+                            () -> assertTrue(lines.stream().allMatch(line -> line.length() <= 80),
+                                                "a line is wider than the terminal: " + lines)
         );
     }
 }
