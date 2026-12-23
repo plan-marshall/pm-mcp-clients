@@ -79,6 +79,21 @@ class IdentityLettersRuleTest {
         assertEquals(letters, proposed);
     }
 
+    static Stream<Arguments> takenChainOfCore() {
+        return Stream.of(
+                Arguments.of(Set.of("CR"), "CE"),
+                Arguments.of(Set.of("CR", "CE"), "C2"));
+    }
+
+    @ParameterizedTest(name = "core with {0} taken: {1}")
+    @MethodSource("takenChainOfCore")
+    @DisplayName("the letters after a taken pair start behind the second letter chosen, as core's rule does")
+    void fallbackStartsBehindTheSecondLetter(Set<String> taken, String letters) {
+        var proposed = IdentityLettersRule.propose("core", List.of(), taken);
+
+        assertEquals(letters, proposed);
+    }
+
     @Test
     @DisplayName("a second project of one stream gets the next letter of its own word")
     void secondProjectOfAStream() {

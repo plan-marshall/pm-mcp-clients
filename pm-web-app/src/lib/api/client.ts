@@ -72,6 +72,26 @@ export interface HypermediaLink {
   next?: string;
 }
 
+/**
+ * The identity mark of a project or an epic as the wire carries it (`IdentityMark` of `pm-api`; a
+ * candidate contract until the daemon owner confirms it).
+ *
+ * `colour` is one of the ten hue names, or for an epic `tone:1` to `tone:6` of its project's hue;
+ * `glyph` is on a project's mark only. A view never draws this record itself: `identityMark.ts`
+ * turns it into what the mark components take, and answers no mark for a value it does not know.
+ */
+export interface IdentityMarkRecord {
+  letters: string;
+  colour: string;
+  glyph?: string | null;
+}
+
+/** A proposal of the two letters and the colour of a mark (`GET /api/v1/identity-mark/proposal`). */
+export interface IdentityMarkProposal {
+  letters: string;
+  colour: string;
+}
+
 export interface ProjectSummary {
   project_id: string;
   display_name: string;
@@ -81,6 +101,8 @@ export interface ProjectSummary {
   needs_operator_summary?: string | null;
   setup_needs_operator: boolean;
   last_activity_at?: string | null;
+  /** The project's identity mark, or absent when the runtime keeps none (`IdentityMark`). */
+  mark?: IdentityMarkRecord | null;
 }
 
 export interface ProjectOverviewResponse {
@@ -91,6 +113,8 @@ export interface ProjectOverviewResponse {
 export interface NeedsOperatorLocation {
   id: string;
   title?: string | null;
+  /** The identity mark of a project or an epic; a plan carries none. */
+  mark?: IdentityMarkRecord | null;
 }
 
 /**
@@ -150,6 +174,8 @@ export interface EnrolledProject {
   last_active?: string | null;
   is_favourite: boolean;
   is_released: boolean;
+  /** The project's identity mark, or absent when the runtime keeps none (`IdentityMark`). */
+  mark?: IdentityMarkRecord | null;
 }
 
 export interface BeingAddedProject {
@@ -159,6 +185,8 @@ export interface BeingAddedProject {
   total_steps: number;
   continue_link?: string | null;
   abandon_link?: string | null;
+  /** The mark chosen for the project while it is being added, or absent. */
+  mark?: IdentityMarkRecord | null;
 }
 
 export interface ProjectExplorer {
@@ -307,6 +335,8 @@ export interface ActivePlanSummary {
   needs_operator_kind?: string | null;
   needs_operator_count?: number | null;
   queued_revision?: QueuedRevisionRecord | null;
+  /** The identity mark of the epic it belongs to, or absent. */
+  epic_mark?: IdentityMarkRecord | null;
 }
 
 export interface ActiveEpicSummary {
@@ -320,6 +350,8 @@ export interface ActiveEpicSummary {
   needs_operator_kind?: string | null;
   needs_operator_count?: number | null;
   plans: ActivePlanSummary[];
+  /** The epic's identity mark, or absent when the runtime keeps none (`IdentityMark`). */
+  mark?: IdentityMarkRecord | null;
 }
 
 export interface AlongsideLanding {
@@ -338,6 +370,8 @@ export interface ProjectDetailResponse {
   alongside_landings: AlongsideLanding[];
   /** The open starts of the project, when the runtime reports them. */
   open_entries?: OpenEntrySummary[];
+  /** The project's identity mark, or absent when the runtime keeps none (`IdentityMark`). */
+  mark?: IdentityMarkRecord | null;
 }
 
 /** An open start, as the project's actions name it. */
@@ -421,11 +455,15 @@ export interface ProcessTree {
     project_id: string;
     display_name?: string;
     link?: string;
+    /** The project's identity mark, or absent (`ProcessProjectRef`). */
+    mark?: IdentityMarkRecord | null;
   };
   epic?: {
     epic_id: string;
     title?: string;
     link?: string;
+    /** The epic's identity mark, or absent (`ProcessEpicRef`). */
+    mark?: IdentityMarkRecord | null;
   } | null;
   current_phase: string;
   phase_state: string;
@@ -578,6 +616,10 @@ export interface EpicProcess {
   alongside_landings: string[];
   tokens_so_far?: ProcessTokens | null;
   review_ready: boolean;
+  /** The epic's identity mark, or absent when the runtime keeps none (`IdentityMark`). */
+  mark?: IdentityMarkRecord | null;
+  /** The identity mark of the project it belongs to, or absent. */
+  project_mark?: IdentityMarkRecord | null;
 }
 
 export interface EndedWorkItem {
@@ -591,6 +633,8 @@ export interface EndedWorkItem {
   pull_request_url?: string | null;
   reason?: string | null;
   ended_at: string;
+  /** An ended epic's identity mark, as it was stored; a plan carries none. */
+  mark?: IdentityMarkRecord | null;
 }
 
 export interface EndedWorkPage {
@@ -600,6 +644,8 @@ export interface EndedWorkPage {
   has_newer: boolean;
   has_older: boolean;
   items: EndedWorkItem[];
+  /** The project's identity mark, or absent when the runtime keeps none (`IdentityMark`). */
+  mark?: IdentityMarkRecord | null;
 }
 
 /** The closed kind of a match of finding work by name (UC-PLN-8). */
@@ -609,6 +655,8 @@ export type FindKind = 'project' | 'epic' | 'plan' | 'decision' | 'report';
 export interface FindLocation {
   id: string;
   title?: string | null;
+  /** The identity mark of a project or an epic; a plan carries none. */
+  mark?: IdentityMarkRecord | null;
 }
 
 /**
@@ -752,6 +800,10 @@ export interface EpicResource {
   watches: RegisterSummary;
   tokens: EpicTokens;
   events: EpicEvent[];
+  /** The epic's identity mark, or absent when the runtime keeps none (`IdentityMark`). */
+  mark?: IdentityMarkRecord | null;
+  /** The identity mark of the project it belongs to, or absent. */
+  project_mark?: IdentityMarkRecord | null;
 }
 
 /** One line of the archive check. */
@@ -886,6 +938,10 @@ export interface ReportFrom {
   harness?: string;
   /** The model the report names, where the wire carries it. */
   model?: string;
+  /** The identity mark of the project it belongs to, or absent. */
+  project_mark?: IdentityMarkRecord | null;
+  /** The identity mark of the epic it belongs to, or absent. */
+  epic_mark?: IdentityMarkRecord | null;
 }
 
 export interface ReportItem {
@@ -924,6 +980,66 @@ export interface ReportItem {
  * @param raw the origin as the runtime sent it
  * @returns the same origin under the short names
  */
+/**
+ * Reads an identity mark off a record whose members are not typed yet.
+ *
+ * @param raw the member as the runtime sent it
+ * @returns the mark when it carries letters and a colour as texts, else `undefined`: whether the
+ *   values are ones this client draws is the mapping's to say (`display/identityMark.ts`)
+ */
+export function identityMarkRecordOf(raw: unknown): IdentityMarkRecord | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const { letters, colour, glyph } = raw as Record<string, unknown>;
+  if (typeof letters !== 'string' || typeof colour !== 'string') return undefined;
+  return typeof glyph === 'string' ? { letters, colour, glyph } : { letters, colour };
+}
+
+/** The refusal of a pair in use: who holds it, the pair asked for and the free pairs offered. */
+export interface IdentityMarkRefusal {
+  /** The project or epic that uses the pair. */
+  holder: string;
+  /** The pair that was asked for. */
+  pair: string;
+  /** The first free pairs of the rule, in its order. */
+  free_pairs: string[];
+}
+
+/** The wire code of the refusal of a pair in use. */
+export const IDENTITY_MARK_IN_USE = 'identity_mark_in_use';
+
+/**
+ * Reads the refusal of a pair in use off a failed act.
+ *
+ * @param failure what the act threw
+ * @returns the holder, the pair and the free pairs when the runtime refused the pair as in use,
+ *   else `null`
+ */
+export function identityMarkRefusalOf(failure: unknown): IdentityMarkRefusal | null {
+  if (!(failure instanceof Error) || failure.message !== IDENTITY_MARK_IN_USE) return null;
+  return identityMarkRefusalIn((failure as Error & { body?: unknown }).body);
+}
+
+/**
+ * Reads the refusal of a pair in use off the body of an answer. An act whose `409` is an answer
+ * and no failure, as a step of the project onboarding is, hands the refusal over this way.
+ *
+ * @param body the body of the answer
+ * @returns the holder, the pair and the free pairs when the body is that refusal, else `null`
+ */
+export function identityMarkRefusalIn(body: unknown): IdentityMarkRefusal | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const { error, holder, pair, free_pairs: free } = body as Record<string, unknown>;
+  if (error !== IDENTITY_MARK_IN_USE) return null;
+  if (typeof holder !== 'string' || typeof pair !== 'string') return null;
+  return {
+    holder,
+    pair,
+    free_pairs: Array.isArray(free)
+      ? free.filter((entry): entry is string => typeof entry === 'string')
+      : [],
+  };
+}
+
 function normaliseReportFrom(raw: unknown): ReportFrom {
   const from = (raw ?? {}) as Record<string, unknown>;
   const text = (key: string, fallbackKey?: string): string | undefined => {
@@ -941,6 +1057,8 @@ function normaliseReportFrom(raw: unknown): ReportFrom {
     role: text('role'),
     harness: text('harness'),
     model: text('model'),
+    project_mark: identityMarkRecordOf(from.project_mark),
+    epic_mark: identityMarkRecordOf(from.epic_mark),
   };
 }
 
@@ -1222,6 +1340,8 @@ export interface DecisionEnvelope {
   waiver_gate?: string;
   waiver_result?: string;
   waiver_reason?: string;
+  /** The identity mark of the project it belongs to, or absent. */
+  project_mark?: IdentityMarkRecord | null;
 }
 
 export interface DecisionAnswerPayload {
@@ -1354,6 +1474,8 @@ export interface CleanupProjectItem {
   project_id: string;
   display_name: string;
   items: CleanupItemEntry[];
+  /** The project's identity mark, or absent when the runtime keeps none (`IdentityMark`). */
+  mark?: IdentityMarkRecord | null;
 }
 
 export interface CleanupKeptItem {
@@ -1608,6 +1730,8 @@ export interface StartEpicRequest {
   objective?: string;
   auto_start?: boolean;
   title?: string;
+  /** The mark chosen for the epic; the runtime refuses letters another active epic uses. */
+  mark?: IdentityMarkRecord;
 }
 
 export interface PlanStartResult {
@@ -2318,6 +2442,7 @@ function normaliseCleanupProject(raw: unknown): CleanupProjectItem {
     project_id: id,
     display_name: textOf(project['display_name']) || id,
     items: (Array.isArray(project['items']) ? project['items'] : []).map(normaliseCleanupItem),
+    mark: identityMarkRecordOf(project['mark']),
   };
 }
 
@@ -3482,6 +3607,59 @@ export class ApiClient {
     );
   }
 
+  /**
+   * Reads the mark the runtime proposes: the letters by its rule and the least used colour.
+   *
+   * The proposal is a read the form makes before the act, never part of the act: no client derives
+   * a mark, because the rule is relative to the other active projects and epics.
+   *
+   * @param projectId the project the mark is for, or the project of the epic it is for
+   * @param epic for an epic: its title, and its id when it exists already, so its own pair and
+   *   tone are not among the taken ones
+   * @returns the proposed letters and colour
+   */
+  public async getIdentityMarkProposal(
+    projectId: string,
+    epic?: { title: string; epicId?: string | null },
+  ): Promise<IdentityMarkProposal> {
+    const query = new URLSearchParams({ project_id: projectId });
+    if (epic) {
+      query.set('title', epic.title);
+      if (epic.epicId) query.set('epic_id', epic.epicId);
+    }
+    return this.request<IdentityMarkProposal>('GET', `/api/v1/identity-mark/proposal?${query}`);
+  }
+
+  /**
+   * Sets the identity mark of a project. A pair another active project uses is refused with
+   * `identity_mark_in_use` ({@link identityMarkRefusalOf}).
+   *
+   * @param projectId the project
+   * @param mark the mark to keep
+   * @returns the runtime's answer with the mark it keeps
+   */
+  public async setProjectMark(
+    projectId: string,
+    mark: IdentityMarkRecord,
+  ): Promise<{ mark?: IdentityMarkRecord | null }> {
+    return this.request('PUT', `/api/v1/projects/${encodeURIComponent(projectId)}/mark`, mark);
+  }
+
+  /**
+   * Sets the identity mark of an epic. A pair another active epic of its project uses is refused
+   * with `identity_mark_in_use` ({@link identityMarkRefusalOf}).
+   *
+   * @param epicId the epic
+   * @param mark the mark to keep: letters and a colour, never a glyph
+   * @returns the runtime's answer with the mark it keeps
+   */
+  public async setEpicMark(
+    epicId: string,
+    mark: IdentityMarkRecord,
+  ): Promise<{ mark?: IdentityMarkRecord | null }> {
+    return this.request('PUT', `/api/v1/epics/${encodeURIComponent(epicId)}/mark`, mark);
+  }
+
   public async startEpic(request: StartEpicRequest): Promise<PlanStartResult> {
     return this.request<PlanStartResult>(
       'POST',
@@ -4291,10 +4469,14 @@ export class ApiClient {
       const err = await res.json().catch(() => ({}));
       const failure = httpError(err.error || `HTTP ${res.status}`, res.status) as Error & {
         detail?: unknown;
+        body?: unknown;
       };
       // The runtime's refusal carries its finding key in the body's `message`; the chat keeps it so a
       // refused accept can put the finding under the proposal (`chat.adoc#notices`).
       failure.detail = err.message;
+      // A refusal can carry members of its own beside the code, as the pair in use does with its
+      // holder and the free pairs: the body stays with the failure for the reader that knows them.
+      failure.body = err;
       throw failure;
     }
 

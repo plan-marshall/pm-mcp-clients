@@ -280,4 +280,117 @@ describe('EpicSettingsDialog component', () => {
     expect(css).toContain('.epic-settings__row');
     expect(css).toContain('@media (max-width: 480px)');
   });
+
+  describe('the identity mark', () => {
+    /** Answers the reads of the mark: the proposal, and the project with its mark and epics. */
+    function arrangeMark(): void {
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'RH',
+        colour: 'tone:1',
+      });
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        mark: { letters: 'CL', colour: 'indigo' },
+        epics: [
+          { epic_id: 'relay-hardening', title: 'Relay Hardening', mark: { letters: 'RH', colour: 'tone:1' } },
+          { epic_id: 'web-pairing', title: 'Web pairing', mark: { letters: 'WP', colour: 'plum' } },
+        ],
+      } as never);
+    }
+
+    const PROPS = {
+      epicId: 'relay-hardening',
+      open: true,
+      autoStart: true,
+      commonFiles: 0,
+      scope: 2,
+      projectId: 'pm-mcp-clients',
+      epicTitle: 'Relay Hardening',
+      mark: { letters: 'RH', colour: 'tone:1' },
+    };
+
+    it('shows the mark the epic holds, asked for as the epic’s own, and no glyph', async () => {
+      arrangeMark();
+
+      render(EpicSettingsDialog, { props: PROPS });
+
+      const group = screen.getByTestId('epic-settings-mark');
+      expect(within(group).getByRole('heading', { name: 'Identity mark' })).toBeInTheDocument();
+      expect(within(group).getByRole('textbox', { name: 'Letters' })).toHaveValue('RH');
+      expect(await within(group).findByRole('radio', { name: 'Tone 1 (proposed)' })).toBeChecked();
+      expect(apiClient.getIdentityMarkProposal).toHaveBeenCalledWith('pm-mcp-clients', {
+        title: 'Relay Hardening',
+        epicId: 'relay-hardening',
+      });
+      expect(within(group).queryByRole('radio', { name: 'Glyph' })).toBeNull();
+      expect(within(group).getByTestId('epic-settings-mark-editor-field-epic-back')).toHaveTextContent(
+        "The tile behind always takes the project's colour.",
+      );
+    });
+
+    it('applies a changed colour with the mark’s own act, never with the settings’ Save', async () => {
+      arrangeMark();
+      const setMark = vi
+        .spyOn(apiClient, 'setEpicMark')
+        .mockResolvedValue({ mark: { letters: 'RH', colour: 'rust' } });
+      const onApplyAuto = vi.fn();
+      const onApplyCommonFiles = vi.fn();
+      render(EpicSettingsDialog, { props: { ...PROPS, onApplyAuto, onApplyCommonFiles } });
+      const group = screen.getByTestId('epic-settings-mark');
+      await within(group).findByRole('radio', { name: 'Tone 1 (proposed)' });
+
+      await fireEvent.click(within(group).getByRole('radio', { name: 'Rust' }));
+      // The mark is no value of the settings: their Save still has nothing to send.
+      expect(screen.getByTestId('epic-settings-save')).toHaveAttribute('aria-disabled', 'true');
+      await fireEvent.click(screen.getByTestId('epic-settings-mark-editor-save'));
+
+      await waitFor(() =>
+        expect(setMark).toHaveBeenCalledWith('relay-hardening', { letters: 'RH', colour: 'rust' }),
+      );
+      expect(await within(group).findByText('The mark is saved.')).toBeInTheDocument();
+      expect(onApplyAuto).not.toHaveBeenCalled();
+      expect(onApplyCommonFiles).not.toHaveBeenCalled();
+    });
+
+    it('names the holder and the free pairs when the changed pair is in use', async () => {
+      arrangeMark();
+      vi.spyOn(apiClient, 'setEpicMark').mockRejectedValue(
+        Object.assign(new Error('identity_mark_in_use'), {
+          status: 409,
+          body: {
+            error: 'identity_mark_in_use',
+            holder: 'Web pairing',
+            pair: 'WP',
+            free_pairs: ['WE', 'WB'],
+          },
+        }),
+      );
+      render(EpicSettingsDialog, { props: PROPS });
+      const group = screen.getByTestId('epic-settings-mark');
+      await within(group).findByRole('radio', { name: 'Tone 1 (proposed)' });
+
+      await fireEvent.input(within(group).getByRole('textbox', { name: 'Letters' }), {
+        target: { value: 'wp' },
+      });
+      await fireEvent.click(screen.getByTestId('epic-settings-mark-editor-save'));
+
+      expect(await within(group).findByRole('alert')).toHaveTextContent(
+        'Web pairing uses WP. Free pairs: WE, WB.',
+      );
+      expect(within(group).getByRole('button', { name: 'Take WE' })).toBeInTheDocument();
+    });
+
+    it.each([
+      ['an epic whose project the host does not name', { projectId: '' }],
+      ['an ended epic, which keeps its mark', { ended: true }],
+    ])('draws no mark group for %s', (_name, override) => {
+      arrangeMark();
+
+      render(EpicSettingsDialog, { props: { ...PROPS, ...override } });
+
+      expect(screen.queryByTestId('epic-settings-mark')).toBeNull();
+      expect(apiClient.getIdentityMarkProposal).not.toHaveBeenCalled();
+    });
+  });
 });

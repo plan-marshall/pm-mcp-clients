@@ -198,10 +198,13 @@ function idIn(link: string | null, prefix: string): string | null {
 }
 
 /**
+ * The decision an item's own link names. It is what tells two decisions of one plan apart: the
+ * contract carries no title of an item, so their rows share the plan's title and differ in this id.
+ *
  * @param item one item of the list
  * @returns the decision its link names, or `null` when the link names none
  */
-function decisionOf(item: AttentionItem): string | null {
+export function attentionDecisionOf(item: AttentionItem): string | null {
   return idIn(item.link, '/decisions/');
 }
 
@@ -270,7 +273,7 @@ export function attentionKindMarkOf(
   if (item.plan) return 'plan';
   if (item.epic) return 'epic';
   if (item.project) return 'project';
-  if (decisionOf(item) !== null || item.kind === 'decision') return 'decision';
+  if (attentionDecisionOf(item) !== null || item.kind === 'decision') return 'decision';
   return 'machine';
 }
 
@@ -297,10 +300,14 @@ export interface AttentionActLabel {
  * `Answer`, `Check`, `Unblock`, `Triage`, `Set up`, `Renew`, `Clean up`, `Open`), never the
  * object's own name again.
  *
+ * It takes the kinds an item of the store can have and no other: the wire's other spellings
+ * (`waiver_request`, `operator_wait`, `integrity_pause`) are one of these by the time an item
+ * exists, and a kind the contract does not name, `overdue` among them, is `other`.
+ *
  * @param kind one kind of the list
  * @returns the key of its act word
  */
-export function attentionActKeyOf(kind: string): string {
+export function attentionActKeyOf(kind: AttentionKind): string {
   switch (kind) {
     case 'decision':
       return 'overview.needs.act.decision';
@@ -311,10 +318,8 @@ export function attentionActKeyOf(kind: string): string {
     case 'stalled':
     case 'condition':
     case 'landing_failed':
-    case 'overdue':
       return 'overview.needs.act.check';
     case 'integrity_hold':
-    case 'integrity_pause':
     case 'held':
       return 'overview.needs.act.unblock';
     case 'findings':
@@ -529,7 +534,7 @@ function leftOf(state: AttentionState, items: AttentionItem[]): AttentionKind | 
       remaining.set(identity, count - 1);
       continue;
     }
-    const decision = decisionOf(item);
+    const decision = attentionDecisionOf(item);
     if (decision !== null && apiClient.takeLocalAnswer(decision)) {
       continue;
     }

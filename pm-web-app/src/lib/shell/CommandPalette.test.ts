@@ -197,6 +197,78 @@ describe('the command palette listbox', () => {
     }
   });
 
+  describe('the identity marks of the matches', () => {
+    const CR = { letters: 'CR', colour: 'ocean' };
+    const CL = { letters: 'CL', colour: 'indigo' };
+    const RH = { letters: 'RH', colour: 'tone:1' };
+
+    /** @param kind a kind of match @returns the option of the one match of that kind */
+    function optionOf(kind: string): HTMLElement {
+      return screen
+        .getByRole('listbox')
+        .querySelector(`[data-testid="command-palette-match"][data-kind="${kind}"]`) as HTMLElement;
+    }
+
+    it('draws the mark of a project and of an epic in place of the kind icon, and keeps the kind’s word', () => {
+      openPalette({
+        text: 'rel',
+        matches: [
+          { ...PROJECT_MATCH, project: { id: 'pm-mcp-core', title: 'pm-mcp-core', mark: CR } },
+          {
+            ...EPIC_MATCH,
+            project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients', mark: CL },
+            epic: { id: 'relay-hardening', title: 'Relay Hardening', mark: RH },
+          },
+        ],
+        status: 'done',
+      });
+
+      render(CommandPalette);
+
+      const project = optionOf('project');
+      expect(project.querySelector('.identity-mark')).toHaveAttribute('title', 'CR');
+      expect(project.querySelector('.kind-mark')).toBeNull();
+      // Kinds mix in the matches: the word stays with the mark, hidden as it was beside the icon.
+      expect(project.querySelector('.subject-mark')).toHaveTextContent('project');
+      const epic = optionOf('epic');
+      expect(epic.querySelector('.epic-mark')).toHaveAttribute('title', 'RH');
+      expect(epic.querySelector('.kind-mark')).toBeNull();
+      expect(epic.querySelector('.subject-mark')).toHaveTextContent('epic');
+      expectOptionsAndGroupsOnly(screen.getByRole('listbox'));
+    });
+
+    it('puts the project’s mark first in a match of a plan, named by its letters, before the plan’s icon', () => {
+      openPalette({
+        text: 'rel',
+        matches: [
+          { ...PLAN_MATCH, project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients', mark: CL } },
+        ],
+        status: 'done',
+      });
+
+      render(CommandPalette);
+
+      const plan = optionOf('plan');
+      const mark = plan.querySelector('.identity-mark') as HTMLElement;
+      expect(mark).toHaveAttribute('aria-label', 'CL');
+      expect(plan.firstElementChild?.contains(mark)).toBe(true);
+      const icon = plan.querySelector('.kind-mark') as HTMLElement;
+      expect(icon).toHaveAttribute('data-kind', 'plan');
+      expect(mark.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('draws the kind icon, and no mark, for matches whose records carry none', () => {
+      openPalette({ text: 'rel', matches: [PROJECT_MATCH, EPIC_MATCH, PLAN_MATCH], status: 'done' });
+
+      render(CommandPalette);
+
+      expect(screen.getByRole('listbox').querySelector('.identity-mark, .epic-mark')).toBeNull();
+      for (const kind of ['project', 'epic', 'plan']) {
+        expect(optionOf(kind).querySelector('.kind-mark')).toHaveAttribute('data-kind', kind);
+      }
+    });
+  });
+
   it('keeps the empty text outside the listbox when nothing matches', () => {
     openPalette({ text: 'relayy', matches: [], status: 'done' });
 

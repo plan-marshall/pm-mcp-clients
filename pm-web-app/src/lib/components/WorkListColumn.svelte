@@ -3,6 +3,7 @@
   import { get } from 'svelte/store';
   import { t } from '../i18n';
   import KindMark from './KindMark.svelte';
+  import SubjectMark from './SubjectMark.svelte';
   import RowLink from './RowLink.svelte';
   import StatusLabel from './StatusLabel.svelte';
   import Skeleton from './Skeleton.svelte';
@@ -14,7 +15,9 @@
     type ProjectDetailResponse,
     type ActivePlanSummary,
     type ActiveEpicSummary,
+    type IdentityMarkRecord,
   } from '../api/client';
+  import { changesIdentityMark } from '../stores/refreshEvents';
   import { runtimeStore, openPlanView, openEpicView, addressOfState } from '../stores/runtime';
   import { writeAddress } from '../navigation/history';
   import UpLink from './UpLink.svelte';
@@ -81,6 +84,21 @@
     }
   });
 
+  // The rows of the epics carry their marks, and only the read carries a mark: a changed mark of
+  // the project or of one of its epics reads the project again. The store stamps every project
+  // event as `<name>_<time>`, so each one is a new value and is read once.
+  let lastMarkNotice: string | null = null;
+  $effect(() => {
+    const notice = $runtimeStore.projectEventNotice ?? null;
+    if (notice === null || notice === lastMarkNotice) return;
+    lastMarkNotice = notice;
+    if (changesIdentityMark(notice.slice(0, notice.lastIndexOf('_')))) {
+      untrack(() => {
+        void loadDetail();
+      });
+    }
+  });
+
   /**
    * The route this column belongs to: a task stands to the right of the plan, so the column of
    * plans keeps the plan's own chain and Up leads from the plans list to the epic
@@ -124,6 +142,8 @@
     isCurrent: boolean;
     statusLabel: string;
     statusTone: 'neutral' | 'running' | 'attention' | 'danger' | 'success';
+    /** An epic's identity mark as its record carries it; a plan carries none. */
+    mark?: IdentityMarkRecord | null;
     tasksDone?: number;
     tasksTotal?: number;
   }
@@ -177,6 +197,7 @@
       isCurrent: currentEpicId === e.epic_id,
       statusLabel: displayState('epic', isRunning ? 'running' : 'staged', $t),
       statusTone: epicTone(e),
+      mark: e.mark,
     };
   }
 
@@ -322,7 +343,13 @@
               onclick={(e) => onRowClick(e, item)}
             >
               <RowLink href={item.href} title={item.title} current={item.isCurrent}>
-                {#snippet kind()}<KindMark kind={item.kind} wordHidden />{/snippet}
+                {#snippet kind()}
+                  {#if item.kind === 'epic'}
+                    <SubjectMark kind="epic" mark={item.mark} projectMark={detail?.mark} decorative />
+                  {:else}
+                    <KindMark kind={item.kind} wordHidden />
+                  {/if}
+                {/snippet}
                 {#snippet tags()}
                   <StatusLabel tone={item.statusTone} label={item.statusLabel} />
                   {#if item.kind === 'plan' && item.tasksTotal && item.tasksTotal > 0}

@@ -145,6 +145,29 @@ describe('CleanupView component', () => {
     await waitFor(() => expect(job).toHaveBeenCalledTimes(2));
   });
 
+  it('puts a project’s identity mark first in the head of its card, and none where its record carries none', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue({
+      ...mockJob,
+      projects: mockJob.projects.map((project, index) =>
+        index === 0 ? { ...project, mark: { letters: 'CL', colour: 'indigo' } } : project,
+      ),
+    });
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+
+    render(CleanupView);
+    await screen.findByText('Summary');
+
+    const heads = Array.from(document.querySelectorAll<HTMLElement>('.project-name h3'));
+    const mark = heads[0].querySelector('.identity-mark') as HTMLElement;
+    expect(mark).toHaveAttribute('title', 'CL');
+    // The name follows in the heading, so the letters are not read before it.
+    expect(mark).toHaveAttribute('aria-hidden', 'true');
+    expect(heads[0].firstElementChild?.contains(mark)).toBe(true);
+    expect(screen.getByRole('heading', { level: 3, name: 'pm-mcp-clients' })).toBe(heads[0]);
+    expect(heads[1].querySelector('.identity-mark')).toBeNull();
+    expect(heads[1].childElementCount).toBe(0);
+  });
+
   it('renders cleanup job summary and project item checklists', async () => {
     vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
     vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });

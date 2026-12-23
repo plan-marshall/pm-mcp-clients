@@ -60,7 +60,7 @@
     selectPlanNode,
     setChatOpen,
   } from '../stores/runtime';
-  import { refreshesPlanProcess } from '../stores/refreshEvents';
+  import { changesIdentityMark, refreshesPlanProcess } from '../stores/refreshEvents';
   import { PLAN_EVENTS, isPlanDecisionEvent } from './planEvents';
   import { refreshesIntentView, changedRevision } from '../components/intentEvents';
   import {
@@ -1015,7 +1015,8 @@
           void loadOpenDecision();
         }
       }
-      if (refreshesPlanProcess(event)) {
+      // The process carries the marks of the plan's project and epic, which the trail draws.
+      if (refreshesPlanProcess(event) || changesIdentityMark(event)) {
         void loadPlanProcess(false);
         // A read that failed is retried by the next process refresh, so a transient failure never
         // leaves a waiting plan without its link.

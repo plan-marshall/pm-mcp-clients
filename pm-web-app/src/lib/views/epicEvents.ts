@@ -3,7 +3,8 @@
  *
  * The view reloads the epic resource on each of them: a row's status or wait (`epic.row_changed`),
  * a scope started or ended, a phase or activity change, what needs the operator, the automatic
- * mode, a register entry, a decomposition draft, the tokens, or a hold.
+ * mode, a register entry, a decomposition draft, the tokens, a hold, or the identity mark of the
+ * epic or of its project, whose colour is the tile behind the epic's.
  *
  * Every name must be a member of `pm-api`'s closed `EventName` catalogue; the unit test reads that
  * catalogue from the repository and refuses a name the runtime cannot send.
@@ -25,6 +26,8 @@ export const EPIC_VIEW_EVENTS: readonly string[] = [
   'hold.opened',
   'hold.changed',
   'hold.cleared',
+  'project.mark_changed',
+  'epic.mark_changed',
 ];
 
 /**

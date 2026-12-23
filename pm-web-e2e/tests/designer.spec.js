@@ -251,6 +251,57 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
     }
   });
 
+  test('ends a unit code that does not fit its row in an ellipsis at 1024 px in German', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.evaluate(() => localStorage.setItem('pm_locale', 'de'));
+    await page.goto('/designer');
+    await expect(page.getByTestId('designer-title')).toHaveText('Prozess-Designer');
+    await expect(page.getByTestId('workflow-text')).toHaveValue(/workflow landing\.pull-request/);
+
+    // At 1024 px the units stand in the drawer, 17rem wide: a label and its code share one row.
+    await page.getByTestId('panel-open').click();
+    await expect(page.getByTestId('designer-panel')).toHaveAttribute('data-drawer-open', 'true');
+    await expect(page.getByTestId('unit-name-landing.pull-request')).toBeVisible();
+
+    const codes = await page.getByTestId('units-list').evaluate((list) =>
+      Array.from(list.querySelectorAll('[data-testid^="unit-name-"]')).map((name) => {
+        const code = name.querySelector('code');
+        const style = getComputedStyle(code);
+        return {
+          unit: code.textContent,
+          // How far the code's box reaches past the room its row leaves it.
+          overhang: code.getBoundingClientRect().right - name.getBoundingClientRect().right,
+          scrollWidth: code.scrollWidth,
+          clientWidth: code.clientWidth,
+          overflowX: style.overflowX,
+          textOverflow: style.textOverflow,
+          whiteSpace: style.whiteSpace,
+        };
+      }),
+    );
+
+    // A code does not fit when its box runs past the row's (cut there by the row, with no
+    // ellipsis) or when its own box is narrower than its text.
+    const tooLong = codes.filter(
+      (code) => code.overhang > 0.5 || code.scrollWidth > code.clientWidth,
+    );
+    expect(
+      tooLong.map((code) => code.unit),
+      `no unit code is too long for its row: ${JSON.stringify(codes)}`,
+    ).toContain('landing.pull-request');
+    for (const code of tooLong) {
+      const described = JSON.stringify(code);
+      // The ellipsis is drawn by the box that cuts the text, so the code has to cut itself.
+      expect(code.overhang, described).toBeLessThanOrEqual(0.5);
+      expect(code.scrollWidth, described).toBeGreaterThan(code.clientWidth);
+      expect(code.overflowX, described).toBe('hidden');
+      expect(code.textOverflow, described).toBe('ellipsis');
+      expect(code.whiteSpace, described).toBe('nowrap');
+    }
+  });
+
   test('keeps each gutter number beside its source row at 1440 and 390 px', async ({ page }) => {
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });

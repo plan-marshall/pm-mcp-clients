@@ -1,15 +1,46 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import path from 'node:path';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import EpicView from './EpicView.svelte';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { apiClient, type EpicProcess, type EpicResource, type ReviewResource } from '../api/client';
 import { ClientError } from '../api/errors';
+import { currentLocale, messagesStore } from '../i18n';
 import { runtimeStore } from '../stores/runtime';
 import { resetChatStores } from '../chat/registry';
 import { makeRuntimeState } from '../test/runtimeState';
+import { loadMessages } from '../../test/catalogue-fixture';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
+
+/** The container query that draws the compact workstream row, as the style source writes it. */
+const COMPACT_ROW = '@container epic-plans (max-width: 480px)';
+
+/** @returns the stylesheet of the view, comments dropped */
+function epicSheet(): string {
+  return stylesheetOf(path.resolve(__dirname, 'EpicView.svelte'));
+}
+
+/**
+ * @param css a stylesheet
+ * @returns the content of every `@media` block, so a rule that follows the window is found
+ */
+function mediaBlocksOf(css: string): string[] {
+  const blocks: string[] = [];
+  for (let at = css.indexOf('@media'); at >= 0; at = css.indexOf('@media', at + 1)) {
+    blocks.push(blockOf(css.slice(at), '@media'));
+  }
+  return blocks;
+}
+
+/**
+ * @param css a stylesheet
+ * @returns the declarations of every rule whose selector names the wait text or what it holds, at
+ *   the top level and inside every at-rule
+ */
+function waitRulesOf(css: string): string[] {
+  return [...css.matchAll(/\.workstream__wait[^{}]*\{([^}]*)\}/g)].map((match) => match[1]);
+}
 
 describe('EpicView component', () => {
   const mockEpic: EpicProcess = {
@@ -364,15 +395,127 @@ describe('EpicView component', () => {
     expect(screen.queryByTestId('epic-plan-chip-relay-auth-v2')).toBeNull();
   });
 
-  it('keeps the workstream row in two lines at the phone width instead of stacking it', () => {
-    const sheet = stylesheetOf(path.resolve(__dirname, 'EpicView.svelte'));
-    const narrow = blockOf(sheet, '@media (max-width: 480px)');
+  it('keeps the compact workstream row in two lines instead of stacking it', () => {
+    const narrow = blockOf(epicSheet(), COMPACT_ROW);
     expect(ruleOf(narrow, '.workstream__row')).toMatch(/flex-wrap:\s*wrap;/);
     expect(ruleOf(narrow, '.workstream__row')).not.toMatch(/flex-direction:\s*column/);
+    // The chip asks for little and may shrink to nothing, so a long id is cut in the chip and the
+    // pull request and the state stay on the second line.
     const chip = ruleOf(narrow, '.workstream__row__meta .workstream__row__chip');
-    expect(chip).toMatch(/flex:\s*0\s+1\s+auto;/);
+    expect(chip).toMatch(/flex:\s*1\s+1\s+3rem;/);
     expect(chip).toMatch(/min-inline-size:\s*0;/);
   });
+
+  it('switches the compact workstream row on the width of its column, never of the window', async () => {
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
+    render(EpicView);
+
+    // The plans are the container the rows ask: the element the snippet draws in both places.
+    expect(await screen.findByTestId('epic-workstreams')).toHaveClass('plans-section');
+    const sheet = epicSheet();
+    const plans = ruleOf(sheet, '.plans-section');
+    expect(plans).toMatch(/container-type:\s*inline-size;/);
+    expect(plans).toMatch(/container-name:\s*epic-plans;/);
+
+    const compact = blockOf(sheet, COMPACT_ROW);
+    for (const selector of [
+      '.workstream__row',
+      '.workstream__row__title',
+      '.workstream__row__meta',
+      '.workstream__wait',
+    ]) {
+      expect(() => ruleOf(compact, selector), selector).not.toThrow();
+    }
+    // The compact row now also stands in a column of a wide window, where the state dots of a
+    // list share one edge: the state keeps the slot as its least width at the row's right end.
+    expect(ruleOf(compact, '.workstream__row :global(.status-label--fixed)')).toMatch(
+      /min-inline-size:\s*var\(--state-slot-width\);/,
+    );
+    // No part of the row is left on the width of the window.
+    const windowRules = mediaBlocksOf(sheet);
+    expect(windowRules.length).toBeGreaterThan(0);
+    for (const block of windowRules) {
+      expect(block).not.toContain('.workstream');
+    }
+  });
+
+  it.each([
+    [
+      'en',
+      'relay-reconnect-backoff-metrics-and-dashboards waits: overlap with relay-authentication-and-session-renewal-v2',
+    ],
+    [
+      'de',
+      'relay-reconnect-backoff-metrics-and-dashboards wartet: Überschneidung mit relay-authentication-and-session-renewal-v2',
+    ],
+  ] as const)(
+    'keeps a long %s wait text whole on a third line of the compact row',
+    async (locale, text) => {
+      const resource: EpicResource = {
+        ...mockResource,
+        workstreams: [
+          {
+            ...mockResource.workstreams[0],
+            rows: [
+              {
+                plan_id: 'relay-reconnect-backoff-metrics-and-dashboards',
+                title: 'Reconnect backoff metrics and dashboards',
+                status: 'staged',
+                wait_reason: 'overlap',
+                wait_plan_id: 'relay-authentication-and-session-renewal-v2',
+                wait_since: '2026-10-16T09:40:00Z',
+              },
+            ],
+          },
+        ],
+      };
+      vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(resource);
+      currentLocale.set(locale);
+      messagesStore.set(loadMessages(locale));
+
+      try {
+        render(EpicView);
+
+        // The whole text is the row's own text: nothing is cut in script or moved into a tooltip.
+        const wait = await screen.findByTestId(
+          'wait-relay-reconnect-backoff-metrics-and-dashboards',
+        );
+        expect(wait).toHaveTextContent(text);
+        expect(wait).not.toHaveAttribute('title');
+        expect(wait.closest('[aria-hidden="true"], [hidden]')).toBeNull();
+        expect(
+          within(
+            screen.getByTestId('epic-row-relay-reconnect-backoff-metrics-and-dashboards'),
+          ).getAllByText(text),
+        ).toHaveLength(1);
+        expect(
+          screen.getByTestId('wait-since-relay-reconnect-backoff-metrics-and-dashboards'),
+        ).toHaveAttribute('datetime', '2026-10-16T09:40:00Z');
+
+        // The compact row gives it a line of its own below the two lines and lets it wrap there.
+        const compact = blockOf(epicSheet(), COMPACT_ROW);
+        const line = ruleOf(compact, '.workstream__wait');
+        expect(line).toMatch(/order:\s*1;/);
+        expect(line).toMatch(/flex:\s*1\s+1\s+100%;/);
+        expect(line).toMatch(/white-space:\s*normal;/);
+        expect(line).toMatch(/overflow-wrap:\s*anywhere;/);
+        expect(ruleOf(compact, '.workstream__row__meta')).toMatch(/flex-wrap:\s*wrap;/);
+        // A text cut off with nothing to reach it is the defect: no rule of the wait clips it.
+        const waitRules = waitRulesOf(epicSheet());
+        // The wide rule, the compact rule and the rule of what the compact line holds.
+        expect(waitRules).toHaveLength(3);
+        for (const rule of waitRules) {
+          expect(rule).not.toMatch(/white-space:\s*nowrap/);
+          expect(rule).not.toMatch(/text-overflow:\s*ellipsis/);
+          expect(rule).not.toMatch(/overflow(-x|-y|-inline|-block)?:\s*(hidden|clip)/);
+          expect(rule).not.toMatch(/display:\s*none/);
+        }
+      } finally {
+        currentLocale.set('en');
+        messagesStore.set(loadMessages('en'));
+      }
+    },
+  );
 
   it('names an unreadable wait, a held wait, and echoes an unknown reason', async () => {
     // A wait reason the epic's resource names, so the row must show it rather than "can start".
@@ -782,6 +925,90 @@ describe('EpicView component', () => {
     // Its head is the compact one.
     expect(screen.getByTestId('object-page')).toBeInTheDocument();
     expect(screen.queryByTestId('object-page-id')).not.toBeInTheDocument();
+  });
+
+  describe('the identity mark in the head', () => {
+    const CL = { letters: 'CL', colour: 'indigo' };
+    const RH = { letters: 'RH', colour: 'tone:1' };
+
+    it('draws the epic’s mark on its project’s tile in place of the kind icon, beside the word', async () => {
+      vi.spyOn(apiClient, 'getEpicProcess').mockResolvedValue({
+        ...mockEpic,
+        mark: RH,
+        project_mark: CL,
+      });
+      vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
+
+      render(EpicView);
+      await screen.findByTestId('epic-title');
+
+      const kind = screen.getByTestId('object-page-kind');
+      const mark = kind.querySelector('.epic-mark') as HTMLElement;
+      expect(mark).toHaveAttribute('title', 'RH');
+      // The title below names the epic, so the letters are not read before it.
+      expect(mark).toHaveAttribute('aria-hidden', 'true');
+      expect(mark.querySelector('.epic-mark__back')).not.toBeNull();
+      expect(kind.querySelector('.kind-mark')).toBeNull();
+      expect(kind).toHaveTextContent('epic');
+      expect(kind.querySelector('.subject-mark__word')).not.toHaveClass('sr-only');
+    });
+
+    it('takes the mark from the epic’s resource where its process carries none', async () => {
+      vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue({
+        ...mockResource,
+        mark: RH,
+        project_mark: CL,
+      });
+
+      render(EpicView);
+      await screen.findByTestId('epic-title');
+
+      await waitFor(() =>
+        expect(screen.getByTestId('object-page-kind').querySelector('.epic-mark')).toHaveAttribute(
+          'title',
+          'RH',
+        ),
+      );
+    });
+
+    it('draws the kind icon, and no mark, for an epic whose records carry none', async () => {
+      vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
+
+      render(EpicView);
+      await screen.findByTestId('epic-title');
+
+      const kind = screen.getByTestId('object-page-kind');
+      expect(kind.querySelector('.epic-mark')).toBeNull();
+      expect(kind.querySelector('.kind-mark')).toHaveAttribute('data-kind', 'epic');
+      expect(kind).toHaveTextContent('epic');
+    });
+
+    it.each(['epic.mark_changed', 'project.mark_changed'])(
+      'reads the epic again when %s announces a changed mark',
+      async (event) => {
+        let deliver: ((event: string) => void) | null = null;
+        vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((onEvent) => {
+          deliver = onEvent as (event: string) => void;
+          return () => {};
+        });
+        const read = vi
+          .spyOn(apiClient, 'getEpicResource')
+          .mockResolvedValueOnce(mockResource)
+          .mockResolvedValue({ ...mockResource, mark: RH, project_mark: CL });
+        render(EpicView);
+        await screen.findByTestId('epic-workstreams');
+        expect(screen.getByTestId('object-page-kind').querySelector('.epic-mark')).toBeNull();
+
+        deliver!(event);
+
+        await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+        await waitFor(() =>
+          expect(
+            screen.getByTestId('object-page-kind').querySelector('.epic-mark'),
+          ).toHaveAttribute('title', 'RH'),
+        );
+      },
+    );
   });
 
   it('says a rejected refresh failed while the last read stays on screen', async () => {

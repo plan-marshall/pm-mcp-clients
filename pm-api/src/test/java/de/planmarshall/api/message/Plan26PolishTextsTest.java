@@ -18,6 +18,8 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.onboarding.ConsentKind;
 
 /**
@@ -25,6 +27,7 @@ import de.planmarshall.api.onboarding.ConsentKind;
  * 259, 260, 261, 263, 264, 266).
  */
 @DisplayName("PLAN-26 polish catalogue texts")
+@EnableGeneratorController
 class Plan26PolishTextsTest {
 
     private static String format(String locale, String key, Map<String, ?> params) {
@@ -100,17 +103,17 @@ class Plan26PolishTextsTest {
     @Test
     @DisplayName("consent and unavailable-store titles match the transcripts")
     void consentAndStoreTitles() {
+        var store = Generators.letterStrings(3, 24).next();
+
         assertAll(
                 () -> assertEquals("Ask the steward to refine the defaults?",
                         format("en", "onboard.roles.consent.title", Map.of())),
                 () -> assertEquals("Den Steward bitten, die Vorgaben zu verfeinern?",
                         format("de", "onboard.roles.consent.title", Map.of())),
-                () -> assertEquals("Where this machine keeps its tokens",
-                        format("en", "onboard.store.unavailable.title",
-                                Map.of("store", "Linux Secret Service"))),
-                () -> assertEquals("Wo diese Maschine ihre Tokens aufbewahrt",
-                        format("de", "onboard.store.unavailable.title",
-                                Map.of("store", "Linux Secret Service")))
+                () -> assertEquals("The " + store + " is not available now",
+                        format("en", "onboard.store.unavailable.title", Map.of("store", store))),
+                () -> assertEquals(store + " ist jetzt nicht verf\u00fcgbar",
+                        format("de", "onboard.store.unavailable.title", Map.of("store", store)))
         );
     }
 

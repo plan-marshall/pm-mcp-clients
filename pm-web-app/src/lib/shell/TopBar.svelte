@@ -62,6 +62,7 @@
         projectId: $runtimeStore.selectedProjectId || $runtimeStore.lensProject,
         projectDisplayName:
           $runtimeStore.currentRoute === 'project' ? $runtimeStore.currentProjectTitle : undefined,
+        projectMark: $runtimeStore.currentProjectMark,
         decisionId: $runtimeStore.selectedDecisionId,
         decisionTitle: $runtimeStore.currentDecisionTitle,
         reportId: $runtimeStore.selectedReportId,
@@ -83,6 +84,8 @@
         label: seg.title,
         id: seg.id,
         kind: seg.kind,
+        mark: seg.mark,
+        projectMark: seg.projectMark,
         href: !isLast && seg.address ? (formatAddress(seg.address) ?? undefined) : undefined,
         onclick:
           !isLast && seg.address

@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { ApiClient } from './client';
+import {
+  ApiClient,
+  identityMarkRecordOf,
+  identityMarkRefusalIn,
+  identityMarkRefusalOf,
+  normaliseReportItem,
+} from './client';
 import { scenario, type ScenarioName } from './scenarioMockFetch';
 
 describe('ApiClient', () => {
@@ -3279,6 +3285,217 @@ describe('ApiClient with a storage that cannot be read', () => {
 
     // Act & Assert
     await expect(client.pair('KXQB-MRTN')).rejects.toThrow(/storage/);
+  });
+});
+
+describe('the identity marks a report names', () => {
+  it('keeps the marks of the project and the epic of a report through the normaliser', () => {
+    const item = normaliseReportItem({
+      id: 'rep-1',
+      kind: 'plan.ended',
+      subject: 'Ended',
+      from: {
+        project_id: 'pm-mcp-clients',
+        epic_id: 'relay-hardening',
+        project_mark: { letters: 'CR', colour: 'ocean', glyph: 'anchor' },
+        epic_mark: { letters: 'RH', colour: 'tone:1' },
+      },
+    } as never);
+
+    expect(item.from?.project_mark).toEqual({ letters: 'CR', colour: 'ocean', glyph: 'anchor' });
+    expect(item.from?.epic_mark).toEqual({ letters: 'RH', colour: 'tone:1' });
+  });
+
+  it.each([
+    ['no member', undefined],
+    ['null', null],
+    ['a text', 'CL'],
+    ['letters without a colour', { letters: 'CL' }],
+    ['a colour that is no text', { letters: 'CL', colour: 3 }],
+  ])('reads %s as no mark', (_name, raw) => {
+    expect(identityMarkRecordOf(raw)).toBeUndefined();
+  });
+
+  it('keeps the mark of a project of the cleanup job through the normaliser', async () => {
+    localStorage.clear();
+    const client = new ApiClient('http://localhost:7420');
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        job_id: 'cln-0007',
+        projects: [
+          { project_id: 'pm-mcp-clients', mark: { letters: 'CL', colour: 'indigo' }, items: [] },
+          { project_id: 'pm-mcp-core', items: [] },
+        ],
+      }),
+    });
+
+    const job = await client.getCleanupJob();
+
+    expect(job.projects.map((project) => project.mark)).toEqual([
+      { letters: 'CL', colour: 'indigo' },
+      undefined,
+    ]);
+  });
+
+  it('drops a glyph that is no text and keeps the letters and the colour', () => {
+    expect(identityMarkRecordOf({ letters: 'CL', colour: 'indigo', glyph: 7 })).toEqual({
+      letters: 'CL',
+      colour: 'indigo',
+    });
+  });
+});
+
+describe('choosing an identity mark', () => {
+  /**
+   * @param status the status of the answer
+   * @param body the body of the answer
+   * @returns the stubbed fetch
+   */
+  function answer(status: number, body: unknown): ReturnType<typeof vi.fn> {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: status < 400,
+      status,
+      json: async () => body,
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    return fetchMock;
+  }
+
+  /** @returns a client without a kept token */
+  function client(): ApiClient {
+    localStorage.clear();
+    return new ApiClient('http://localhost:7420');
+  }
+
+  it('reads the proposal for a project from its id alone', async () => {
+    const fetchMock = answer(200, { letters: 'CL', colour: 'ocean' });
+
+    const proposal = await client().getIdentityMarkProposal('pm-mcp-clients');
+
+    expect(proposal).toEqual({ letters: 'CL', colour: 'ocean' });
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      'http://localhost:7420/api/v1/identity-mark/proposal?project_id=pm-mcp-clients',
+    );
+    expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe('GET');
+  });
+
+  it('reads the proposal for an epic with its title, and with its id when it exists', async () => {
+    const fetchMock = answer(200, { letters: 'RH', colour: 'tone:1' });
+
+    await client().getIdentityMarkProposal('pm-mcp-clients', { title: 'Relay Hardening' });
+    await client().getIdentityMarkProposal('pm-mcp-clients', {
+      title: 'Relay Hardening',
+      epicId: 'relay-hardening',
+    });
+
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      'http://localhost:7420/api/v1/identity-mark/proposal?project_id=pm-mcp-clients&title=Relay+Hardening',
+    );
+    expect(String(fetchMock.mock.calls[1][0])).toBe(
+      'http://localhost:7420/api/v1/identity-mark/proposal?project_id=pm-mcp-clients&title=Relay+Hardening&epic_id=relay-hardening',
+    );
+  });
+
+  it('sets the mark of a project and of an epic with a PUT on its address', async () => {
+    const fetchMock = answer(200, { mark: { letters: 'CL', colour: 'rust', glyph: 'key' } });
+
+    const kept = await client().setProjectMark('plan-marshall/core', {
+      letters: 'CL',
+      colour: 'rust',
+      glyph: 'key',
+    });
+    await client().setEpicMark('relay-hardening', { letters: 'RH', colour: 'plum' });
+
+    expect(kept.mark).toEqual({ letters: 'CL', colour: 'rust', glyph: 'key' });
+    const [projectUrl, projectInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(String(projectUrl)).toBe(
+      'http://localhost:7420/api/v1/projects/plan-marshall%2Fcore/mark',
+    );
+    expect(projectInit.method).toBe('PUT');
+    expect(JSON.parse(String(projectInit.body))).toEqual({
+      letters: 'CL',
+      colour: 'rust',
+      glyph: 'key',
+    });
+    const [epicUrl, epicInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(String(epicUrl)).toBe('http://localhost:7420/api/v1/epics/relay-hardening/mark');
+    expect(epicInit.method).toBe('PUT');
+    expect(JSON.parse(String(epicInit.body))).toEqual({ letters: 'RH', colour: 'plum' });
+  });
+
+  it('reads the holder, the pair and the free pairs off a refused pair', async () => {
+    answer(409, {
+      error: 'identity_mark_in_use',
+      message: 'pm-mcp-core uses CR. Free pairs: CI, CN, C2.',
+      holder: 'pm-mcp-core',
+      pair: 'CR',
+      free_pairs: ['CI', 'CN', 'C2'],
+    });
+
+    const failure = await client()
+      .setProjectMark('pm-mcp-clients', { letters: 'CR', colour: 'ocean' })
+      .catch((error: unknown) => error);
+
+    expect(identityMarkRefusalOf(failure)).toEqual({
+      holder: 'pm-mcp-core',
+      pair: 'CR',
+      free_pairs: ['CI', 'CN', 'C2'],
+    });
+  });
+
+  it('reads a refusal without free pairs as one with none', async () => {
+    answer(409, { error: 'identity_mark_in_use', holder: 'pm-mcp-core', pair: 'CR' });
+
+    const failure = await client()
+      .setEpicMark('relay-hardening', { letters: 'CR', colour: 'tone:1' })
+      .catch((error: unknown) => error);
+
+    expect(identityMarkRefusalOf(failure)).toEqual({
+      holder: 'pm-mcp-core',
+      pair: 'CR',
+      free_pairs: [],
+    });
+  });
+
+  it('reads another refusal, and one that names no holder, as no pair in use', async () => {
+    answer(409, { error: 'identity_mark_invalid', holder: 'pm-mcp-core', pair: 'CR' });
+    const other = await client()
+      .setProjectMark('pm-mcp-clients', { letters: 'CR', colour: 'ocean' })
+      .catch((error: unknown) => error);
+    answer(409, { error: 'identity_mark_in_use' });
+    const bare = await client()
+      .setProjectMark('pm-mcp-clients', { letters: 'CR', colour: 'ocean' })
+      .catch((error: unknown) => error);
+
+    expect(other).toBeInstanceOf(Error);
+    expect(identityMarkRefusalOf(other)).toBeNull();
+    expect(bare).toBeInstanceOf(Error);
+    expect(identityMarkRefusalOf(bare)).toBeNull();
+    expect(identityMarkRefusalOf('identity_mark_in_use')).toBeNull();
+    expect(identityMarkRefusalOf(new Error('identity_mark_in_use'))).toBeNull();
+  });
+
+  it('reads the refusal off the answer of a project onboarding step, whose 409 is no failure', async () => {
+    answer(409, {
+      error: 'identity_mark_in_use',
+      holder: 'pm-mcp-core',
+      pair: 'CR',
+      free_pairs: ['CI'],
+    });
+
+    const result = await client().stepProjectOnboarding('pm-mcp-clients', 'set', {
+      mark: { letters: 'CR', colour: 'ocean' },
+    });
+
+    expect(identityMarkRefusalIn(result)).toEqual({
+      holder: 'pm-mcp-core',
+      pair: 'CR',
+      free_pairs: ['CI'],
+    });
+    expect(identityMarkRefusalIn({ onboarding_id: 'onb-1', step: 3 })).toBeNull();
+    expect(identityMarkRefusalIn(null)).toBeNull();
   });
 });
 

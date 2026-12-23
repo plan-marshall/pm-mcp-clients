@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { t, currentLocale } from '../i18n';
   import { formatTime } from '../display/format';
+  import SubjectMark from '../components/SubjectMark.svelte';
   import KindMark, { type Kind } from '../components/KindMark.svelte';
   import ReasonBadge from '../components/ReasonBadge.svelte';
   import RowLink from '../components/RowLink.svelte';
@@ -17,6 +18,7 @@
   import { openAddress } from '../stores/runtime';
   import {
     attentionActLabelOf,
+    attentionDecisionOf,
     attentionFallbackKeyOf,
     attentionKindMarkOf,
     attentionStore,
@@ -39,6 +41,11 @@
    * The rows, the order and the empty state are the design's (`#list-layout`): the `KindMark` of the
    * object, its name, the reason the item waits (`ReasonBadge`, none for a decision), its path, the
    * since, what it blocks, and its act. An empty list names what runs per project.
+   *
+   * The contract carries no title of an item, so the decisions of one plan share the plan's title:
+   * the id of the decision the item's link names leads the second line and tells their rows apart,
+   * and the act's accessible name carries the row's name and that id, so two `Decide` buttons are
+   * never one name.
    */
 
   /** One item waiting; the levels of the list are one, so the engine draws one column. */
@@ -102,6 +109,19 @@
    */
   function actLabelOf(item: AttentionItem): string {
     return $t(attentionActLabelOf(item).key);
+  }
+
+  /**
+   * @param item one item of the list
+   * @returns the accessible name of the row's act: its word first, as it is shown, then the row's
+   *   name and the decision's id, so the acts of rows with one word are told apart
+   */
+  function actNameOf(item: AttentionItem): string {
+    const decision = attentionDecisionOf(item);
+    const values = { act: actLabelOf(item), name: nameOf(item) };
+    return decision === null
+      ? $t('overview.needs.act.named', values)
+      : $t('overview.needs.act.named_decision', { ...values, id: decision });
   }
 
   /**
@@ -191,7 +211,11 @@
             {#each runningProjects as project (project.project_id)}
               <li>
                 <RowLink href={`/projects/${project.project_id}`} title={project.display_name}>
-                  {#snippet kind()}<KindMark kind="project" wordHidden />{/snippet}
+                  {#snippet kind()}<SubjectMark
+                      kind="project"
+                      mark={project.mark}
+                      decorative
+                    />{/snippet}
                   {#snippet tags()}
                     <span>{runningCountsOf(project)}</span>
                   {/snippet}
@@ -207,7 +231,25 @@
           <li class="inbox__row" data-testid="inbox-row" data-kind={item.kind}>
             <RowLink href={attentionTargetOf(item)} title={nameOf(item)}>
               {#snippet kind()}
-                <KindMark kind={attentionKindMarkOf(item)} wordHidden />
+                <!-- Projects mix in this list, so the mark says first whose the row is. A row of the
+                     project or the epic itself is named by it: its own mark replaces the kind icon.
+                     Every other row keeps the icon of its object behind the project's mark. -->
+                {@const subject = attentionKindMarkOf(item)}
+                <span class="inbox__marks">
+                  {#if subject === 'project'}
+                    <SubjectMark kind="project" mark={item.project?.mark} decorative />
+                  {:else if subject === 'epic'}
+                    <SubjectMark
+                      kind="epic"
+                      mark={item.epic?.mark}
+                      projectMark={item.project?.mark}
+                      decorative
+                    />
+                  {:else}
+                    <SubjectMark kind="project" mark={item.project?.mark} alone />
+                    <KindMark kind={subject} wordHidden />
+                  {/if}
+                </span>
               {/snippet}
               {#snippet tags()}
                 {#if item.kind !== 'decision'}
@@ -215,12 +257,22 @@
                 {/if}
               {/snippet}
               {#snippet acts()}
-                <Button variant="ghost" size="sm" onclick={() => openItem(item)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={actNameOf(item)}
+                  onclick={() => openItem(item)}
+                >
                   {actLabelOf(item)}
                 </Button>
               {/snippet}
               {#snippet detail()}
                 <span class="inbox__detail" data-testid="inbox-detail">
+                  {#if attentionDecisionOf(item) !== null}
+                    <span class="inbox__decision" data-testid="inbox-decision-id"
+                      >{attentionDecisionOf(item)}</span
+                    >
+                  {/if}
                   {#if pathOf(item)}
                     <span class="inbox__path">{pathOf(item)}</span>
                   {/if}
@@ -301,10 +353,23 @@
     min-inline-size: 0;
   }
 
+  /* The project's mark and the icon of the row's object stand side by side, the mark first. */
+  .inbox__marks {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
   .inbox__detail {
     display: inline-flex;
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-3);
+  }
+
+  /* The decision's id is what tells the rows of one plan apart, so it reads as the row's own text. */
+  .inbox__decision {
+    color: var(--color-text-primary);
+    font-weight: var(--weight-medium);
   }
 
   .inbox__path {

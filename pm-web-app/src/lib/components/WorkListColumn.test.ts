@@ -133,6 +133,82 @@ describe('WorkListColumn component', () => {
     expect(otherLink).not.toHaveAttribute('aria-current');
   });
 
+  describe('the identity marks of the epic rows', () => {
+    const CL = { letters: 'CL', colour: 'indigo' };
+    const RH = { letters: 'RH', colour: 'tone:1' };
+    const marked: ProjectDetailResponse = {
+      ...mockDetail,
+      mark: CL,
+      epics: mockDetail.epics.map((epic) =>
+        epic.epic_id === 'relay-hardening' ? { ...epic, mark: RH } : epic,
+      ),
+    };
+
+    it('draws an epic’s mark on its project’s tile in place of the epic icon, and the icon without a mark', async () => {
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(marked);
+
+      render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
+
+      const withMark = await screen.findByTestId('work-item-relay-hardening');
+      const mark = withMark.querySelector('.epic-mark') as HTMLElement;
+      expect(mark).toHaveAttribute('title', 'RH');
+      // The epic's title follows the mark, so the letters are not read before it.
+      expect(mark).toHaveAttribute('aria-hidden', 'true');
+      expect(withMark.querySelector('.kind-mark')).toBeNull();
+      expect(withMark.querySelector('.subject-mark')).toHaveTextContent('epic');
+
+      // An epic whose record carries no mark keeps the kind icon; a plan always does.
+      const without = screen.getByTestId('work-item-staged-epic');
+      expect(without.querySelector('.epic-mark')).toBeNull();
+      expect(without.querySelector('.kind-mark')).toHaveAttribute('data-kind', 'epic');
+      const plan = screen.getByTestId('work-item-fix-relay');
+      expect(plan.querySelector('.kind-mark')).toHaveAttribute('data-kind', 'plan');
+    });
+
+    it('draws the kind icon for an epic with a mark whose project carries none', async () => {
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({ ...marked, mark: null });
+
+      render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
+
+      const row = await screen.findByTestId('work-item-relay-hardening');
+      expect(row.querySelector('.epic-mark')).toBeNull();
+      expect(row.querySelector('.kind-mark')).toHaveAttribute('data-kind', 'epic');
+    });
+
+    it.each(['project.mark_changed', 'epic.mark_changed'])(
+      'reads the project again when %s announces a changed mark',
+      async (event) => {
+        const read = vi
+          .spyOn(apiClient, 'getProjectDetail')
+          .mockResolvedValueOnce(mockDetail)
+          .mockResolvedValue(marked);
+        render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
+        const row = await screen.findByTestId('work-item-relay-hardening');
+        expect(row.querySelector('.epic-mark')).toBeNull();
+
+        runtime.runtimeStore.update((state) => ({ ...state, projectEventNotice: `${event}_1` }));
+
+        await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+        await waitFor(() =>
+          expect(
+            screen.getByTestId('work-item-relay-hardening').querySelector('.epic-mark'),
+          ).toHaveAttribute('title', 'RH'),
+        );
+      },
+    );
+
+    it('reads nothing again for a project event that changes no mark', async () => {
+      const read = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+      render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
+      await screen.findByTestId('work-item-relay-hardening');
+
+      runtime.runtimeStore.update((state) => ({ ...state, projectEventNotice: 'project.changed_1' }));
+      await tick();
+
+      expect(read).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('reads an epic as running from its own rows, never from the server count', async () => {
     // The `fully-onboarded` shape: one running and one paused plan. The field a stale fixture
     // serves says nothing runs; the rows say one does, and the rows are what the row shows.

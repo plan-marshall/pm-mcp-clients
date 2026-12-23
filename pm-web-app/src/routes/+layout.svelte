@@ -22,7 +22,7 @@
   import { applyTheme, watchSystemTheme } from '../lib/theme';
   import { currentThemeChoice } from '../lib/shell/preferences';
   import { installAdvisoryTitles } from '../lib/utils/advisoryTitle';
-  import { applyFavicon } from '../lib/favicon';
+  import { applyFavicon, faviconSubjectOf } from '../lib/favicon';
   import Spinner from '../lib/components/Spinner.svelte';
   import PairingView from '../lib/views/PairingView.svelte';
   import OnboardingView from '../lib/views/OnboardingView.svelte';
@@ -298,10 +298,37 @@
     }
   });
 
+  // The project or the epic the route shows, whose identity mark the tab then carries.
+  const tabSubject = $derived(
+    faviconSubjectOf({
+      route: $runtimeStore.currentRoute,
+      epicId: $runtimeStore.selectedEpicId,
+      epic: $runtimeStore.currentEpicResource,
+      projectId: $runtimeStore.selectedProjectId || $runtimeStore.lensProject,
+      projectMark: $runtimeStore.currentProjectMark,
+    }),
+  );
+
+  // The theme the document shows. `applyTheme` writes it to the root element whoever chose it, so
+  // the attribute is the one thing to follow.
+  let shownTheme = $state<string | null>(null);
+
+  onMount(() => {
+    const root = document.documentElement;
+    shownTheme = root.dataset.theme ?? null;
+    const observer = new MutationObserver(() => {
+      shownTheme = root.dataset.theme ?? null;
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  });
+
   // The tab icon carries the attention dot while items wait; it reads the same total the rail's
-  // entry and the tab title carry, so the three never disagree.
+  // entry and the tab title carry, so the three never disagree. The drawing of a mark takes its
+  // colours from the theme in force, so it is drawn again when the theme changes.
   $effect(() => {
-    applyFavicon($attentionStore.total);
+    void shownTheme;
+    applyFavicon($attentionStore.total, tabSubject);
   });
 </script>
 

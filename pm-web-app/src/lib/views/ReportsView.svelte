@@ -5,6 +5,7 @@
   import { formatDay, formatTime as formatInstant } from '../display/format';
   import Button from '../components/Button.svelte';
   import KindMark, { type Kind } from '../components/KindMark.svelte';
+  import SubjectMark from '../components/SubjectMark.svelte';
   import Link from '../components/Link.svelte';
   import RowMenu from '../components/RowMenu.svelte';
   import StatusLabel from '../components/StatusLabel.svelte';
@@ -13,7 +14,13 @@
   import ErrorState from '../components/ErrorState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import TriagePage, { type Level } from '../templates/TriagePage.svelte';
-  import { apiClient, normaliseReportItem, type ReportItem, type ReportsPage } from '../api/client';
+  import {
+    apiClient,
+    normaliseReportItem,
+    type IdentityMarkRecord,
+    type ReportItem,
+    type ReportsPage,
+  } from '../api/client';
   import { actFailureText, errorCodeOf } from '../api/errors';
   import { pathForRoute } from '../routes';
   import { runtimeStore, openProjectInExplorer, refreshReportsCount, navigateTo, announceNavigation } from '../stores/runtime';
@@ -21,6 +28,7 @@
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
   import CompletionReportView from './CompletionReportView.svelte';
   import { REPORTS_EVENTS, handlesReportsViewEvent } from './reportsEvents';
+  import { changesIdentityMark } from '../stores/refreshEvents';
 
   /**
    * The group key of the reports the machine itself writes (`system.*`); it stands apart. The NUL
@@ -150,6 +158,10 @@
     epicGroups: Record<string, ReportItem[]>;
     planItems: ReportItem[];
     projectItems: ReportItem[];
+    /** The project's identity mark, from the first of its reports that carries one. */
+    mark: IdentityMarkRecord | null;
+    /** The identity mark of each epic of the group, from the first of its reports that carries one. */
+    epicMarks: Record<string, IdentityMarkRecord | null>;
   }
 
   /** The normalized query tokens, computed once per keystroke rather than once per item. */
@@ -190,13 +202,18 @@
           epicGroups: {},
           planItems: [],
           projectItems: [],
+          mark: null,
+          epicMarks: {},
         };
       }
       const group = projectMap[key];
+      // A machine report can name the project that happened to run; its group is the machine's.
+      if (!group.isMachine) group.mark ??= item.from?.project_mark ?? null;
       if (item.from?.epic) {
         if (!group.epicGroups[item.from.epic]) {
           group.epicGroups[item.from.epic] = [];
         }
+        group.epicMarks[item.from.epic] ??= item.from.epic_mark ?? null;
         group.epicGroups[item.from.epic].push(item);
       } else if (item.from?.plan) {
         group.planItems.push(item);
@@ -538,6 +555,11 @@
   });
 
   function handleEvent(event: string, data: unknown) {
+    // A report names its project and its epic by their marks, and only the read carries a mark.
+    if (isMounted && changesIdentityMark(event)) {
+      void loadReports();
+      return;
+    }
     if (!isMounted || !handlesReportsViewEvent(event)) return;
     if (event === REPORTS_EVENTS.SENT) {
       // The runtime announces a report wrapped as `{ report: … }`; a fixture may send it bare.
@@ -1296,7 +1318,11 @@
         {#each groupedReports as pGroup (pGroup.key)}
           <section class="project-section">
             <h2 class="project-header">
-              <KindMark kind={pGroup.isMachine ? 'machine' : 'project'} wordHidden />
+              {#if pGroup.isMachine}
+                <KindMark kind="machine" wordHidden />
+              {:else}
+                <SubjectMark kind="project" mark={pGroup.mark} decorative />
+              {/if}
               <span class="project-title">
                 {pGroup.isMachine ? $t('report.list.machine') : pGroup.key}
               </span>
@@ -1307,7 +1333,12 @@
               {#each Object.entries(pGroup.epicGroups) as [epicName, epicItems] (epicName)}
                 <div class="epic-section">
                   <h3 class="epic-header">
-                    <KindMark kind="epic" wordHidden />
+                    <SubjectMark
+                      kind="epic"
+                      mark={pGroup.epicMarks[epicName]}
+                      projectMark={pGroup.mark}
+                      decorative
+                    />
                     <span class="epic-title">{epicName}</span>
                   </h3>
                   <div class="items-list list-rows">
@@ -1396,7 +1427,19 @@
   >
     <div class="report-card__header">
       <span class="report-card__lead">
-        <KindMark kind={kindMarkOf(item)} wordHidden />
+        <!-- A report about the project or the epic itself is led by that one's mark. Its subject is
+             the report's own line, not the name, so the letters are the mark's name here. -->
+        {#if kindMarkOf(item) === 'project'}
+          <SubjectMark kind="project" mark={item.from?.project_mark} />
+        {:else if kindMarkOf(item) === 'epic'}
+          <SubjectMark
+            kind="epic"
+            mark={item.from?.epic_mark}
+            projectMark={item.from?.project_mark}
+          />
+        {:else}
+          <KindMark kind={kindMarkOf(item)} wordHidden />
+        {/if}
         <span class="report-card__subject" class:report-card__subject--unread={unread}>
           {item.subject}
         </span>

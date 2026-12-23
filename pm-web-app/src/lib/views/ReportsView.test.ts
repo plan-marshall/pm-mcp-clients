@@ -2555,6 +2555,83 @@ describe('ReportsView component', () => {
     });
   });
 
+  describe('the identity marks of the groups and the rows', () => {
+    const CL = { letters: 'CL', colour: 'indigo' };
+    const CR = { letters: 'CR', colour: 'ocean', glyph: 'anchor' };
+    const RH = { letters: 'RH', colour: 'tone:1' };
+
+    it('draws the mark of a project and of an epic on its group head, and of the project on its own report', async () => {
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+        ...mockPage,
+        items: [
+          { ...mockReports[0]!, from: { ...mockReports[0]!.from, project_mark: CL, epic_mark: RH } },
+          { ...mockReports[1]!, from: { ...mockReports[1]!.from, project_mark: CL } },
+          { ...mockReports[2]!, from: { ...mockReports[2]!.from, project_mark: CR } },
+        ],
+      });
+
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+
+      // The head names the project, so its mark is not read before the name; the kind's word stays.
+      const projectHeading = screen.getByRole('heading', { level: 2, name: /pm-mcp-clients/i });
+      const projectMark = projectHeading.querySelector('.identity-mark') as HTMLElement;
+      expect(projectMark).toHaveAttribute('title', 'CL');
+      expect(projectMark).toHaveAttribute('aria-hidden', 'true');
+      expect(projectHeading.querySelector('.kind-mark')).toBeNull();
+      expect(projectHeading.querySelector('.subject-mark')).toHaveTextContent('project');
+
+      const epicHeading = screen.getByRole('heading', { level: 3, name: /relay-hardening/i });
+      expect(epicHeading.querySelector('.epic-mark')).toHaveAttribute('title', 'RH');
+      expect(epicHeading.querySelector('.kind-mark')).toBeNull();
+      expect(epicHeading.querySelector('.subject-mark')).toHaveTextContent('epic');
+
+      // A report about the project itself is led by the project's mark: its subject is the
+      // report's line, so the letters name the mark, also where a glyph is drawn in their place.
+      const projectCard = document.querySelector('[data-report-id="rep-0131"]') as HTMLElement;
+      const lead = projectCard.querySelector('.report-card__lead') as HTMLElement;
+      expect(within(lead).getByRole('img', { name: 'CR' })).toBeInTheDocument();
+      expect(lead.querySelector('.kind-mark')).toBeNull();
+      // A report about a plan keeps the plan's icon; its group's head carries the mark.
+      const planCard = document.querySelector('[data-report-id="rep-0139"]') as HTMLElement;
+      expect(planCard.querySelector('.identity-mark, .epic-mark')).toBeNull();
+      expect(planCard.querySelector('.kind-mark')).toHaveAttribute('data-kind', 'plan');
+    });
+
+    it('never gives the machine’s group the mark of a project its report names', async () => {
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+        ...mockPage,
+        items: [
+          {
+            ...mockReports[2]!,
+            kind: 'system.cleanup',
+            from: { project: 'pm-mcp-core', project_mark: CR },
+          },
+        ],
+      });
+
+      render(ReportsView);
+      await screen.findByText('Onboarded');
+
+      const heading = screen.getByRole('heading', { level: 2 });
+      expect(heading.querySelector('.identity-mark')).toBeNull();
+      expect(heading.querySelector('.kind-mark')).toHaveAttribute('data-kind', 'machine');
+    });
+
+    it.each(['project.mark_changed', 'epic.mark_changed'])(
+      'reads the reports again when %s announces a changed mark',
+      async (event) => {
+        render(ReportsView);
+        await screen.findByText('Ended: merged (#214)');
+        expect(apiClient.getReports).toHaveBeenCalledTimes(1);
+
+        eventHandler?.(event, { project_id: 'pm-mcp-clients' });
+
+        await waitFor(() => expect(apiClient.getReports).toHaveBeenCalledTimes(2));
+      },
+    );
+  });
+
   describe('D1 vocabulary: row slot order, group heads, and path links (PLAN-154 D1)', () => {
     it('places KindMark (wordHidden), subject, StatusLabel, relative time, and RowMenu last in each row', async () => {
       render(ReportsView);

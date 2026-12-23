@@ -1173,6 +1173,56 @@ describe('the runtime events the store follows', () => {
     },
   );
 
+  it.each(['project.mark_changed', 'epic.mark_changed'])(
+    'reads the list of what waits again when %s announces a changed mark',
+    async (event) => {
+      // Arrange: a paired browser whose list carries the mark of its project
+      localStorage.setItem('pm_device_secret', 'pmw_marks');
+      resetAttention();
+      const needs = vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue({
+        page: 1,
+        total_pages: 1,
+        has_newer: false,
+        has_older: false,
+        total: 1,
+        items: [
+          {
+            kind: 'decision',
+            blocks: 'plan',
+            project: { id: 'pm-mcp-clients', mark: { letters: 'C2', colour: 'rust' } },
+          },
+        ],
+      } as never);
+
+      // Act
+      handleRuntimeEvent(event, { project_id: 'pm-mcp-clients' });
+
+      // Assert: the record is read again, and the store holds the mark the read carried
+      await vi.waitFor(() => expect(needs).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() =>
+        expect(get(attentionStore).items[0]?.project?.mark).toEqual({
+          letters: 'C2',
+          colour: 'rust',
+        }),
+      );
+      // The followed set is what makes it a refresh: a name removed from it reads nothing.
+      expect(PROJECT_REFRESH_EVENTS).toContain(event);
+    },
+  );
+
+  it('reads nothing for an event no set follows', async () => {
+    // Arrange
+    localStorage.setItem('pm_device_secret', 'pmw_marks');
+    const needs = vi.spyOn(apiClient, 'getNeedsOperator');
+
+    // Act
+    handleRuntimeEvent('project.work_started', { project_id: 'pm-mcp-clients' });
+
+    // Assert
+    expect(needs).not.toHaveBeenCalled();
+    expect(get(runtimeStore).projectEventNotice ?? null).toBeNull();
+  });
+
   it.each([
     ['onboarding.step_completed', 'getOnboardingState'],
     ['machine.settings_changed', 'getMachineSettings'],
@@ -2757,6 +2807,8 @@ describe('the runtime events the store matches', () => {
       'cleanup.decided',
       'cleanup.done',
       'project.changed',
+      'project.mark_changed',
+      'epic.mark_changed',
       'onboarding.step_completed',
       'machine.settings_changed',
       'needs_operator.changed',

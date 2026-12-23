@@ -1406,3 +1406,181 @@ describe('StartView Back follows the offered link', () => {
     expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'back', {});
   });
 });
+
+describe('the identity mark of an epic’s start', () => {
+  const READY = {
+    title: 'Relay Hardening',
+    plan_id: 'relay-hardening',
+    id_editable: false,
+    id_from_title: true,
+    parameters: [],
+    landing: 'landing.pull-request',
+    landing_asked: false,
+  };
+
+  /**
+   * Opens an epic's start on ② Ready, in a project that holds a mark and has one other epic.
+   *
+   * @param kind the kind of work the entry starts
+   * @returns the spies of the proposal read and of the two acts
+   */
+  function arrangeReady(kind: 'plan' | 'epic' = 'epic'): {
+    proposal: ReturnType<typeof vi.spyOn>;
+    act: ReturnType<typeof vi.spyOn>;
+    setMark: ReturnType<typeof vi.spyOn>;
+  } {
+    messagesStore.set(loadMessages('en'));
+    arrangeOpen(representation({ entry: entry({ kind, state: 'start.ready' }), ready: READY }));
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: PROJECT,
+      display_name: PROJECT,
+      mark: { letters: 'CL', colour: 'indigo' },
+      epics: [
+        { epic_id: 'web-pairing', title: 'Web pairing', mark: { letters: 'WP', colour: 'plum' } },
+      ],
+    } as never);
+    return {
+      proposal: vi
+        .spyOn(apiClient, 'getIdentityMarkProposal')
+        .mockResolvedValue({ letters: 'RH', colour: 'tone:1' }),
+      act: vi.spyOn(apiClient, 'actEntry').mockResolvedValue(
+        representation({
+          entry: entry({ kind, state: 'start.ready', created: true } as never),
+          ready: READY,
+        }),
+      ),
+      setMark: vi
+        .spyOn(apiClient, 'setEpicMark')
+        .mockResolvedValue({ mark: { letters: 'RH', colour: 'tone:1' } }),
+    };
+  }
+
+  /**
+   * @param testid the test id of the mark fields
+   * @returns their Letters field
+   */
+  function lettersField(testid: string): HTMLInputElement {
+    return within(screen.getByTestId(testid)).getByRole('textbox', {
+      name: 'Letters',
+    }) as HTMLInputElement;
+  }
+
+  it('shows the proposal made from the title on ② Ready, over the project’s tile', async () => {
+    const { proposal } = arrangeReady();
+
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+    expect(proposal).toHaveBeenCalledWith(PROJECT, { title: 'Relay Hardening', epicId: null });
+    expect(await screen.findByRole('radio', { name: 'Tone 1 (proposed)' })).toBeChecked();
+    expect(screen.getByTestId('ready-mark-field-epic-back')).toHaveTextContent(
+      "The tile behind always takes the project's colour.",
+    );
+    // An epic's mark holds letters and a colour: its form has no Glyph tab.
+    expect(screen.queryByRole('radio', { name: 'Glyph' })).toBeNull();
+    const others = await screen.findByTestId('ready-mark-field-others');
+    expect(within(others).getByRole('img', { name: 'WP' })).toBeInTheDocument();
+  });
+
+  it('starts the epic and then sets the mark the step showed, with the changed colour', async () => {
+    const { act, setMark } = arrangeReady();
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+    await screen.findByRole('radio', { name: 'Tone 1 (proposed)' });
+
+    await fireEvent.click(screen.getByRole('radio', { name: 'Rust' }));
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    await vi.waitFor(() =>
+      expect(setMark).toHaveBeenCalledWith('relay-hardening', { letters: 'RH', colour: 'rust' }),
+    );
+    // The entry's create link carries no mark: the mark follows with its own act.
+    expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'create', { title: 'Relay Hardening' });
+    expect(act.mock.invocationCallOrder[0]).toBeLessThan(setMark.mock.invocationCallOrder[0]);
+    expect(await screen.findByTestId('start-started')).toBeInTheDocument();
+    expect(screen.queryByTestId('started-mark')).toBeNull();
+  });
+
+  it('starts nothing while the letters are no pair, and names them in the field', async () => {
+    const { act, setMark } = arrangeReady();
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+
+    await fireEvent.input(lettersField('ready-mark-field'), { target: { value: 'r' } });
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Enter a letter, then a letter or a digit.',
+    );
+    expect(act).not.toHaveBeenCalled();
+    expect(setMark).not.toHaveBeenCalled();
+  });
+
+  it('offers the fields again on the started step when the pair is in use, and saves the one taken', async () => {
+    const { setMark } = arrangeReady();
+    setMark
+      .mockReset()
+      .mockRejectedValueOnce(
+        Object.assign(new Error('identity_mark_in_use'), {
+          status: 409,
+          body: {
+            error: 'identity_mark_in_use',
+            holder: 'Relay Health',
+            pair: 'RH',
+            free_pairs: ['RA', 'RD'],
+          },
+        }),
+      )
+      .mockResolvedValue({ mark: { letters: 'RA', colour: 'tone:1' } });
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    // The epic is started; only its mark is still to choose.
+    const owed = await screen.findByTestId('started-mark');
+    expect(screen.getByTestId('started-title')).toHaveTextContent('Relay Hardening');
+    expect(within(owed).getByRole('alert')).toHaveTextContent(
+      'Relay Health uses RH. Free pairs: RA, RD.',
+    );
+
+    await fireEvent.click(within(owed).getByRole('button', { name: 'Take RA' }));
+    await fireEvent.click(screen.getByTestId('started-mark-editor-save'));
+
+    await vi.waitFor(() =>
+      expect(setMark).toHaveBeenLastCalledWith('relay-hardening', {
+        letters: 'RA',
+        colour: 'tone:1',
+      }),
+    );
+    expect(await within(owed).findByText('The mark is saved.')).toBeInTheDocument();
+  });
+
+  it('says on the started step that the mark could not be saved when the act fails otherwise', async () => {
+    const { setMark } = arrangeReady();
+    setMark.mockReset().mockRejectedValue(new ClientError('timeout'));
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    const owed = await screen.findByTestId('started-mark');
+    expect(within(owed).getByText('The mark could not be saved.')).toBeInTheDocument();
+    expect(lettersField('started-mark-editor-field')).toHaveValue('RH');
+  });
+
+  it('asks for no mark and sets none when a plan is started', async () => {
+    const { proposal, act, setMark } = arrangeReady('plan');
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await screen.findByTestId('recipe-ready');
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    await vi.waitFor(() =>
+      expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'create', { title: 'Relay Hardening' }),
+    );
+    expect(screen.queryByTestId('ready-mark')).toBeNull();
+    expect(proposal).not.toHaveBeenCalled();
+    expect(setMark).not.toHaveBeenCalled();
+  });
+});

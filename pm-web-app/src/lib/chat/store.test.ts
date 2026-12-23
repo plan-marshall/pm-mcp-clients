@@ -1270,6 +1270,85 @@ describe('chat store and follow lifecycle', () => {
     await vi.waitFor(() => expect(get(store).chat?.proposal?.state).toBe('lapsed'));
   });
 
+  describe('the entry an accepted follow-up opened', () => {
+    const followUp = {
+      turn_id: 't-prop',
+      reply_turn_id: 't-1',
+      kind: 'follow_up' as const,
+      summary: 'Codeberg issues, second pass',
+      applies: null,
+      before: null,
+      after: 'Read the Codeberg issues the first pass left open.',
+      state: 'open' as const,
+      finding: null,
+    };
+
+    /**
+     * @returns the store connected to a chat whose follow-up waits, and the stream's own emitter
+     */
+    async function connectWithFollowUp(): Promise<{
+      store: ReturnType<typeof createChatStore>;
+      emit: (event: string, data: unknown) => void;
+    }> {
+      let onEvent: ((event: string, data: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+        onEvent = callback;
+        return () => {};
+      });
+      vi.spyOn(apiClient, 'request').mockResolvedValue(makeChat({ proposal: followUp }));
+      const store = createChatStore(planTarget);
+      await store.connect();
+      return { store, emit: (event, data) => onEvent?.(event, data) };
+    }
+
+    it('carries the entry_id of the chat.proposal payload into the proposal', async () => {
+      const { store, emit } = await connectWithFollowUp();
+
+      emit('chat.proposal', {
+        chat_id: 'chat-1',
+        turn_id: 't-prop',
+        reply_turn_id: 't-1',
+        kind: 'follow_up',
+        state: 'applied',
+        entry_id: 'codeberg-issues-2',
+      });
+
+      await vi.waitFor(() => expect(get(store).chat?.proposal?.state).toBe('applied'));
+      expect(get(store).chat?.proposal?.entry_id).toBe('codeberg-issues-2');
+    });
+
+    it('names no entry when the chat.proposal payload carries none', async () => {
+      const { store, emit } = await connectWithFollowUp();
+
+      emit('chat.proposal', {
+        chat_id: 'chat-1',
+        turn_id: 't-prop',
+        reply_turn_id: 't-1',
+        kind: 'follow_up',
+        state: 'applied',
+      });
+
+      await vi.waitFor(() => expect(get(store).chat?.proposal?.state).toBe('applied'));
+      expect(get(store).chat?.proposal?.entry_id).toBeNull();
+    });
+
+    it('keeps the entry_id the accept answered with, as the record carries it', async () => {
+      const { store } = await connectWithFollowUp();
+      vi.spyOn(apiClient, 'request').mockResolvedValue(
+        makeChat({
+          proposal: { ...followUp, state: 'applied', entry_id: 'codeberg-issues-2' },
+        }),
+      );
+
+      await store.acceptProposal('t-prop');
+
+      expect(get(store).chat?.proposal).toMatchObject({
+        state: 'applied',
+        entry_id: 'codeberg-issues-2',
+      });
+    });
+  });
+
   it('pages back through ?before= cursors on loadToTurn and stops cleanly when absent', async () => {
     vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
     vi.spyOn(apiClient, 'request').mockImplementation(async (_method, path) => {

@@ -11,6 +11,7 @@ import {
   type ProcessNode,
   type ProcessTree,
   type EpicResource,
+  type IdentityMarkRecord,
 } from '../api/client';
 import {
   matchPath,
@@ -49,7 +50,7 @@ import {
 import { formatTime } from '../display/format';
 import { actFailureReason, errorCodeOf } from '../api/errors';
 import { isLoopbackSession } from '../utils/loopback';
-import { refreshesProjectView, PROJECT_REFRESH_EVENTS } from './refreshEvents';
+import { changesIdentityMark, refreshesProjectView, PROJECT_REFRESH_EVENTS } from './refreshEvents';
 import { handleNeedsOperatorChanged, loadAttention, resetAttention } from './attention';
 
 export type { AppRoute, RouteParams };
@@ -183,6 +184,11 @@ export interface RuntimeState {
   currentEpicTitle?: EpicTitle | null;
   /** The display name of the project the Projects lens shows, for the trail. */
   currentProjectTitle?: string | null;
+  /**
+   * The identity mark of the project a view shows, with the project it was read for, so the trail
+   * and the tab's icon draw it and never lend it to another project.
+   */
+  currentProjectMark?: { projectId: string; mark?: IdentityMarkRecord | null } | null;
   /** The title of the decision the decisions view shows, for the trail. */
   currentDecisionTitle?: string | null;
   /** The title of the report the reports view shows, for the trail. */
@@ -281,6 +287,7 @@ const initialState: RuntimeState = {
   currentEpicResource: null,
   currentEpicTitle: null,
   currentProjectTitle: null,
+  currentProjectMark: null,
   currentDecisionTitle: null,
   currentReportTitle: null,
   currentOnboardingProjectName: null,
@@ -1748,6 +1755,11 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
     handleCleanupEvent(event, data);
   } else if (refreshesProjectView(event)) {
     runtimeStore.update((s) => ({ ...s, projectEventNotice: `${event}_${Date.now()}` }));
+    if (changesIdentityMark(event)) {
+      // The list of what waits names the project and the epic of every row by their marks, and
+      // only the read carries a mark: the list is read again, as every view reads its own record.
+      void handleNeedsOperatorChanged();
+    }
   } else if (event === 'onboarding.step_completed') {
     void loadOnboardingState();
   } else if (event === 'machine.settings_changed') {

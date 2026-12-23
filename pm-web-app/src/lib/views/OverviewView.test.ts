@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import OverviewView from './OverviewView.svelte';
-import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
+import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
 import { workflowIconUrl } from '../icons/workflowIcons';
 import { runtimeStore } from '../stores/runtime';
 import { ClientError } from '../api/errors';
@@ -742,6 +742,159 @@ describe('OverviewView component', () => {
       expect(screen.getByText('Session log and generations')).toBeInTheDocument();
       expect(screen.queryByText('Console history of answers')).not.toBeInTheDocument();
     });
+  });
+
+  describe('the identity marks of the projects and the epics', () => {
+    const CL = { letters: 'CL', colour: 'indigo' };
+    const CR = { letters: 'CR', colour: 'ocean', glyph: 'anchor' };
+    const CW = { letters: 'CW', colour: 'tone:1' };
+    const markedProjects: ProjectOverviewResponse = {
+      projects: mockProjects.projects.map((project) =>
+        project.project_id === 'pm-mcp-clients'
+          ? { ...project, mark: CL }
+          : project.project_id === 'pm-mcp-core'
+            ? { ...project, mark: CR }
+            : project,
+      ),
+    };
+    const markedDetail: ProjectDetailResponse = {
+      ...mockDetailClients,
+      mark: CL,
+      epics: mockDetailClients.epics.map((epic) => ({ ...epic, mark: CW })),
+    };
+
+    /** @param id a project @returns its row in the list of projects */
+    function projectRow(id: string): HTMLElement {
+      return screen.getByTestId(`project-row-${id}`);
+    }
+
+    it('draws each project’s mark in place of the kind icon in its row, and the icon without a mark', async () => {
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
+      render(OverviewView);
+      await screen.findByText('Overview resource of the runtime');
+
+      const clients = projectRow('pm-mcp-clients').querySelector('.identity-mark') as HTMLElement;
+      expect(clients).toHaveAttribute('title', 'CL');
+      // The row's link names the project, so the letters are not read before the name.
+      expect(clients).toHaveAttribute('aria-hidden', 'true');
+      expect(projectRow('pm-mcp-clients').querySelector('.kind-mark')).toBeNull();
+      // A chosen glyph replaces the letters in the tile; the letters stay the mark's name.
+      const core = projectRow('pm-mcp-core').querySelector('.identity-mark') as HTMLElement;
+      expect(core).toHaveAttribute('title', 'CR');
+      expect(core.querySelector('.identity-mark__glyph')).not.toBeNull();
+      expect(core.querySelector('.identity-mark__letters')).toBeNull();
+      // The third project carries no mark: the kind icon as before, and no tile.
+      const unmarked = projectRow('plan-marshall');
+      expect(unmarked.querySelector('.identity-mark')).toBeNull();
+      expect(unmarked.querySelector('.kind-mark')).toHaveAttribute('data-kind', 'project');
+    });
+
+    it('puts the selected project’s mark first in the head, hidden beside the name', async () => {
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
+      render(OverviewView);
+
+      const heading = await screen.findByRole('heading', { level: 1, name: 'pm-mcp-clients' });
+      const mark = heading.querySelector('.identity-mark') as HTMLElement;
+      expect(mark).toHaveAttribute('title', 'CL');
+      expect(mark).toHaveAttribute('aria-hidden', 'true');
+      expect(heading.firstElementChild?.contains(mark)).toBe(true);
+    });
+
+    it('draws no mark and no icon in the head of a project whose record carries none', async () => {
+      render(OverviewView);
+
+      const heading = await screen.findByRole('heading', { level: 1, name: 'pm-mcp-clients' });
+      expect(heading.querySelector('.identity-mark, .kind-mark')).toBeNull();
+    });
+
+    it('draws an epic’s mark on its project’s tile in its row, beside the word, and the icon without a mark', async () => {
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
+      const detail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(markedDetail);
+      render(OverviewView);
+      await screen.findByText('Overview resource of the runtime');
+      await fireEvent.click(screen.getByRole('radio', { name: 'by epic' }));
+
+      // The epic's own row: the card also holds the rows of its plans, which keep their icons.
+      const card = (await screen.findByTestId('epic-card')).querySelector(
+        '.epic-card__row',
+      ) as HTMLElement;
+      const mark = card.querySelector('.epic-mark') as HTMLElement;
+      expect(mark).toHaveAttribute('title', 'CW');
+      expect(mark).toHaveAttribute('aria-hidden', 'true');
+      expect(card.querySelector('.kind-mark')).toBeNull();
+      expect(card.querySelector('.subject-mark__word')).toHaveTextContent('epic');
+      expect(card.querySelector('.subject-mark__word')).not.toHaveClass('sr-only');
+
+      // Without a mark on the epic's record the row keeps the kind icon.
+      detail.mockResolvedValue(mockDetailClients);
+      cleanup();
+      render(OverviewView);
+      await screen.findByText('Overview resource of the runtime');
+      await fireEvent.click(screen.getByRole('radio', { name: 'by epic' }));
+      const plain = (await screen.findByTestId('epic-card')).querySelector(
+        '.epic-card__row',
+      ) as HTMLElement;
+      expect(plain.querySelector('.epic-mark')).toBeNull();
+      expect(plain.querySelector('.kind-mark')).toHaveAttribute('data-kind', 'epic');
+    });
+
+    it('draws an ended epic’s mark on the tile of the page’s project', async () => {
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
+      vi.spyOn(apiClient, 'getEndedWork').mockResolvedValue({
+        ...mockEndedPage,
+        mark: CL,
+        items: mockEndedPage.items.map((item) =>
+          item.kind === 'epic' ? { ...item, mark: { letters: 'CB', colour: 'tone:2' } } : item,
+        ),
+      });
+      render(OverviewView);
+      await fireEvent.click(await screen.findByText('Ended work'));
+      await screen.findByText('Relay drops events on reconnect');
+
+      const rows = screen.getAllByTestId('ended-item');
+      expect(rows[2].querySelector('.epic-mark')).toHaveAttribute('title', 'CB');
+      expect(rows[2].querySelector('.kind-mark')).toBeNull();
+      expect(rows[0].querySelector('.kind-mark')).toHaveAttribute('data-kind', 'plan');
+    });
+
+    it('tells the trail and the tab whose mark the lens shows', async () => {
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue(markedProjects);
+      render(OverviewView);
+      await screen.findByText('Overview resource of the runtime');
+
+      expect(get(runtimeStore).currentProjectMark).toEqual({ projectId: 'pm-mcp-clients', mark: CL });
+
+      await fireEvent.click(within(projectRow('pm-mcp-core')).getByRole('link'));
+
+      await waitFor(() =>
+        expect(get(runtimeStore).currentProjectMark).toEqual({ projectId: 'pm-mcp-core', mark: CR }),
+      );
+    });
+
+    it.each(['project.mark_changed', 'epic.mark_changed'])(
+      'reads the projects again when %s announces a changed mark',
+      async (event) => {
+        let deliver: ((event: string, data: unknown) => void) | null = null;
+        vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+          deliver = callback;
+          return () => {};
+        });
+        const projects = vi.spyOn(apiClient, 'getProjects').mockResolvedValue(mockProjects);
+        render(OverviewView);
+        await screen.findByText('Overview resource of the runtime');
+        expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toBeNull();
+        projects.mockResolvedValue(markedProjects);
+
+        deliver!(event, { project_id: 'pm-mcp-clients' });
+
+        await waitFor(() =>
+          expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toHaveAttribute(
+            'title',
+            'CL',
+          ),
+        );
+      },
+    );
   });
 
   it('says an ended-work page that could not be read failed, never that nothing ended', async () => {
@@ -1688,18 +1841,55 @@ describe('OverviewView component', () => {
     expect(ruleOf(stylesheet, '.project-header__actions')).toMatch(/flex-wrap:\s*wrap\s*;/);
   });
 
-  it('ends the bounded running-work list on a row edge and lets a side job line wrap at the phone width', async () => {
+  it('lets a side job line wrap at the phone width', async () => {
     render(OverviewView);
     await screen.findByTestId('alongside-section');
     expect(document.querySelector('.alongside-row .alongside-desc')).not.toBeNull();
 
     const sheet = stylesheetOf(path.resolve(__dirname, 'OverviewView.svelte'));
-    expect(ruleOf(sheet, '.project-list')).toMatch(/scroll-snap-type:\s*y proximity;/);
-    expect(ruleOf(sheet, '.project-row')).toMatch(/scroll-snap-align:\s*start;/);
-    const phone = blockOf(sheet, '@media (max-width: 767px)');
-    expect(ruleOf(phone, '.overview-sidebar')).toMatch(/max-height:\s*none;/);
     expect(ruleOf(sheet, '.alongside-row')).toMatch(/flex-wrap:\s*wrap;/);
     expect(ruleOf(sheet, '.alongside-desc')).toMatch(/overflow-wrap:\s*anywhere;/);
+  });
+
+  it('states one rule for the running-work list: bounded with a row-edge snap from 768 px, unbounded on a phone', async () => {
+    render(OverviewView);
+    // The rule is the list's own: the rows it snaps are the children of the element it bounds.
+    const row = await screen.findByTestId('project-row-pm-mcp-clients');
+    expect(row).toHaveClass('project-row');
+    expect(row.parentElement).toHaveClass('project-list');
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'OverviewView.svelte'));
+    const phoneQuery = '@media (max-width: 767px)';
+    // What applies at 768 px is the sheet without the phone block; 390 px adds that block.
+    const wide = withoutBlocks(sheet, phoneQuery);
+    const phone = blockOf(sheet, phoneQuery);
+
+    // 768 px: the bound exists, the list scrolls inside it and a scroll rests on a row's edge.
+    const bounded = ruleOf(wide, '.project-list');
+    expect(bounded).toMatch(/max-block-size:\s*var\(--view-band-block-size\);/);
+    expect(bounded).toMatch(/overflow-y:\s*auto;/);
+    expect(bounded).toMatch(/scroll-snap-type:\s*y proximity;/);
+    const snapped = ruleOf(wide, '.project-row');
+    expect(snapped).toMatch(/scroll-snap-align:\s*start;/);
+    expect(snapped).toMatch(/flex:\s*0\s+0\s+auto;/);
+
+    // 390 px: the rule removes the bound and says so; the page grows with the rows, nothing snaps.
+    const unbounded = ruleOf(phone, '.project-list');
+    expect(unbounded).toMatch(/max-block-size:\s*none;/);
+    expect(unbounded).toMatch(/overflow-y:\s*visible;/);
+    expect(unbounded).toMatch(/scroll-snap-type:\s*none;/);
+
+    // Neither width carries the other's half.
+    expect(bounded).not.toMatch(
+      /max-block-size:\s*none|overflow-y:\s*visible|scroll-snap-type:\s*none/,
+    );
+    expect(unbounded).not.toMatch(/view-band-block-size|overflow-y:\s*auto|proximity|mandatory/);
+
+    // One rule: the list is styled in these two places only, and no second bound stands on the
+    // column around it.
+    expect(sheet.match(/\.project-list\s*\{/g)).toHaveLength(2);
+    expect(ruleOf(wide, '.overview-sidebar')).not.toMatch(/max-(height|block-size)/);
+    expect(ruleOf(phone, '.overview-sidebar')).not.toMatch(/max-(height|block-size)/);
   });
 
   it('counts and displays nested epic.plans rows even when detail.plans omits them', async () => {

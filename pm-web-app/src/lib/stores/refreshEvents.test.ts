@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  IDENTITY_MARK_EVENTS,
+  changesIdentityMark,
   PROJECT_REFRESH_EVENTS,
   ENTRY_REFRESH_EVENTS,
   PLAN_PROCESS_REFRESH_EVENTS,
@@ -52,6 +54,19 @@ describe('the refresh events', () => {
     }
   });
 
+  it('follows the two events of a changed identity mark, and only those, as mark changes', () => {
+    const catalogue = catalogueNames();
+
+    expect(IDENTITY_MARK_EVENTS).toEqual(['project.mark_changed', 'epic.mark_changed']);
+    for (const event of IDENTITY_MARK_EVENTS) {
+      expect(catalogue).toContain(event);
+      expect(changesIdentityMark(event)).toBe(true);
+      // The project rows carry both marks, so both make the project views read again.
+      expect(refreshesProjectView(event)).toBe(true);
+    }
+    expect(changesIdentityMark('project.changed')).toBe(false);
+  });
+
   it('keeps one set per stream, so a name has one home', () => {
     const seen = new Map<string, string>();
 
@@ -92,7 +107,7 @@ describe('the refresh events', () => {
   // The literals are the sets of `ac538733` (PLAN-165's base) minus `project.released` and
   // `project.enrolled`, the two names the operator dropped because `EventName` does not hold them.
   it.each([
-    ['project', PROJECT_REFRESH_EVENTS, ['project.changed']],
+    ['project', PROJECT_REFRESH_EVENTS, ['project.changed', 'project.mark_changed', 'epic.mark_changed']],
     [
       'entry',
       ENTRY_REFRESH_EVENTS,

@@ -271,4 +271,40 @@ describe('ProposalCard', () => {
     expect(screen.getByTestId('proposal-folded')).toHaveTextContent('go on with its sources');
     expect(screen.getByRole('link', { name: 'Open it' })).toHaveAttribute('href', '/start');
   });
+
+  it('names the entry an applied follow-up opened and leads to it', () => {
+    render(ProposalCard, {
+      props: {
+        proposal: makeProposal({
+          kind: 'follow_up',
+          state: 'applied',
+          entry_id: 'relay metrics/2',
+        }),
+        followUpProject: 'pm-mcp-clients',
+      },
+    });
+
+    expect(screen.getByTestId('proposal-folded')).toHaveTextContent(
+      'A new plan is being started in pm-mcp-clients with this description, as entry relay metrics/2; go on with its sources.',
+    );
+    // The id is one path segment of the entry's address, whatever it holds.
+    expect(screen.getByRole('link', { name: 'Open it' })).toHaveAttribute(
+      'href',
+      '/entries/relay%20metrics%2F2',
+    );
+  });
+
+  it('reads a blank entry id as none', () => {
+    render(ProposalCard, {
+      props: {
+        proposal: makeProposal({ kind: 'follow_up', state: 'applied', entry_id: ' ' }),
+        followUpProject: 'pm-mcp-clients',
+      },
+    });
+
+    expect(screen.getByTestId('proposal-folded')).toHaveTextContent(
+      'A new plan is being started in pm-mcp-clients with this description; go on with its sources.',
+    );
+    expect(screen.getByRole('link', { name: 'Open it' })).toHaveAttribute('href', '/start');
+  });
 });

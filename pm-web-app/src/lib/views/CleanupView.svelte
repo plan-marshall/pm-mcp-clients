@@ -9,6 +9,7 @@
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import DashboardPage from '../templates/DashboardPage.svelte';
   import KindMark, { type Kind } from '../components/KindMark.svelte';
+  import SubjectMark from '../components/SubjectMark.svelte';
   import Link from '../components/Link.svelte';
   import Tabs from '../components/Tabs.svelte';
   import KeyValueList, { type KeyValueItem } from '../components/KeyValueList.svelte';
@@ -568,7 +569,12 @@
             <div class="card project-card">
               <div class="project-header">
                 <div class="project-name">
-                  <h3>{project.display_name}</h3>
+                  <!-- The cards are one per project: the mark stands first in the head that
+                       names it, hidden beside the name; a project without one keeps the head. -->
+                  <h3>
+                    <SubjectMark kind="project" mark={project.mark} alone decorative />
+                    {project.display_name}
+                  </h3>
                   {#if project.display_name !== project.project_id}
                     <span class="mono text-muted text-xs">{project.project_id}</span>
                   {/if}
@@ -821,7 +827,11 @@
     border-bottom: 1px solid var(--color-border);
   }
 
+  /* The mark stands first in the line of the name. */
   .project-name h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     margin: 0;
     font-size: var(--text-base);
     font-weight: 600;

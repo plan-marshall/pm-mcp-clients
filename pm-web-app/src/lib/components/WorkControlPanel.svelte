@@ -18,6 +18,7 @@
     type ChatReadBack,
     type HoldRecord,
     type HoldResolutionResult,
+    type IdentityMarkRecord,
     type PlanSettingsRecord,
     type WorkActions,
   } from '../api/client';
@@ -47,6 +48,10 @@
     pullRequestNumber?: number | null;
     /** Whether an epic starts its plans by itself, as the epic resource reports it. */
     autoStart?: boolean | null;
+    /** An epic's title, which _Epic settings…_ proposes the letters of its mark from. */
+    epicTitle?: string;
+    /** The identity mark an epic holds, which _Epic settings…_ opens its mark fields on. */
+    epicMark?: IdentityMarkRecord | null;
     /** How many files a starting plan may share with a running one, as the epic resource reports it. */
     overlapMaxFiles?: number | null;
     onChanged?: () => void;
@@ -85,6 +90,8 @@
     nextPlan = '',
     pullRequestNumber = null,
     autoStart = null,
+    epicTitle = '',
+    epicMark = null,
     overlapMaxFiles = null,
     onChanged = () => {},
     onReview = () => {},
@@ -1333,6 +1340,10 @@
     epicId={subjectId}
     open={epicSettingsOpen}
     {busy}
+    {projectId}
+    {epicTitle}
+    mark={epicMark}
+    {ended}
     autoStart={automatic}
     {commonFiles}
     {scope}

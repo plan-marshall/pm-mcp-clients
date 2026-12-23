@@ -1,13 +1,22 @@
 <script lang="ts">
   import { identityGlyphUrl } from '../icons/identity/identityIcons';
-  import { graphemeLength } from './ProjectMark.svelte';
+  import {
+    DEFAULT_MARK_SIZE,
+    graphemeLength,
+    isIdentityHue,
+    isIdentityTone,
+    isMarkSize,
+  } from './ProjectMark.svelte';
   import type { EpicMarkData, Mark, MarkSize } from './ProjectMark.svelte';
 
   /**
    * The epic mark (components-identity.adoc, The Two Marks): a stacked tile whose back tile is
    * always the project's colour and whose front tile takes a tone of the project's hue or a chosen
    * identity colour. The letters are always present and are the accessible name, a chosen glyph
-   * replaces them in the front tile, and a mark given none is refused.
+   * replaces them in the front tile, and a mark given none is refused. The hues, the tone and the
+   * size are checked against their closed lists before any reaches a style: a value outside them is
+   * refused the same way. The front tile is set off from the back tile by a ring in the colour of
+   * the ground, so two tones of one hue never run into each other.
    */
   interface Props {
     /** The epic's mark: its colour (or tone), its two letters and its chosen glyph. */
@@ -16,45 +25,63 @@
     project: Mark;
     /** The delivered tile size: 20, 24, 32 or 48 px. */
     size?: MarkSize;
+    /**
+     * Hides the mark from the accessibility tree, for a place whose name follows the mark: the
+     * letters would otherwise be read before the name they abbreviate.
+     */
+    decorative?: boolean;
   }
 
-  let { mark, project, size = 24 }: Props = $props();
+  let { mark, project, size = DEFAULT_MARK_SIZE, decorative = false }: Props = $props();
 
   const letters = $derived((mark.letters ?? '').trim());
   const hasLetters = $derived(graphemeLength(letters) === 2);
+  const toned = $derived(mark.tone !== undefined && mark.tone !== null);
+  const drawable = $derived(
+    hasLetters &&
+      isMarkSize(size) &&
+      isIdentityHue(project.hue) &&
+      (toned ? isIdentityTone(mark.tone) : isIdentityHue(mark.hue)),
+  );
+  const refusalSize = $derived(isMarkSize(size) ? size : DEFAULT_MARK_SIZE);
   const glyphUrl = $derived(identityGlyphUrl(mark.glyph));
   const fillToken = $derived(
-    mark.tone ? `--color-id-${project.hue}-tone-${mark.tone}` : `--color-id-${mark.hue}`,
+    toned ? `--color-id-${project.hue}-tone-${mark.tone}` : `--color-id-${mark.hue}`,
   );
-  const hue = $derived(mark.tone ? project.hue : mark.hue);
-  const inkToken = $derived(mark.tone ? `--color-on-id-tone-${mark.tone}` : '--color-on-id');
+  const hue = $derived(toned ? project.hue : mark.hue);
+  const inkToken = $derived(toned ? `--color-on-id-tone-${mark.tone}` : '--color-on-id');
   const backToken = $derived(`--color-id-${project.hue}`);
   const markStyle = $derived(
     `--identity-back-fill: var(${backToken}); --identity-fill: var(${fillToken}); --identity-ink: var(${inkToken}); --identity-size: ${size}px;`,
   );
 
   $effect(() => {
-    if (import.meta.env.DEV && !hasLetters) {
-      console.warn('[EpicMark] a mark with no letters is refused: the Letters rule needs two');
-    }
+    if (!import.meta.env.DEV || drawable) return;
+    console.warn(
+      hasLetters
+        ? '[EpicMark] a mark whose hue, tone or size is outside the closed lists is refused'
+        : '[EpicMark] a mark with no letters is refused: the Letters rule needs two',
+    );
   });
 </script>
 
-{#if !hasLetters}
+{#if !drawable}
   <span
     class="epic-mark epic-mark--refused"
     data-mark="epic"
     data-refused
-    role="img"
-    aria-label="!"
-    style={`--identity-size: ${size}px;`}>!</span
+    role={decorative ? undefined : 'img'}
+    aria-label={decorative ? undefined : '!'}
+    aria-hidden={decorative ? 'true' : undefined}
+    style={`--identity-size: ${refusalSize}px;`}>!</span
   >
 {:else}
   <span
     class="epic-mark"
     data-mark="epic"
-    role="img"
-    aria-label={letters}
+    role={decorative ? undefined : 'img'}
+    aria-label={decorative ? undefined : letters}
+    aria-hidden={decorative ? 'true' : undefined}
     title={letters}
     data-hue={hue}
     data-tone={mark.tone ?? ''}
@@ -107,6 +134,10 @@
     align-self: end;
     justify-self: start;
     background-color: var(--identity-fill);
+    /* The ring is the ground's colour, never an identity colour: a place on another ground sets
+       --identity-ring to it. */
+    box-shadow: 0 0 0 max(1px, calc(var(--identity-size) * 0.06))
+      var(--identity-ring, var(--color-bg-surface));
     color: var(--identity-ink);
     font-weight: var(--weight-semibold);
     line-height: 1;

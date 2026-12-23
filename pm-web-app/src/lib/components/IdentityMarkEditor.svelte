@@ -1,0 +1,164 @@
+<script lang="ts">
+  import {
+    apiClient,
+    identityMarkRefusalOf,
+    type IdentityMarkRecord,
+    type IdentityMarkRefusal,
+  } from '../api/client';
+  import { sameMark } from '../display/identityMark';
+  import { t } from '../i18n';
+  import Button from './Button.svelte';
+  import FormStatus from './FormStatus.svelte';
+  import IdentityMarkChoice from './IdentityMarkChoice.svelte';
+
+  /**
+   * The identity mark of a project or an epic that exists, with its own _Save the mark_
+   * (project-onboarding.adoc and starting-work.adoc, the identity mark): the fields of the form the
+   * mark was chosen in, opened on the mark the subject holds, and one act that sets it.
+   *
+   * The mark is no part of the project's settings record or of the epic's values, so it is saved by
+   * its own act and never with theirs. A pair in use stays in the field with its holder and the
+   * free pairs; the runtime announces a saved mark with its event, which the places that draw it
+   * follow.
+   */
+  interface Props {
+    /** Whose mark it is. */
+    subject: 'project' | 'epic';
+    /** The project, or the project of the epic. */
+    projectId: string;
+    /** For an epic: its id, which the act addresses. */
+    epicId?: string | null;
+    /** For an epic: its title, which its letters are proposed from. */
+    title?: string;
+    /** The mark the subject holds, where it holds one, or the one a refused act asked for. */
+    current?: IdentityMarkRecord | null;
+    /** The refusal the editor opens on, where the act that led here was refused for its pair. */
+    refused?: IdentityMarkRefusal | null;
+    /** Whether the act that led here failed for another reason: the editor opens saying so. */
+    failed?: boolean;
+    /** Whether the fields and the act are disabled. */
+    disabled?: boolean;
+    /** Reports the mark the runtime keeps after a save. */
+    onsaved?: (mark: IdentityMarkRecord) => void;
+    /** The test id of the editor's root; its parts carry it as a prefix. */
+    testid?: string;
+  }
+
+  let {
+    subject,
+    projectId,
+    epicId = null,
+    title = '',
+    current = null,
+    refused = null,
+    failed = false,
+    disabled = false,
+    onsaved,
+    testid = 'mark-editor',
+  }: Props = $props();
+
+  /** The mark to send, or `null` while its letters are no pair. */
+  let chosen = $state<IdentityMarkRecord | null>(openingMark());
+  let refusal = $state<IdentityMarkRefusal | null>(openingRefusal());
+  let showErrors = $state(false);
+  let saving = $state(false);
+  let result = $state<'saved' | 'failed' | null>(openingResult());
+
+  const statusText = $derived.by(() => {
+    if (result === 'saved') return $t('common.mark.saved');
+    if (result === 'failed') return $t('common.mark.save_failed');
+    return '';
+  });
+
+  /** @returns the mark the editor opens on */
+  function openingMark(): IdentityMarkRecord | null {
+    return current ? { ...current } : null;
+  }
+
+  /** @returns the result the editor opens on */
+  function openingResult(): 'failed' | null {
+    return failed && !refused ? 'failed' : null;
+  }
+
+  /** @returns the refusal the editor opens on */
+  function openingRefusal(): IdentityMarkRefusal | null {
+    return refused;
+  }
+
+  /**
+   * @param mark the mark to send now
+   */
+  function onChosen(mark: IdentityMarkRecord | null): void {
+    // The result stands until the mark changes: the proposal arriving reports the same mark again.
+    if (!sameMark(mark, chosen)) result = null;
+    chosen = mark;
+  }
+
+  /** Sets the mark; an unfinished pair is named in its field and nothing is sent. */
+  async function save(): Promise<void> {
+    if (saving) return;
+    const mark = chosen;
+    if (!mark || (subject === 'epic' && !epicId)) {
+      showErrors = true;
+      return;
+    }
+    saving = true;
+    result = null;
+    try {
+      const answer =
+        subject === 'epic' && epicId
+          ? await apiClient.setEpicMark(epicId, mark)
+          : await apiClient.setProjectMark(projectId, mark);
+      refusal = null;
+      showErrors = false;
+      result = 'saved';
+      onsaved?.(answer.mark ?? mark);
+    } catch (failure: unknown) {
+      refusal = identityMarkRefusalOf(failure);
+      // A pair in use is said in its field, with the free pairs; any other failure by the form.
+      result = refusal ? null : 'failed';
+    } finally {
+      saving = false;
+    }
+  }
+</script>
+
+<div class="mark-editor" data-testid={testid}>
+  <IdentityMarkChoice
+    {subject}
+    {projectId}
+    {epicId}
+    {title}
+    {current}
+    {refusal}
+    {showErrors}
+    disabled={disabled || saving}
+    onchange={onChosen}
+    testid={`${testid}-field`}
+  />
+  <FormStatus message={statusText} tone={result === 'failed' ? 'danger' : 'success'} />
+  <div class="mark-editor__actions">
+    <Button
+      variant="secondary"
+      {disabled}
+      loading={saving}
+      on:click={save}
+      data-testid={`${testid}-save`}
+    >
+      {$t('common.mark.save')}
+    </Button>
+  </div>
+</div>
+
+<style>
+  .mark-editor {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .mark-editor__actions {
+    display: flex;
+    justify-content: flex-start;
+  }
+</style>

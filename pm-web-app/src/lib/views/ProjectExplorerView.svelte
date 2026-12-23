@@ -22,6 +22,9 @@
   import TextField from '../components/TextField.svelte';
   import Icon from '../components/Icon.svelte';
   import KindMark from '../components/KindMark.svelte';
+  import SubjectMark from '../components/SubjectMark.svelte';
+  import IdentityMarkEditor from '../components/IdentityMarkEditor.svelte';
+  import { sameMark } from '../display/identityMark';
   import RowLink from '../components/RowLink.svelte';
   import RowMenu from '../components/RowMenu.svelte';
   import StatusLabel from '../components/StatusLabel.svelte';
@@ -180,6 +183,26 @@
   const selectedProject = $derived.by(() => {
     if (!requestedProjectId) return null;
     return listProjects.find((p) => p.project_id === requestedProjectId) ?? null;
+  });
+
+  /**
+   * The identity mark of the project the page shows: the one its own record carries, and until that
+   * is read the one of its row in the list.
+   */
+  const selectedProjectMark = $derived(
+    (detail?.project_id === requestedProjectId ? detail?.mark : undefined) ??
+      selectedProject?.mark ??
+      null,
+  );
+
+  // The trail and the tab's icon draw the mark of the project the page is on.
+  $effect(() => {
+    if ($runtimeStore.currentRoute !== 'project' || !requestedProjectId) return;
+    const held = $runtimeStore.currentProjectMark ?? null;
+    if (held?.projectId === requestedProjectId && sameMark(held.mark, selectedProjectMark)) return;
+    const projectId = requestedProjectId;
+    const mark = selectedProjectMark;
+    runtimeStore.update((s) => ({ ...s, currentProjectMark: { projectId, mark } }));
   });
 
   /** Whether the list holds nothing: the empty state carries the only act, with no filter or sort. */
@@ -1004,7 +1027,7 @@
       current={project.project_id === requestedProjectId}
     >
       {#snippet kind()}
-        <KindMark kind="project" wordHidden />
+        <SubjectMark kind="project" mark={project.mark} decorative />
       {/snippet}
       {#snippet tags()}
         <span class="project-counts text-xs text-secondary">
@@ -1350,7 +1373,13 @@
             </Button>
           </div>
           <div class="project-page__identity">
-            <KindMark kind="project" />
+            <SubjectMark
+              kind="project"
+              mark={selectedProjectMark}
+              size={24}
+              decorative
+              wordHidden={false}
+            />
             <div class="project-page__names">
               <h1 class="project-page__title" id="project-page-title">
                 {selectedProject.display_name}
@@ -1422,7 +1451,12 @@
                   {#each detail.epics as epic (epic.epic_id)}
                     <li>
                       <RowLink href={`/epics/${epic.epic_id}`} title={epic.title}>
-                        {#snippet kind()}<KindMark kind="epic" wordHidden />{/snippet}
+                        {#snippet kind()}<SubjectMark
+                            kind="epic"
+                            mark={epic.mark}
+                            projectMark={selectedProjectMark}
+                            decorative
+                          />{/snippet}
                         {#snippet tags()}
                           {#if (epic.needs_operator_count ?? 0) > 0}
                             <ReasonBadge
@@ -1657,6 +1691,20 @@
                   {/each}
                 </ul>
               {/if}
+            {/if}
+
+            {#if !selectedProject.is_released && detail?.project_id === selectedProject.project_id}
+              <section class="settings-section" data-testid="project-mark-section">
+                <h2 class="section-title">{$t('common.mark.title')}</h2>
+                {#key selectedProject.project_id}
+                  <IdentityMarkEditor
+                    subject="project"
+                    projectId={selectedProject.project_id}
+                    current={detail.mark ?? null}
+                    testid="project-mark-editor"
+                  />
+                {/key}
+              </section>
             {/if}
 
             <section class="settings-section" data-testid="project-process-section">
@@ -1964,6 +2012,27 @@
 
   .project-row--draggable {
     cursor: grab;
+  }
+
+  /*
+   * A narrow project row gives its name the whole first line. A project row carries three acts (the
+   * favourite, Add a plan, the row menu), 219 px of them in German, which left the name 53 px of a
+   * 320 px row. Below 32rem the acts stand on a line of their own at the row's right end, after the
+   * tags and the detail, in the order the markup has them. The query is the row's own (RowLink is
+   * the container), so the list column beside an open project page gets it in a wide window too.
+   */
+  @container (max-width: 32rem) {
+    .project-row :global(.row-link__grid--kind) {
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas:
+        'kind title'
+        'tags tags';
+    }
+
+    .project-row :global(.row-link__acts) {
+      grid-area: auto;
+      grid-column: 1 / -1;
+    }
   }
 
   .project-counts {

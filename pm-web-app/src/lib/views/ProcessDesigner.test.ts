@@ -4632,6 +4632,183 @@ describe('ProcessDesigner: quiet validation, the band, the gutter, placing and t
     await run('phase-6-finalize', 'copy');
   });
 
+  /** One finding on line 2, as a level's own rule would report it. */
+  const lineTwoFinding: WorkflowValidationResult = {
+    ...validResult,
+    valid: false,
+    findings: [
+      {
+        stage: 'rules',
+        rule: 'INV-FIN-1',
+        line: 2,
+        column: 1,
+        severity: 'error',
+        message: 'a finding on line two',
+      },
+    ],
+  };
+
+  /** @returns the gutter's line buttons as they are drawn now */
+  function gutterLines(): HTMLButtonElement[] {
+    return Array.from(
+      screen
+        .getByTestId('designer-gutter')
+        .querySelectorAll<HTMLButtonElement>('button.gutter-line'),
+    );
+  }
+
+  /**
+   * @param editor the text field
+   * @returns the 1-based line the text cursor stands on
+   */
+  function cursorLineOf(editor: HTMLTextAreaElement): number {
+    return editor.value.slice(0, editor.selectionStart).split('\n').length;
+  }
+
+  /**
+   * Runs a test body at the phone width.
+   *
+   * @param body the test body
+   */
+  async function atPhoneWidth(body: () => Promise<void>): Promise<void> {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(max-width: 767px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      await body();
+    } finally {
+      window.matchMedia = original;
+    }
+  }
+
+  it('restores the cached answer into the marks when the text returns to it in the scope it was validated in', async () => {
+    const validateSpy = vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue(lineTwoFinding);
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await waitFor(() => expect(gutterLines()[1]).toHaveClass('gutter-line--finding'));
+    validateSpy.mockClear();
+    vi.useFakeTimers();
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+
+    await fireEvent.input(editor, { target: { value: `${finalizeText}state away\n` } });
+    await tick();
+    expect(gutterLines()[1]).not.toHaveClass('gutter-line--finding');
+    await fireEvent.input(editor, { target: { value: finalizeText } });
+    await vi.advanceTimersByTimeAsync(1000);
+    await tick();
+
+    expect(validateSpy).not.toHaveBeenCalled();
+    expect(gutterLines()[1]).toHaveClass('gutter-line--finding');
+  });
+
+  it('requests a validation for the same text in another project instead of restoring the answer cached for the first', async () => {
+    const validateSpy = vi
+      .spyOn(apiClient, 'validateWorkflow')
+      .mockImplementation((request) =>
+        Promise.resolve(request.project === 'pm-mcp-clients' ? lineTwoFinding : validResult),
+      );
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await waitFor(() =>
+      expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'),
+    );
+    await fireEvent.click(screen.getByTestId('place-button'));
+    await fireEvent.click(screen.getByRole('radio', { name: /In the project pm-mcp-clients/ }));
+    await fireEvent.click(screen.getByTestId('place-compare'));
+    // The comparison validated the text in the project and returned its finding to the editor.
+    await waitFor(() => expect(gutterLines()[1]).toHaveClass('gutter-line--finding'));
+    expect(validateSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({ project: 'pm-mcp-clients', text: finalizeText }),
+    );
+    validateSpy.mockClear();
+    vi.useFakeTimers();
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+
+    await fireEvent.input(editor, { target: { value: `${finalizeText}state away\n` } });
+    await tick();
+    await fireEvent.input(editor, { target: { value: finalizeText } });
+    await vi.advanceTimersByTimeAsync(1000);
+    await tick();
+
+    // The designer shows this machine's scope, so the project's cached answer is not its answer.
+    expect(validateSpy).toHaveBeenCalledTimes(1);
+    expect(validateSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({ project: null, text: finalizeText }),
+    );
+    expect(gutterLines()[1]).not.toHaveClass('gutter-line--finding');
+  });
+
+  it('applies the line chosen on another phone tab to the text once the Text tab has mounted it', async () => {
+    await atPhoneWidth(async () => {
+      render(ProcessDesigner);
+      await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+      await fireEvent.click(screen.getByTestId('validate-button'));
+      await waitFor(() => expect(screen.getByTestId('validation-valid')).toBeInTheDocument());
+
+      await fireEvent.click(screen.getByRole('tab', { name: 'Flow' }));
+      expect(screen.queryByTestId('workflow-text')).toBeNull();
+      await fireEvent.click(await screen.findByTestId('outline-state-finalize.review'));
+
+      await fireEvent.click(screen.getByRole('tab', { name: 'Text' }));
+      const editor = (await screen.findByTestId('workflow-text')) as HTMLTextAreaElement;
+
+      // `state finalize.review` is line 9 of the text; a text field mounted without the pending
+      // cursor keeps its selection where the browser put it, not on that line.
+      await waitFor(() => expect(cursorLineOf(editor)).toBe(9));
+      expect(editor.selectionEnd).toBe(editor.selectionStart);
+      expect(gutterLines()[8]).toHaveClass('gutter-line--active');
+      expect(document.activeElement).not.toBe(editor);
+    });
+  });
+
+  it('opens the Text tab on the phone and puts the cursor and the focus on the line of a finding chosen from the band', async () => {
+    await atPhoneWidth(async () => {
+      vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+        ...lineTwoFinding,
+        findings: [{ ...lineTwoFinding.findings[0], line: 9 }],
+      });
+      render(ProcessDesigner);
+      await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+      await fireEvent.click(screen.getByTestId('validate-button'));
+      await waitFor(() => expect(screen.getByTestId('validation-summary')).toBeInTheDocument());
+
+      await fireEvent.click(screen.getByRole('tab', { name: 'Flow' }));
+      expect(screen.queryByTestId('workflow-text')).toBeNull();
+      await fireEvent.click(screen.getByTestId('validation-toggle'));
+      await fireEvent.click(within(screen.getByTestId('finding-0')).getByRole('button'));
+
+      const editor = (await screen.findByTestId('workflow-text')) as HTMLTextAreaElement;
+      expect(screen.getByRole('tab', { name: 'Text' })).toHaveAttribute('aria-selected', 'true');
+      await waitFor(() => expect(cursorLineOf(editor)).toBe(9));
+      expect(document.activeElement).toBe(editor);
+    });
+  });
+
+  it('puts the cursor and the focus on the line of a finding chosen from the band beside the text', async () => {
+    vi.spyOn(apiClient, 'validateWorkflow').mockResolvedValue({
+      ...lineTwoFinding,
+      findings: [{ ...lineTwoFinding.findings[0], line: 9 }],
+    });
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await waitFor(() => expect(screen.getByTestId('validation-summary')).toBeInTheDocument());
+    const editor = screen.getByTestId('workflow-text') as HTMLTextAreaElement;
+
+    await fireEvent.click(screen.getByTestId('validation-toggle'));
+    await fireEvent.click(within(screen.getByTestId('finding-0')).getByRole('button'));
+
+    expect(cursorLineOf(editor)).toBe(9);
+    expect(gutterLines()[8]).toHaveClass('gutter-line--active');
+    expect(document.activeElement).toBe(editor);
+  });
+
   it('reads the drawer rule and the phone rule of the panel from the component style', () => {
     const drawer = blockOf(stylesheet, '@container designer (max-width: 63.99rem)');
     expect(ruleOf(drawer, '.designer__panel')).toMatch(/display:\s*none\s*;/);

@@ -33,16 +33,9 @@ const ACT_WORD: Record<SupportedKind, readonly [string, string]> = {
   cleanup_due: ['Clean up', 'Aufräumen'],
   other: ['Open', 'Öffnen'],
 };
-const UNKNOWN_ACT_WORDS: ReadonlyArray<readonly [string, string, string]> = [
-  ['overdue', 'Check', 'Nachsehen'],
-  ['something_new', 'Open', 'Öffnen'],
-];
-const ACT_WORDS: ReadonlyArray<readonly [string, string, string]> = [
-  ...ATTENTION_KINDS.map(
-    (kind) => [kind, ACT_WORD[kind][0], ACT_WORD[kind][1]] as const,
-  ),
-  ...UNKNOWN_ACT_WORDS,
-];
+const ACT_WORDS: ReadonlyArray<readonly [SupportedKind, string, string]> = ATTENTION_KINDS.map(
+  (kind) => [kind, ACT_WORD[kind][0], ACT_WORD[kind][1]] as const,
+);
 
 /**
  * The start page's list (needs-and-find.adoc, The List in the Frame): the rows in the served order,
@@ -205,7 +198,106 @@ describe('InboxView component', () => {
 
     const row = screen.getByTestId('inbox-row');
     expect(row.querySelector('a')).toHaveAttribute('href', '/system/cleanup');
-    expect(within(row).getByRole('button', { name: 'Clean up' })).toBeInTheDocument();
+    // The machine's own item has no title, so its act is named by the item's own word.
+    expect(
+      within(row).getByRole('button', { name: 'Clean up: cleanup' }).textContent?.trim(),
+    ).toBe('Clean up');
+  });
+
+  describe('three decisions of one plan', () => {
+    const DECISIONS = ['Q-009', 'Q-010', 'Q-011'] as const;
+
+    /** Seeds three decisions that differ in nothing but the decision their link names. */
+    function seedDecisionsOfOnePlan(): void {
+      seedList(
+        DECISIONS.map((id) =>
+          itemOf({
+            kind: 'decision',
+            link: `/api/v1/decisions/${id}`,
+            project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients' },
+            epic: { id: 'relay-hardening', title: 'Relay Hardening' },
+            plan: { id: 'drop-legacy-api', title: 'Drop the legacy endpoints' },
+            blocks: 'plan',
+          }),
+        ),
+      );
+    }
+
+    /**
+     * @param row one row of the list
+     * @returns the row's own text, as a person reads it, with its whitespace collapsed
+     */
+    function textOf(row: HTMLElement): string {
+      return (row.textContent ?? '').replace(/\s+/g, ' ').trim();
+    }
+
+    it('tells their rows apart by the decision’s id in the detail line', () => {
+      seedDecisionsOfOnePlan();
+
+      render(InboxView);
+
+      const rows = screen.getAllByTestId('inbox-row');
+      expect(rows).toHaveLength(3);
+      // One plan, one title: the title alone cannot tell the rows apart.
+      for (const row of rows) {
+        expect(row.querySelector('.row-link__title')?.textContent?.trim()).toBe(
+          'Drop the legacy endpoints',
+        );
+      }
+      expect(new Set(rows.map(textOf)).size).toBe(3);
+      DECISIONS.forEach((id, index) => {
+        const detail = within(rows[index]).getByTestId('inbox-detail');
+        expect(within(detail).getByTestId('inbox-decision-id').textContent?.trim()).toBe(id);
+        // The id leads the line, before the path of the object the decision belongs to.
+        expect(textOf(detail).startsWith(`${id} pm-mcp-clients › Relay Hardening`)).toBe(true);
+      });
+    });
+
+    it.each([
+      ['en', 'Decide'],
+      ['de', 'Entscheiden'],
+    ] as const)('names each act with the row’s title and the decision’s id (%s)', (locale, word) => {
+      currentLocale.set(locale);
+      messagesStore.set(loadMessages(locale));
+      seedDecisionsOfOnePlan();
+
+      render(InboxView);
+
+      const acts = screen.getAllByTestId('inbox-row').map((row) => within(row).getByRole('button'));
+      const names = acts.map((act) => act.getAttribute('aria-label'));
+      expect(names).toEqual(DECISIONS.map((id) => `${word}: Drop the legacy endpoints, ${id}`));
+      expect(new Set(names).size).toBe(3);
+      for (const id of DECISIONS) {
+        // The name a screen reader announces finds exactly one act.
+        expect(
+          screen
+            .getByRole('button', { name: `${word}: Drop the legacy endpoints, ${id}` })
+            .textContent?.trim(),
+        ).toBe(word);
+      }
+      currentLocale.set('en');
+      messagesStore.set(loadMessages('en'));
+    });
+
+    it('shows no id for a decision whose link names its plan', () => {
+      seedList([
+        itemOf({
+          kind: 'decision',
+          link: '/api/v1/plans/drop-legacy-api',
+          project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients' },
+          plan: { id: 'drop-legacy-api', title: 'Drop the legacy endpoints' },
+          blocks: 'plan',
+        }),
+      ]);
+
+      render(InboxView);
+
+      const row = screen.getByTestId('inbox-row');
+      expect(within(row).queryByTestId('inbox-decision-id')).toBeNull();
+      expect(
+        within(row).getByRole('button', { name: 'Decide: Drop the legacy endpoints' }),
+      ).toBeInTheDocument();
+    });
   });
 
   it('names the act each kind asks for in the right slot and keeps a decision row’s title', () => {
@@ -215,7 +307,7 @@ describe('InboxView component', () => {
       seedList(
         ACT_WORDS.map(([kind]) =>
           itemOf({
-            kind: kind as AttentionItem['kind'],
+            kind,
             link:
               kind === 'decision' ? '/api/v1/decisions/Q-009' : `/api/v1/plans/plan-${kind}`,
             project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients' },
@@ -230,7 +322,14 @@ describe('InboxView component', () => {
       ACT_WORDS.forEach(([kind, en, de], index) => {
         const row = rows[index];
         const act = within(row).getByRole('button');
-        expect(act.textContent?.trim(), `${locale}: ${kind}`).toBe(locale === 'en' ? en : de);
+        const word = locale === 'en' ? en : de;
+        expect(act.textContent?.trim(), `${locale}: ${kind}`).toBe(word);
+        // The accessible name starts with the word as it is shown, then names the row.
+        expect(act.getAttribute('aria-label'), `${locale}: ${kind}`).toBe(
+          kind === 'decision'
+            ? `${word}: Drop the legacy endpoints, Q-009`
+            : `${word}: Drop the legacy endpoints`,
+        );
         // The right slot names the act, never the row's own title again.
         expect(act.textContent?.trim(), `${locale}: ${kind}`).not.toBe('Drop the legacy endpoints');
         // A decision row carries its title beside the act word.
@@ -242,6 +341,126 @@ describe('InboxView component', () => {
     }
     currentLocale.set('en');
     messagesStore.set(loadMessages('en'));
+  });
+
+  describe('the identity marks of the rows', () => {
+    const CL = { letters: 'CL', colour: 'indigo' };
+    const RH = { letters: 'RH', colour: 'tone:1' };
+
+    it('puts the project’s mark first in a row of a plan, named by its letters, before the plan’s icon', () => {
+      seedList([
+        itemOf({
+          kind: 'decision',
+          link: '/api/v1/plans/drop-legacy-api',
+          project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients', mark: CL },
+          plan: { id: 'drop-legacy-api', title: 'Drop the legacy endpoints' },
+          blocks: 'plan',
+        }),
+      ]);
+
+      render(InboxView);
+
+      const marks = screen.getByTestId('inbox-row').querySelector('.inbox__marks') as HTMLElement;
+      // The row's title names the plan, not the project: the letters are the mark's name here.
+      const mark = within(marks).getByRole('img', { name: 'CL' });
+      const icon = marks.querySelector('.kind-mark') as HTMLElement;
+      expect(icon).toHaveAttribute('data-kind', 'plan');
+      expect(mark.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('draws the epic’s mark on its project’s tile in place of the epic icon in a row of an epic', () => {
+      seedList([
+        itemOf({
+          kind: 'held',
+          link: '/api/v1/epics/relay-hardening',
+          project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients', mark: CL },
+          epic: { id: 'relay-hardening', title: 'Relay Hardening', mark: RH },
+          blocks: 'epic',
+        }),
+      ]);
+
+      render(InboxView);
+
+      const row = screen.getByTestId('inbox-row');
+      const mark = row.querySelector('.epic-mark') as HTMLElement;
+      expect(mark).toHaveAttribute('title', 'RH');
+      // The epic's title follows, so the letters are not read before it; the kind's word stays.
+      expect(mark).toHaveAttribute('aria-hidden', 'true');
+      expect(row.querySelector('.kind-mark')).toBeNull();
+      expect(row.querySelector('.subject-mark')).toHaveTextContent('epic');
+    });
+
+    it('draws the project’s mark in place of the project icon in a row of the project itself', () => {
+      seedList([
+        itemOf({
+          kind: 'setup',
+          link: '/api/v1/projects/pm-mcp-clients',
+          project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients', mark: CL },
+          blocks: 'setup',
+        }),
+      ]);
+
+      render(InboxView);
+
+      const row = screen.getByTestId('inbox-row');
+      expect(row.querySelector('.identity-mark')).toHaveAttribute('title', 'CL');
+      expect(row.querySelectorAll('.identity-mark')).toHaveLength(1);
+      expect(row.querySelector('.kind-mark')).toBeNull();
+    });
+
+    it('draws the kind icon, and no mark, for a project and an epic whose records carry none', () => {
+      seedList([
+        itemOf({
+          kind: 'decision',
+          link: '/api/v1/plans/drop-legacy-api',
+          project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients' },
+          plan: { id: 'drop-legacy-api', title: 'Drop the legacy endpoints' },
+          blocks: 'plan',
+        }),
+        itemOf({
+          kind: 'held',
+          link: '/api/v1/epics/relay-hardening',
+          project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients' },
+          epic: { id: 'relay-hardening', title: 'Relay Hardening' },
+          blocks: 'epic',
+        }),
+        itemOf({
+          kind: 'setup',
+          link: '/api/v1/projects/pm-mcp-core',
+          project: { id: 'pm-mcp-core', title: 'pm-mcp-core' },
+          blocks: 'setup',
+        }),
+      ]);
+
+      render(InboxView);
+
+      const rows = screen.getAllByTestId('inbox-row');
+      expect(document.querySelector('.identity-mark, .epic-mark')).toBeNull();
+      expect(
+        rows.map((row) =>
+          Array.from(row.querySelectorAll('.kind-mark')).map((icon) => icon.getAttribute('data-kind')),
+        ),
+      ).toEqual([['plan'], ['epic'], ['project']]);
+    });
+
+    it('draws the mark of each project with running work in the empty list', async () => {
+      seedList([]);
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue({
+        projects: [
+          projectOf({ project_id: 'pm-mcp-clients', active_plans_count: 2, mark: CL }),
+          projectOf({ project_id: 'pm-mcp-core', active_epics_count: 1 }),
+        ],
+      });
+
+      render(InboxView);
+
+      const running = await screen.findByTestId('inbox-running-projects');
+      const rows = within(running).getAllByRole('listitem');
+      expect(rows[0].querySelector('.identity-mark')).toHaveAttribute('title', 'CL');
+      expect(rows[0].querySelector('.kind-mark')).toBeNull();
+      expect(rows[1].querySelector('.identity-mark')).toBeNull();
+      expect(rows[1].querySelector('.kind-mark')).toHaveAttribute('data-kind', 'project');
+    });
   });
 
   it('names the empty list and the running work per project', async () => {

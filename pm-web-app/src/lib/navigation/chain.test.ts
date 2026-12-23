@@ -249,6 +249,79 @@ describe('the navigation chain (PLAN-144 D2)', () => {
     });
   });
 
+  describe('the identity marks of the chain', () => {
+    const CL = { letters: 'CL', colour: 'indigo' };
+    const RH = { letters: 'RH', colour: 'tone:1' };
+
+    it('gives the project and the epic of a plan the marks its process carries', () => {
+      const chain = buildChain('plan', {
+        plan: {
+          ...mockProcessTree,
+          project: { ...mockProcessTree.project, mark: CL },
+          epic: { epic_id: 'relay-hardening', title: 'Relay Hardening', mark: RH },
+        },
+      });
+
+      expect(chain[1]).toMatchObject({ kind: 'project', mark: CL });
+      expect(chain[2]).toMatchObject({ kind: 'epic', mark: RH, projectMark: CL });
+      // The lens and the plan are no project and no epic: they keep their kind icon.
+      expect(chain[0].mark).toBeUndefined();
+      expect(chain[3].mark).toBeUndefined();
+    });
+
+    it('gives the epic of the epic route its mark and its project mark from the resource', () => {
+      const chain = buildChain('epic', {
+        epic: { ...mockEpicResource, mark: RH, project_mark: CL },
+        epicTitle: 'Relay Hardening',
+      });
+
+      expect(chain[1]).toMatchObject({ kind: 'project', mark: CL });
+      expect(chain[2]).toMatchObject({ kind: 'epic', mark: RH, projectMark: CL });
+    });
+
+    it('never lends the resource of another epic its mark', () => {
+      const chain = buildChain('epic', {
+        epic: { ...mockEpicResource, mark: RH, project_mark: CL },
+        epicId: 'another-epic',
+      });
+
+      expect(chain.at(-1)).toMatchObject({ kind: 'epic', title: 'another-epic' });
+      expect(chain.at(-1)?.mark).toBeUndefined();
+    });
+
+    it.each(['overview', 'project'] as const)(
+      'gives the project of the %s route the mark a view read for it',
+      (route) => {
+        const chain = buildChain(route, {
+          projectId: 'pm-mcp-clients',
+          projectDisplayName: 'pm-mcp-clients',
+          projectMark: { projectId: 'pm-mcp-clients', mark: CL },
+        });
+
+        expect(chain.at(-1)).toMatchObject({ kind: 'project', mark: CL });
+        // The lens of the Projects page is the list, not a project: it carries no mark.
+        expect(chain[0].mark).toBeUndefined();
+      },
+    );
+
+    it('never lends a mark read for another project', () => {
+      const chain = buildChain('project', {
+        projectId: 'pm-mcp-core',
+        projectMark: { projectId: 'pm-mcp-clients', mark: CL },
+      });
+
+      expect(chain.at(-1)?.mark).toBeUndefined();
+    });
+
+    it('carries no mark member for records without a mark', () => {
+      const chain = buildChain('plan', { plan: mockProcessTree });
+
+      expect(chain.every((segment) => !('mark' in segment) && !('projectMark' in segment))).toBe(
+        true,
+      );
+    });
+  });
+
   it('returns no Up for the unfilled lens list', () => {
     const chain = buildChain('overview', {});
 

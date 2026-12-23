@@ -10,6 +10,8 @@
   import FilterInput from '../components/FilterInput.svelte';
   import WorkControlPanel from '../components/WorkControlPanel.svelte';
   import KindMark from '../components/KindMark.svelte';
+  import SubjectMark from '../components/SubjectMark.svelte';
+  import { changesIdentityMark } from '../stores/refreshEvents';
   import ReasonBadge from '../components/ReasonBadge.svelte';
   import PhaseLabel from '../components/PhaseLabel.svelte';
   import StatusLabel from '../components/StatusLabel.svelte';
@@ -31,6 +33,7 @@
     apiClient,
     type ActionAvailability,
     type ProjectSummary,
+    type IdentityMarkRecord,
     type ProjectDetailResponse,
     type ActivePlanSummary,
     type ActiveEpicSummary,
@@ -255,6 +258,27 @@
     projects.find((p) => p.project_id === selectedProjectId) ??
     (pinnedProject && pinnedProject.project_id === selectedProjectId ? pinnedProject : null);
 
+  /** The mark of the selected project: its row's, or the one its detail carries. */
+  $: selectedProjectMark =
+    selectedProject?.mark ?? (detail?.project_id === selectedProjectId ? detail?.mark : null) ?? null;
+
+  // The trail and the tab's icon draw the mark of the project the lens is narrowed to; the store
+  // keeps it with the project it was read for, and is written only when it changed.
+  $: publishProjectMark(selectedProjectId, selectedProjectMark);
+
+  /**
+   * @param projectId the selected project
+   * @param mark its identity mark, or `null` when its record carries none
+   */
+  function publishProjectMark(projectId: string | null, mark: IdentityMarkRecord | null): void {
+    const held = get(runtimeStore).currentProjectMark ?? null;
+    if (projectId === null) return;
+    if (held?.projectId === projectId && JSON.stringify(held.mark ?? null) === JSON.stringify(mark)) {
+      return;
+    }
+    runtimeStore.update((s) => ({ ...s, currentProjectMark: { projectId, mark } }));
+  }
+
   function syncFromAddress(address: RuntimeState): void {
     const focus = address.overviewFocus;
     if (focus === 'plans') {
@@ -392,7 +416,9 @@
         event === 'phase.changed' ||
         event === 'activity.changed' ||
         event === 'needs_operator.changed' ||
-        event === 'task.off_track'
+        event === 'task.off_track' ||
+        // The rows carry the marks of the projects and the epics, and only the read carries one.
+        changesIdentityMark(event)
       ) {
         void refreshAll();
       }
@@ -1160,7 +1186,11 @@
               title={pinnedProject.display_name}
               current
             >
-              {#snippet kind()}<KindMark kind="project" wordHidden />{/snippet}
+              {#snippet kind()}<SubjectMark
+                  kind="project"
+                  mark={pinnedProject?.mark}
+                  decorative
+                />{/snippet}
               {#snippet tags()}
                 <span class="project-row__pinned-reason">{$t('web.nav.pinned.ended')}</span>
               {/snippet}
@@ -1180,7 +1210,7 @@
               title={proj.display_name}
               current={proj.project_id === selectedProjectId}
             >
-              {#snippet kind()}<KindMark kind="project" wordHidden />{/snippet}
+              {#snippet kind()}<SubjectMark kind="project" mark={proj.mark} decorative />{/snippet}
               {#snippet tags()}
                 {#if proj.needs_operator_count > 0 || proj.setup_needs_operator}
                   <ReasonBadge
@@ -1300,7 +1330,17 @@
                   {#each filteredEndedItems as item (endedKeyOf(item))}
                     <tr class="ended-row" data-testid="ended-item">
                       <td>
-                        <KindMark kind={item.kind === 'epic' ? 'epic' : 'plan'} />
+                        {#if item.kind === 'epic'}
+                          <SubjectMark
+                            kind="epic"
+                            mark={item.mark}
+                            projectMark={endedPage?.mark ?? selectedProjectMark}
+                            decorative
+                            wordHidden={false}
+                          />
+                        {:else}
+                          <KindMark kind="plan" />
+                        {/if}
                       </td>
                       <td>
                         <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
@@ -1403,7 +1443,11 @@
         <!-- Project Title Bar & Controls -->
         <div class="project-header">
           <div class="project-header__info">
-            <h1 class="project-title">{selectedProject.display_name}</h1>
+            <h1 class="project-title">
+              <!-- The head names the project: its mark stands first, hidden beside the name. -->
+              <SubjectMark kind="project" mark={selectedProjectMark} size={24} alone decorative />
+              {selectedProject.display_name}
+            </h1>
             <span class="project-header__counts">{formatProjectCounts(selectedProject)}</span>
           </div>
 
@@ -1639,7 +1683,13 @@
                           onclick={(event) => onEpicRowClick(event, epicIdOf(epic))}
                         >
                           <RowLink href={`/epics/${epicIdOf(epic)}`} title={epic.title}>
-                            {#snippet kind()}<KindMark kind="epic" />{/snippet}
+                            {#snippet kind()}<SubjectMark
+                                kind="epic"
+                                mark={epic.mark}
+                                projectMark={selectedProjectMark}
+                                decorative
+                                wordHidden={false}
+                              />{/snippet}
                             {#snippet tags()}
                               {#if getNeedsOperatorCount(epic) > 0}
                                 <span data-testid="needs-badge-epic-{epicIdOf(epic)}">
@@ -1807,14 +1857,21 @@
     font-size: var(--text-sm);
   }
 
+  /* The one rule of the running-work list. Beside the main panel (768 px and wider) the list is
+     bounded to the band below the top bar and scrolls inside it, and a scroll comes to rest on a
+     row's edge. On a phone the bound is removed (the 767 px block below): the list is as long as its
+     rows, the page grows with them, and nothing is left to snap. */
   .project-list {
     display: flex;
     flex-direction: column;
+    max-block-size: var(--view-band-block-size);
     overflow-y: auto;
     scroll-snap-type: y proximity;
   }
 
+  /* A row keeps its height, so the bounded list scrolls instead of squeezing its rows. */
   .project-row {
+    flex: 0 0 auto;
     border-block-end: 1px solid var(--color-border);
     scroll-snap-align: start;
   }
@@ -1865,6 +1922,10 @@
   }
 
   .project-title {
+    /* The mark stands first in the line of the name. */
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     font-size: var(--text-xl);
     font-weight: 700;
     margin: 0 0 var(--space-1) 0;
@@ -2081,7 +2142,13 @@
       width: 100%;
       border-right: none;
       border-bottom: 1px solid var(--color-border);
-      max-height: none;
+    }
+
+    /* The phone half of the list's one rule: no bound, no scroll box of its own and so no snap. */
+    .project-list {
+      max-block-size: none;
+      overflow-y: visible;
+      scroll-snap-type: none;
     }
 
     .overview-main {

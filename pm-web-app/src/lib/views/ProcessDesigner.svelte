@@ -3587,6 +3587,15 @@
     color: var(--color-text-primary);
   }
 
+  /* The row is a flex box, whose `text-overflow` does not reach the text of its items: the code
+     cuts its own text, so a code too long for the row beside its label ends in an ellipsis. */
+  .designer__unit-name > .designer__unit-id {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .designer__unit-level,
   .designer__unit-compiled {
     font-size: var(--text-xs);

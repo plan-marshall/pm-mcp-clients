@@ -37,6 +37,9 @@ describe('epic view events', () => {
     expect(refreshesEpicView('epic.row_changed')).toBe(true);
     expect(refreshesEpicView('epic.auto_changed')).toBe(true);
     expect(refreshesEpicView('hold.cleared')).toBe(true);
+    // A changed mark of the epic, or of its project behind it, is read again.
+    expect(refreshesEpicView('epic.mark_changed')).toBe(true);
+    expect(refreshesEpicView('project.mark_changed')).toBe(true);
     expect(refreshesEpicView('stream.closed')).toBe(false);
     expect(refreshesEpicView('not.a.catalogued.event')).toBe(false);
   });
