@@ -37,8 +37,6 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
-import de.planmarshall.api.process.ActivityEntry;
-import de.planmarshall.api.process.ActivityEntryKind;
 import de.planmarshall.api.process.LeafJob;
 import de.planmarshall.api.process.LeafTask;
 import de.planmarshall.api.process.NodeState;
@@ -61,6 +59,7 @@ import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
+import de.planmarshall.operator.planview.ActivityLines;
 import de.planmarshall.operator.planview.ChangesLevel;
 import de.planmarshall.operator.planview.PlanChangeSizes;
 import de.planmarshall.operator.planview.PlanCompletionLevel;
@@ -131,7 +130,6 @@ public final class PlanCommand implements Callable<Integer> {
     private static final String KEY_ASPECT = "aspect";
     private static final String PHASE = "phase";
     private static final String GLYPH_CHECK = Glyphs.CHECK + " ";
-    private static final String FMT_ACTIVITY_ROW = "  %s  %-9s  %s%n";
     private static final String NODE_ROW_WITH_INFO = "%s%s %s %-30s %s%n";
     private static final String NODE_ROW = "%s%s %s %s%n";
     private static final String SETTINGS_SUFFIX = "/settings";
@@ -623,8 +621,8 @@ public final class PlanCommand implements Callable<Integer> {
                             KEY_DURATION, duration,
                             KEY_TOKENS, tokensStr)));
 
-        for (var entry : act.entries()) {
-            printActivityEntry(out, locale, entry);
+        for (var line : ActivityLines.of(locale, context.clock(), act.entries())) {
+            out.println(line.text());
         }
 
         var offTrack = act.offTrack();
@@ -632,55 +630,6 @@ public final class PlanCommand implements Callable<Integer> {
             printOffTrack(out, locale, offTrack);
         }
         out.flush();
-    }
-
-    private void printActivityEntry(PrintWriter out, String locale, ActivityEntry entry) {
-        var ts = OutputSafety.stripControlSequences(entry.timestamp());
-        switch (ActivityEntryKind.fromValue(entry.kind())) {
-            case MODEL_TEXT -> out.printf(FMT_ACTIVITY_ROW, ts,
-                                MessageCatalogue.format(locale, "plan.activity.kind.text", Map.of()),
-                                OutputSafety.stripControlSequences(entry.content()));
-            case TOOL_CALL -> printToolCall(out, locale, ts, entry);
-            case FILES_CHANGED -> {
-                var files = entry.files().stream().map(OutputSafety::stripControlSequences).toList();
-                out.printf(FMT_ACTIVITY_ROW, ts,
-                                    MessageCatalogue.format(locale, "plan.activity.kind.file_changed", Map.of()),
-                                    String.join(", ", files));
-            }
-            case QUESTIONS_ASKED -> out.printf(FMT_ACTIVITY_ROW, ts,
-                                MessageCatalogue.format(locale, "plan.activity.kind.question", Map.of()),
-                                OutputSafety.stripControlSequences(entry.content()));
-            case LINK -> out.printf(FMT_ACTIVITY_ROW, ts,
-                                MessageCatalogue.format(locale, "plan.activity.kind.link", Map.of()),
-                                OutputSafety.stripControlSequences(entry.toolTarget()));
-            case MODEL_DIFFERS -> printModelDiffers(out, locale, ts, entry);
-            default -> out.printf(FMT_ACTIVITY_ROW, ts, OutputSafety.stripControlSequences(entry.kind()),
-                                OutputSafety.stripControlSequences(entry.content()));
-        }
-    }
-
-    private void printToolCall(PrintWriter out, String locale, String ts, ActivityEntry entry) {
-        var toolName = OutputSafety.stripControlSequences(entry.toolName());
-        var toolTarget = OutputSafety.stripControlSequences(entry.toolTarget());
-        var toolStr = toolName + " " + toolTarget;
-        var failStr = "";
-        if (entry.toolFailed()) {
-            var size = OutputSafety.stripControlSequences(entry.size());
-            failStr = "        " + MessageCatalogue.format(locale, "plan.activity.kind.tool_failed",
-                                Map.of("size", size));
-        }
-        out.printf("  %s  %-9s  %-30s%s%n", ts,
-                            MessageCatalogue.format(locale, "plan.activity.kind.tool_call", Map.of()),
-                            toolStr, failStr);
-    }
-
-    private void printModelDiffers(PrintWriter out, String locale, String ts, ActivityEntry entry) {
-        // The harness answered a turn with another model: name both, information only.
-        var served = OutputSafety.stripControlSequences(entry.servedModel());
-        var launched = OutputSafety.stripControlSequences(entry.launchModel());
-        out.printf(FMT_ACTIVITY_ROW, ts, OutputSafety.stripControlSequences(entry.kind()),
-                            MessageCatalogue.format(locale, "plan.activity.model_differs",
-                                                Map.of("served", served, "launched", launched)));
     }
 
     private void printOffTrack(PrintWriter out, String locale, OffTrackInfo offTrack) {

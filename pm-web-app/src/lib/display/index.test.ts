@@ -45,19 +45,6 @@ describe('displayState', () => {
     expect(displayState('cleanup', 'read_reports')).toBe('Gelesene Berichte');
   });
 
-  it('names an activity kind, including the wire names it aliases', () => {
-    useCatalogue('en');
-    expect(displayState('activity', 'tool_call')).toBe('tool');
-    expect(displayState('activity', 'tool')).toBe('tool');
-    expect(displayState('activity', 'assistant_text')).toBe('wrote');
-    expect(displayState('activity', 'file_changed')).toBe('changed');
-
-    useCatalogue('de');
-    expect(displayState('activity', 'assistant_text')).toBe('schrieb');
-    expect(displayState('activity', 'file_changed')).toBe('geändert');
-    expect(displayState('activity', 'gap')).toBe('entfallen');
-  });
-
   it('names a node kind, which the API sends as a wire value', () => {
     useCatalogue('en');
     expect(displayState('node_kind', 'sub_workflow')).toBe('Sub workflow');

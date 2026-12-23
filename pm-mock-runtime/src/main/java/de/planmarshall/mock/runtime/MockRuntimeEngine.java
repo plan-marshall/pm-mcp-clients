@@ -253,7 +253,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String KEY_SCENARIO = "scenario";
 
     /* The wire and fixture spellings the engine compares against are named once here, each keeping its exact spelling. */
-    private static final String EVENT_TASK_ACTIVITY = "task.activity";
     private static final String KEY_TASK_ID = "task_id";
     private static final String PATH_PROJECT_ONBOARDINGS = "/api/v1/project-onboardings";
     private static final String PATH_SYSTEM = "/api/v1/system";
@@ -731,6 +730,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String FIXTURE_EPIC_INTENT = "/api/v1/epics/relay-hardening/intent";
     private static final String SEGMENT_DECISIONS = "/decisions/";
     private static final String SUFFIX_PROCESS = "/process";
+    private static final String SEGMENT_TASKS = "/tasks/";
+    private static final String SUFFIX_ACTIVITY = "/activity";
+    /** The activity route every task without a route of its own is answered from. */
+    private static final String TEMPLATE_ACTIVITY_PATH = "/api/v1/plans/fix-relay/tasks/TASK-003/activity";
     private static final String CONST_DOMAIN = "domain";
     private static final String CONST_STANDARD = "standard";
     private static final String CONST_COVERAGE = "coverage";
@@ -2795,7 +2798,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         payload.remove(INTERNAL_KEY);
         var scope = scopeOf(event, payload);
 
-        var targets = streamTargetsOf(event, scope, payload);
+        var targets = streamTargetsOf(event, scope);
         var framed = new ArrayList<FramedEvent>();
         synchronized (eventLock) {
             for (var target : targets) {
@@ -2987,9 +2990,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * @return every stream scope the event belongs to: the runtime-wide stream always, the scope it
-     *         names, and the reports or task-activity stream it belongs to
+     *         names, and the reports stream it belongs to. A task's activity stream receives only
+     *         what is sent to it directly: an entry of the journal names no task.
      */
-    private static List<String> streamTargetsOf(String event, EventScope scope, Map<String, Object> payload) {
+    private static List<String> streamTargetsOf(String event, EventScope scope) {
         var targets = new LinkedHashSet<String>();
         targets.add(STREAM_MACHINE);
         switch (scope.kind()) {
@@ -3003,12 +3007,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         if (event.startsWith("report.")) {
             targets.add(STREAM_REPORTS);
-        }
-        if (EVENT_TASK_ACTIVITY.equals(event) && scope.kind() == EventScopeKind.PLAN) {
-            var taskId = stringMember(payload, KEY_TASK_ID);
-            if (taskId != null) {
-                targets.add(STREAM_ACTIVITY_PREFIX + scope.id() + ":" + taskId);
-            }
         }
         return List.copyOf(targets);
     }
@@ -9066,6 +9064,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return new EventScope(EventScopeKind.RUNTIME, null, null);
     }
 
+    /**
+     * Sends the one live entry a task's activity stream opens with: the event {@code activity},
+     * whose payload is one entry of the task's journal in the journal's own form, one position
+     * above the last entry the task's activity read answers: that of its own route, or that of the
+     * template route a task without one is answered from.
+     */
     private void sendActivitySeed(MockEventStream stream, String scope) {
         var rest = scope.substring(STREAM_ACTIVITY_PREFIX.length());
         var separator = rest.indexOf(':');
@@ -9075,25 +9079,62 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         var payload = new LinkedHashMap<String, Object>();
-        payload.put("kind", "assistant_text");
-        payload.put("text", "Analyzing module dependencies...");
-        payload.put("tokens", 450);
-        payload.put("timestamp", Instant.now().toString());
-        if (taskId != null) {
-            payload.put(KEY_TASK_ID, taskId);
-        }
+        payload.put("format_version", 1);
+        payload.put("seq", lastServedActivityPosition(planId, taskId) + 1);
+        payload.put("attempt", 1);
+        payload.put(KEY_SOURCE, "harness");
+        payload.put(KEY_KIND, FIELD_TEXT);
+        payload.put(EventEnvelope.FIELD_AT, Instant.now().toString());
+        payload.put(FIELD_TEXT, "Analyzing module dependencies...");
+        var event = EventName.ACTIVITY.wire();
         long id;
         String envelope;
         synchronized (eventLock) {
             id = nextStreamId(scope);
-            envelope = envelopeJson(EVENT_TASK_ACTIVITY, id,
-                    new EventScope(EventScopeKind.PLAN, planId, null), payload);
+            envelope = envelopeJson(event, id, new EventScope(EventScopeKind.PLAN, planId, null), payload);
         }
         try {
-            stream.sendJson(EVENT_TASK_ACTIVITY, id, envelope);
+            stream.sendJson(event, id, envelope);
         } catch (IOException _) {
             dropStream(stream);
         }
+    }
+
+    /**
+     * @param planId the plan named by the activity scope
+     * @param taskId the task named by the activity scope, or {@code null}
+     * @return the position of the last entry the task's activity read answers: that of its own
+     *         route, or that of the template route a task without one is answered from; {@code 0}
+     *         where neither is declared
+     */
+    private long lastServedActivityPosition(String planId, @Nullable String taskId) {
+        if (taskId == null) {
+            return 0;
+        }
+        var own = activeRoute("GET", activityPath(planId, taskId));
+        var route = own != null ? own : activeRoute("GET", TEMPLATE_ACTIVITY_PATH);
+        return route != null ? lastActivityPosition(route.representation()) : 0;
+    }
+
+    /**
+     * @param representation the representation of an activity route
+     * @return the highest position ({@code seq}) of its entries, which is not their count where the
+     *         journal's bound trimmed the older ones; {@code 0} without an entry
+     */
+    static long lastActivityPosition(@Nullable Object representation) {
+        if (!(representation instanceof Map<?, ?> activity && activity.get("entries") instanceof List<?> entries)) {
+            return 0;
+        }
+        return entries.stream()
+                .map(entry -> JsonTree.number(JsonTree.asObject(entry), "seq"))
+                .filter(Objects::nonNull)
+                .mapToLong(Number::longValue)
+                .max()
+                .orElse(0);
+    }
+
+    private static String activityPath(String planId, String taskId) {
+        return PATH_PLANS_PREFIX + planId + SEGMENT_TASKS + taskId + SUFFIX_ACTIVITY;
     }
 
     /**
@@ -9102,7 +9143,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @return {@code true} when the scenario declares an explicit activity route with no entries
      */
     boolean hasEmptyActivityRoute(String planId, String taskId) {
-        var route = activeRoute("GET", PATH_PLANS_PREFIX + planId + "/tasks/" + taskId + "/activity");
+        var route = activeRoute("GET", activityPath(planId, taskId));
         return route != null
                 && route.representation() instanceof Map<?, ?> representation
                 && representation.get("entries") instanceof List<?> entries
@@ -13341,7 +13382,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return false;
         }
 
-        var isPlanActivity = path.startsWith(PATH_PLANS_PREFIX) && path.contains("/tasks/") && path.endsWith("/activity");
+        var isPlanActivity = path.startsWith(PATH_PLANS_PREFIX) && path.contains(SEGMENT_TASKS) && path.endsWith(SUFFIX_ACTIVITY);
         var isPlanProcess = path.startsWith(PATH_PLANS_PREFIX) && path.endsWith(SUFFIX_PROCESS);
         var isEpicProcess = path.startsWith(PATH_EPICS_PREFIX) && path.endsWith(SUFFIX_PROCESS);
 
@@ -13406,7 +13447,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
         var taskId = parts[6];
-        var defaultRoute = activeRoute("GET", "/api/v1/plans/fix-relay/tasks/TASK-003/activity");
+        var defaultRoute = activeRoute("GET", TEMPLATE_ACTIVITY_PATH);
         if (defaultRoute != null && defaultRoute.representation() instanceof Map<?, ?> repMap) {
             var copy = new LinkedHashMap<String, Object>();
             repMap.forEach((k, v) -> copy.put(String.valueOf(k), v));

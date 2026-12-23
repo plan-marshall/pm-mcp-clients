@@ -154,17 +154,63 @@ Selecting a task of a leaf shows what its worker does, as it does it (link:../..
   Task · TASK-003
   implement · ● running · claude sonnet · attempt 1 · 6 min · 48 k tokens
   ⚠ off track  repeating (5 of 5): shown
-  14:02:11  wrote      Reading the relay's transport before changing it.
-  14:02:14  tool       read pm-relay/src/main/java/…/Transport.java
-  14:02:20  tool       bash ./mvnw -pl pm-relay test        failed · 4 KiB
-  14:03:02  changed    pm-relay/src/main/java/…/Transport.java
-  14:03:40  link       submit:TASK-003
+  14:02:11  wrote     Reading the relay's transport before changing it.
+  14:02:14  tool      read pm-relay/src/main/java/…/Transport.java  2 KB
+  14:02:20  tool      bash ./mvnw -pl pm-relay test  failed · 4 KB
+  14:03:02  changed   pm-relay/src/main/java/…/Transport.java
+  14:03:40  link      submits TASK-003
+  14:03:41  asked     Q-014
+  14:04:10  ended     attempt 1: closed the task
 ----
 
 * *The head*: the task's role, its harness and model, its attempt, its state word, how long it runs (or ran), and the tokens it used so far (<<tokens>>).
-* *The activity*, newest last, each entry with its time and its kind: what the model wrote (cut to the runtime's bound), each tool it called with its target (a file, a command, a link of the task such as `submit:TASK-003`), whether the call failed and the size of its result, never its content, the files it changed, the links of its task it followed, the questions it asked, and its acknowledgement of an answer. A task of a harness whose output gives no event stream shows only the server's entries, and the head says so (`plan.activity.server_only`).
+* *The activity*, newest last: the entries of the task's journal as the runtime serves them (link:../../../../pm-mcp-core/doc/specification/store-schemas/16-task-queue.adoc#activity-journal[The Activity Journal]), each row with the time of its entry and the word of its kind (`plan.activity.kind.*`). The journal has twelve kinds, and a client draws them so:
++
+[cols="1,3",options="header"]
+|===
+|Kind |What its row shows
+
+|`text`
+|What the model wrote. A text the journal cut ends with `…` (`plan.activity.text_cut`).
+
+|`tool_call`
+|The tool and its target, a file or a command.
+
+|`tool_result`
+|No row of its own. Its size, and `failed` where the call failed, stand on the row of the call it answers (`failed · 4 KB`): the earliest call of the same attempt that has no result yet. A call without a result is drawn without them. The content of a result is never shown.
+
+|`file_changed`
+|The path of the file.
+
+|`turn`
+|Nothing: the tokens of a turn are in the head.
+
+|`link`
+|What the link does and the id of its target (`submits TASK-003`). The six relations `ack`, `submit`, `ask`, `consult`, `yield` and `infeasible` have an action word (`plan.activity.link.*`); the journal carries no title of the target.
+
+|`question`
+|The id of the question the worker asked (`Q-014`); the journal carries the id, not the text of the question.
+
+|`answer_ack`
+|The id of the question whose answer the worker acknowledged.
+
+|`signal`
+|The off-track line of the entry: the signal and what the server did (`repeating: nudged`, `plan.activity.signal`).
+
+|`egress`
+|The connection the runtime refused, with its destination (`connection to registry.example.org:443`, `plan.activity.egress`).
+
+|`model_differs`
+|Both models (`plan.activity.model_differs`; see _Another model_ below).
+
+|`attempt_end`
+|That the attempt ended and how (`attempt 1: closed the task`, `plan.activity.attempt_end` with the words `plan.activity.end.*`).
+|===
++
+A kind the client does not know is drawn with its time, the neutral word `other` (`plan.activity.kind.unknown`) and the name of the kind, never as what the model wrote. A task of a harness whose output gives no event stream shows only the server's entries, and the head says so (`plan.activity.server_only`).
+
 * *Live while shown*: the client reads the activity from a cursor and opens its live stream only while it shows the task, and closes it when the task is left (`GET /api/v1/plans/{plan_id}/tasks/{queue_task_id}/activity` and `…/activity/events`, link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#local-api[Local API]). Entries that gave way to the journal's bound show as a gap (`plan.activity.gap`). A task that ended shows its activity as it was.
-* *Untrusted*: every text and target may come from the project, a review comment, or a tool result: shown as plain text after removing every control sequence, never as markup and never as a link the client follows; secrets in it are already masked by the runtime (link:decisions.adoc#safety[Decisions, Untrusted Text]).
+* *Untrusted*: every text, target, path and destination may come from the project, a review comment, or a tool result: shown as plain text after removing every control sequence, never as markup and never as a link the client follows; secrets in it are already masked by the runtime (link:decisions.adoc#safety[Decisions, Untrusted Text]).
 * *Another model*: an entry `model_differs` says that the harness answered a turn with another model than the one the worker was launched with, naming both (`plan.activity.model_differs`; link:../../../../pm-mcp-core/doc/specification/harness-profiles/01-profile-schema.adoc#served-model[The Model That Answered]); it is information only, needs no act, and the head keeps the launch model.
 * *Off track*: where the server judged the worker off track, the task's column says so above its activity, with the signal (the closed list of link:../../../../pm-mcp-core/doc/specification/model-work/03-supervision-and-recycling.adoc#worker-off-track[A Worker Off Track], `repeating` or `agent_started` among them), its measured value and threshold, and what the server did (`show`, `nudge`, `yield`, `restart`; `agent_started`, a harness or the operator binary started inside the worker, always takes `restart`). It needs no act and is never shown as something that needs the operator; a `yield` or a `restart` is also a report (link:reports.adoc[Reports]).
 

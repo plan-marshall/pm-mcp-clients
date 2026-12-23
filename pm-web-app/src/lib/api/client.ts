@@ -498,20 +498,210 @@ export interface QueuedRevisionRecord {
   applies: { key: string; args?: Record<string, unknown> };
 }
 
+/** A tool call of an activity entry. */
+export interface ActivityTool {
+  name: string;
+  /** What the call works on, a file or a command; the journal may carry none. */
+  target: string | null;
+}
+
+/** The result of a tool call: its size and whether the call failed, never its content. */
+export interface ActivityResult {
+  bytes: number;
+  failed: boolean;
+}
+
+/** A link of the task the worker followed. */
+export interface ActivityLink {
+  /** The relation: `ack`, `submit`, `ask`, `consult`, `yield` or `infeasible`. */
+  rel: string;
+  /** The id of the link's target; the journal carries no title of it. */
+  target: string | null;
+}
+
+/** An off-track signal the runtime raised, and what it did. */
+export interface ActivitySignal {
+  signal: string;
+  action: string;
+}
+
+/** A connection the runtime refused. */
+export interface ActivityEgress {
+  destination: string;
+}
+
+/**
+ * One entry of a task's activity journal, as the runtime serves it on the first read and as the
+ * payload of the stream's `activity` event (core's `activity-entry` schema).
+ *
+ * Every member is untrusted: {@link readActivityEntry} reads an entry and drops what has the
+ * wrong type.
+ */
 export interface ActivityEntry {
-  timestamp: string;
+  /** The entry's position in the journal, from 1; `0` where the runtime sent none. */
+  seq: number;
+  attempt: number;
+  /** Who recorded the entry: `harness`, `runtime` or `server`. */
+  source: string;
+  /** The kind; one the client does not know is kept as it came and drawn as unknown. */
   kind: string;
-  tool_name?: string | null;
-  tool_target?: string | null;
-  tool_failed?: boolean;
-  content?: string | null;
-  size?: string | null;
-  files?: string[];
-  questions?: string[];
+  /** The instant the entry was recorded at. */
+  at: string;
+  /** What the model wrote, on a `text` entry. */
+  text: string | null;
+  /** Whether the journal cut the text. */
+  truncated: boolean;
+  /** The call, on a `tool_call` entry. */
+  tool: ActivityTool | null;
+  /** The result, on a `tool_result` entry. */
+  result: ActivityResult | null;
+  /** The changed file, on a `file_changed` entry. */
+  path: string | null;
+  /** Why the turn ended, on a `turn` entry. */
+  stop_reason: string | null;
+  /** The link, on a `link` entry. */
+  link: ActivityLink | null;
+  /** The question, on a `question` and an `answer_ack` entry. */
+  question_id: string | null;
+  /** The signal, on a `signal` entry. */
+  signal: ActivitySignal | null;
+  /** The refused connection, on an `egress` entry. */
+  egress: ActivityEgress | null;
   /** The worker's launch model, on a `model_differs` entry. */
-  launch_model?: string | null;
+  launch_model: string | null;
   /** The model that answered, on a `model_differs` entry. */
-  served_model?: string | null;
+  served_model: string | null;
+  /** How the attempt ended, on an `attempt_end` entry. */
+  end: string | null;
+  /** The lines of the harness the runtime could not map, on an `attempt_end` entry. */
+  unmapped_lines: number | null;
+}
+
+/** The event of the activity stream whose payload is one {@link ActivityEntry}. */
+export const ACTIVITY_EVENT = 'activity';
+
+/**
+ * @param value a value of the wire
+ * @returns the value when it is an object that is no list, otherwise `null`
+ */
+function wireObject(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/**
+ * @param value a value of the wire
+ * @returns the value when it is a string, otherwise `null`
+ */
+function wireText(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+/**
+ * @param value a value of the wire
+ * @returns the value when it is a finite number, otherwise `null`
+ */
+function wireNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * @param value the `tool` member of an entry
+ * @returns the call, or `null` when the member is no object or names no tool
+ */
+function readActivityTool(value: unknown): ActivityTool | null {
+  const tool = wireObject(value);
+  const name = wireText(tool?.name);
+  return tool && name !== null ? { name, target: wireText(tool.target) } : null;
+}
+
+/**
+ * @param value the `result` member of an entry
+ * @returns the result, or `null` when the member carries no size or no failure flag
+ */
+function readActivityResult(value: unknown): ActivityResult | null {
+  const result = wireObject(value);
+  const bytes = wireNumber(result?.bytes);
+  return result && bytes !== null && typeof result.failed === 'boolean'
+    ? { bytes, failed: result.failed }
+    : null;
+}
+
+/**
+ * @param value the `link` member of an entry
+ * @returns the link, or `null` when the member is no object or names no relation
+ */
+function readActivityLink(value: unknown): ActivityLink | null {
+  const link = wireObject(value);
+  const rel = wireText(link?.rel);
+  return link && rel !== null ? { rel, target: wireText(link.target) } : null;
+}
+
+/**
+ * @param value the `signal` member of an entry
+ * @returns the signal, or `null` when the member lacks the signal or the action
+ */
+function readActivitySignal(value: unknown): ActivitySignal | null {
+  const raised = wireObject(value);
+  const signal = wireText(raised?.signal);
+  const action = wireText(raised?.action);
+  return signal !== null && action !== null ? { signal, action } : null;
+}
+
+/**
+ * @param value the `egress` member of an entry
+ * @returns the refused connection, or `null` when the member names no destination
+ */
+function readActivityEgress(value: unknown): ActivityEgress | null {
+  const destination = wireText(wireObject(value)?.destination);
+  return destination === null ? null : { destination };
+}
+
+/**
+ * Reads one entry of the activity journal, from the first read or from the stream.
+ *
+ * It is the one reader of an entry: a member of the wrong type is dropped and the rest is kept,
+ * a kind that is no string reads as the empty kind, which no client knows, and nothing here
+ * throws. The envelope of a stream event shares its `at` with the entry and its other members
+ * (`event`, `scope`) are read past.
+ *
+ * @param value an element of `entries`, or the data of an `activity` event
+ * @returns the entry, or `null` when the value is no object
+ */
+export function readActivityEntry(value: unknown): ActivityEntry | null {
+  const source = wireObject(value);
+  if (!source) return null;
+  return {
+    seq: wireNumber(source.seq) ?? 0,
+    attempt: wireNumber(source.attempt) ?? 0,
+    source: wireText(source.source) ?? '',
+    kind: wireText(source.kind) ?? '',
+    at: wireText(source.at) ?? '',
+    text: wireText(source.text),
+    truncated: source.truncated === true,
+    tool: readActivityTool(source.tool),
+    result: readActivityResult(source.result),
+    path: wireText(source.path),
+    stop_reason: wireText(source.stop_reason),
+    link: readActivityLink(source.link),
+    question_id: wireText(source.question_id),
+    signal: readActivitySignal(source.signal),
+    egress: readActivityEgress(source.egress),
+    launch_model: wireText(source.launch_model),
+    served_model: wireText(source.served_model),
+    end: wireText(source.end),
+    unmapped_lines: wireNumber(source.unmapped_lines),
+  };
+}
+
+/**
+ * @param value the `entries` member of a task's activity
+ * @returns the entries it carries, in their order; what is no entry is left out
+ */
+export function readActivityEntries(value: unknown): ActivityEntry[] {
+  if (!Array.isArray(value)) return [];
+  return value.map(readActivityEntry).filter((entry): entry is ActivityEntry => entry !== null);
 }
 
 export interface TaskActivity {
@@ -524,6 +714,10 @@ export interface TaskActivity {
   tokens_so_far: number;
   entries: ActivityEntry[];
   off_track?: OffTrackInfo | null;
+  /** Whether the harness gives no event stream, so only the server's entries are shown. */
+  server_only?: boolean;
+  /** How many older entries gave way to the journal's bound. */
+  gap_count?: number;
 }
 
 /** The status of one changed file of a plan's change, as git reports it. */

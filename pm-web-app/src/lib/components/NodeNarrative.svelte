@@ -179,6 +179,7 @@
       <div class="node-narrative__tasks list-rows">
         {#each childTasks as task (task.task_id)}
           {@const taskHref = taskAddress(task.task_id)}
+          {@const { activity_link: activityRoute } = task}
           <a
             class="child-task"
             href={taskHref ?? undefined}
@@ -223,9 +224,7 @@
                 class="child-task__fact child-task__activity"
                 data-testid="node-child-task-activity-{task.task_id}"
               >
-                {task.activity_link
-                  ? $t('plan.node.has_activity')
-                  : $t('plan.node.no_activity_link')}
+                {activityRoute ? $t('plan.node.has_activity') : $t('plan.node.no_activity_link')}
               </span>
             </span>
           </a>

@@ -6,7 +6,7 @@
   import { subjectKeyFor } from '../chat/routes';
   import type { ChatStore } from '../chat/store';
   import Chat from '../components/Chat.svelte';
-  import { t, currentLocale } from '../i18n';
+  import { t, currentLocale, hasMessage } from '../i18n';
   import Button from '../components/Button.svelte';
   import IconButton from '../components/IconButton.svelte';
   import NodeNarrative from '../components/NodeNarrative.svelte';
@@ -35,7 +35,10 @@
   import AttentionStrip from '../components/AttentionStrip.svelte';
   import Link from '../components/Link.svelte';
   import {
+    ACTIVITY_EVENT,
     apiClient,
+    readActivityEntries,
+    readActivityEntry,
     type ProcessTree,
     type ProcessNode,
     type LeafTask,
@@ -43,7 +46,6 @@
     type ProcessTokens,
     type ProcessEndedInfo,
     type TokenBreakdownItem,
-    type ActivityEntry,
     type ChangeSizeRecord,
     type OffTrackInfo,
     type OutlineRecord,
@@ -64,7 +66,7 @@
   import { PLAN_EVENTS, isPlanDecisionEvent } from './planEvents';
   import { refreshesIntentView, changedRevision } from '../components/intentEvents';
   import {
-    dateOnRead,
+    formatBytes,
     formatSplit,
     formatTokens,
     formatDuration,
@@ -81,6 +83,7 @@
     getNodeStateText,
   } from '../utils/processNode';
   import { displayPruneReason, displayState, displayError, formatChangeSize } from '../display';
+  import { activityRows, type ActivityRow } from '../display/activity';
   import { buildChain, upOf } from '../navigation/chain';
   import { formatAddress, PLAN_TABS, type Address, type PlanTab } from '../routes';
   import { writeAddress } from '../navigation/history';
@@ -1455,44 +1458,6 @@
     return typeof value === 'string' ? value : null;
   }
 
-  /** The string items of a JSON array, and nothing else. */
-  function stringsOf(value: unknown): string[] {
-    return Array.isArray(value)
-      ? value.filter((item): item is string => typeof item === 'string')
-      : [];
-  }
-
-  /**
-   * Reads one live-activity event into an entry.
-   *
-   * The stream reports the entry either directly (`task.activity`) or inside an `entry` field
-   * (`activity`); a text entry names its body `text` in one and `content` in the other. Every
-   * field is checked, because the renderer hands them to text helpers that require strings.
-   */
-  function toActivityEntry(event: string, data: unknown): ActivityEntry | null {
-    if (event !== 'task.activity' && event !== 'activity') return null;
-    if (!data || typeof data !== 'object') return null;
-    const payload = data as Record<string, unknown>;
-    const source =
-      payload.entry && typeof payload.entry === 'object'
-        ? (payload.entry as Record<string, unknown>)
-        : payload;
-    if (typeof source.kind !== 'string') return null;
-    return {
-      timestamp: dateOnRead(textOf(source.timestamp) ?? textOf(source.time) ?? '', new Date()),
-      kind: source.kind,
-      tool_name: textOf(source.tool_name),
-      tool_target: textOf(source.tool_target),
-      tool_failed: source.tool_failed === true,
-      content: textOf(source.content) ?? textOf(source.text),
-      size: textOf(source.size),
-      files: stringsOf(source.files),
-      questions: stringsOf(source.questions),
-      launch_model: textOf(source.launch_model),
-      served_model: textOf(source.served_model),
-    };
-  }
-
   async function loadTaskActivity(pId: string, tId: string) {
     const generation = ++activityLoadGeneration;
     if (unsubscribeActivity) {
@@ -1504,19 +1469,14 @@
     try {
       const loaded = await apiClient.getTaskActivity(pId, tId);
       if (generation !== activityLoadGeneration) return;
-      const readAt = new Date();
-      taskActivity = {
-        ...loaded,
-        entries: loaded.entries.map((entry) => ({
-          ...entry,
-          timestamp: dateOnRead(entry.timestamp, readAt),
-        })),
-      };
+      // The first read and the stream go through the one reader of an entry: every member of an
+      // entry is untrusted, whichever way it came.
+      taskActivity = { ...loaded, entries: readActivityEntries(loaded.entries) };
       unsubscribeActivity = apiClient.subscribeTaskActivity(pId, tId, (event, data) => {
-        const entry = toActivityEntry(event, data);
-        if (taskActivity && entry) {
-          // The row is dated by its arrival, so the clock the headers are measured at moves with
-          // it: a row that arrives just after midnight opens the new day as "today".
+        const entry = event === ACTIVITY_EVENT ? readActivityEntry(data) : null;
+        if (taskActivity && entry && !isKnownEntry(taskActivity.entries, entry.seq)) {
+          // The clock the day headers are measured at moves with the arrival: an entry recorded
+          // just after midnight opens the new day as "today".
           clock = Date.now();
           taskActivity = {
             ...taskActivity,
@@ -1982,47 +1942,121 @@
   /**
    * The wall clock of an activity entry.
    *
-   * The contract allows either an instant or the clock the runtime has already formatted
-   * (`pm-api` `ActivityEntry`): an instant is rendered by the one format, a clock is shown as it
-   * arrives.
-   *
-   * @param timestamp the entry's time as the runtime sends it
-   * @returns the clock, `14:02:11`
+   * @param at the instant the entry was recorded at
+   * @returns the clock, `14:02:11`; a value that is no instant as it came, without control sequences
    */
-  function entryClock(timestamp: string): string {
-    return formatTime(timestamp, 'clock', $currentLocale) || timestamp;
+  function entryClock(at: string): string {
+    return formatTime(at, 'clock', $currentLocale) || stripControlSequences(at).trim();
   }
 
   /**
-   * Whether an activity entry draws a row.
+   * Whether the activity already holds an entry of the journal.
    *
-   * A `link` entry without a target carries nothing to show: it names a link the worker did not
-   * give (`plan-view-interaction.adoc#node-narrative`). Every other kind keeps its row.
+   * The first read and the stream can deliver the same entry; its position in the journal tells.
+   * An entry without a position is never taken for one already held.
    *
-   * @param entry the activity entry
-   * @returns whether the feed draws it
+   * @param entries the entries the activity holds
+   * @param seq the position of the arriving entry
+   * @returns whether an entry of that position is held
    */
-  function showsActivityRow(entry: ActivityEntry): boolean {
-    if (entry.kind === 'link') {
-      // The target the row renders is the cleaned text; a target that cleans away leaves no row.
-      return stripControlSequences(entry.tool_target).trim() !== '';
-    }
-    return true;
+  function isKnownEntry(entries: TaskActivity['entries'], seq: number): boolean {
+    return seq > 0 && entries.some((entry) => entry.seq === seq);
   }
 
-  /** The entries the feed draws: the link rows without a target are left out. */
-  const activityEntries = $derived((taskActivity?.entries ?? []).filter(showsActivityRow));
+  /** The rows the feed draws: a result stands on the row of its call, a turn draws nothing. */
+  const activityEntries = $derived(activityRows(taskActivity?.entries ?? []));
+
+  /** How many older entries gave way to the journal's bound; `0` where the wire names no count. */
+  const activityGap = $derived.by(() => {
+    const count: unknown = taskActivity?.gap_count;
+    return typeof count === 'number' && Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+  });
+
+  /**
+   * @param row an activity row
+   * @returns the word of its kind, the one the terminal prints in its kind column: the catalogue's
+   *   word, and the neutral word for a kind the client does not know, never the word of what the
+   *   model wrote
+   */
+  function activityKindWord(row: ActivityRow): string {
+    return $t(`plan.activity.kind.${row.kind}`);
+  }
+
+  /**
+   * @param key the catalogue key of a value's word
+   * @param value the value as the entry carries it
+   * @returns the word, or the value as it came, without control sequences, where the catalogue has
+   *   no word for it
+   */
+  function wordOrValue(key: string, value: string): string {
+    return value && hasMessage(key) ? $t(key) : stripControlSequences(value).trim();
+  }
+
+  /**
+   * @param row a `text` row
+   * @returns what the model wrote, with the mark of a text the journal cut
+   */
+  function activityText(row: ActivityRow): string {
+    const text = stripControlSequences(row.entry.text).trim();
+    return row.entry.truncated ? $t('plan.activity.text_cut', { text }) : text;
+  }
+
+  /**
+   * @param row a `link` row
+   * @returns what the link does: the action word of its relation, or the relation as it came where
+   *   the catalogue has no word for it
+   */
+  function activityLinkAction(row: ActivityRow): string {
+    const rel = row.entry.link?.rel ?? '';
+    return wordOrValue(`plan.activity.link.${rel}`, rel);
+  }
+
+  /**
+   * @param row a `signal` row
+   * @returns the signal and what the server did, or nothing where the entry carries no signal
+   */
+  function activitySignal(row: ActivityRow): string {
+    const raised = row.entry.signal;
+    if (!raised) return '';
+    return $t('plan.activity.signal', {
+      signal: wordOrValue(`plan.signal.${raised.signal}`, raised.signal),
+      action: wordOrValue(`plan.signal.action.${raised.action}`, raised.action),
+    });
+  }
+
+  /**
+   * @param row an `egress` row
+   * @returns the connection the runtime refused, or nothing where the entry names no destination
+   */
+  function activityEgress(row: ActivityRow): string {
+    const destination = row.entry.egress?.destination;
+    if (destination === undefined) return '';
+    return $t('plan.activity.egress', {
+      destination: stripControlSequences(destination).trim(),
+    });
+  }
+
+  /**
+   * @param row an `attempt_end` row
+   * @returns that the attempt ended and how: the word of its end, or the end as it came where the
+   *   catalogue has no word for it
+   */
+  function activityAttemptEnd(row: ActivityRow): string {
+    const end = row.entry.end ?? '';
+    return $t('plan.activity.attempt_end', {
+      attempt: row.entry.attempt,
+      end: wordOrValue(`plan.activity.end.${end}`, end),
+    }).trim();
+  }
 
   /**
    * @param kind the activity kind
    * @returns the delivered icon of that kind
    */
-  function activityKindIcon(kind: string): string {
+  function activityKindIcon(kind: ActivityRow['kind']): string {
     switch (kind) {
-      case 'tool':
       case 'tool_call':
         return 'kind.harness';
-      case 'changed':
       case 'file_changed':
         return 'act.edit';
       case 'link':
@@ -2030,9 +2064,10 @@
       case 'question':
         return 'kind.decision';
       case 'answer_ack':
+      case 'attempt_end':
         return 'state.check';
-      case 'gap':
-        return 'state.clock';
+      case 'signal':
+      case 'egress':
       case 'model_differs':
         return 'state.alert';
       case 'text':
@@ -2042,25 +2077,22 @@
   }
 
   /**
-   * The day a row opens, where the row carries a date or a clock.
+   * The day a row opens, where its entry carries an instant.
    *
-   * A row the runtime sends with a clock only was dated when it was read (`dateOnRead`), so its day
-   * is fixed and the header follows the live clock: a page left open over midnight names the same
-   * day `yesterday`, and the next dated row of one day moves under a single header.
+   * The header follows the live clock: a page left open over midnight names the same day
+   * `yesterday`, and the rows of one day stand under a single header.
    *
-   * @param entries the entries of the task's activity
-   * @param index the entry's position
+   * @param rows the rows of the task's activity
+   * @param index the row's position
    * @returns the day to print above the row, or an empty string
    */
-  function dayLabel(entries: ActivityEntry[], index: number): string {
-    const timestamp = entries[index]?.timestamp;
-    const now = new Date(clock);
-    const day = formatDay(timestamp, $currentLocale, now);
-    if (!day) return '';
-    const own = dayOf(timestamp, now);
-    if (own === null) return day;
+  function dayLabel(rows: ActivityRow[], index: number): string {
+    const timestamp = rows[index]?.entry.at;
+    const own = dayOf(timestamp);
+    if (own === null) return '';
+    const day = formatDay(timestamp, $currentLocale, new Date(clock));
     for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
-      const previous = dayOf(entries[cursor]?.timestamp, now);
+      const previous = dayOf(rows[cursor]?.entry.at);
       if (previous === null) continue;
       return previous.getTime() === own.getTime() ? '' : day;
     }
@@ -2327,75 +2359,107 @@
             </div>
           {/if}
 
+          {#if taskActivity.server_only === true}
+            <p class="activity-note" data-testid="activity-server-only">
+              {$t('plan.activity.server_only')}
+            </p>
+          {/if}
+          {#if activityGap > 0}
+            <p class="activity-note" data-testid="activity-gap">
+              {$t('plan.activity.gap', { count: activityGap })}
+            </p>
+          {/if}
+
           <!-- Activity Entries -->
           <div class="activity-entries">
             {#if activityEntries.length === 0}
               <div class="activity-empty text-muted">{$t('plan.activity.empty')}</div>
             {:else}
-              {#each activityEntries as entry, index}
+              {#each activityEntries as row, index (row.index)}
+                {@const entry = row.entry}
                 {@const label = dayLabel(activityEntries, index)}
                 {#if label}
                   <div class="activity-day mono" data-testid="activity-day">{label}</div>
                 {/if}
-                <div
-                  class="activity-entry activity-entry--{entry.kind}"
-                  data-testid="activity-entry"
-                >
-                  <span class="entry-time mono">{entryClock(entry.timestamp)}</span>
+                <div class="activity-entry activity-entry--{row.kind}" data-testid="activity-entry">
+                  <span class="entry-time mono">{entryClock(entry.at)}</span>
                   <span
                     class="entry-kind"
                     data-testid="activity-kind"
                     role="img"
-                    aria-label={displayState('activity', entry.kind, $t)}
+                    aria-label={activityKindWord(row)}
                   >
-                    <Icon name={activityKindIcon(entry.kind)} size={16} />
+                    <Icon name={activityKindIcon(row.kind)} size={16} />
                   </span>
+                  <!-- Every member of an entry is untrusted: each is drawn as a text node after
+                       its control sequences are removed, never as markup and never as a link. -->
                   <div class="entry-body">
-                    {#if entry.kind === 'tool' || entry.kind === 'tool_call'}
+                    {#if row.kind === 'tool_call'}
                       <div class="tool-call mono">
-                        <span class="tool-name" data-model-text>{entry.tool_name}</span>
-                        <span class="tool-target" data-model-text
-                          >{stripControlSequences(entry.tool_target)}</span
+                        <span class="tool-name" data-model-text
+                          >{stripControlSequences(entry.tool?.name)}</span
                         >
-                        {#if entry.tool_failed}
+                        <span class="tool-target" data-model-text
+                          >{stripControlSequences(entry.tool?.target)}</span
+                        >
+                        {#if row.result?.failed}
                           <span class="tool-failure" data-testid="tool-failed">
                             <StatusLabel
                               tone="danger"
-                              label={entry.size
-                                ? $t('plan.activity.kind.tool_failed', { size: entry.size })
-                                : displayState('task', 'failed', $t)}
+                              label={$t('plan.activity.kind.tool_failed', {
+                                size: formatBytes(Math.max(0, row.result.bytes)),
+                              })}
                             />
                           </span>
+                        {:else if row.result}
+                          <span class="tool-size" data-testid="tool-size"
+                            >{formatBytes(Math.max(0, row.result.bytes))}</span
+                          >
                         {/if}
                       </div>
-                    {:else if entry.kind === 'changed' || entry.kind === 'file_changed'}
+                    {:else if row.kind === 'file_changed'}
                       <div class="file-changed mono" data-model-text>
-                        {stripControlSequences(
-                          entry.content || (entry.files && entry.files[0]) || '',
-                        )}
+                        {stripControlSequences(entry.path)}
                       </div>
-                    {:else if entry.kind === 'link'}
+                    {:else if row.kind === 'link'}
                       <div class="entry-content mono" data-model-text>
-                        {stripControlSequences(entry.tool_target)}
+                        {activityLinkAction(row)}
+                        {stripControlSequences(entry.link?.target)}
                       </div>
-                    {:else if entry.kind === 'gap'}
-                      <div class="activity-gap text-muted italic" data-model-text>
-                        {stripControlSequences(entry.content || '')}
+                    {:else if row.kind === 'question' || row.kind === 'answer_ack'}
+                      <div class="entry-content mono" data-model-text>
+                        {stripControlSequences(entry.question_id)}
                       </div>
-                    {:else if entry.kind === 'model_differs'}
+                    {:else if row.kind === 'signal'}
+                      <div class="entry-content" data-testid="activity-signal">
+                        {activitySignal(row)}
+                      </div>
+                    {:else if row.kind === 'egress'}
+                      <div class="entry-content" data-testid="activity-egress" data-model-text>
+                        {activityEgress(row)}
+                      </div>
+                    {:else if row.kind === 'model_differs'}
                       <div
                         class="entry-content model-differs"
                         data-testid="model-differs"
                         data-model-text
                       >
                         {$t('plan.activity.model_differs', {
-                          served: stripControlSequences(entry.served_model ?? '?'),
-                          launched: stripControlSequences(entry.launch_model ?? '?'),
+                          served: stripControlSequences(entry.served_model).trim(),
+                          launched: stripControlSequences(entry.launch_model).trim(),
                         })}
+                      </div>
+                    {:else if row.kind === 'attempt_end'}
+                      <div class="entry-content" data-testid="activity-attempt-end">
+                        {activityAttemptEnd(row)}
+                      </div>
+                    {:else if row.kind === 'unknown'}
+                      <div class="entry-content mono text-muted" data-model-text>
+                        {stripControlSequences(entry.kind)}
                       </div>
                     {:else}
                       <div class="entry-content" data-model-text>
-                        {stripControlSequences(entry.content)}
+                        {activityText(row)}
                       </div>
                     {/if}
                   </div>
@@ -3240,6 +3304,13 @@
     font-weight: 600;
   }
 
+  .activity-note {
+    margin: 0;
+    padding: var(--space-1) 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
   .entry-time {
     color: var(--color-text-muted);
     flex-shrink: 0;
@@ -3271,6 +3342,10 @@
 
   .tool-target {
     color: var(--color-text-primary);
+  }
+
+  .tool-size {
+    color: var(--color-text-muted);
   }
 
   .no-task-selected {

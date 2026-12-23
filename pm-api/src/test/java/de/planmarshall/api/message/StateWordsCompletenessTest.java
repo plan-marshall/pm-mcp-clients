@@ -27,7 +27,6 @@ import de.planmarshall.api.decision.Reversibility;
 import de.planmarshall.api.onboarding.PlanDefaults;
 import de.planmarshall.api.overview.LandingState;
 import de.planmarshall.api.overview.PlanActivity;
-import de.planmarshall.api.process.ActivityEntryKind;
 import de.planmarshall.api.process.OffTrackSignal;
 import de.planmarshall.api.process.TaskStatus;
 import de.planmarshall.api.system.CleanupKind;
@@ -80,7 +79,6 @@ class StateWordsCompletenessTest {
         families.put("model", wire(ModelStatus.values(), ModelStatus::value));
         families.put("landing", wire(LandingState.values(), LandingState::value));
         families.put("cleanup", wire(CleanupKind.values(), CleanupKind::value));
-        families.put("activity", wire(ActivityEntryKind.values(), ActivityEntryKind::value));
         families.put("decision", wire(Reversibility.values(), Reversibility::value));
         families.put("gate", wire(GateKind.values(), GateKind::value));
         families.put("signal", wire(OffTrackSignal.values(), OffTrackSignal::value));

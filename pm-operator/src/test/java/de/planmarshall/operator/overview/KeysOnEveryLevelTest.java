@@ -65,7 +65,7 @@ class KeysOnEveryLevelTest {
     private static final String PROJECT = "proj-1";
     private static final String PLAN = "plan-1";
     private static final String EPIC = "epic-1";
-    private static final String QUESTION = "Should the relay keep the legacy v1 token format for migration clients during the transition?";
+    private static final String LONG_TEXT = "Should the relay keep the legacy v1 token format for migration clients during the transition?";
 
     @TempDir
     Path tempDir;
@@ -146,11 +146,13 @@ class KeysOnEveryLevelTest {
                             {"task_id":"TASK-003","role":"implement","harness":"claude","model":"sonnet",
                              "attempt":1,"duration_seconds":60,"tokens_so_far":100,
                              "entries":[
-                               {"timestamp":"14:02:11","kind":"text","content":"Reading the transport."},
-                               {"timestamp":"14:02:20","kind":"tool_call","tool_name":"read",
-                                "tool_target":"Transport.java"},
-                               {"timestamp":"14:03:41","kind":"question","content":"%s"}]}
-                            """.formatted(QUESTION);
+                               {"format_version":1,"seq":1,"attempt":1,"source":"harness","kind":"text",
+                                "at":"2026-10-20T14:02:11Z","text":"Reading the transport."},
+                               {"format_version":1,"seq":2,"attempt":1,"source":"harness","kind":"tool_call",
+                                "at":"2026-10-20T14:02:20Z","tool":{"name":"read","target":"Transport.java"}},
+                               {"format_version":1,"seq":3,"attempt":1,"source":"harness","kind":"text",
+                                "at":"2026-10-20T14:03:41Z","text":"%s"}]}
+                            """.formatted(LONG_TEXT);
     }
 
     private static String epic() {
@@ -349,7 +351,7 @@ class KeysOnEveryLevelTest {
     }
 
     @Test
-    @DisplayName("on the worker's activity Enter opens an entry, the footer offers Enter open only on an entry, and the question is readable in full")
+    @DisplayName("on the worker's activity Enter opens an entry, the footer offers Enter open only on an entry, and a long entry is readable in full")
     void activityEnterOpensAnEntryAndFooterOffersOpenOnlyThen() throws Exception {
         open(80, 30, OverviewFullScreenApp.InitialSelection.plan(PLAN));
         app.stack().select(rowOf("TASK-003"));
@@ -363,8 +365,8 @@ class KeysOnEveryLevelTest {
 
         assertTrue(keys.handle(TuiKeyAction.OPEN));
         var opened = rendered(80);
-        assertTrue(compact(opened).contains(compact(QUESTION)),
-                            "the question is not readable in full:\n" + opened);
+        assertTrue(compact(opened).contains(compact(LONG_TEXT)),
+                            "the entry is not readable in full:\n" + opened);
 
         app.stack().select("activity:subheader");
         var footerOnHead = new TuiLayout("en").render(app.buildScreen(), 80, 24).getLast().toString();

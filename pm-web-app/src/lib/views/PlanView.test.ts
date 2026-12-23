@@ -6,6 +6,7 @@ import path from 'node:path';
 import PlanView from './PlanView.svelte';
 import {
   apiClient,
+  type ActivityEntry,
   type DecisionEnvelope,
   type OutlineRecord,
   type PlanChangesAnswer,
@@ -28,6 +29,54 @@ import { makeRuntimeState } from '../test/runtimeState';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
+
+/**
+ * @param hour the hour of 15 October 2026, in the zone the test runs in
+ * @param minute the minute
+ * @param second the second
+ * @returns that moment as the instant the journal writes, so a row's clock reads the same anywhere
+ */
+function at(hour: number, minute: number, second = 0): string {
+  return new Date(2026, 9, 15, hour, minute, second).toISOString();
+}
+
+/**
+ * @param seq the entry's position in the journal
+ * @param time the instant the entry was recorded at
+ * @param kind the entry's kind
+ * @param members the member of its kind
+ * @param source who recorded the entry
+ * @returns one entry of attempt 1 in the form of the journal's schema
+ */
+function journal(
+  seq: number,
+  time: string,
+  kind: string,
+  members: Record<string, unknown> = {},
+  source = 'harness',
+): ActivityEntry {
+  // The wire form: the members of the kind alone, as the runtime writes an entry.
+  return {
+    format_version: 1,
+    seq,
+    attempt: 1,
+    source,
+    kind,
+    at: time,
+    ...members,
+  } as unknown as ActivityEntry;
+}
+
+/**
+ * @returns each drawn activity row as its clock, the word of its kind and its body
+ */
+function activityRowTexts(): string[][] {
+  return screen.getAllByTestId('activity-entry').map((row) => [
+    row.querySelector('.entry-time')?.textContent ?? '',
+    row.querySelector('[data-testid="activity-kind"]')?.getAttribute('aria-label') ?? '',
+    (row.querySelector('.entry-body')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+  ]);
+}
 
 /** Opens the Process tab on the outline view: the stored choice the Flow / Outline switch remembers. */
 function useOutlineView(): void {
@@ -127,30 +176,16 @@ describe('PlanView component', () => {
       threshold: 5,
     },
     entries: [
-      {
-        timestamp: '14:02:11',
-        kind: 'text',
-        content: 'Reading the relay transport before changing it.',
-      },
-      {
-        timestamp: '14:02:14',
-        kind: 'tool',
-        tool_name: 'read',
-        tool_target: 'pm-relay/src/main/java/Transport.java',
-      },
-      {
-        timestamp: '14:02:20',
-        kind: 'tool',
-        tool_name: 'bash',
-        tool_target: './mvnw test',
-        tool_failed: true,
-        size: '4 KiB',
-      },
-      {
-        timestamp: '14:03:02',
-        kind: 'changed',
-        content: 'pm-relay/src/main/java/Transport.java',
-      },
+      journal(1, at(14, 2, 11), 'text', {
+        text: 'Reading the relay transport before changing it.',
+      }),
+      journal(2, at(14, 2, 14), 'tool_call', {
+        tool: { name: 'read', target: 'pm-relay/src/main/java/Transport.java' },
+      }),
+      journal(3, at(14, 2, 15), 'tool_result', { result: { bytes: 2048, failed: false } }),
+      journal(4, at(14, 2, 20), 'tool_call', { tool: { name: 'bash', target: './mvnw test' } }),
+      journal(5, at(14, 2, 58), 'tool_result', { result: { bytes: 4096, failed: true } }),
+      journal(6, at(14, 3, 2), 'file_changed', { path: 'pm-relay/src/main/java/Transport.java' }, 'runtime'),
     ],
   };
 
@@ -401,23 +436,25 @@ describe('PlanView component', () => {
   });
 
   it('renders worker task activity inspector and off-track alert banner', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 15, 15));
     openTaskLevelInStore();
     render(PlanView);
 
     expect(await screen.findByTestId('task-column')).toBeInTheDocument();
     expect(screen.getByTestId('off-track-alert')).toHaveTextContent(/off track: repeating/);
 
+    // Six entries, four rows: a result stands on the row of its call.
     const entries = screen.getAllByTestId('activity-entry');
     expect(entries).toHaveLength(4);
-    // A clock the runtime already formatted carries no date of its own, so its group opens the
-    // day it was read.
     const days = screen.getAllByTestId('activity-day');
     expect(days).toHaveLength(1);
     expect(days[0]).toHaveTextContent('today');
     expect(entries[0]).toHaveTextContent('14:02:11');
     expect(entries[0]).toHaveTextContent('Reading the relay transport');
     expect(entries[1]).toHaveTextContent('read');
-    expect(entries[2]).toHaveTextContent('failed · 4 KiB');
+    expect(entries[1]).toHaveTextContent('2 KB');
+    expect(entries[2]).toHaveTextContent('failed · 4 KB');
     expect(entries[3]).toHaveTextContent('Transport.java');
   });
 
@@ -435,12 +472,12 @@ describe('PlanView component', () => {
     vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
       ...mockActivity,
       entries: [
-        { timestamp: dayAt(0, 10), kind: 'text', content: 'first today' },
-        { timestamp: dayAt(0, 11), kind: 'text', content: 'later today' },
-        { timestamp: dayAt(1, 9), kind: 'text', content: 'yesterday' },
+        journal(1, '2025-09-01T09:00:00Z', 'text', { text: 'last year' }),
         // The same day and month in two years: each opens its own header.
-        { timestamp: '2026-09-01T09:00:00Z', kind: 'text', content: 'this year' },
-        { timestamp: '2025-09-01T09:00:00Z', kind: 'text', content: 'last year' },
+        journal(2, '2026-09-01T09:00:00Z', 'text', { text: 'this year' }),
+        journal(3, dayAt(1, 9), 'text', { text: 'yesterday' }),
+        journal(4, dayAt(0, 10), 'text', { text: 'first today' }),
+        journal(5, dayAt(0, 11), 'text', { text: 'later today' }),
       ],
     });
 
@@ -450,50 +487,23 @@ describe('PlanView component', () => {
     await screen.findByTestId('task-column');
     const days = await screen.findAllByTestId('activity-day');
     expect(days.map((node) => node.textContent)).toEqual([
-      'today',
+      days[0]?.textContent,
+      days[0]?.textContent,
       'yesterday',
-      days[2]?.textContent,
-      days[2]?.textContent,
+      'today',
     ]);
-    expect(days[2]?.textContent).toMatch(/Sep/);
+    expect(days[0]?.textContent).toMatch(/Sep/);
   });
 
-  it('opens one day above clock-only rows and a dated row of the same day', async () => {
+  it('keeps one day header across a row whose time is no instant', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 9, 15, 12));
-    const today = new Date();
-    const datedAt = (hour: number, minute: number): string =>
-      new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour, minute).toISOString();
+    vi.setSystemTime(new Date(2026, 9, 15, 15));
     vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
       ...mockActivity,
       entries: [
-        { timestamp: '14:02:11', kind: 'text', content: 'a bare clock' },
-        { timestamp: datedAt(14, 5), kind: 'text', content: 'the same day, dated' },
-        { timestamp: datedAt(14, 6), kind: 'text', content: 'still the same day' },
-      ],
-    });
-
-    openTaskLevelInStore();
-    render(PlanView);
-
-    await screen.findByTestId('task-column');
-    const days = await screen.findAllByTestId('activity-day');
-    expect(days).toHaveLength(1);
-    expect(days[0]).toHaveTextContent('today');
-  });
-
-  it('keeps one day header across a row the runtime dates not at all', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 9, 15, 12));
-    const today = new Date();
-    const datedAt = (hour: number, minute: number): string =>
-      new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour, minute).toISOString();
-    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
-      ...mockActivity,
-      entries: [
-        { timestamp: datedAt(14, 5), kind: 'text', content: 'dated' },
-        { timestamp: '', kind: 'text', content: 'the runtime dates this row not at all' },
-        { timestamp: datedAt(14, 6), kind: 'text', content: 'dated again' },
+        journal(1, at(14, 5), 'text', { text: 'dated' }),
+        journal(2, '', 'text', { text: 'the runtime dates this row not at all' }),
+        journal(3, at(14, 6), 'text', { text: 'dated again' }),
       ],
     });
 
@@ -502,23 +512,16 @@ describe('PlanView component', () => {
 
     await screen.findByTestId('task-column');
     expect(await screen.findAllByTestId('activity-day')).toHaveLength(1);
+    expect(activityRowTexts().map((row) => row[0])).toEqual(['14:05:00', '', '14:06:00']);
   });
 
-  it('dates a streamed clock-only row by the day it arrives', async () => {
+  it('opens a new day above a streamed entry that was recorded after midnight', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    // The snapshot is read late on one day; the streamed row arrives just after midnight, so the
-    // snapshot's read day and the row's arrival day differ.
     vi.setSystemTime(new Date(2026, 9, 15, 21, 0, 0));
     let onEvent: ((event: string, data: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
       ...mockActivity,
-      entries: [
-        {
-          timestamp: new Date(2026, 9, 15, 20, 0, 0).toISOString(),
-          kind: 'text',
-          content: 'the snapshot, read before midnight',
-        },
-      ],
+      entries: [journal(1, at(20, 0), 'text', { text: 'the snapshot, read before midnight' })],
     });
     vi.spyOn(apiClient, 'subscribeTaskActivity').mockImplementation(
       (_planId: string, _taskId: string, callback) => {
@@ -533,26 +536,26 @@ describe('PlanView component', () => {
     await screen.findByTestId('task-column');
     await waitFor(() => expect(onEvent).toBeDefined());
     vi.setSystemTime(new Date(2026, 9, 16, 0, 30, 0));
-    onEvent?.('task.activity', {
-      timestamp: '00:29:00',
-      kind: 'text',
-      content: 'arrived after midnight',
-    });
+    onEvent?.(
+      'activity',
+      journal(2, new Date(2026, 9, 16, 0, 29, 0).toISOString(), 'text', {
+        text: 'arrived after midnight',
+      }),
+    );
 
     await waitFor(() => expect(screen.getAllByTestId('activity-entry')).toHaveLength(2));
 
-    // Two days, not one: the row is dated by its arrival, not by the snapshot's read day.
+    // Two days: the clock the headers are measured at moved with the arrival.
     const days = screen.getAllByTestId('activity-day');
-    expect(days).toHaveLength(2);
-    expect(days[1]).toHaveTextContent('today');
+    expect(days.map((node) => node.textContent)).toEqual(['yesterday', 'today']);
   });
 
-  it('prints no ISO-like string for a row whose clock the runtime sends malformed', async () => {
+  it('prints a time that is no instant as it came, without control sequences', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 9, 15, 12));
     vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
       ...mockActivity,
-      entries: [{ timestamp: '25:99', kind: 'text', content: 'a clock that cannot exist' }],
+      entries: [journal(1, '\u001b[31msoon', 'text', { text: 'a time that is no instant' })],
     });
 
     openTaskLevelInStore();
@@ -560,31 +563,12 @@ describe('PlanView component', () => {
 
     await screen.findByTestId('task-column');
     const rows = await screen.findAllByTestId('activity-entry');
-    expect(rows[0]).toHaveTextContent('a clock that cannot exist');
-    // No constructed instant reaches the row: an impossible clock shows no time at all.
-    expect(rows[0]?.querySelector('.entry-time')?.textContent).toBe('');
-    expect(rows[0]?.textContent).not.toMatch(/T\d{2}:\d{2}/);
+    expect(rows[0]).toHaveTextContent('a time that is no instant');
+    expect(rows[0]?.querySelector('.entry-time')?.textContent).toBe('soon');
+    expect(screen.queryAllByTestId('activity-day')).toHaveLength(0);
   });
 
-  it('reads a clock without seconds as the start of its minute', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 9, 15, 12));
-    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
-      ...mockActivity,
-      entries: [{ timestamp: '14:02', kind: 'text', content: 'a clock without seconds' }],
-    });
-
-    openTaskLevelInStore();
-    render(PlanView);
-
-    await screen.findByTestId('task-column');
-    const rows = await screen.findAllByTestId('activity-entry');
-    expect(rows[0]?.querySelector('.entry-time')?.textContent).toBe('14:02:00');
-  });
-
-  it('dates a live row that carries its clock in time rather than timestamp', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 9, 15, 12));
+  it('appends the entries of the activity stream and ignores what is no entry', async () => {
     let onEvent: ((event: string, data: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeTaskActivity').mockImplementation(
       (_planId, _taskId, callback) => {
@@ -598,40 +582,32 @@ describe('PlanView component', () => {
     await screen.findByTestId('task-column');
     await waitFor(() => expect(onEvent).toBeDefined());
 
-    onEvent?.('task.activity', { kind: 'text', text: 'Clock in time', time: '13:40:02' });
-
-    await waitFor(() => expect(screen.getAllByTestId('activity-entry')).toHaveLength(5));
-    const rows = screen.getAllByTestId('activity-entry');
-    expect(rows[4]).toHaveTextContent('Clock in time');
-    expect(rows[4]?.querySelector('.entry-time')?.textContent).toBe('13:40:02');
-  });
-
-  it('normalizes live activity events and ignores malformed ones', async () => {
-    let onEvent: ((event: string, data: unknown) => void) | undefined;
-    vi.spyOn(apiClient, 'subscribeTaskActivity').mockImplementation(
-      (_planId, _taskId, callback) => {
-        onEvent = callback;
-        return () => {};
-      },
-    );
-
-    openTaskLevelInStore();
-    render(PlanView);
-    await screen.findByTestId('task-column');
-    await waitFor(() => expect(onEvent).toBeDefined());
-
-    onEvent?.('task.activity', {
-      kind: 'text',
-      text: 'Live output',
-      timestamp: '14:04:00',
-      content: { unexpected: true },
-      files: ['Transport.java', 7],
+    // The event carries the entry as its payload, beside the envelope's own members.
+    onEvent?.('activity', {
+      event: 'activity',
+      scope: { plan_id: 'fix-relay', project_id: 'pm-mcp-clients' },
+      ...journal(7, at(14, 4, 0), 'text', { text: 'Live output' }),
     });
-    onEvent?.('task.activity', { kind: 42, timestamp: '14:04:01' });
-    onEvent?.('other.event', { kind: 'text', text: 'not activity' });
+    // An entry the first read already delivered is not drawn twice.
+    onEvent?.('activity', journal(7, at(14, 4, 0), 'text', { text: 'Live output' }));
+    onEvent?.('activity', 'no entry');
+    onEvent?.('activity', null);
+    // The event name the stream no longer uses carries no entry.
+    onEvent?.('task.activity', journal(8, at(14, 4, 1), 'text', { text: 'old event name' }));
+    onEvent?.('other.event', journal(10, at(14, 4, 3), 'text', { text: 'not activity' }));
+    // The wrapped form is not unwrapped: it reads as an entry of no kind the client knows.
+    onEvent?.('activity', {
+      plan_id: 'fix-relay',
+      task_id: 'TASK-003',
+      entry: journal(9, at(14, 4, 2), 'text', { text: 'wrapped entry' }),
+    });
 
-    await waitFor(() => expect(screen.getAllByTestId('activity-entry')).toHaveLength(5));
+    await waitFor(() => expect(screen.getAllByTestId('activity-entry')).toHaveLength(6));
     expect(screen.getAllByTestId('activity-entry')[4]).toHaveTextContent('Live output');
+    expect(activityRowTexts()[5]).toEqual(['', 'other', '']);
+    expect(screen.getByTestId('activity-feed')).not.toHaveTextContent('old event name');
+    expect(screen.getByTestId('activity-feed')).not.toHaveTextContent('wrapped entry');
+    expect(screen.getByTestId('activity-feed')).not.toHaveTextContent('not activity');
   });
 
   it('renders pruned nodes in not-in-plan section for land lane plans', async () => {
@@ -1192,13 +1168,7 @@ describe('PlanView component', () => {
       task_id: taskId,
       entries:
         taskId === 'TASK-001'
-          ? [
-              {
-                timestamp: '13:40:02',
-                kind: 'text',
-                content: 'The transport now reconnects with backoff.',
-              },
-            ]
+          ? [journal(1, at(13, 40, 2), 'text', { text: 'The transport now reconnects with backoff.' })]
           : mockActivity.entries,
     }));
 
@@ -1570,7 +1540,7 @@ describe('PlanView component', () => {
     pending.get('TASK-001')?.({
       ...mockActivity,
       task_id: 'TASK-001',
-      entries: [{ timestamp: '13:40:02', kind: 'text', content: 'Newer selection' }],
+      entries: [journal(1, at(13, 40, 2), 'text', { text: 'Newer selection' })],
     });
     await waitFor(() =>
       expect(screen.getByTestId('activity-feed')).toHaveTextContent('Newer selection'),
@@ -1579,7 +1549,7 @@ describe('PlanView component', () => {
     pending.get('TASK-003')?.({
       ...mockActivity,
       task_id: 'TASK-003',
-      entries: [{ timestamp: '14:00:00', kind: 'text', content: 'Stale selection' }],
+      entries: [journal(1, at(14, 0, 0), 'text', { text: 'Stale selection' })],
     });
     await Promise.resolve();
 
@@ -2592,47 +2562,19 @@ describe('PlanView component', () => {
     }
   });
 
-  it.each([
-    [
-      'a changed entry by the file it names',
-      { kind: 'changed', files: ['pm-relay/Relay.java'] },
-      'pm-relay/Relay.java',
-    ],
-    [
-      'a gap by its own words',
-      { kind: 'gap', content: 'the transcript was cut here' },
-      'the transcript was cut here',
-    ],
-  ])('shows %s', async (_case, entry, expected) => {
-    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
-      ...mockActivity,
-      entries: [{ timestamp: '14:03:02', ...entry }],
-    });
-    openTaskLevelInStore();
-    render(PlanView);
-
-    const [row] = await screen.findAllByTestId('activity-entry');
-    expect(row).toHaveTextContent(expected);
-  });
-
-  it('names a failed tool call without a size by its status alone', async () => {
+  it('names a failed tool call by its status and the size of its result', async () => {
     vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
       ...mockActivity,
       entries: [
-        {
-          timestamp: '14:02:20',
-          kind: 'tool',
-          tool_name: 'bash',
-          tool_target: './mvnw test',
-          tool_failed: true,
-        },
+        journal(1, at(14, 2, 20), 'tool_call', { tool: { name: 'bash', target: './mvnw test' } }),
+        journal(2, at(14, 2, 58), 'tool_result', { result: { bytes: 4096, failed: true } }),
       ],
     });
     openTaskLevelInStore();
     render(PlanView);
 
     const badge = await screen.findByTestId('tool-failed');
-    expect(badge.textContent?.trim()).toBe('failed');
+    expect(badge.textContent?.trim()).toBe('failed · 4 KB');
     const undefinedBadge =
       /^(badge|badge--state|badge--state-.*|badge--warning|badge--danger)$/;
     const classes = [
@@ -2641,6 +2583,7 @@ describe('PlanView component', () => {
     ];
     expect(classes.filter((name) => undefinedBadge.test(name))).toEqual([]);
     expect(badge.querySelector('.status-label')).not.toBeNull();
+    expect(screen.getAllByTestId('activity-entry')).toHaveLength(1);
   });
 });
 
@@ -3086,12 +3029,13 @@ describe('PlanView’s Changes tab', () => {
       duration_seconds: 360,
       tokens_so_far: 48000,
       entries: [
-        {
-          timestamp: '14:03:30',
-          kind: 'model_differs',
-          launch_model: 'sonnet',
-          served_model: 'sonnet-5.5',
-        },
+        journal(
+          9,
+          at(14, 3, 30),
+          'model_differs',
+          { launch_model: 'sonnet', served_model: 'sonnet-5.5' },
+          'server',
+        ),
       ],
     });
 
@@ -3133,12 +3077,16 @@ describe('PlanView’s Changes tab', () => {
     await screen.findByTestId('activity-feed');
 
     // Act
-    emit!('task.activity', {
-      kind: 'model_differs',
-      timestamp: '14:03:30',
-      launch_model: 'sonnet',
-      served_model: 'sonnet-5.5',
-    });
+    emit!(
+      'activity',
+      journal(
+        9,
+        at(14, 3, 30),
+        'model_differs',
+        { launch_model: 'sonnet', served_model: 'sonnet-5.5' },
+        'server',
+      ),
+    );
     await tick();
 
     // Assert
@@ -4068,7 +4016,7 @@ describe('PlanView activity rows (PLAN-55 D3)', () => {
     vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(() => {});
   });
 
-  it('renders no row for a link entry without a target and one for a link entry with a target', async () => {
+  it('draws a link by what it does and the id of its target, and a link without a target by what it does', async () => {
     vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
       task_id: 'TASK-003',
       role: 'implement',
@@ -4078,17 +4026,21 @@ describe('PlanView activity rows (PLAN-55 D3)', () => {
       duration_seconds: 360,
       tokens_so_far: 48000,
       entries: [
-        { timestamp: '14:03:40', kind: 'link' },
-        { timestamp: '14:03:41', kind: 'link', tool_target: 'submit:TASK-003' },
+        journal(1, at(14, 3, 40), 'link', { link: { rel: 'yield', target: null } }, 'server'),
+        journal(2, at(14, 3, 41), 'link', { link: { rel: 'submit', target: 'TASK-003' } }, 'server'),
+        journal(3, at(14, 3, 42), 'link', { link: { rel: 'next', target: 'TASK-004' } }, 'server'),
       ],
     });
 
     render(PlanView);
     await screen.findByTestId('activity-feed');
 
-    const rows = screen.getAllByTestId('activity-entry');
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent('submit:TASK-003');
+    expect(activityRowTexts()).toEqual([
+      ['14:03:40', 'link', 'yields'],
+      ['14:03:41', 'link', 'submits TASK-003'],
+      // A relation outside the six the journal knows prints as it came.
+      ['14:03:42', 'link', 'next TASK-004'],
+    ]);
   });
 
   it('names the kind icon by the catalogue word instead of a text tag', async () => {
@@ -4101,12 +4053,9 @@ describe('PlanView activity rows (PLAN-55 D3)', () => {
       duration_seconds: 360,
       tokens_so_far: 48000,
       entries: [
-        {
-          timestamp: '14:02:14',
-          kind: 'tool',
-          tool_name: 'read',
-          tool_target: 'pm-relay/src/main/java/Transport.java',
-        },
+        journal(1, at(14, 2, 14), 'tool_call', {
+          tool: { name: 'read', target: 'pm-relay/src/main/java/Transport.java' },
+        }),
       ],
     });
 
@@ -5385,10 +5334,10 @@ describe('PlanView on a task’s level', () => {
     tokens_so_far: 48000,
     off_track: { signal: 'repeating', action: 'shown', value: 5, threshold: 5 },
     entries: [
-      { timestamp: '14:02:11', kind: 'text', content: 'Reading the relay transport.' },
-      { timestamp: '14:02:14', kind: 'tool', tool_name: 'read', tool_target: 'Transport.java' },
-      { timestamp: '14:02:20', kind: 'tool', tool_name: 'bash', tool_target: './mvnw test' },
-      { timestamp: '14:03:02', kind: 'changed', content: 'Transport.java' },
+      journal(1, at(14, 2, 11), 'text', { text: 'Reading the relay transport.' }),
+      journal(2, at(14, 2, 14), 'tool_call', { tool: { name: 'read', target: 'Transport.java' } }),
+      journal(3, at(14, 2, 20), 'tool_call', { tool: { name: 'bash', target: './mvnw test' } }),
+      journal(4, at(14, 3, 2), 'file_changed', { path: 'Transport.java' }, 'runtime'),
     ],
   };
 
@@ -5952,5 +5901,411 @@ describe('PlanView chat side column', () => {
         screen.getByTestId('action-chat').querySelector('[data-testid="count-badge"]'),
       ).not.toBeNull(),
     );
+  });
+});
+
+describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () => {
+  const task: TaskActivity = {
+    task_id: 'TASK-003',
+    role: 'implement',
+    harness: 'claude',
+    model: 'sonnet',
+    attempt: 1,
+    duration_seconds: 360,
+    tokens_so_far: 48000,
+    entries: [],
+  };
+
+  /** One entry of each kind of the journal, a kind no client knows, and a text the journal cut. */
+  const allKinds: ActivityEntry[] = [
+    journal(1, at(14, 2, 11), 'text', { text: 'Reading the relay\'s transport.' }),
+    journal(2, at(14, 2, 14), 'tool_call', { tool: { name: 'read', target: 'pm-relay/Transport.java' } }),
+    journal(3, at(14, 2, 15), 'tool_result', { result: { bytes: 2048, failed: false } }),
+    journal(4, at(14, 2, 20), 'tool_call', { tool: { name: 'bash', target: './mvnw test' } }),
+    journal(5, at(14, 2, 58), 'tool_result', { result: { bytes: 4096, failed: true } }),
+    journal(6, at(14, 2, 59), 'tool_call', { tool: { name: 'read', target: 'A.java' } }),
+    journal(7, at(14, 3, 2), 'file_changed', { path: 'pm-relay/Transport.java' }, 'runtime'),
+    journal(8, at(14, 3, 5), 'turn', { stop_reason: 'tool_use', usage: { input_tokens: 1200 } }),
+    journal(9, at(14, 3, 40), 'link', { link: { rel: 'submit', target: 'TASK-003' } }, 'server'),
+    journal(10, at(14, 3, 41), 'question', { question_id: 'Q-014' }, 'server'),
+    journal(11, at(14, 3, 50), 'answer_ack', { question_id: 'Q-014' }, 'server'),
+    journal(12, at(14, 3, 55), 'signal', { signal: { signal: 'repeating', action: 'nudge' } }, 'server'),
+    journal(13, at(14, 4, 0), 'egress', { egress: { destination: 'registry.example.org:443' } }, 'server'),
+    journal(
+      14,
+      at(14, 4, 5),
+      'model_differs',
+      { launch_model: 'sonnet', served_model: 'sonnet-5.5' },
+      'server',
+    ),
+    journal(15, at(14, 4, 10), 'attempt_end', { end: 'closed', unmapped_lines: 0 }, 'server'),
+    journal(16, at(14, 4, 15), 'reasoning', { text: 'hidden' }),
+    journal(17, at(14, 4, 20), 'text', { text: 'cut text', truncated: true }),
+  ];
+
+  /** The rows of {@link allKinds}: the clock, the word of the kind, and what the kind shows. */
+  const allKindsRows = [
+    ['14:02:11', 'wrote', "Reading the relay's transport."],
+    ['14:02:14', 'tool', 'read pm-relay/Transport.java 2 KB'],
+    ['14:02:20', 'tool', 'bash ./mvnw test failed · 4 KB'],
+    ['14:02:59', 'tool', 'read A.java'],
+    ['14:03:02', 'changed', 'pm-relay/Transport.java'],
+    ['14:03:40', 'link', 'submits TASK-003'],
+    ['14:03:41', 'asked', 'Q-014'],
+    ['14:03:50', 'answer received', 'Q-014'],
+    ['14:03:55', 'off track', 'repeating: nudged'],
+    ['14:04:00', 'refused', 'connection to registry.example.org:443'],
+    ['14:04:05', 'model', 'answered by sonnet-5.5 instead of sonnet'],
+    ['14:04:10', 'ended', 'attempt 1: closed the task'],
+    ['14:04:15', 'other', 'reasoning'],
+    ['14:04:20', 'wrote', 'cut text …'],
+  ];
+
+  let emit: ((event: string, data: unknown) => void) | null = null;
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    emit = null;
+    window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+    runtimeStore.set(
+      makeRuntimeState({
+        currentRoute: 'task',
+        selectedPlanId: 'fix-relay',
+        selectedTaskId: 'TASK-003',
+      }),
+    );
+    vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
+      plan_id: 'fix-relay',
+      title: 'Fix Relay Transport',
+      project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients' },
+      current_phase: 'execute',
+      phase_state: 'running',
+      instance_version: 1,
+      needs_operator: false,
+      duration_seconds: 360,
+      tokens_so_far: {
+        total: 48000,
+        input: 40000,
+        output: 8000,
+        floor: false,
+        tasks_total: 1,
+        tasks_measured: 1,
+        none_yet: false,
+        not_measured: false,
+      },
+      current_position_path: ['execute', 'TASK-003'],
+      nodes: [
+        {
+          node_id: 'execute',
+          title: 'execute',
+          kind: 'phase',
+          state: 'running',
+          run_count: 1,
+          current_run: 1,
+          duration_seconds: 360,
+          sub_nodes: [],
+          leaf_tasks: [
+            {
+              task_id: 'TASK-003',
+              role: 'implement',
+              harness: 'claude',
+              model: 'sonnet',
+              attempt: 1,
+              status: 'running',
+              duration_seconds: 360,
+              tokens_so_far: 48000,
+            },
+          ],
+        },
+      ],
+    });
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      plans: [],
+      epics: [],
+      alongside_landings: [],
+    });
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'subscribeTaskActivity').mockImplementation((_planId, _taskId, handler) => {
+      emit = handler;
+      return () => {};
+    });
+  });
+
+  it('draws one entry of each kind from the first read', async () => {
+    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({ ...task, entries: allKinds });
+
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+
+    await waitFor(() => expect(activityRowTexts()).toEqual(allKindsRows));
+    // The failed call carries its failure and its size on its own row, and no result has a row.
+    expect(screen.getAllByTestId('tool-failed')).toHaveLength(1);
+    expect(screen.getAllByTestId('tool-size')).toHaveLength(1);
+  });
+
+  it('draws the same rows for the same entries from the stream', async () => {
+    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({ ...task, entries: [] });
+
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+    await waitFor(() => expect(emit).not.toBeNull());
+    for (const entry of allKinds) {
+      emit!('activity', {
+        event: 'activity',
+        scope: { project_id: 'pm-mcp-clients', plan_id: 'fix-relay' },
+        ...entry,
+      });
+    }
+
+    await waitFor(() => expect(activityRowTexts()).toEqual(allKindsRows));
+  });
+
+  it('says how many older entries gave way to the bound, and that the harness reports no steps', async () => {
+    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
+      ...task,
+      entries: [allKinds[0]],
+      gap_count: 3,
+      server_only: true,
+    });
+
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+
+    expect(await screen.findByTestId('activity-gap')).toHaveTextContent('3 older entries gave way');
+    expect(screen.getByTestId('activity-server-only')).toHaveTextContent(
+      'This harness reports no steps; only what the server saw is shown.',
+    );
+  });
+
+  it.each([{ gap_count: 0, server_only: false }, { gap_count: '3', server_only: 'yes' }, {}])(
+    'draws no notice for %j: a whole journal, a member of the wrong type, no member',
+    async (members) => {
+      vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
+        ...task,
+        entries: [allKinds[0]],
+        ...members,
+      } as unknown as TaskActivity);
+
+      render(PlanView);
+      await screen.findByTestId('activity-feed');
+
+      await waitFor(() => expect(activityRowTexts()).toHaveLength(1));
+      expect(screen.queryByTestId('activity-gap')).toBeNull();
+      expect(screen.queryByTestId('activity-server-only')).toBeNull();
+    },
+  );
+
+  it('draws a call without its result, and adds the result to its row when it arrives', async () => {
+    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
+      ...task,
+      entries: [journal(1, at(14, 2, 20), 'tool_call', { tool: { name: 'bash', target: './mvnw test' } })],
+    });
+
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+    await waitFor(() => expect(activityRowTexts()).toEqual([['14:02:20', 'tool', 'bash ./mvnw test']]));
+    emit!('activity', journal(2, at(14, 2, 58), 'tool_result', { result: { bytes: 4096, failed: true } }));
+
+    await waitFor(() =>
+      expect(activityRowTexts()).toEqual([['14:02:20', 'tool', 'bash ./mvnw test failed · 4 KB']]),
+    );
+  });
+
+  it('never draws a kind it does not know as what the model wrote', async () => {
+    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
+      ...task,
+      entries: [
+        journal(1, at(14, 4, 15), 'assistant_text', { text: 'hidden' }),
+        journal(2, at(14, 4, 16), 'tool', { tool: { name: 'read', target: 'A.java' } }),
+      ],
+    });
+
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+
+    await waitFor(() =>
+      expect(activityRowTexts()).toEqual([
+        ['14:04:15', 'other', 'assistant_text'],
+        ['14:04:16', 'other', 'tool'],
+      ]),
+    );
+    expect(screen.getByTestId('activity-feed')).not.toHaveTextContent('hidden');
+  });
+
+  it('says that an activity of turns alone has no entries to show', async () => {
+    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
+      ...task,
+      entries: [journal(1, at(14, 3, 5), 'turn', { stop_reason: 'end_turn' })],
+    });
+
+    render(PlanView);
+
+    const feed = await screen.findByTestId('activity-feed');
+    await waitFor(() => expect(feed).toHaveTextContent('No activity entries yet.'));
+    expect(screen.queryAllByTestId('activity-entry')).toHaveLength(0);
+  });
+
+  /** Entries with members of the wrong type, between two well-formed ones. */
+  const malformed: unknown[] = [
+    journal(1, at(14, 0, 1), 'text', { text: 'before' }),
+    journal(2, at(14, 0, 2), 'tool_call', { tool: 7 }),
+    journal(3, at(14, 0, 3), 'link', { link: null }),
+    journal(4, at(14, 0, 4), 'tool_call', { tool: { name: 'read', target: 5 } }),
+    journal(5, at(14, 0, 5), 'tool_result', { result: 'large' }),
+    journal(6, at(14, 0, 6), 'text', { text: { unexpected: true }, truncated: 'yes' }),
+    journal(7, at(14, 0, 7), 'signal', { signal: 'repeating' }),
+    journal(8, at(14, 0, 8), 'egress', { egress: [] }),
+    journal(9, at(14, 0, 9), 'attempt_end', { end: 3 }),
+    journal(10, at(14, 0, 10), 'file_changed', { path: ['a', 'b'] }, 'runtime'),
+    journal(11, at(14, 0, 11), 'question', { question_id: 14 }, 'server'),
+    journal(12, at(14, 0, 12), 'model_differs', { launch_model: 1, served_model: null }, 'server'),
+    'no entry',
+    null,
+    42,
+    { seq: 13, attempt: 1, source: 'harness', kind: 42, at: at(14, 0, 13) },
+    { seq: 'x', attempt: [], source: 3, kind: 'text', at: 99, text: 'head of the wrong type' },
+    journal(14, at(14, 0, 14), 'text', { text: 'after' }),
+  ];
+
+  /** The rows of {@link malformed}: every well-formed part is drawn, every other part is dropped. */
+  const malformedRows = [
+    ['14:00:01', 'wrote', 'before'],
+    ['14:00:02', 'tool', ''],
+    ['14:00:03', 'link', ''],
+    ['14:00:04', 'tool', 'read'],
+    ['14:00:06', 'wrote', ''],
+    ['14:00:07', 'off track', ''],
+    ['14:00:08', 'refused', ''],
+    ['14:00:09', 'ended', 'attempt 1:'],
+    ['14:00:10', 'changed', ''],
+    ['14:00:11', 'asked', ''],
+    ['14:00:12', 'model', 'answered by instead of'],
+    ['14:00:13', 'other', ''],
+    ['', 'wrote', 'head of the wrong type'],
+    ['14:00:14', 'wrote', 'after'],
+  ];
+
+  it('drops a member of the wrong type from the first read and draws the other rows', async () => {
+    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
+      ...task,
+      entries: malformed as ActivityEntry[],
+    });
+
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+
+    await waitFor(() => expect(activityRowTexts()).toEqual(malformedRows));
+  });
+
+  it('drops a member of the wrong type from the stream and draws the other rows', async () => {
+    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({ ...task, entries: [] });
+
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+    await waitFor(() => expect(emit).not.toBeNull());
+    for (const entry of malformed) {
+      emit!('activity', entry);
+    }
+
+    await waitFor(() => expect(activityRowTexts()).toEqual(malformedRows));
+  });
+
+  it('reads entries that are no list as no entries', async () => {
+    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
+      ...task,
+      entries: { 0: 'no list' } as unknown as ActivityEntry[],
+    });
+
+    render(PlanView);
+
+    const feed = await screen.findByTestId('activity-feed');
+    await waitFor(() => expect(feed).toHaveTextContent('No activity entries yet.'));
+  });
+
+  it('removes a control sequence from a text, a tool target, a path and a destination', async () => {
+    const esc = '\u001b[31m';
+    const osc = '\u001b]0;title\u0007';
+    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
+      ...task,
+      entries: [
+        journal(1, at(14, 2, 11), 'text', { text: `${esc}Injected${osc} text` }),
+        journal(2, at(14, 2, 14), 'tool_call', {
+          tool: { name: `${esc}bash`, target: `${esc}rm${osc} -rf` },
+        }),
+        journal(3, at(14, 3, 2), 'file_changed', { path: `${esc}a/${osc}b.java` }, 'runtime'),
+        journal(4, at(14, 4, 0), 'egress', { egress: { destination: `${esc}evil.example${osc}:443` } }),
+        journal(5, at(14, 4, 1), 'link', { link: { rel: `${esc}odd`, target: `${esc}TASK-1` } }),
+        journal(6, at(14, 4, 2), 'question', { question_id: `${esc}Q-001` }, 'server'),
+        journal(7, at(14, 4, 3), 'attempt_end', { end: `${esc}odd_end` }, 'server'),
+        journal(8, at(14, 4, 4), `${esc}odd`),
+        journal(9, at(14, 4, 5), 'text', { text: '<img src=x onerror="window.injected = true">' }),
+        journal(
+          10,
+          at(14, 4, 6),
+          'signal',
+          { signal: { signal: `${esc}odd_signal`, action: `${esc}odd_action` } },
+          'server',
+        ),
+      ],
+    });
+
+    render(PlanView);
+    const feed = await screen.findByTestId('activity-feed');
+
+    await waitFor(() =>
+      expect(activityRowTexts()).toEqual([
+        ['14:02:11', 'wrote', 'Injected text'],
+        ['14:02:14', 'tool', 'bash rm -rf'],
+        ['14:03:02', 'changed', 'a/b.java'],
+        ['14:04:00', 'refused', 'connection to evil.example:443'],
+        ['14:04:01', 'link', 'odd TASK-1'],
+        ['14:04:02', 'asked', 'Q-001'],
+        ['14:04:03', 'ended', 'attempt 1: odd_end'],
+        ['14:04:04', 'other', 'odd'],
+        ['14:04:05', 'wrote', '<img src=x onerror="window.injected = true">'],
+        ['14:04:06', 'off track', 'odd_signal: odd_action'],
+      ]),
+    );
+    // The text is a text node: nothing of an entry becomes an element or a link.
+    expect(feed.querySelector('img')).toBeNull();
+    expect(feed.querySelector('.activity-entries a')).toBeNull();
+    expect(feed.textContent).not.toContain('\u001b');
+  });
+
+  it('draws the rows in German with the words of the terminal', async () => {
+    const { setLocale, messagesStore } = await import('../i18n');
+    vi.spyOn(apiClient, 'getMessages').mockImplementation(async (locale) => loadMessages(locale));
+    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({ ...task, entries: allKinds });
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+
+    try {
+      await setLocale('de');
+
+      await waitFor(() =>
+        expect(activityRowTexts().map((row) => row.slice(1))).toEqual([
+          ['schrieb', "Reading the relay's transport."],
+          ['Werkzeug', 'read pm-relay/Transport.java 2 KB'],
+          ['Werkzeug', 'bash ./mvnw test fehlgeschlagen · 4 KB'],
+          ['Werkzeug', 'read A.java'],
+          ['geändert', 'pm-relay/Transport.java'],
+          ['Link', 'übergibt TASK-003'],
+          ['fragte', 'Q-014'],
+          ['Antwort erhalten', 'Q-014'],
+          ['vom Weg ab', 'wiederholend: angestoßen'],
+          ['abgelehnt', 'Verbindung zu registry.example.org:443'],
+          ['Modell', 'beantwortet von sonnet-5.5 statt sonnet'],
+          ['beendet', 'Versuch 1: Aufgabe geschlossen'],
+          ['Sonstiges', 'reasoning'],
+          ['schrieb', 'cut text …'],
+        ]),
+      );
+    } finally {
+      messagesStore.set(loadMessages('en'));
+      await setLocale('en');
+    }
   });
 });

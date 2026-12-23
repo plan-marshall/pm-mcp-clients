@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -396,63 +397,24 @@ class ProcessTreeTest {
         var taskId = Generators.nonBlankStrings().next();
         var harness = Generators.nonBlankStrings().next();
         var content = Generators.nonBlankStrings().next();
-        var toolSize = Generators.nonBlankStrings().next();
+        var resultBytes = (long) Generators.integers(0, 1_000_000).next();
         var gapCount = Generators.integers(0, 20).next();
-        var entry1 = new ActivityEntry(
-                "14:02:11",
-                "text",
-                null,
-                null,
-                false,
-                content,
-                null,
-                List.of(),
-                List.of(),
-                null,
-                null
-        );
-
-        var entry2 = new ActivityEntry(
-                "14:02:14",
-                "tool_call",
-                "read",
-                "pm-relay/src/main/java/Transport.java",
-                false,
-                null,
-                null,
-                List.of(),
-                List.of(),
-                null,
-                null
-        );
-
-        var entry3 = new ActivityEntry(
-                "14:02:20",
-                "tool_call",
-                "bash",
-                "./mvnw -pl pm-relay test",
-                true,
-                null,
-                toolSize,
-                List.of(),
-                List.of(),
-                null,
-                null
-        );
-
-        var entry4 = new ActivityEntry(
-                "14:03:02",
-                "file_changed",
-                null,
-                null,
-                false,
-                null,
-                null,
-                List.of("pm-relay/src/main/java/Transport.java"),
-                List.of(),
-                null,
-                null
-        );
+        var firstSeq = Generators.integers(1, 100_000).next();
+        var entryAttempt = Generators.integers(1, 9).next();
+        var at = Instant.ofEpochSecond(Generators.integers(0, Integer.MAX_VALUE).next()).toString();
+        var changedPath = Generators.letterStrings(3, 12).next() + ".java";
+        var toolName = Generators.letterStrings(3, 12).next();
+        var entry1 = ActivityEntry.fromMap(Map.of("seq", firstSeq, "attempt", entryAttempt, "source", "harness",
+                "kind", "text", "at", at, "text", content));
+        var entry2 = ActivityEntry.fromMap(Map.of("seq", firstSeq + 1, "attempt", entryAttempt, "source", "harness",
+                "kind", "tool_call", "at", at,
+                "tool", Map.of("name", toolName, "target", changedPath)));
+        var entry3 = ActivityEntry.fromMap(Map.of("seq", firstSeq + 2, "attempt", entryAttempt, "source", "harness",
+                "kind", "tool_result", "at", at,
+                "result", Map.of("bytes", resultBytes, "failed", true)));
+        var entry4 = ActivityEntry.fromMap(Map.of("seq", firstSeq + 3, "attempt", entryAttempt, "source", "runtime",
+                "kind", "file_changed", "at", at,
+                "path", changedPath));
 
         var offTrack = new OffTrackInfo("repeating", "show", 5, 5);
         var activity = new TaskActivity(
@@ -481,18 +443,11 @@ class ProcessTreeTest {
         assertEquals(gapCount, parsed.gapCount());
         assertFalse(parsed.serverOnly());
 
-        assertEquals("text", parsed.entries().get(0).kind());
-        assertEquals(content, parsed.entries().get(0).content());
-
-        assertEquals("tool_call", parsed.entries().get(1).kind());
-        assertEquals("read", parsed.entries().get(1).toolName());
-
-        assertEquals("tool_call", parsed.entries().get(2).kind());
-        assertTrue(parsed.entries().get(2).toolFailed());
-        assertEquals(toolSize, parsed.entries().get(2).size());
-
-        assertEquals("file_changed", parsed.entries().get(3).kind());
-        assertEquals(1, parsed.entries().get(3).files().size());
+        assertEquals(List.of(entry1, entry2, entry3, entry4), parsed.entries());
+        assertEquals(content, parsed.entries().get(0).text());
+        assertEquals(new ActivityEntry.Tool(toolName, changedPath), parsed.entries().get(1).tool());
+        assertEquals(new ActivityEntry.Result(resultBytes, true), parsed.entries().get(2).result());
+        assertEquals(changedPath, parsed.entries().get(3).path());
     }
 
     @Test
@@ -575,7 +530,6 @@ class ProcessTreeTest {
     @DisplayName("should serialize and deserialize the step, instance and activity SSE events")
     void shouldRoundTripStepInstanceAndActivityEvents() throws Exception {
         var planId = Generators.nonBlankStrings().next();
-        var taskId = Generators.nonBlankStrings().next();
         var instanceVersion = Generators.integers(0, 100).next();
         var activityContent = Generators.nonBlankStrings().next();
 
@@ -594,13 +548,15 @@ class ProcessTreeTest {
         assertEquals(instanceVersion, InstanceChangedEvent.fromJson(instChanged.toJson()).instanceVersion());
 
         // ActivityEvent
-        var actEntry = new ActivityEntry("14:02:11", "text", null, null, false, activityContent, null, List.of(),
-                List.of(), null, null);
-        var actEvent = new ActivityEvent(planId, taskId, actEntry);
+        var actEntry = ActivityEntry.fromMap(Map.of("seq", Generators.integers(1, 100_000).next(),
+                "attempt", Generators.integers(1, 9).next(), "source", "harness", "kind", "text",
+                "at", Instant.ofEpochSecond(Generators.integers(0, Integer.MAX_VALUE).next()).toString(),
+                "text", activityContent));
+        var actEvent = new ActivityEvent(actEntry);
         assertEquals("activity", ActivityEvent.EVENT_NAME);
         var parsedActEvent = ActivityEvent.fromJson(actEvent.toJson());
-        assertEquals(taskId, parsedActEvent.taskId());
-        assertEquals(activityContent, parsedActEvent.entry().content());
+        assertEquals(actEntry, parsedActEvent.entry());
+        assertEquals(activityContent, parsedActEvent.entry().text());
     }
 
     @Test
@@ -666,10 +622,10 @@ class ProcessTreeTest {
         assertEquals(OffTrackAction.SHOW, OffTrackAction.fromValue("show"));
         assertEquals(OffTrackAction.RESTART, OffTrackAction.fromValue("restart"));
 
-        assertEquals(ActivityEntryKind.MODEL_TEXT, ActivityEntryKind.fromValue("text"));
+        assertEquals(ActivityEntryKind.TEXT, ActivityEntryKind.fromValue("text"));
         assertEquals(ActivityEntryKind.TOOL_CALL, ActivityEntryKind.fromValue("tool_call"));
-        assertEquals(ActivityEntryKind.TOOL_CALL, ActivityEntryKind.fromValue("tool"));
-        assertEquals(ActivityEntryKind.FILES_CHANGED, ActivityEntryKind.fromValue("file_changed"));
+        assertNull(ActivityEntryKind.fromValue("tool"));
+        assertEquals(ActivityEntryKind.FILE_CHANGED, ActivityEntryKind.fromValue("file_changed"));
     }
 
     @Test
@@ -721,36 +677,6 @@ class ProcessTreeTest {
         assertFalse(jobDefault.waitsSlot());
         assertFalse(jobDefault.toMap().containsKey("waits_slot"));
         assertFalse(jobDefault.toMap().containsKey("outcome"));
-    }
-
-    @Test
-    @DisplayName("should serialize and deserialize ActivityEntry across all kinds")
-    void shouldRoundTripActivityEntry() throws Exception {
-        var toolTarget = Generators.nonBlankStrings().next();
-        var entry1 = new ActivityEntry("10:00:00", "tool", "read", toolTarget, false, null, "1 KiB", List.of(),
-                List.of(), null, null);
-        var map1 = entry1.toMap();
-        assertEquals("tool", map1.get("kind"));
-        assertEquals("read", map1.get("tool_name"));
-        assertEquals(toolTarget, map1.get("tool_target"));
-        var restored1 = ActivityEntry.fromMap(map1);
-        assertEquals(entry1, restored1);
-
-        var content = Generators.nonBlankStrings().next();
-        var files = List.of(Generators.nonBlankStrings().next(), Generators.nonBlankStrings().next());
-        var questions = List.of(Generators.nonBlankStrings().next());
-        var entry2 = new ActivityEntry("10:01:00", "file_changed", null, null, false, content, null, files,
-                questions, null, null);
-        var json2 = entry2.toJson();
-        var restored2 = ActivityEntry.fromJson(json2);
-        assertEquals(entry2, restored2);
-
-        // Test defaults
-        var entryDefault = new ActivityEntry("10:02:00", "text", null, null, false, null, null, null, null,
-                null, null);
-        assertEquals("text", entryDefault.kind());
-        assertTrue(entryDefault.files().isEmpty());
-        assertTrue(entryDefault.questions().isEmpty());
     }
 
     @Test
