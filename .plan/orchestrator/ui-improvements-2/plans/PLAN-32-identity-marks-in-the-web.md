@@ -72,10 +72,25 @@ names, and which plan of `pm-mcp-core-closure` takes it. What it does not ask: a
 - **The events** are `project.mark_changed` and `epic.mark_changed`; core names them and its assembly maps them to `pm-api` event types once the clients add those types, so the types are PLAN-28's Deliverable 1's.
 - **The proposal** is a pure READ the form calls before the act (`ProjectMarkProposal.propose`, `EpicMarkProposal.propose`), not part of the act and not a member of `BeingAddedProject` or `StartReadyResource`: this settles the HYPOTHESIS of PLAN-28's Deliverable 1, the proposal travels as a read.
 - **The rule** agrees with § The Agreed Scheme items 2, 4 and 5 and adds what the outline reads and pins: a digit-only word carries no initial, a shared prefix that leaves only a digit-only word gives `XX`, the candidates after a taken pair are the next consonant, the next letter, the first letter with a digit `2` to `9`, then every other valid pair in a fixed order; a project's colour is the least-used hue with the declaration order of core's `IdentityColour` as the tie-break; an epic's tone is the first of the six not used by an active epic, the least-used from the seventh on.
-- **Conflicts with § The Agreed Scheme:** none found at the level read (field names, closed sets, refusal sentence). Not compared: core's declaration order of the ten hues against the order of Scheme item 4 (the outline reads it before the mock's tie-break is written).
+- **Conflicts with § The Agreed Scheme (corrected 2026-12-23 from the landing analysis of PLAN-28):** two. (1) The glyph set: core's `IdentityGlyph` and the 24 names of `components-identity.adoc` share 13; the operator selected the clients' design set in PLAN-28's run, so this plan offers the design set and reports, not resolves, that core refuses the other eleven. (2) Core's two events carry the subject id and the old and new letters, the clients' event catalogue carries the whole mark: on either event the web READS the record again, as core's ADR `workflow-setup/004` expects, and never relies on the event's payload. The hues, their order, the tones, the member names and the refusal agree.
 - **What core does not state, and the outline must not invent:** the wire form. At the time of this record `plan-marshall-mcp` (the daemon) carries neither `set_identity_mark` nor the two event names, so the route of the proposal read, the JSON member names of the mark on the `pm-api` records and the act's row in the daemon's state vocabulary are the clients' CANDIDATE contract (`pm-api` and `pm-mock-runtime`), marked candidate like the contracts of Open Defects G11, until the daemon owner confirms them. PLAN-28's Deliverable 1 builds to that candidate and says so in its landing report.
 
 **The split (done 2026-12-21).** This plan is **28b** (PLAN-32), split from PLAN-28 on the operator's word: PLAN-28 (**28a**) carries Deliverable 1 of the earlier spec (the wire, the mock, the terminal) and runs first; this plan follows it and reads the records PLAN-28 defines.
+
+## What PLAN-28 Landed
+
+Read at `cec6bcba` (#924) on 2026-12-23 by the landing analysis (`landings/PLAN-28.md`); a candidate contract, re-read at this plan's head.
+
+- **The mark** is `{letters, colour, glyph?}` (`pm-api/.../identity/IdentityMark.java`), the glyph on a project's mark only; `colour` is a hue name or, for an epic, `tone:1` to `tone:6`. The web components take `{hue, letters, glyph?, tone?}` with `tone` a number, and an epic's mark also needs its project's mark (`ProjectMark.svelte:18-40`): one mapping function, tested, turns the wire form into the components' form. An unknown colour or glyph from the wire falls back as for a record without a mark.
+- **Members:** `mark` on the record of the project or epic itself (`ProjectSummary`, `ProjectDetailResponse`, `EnrolledProject`, `ActiveEpicSummary`, `ProcessProjectRef`, `ProcessEpicRef`, `CleanupProjectItem`, `WorkLocation`, `EndedWorkItem`, `EndedWorkPage`, `EpicResource`, `EpicProcess`); `project_mark` on `EpicResource`, `EpicProcess`, `DecisionEnvelope` and `ReportFrom`; `epic_mark` on `ReportFrom` and `ActivePlanSummary`. Where a row carries an epic's tone and no project mark (`ActivePlanSummary`, ended items) the project's mark comes from the enclosing record; without one the kind icon is drawn. `client.ts` has none of these members yet.
+- **Reads that carry marks in the mock:** explorer, find, `machine/needs-operator`, cleanup, projects with detail and ended, epics with resource and process, a plan's process, reports, decisions (`MARKED_READS`, `MockRuntimeEngine.java:397`). Project settings, entries and chats carry none.
+- **Proposal:** `GET /api/v1/identity-mark/proposal?project_id=<id>[&title=<title>]` answers `{letters, colour}`.
+- **Setting a mark:** `PUT /api/v1/projects/{id}/mark` and `PUT /api/v1/epics/{id}/mark` with the mark as the body; `mark` as a member of `POST /api/v1/entries/{id}/links/set` and of `POST /api/v1/projects/{id}/epics/start`. The project settings record carries no mark and its revision does not cover it: read it from `GET /api/v1/projects/{id}`. The mock assigns nothing by itself, so a form always sends the prefilled mark.
+- **Refusal:** 409 with `error: identity_mark_in_use`, `message` (English), `holder`, `pair` and `free_pairs`. The catalogue's `error.identity_mark_in_use.*` texts exist in both languages without placeholders; the sentence that names the holder and the free pairs is a new catalogue text built from the members.
+- **Events:** `project.mark_changed` (runtime stream) and `epic.mark_changed` (runtime and epic streams). No web store follows either: `RUNTIME_EVENT_NAMES` (`stores/runtime.ts`), `PROJECT_REFRESH_EVENTS` (`stores/refreshEvents.ts:18`) and `EPIC_VIEW_EVENTS` (`views/epicEvents.ts:12`) do not name them.
+- **Mock marks:** only `running-work#identity.marks-chosen` carries any (`pm-mcp-clients` CL indigo, `pm-mcp-core` CR ocean with the glyph `anchor`, the epic `relay-hardening` RH `tone:1`).
+- **`entry_id`** is on `ChatProposal` and `ChatProposalEvent`, only for an applied follow-up; the web half is Deliverable 8.
+- **To check at the start (leaf-only):** the onboarding view posts ② Identity to `/api/v1/projects/{id}/onboarding/step` when the run has an active project (`ProjectOnboardingView.svelte`, `saveIdentity`; `client.ts`, `stepProjectOnboarding`), and no handler for that path was found in the mock; the mark is taken on `links/set`. If it holds, the e2e goes through `links/set` and the gap is reported.
 
 ## Deliverables
 
@@ -84,12 +99,14 @@ names, and which plan of `pm-mcp-core-closure` takes it. What it does not ask: a
      `WorkListColumn`) and epic rows (`EpicView`, the epic lists) in place of the kind icon; first in the rows where projects mix (`InboxView`, the
      decisions, find, `ReportsView`); the breadcrumb (`Breadcrumb.svelte`, `navigation/chain.ts`), the object heads (`templates/ObjectPage.svelte`),
      the favourites, and the browser tab's icon on a project's or an epic's route: PLAN-6 delivers the favicon DRAWING only (the mark as a drawing a tab can show), and this plan wires it into the per-route tab icon (the `<link rel="icon">` of the route; see the content-security-policy hypothesis in Claim Labels). `KindMark` stays for every other kind, and for project and epic
-     where kinds are mixed with their word.
+     where kinds are mixed with their word. The stores follow `project.mark_changed` and `epic.mark_changed` by reading the record again (§ What PLAN-28 Landed), so a mark changed in
+     another browser shows without a reload.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
    - Done when: unit tests per place assert the mark (letters as the accessible name) where § item 6 puts it and the kind word where kinds mix;
      a web test draws the kind icon, and no mark, for a project and an epic whose record carries none (the fallback of PLAN-28's Deliverable 1);
-     one e2e step drives the overview with three mock projects and asserts three distinct marks; the landing report lists the overview, an epic
+     a store test per event proves that `project.mark_changed` and `epic.mark_changed` lead to a new read, and fails when the name is removed from the followed events;
+     one e2e step drives the overview with three mock projects and asserts three distinct marks (`identity.marks-chosen` seeds two; the step sets the third with the PUT); the landing report lists the overview, an epic
      view and What waits checked at 1440, 1024 and 390 px, `en` and `de`, light and dark, with what was seen (evidence order: `test-first`).
 2. **The operator chooses the mark**
    - What: the project onboarding's ② Identity (`ProjectOnboardingView.svelte`) and the epic's ② Ready (`StartView.svelte`, the step it maps
@@ -104,11 +121,16 @@ names, and which plan of `pm-mcp-core-closure` takes it. What it does not ask: a
      machine-local, and both checked in one place (the runtime). It writes them into `doc/design/shared/project-onboarding.adoc` and
      `doc/design/shared/starting-work.adoc` and into the texts document of the latter (`starting-work-texts.adoc`). All texts
      in the message catalogue (`pm-api/src/main/resources/messages/`, `en` and `de`); every new `de` string follows the German rule set of PLAN-11's Standing Constraints (cited by name, not repeated here).
+     The *Mark* field with its *Glyph* tab belongs to a project only (clarified 2026-12-23): core's `EpicMark` holds letters and a colour, the request to core asked for no epic glyph, and the mock refuses one with 400. An epic's form has *Letters* and *Colour*.
+     Two corrections of the mock come first, because the fields cannot be right without them (folded in 2026-12-23 from the landing analysis of PLAN-28, L3-1 and L3-2, both re-read by the
+     orchestrator at `cec6bcba`): (i) the proposal read can name the epic it is for (an optional `epic_id`, part of the candidate contract) and then leaves that epic's own pair and tone out of
+     the taken ones; today `handleIdentityMarkProposal` passes `null` to `otherActiveEpics`, so an epic's own settings are offered another pair; (ii) `IdentityLettersRule.addOneWord` starts its
+     fallback letters after the SECOND chosen letter, as core's `IdentityLetters.singleWordCandidates` does; today it starts after the first (`core` with CR taken gives CO, core gives CE).
    - Persona: plan-marshall:persona-implementer
-   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing, pm-documents:ref-asciidoc, pm-documents:ref-documentation
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing, pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-documents:ref-asciidoc, pm-documents:ref-documentation
    - Done when: unit tests cover the proposal shown, a taken pair refused with alternatives, the cleared field restored, the glyph replacing the
      letters in the preview, an epic's chosen colour keeping the project's back tile, and the mark's fields in the project's settings section and in _Epic settings…_
-     applying a change; `project-onboarding.adoc`, `starting-work.adoc` and `starting-work-texts.adoc` state the uniqueness rule (letters unique among the
+     applying a change; a mock test asks for the proposal of an epic that holds RH and `tone:1` and gets RH and `tone:1` back, and a rule test pins CE for `core` with CR taken, both failing at `cec6bcba`; `project-onboarding.adoc`, `starting-work.adoc` and `starting-work-texts.adoc` state the uniqueness rule (letters unique among the
      active projects of the machine), the machine-local rule and the restore rule, each in one place; one e2e step adds a project and starts an epic on the
      mock with a changed colour and sees both marks in the overview; the landing report lists ② Identity and ② Ready checked at 1440 and 390 px,
      `en` and `de`, light and dark (evidence order: `test-first`).
@@ -215,6 +237,17 @@ names, and which plan of `pm-mcp-core-closure` takes it. What it does not ask: a
 - OBSERVED: `pm-web-app/src/lib/chat/store.ts`
 - OBSERVED: `pm-web-app/src/lib/chat/store.test.ts`
 - OBSERVED: `pm-web-app/src/lib/chat/notices.test.ts`
+- OBSERVED: `pm-web-app/src/lib/api/client.test.ts`
+- OBSERVED: `pm-web-app/src/lib/stores/runtime.ts`
+- OBSERVED: `pm-web-app/src/lib/stores/runtime.test.ts`
+- OBSERVED: `pm-web-app/src/lib/stores/refreshEvents.ts`
+- OBSERVED: `pm-web-app/src/lib/stores/refreshEvents.test.ts`
+- OBSERVED: `pm-web-app/src/lib/views/epicEvents.ts`
+- OBSERVED: `pm-web-app/src/lib/views/epicEvents.test.ts`
+- OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java` (the proposal read only)
+- OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/IdentityLettersRule.java`
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/runtime/IdentityLettersRuleTest.java`
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/IdentityMarkScenarioTest.java`
 
 ## Dependencies and Sequencing
 
@@ -225,7 +258,9 @@ names, and which plan of `pm-mcp-core-closure` takes it. What it does not ask: a
 - PLAN-16 builds _Epic settings…_ with the epic's existing values; Deliverable 2 adds the mark to it (the operator, 2026-12-14).
 - PLAN-8 rewrites the trail and `chain.ts` that Deliverable 1 adds marks to; PLAN-10 shares `ProjectOnboardingView.svelte` with Deliverable 2.
 - PLAN-2 (web keyboard shortcuts) has SHIPPED (#914, `eaa8b241`, 2026-12-21) and changed five files of this plan's surface: re-read them at the head the plan starts from. `ObjectPage.svelte` (the `objectpage.escape` binding in `onMount`, the root lost its `onkeydown`: a heading mark must not take `Escape`), `ProcessDesigner.svelte` (`Alt+O` is the registered `designer.toggle_flow_outline`; about 45 lines vanished near `:1650-1730`, so line anchors after it shift), `OverviewView.svelte` (`Alt+PageUp/PageDown` at `:904-935`, a longer `title` on the pager buttons), `ProjectExplorerView.svelte` (the `c` lens binding at `:973` fires anywhere in the view: the mark picker's glyph grid and tabs must not rely on `c`, `/` or `g`; the Add buttons carry `shortcut="lens.create"`) and `ReportsView.svelte` (`reports.page_next` at `:240`). A dialog's `Escape` is a window-capture, dialog-scope binding: a popover inside `EpicSettingsDialog` that handles its own `Escape` loses to the dialog's close unless it is a `role="menu"`. PLAN-3 (parked) shares five web and mock files while it stays parked.
-- The deliverables of this plan are web only: it changes no Java file except the message catalogues and their tests.
+- PLAN-28 has SHIPPED (#924, `cec6bcba`, 2026-12-23): § What PLAN-28 Landed holds what this plan reads from it.
+- PLAN-33 (running) also changes `MockRuntimeEngine.java`, in the holds and not in the marks: whichever merges second re-reads the other's merge.
+- The deliverables of this plan are web, with one exception: it changes no Java file except the message catalogues with their tests and the two corrections of the mock in Deliverable 2.
 
 ## Hand-Off Command
 

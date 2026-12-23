@@ -13,7 +13,7 @@ What core does not state is the WIRE form: no route, no member name on the proje
 Request:
 1. Name where the mark is served on the project and the epic records (the member names and their types), and in what shape the proposal travels (the read the form calls).
 2. Name how the act is called (route and body) and how `identity_mark_in_use` and its three free pairs are answered.
-3. Name the payloads of `project.mark_changed` and `epic.mark_changed`.
+3. Name the payloads of `project.mark_changed` and `epic.mark_changed`. (Added 2026-12-23: core's `IdentityMarkAnnouncer` hands the assembly the subject id with the old and new letters only, while the clients' event catalogue, `06-event-catalogue.adoc:61,99`, names `project_id` or `epic_id` with `project_id`, and the whole `mark`. Either the daemon reads the mark and sends it, or it sends the ids and the clients correct their catalogue. The web reads the record again on either event, so both work for it.)
 4. Say when the daemon maps these; until then the real runtime sends no mark and the clients show the kind icon and print no brackets.
 
 ## B. The title of a link target
