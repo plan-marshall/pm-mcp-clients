@@ -35,6 +35,7 @@ import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
@@ -161,6 +162,40 @@ class PairingValidityTest {
                             () -> assertTrue(result.err().contains("Issue a new code with pm-operator web pair, which"
                                                 + " prints its QR code, or type web qr in the console (pm-operator), which"
                                                 + " shows the code it holds."), result.err())
+        );
+    }
+
+    @Test
+    @DisplayName("the ways in name web qr and web copy as verbs of the console, in en and de")
+    void theWaysInNameWebQrForTheConsoleOnly() {
+        var english = MessageCatalogue.format("en", "operator.web.ways_in", Map.of());
+        var german = MessageCatalogue.format("de", "operator.web.ways_in", Map.of());
+
+        assertAll(
+                            () -> assertTrue(english.endsWith("In the console, web qr shows the QR code of the open code"
+                                                + " again, and web copy copies its URL (web copy ssh the ssh command)."), english),
+                            () -> assertEquals(1, ConsoleSession.count(english, "web qr"), english),
+                            () -> assertTrue(german.endsWith("In der Konsole zeigt web qr den QR-Code des offenen Codes noch"
+                                                + " einmal, und web copy kopiert seine URL (web copy ssh den ssh-Befehl)."), german),
+                            () -> assertEquals(1, ConsoleSession.count(german, "web qr"), german)
+        );
+    }
+
+    @Test
+    @DisplayName("a pairing code holds its code and URL without the control sequences the runtime's answer carried")
+    void aPairingCodeHoldsNoControlSequence() {
+        var word = Generators.letterStrings(4, 8).next().toUpperCase(Locale.ROOT);
+
+        var issued = EntryFlow.PairingCode.issued(word + "\u001b[2J", "http://127.0.0.1:7420/pair#code=" + word
+                            + "\u001b]52;c;" + word + "\u0007", 120, CLOCK);
+
+        assertAll(
+                            () -> assertFalse(issued.code().contains("\u001b"), issued.code()),
+                            () -> assertTrue(issued.code().startsWith(word), issued.code()),
+                            () -> assertFalse(issued.url().contains("\u001b"), issued.url()),
+                            () -> assertFalse(issued.url().contains("\u0007"), issued.url()),
+                            () -> assertTrue(issued.url().startsWith("http://127.0.0.1:7420/pair#code=" + word),
+                                                issued.url())
         );
     }
 

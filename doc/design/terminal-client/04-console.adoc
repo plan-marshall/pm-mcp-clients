@@ -69,7 +69,7 @@ Every kind of the closed list of `needs_operator` (link:../shared/plan-overview.
 |`overdue`
 |`◆ Plan fix-relay overdue: the checks of #214 have not changed for 47 min` (`operator.console.notice.overdue`)
 |`1 overdue` (`operator.console.badge.overdue`)
-|`plan <id>`, with the acts of the hold (xref:19-actions.adoc#holds[What Holds a Plan])
+|`plan <id>`, with the acts of the hold (xref:19-actions.adoc#holds[What Holds a Plan]); `epic <id>` for an epic's
 
 |`condition`
 |`◆ Plan fix-relay needs a fix: <condition>` (`operator.console.notice.condition`); its acts are those of the hold, never a command as text

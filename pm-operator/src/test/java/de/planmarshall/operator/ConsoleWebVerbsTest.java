@@ -227,6 +227,8 @@ class ConsoleWebVerbsTest {
 
         private @Nullable RuntimeFixture fixture;
         private @Nullable FakeRuntimeServer server;
+        /** What the runtime's pairing URL carries behind the code, as the text of a JSON string. */
+        private String urlTail = "";
 
         @AfterEach
         void close() throws IOException {
@@ -246,6 +248,23 @@ class ConsoleWebVerbsTest {
                                 () -> assertEquals(2, ConsoleSession.count(output, NOT_COPIED), output),
                                 () -> assertFalse(output.contains(OSC_52), output),
                                 () -> assertFalse(output.contains("Copied, if your terminal allows it"), output)
+            );
+        }
+
+        @Test
+        @DisplayName("a pairing URL of the runtime reaches the terminal without its control sequences")
+        void thePairingUrlIsPrintedWithoutItsControlSequences() throws Exception {
+            urlTail = "\\u001b[2J\\u001b]52;c;" + base64(Generators.letterStrings(4, 8).next()) + "\\u0007";
+
+            var output = console("web pair\nweb copy\nweb qr\nexit\n");
+
+            assertAll(
+                                () -> assertEquals(3, ConsoleSession.count(output, "http://127.0.0.1:7420/pair#code="),
+                                                    "web pair and web qr show the URL beside the code, web copy prints it: "
+                                                                        + output),
+                                () -> assertFalse(output.contains("\u001b[2J"), output),
+                                // The terminal takes no clipboard sequence, so any OSC 52 would be the runtime's.
+                                () -> assertFalse(output.contains(OSC_52), output)
             );
         }
 
@@ -295,8 +314,8 @@ class ConsoleWebVerbsTest {
                 } else if ("/api/v1/web/devices".equals(request.target())) {
                     response.json(200, "[{\"label\":\"Firefox\",\"paired_by\":\"open\"}]");
                 } else if ("/api/v1/web/pairings".equals(request.target())) {
-                    response.json(201, "{\"code\":\"%s\",\"url\":\"http://127.0.0.1:7420/pair#code=%s\",\"expires_in_seconds\":120}"
-                                        .formatted(code, code));
+                    response.json(201, "{\"code\":\"%s\",\"url\":\"http://127.0.0.1:7420/pair#code=%s%s\",\"expires_in_seconds\":120}"
+                                        .formatted(code, code, urlTail));
                 } else {
                     response.send(404, null, "");
                 }

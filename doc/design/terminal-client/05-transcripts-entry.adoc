@@ -293,7 +293,7 @@ Question Q-007 · plan fix-relay · phase 5 execute · blocks the plan
   …
 Rebase onto main? [Enter]   other: 1-3   w) in my own words   m) add a note   h) chat   x) none fits   l) later   ?   › ⏎
 ✓ Q-007 answered: Rebase onto main. The plan goes on.
-! Decide Q-012  plan storage-v2 · Which store holds the index?  →  answer Q-012
+! Decide Q-012  Which store holds the index? · blocks the plan  →  answer Q-012
 pm [1 question] ›
 ----
 
@@ -302,9 +302,9 @@ With more than five notices held, the first five are printed and one line names 
 [source,text]
 ----
 ✓ Q-007 answered: Rebase onto main. The plan goes on.
-! Decide Q-012  plan storage-v2 · Which store holds the index?  →  answer Q-012
+! Decide Q-012  Which store holds the index? · blocks the plan  →  answer Q-012
   …
-! Decide Q-016  plan api-cleanup · Drop the old endpoint?  →  answer Q-016
+! Decide Q-016  Drop the old endpoint? · blocks the plan  →  answer Q-016
 2 more notices arrived during the dialogue and are not shown here. needs lists what waits for you.
 pm [7 questions] ›
 ----

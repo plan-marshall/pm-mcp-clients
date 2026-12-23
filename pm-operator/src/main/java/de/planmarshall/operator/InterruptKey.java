@@ -26,33 +26,60 @@ import org.jline.terminal.Terminal;
  * next read on the same terminal takes it for a second {@code Ctrl+C}: the decision's chat was left
  * and then the decision, a dialogue was left and then the console's prompt printed its own hint.
  *
- * <p>Whoever goes on reading after an interrupt calls {@link #take(Terminal)} first. Only the
- * interrupt key is taken; anything else the operator typed ahead stays in the input.
+ * <p>Whoever goes on reading after an interrupt it has seen calls
+ * {@link #takeAfterInterrupt(Terminal)} first; where a dialogue ends and only may have been
+ * interrupted, {@link #take(Terminal)} looks for the key. Only the interrupt key is taken; anything
+ * else the operator typed ahead stays in the input.
  */
 @UtilityClass
 class InterruptKey {
 
     /**
-     * How long the key is waited for. JLine hands the byte on right after it has raised the
-     * interrupt, so the byte is there by the time the interrupted read has returned; the wait covers
-     * the case that the thread that hands it on was not scheduled in between.
+     * How long the key is looked for where a dialogue ends that may not have been interrupted at
+     * all: every dialogue pays this wait, so it is short. JLine hands the byte on right after it has
+     * raised the interrupt, so the byte is usually there by the time the interrupted read has
+     * returned.
      */
     private static final long WAIT_MILLIS = 20L;
 
     /**
-     * Takes the interrupt key when it is the next thing in the terminal's input.
+     * How long the key is waited for after an interrupt that was seen. The byte is handed on by
+     * another thread than the one the interrupt ends, and on a busy machine that thread is scheduled
+     * later than the short wait lasts; the wait ends as soon as the byte is there, so only a terminal
+     * that hands no byte on waits it out.
+     */
+    private static final long AFTER_INTERRUPT_MILLIS = 300L;
+
+    /**
+     * Takes the interrupt key when it is the next thing in the terminal's input, where a read may
+     * have been interrupted.
+     *
+     * @param terminal the terminal the dialogue read
+     * @return whether an interrupt key was taken
+     */
+    static boolean take(Terminal terminal) {
+        return take(terminal, WAIT_MILLIS);
+    }
+
+    /**
+     * Takes the interrupt key of an interrupt that was seen, waiting for it where it has not arrived
+     * yet.
      *
      * @param terminal the terminal the interrupted read was on
      * @return whether an interrupt key was taken
      */
-    static boolean take(Terminal terminal) {
+    static boolean takeAfterInterrupt(Terminal terminal) {
+        return take(terminal, AFTER_INTERRUPT_MILLIS);
+    }
+
+    private static boolean take(Terminal terminal, long waitMillis) {
         var key = terminal.getAttributes().getControlChar(Attributes.ControlChar.VINTR);
         if (key <= 0) {
             return false;
         }
         try {
             var reader = terminal.reader();
-            if (reader.peek(WAIT_MILLIS) != key) {
+            if (reader.peek(waitMillis) != key) {
                 return false;
             }
             reader.read();

@@ -138,9 +138,13 @@ public final class EntryFlow {
      */
     public record PairingCode(String code, String url, Instant expiresAt) {
 
+        /**
+         * The code and the URL are the runtime's text and are printed, copied and drawn as a QR
+         * code: they are held without control sequences.
+         */
         public PairingCode {
-            Objects.requireNonNull(code, "code");
-            Objects.requireNonNull(url, "url");
+            code = TerminalSanitizer.sanitizeLine(Objects.requireNonNull(code, "code"));
+            url = TerminalSanitizer.sanitizeLine(Objects.requireNonNull(url, "url"));
             Objects.requireNonNull(expiresAt, "expiresAt");
         }
 
@@ -810,11 +814,8 @@ public final class EntryFlow {
 
     private PairingCode issuePairingCode(RuntimeClient runtime, int port, @Nullable String label, String locale)
                         throws IOException {
-        var body = new LinkedHashMap<String, Object>();
-        if (label != null && !label.isBlank()) {
-            body.put("label", TerminalSanitizer.sanitizeLine(label));
-        }
-        var response = runtime.send(HttpRequest.json("POST", "/api/v1/web/pairings", JsonTree.write(body)));
+        var response = runtime.send(HttpRequest.json("POST", "/api/v1/web/pairings",
+                            JsonTree.write(pairingRequest(label))));
         if (response.status() >= 400) {
             var refusal = new OperatorRefusedException("web pair", response);
             var message = refusal.serverMessage();
@@ -833,6 +834,14 @@ public final class EntryFlow {
         }
         throw new IOException(MessageCatalogue.format(locale,
                             "operator.entry.no_code", Map.of("status", response.status())));
+    }
+
+    private static Map<String, Object> pairingRequest(@Nullable String label) {
+        var body = new LinkedHashMap<String, Object>();
+        if (label != null && !label.isBlank()) {
+            body.put("label", TerminalSanitizer.sanitizeLine(label));
+        }
+        return body;
     }
 
     /**

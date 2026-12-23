@@ -19,8 +19,10 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.lang.reflect.Proxy;
 import org.jline.terminal.Attributes;
 import org.jline.terminal.Terminal;
+import org.jline.utils.NonBlockingReader;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.operator.tui.VirtualScreenTerminal;
@@ -132,6 +134,61 @@ class InterruptKeyTest {
             terminal.reader().close();
 
             assertFalse(InterruptKey.take(terminal));
+        }
+    }
+
+    @Test
+    @DisplayName("is waited for after an interrupt that was seen, longer than where a dialogue only ends")
+    void waitsForTheKeyOfASeenInterrupt() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(80, 24)) {
+            var real = rawWithoutSignalKeys(virtual.terminal());
+            // The key arrives 100 ms after the interrupt, as it does when the thread that hands it on is late.
+            var late = new LateKey(100L);
+            var terminal = (Terminal) Proxy.newProxyInstance(Terminal.class.getClassLoader(),
+                                new Class<?>[] {Terminal.class},
+                                (_, method, arguments) -> "reader".equals(method.getName())
+                                                    ? late
+                                                    : method.invoke(real, arguments));
+
+            var atTheEndOfADialogue = InterruptKey.take(terminal);
+            var afterAnInterrupt = InterruptKey.takeAfterInterrupt(terminal);
+
+            assertAll(
+                                () -> assertFalse(atTheEndOfADialogue, "the short look does not wait for it"),
+                                () -> assertTrue(afterAnInterrupt),
+                                () -> assertFalse(InterruptKey.takeAfterInterrupt(terminal), "the key is taken once")
+            );
+        }
+    }
+
+    /** An input whose one interrupt key is there only for a read that waits long enough. */
+    private static final class LateKey extends NonBlockingReader {
+
+        private final long arrivesAfterMillis;
+        private boolean taken;
+
+        LateKey(long arrivesAfterMillis) {
+            this.arrivesAfterMillis = arrivesAfterMillis;
+        }
+
+        @Override
+        protected int read(long timeout, boolean isPeek) {
+            // A timeout of 0 waits without end, so it sees the key too.
+            if (taken || timeout > 0 && timeout < arrivesAfterMillis) {
+                return READ_EXPIRED;
+            }
+            taken = !isPeek;
+            return CTRL_C;
+        }
+
+        @Override
+        public int readBuffered(char[] buffer, int offset, int length, long timeout) {
+            return READ_EXPIRED;
+        }
+
+        @Override
+        public void close() {
+            taken = true;
         }
     }
 

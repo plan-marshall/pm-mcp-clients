@@ -17,11 +17,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.IOError;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.jline.reader.LineReaderBuilder;
+import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.mock.StandardScenarios;
@@ -127,12 +133,12 @@ class ConsoleDialogueHoldTest {
         var after = open.virtual().rawOutput();
         assertAll(
                             () -> assertFalse(during.contains("Paired: " + device), during),
-                            () -> assertFalse(during.contains(" code"), during),
+                            () -> assertFalse(during.contains("New code: "), during),
                             () -> assertFalse(during.contains("Lost the connection"), during),
                             () -> assertFalse(during.contains("Reconnected:"), during),
                             () -> assertTrue(after.indexOf("Q-007 answered") < after.indexOf("Paired: " + device), after),
-                            () -> assertTrue(after.indexOf("Paired: " + device) < after.indexOf(" code"), after),
-                            () -> assertTrue(after.indexOf(" code") < after.indexOf("Lost the connection to the runtime ("
+                            () -> assertTrue(after.indexOf("Paired: " + device) < after.indexOf("New code: "), after),
+                            () -> assertTrue(after.indexOf("New code: ") < after.indexOf("Lost the connection to the runtime ("
                                                 + reason + ")"), after),
                             () -> assertTrue(after.indexOf("Lost the connection") < after.indexOf("Reconnected:"), after),
                             () -> assertEquals(1, ConsoleSession.count(after, "Paired: " + device), after),
@@ -233,6 +239,38 @@ class ConsoleDialogueHoldTest {
                             () -> assertEquals(message, thrown.getMessage()),
                             () -> assertFalse(during.toString().contains(question.command()), during.toString()),
                             () -> assertEquals(1, ConsoleSession.count(after, question.command()), after)
+        );
+    }
+
+    @Test
+    @DisplayName("a terminal that fails as the dialogue ends still gets what was held")
+    void aFailingTerminalStillReleasesTheHeldNotice() throws Exception {
+        var open = start(StandardScenarios.FULLY_ONBOARDED);
+        var question = Question.generated();
+        var closed = new AtomicBoolean();
+        var real = open.virtual().terminal();
+        // A terminal whose device is gone answers its attributes with an IOError, as JLine's system terminal does.
+        var failing = (Terminal) Proxy.newProxyInstance(Terminal.class.getClassLoader(), new Class<?>[] {Terminal.class},
+                            (_, method, arguments) -> {
+                                if (closed.get() && "getAttributes".equals(method.getName())) {
+                                    throw new IOError(new IOException(question.id()));
+                                }
+                                return method.invoke(real, arguments);
+                            });
+        var reader = LineReaderBuilder.builder().terminal(failing).build();
+        var written = new StringWriter();
+        var out = new PrintWriter(written, true);
+
+        var thrown = assertThrows(IOError.class, () -> open.console().inDialogue(reader, out, () -> {
+            arrives(open, question);
+            closed.set(true);
+            return question.id();
+        }));
+
+        assertAll(
+                            () -> assertEquals(question.id(), thrown.getCause().getMessage()),
+                            () -> assertEquals(1, ConsoleSession.count(written.toString(), question.command()),
+                                                written.toString())
         );
     }
 

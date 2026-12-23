@@ -3808,13 +3808,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private void handleUpdateWebConfig(MockHttpRequest request, MockHttpResponse response) throws IOException {
         boolean previousLan = lanListenerOn;
-        var lanAsked = lanAsked(request);
-        if (Boolean.TRUE.equals(lanAsked) && refusedForTakenLanPort(response)) {
+        var asked = lanAsked(request);
+        if (asked.orElse(false) && refusedForTakenLanPort(response)) {
             return;
         }
-        if (lanAsked != null) {
-            lanListenerOn = lanAsked;
-        }
+        asked.ifPresent(on -> lanListenerOn = on);
         if (previousLan != lanListenerOn) {
             broadcastListenerChanged(lanListenerOn ? ListenerState.OPEN : ListenerState.CLOSED);
         }
@@ -3828,18 +3826,20 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * @param request the request that sets the {@code web} object
-     * @return what the body asks of the LAN listener, or {@code null} when it names no {@code lan}
-     *         or cannot be read, which keeps the listener as it is
+     * @return what the body asks of the LAN listener, or nothing when it names no {@code lan} or
+     *         cannot be read, which keeps the listener as it is
      */
-    private @Nullable Boolean lanAsked(MockHttpRequest request) {
+    private static Optional<Boolean> lanAsked(MockHttpRequest request) {
         if (request.body().length == 0) {
-            return null;
+            return Optional.empty();
         }
         try {
             var parsed = JsonTree.asObject(JsonTree.parse(request.body()));
-            return parsed != null && parsed.containsKey(FIELD_LAN) ? Boolean.TRUE.equals(parsed.get(FIELD_LAN)) : null;
+            return parsed != null && parsed.containsKey(FIELD_LAN)
+                    ? Optional.of(Boolean.TRUE.equals(parsed.get(FIELD_LAN)))
+                    : Optional.empty();
         } catch (IOException _) {
-            return null;
+            return Optional.empty();
         }
     }
 

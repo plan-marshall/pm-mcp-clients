@@ -35,8 +35,8 @@ import de.planmarshall.operator.tui.TerminalCapability;
 final class ConsoleWebVerbs {
 
     private static final String WEB = "web";
-    private static final String PAIR = "pair";
-    private static final String COPY = "copy";
+    private static final String VERB_PAIR = "pair";
+    private static final String VERB_COPY = "copy";
     private static final String LABEL_OPTION = "--label";
     private static final String LABEL_ASSIGNED = LABEL_OPTION + "=";
     private static final String PARAM_CODE = "code";
@@ -95,8 +95,8 @@ final class ConsoleWebVerbs {
         var rest = args.subList(2, args.size());
         var handled = switch (args.get(1)) {
             case "qr" -> showQrCode(out);
-            case COPY -> copy(rest, out, terminal);
-            case PAIR -> pair(rest, out);
+            case VERB_COPY -> copy(rest, out, terminal);
+            case VERB_PAIR -> pair(rest, out);
             default -> false;
         };
         out.flush();

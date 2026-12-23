@@ -401,7 +401,7 @@ public final class PmConsole {
                 var line = reader.readLine(ascii(prompt));
                 return line == null ? null : line.trim();
             } catch (UserInterruptException e) {
-                InterruptKey.take(reader.getTerminal());
+                InterruptKey.takeAfterInterrupt(reader.getTerminal());
                 var partial = e.getPartialLine();
                 if (partial == null || partial.isBlank()) {
                     out.println(MessageCatalogue.format(locale, "operator.console.ctrl_c_hint", Map.of()));
@@ -1016,12 +1016,13 @@ public final class PmConsole {
         try {
             return dialogue.run();
         } finally {
-            // A dialogue left with Ctrl+C can leave the key in the input; the prompt that reads next
-            // would take it for a second one and print its own hint.
-            InterruptKey.take(reader.getTerminal());
+            // What was held is released first: nothing that follows may keep it back.
             noticeHold.leave(locale(), out::println);
             out.flush();
             setDialogueMode(reader, noticeHold.isActive());
+            // A dialogue left with Ctrl+C can leave the key in the input; the prompt that reads next
+            // would take it for a second one and print its own hint.
+            InterruptKey.take(reader.getTerminal());
         }
     }
 
@@ -1034,7 +1035,10 @@ public final class PmConsole {
         if (!isFullScreenVerb(effective)) {
             context.useTerminal(terminal);
             try {
-                PmOperator.execute(context, out, out, effective);
+                if (PmOperator.execute(context, out, out, effective) == StartPrompt.EXIT_INTERRUPTED) {
+                    // The verb's dialogue was left with Ctrl+C: its key must not reach the prompt as a second one.
+                    InterruptKey.takeAfterInterrupt(terminal);
+                }
             } finally {
                 try {
                     context.clearTerminal(terminal);

@@ -49,6 +49,8 @@ final class LanListenerOpening {
     static final int DEFAULT_LAN_PORT = 7421;
 
     private static final String KEY = "operator.web.enable_lan.";
+    /** The refusal of a listener that is open while no pairing code can be shown. */
+    private static final String NO_CODE = "no_code";
 
     /** The rows of the question: the catalogue name of each and the number of its lines. */
     private static final List<Row> ROWS = List.of(new Row("serves", 2), new Row("certificate", 1),
@@ -194,11 +196,11 @@ final class LanListenerOpening {
         try {
             listener = listener();
         } catch (IOException failure) {
-            refuse("no_code", OperatorRefusedException.screenText(failure, locale));
+            refuse(NO_CODE, OperatorRefusedException.screenText(failure, locale));
             return;
         }
         if (listener == null) {
-            refuse("no_code", text(KEY + "no_address"));
+            refuse(NO_CODE, text(KEY + "no_address"));
             return;
         }
         out.println(OperatorStyle.paintByLeadingGlyph(Glyphs.CHECK + " " + MessageCatalogue.format(locale,
@@ -214,7 +216,7 @@ final class LanListenerOpening {
         } catch (IOException failure) {
             printFingerprint(out, listener.fingerprint());
             out.flush();
-            refuse("no_code", OperatorRefusedException.screenText(failure, locale));
+            refuse(NO_CODE, OperatorRefusedException.screenText(failure, locale));
         }
     }
 
