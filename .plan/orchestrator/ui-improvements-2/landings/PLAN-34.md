@@ -75,5 +75,5 @@ L3-5; the Javadoc of `resultsByCall` states the order of results as a fact; `die
 ## Follow-Ups
 
 - L3-1 to L3-4: PLAN-35 Deliverables 1 to 3.
-- To the owners: a call id in core's journal entry; the start of the activity stream (a cursor or `Last-Event-ID`); the wire form of the wrapper `TaskActivity` (`requests/REQ-7-contract-points-of-the-december-landings.md`, drafted, not filed).
+- To the owners: a call id in core's journal entry; the start of the activity stream (a cursor or `Last-Event-ID`); the wire form of the wrapper `TaskActivity` (`requests/REQ-7-contract-points-of-the-december-landings.md`, filed 2026-12-24 as A-1 and core message 008).
 - PR #934 is superseded: its six files were reformatted here, and every line it adds is on main (re-read at `13ac091b`).
