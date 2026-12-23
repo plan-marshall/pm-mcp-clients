@@ -356,7 +356,11 @@ class WebEnableLanTest {
                                 () -> assertTrue(result.err().contains("The network listener is open, but no pairing code was"
                                                     + " issued"), result.err()),
                                 () -> assertTrue(result.err().contains("The runtime did not report the fingerprint of the"
-                                                    + " listener's certificate."), result.err())
+                                                    + " listener's certificate."), result.err()),
+                                () -> assertTrue(result.err().contains("pm-operator web devices listener-off closes the"
+                                                    + " listener."), result.err()),
+                                () -> assertTrue(result.err().contains("issues a code only once the runtime reports what is"
+                                                    + " missing."), result.err())
             );
         }
 

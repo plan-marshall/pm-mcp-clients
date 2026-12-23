@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -94,6 +95,8 @@ class ConsoleWebVerbsTest {
         void webCopyPrintsAndCopiesTheOpenUrl() throws Exception {
             var open = start();
             var from = run(open, "web pair", VALID_UNTIL);
+            // The URL stands below the QR code, which is printed after the line with the validity.
+            open.awaitPrompt();
             var url = first(PAIRING_URL, open.virtual().rawOutput().substring(from));
 
             var copied = tail(open, "web copy", COPY_DONE);
@@ -193,12 +196,33 @@ class ConsoleWebVerbsTest {
         }
 
         @Test
+        @DisplayName("a second console on the same context does not take the issued code away from the first")
+        void aSecondConsoleLeavesTheFirstItsCode() throws Exception {
+            var open = start();
+            run(open, "web pair", VALID_UNTIL);
+            open.awaitPrompt();
+            // A bare --tui typed at the prompt of a terminal that cannot open the view starts one.
+            var second = new PmConsole(open.context());
+            clock.advance(Duration.ofMinutes(5));
+
+            run(open, "web enable --lan --yes", "Fingerprint SHA-256");
+            open.awaitPrompt();
+            var shown = tail(open, "web qr", "valid until");
+
+            assertAll(
+                                () -> assertNotSame(open.console(), second),
+                                () -> assertTrue(shown.contains("valid until 10:35"),
+                                                    "the first console holds the code of the opening: " + shown)
+            );
+        }
+
+        @Test
         @DisplayName("a code a device has redeemed is not offered again when no new one could be issued")
         void aRedeemedCodeIsNotHeldOn() throws Exception {
             var open = start();
             var from = run(open, "web pair", VALID_UNTIL);
-            var redeemed = first(PAIRING_URL, open.virtual().rawOutput().substring(from));
             open.awaitPrompt();
+            var redeemed = first(PAIRING_URL, open.virtual().rawOutput().substring(from));
             open.runtime().close();
 
             open.console().applyConsoleEvent("device.paired", Map.of("event", "device.paired",

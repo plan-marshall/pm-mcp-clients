@@ -22,9 +22,10 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Locale;
 import java.util.Map;
+import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
@@ -77,7 +78,7 @@ public final class OperatorContext {
     private final Path workingDirectory;
     private final ConsoleNoticeBuffer noticeBuffer = new ConsoleNoticeBuffer();
     private final ConsoleNoticeHold noticeHold = new ConsoleNoticeHold();
-    private final AtomicReference<@Nullable Consumer<EntryFlow.PairingCode>> pairingHolder = new AtomicReference<>();
+    private final List<Consumer<EntryFlow.PairingCode>> pairingHolders = new CopyOnWriteArrayList<>();
     private final NeedsListSession needsListSession = new NeedsListSession();
     private final AtomicBoolean consoleActive = new AtomicBoolean(false);
     private final Deque<Terminal> scopedTerminals = new ArrayDeque<>();
@@ -259,26 +260,24 @@ public final class OperatorContext {
     }
 
     /**
-     * Names who holds the open pairing code: the console, whose own {@code web} commands show and copy
-     * it. Outside a console nobody holds it.
+     * Names one who holds the open pairing code: a console, whose own {@code web} commands show and
+     * copy it. Outside a console nobody holds it. Every console of this context is told, so a second
+     * one, started from the first, takes nothing away from it.
      *
      * @param holder told every pairing code a verb of this context issues
      */
     void onPairingIssued(Consumer<EntryFlow.PairingCode> holder) {
-        pairingHolder.set(Objects.requireNonNull(holder, "holder"));
+        pairingHolders.add(Objects.requireNonNull(holder, "holder"));
     }
 
     /**
-     * Tells the holder of the open pairing code that a verb issued one: the runtime keeps one open
+     * Tells the holders of the open pairing code that a verb issued one: the runtime keeps one open
      * code, so the one before it no longer works.
      *
      * @param pairing the code just issued, with the URL it was shown with
      */
     void pairingIssued(EntryFlow.PairingCode pairing) {
-        var holder = pairingHolder.get();
-        if (holder != null) {
-            holder.accept(pairing);
-        }
+        pairingHolders.forEach(holder -> holder.accept(pairing));
     }
 
     /** @return the hold of what the event stream prints while a line dialogue of the console reads */

@@ -51,6 +51,8 @@ final class LanListenerOpening {
     private static final String KEY = "operator.web.enable_lan.";
     /** The refusal of a listener that is open while no pairing code can be shown. */
     private static final String NO_CODE = "no_code";
+    /** The refusal where the runtime leaves out what the way in needs: another run issues no code either. */
+    private static final String NOT_REPORTED = "not_reported";
 
     /** The rows of the question: the catalogue name of each and the number of its lines. */
     private static final List<Row> ROWS = List.of(new Row("serves", 2), new Row("certificate", 1),
@@ -200,7 +202,7 @@ final class LanListenerOpening {
             return;
         }
         if (listener == null) {
-            refuse(NO_CODE, text(KEY + "no_address"));
+            refuse(NOT_REPORTED, text(KEY + "no_address"));
             return;
         }
         out.println(OperatorStyle.paintByLeadingGlyph(Glyphs.CHECK + " " + MessageCatalogue.format(locale,
@@ -212,7 +214,7 @@ final class LanListenerOpening {
             // The operator checks the listener's certificate by its fingerprint: without one to
             // compare, no code that pairs through this listener is handed out.
             out.flush();
-            refuse(NO_CODE, text(KEY + "no_fingerprint"));
+            refuse(NOT_REPORTED, text(KEY + "no_fingerprint"));
             return;
         }
         try {
