@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -376,7 +377,7 @@ class IdentityMarkScenarioTest {
                     () -> assertEquals(409, refused.status(), refused.bodyText()),
                     () -> assertEquals("identity_mark_in_use", body(refused).get("error")),
                     () -> assertTrue(message.matches(
-                            "pm-mcp-clients uses CL\\. Free pairs: [A-Z0-9]{2}, [A-Z0-9]{2}, [A-Z0-9]{2}\\."),
+                                    "pm-mcp-clients uses CL\\. Free pairs: [A-Z0-9]{2}, [A-Z0-9]{2}, [A-Z0-9]{2}\\."),
                             message));
         }
     }

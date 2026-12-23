@@ -1142,7 +1142,7 @@ class CleanupCommandTest {
         );
         var project = new CleanupProjectItem("pm-mcp-clients", 1, 0, 3, 0, 3L, items, null);
         var unenrolled = new CleanupProjectItem("unenrolled", 0, 0, 0, 1, 1024L, List.of(
-                            new CleanupItemEntry("legacy-portal", "unenrolled_project", "legacy-portal", null, null, 1024L, 0, 0, null)),
+                                                new CleanupItemEntry("legacy-portal", "unenrolled_project", "legacy-portal", null, null, 1024L, 0, 0, null)),
                             null);
         var summary = new CleanupSummary(1, 0, 3, 3, 1, 1027L, 0, "today 03:00", "tomorrow 03:00");
         var job = new CleanupJob("cln-0007", CleanupJobState.OPEN, "today 03:00", summary,
