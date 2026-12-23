@@ -331,6 +331,29 @@ describe('the gap strip, the peek, the focus and the keys', () => {
     expect(get(runtimeStore).quietNavigationNotice).toBe('Epic column, epic');
   });
 
+  it('moves the focus to the next column with Ctrl+ArrowRight', async () => {
+    await renderWindow(1168);
+    const heading = screen.getByRole('heading', { name: 'Epic column' });
+    heading.focus();
+
+    await fireEvent.keyDown(heading, { key: 'ArrowRight', ctrlKey: true });
+
+    expect(document.activeElement).toHaveTextContent('Plan column');
+    expect(get(runtimeStore).quietNavigationNotice).toBe('Plan column, plan');
+  });
+
+  it('moves the focus to the previous column with [, shifting the window where it is hidden', async () => {
+    await renderWindow(1168);
+    const heading = screen.getByRole('heading', { name: 'Epic column' });
+    heading.focus();
+
+    await fireEvent.keyDown(heading, { key: '[' });
+
+    expect(document.querySelector('.triage-page__window')).toHaveAttribute('data-start', '1');
+    expect(document.activeElement).toHaveTextContent('Project column');
+    expect(get(runtimeStore).quietNavigationNotice).toBe('Project column, project');
+  });
+
   it('keeps the focus on the column it asks for at the right edge of a peek', async () => {
     await renderWindow(1168);
     await fireEvent.click(screen.getByRole('button', { name: 'report, Lens list' }));

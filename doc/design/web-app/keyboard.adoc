@@ -200,12 +200,12 @@ The table starts from the rows of link:navigation.adoc#keys[Navigation, Keys and
 |`E`, `R`, `S` (different: `g` is top of list)
 |Operator decision (2026-12-14); follows the rail's configured order (`1` What waits, `2` Running work, `3` Projects, `4` Decisions, `5` Reports, `6` System, `7` Process Designer, `8` Settings). Switchable off under SC 2.1.4; same in `en` and `de`.
 
-|Create item (add plan / add epic)
+|Add a project (opens the project setup)
 |Projects list (`ProjectExplorerView`)
 |`c`
 |bound
-|`a` (actions menu)
-|Frequent primary creation act on list columns; single-key, so disabled in text fields and switchable off under SC 2.1.4.
+|`+` (link:../terminal-client/17-projects.adoc[Projects])
+|The same act as the list's _+ Add a project_ button, which carries the key as its hint: it opens the setup of a new project. It adds no plan and no epic; a plan is added from a ready project's row. Single-key, so disabled in text fields and switchable off under SC 2.1.4.
 
 |Save sheet changes
 |Settings sheets (`SettingsView`: Setup documents mode and Retention cleanup durations)
@@ -235,12 +235,12 @@ The table starts from the rows of link:navigation.adoc#keys[Navigation, Keys and
 |`o`
 |Every row in the web app is already a link activated by `Enter`; a separate `o` shortcut would duplicate it.
 
-|Toggle Flow / Outline in Process Designer
-|Process Designer (`ProcessDesigner`)
+|Toggle Flow / Outline
+|Process Designer (`ProcessDesigner`), and the Process tab of a plan (`PlanView`)
 |`Alt+O`
 |bound
 |—
-|Existing PLAN-13 global shortcut moved into the registry; matches physical `KeyO` and never fires in text fields (Alt-only rule).
+|One key for the one switch both views draw: each view registers it for its own lens, the plan only while a plan is loaded and its Process tab is shown, where the focus then stays inside the process panel. Matches physical `KeyO` and never fires in text fields (Alt-only rule).
 
 |Reload view
 |All views
