@@ -1285,6 +1285,48 @@ describe('the runtime events the store follows', () => {
     runtimeStore.update((s) => ({ ...s, currentEpicResource: null }));
   });
 
+  it('reads the selected epic again once it is held when its mark changed while a view was reading it', async () => {
+    vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue({ items: [] } as never);
+    const held = { epic_id: 'relay-hardening', project_id: 'pm-mcp-clients' };
+    const read = vi
+      .spyOn(apiClient, 'getEpicResource')
+      .mockResolvedValue({ ...held, mark: { letters: 'R2', colour: 'tone:2' } } as never);
+    runtimeStore.update((s) => ({
+      ...s,
+      selectedEpicId: 'relay-hardening',
+      currentEpicResource: null,
+    }));
+
+    handleRuntimeEvent('epic.mark_changed', { epic_id: 'relay-hardening' });
+    expect(read).not.toHaveBeenCalled();
+    // The view's own read was sent before the change: it answers with the mark of then.
+    runtimeStore.update((s) => ({
+      ...s,
+      currentEpicResource: { ...held, mark: { letters: 'RH', colour: 'tone:1' } } as never,
+    }));
+
+    await vi.waitFor(() =>
+      expect(get(runtimeStore).currentEpicResource?.mark).toEqual({ letters: 'R2', colour: 'tone:2' }),
+    );
+    expect(read).toHaveBeenCalledTimes(1);
+    runtimeStore.update((s) => ({ ...s, selectedEpicId: null, currentEpicResource: null }));
+  });
+
+  it('reads no epic again that comes to be held without a change of a mark before it', async () => {
+    const held = { epic_id: 'relay-hardening', project_id: 'pm-mcp-clients' };
+    const read = vi.spyOn(apiClient, 'getEpicResource');
+
+    runtimeStore.update((s) => ({
+      ...s,
+      selectedEpicId: 'relay-hardening',
+      currentEpicResource: held as never,
+    }));
+    await Promise.resolve();
+
+    expect(read).not.toHaveBeenCalled();
+    runtimeStore.update((s) => ({ ...s, selectedEpicId: null, currentEpicResource: null }));
+  });
+
   it('reads nothing for an event no set follows', async () => {
     // Arrange
     localStorage.setItem('pm_device_secret', 'pmw_marks');

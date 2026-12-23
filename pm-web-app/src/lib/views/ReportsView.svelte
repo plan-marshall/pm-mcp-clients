@@ -499,6 +499,9 @@
 
     if (requestedReportId && !requestedReport && isMounted) {
       if ($runtimeStore.selectedReportId !== requestedReportId) return;
+      // The report read by its id brings a row too: a mark that changes meanwhile is read once
+      // the row is there.
+      rowReads += 1;
       try {
         const fetched = await apiClient.getReport(requestedReportId);
         if (!isMounted || $runtimeStore.selectedReportId !== requestedReportId) return;
@@ -510,6 +513,9 @@
         }
       } catch {
         // Not found
+      } finally {
+        rowReads -= 1;
+        readOwedMarks();
       }
     }
 

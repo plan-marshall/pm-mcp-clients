@@ -886,6 +886,40 @@ describe('OverviewView component', () => {
       expect(detail).toHaveBeenCalledWith('pm-mcp-clients');
     });
 
+    it('reads the list as a first read again when a mark changed while the first read failed', async () => {
+      let onEvent: ((event: string) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback as (event: string) => void;
+        return () => {};
+      });
+      let fail: (reason: Error) => void = () => {};
+      const list = vi
+        .spyOn(apiClient, 'getProjects')
+        .mockImplementationOnce(
+          () =>
+            new Promise((_resolve, reject) => {
+              fail = reject;
+            }),
+        )
+        .mockResolvedValue(markedProjects);
+      const detail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(markedDetail);
+      render(OverviewView);
+      await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+
+      onEvent?.('project.mark_changed');
+      fail(new Error('offline'));
+
+      // The read that is owed is the first read: it takes its error away and opens on a project.
+      await waitFor(() =>
+        expect(projectRow('pm-mcp-clients').querySelector('.identity-mark')).toHaveAttribute(
+          'title',
+          'CL',
+        ),
+      );
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+      expect(detail).toHaveBeenCalledWith('pm-mcp-clients');
+    });
+
     it('leaves the mark of a pinned project as the list had it when the read of its detail fails', async () => {
       let onEvent: ((event: string) => void) | undefined;
       vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {

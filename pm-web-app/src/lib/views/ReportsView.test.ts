@@ -2773,6 +2773,47 @@ describe('ReportsView component', () => {
       expect(screen.getByText('An older report')).toBeInTheDocument();
     });
 
+    it('reads the marks once a report read by its id is there when a mark changed while it was read', async () => {
+      const C2 = { letters: 'C2', colour: 'rust' };
+      window.history.replaceState(null, '', '/reports/rep-0077');
+      runtimeStore.update((s) => ({ ...s, currentRoute: 'report', selectedReportId: 'rep-0077' }));
+      // The pages serve no report of pm-mcp-clients: the one the address names is read by its id.
+      const reports = vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+        ...mockPage,
+        items: [mockReports[2]!],
+        has_older: false,
+        older_count: 0,
+      } as ReportsPage);
+      let answer: (report: ReportItem) => void = () => {};
+      const byId = vi.spyOn(apiClient, 'getReport').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      );
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        mark: C2,
+        epics: [{ epic_id: 'relay-hardening', title: 'Relay Hardening', mark: RH }],
+      } as never);
+      render(ReportsView);
+      await waitFor(() => expect(byId).toHaveBeenCalledWith('rep-0077'));
+      const readsBefore = reports.mock.calls.length;
+
+      // The report was asked for before the mark changed, and answers with the mark of then: no
+      // read of the marks starts while its row is not there, it would end without that row.
+      eventHandler?.('project.mark_changed', { project_id: 'pm-mcp-clients' });
+      expect(reports).toHaveBeenCalledTimes(readsBefore);
+      answer({
+        ...mockReports[0]!,
+        id: 'rep-0077',
+        from: { ...mockReports[0]!.from, project_mark: CL, epic_mark: RH },
+      } as ReportItem);
+
+      await waitFor(() => expect(headMark()).toHaveAttribute('title', 'C2'));
+    });
+
     it('reads the mark from the project itself for a row no served report names any more', async () => {
       const C2 = { letters: 'C2', colour: 'rust' };
       vi.spyOn(apiClient, 'getReports')

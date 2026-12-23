@@ -280,12 +280,17 @@
     if (isSubmitting || awaitingMark) return;
     // `undefined` without a mark field, `null` while the letters are no pair.
     let chosenMark: IdentityMarkRecord | null | undefined;
+    // The project the press was for: the wait below may outlast it.
+    const pressedFor = activeProjectId;
     awaitingMark = true;
     try {
       chosenMark = markChoice ? await markChoice.settled() : undefined;
     } finally {
       awaitingMark = false;
     }
+    // The identity on screen is the one of the project it was read for: it is never sent to
+    // another project the view was given while the press waited.
+    if (pressedFor !== activeProjectId) return;
     if (chosenMark === null) {
       // The letters are no pair: the field names it and nothing is sent.
       markErrors = true;

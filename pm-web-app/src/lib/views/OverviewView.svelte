@@ -476,7 +476,9 @@
       if (read === listReads) isLoadingProjects = false;
       if (refreshOwed && !isLoadingProjects) {
         refreshOwed = false;
-        void refreshAll();
+        // A first read that failed chose no project and left its error on screen: what is owed
+        // then is the first read again, which a refresh is not.
+        void (errorCode === null ? refreshAll() : loadProjects());
       }
     }
   }

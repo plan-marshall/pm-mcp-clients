@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import IdentityMarkField, { lettersOf, markToSend } from './IdentityMarkField.svelte';
-import { IDENTITY_HUES } from './ProjectMark.svelte';
+import { IDENTITY_HUES, IDENTITY_TONES } from './ProjectMark.svelte';
 import type { IdentityMarkRecord } from '../api/client';
 import { IDENTITY_GLYPH_IDS } from '../icons/identity/identityIcons';
 import { currentLocale, messagesStore } from '../i18n';
@@ -86,18 +86,7 @@ describe('IdentityMarkField', () => {
       expect(screen.queryByTestId('mark-field-glyphs')).toBeNull();
       // The ten colours in their order, the proposed one chosen and named as the proposal.
       const hues = within(screen.getByTestId('mark-field-hues')).getAllByRole('radio');
-      expect(hues.map((hue) => (hue as HTMLInputElement).value)).toEqual([
-        'indigo',
-        'ocean',
-        'lagoon',
-        'pine',
-        'moss',
-        'ochre',
-        'rust',
-        'brick',
-        'plum',
-        'slate',
-      ]);
+      expect(hues.map((hue) => (hue as HTMLInputElement).value)).toEqual([...IDENTITY_HUES]);
       expect(screen.getByRole('radio', { name: 'Ocean (proposed)' })).toBeChecked();
       expect(screen.getByRole('radio', { name: 'Indigo' })).not.toBeChecked();
       // A project has no tones and no tile behind.
@@ -342,22 +331,8 @@ describe('IdentityMarkField', () => {
 
       const colours = within(screen.getByTestId('mark-field-colours')).getAllByRole('radio');
       expect(colours.map((colour) => (colour as HTMLInputElement).value)).toEqual([
-        'tone:1',
-        'tone:2',
-        'tone:3',
-        'tone:4',
-        'tone:5',
-        'tone:6',
-        'indigo',
-        'ocean',
-        'lagoon',
-        'pine',
-        'moss',
-        'ochre',
-        'rust',
-        'brick',
-        'plum',
-        'slate',
+        ...IDENTITY_TONES.map((tone) => `tone:${tone}`),
+        ...IDENTITY_HUES,
       ]);
       expect(
         screen.getByRole('group', { name: "Tones of the project's colour" }),

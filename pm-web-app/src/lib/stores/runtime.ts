@@ -1748,14 +1748,24 @@ function handleCleanupEvent(event: string, data: unknown): void {
 /** Counts the reads of the held epic that mark events started. */
 let heldEpicReads = 0;
 
+/** The selected epic a mark changed for while the shell did not hold it yet, or `null`. */
+let heldEpicReadOwedFor: string | null = null;
+
 /**
  * Reads the epic the shell holds again, for its mark and its project's: the trail and the tab draw
  * them on every route of the epic, also on one whose view reads the epic only once. A failed read
  * and an epic that is no longer the one held change nothing.
  */
 async function readCurrentEpicResourceAgain(): Promise<void> {
-  const held = get(runtimeStore).currentEpicResource;
-  if (!held) return;
+  const state = get(runtimeStore);
+  const held = state.currentEpicResource;
+  if (!held) {
+    // A view that holds its epic once may be reading it right now, and its answer can be the one
+    // of before the change: the epic is read again once it is held.
+    heldEpicReadOwedFor = state.selectedEpicId ?? null;
+    return;
+  }
+  heldEpicReadOwedFor = null;
   // The read asked for last is the one that is kept: an older answer that arrives after it
   // would put the mark of before back.
   const read = ++heldEpicReads;
@@ -1765,6 +1775,15 @@ async function readCurrentEpicResourceAgain(): Promise<void> {
     s.currentEpicResource?.epic_id === held.epic_id ? { ...s, currentEpicResource: fresh } : s,
   );
 }
+
+// The epic a mark event found selected and not yet held is read again when it comes to be held.
+runtimeStore.subscribe((state) => {
+  const owedFor = heldEpicReadOwedFor;
+  const held = state.currentEpicResource;
+  if (owedFor === null || !held) return;
+  heldEpicReadOwedFor = null;
+  if (held.epic_id === owedFor) void readCurrentEpicResourceAgain();
+});
 
 /**
  * Notes an event the project views read again for, and counts it where it changed an identity

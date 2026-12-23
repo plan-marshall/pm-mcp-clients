@@ -395,6 +395,27 @@ describe('the identity mark of a form', () => {
       );
     });
 
+    it('ends the wait for the mark to send when a newer proposal answers and the one before it never does', async () => {
+      const answers: Array<(proposal: { letters: string; colour: string }) => void> = [];
+      const read = vi.spyOn(apiClient, 'getIdentityMarkProposal').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answers.push(resolve);
+          }),
+      );
+      const view = render(IdentityMarkChoice, { subject: 'project', projectId: 'pm-docs' });
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+      const settled = vi.fn();
+      void view.component.settled().then(settled);
+
+      // The id changes while the press waits: the proposal for the new id is the one that counts.
+      await view.rerender({ projectId: 'pm-core' });
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+      answers[1]?.({ letters: 'PC', colour: 'pine' });
+
+      await waitFor(() => expect(settled).toHaveBeenCalledWith({ letters: 'PC', colour: 'pine' }));
+    });
+
     it('answers no mark to send where the proposal could not be read and none is held', async () => {
       vi.spyOn(apiClient, 'getIdentityMarkProposal').mockRejectedValue(new Error('offline'));
       const view = render(IdentityMarkChoice, { subject: 'project', projectId: 'pm-docs' });

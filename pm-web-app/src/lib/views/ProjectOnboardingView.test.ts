@@ -1099,6 +1099,45 @@ describe('ProjectOnboardingView component', () => {
       );
     });
 
+    it('sends no identity to another project the view was given while its save waited for the proposal', async () => {
+      vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+        ...RUN,
+        step: 2,
+        state: 'project.identity',
+        summary: 'Identity',
+        links: { set: { href: '/api/v1/projects/pm-mcp-clients/onboarding/step' } },
+      });
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        epics: [],
+        mark: { letters: 'CL', colour: 'indigo' },
+      } as never);
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(EXPLORER_WITH_MARKS);
+      let answer: (proposal: { letters: string; colour: string }) => void = () => {};
+      const proposal = vi.spyOn(apiClient, 'getIdentityMarkProposal').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      );
+      const step = vi
+        .spyOn(apiClient, 'stepProjectOnboarding')
+        .mockResolvedValue({ ...RUN, step: 3, state: 'project.enrolment' });
+      const view = render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+      await waitFor(() => expect(lettersField()).toHaveValue('CL'));
+      await waitFor(() => expect(proposal).toHaveBeenCalled());
+      await fireEvent.input(lettersField(), { target: { value: 'c2' } });
+      await fireEvent.click(screen.getByTestId('project-identity-save'));
+
+      await view.rerender({ projectId: 'pm-mcp-core' });
+      answer({ letters: 'CL', colour: 'lagoon' });
+      await waitFor(() => expect(screen.getByTestId('project-identity-save')).toBeEnabled());
+
+      // The identity on screen was read for pm-mcp-clients: pm-mcp-core is sent none of it.
+      expect(step).not.toHaveBeenCalled();
+    });
+
     it('opens an enrolled project on the mark it holds and shows a refused pair of its step, not as the run', async () => {
       vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
         ...RUN,

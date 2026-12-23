@@ -100,6 +100,9 @@
   let contextRead = 0;
   /** The proposal read on its way, which `settled()` waits for; it never rejects. */
   let proposalPending: Promise<void> | null = null;
+
+  /** The presses that wait until no proposal is on its way. */
+  let proposalWaiters: Array<() => void> = [];
   /** Counts the reads the person asked for again after a failed one. */
   let retries = $state(0);
   /** Whether a proposal read is on its way, which the control that asks again shows. */
@@ -153,9 +156,19 @@
    */
   export async function settled(): Promise<IdentityMarkRecord | null | undefined> {
     while (proposalPending) {
-      await proposalPending;
+      // The wait is for "no proposal on its way", not for one request: a request that a newer
+      // one replaced may never answer, and the newer one's answer ends the wait.
+      await new Promise<void>((resolve) => proposalWaiters.push(resolve));
     }
     return draft ? markToSend(draft, proposal) : undefined;
+  }
+
+  /** Notes that no proposal is on its way any more, and wakes the presses that wait for that. */
+  function proposalSettled(): void {
+    proposalPending = null;
+    const waiting = proposalWaiters;
+    proposalWaiters = [];
+    for (const wake of waiting) wake();
   }
 
   /**
@@ -199,6 +212,9 @@
     const read = ++proposalRead;
     if (!id || (subject === 'epic' && !epicTitle)) {
       reading = false;
+      // Nothing is asked for any more: a request made for what the fields showed before is not
+      // waited for.
+      if (proposalPending) proposalSettled();
       return;
     }
     reading = true;
@@ -235,7 +251,7 @@
           reading = false;
           askedAgain = false;
         }
-        if (proposalPending === pending) proposalPending = null;
+        if (proposalPending === pending) proposalSettled();
       });
     proposalPending = pending;
   });
