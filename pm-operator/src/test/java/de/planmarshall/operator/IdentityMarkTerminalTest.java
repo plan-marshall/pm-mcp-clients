@@ -124,56 +124,56 @@ class IdentityMarkTerminalTest {
 
     private String projectsJson() {
         return """
-                {"projects":[
-                  {"project_id":"%1$s","display_name":"%1$s","active_plans_count":1,
-                   "active_epics_count":1,"needs_operator_count":0,"setup_needs_operator":false,%3$s},
-                  {"project_id":"%2$s","display_name":"%2$s","active_plans_count":0,
-                   "active_epics_count":0,"needs_operator_count":0,"setup_needs_operator":false}
-                ]}
-                """.formatted(marked, plain, projectMark("mark"));
+                            {"projects":[
+                              {"project_id":"%1$s","display_name":"%1$s","active_plans_count":1,
+                               "active_epics_count":1,"needs_operator_count":0,"setup_needs_operator":false,%3$s},
+                              {"project_id":"%2$s","display_name":"%2$s","active_plans_count":0,
+                               "active_epics_count":0,"needs_operator_count":0,"setup_needs_operator":false}
+                            ]}
+                            """.formatted(marked, plain, projectMark("mark"));
     }
 
     private String detailJson() {
         return """
-                {"project_id":"%1$s","display_name":"%1$s",%2$s,
-                 "plans":[{"plan_id":"pln-a","title":"%6$s","current_phase":"execute","phase_state":"running",
-                           "epic_id":"%3$s","epic_title":"%4$s",%8$s}],
-                 "epics":[{"epic_id":"%3$s","title":"%4$s",%7$s,
-                           "plans":[{"plan_id":"pln-a","title":"%6$s","current_phase":"execute",
-                                     "phase_state":"running"}]},
-                          {"epic_id":"epc-plain","title":"%5$s","plans":[]}],
-                 "alongside_landings":[]}
-                """.formatted(marked, projectMark("mark"), epicId, epicTitle, plainEpicTitle, planTitle,
-                epicMark("mark"), epicMark("epic_mark"));
+                            {"project_id":"%1$s","display_name":"%1$s",%2$s,
+                             "plans":[{"plan_id":"pln-a","title":"%6$s","current_phase":"execute","phase_state":"running",
+                                       "epic_id":"%3$s","epic_title":"%4$s",%8$s}],
+                             "epics":[{"epic_id":"%3$s","title":"%4$s",%7$s,
+                                       "plans":[{"plan_id":"pln-a","title":"%6$s","current_phase":"execute",
+                                                 "phase_state":"running"}]},
+                                      {"epic_id":"epc-plain","title":"%5$s","plans":[]}],
+                             "alongside_landings":[]}
+                            """.formatted(marked, projectMark("mark"), epicId, epicTitle, plainEpicTitle, planTitle,
+                            epicMark("mark"), epicMark("epic_mark"));
     }
 
     private String explorerJson() {
         return """
-                {"favourites":[],"recent":[],"being_added":[],"all_projects":[
-                  {"project_id":"%1$s","display_name":"%1$s","readiness":"ready",%3$s},
-                  {"project_id":"%2$s","display_name":"%2$s","readiness":"ready"}
-                ]}
-                """.formatted(marked, plain, projectMark("mark"));
+                            {"favourites":[],"recent":[],"being_added":[],"all_projects":[
+                              {"project_id":"%1$s","display_name":"%1$s","readiness":"ready",%3$s},
+                              {"project_id":"%2$s","display_name":"%2$s","readiness":"ready"}
+                            ]}
+                            """.formatted(marked, plain, projectMark("mark"));
     }
 
     private String epicResourceJson() {
         return """
-                {"epic_id":"%1$s","project_id":"%2$s","display_name":"%2$s","state":"running",
-                 "auto_start":true,"overlap_max_files":0,"scope":3,"running":1,
-                 "workstreams":[],"sources":[],"landings":0,
-                 "findings":{"new":0,"open":0,"kept":0},"watches":{"new":0,"open":0,"kept":0},
-                 "events":[],%3$s,%4$s}
-                """.formatted(epicId, marked, epicMark("mark"), projectMark("project_mark"));
+                            {"epic_id":"%1$s","project_id":"%2$s","display_name":"%2$s","state":"running",
+                             "auto_start":true,"overlap_max_files":0,"scope":3,"running":1,
+                             "workstreams":[],"sources":[],"landings":0,
+                             "findings":{"new":0,"open":0,"kept":0},"watches":{"new":0,"open":0,"kept":0},
+                             "events":[],%3$s,%4$s}
+                            """.formatted(epicId, marked, epicMark("mark"), projectMark("project_mark"));
     }
 
     private String endedJson() {
         return """
-                {"project_id":"%1$s","page":1,"total_pages":1,"has_older":false,"has_newer":false,%4$s,
-                 "items":[{"id":"%2$s","kind":"epic","title":"%3$s","terminal_reason":"completed",
-                           "ended_at":"2026-12-22T10:00:00Z",%5$s},
-                          {"id":"pln-b","kind":"plan","title":"%6$s","outcome":"merged",
-                           "ended_at":"2026-12-22T09:00:00Z"}]}
-                """.formatted(marked, epicId, epicTitle, projectMark("mark"), epicMark("mark"), planTitle);
+                            {"project_id":"%1$s","page":1,"total_pages":1,"has_older":false,"has_newer":false,%4$s,
+                             "items":[{"id":"%2$s","kind":"epic","title":"%3$s","terminal_reason":"completed",
+                                       "ended_at":"2026-12-22T10:00:00Z",%5$s},
+                                      {"id":"pln-b","kind":"plan","title":"%6$s","outcome":"merged",
+                                       "ended_at":"2026-12-22T09:00:00Z"}]}
+                            """.formatted(marked, epicId, epicTitle, projectMark("mark"), epicMark("mark"), planTitle);
     }
 
     private void serve(Map<String, String> documents) throws IOException {
@@ -183,7 +183,7 @@ class IdentityMarkTerminalTest {
                 response.json(200, body);
             } else if ("/api/v1/status".equals(request.target())) {
                 response.json(200, "{\"version\":\"0.1.0\",\"running_since\":\"2026-11-14T10:00:00Z\","
-                        + "\"workers_count\":1,\"build_slots_used\":0,\"build_slots_total\":4}");
+                                    + "\"workers_count\":1,\"build_slots_used\":0,\"build_slots_total\":4}");
             } else {
                 response.send(404, null, "");
             }
@@ -204,7 +204,7 @@ class IdentityMarkTerminalTest {
 
     private static String lineWith(String output, String text) {
         return output.lines().filter(line -> line.contains(text)).findFirst()
-                .orElseThrow(() -> new AssertionError("no line with " + text + " in:\n" + output));
+                            .orElseThrow(() -> new AssertionError("no line with " + text + " in:\n" + output));
     }
 
     private static boolean anyLine(List<String> lines, String... texts) {
@@ -228,9 +228,9 @@ class IdentityMarkTerminalTest {
             var output = run(overviewDocuments(), "status");
 
             assertAll(
-                    () -> assertTrue(output.contains("[CL] " + marked), output),
-                    () -> assertTrue(output.contains("epic " + epicBracket() + epicTitle), output),
-                    () -> assertFalse(lineWith(output, plain).contains("["), output));
+                                () -> assertTrue(output.contains("[CL] " + marked), output),
+                                () -> assertTrue(output.contains("epic " + epicBracket() + epicTitle), output),
+                                () -> assertFalse(lineWith(output, plain).contains("["), output));
         }
 
         @Test
@@ -239,8 +239,8 @@ class IdentityMarkTerminalTest {
             var output = run(overviewDocuments(), "status", "--by", "epic");
 
             assertAll(
-                    () -> assertTrue(lineWith(output, epicTitle).contains(epicBracket()), output),
-                    () -> assertFalse(lineWith(output, plainEpicTitle).contains("["), output));
+                                () -> assertTrue(lineWith(output, epicTitle).contains(epicBracket()), output),
+                                () -> assertFalse(lineWith(output, plainEpicTitle).contains("["), output));
         }
 
         @Test
@@ -251,8 +251,8 @@ class IdentityMarkTerminalTest {
             var markedRow = lineWith(output, epicTitle);
             var plainRow = lineWith(output, plainEpicTitle);
             assertAll(
-                    () -> assertTrue(markedRow.strip().startsWith(epicBracket()), output),
-                    () -> assertEquals(markedRow.indexOf(epicTitle), plainRow.indexOf(plainEpicTitle), output));
+                                () -> assertTrue(markedRow.strip().startsWith(epicBracket()), output),
+                                () -> assertEquals(markedRow.indexOf(epicTitle), plainRow.indexOf(plainEpicTitle), output));
         }
 
         @Test
@@ -263,37 +263,37 @@ class IdentityMarkTerminalTest {
             var longTitle = "Marked " + Generators.letterStrings(40, 40).next();
             var longPlainTitle = "Unmarked " + Generators.letterStrings(40, 40).next();
             var detail = """
-                    {"project_id":"%1$s","display_name":"%1$s",
-                     "plans":[{"plan_id":"pln-a","title":"%2$s","current_phase":"%3$s","phase_state":"running"}],
-                     "epics":[{"epic_id":"%4$s","title":"%5$s",%6$s"plans":[]}],
-                     "alongside_landings":[]}
-                    """;
+                                {"project_id":"%1$s","display_name":"%1$s",
+                                 "plans":[{"plan_id":"pln-a","title":"%2$s","current_phase":"%3$s","phase_state":"running"}],
+                                 "epics":[{"epic_id":"%4$s","title":"%5$s",%6$s"plans":[]}],
+                                 "alongside_landings":[]}
+                                """;
             var documents = Map.of("/api/v1/projects", projectsJson(),
-                    "/api/v1/projects/" + marked,
-                    detail.formatted(marked, planTitle, phase, epicId, longTitle, epicMark("mark") + ","),
-                    "/api/v1/projects/" + plain,
-                    detail.formatted(plain, planTitle, phase, "epc-plain", longPlainTitle, ""));
+                                "/api/v1/projects/" + marked,
+                                detail.formatted(marked, planTitle, phase, epicId, longTitle, epicMark("mark") + ","),
+                                "/api/v1/projects/" + plain,
+                                detail.formatted(plain, planTitle, phase, "epc-plain", longPlainTitle, ""));
 
             var output = run(documents, "status", "--by", "epic");
 
             var markedRow = lineWith(output, "Marked ");
             var plainRow = lineWith(output, "Unmarked ");
             assertAll(
-                    () -> assertTrue(markedRow.strip().startsWith(epicBracket()), output),
-                    () -> assertEquals(plainRow.length(), markedRow.length(), output),
-                    () -> assertTrue(markedRow.length() <= 80, output));
+                                () -> assertTrue(markedRow.strip().startsWith(epicBracket()), output),
+                                () -> assertEquals(plainRow.length(), markedRow.length(), output),
+                                () -> assertTrue(markedRow.length() <= 80, output));
         }
 
         @Test
         @DisplayName("the ended work of a project names the project and its ended epic with their marks")
         void endedWork() throws Exception {
             var output = run(Map.of("/api/v1/projects/" + marked + "/ended?page=1", endedJson()),
-                    "status", "--ended", "--project", marked);
+                                "status", "--ended", "--project", marked);
 
             assertAll(
-                    () -> assertTrue(output.contains(projectBracket() + marked), output),
-                    () -> assertTrue(output.contains(epicBracket() + epicTitle), output),
-                    () -> assertFalse(lineWith(output, planTitle).contains("["), output));
+                                () -> assertTrue(output.contains(projectBracket() + marked), output),
+                                () -> assertTrue(output.contains(epicBracket() + epicTitle), output),
+                                () -> assertFalse(lineWith(output, planTitle).contains("["), output));
         }
 
         @Test
@@ -302,8 +302,8 @@ class IdentityMarkTerminalTest {
             var output = run(Map.of("/api/v1/projects", explorerJson()), "projects", "--list");
 
             assertAll(
-                    () -> assertTrue(lineWith(output, marked).strip().startsWith(projectBracket()), output),
-                    () -> assertFalse(lineWith(output, plain).contains("["), output));
+                                () -> assertTrue(lineWith(output, marked).strip().startsWith(projectBracket()), output),
+                                () -> assertFalse(lineWith(output, plain).contains("["), output));
         }
 
         @Test
@@ -318,8 +318,8 @@ class IdentityMarkTerminalTest {
         @DisplayName("the running epics list prints each epic's mark before its title")
         void runningEpics() throws Exception {
             var output = run(Map.of("/api/v1/epics",
-                    "[{\"id\":\"%s\",\"state\":\"running\",\"title\":\"%s\",%s}]"
-                            .formatted(epicId, epicTitle, epicMark("mark"))), "epic");
+                                "[{\"id\":\"%s\",\"state\":\"running\",\"title\":\"%s\",%s}]"
+                                                    .formatted(epicId, epicTitle, epicMark("mark"))), "epic");
 
             assertTrue(output.contains(epicBracket() + epicTitle), output);
         }
@@ -330,23 +330,23 @@ class IdentityMarkTerminalTest {
             var output = run(Map.of("/api/v1/epics/" + epicId, epicResourceJson()), "epic", epicId);
 
             assertAll(
-                    () -> assertTrue(output.contains(epicBracket() + epicId), output),
-                    () -> assertTrue(output.contains(projectBracket() + marked), output));
+                                () -> assertTrue(output.contains(epicBracket() + epicId), output),
+                                () -> assertTrue(output.contains(projectBracket() + marked), output));
         }
 
         @Test
         @DisplayName("an epic read as its process names the epic and its project with their marks")
         void epicProcess() throws Exception {
             var process = """
-                    {"epic_id":"%1$s","title":"%2$s","project":"%3$s","state":"running","running_plans":[],
-                     "staged_plans":[],"review_ready":false,"alongside_landings":[],%4$s,%5$s}
-                    """.formatted(epicId, epicTitle, marked, epicMark("mark"), projectMark("project_mark"));
+                                {"epic_id":"%1$s","title":"%2$s","project":"%3$s","state":"running","running_plans":[],
+                                 "staged_plans":[],"review_ready":false,"alongside_landings":[],%4$s,%5$s}
+                                """.formatted(epicId, epicTitle, marked, epicMark("mark"), projectMark("project_mark"));
 
             var output = run(Map.of("/api/v1/epics/" + epicId + "/process", process), "epic", epicId);
 
             assertAll(
-                    () -> assertTrue(output.contains(epicBracket() + epicTitle), output),
-                    () -> assertTrue(output.contains(projectBracket() + marked), output));
+                                () -> assertTrue(output.contains(epicBracket() + epicTitle), output),
+                                () -> assertTrue(output.contains(projectBracket() + marked), output));
         }
 
         @Test
@@ -355,14 +355,14 @@ class IdentityMarkTerminalTest {
             serve(Map.of("/api/v1/projects", explorerJson()));
             try (var terminal = VirtualScreenTerminal.create(120, 30)) {
                 var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), true,
-                        ClientEnvironment.capture(fixture.environment()), () -> {
-                            throw new IllegalStateException("a scoped terminal must be used");
-                        }, null);
+                                    ClientEnvironment.capture(fixture.environment()), () -> {
+                                        throw new IllegalStateException("a scoped terminal must be used");
+                                    }, null);
                 context.useTerminal(terminal.terminal());
                 terminal.type("1\n");
 
                 ProjectSelector.rewrite(context, new PrintWriter(out), new PrintWriter(err),
-                        new String[]{"plans", "--project", "?"});
+                                    new String[]{"plans", "--project", "?"});
 
                 assertTrue(out.toString().contains(projectBracket() + marked), out.toString());
             }
@@ -382,9 +382,9 @@ class IdentityMarkTerminalTest {
             var rows = level.rows("en", CLOCK, false).stream().map(TuiRow::line).toList();
 
             assertAll(
-                    () -> assertTrue(title.contains(projectBracket() + marked), title),
-                    () -> assertTrue(anyLine(rows, epicBracket(), epicTitle), rows.toString()),
-                    () -> assertTrue(unmarkedLine(rows, plainEpicTitle), rows.toString()));
+                                () -> assertTrue(title.contains(projectBracket() + marked), title),
+                                () -> assertTrue(anyLine(rows, epicBracket(), epicTitle), rows.toString()),
+                                () -> assertTrue(unmarkedLine(rows, plainEpicTitle), rows.toString()));
         }
 
         @Test
@@ -396,9 +396,9 @@ class IdentityMarkTerminalTest {
             var rows = level.rows("en", CLOCK, false).stream().map(TuiRow::line).toList();
 
             assertAll(
-                    () -> assertTrue(title.contains(projectBracket() + marked), title),
-                    () -> assertTrue(anyLine(rows, epicBracket(), epicTitle), rows.toString()),
-                    () -> assertTrue(unmarkedLine(rows, planTitle), rows.toString()));
+                                () -> assertTrue(title.contains(projectBracket() + marked), title),
+                                () -> assertTrue(anyLine(rows, epicBracket(), epicTitle), rows.toString()),
+                                () -> assertTrue(unmarkedLine(rows, planTitle), rows.toString()));
         }
 
         @Test
@@ -408,32 +408,32 @@ class IdentityMarkTerminalTest {
             var paused = "Paused " + word();
             var other = "Other " + word();
             var detail = """
-                    {"project_id":"%1$s","display_name":"%1$s",%4$s,"epics":[],"alongside_landings":[],
-                     "plans":[{"plan_id":"pln-r","title":"%2$s","current_phase":"execute","phase_state":"running"},
-                              {"plan_id":"pln-p","title":"%3$s","current_phase":"execute","phase_state":"paused"}]}
-                    """.formatted(marked, running, paused, projectMark("mark"));
+                                {"project_id":"%1$s","display_name":"%1$s",%4$s,"epics":[],"alongside_landings":[],
+                                 "plans":[{"plan_id":"pln-r","title":"%2$s","current_phase":"execute","phase_state":"running"},
+                                          {"plan_id":"pln-p","title":"%3$s","current_phase":"execute","phase_state":"paused"}]}
+                                """.formatted(marked, running, paused, projectMark("mark"));
             var plainDetail = """
-                    {"project_id":"%1$s","display_name":"%1$s","epics":[],"alongside_landings":[],
-                     "plans":[{"plan_id":"pln-o","title":"%2$s","current_phase":"execute","phase_state":"running"}]}
-                    """.formatted(plain, other);
+                                {"project_id":"%1$s","display_name":"%1$s","epics":[],"alongside_landings":[],
+                                 "plans":[{"plan_id":"pln-o","title":"%2$s","current_phase":"execute","phase_state":"running"}]}
+                                """.formatted(plain, other);
             var level = new ProjectsOverviewLevel(List.of(), null,
-                    List.of(ProjectDetailResponse.fromJson(detail), ProjectDetailResponse.fromJson(plainDetail)),
-                    List.of(EndedWorkPage.fromJson(endedJson())));
+                                List.of(ProjectDetailResponse.fromJson(detail), ProjectDetailResponse.fromJson(plainDetail)),
+                                List.of(EndedWorkPage.fromJson(endedJson())));
 
             var rows = level.rows("en", CLOCK, 120, 40, Set.of()).stream().map(TuiRow::line).toList();
 
             assertAll(
-                    () -> assertTrue(anyLine(rows, projectBracket() + running), rows.toString()),
-                    () -> assertTrue(anyLine(rows, projectBracket() + paused), rows.toString()),
-                    () -> assertTrue(anyLine(rows, projectBracket() + planTitle), rows.toString()),
-                    () -> assertTrue(unmarkedLine(rows, other), rows.toString()));
+                                () -> assertTrue(anyLine(rows, projectBracket() + running), rows.toString()),
+                                () -> assertTrue(anyLine(rows, projectBracket() + paused), rows.toString()),
+                                () -> assertTrue(anyLine(rows, projectBracket() + planTitle), rows.toString()),
+                                () -> assertTrue(unmarkedLine(rows, other), rows.toString()));
         }
 
         @Test
         @DisplayName("a need that belongs to a marked epic names it with its mark")
         void needOfAnEpic() throws Exception {
             var rows = needRows("\"epic\":{\"id\":\"%s\",\"title\":\"%s\",%s}"
-                    .formatted(epicId, epicTitle, epicMark("mark")));
+                                .formatted(epicId, epicTitle, epicMark("mark")));
 
             assertTrue(anyLine(rows, epicBracket() + epicTitle), rows.toString());
         }
@@ -442,16 +442,16 @@ class IdentityMarkTerminalTest {
         @DisplayName("a need of a plan names the marked project it belongs to")
         void needOfAPlan() throws Exception {
             var rows = needRows("\"project\":{\"id\":\"%s\",%s},\"plan\":{\"id\":\"pln-a\",\"title\":\"%s\"}"
-                    .formatted(marked, projectMark("mark"), planTitle));
+                                .formatted(marked, projectMark("mark"), planTitle));
 
             assertTrue(anyLine(rows, projectBracket() + planTitle), rows.toString());
         }
 
         private List<String> needRows(String places) throws Exception {
             var needs = NeedsOperatorPage.fromJson("""
-                    {"page":1,"total_pages":1,"has_older":false,"has_newer":false,"total":1,
-                     "items":[{"kind":"findings",%s,"since":"2026-12-22T11:00:00Z","blocks":"epic"}]}
-                    """.formatted(places));
+                                {"page":1,"total_pages":1,"has_older":false,"has_newer":false,"total":1,
+                                 "items":[{"kind":"findings",%s,"since":"2026-12-22T11:00:00Z","blocks":"epic"}]}
+                                """.formatted(places));
             var level = new ProjectsOverviewLevel(List.of(), needs, null, null, List.of(), List.of());
             return level.rows("en", CLOCK, 120, 40, Set.of()).stream().map(TuiRow::line).toList();
         }
@@ -465,9 +465,9 @@ class IdentityMarkTerminalTest {
             var summary = view.rows("en").getFirst().line();
 
             assertAll(
-                    () -> assertTrue(title.contains(projectBracket() + marked), title),
-                    () -> assertTrue(title.contains(epicBracket() + epicId), title),
-                    () -> assertTrue(summary.contains(epicBracket() + epicId), summary));
+                                () -> assertTrue(title.contains(projectBracket() + marked), title),
+                                () -> assertTrue(title.contains(epicBracket() + epicId), title),
+                                () -> assertTrue(summary.contains(epicBracket() + epicId), summary));
         }
 
         @Test
@@ -478,8 +478,8 @@ class IdentityMarkTerminalTest {
             var rows = level.rows("en", CLOCK).stream().map(TuiRow::line).toList();
 
             assertAll(
-                    () -> assertTrue(anyLine(rows, projectBracket() + marked), rows.toString()),
-                    () -> assertTrue(unmarkedLine(rows, plain), rows.toString()));
+                                () -> assertTrue(anyLine(rows, projectBracket() + marked), rows.toString()),
+                                () -> assertTrue(unmarkedLine(rows, plain), rows.toString()));
         }
     }
 }

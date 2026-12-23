@@ -49,7 +49,7 @@ public final class ActivityLines {
 
     /** The relations of a link an entry can carry; each has an action word. */
     private static final Set<String> LINK_RELATIONS =
-            Set.of("ack", "submit", "ask", "consult", "yield", "infeasible");
+                        Set.of("ack", "submit", "ask", "consult", "yield", "infeasible");
 
     private ActivityLines() {
     }
@@ -110,17 +110,17 @@ public final class ActivityLines {
     }
 
     private static String line(String locale, Clock clock, ActivityEntry entry,
-            ActivityEntry.@Nullable Result result) {
+                        ActivityEntry.@Nullable Result result) {
         var kind = entry.knownKind();
         var kindWord = word(locale, KIND_PREFIX + (kind != null ? kind.value() : "unknown"));
         var body = kind != null ? body(locale, kind, entry, result) : clean(entry.kind());
         var padding = " ".repeat(Math.max(1, KIND_COLUMN - TuiLayout.displayWidth(kindWord)));
         return (INDENT + time(locale, clock, entry.at()) + KEY_SEPARATOR + kindWord + padding + body)
-                .stripTrailing();
+                            .stripTrailing();
     }
 
     private static String body(String locale, ActivityEntryKind kind, ActivityEntry entry,
-            ActivityEntry.@Nullable Result result) {
+                        ActivityEntry.@Nullable Result result) {
         return switch (kind) {
             case TEXT -> text(locale, entry);
             case TOOL_CALL -> toolCall(locale, entry.tool(), result);
@@ -130,9 +130,9 @@ public final class ActivityLines {
             case SIGNAL -> signal(locale, entry.signal());
             case EGRESS -> egress(locale, entry.egress());
             case MODEL_DIFFERS -> MessageCatalogue.format(locale, "plan.activity.model_differs",
-                    Map.of("served", clean(entry.servedModel()), "launched", clean(entry.launchModel())));
+                                Map.of("served", clean(entry.servedModel()), "launched", clean(entry.launchModel())));
             case ATTEMPT_END -> MessageCatalogue.format(locale, "plan.activity.attempt_end",
-                    Map.of("attempt", entry.attempt(), "end", end(locale, entry.end())));
+                                Map.of("attempt", entry.attempt(), "end", end(locale, entry.end())));
             case TOOL_RESULT, TURN -> "";
         };
     }
@@ -148,12 +148,12 @@ public final class ActivityLines {
     private static String text(String locale, ActivityEntry entry) {
         var text = clean(entry.text());
         return entry.truncated()
-                ? MessageCatalogue.format(locale, "plan.activity.text_cut", Map.of("text", text))
-                : text;
+                            ? MessageCatalogue.format(locale, "plan.activity.text_cut", Map.of("text", text))
+                            : text;
     }
 
     private static String toolCall(String locale, ActivityEntry.@Nullable Tool tool,
-            ActivityEntry.@Nullable Result result) {
+                        ActivityEntry.@Nullable Result result) {
         var name = tool != null ? clean(tool.name()) : "";
         var target = tool != null ? clean(tool.target()) : "";
         var call = target.isEmpty() ? name : name + " " + target;
@@ -162,8 +162,8 @@ public final class ActivityLines {
         }
         var size = SystemFormatting.bytes(locale, Math.max(0L, result.bytes()));
         return call + INDENT + (result.failed()
-                ? MessageCatalogue.format(locale, KIND_PREFIX + "tool_failed", Map.of("size", size))
-                : size);
+                            ? MessageCatalogue.format(locale, KIND_PREFIX + "tool_failed", Map.of("size", size))
+                            : size);
     }
 
     /**
@@ -175,8 +175,8 @@ public final class ActivityLines {
             return "";
         }
         var action = LINK_RELATIONS.contains(link.rel())
-                ? word(locale, "plan.activity.link." + link.rel())
-                : clean(link.rel());
+                            ? word(locale, "plan.activity.link." + link.rel())
+                            : clean(link.rel());
         var target = clean(link.target());
         return target.isEmpty() ? action : action + " " + target;
     }
@@ -186,8 +186,8 @@ public final class ActivityLines {
             return "";
         }
         return MessageCatalogue.format(locale, "plan.activity.signal", Map.of(
-                "signal", PlanViewFormatting.signal(locale, signal.signal()),
-                "action", PlanViewFormatting.action(locale, signal.action())));
+                            "signal", PlanViewFormatting.signal(locale, signal.signal()),
+                            "action", PlanViewFormatting.action(locale, signal.action())));
     }
 
     private static String egress(String locale, ActivityEntry.@Nullable Egress egress) {
@@ -195,7 +195,7 @@ public final class ActivityLines {
             return "";
         }
         return MessageCatalogue.format(locale, "plan.activity.egress",
-                Map.of("destination", clean(egress.destination())));
+                            Map.of("destination", clean(egress.destination())));
     }
 
     /**

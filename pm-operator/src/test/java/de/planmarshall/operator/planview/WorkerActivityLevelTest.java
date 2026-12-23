@@ -19,6 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -27,8 +29,6 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import de.cuioss.test.generator.Generators;
-import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
@@ -52,7 +52,7 @@ class WorkerActivityLevelTest {
     private static final Clock UTC = Clock.fixed(Instant.parse("2026-12-23T15:00:00Z"), ZoneOffset.UTC);
 
     private static final String OFF_TRACK =
-            "\"off_track\":{\"signal\":\"repeating\",\"action\":\"show\",\"value\":5,\"threshold\":5}";
+                        "\"off_track\":{\"signal\":\"repeating\",\"action\":\"show\",\"value\":5,\"threshold\":5}";
 
     private static final String ACTIVITY = activity(OFF_TRACK,
                         entry(1, "14:02:11", "harness", "text",

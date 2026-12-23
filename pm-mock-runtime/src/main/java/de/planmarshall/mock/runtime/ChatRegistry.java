@@ -674,7 +674,7 @@ final class ChatRegistry {
     private static ChatEvent proposalEvent(Chat chat, EventScope stream, ChatProposal proposal) {
         return new ChatEvent(ChatProposalEvent.EVENT_NAME, stream, new ChatProposalEvent(chat.id, proposal.turnId(),
                 proposal.replyTurnId(), proposal.kind(), proposal.state(), proposal.finding(), proposal.entryId())
-                        .toMap());
+                .toMap());
     }
 
     /**
