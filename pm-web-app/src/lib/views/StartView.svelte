@@ -988,7 +988,11 @@
       createdId = result.ready?.plan_id ?? readyId;
       createdTitle = result.ready?.title ?? readyTitle;
       if (mark && createdId) {
-        await setStartedEpicMark(createdId, mark);
+        const owed = await setStartedEpicMark(createdId, mark);
+        // The mark's write can outlast the entry too: the started step and the mark it still owes
+        // belong to the entry the epic was started on, never to the one that was opened meanwhile.
+        if (!stillPressedOn()) return;
+        epicMarkOwed = owed;
       }
       justCreated = true;
     }
@@ -999,16 +1003,24 @@
    * mark follows with its own act; the runtime assigns none by itself. A mark it does not take
    * leaves the epic started, and the started step offers the fields again.
    *
+   * The write is addressed to the epic that was created and is never repeated as a start. It
+   * changes nothing of what the view shows: its caller notes what is owed, for the entry the start
+   * was pressed on only.
+   *
    * @param epicId the epic the start created
    * @param mark the mark ② Ready showed
+   * @returns the mark that is still owed with the refusal it met, or `null` once it is written
    */
-  async function setStartedEpicMark(epicId: string, mark: IdentityMarkRecord): Promise<void> {
+  async function setStartedEpicMark(
+    epicId: string,
+    mark: IdentityMarkRecord,
+  ): Promise<typeof epicMarkOwed> {
     busy = true;
     try {
       await apiClient.setEpicMark(epicId, mark);
-      epicMarkOwed = null;
+      return null;
     } catch (e) {
-      epicMarkOwed = { mark, refusal: identityMarkRefusalOf(e) };
+      return { mark, refusal: identityMarkRefusalOf(e) };
     } finally {
       busy = false;
     }

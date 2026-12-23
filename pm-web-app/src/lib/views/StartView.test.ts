@@ -5,6 +5,7 @@ import path from 'node:path';
 import StartView from './StartView.svelte';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { apiClient, type ConfinedFileList, type EpicDecomposition } from '../api/client';
+import { tick } from 'svelte';
 import { ClientError } from '../api/errors';
 import { runtimeStore } from '../stores/runtime';
 import { ENTRY_REFRESH_EVENTS } from '../stores/refreshEvents';
@@ -1560,6 +1561,39 @@ describe('the identity mark of an epic’s start', () => {
 
     expect(act).not.toHaveBeenCalled();
     expect(setMark).not.toHaveBeenCalled();
+  });
+
+  it('draws nothing of a started epic on the entry that was opened while its mark was written', async () => {
+    const { setMark } = arrangeReady();
+    let refuse: (reason: Error) => void = () => {};
+    setMark.mockReset().mockReturnValue(
+      new Promise((_, reject) => {
+        refuse = reject;
+      }),
+    );
+    const rendered = render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await vi.waitFor(() => expect(setMark).toHaveBeenCalledTimes(1));
+
+    // Another entry is addressed in the same view while the mark of the started epic is written.
+    vi.mocked(apiClient.getEntry).mockResolvedValue(
+      representation({
+        entry: entry({ entry_id: 'ent-other', kind: 'epic', state: 'start.ready' }),
+        ready: READY,
+      }),
+    );
+    await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'epic' });
+    await vi.waitFor(() => expect(apiClient.getEntry).toHaveBeenCalledWith('ent-other'));
+    await screen.findByTestId('ready-start');
+    refuse(new ClientError('timeout'));
+    // The write that failed frees the acts in the turn in which it would note what is owed.
+    await vi.waitFor(() => expect(screen.getByTestId('ready-start')).not.toBeDisabled());
+    await tick();
+
+    expect(screen.queryByTestId('started-mark')).toBeNull();
+    expect(screen.queryByTestId('started-title')).toBeNull();
+    expect(screen.getByTestId('ready-start')).toBeInTheDocument();
   });
 
   it('starts nothing while the letters are no pair, and names them in the field', async () => {
