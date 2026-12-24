@@ -10,6 +10,7 @@
 package de.planmarshall.operator;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -21,10 +22,12 @@ import de.planmarshall.api.decomposition.DecompositionInstructRequest;
 import de.planmarshall.api.decomposition.EpicDecomposition;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
+import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.project.EnrolledProject;
 import de.planmarshall.api.project.ProjectExplorer;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.api.source.lesson.UnclaimedLessonSummary;
 import de.planmarshall.api.start.EntryOpenRequest;
 import de.planmarshall.api.start.StartStateResource;
 
@@ -112,6 +115,36 @@ final class StartApi {
         }
         return ProjectExplorer.fromJson(response.bodyText()).allProjects().stream()
                             .map(EnrolledProject::projectId).toList();
+    }
+
+    /**
+     * Reads the lessons of a project that no plan has claimed and none has retired, newest first, as
+     * the lesson source offers them to choose from (UC-STA-8).
+     *
+     * @param project the project
+     * @return the unclaimed lessons, in the runtime's order
+     * @throws IOException on transport failure, a refused read, or an answer that is not the list
+     */
+    List<UnclaimedLessonSummary> unclaimedLessons(String project) throws IOException {
+        var response = send(HttpRequest.get("/api/v1/projects/" + OperatorUrlUtil.encodePathSegment(project)
+                            + "/sources/lessons"));
+        if (response.status() != 200) {
+            throw new OperatorRefusedException("unclaimed lessons", response);
+        }
+        var body = JsonTree.asObject(JsonTree.parse(response.bodyText()));
+        var listed = body == null ? null : JsonTree.asArray(body.get("lessons"));
+        if (listed == null) {
+            throw new JsonFormatException("The runtime's answer lists no lessons");
+        }
+        var lessons = new ArrayList<UnclaimedLessonSummary>();
+        for (var lesson : listed) {
+            var fields = JsonTree.asObject(lesson);
+            if (fields == null) {
+                throw new JsonFormatException("A listed lesson is no object");
+            }
+            lessons.add(UnclaimedLessonSummary.fromMap(fields));
+        }
+        return lessons;
     }
 
     /**

@@ -38,7 +38,6 @@ class StartDialogueSourceKeysTest {
     @ParameterizedTest(name = "{0} asks \"{1}\" and adds the {2}")
     @CsvSource(delimiter = '|', textBlock = """
                         i | Number or URL of the issue        | Issue comments API
-                        l | Lesson                            | Retire lessons when a plan lands
                         p | Number or URL of the pull request | Add the Codeberg provider
                         """)
     @DisplayName("a key of an outside source asks its reference and adds the source")
@@ -55,7 +54,6 @@ class StartDialogueSourceKeysTest {
     @ParameterizedTest(name = "an empty answer to {0} adds no {1}")
     @CsvSource(delimiter = '|', textBlock = """
                         i | Issue comments API
-                        l | Retire lessons when a plan lands
                         p | Add the Codeberg provider
                         """)
     @DisplayName("an empty answer to the reference adds nothing")

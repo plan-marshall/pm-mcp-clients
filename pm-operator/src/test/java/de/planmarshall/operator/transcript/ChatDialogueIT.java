@@ -257,11 +257,11 @@ class ChatDialogueIT {
     @DisplayName("start dialogue opens start chat in English and German via WorkChatDialogue")
     void startChatInEnglishAndGerman() throws Exception {
         var entry = "ent-3f9a2c41";
-        assertStartChat("en_US.UTF-8", entry, "Chat",
+        assertStartChat("en_US.UTF-8", entry, "h) Chat",
                             "Chat \u00b7 a new plan in pm-mcp-clients \u00b7 with refine \u00b7 the request",
                             "Proposed addition to the description", "Accept?", "description stored",
                             "you  \u203a", "Left the chat; it stays with a new plan in pm-mcp-clients.", "q");
-        assertStartChat("de_DE.UTF-8", entry, "Weiter   Chat",
+        assertStartChat("de_DE.UTF-8", entry, "t) Chat",
                             "Chat \u00b7 ein neuer Plan in pm-mcp-clients \u00b7 mit refine \u00b7 die Anfrage",
                             "Vorgeschlagene Erg\u00e4nzung der Beschreibung", "Annehmen?",
                             "Beschreibung gespeichert", "du  \u203a",

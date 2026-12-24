@@ -285,7 +285,7 @@ Once a source is stored and every source from outside the machine is screened (n
     ✓  description   "Add a Codeberg provider for issues, so that …"
     ✓  issue   https://codeberg.org/forgejo/forgejo/issues/4711   Issue comments API · open
   d) description   f) documents   i) issue   l) lesson (2)
-  Continue   Chat   x) remove one   ?   › h
+  h) chat   Enter) continue   x) remove one   ?   › h
 Chat · a new plan in pm-mcp-clients · with refine · the request   an empty first line leaves it
   you  › What did you understand, and what is unclear?
     ▶  refine answers
@@ -302,7 +302,7 @@ Accept?   [Enter] accept   r) reject   › ⏎
   you  › ⏎
 Left the chat; it stays with a new plan in pm-mcp-clients.
   d) description   f) documents   i) issue   l) lesson (2)
-  Continue   Chat   x) remove one   ?   › ⏎
+  h) chat   Enter) continue   x) remove one   ?   › ⏎
 ----
 
 * The only proposal of a start chat is the description, a rewrite or an addition, read back old against new; it never touches another source. Accepting stores the description without assigning a plan version.
