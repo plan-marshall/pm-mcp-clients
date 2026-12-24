@@ -23,7 +23,7 @@ Opened 2026-12-21 on the operator's word ("cleanup, distribute, land as it fits 
 | PLAN-31-landing-leftovers-terminal-and-launcher | shipped (#915) | The shared leftover plan: PLAN-25's reports and acts (G17), the width API and the printed-width evidence (G14, G15), the revoke by id (G14), PLAN-21's proof (G10), the flaky tests (G16), the launcher's self-check (G12): six deliverables, the cap |
 | PLAN-34-worker-activity-wire-form-and-web-key-tests | shipped (#942) | The second shared leftover plan, staged 2026-12-23: the activity entry in core's form in `pm-api`, the mock and both clients (G21), the web's keys pressed on the real components (G19): four deliverables |
 | PLAN-35-live-activity-and-mark-leftovers | shipped (#951) | The third shared leftover plan, staged 2026-12-23: the web's live activity after a loss and the visible word of an entry's kind, the terminal's live activity, the started epic in the mock's overview (G22) |
-| PLAN-38-terminal-input-secret-and-sanity-check | launched | The fourth shared leftover plan, staged 2026-12-24: typed text is kept, the type `secret`, the highlight of the activity level, the unstable tests, the seventh phase (G25, G24, `CC-V-02`): five deliverables |
+| PLAN-38-terminal-input-secret-and-sanity-check | running | The fourth shared leftover plan, staged 2026-12-24: typed text is kept, the type `secret`, the highlight of the activity level, the unstable tests, the seventh phase (G25, G24, `CC-V-02`): five deliverables |
 
 ## Sequencing and Surface Notes
 
