@@ -797,7 +797,7 @@ public final class StateDialogue {
 
     private static boolean isSecret(String name) {
         var lower = name.toLowerCase(Locale.ROOT);
-        if (lower.contains(TOKEN) || lower.contains("secret") || lower.contains("password")
+        if (lower.contains(TOKEN) || lower.contains(SECRET) || lower.contains("password")
                             || lower.contains("passphrase") || lower.contains("credential")
                             || lower.contains("api_key") || lower.contains("apikey")) {
             return true;
