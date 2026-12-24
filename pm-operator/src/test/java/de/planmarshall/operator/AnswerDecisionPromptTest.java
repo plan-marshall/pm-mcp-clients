@@ -408,7 +408,7 @@ class AnswerDecisionPromptTest {
                                "options": [{"key": "1", "label": "%s"},
                                            {"key": "2", "label": "%s"}]}]}
                             """.formatted(id, letters(15), plan, reversibility, plan, letters(15), letters(20), note,
-                                letters(16), letters(26));
+                            letters(16), letters(26));
     }
 
     /** A decision of two parts; the first recommends {@link #recommendedLabel} beside {@link #answeredLabel}. */
@@ -425,7 +425,7 @@ class AnswerDecisionPromptTest {
                                 "options": [{"key": "1", "label": "%s"}, {"key": "2", "label": "%s"}]}
                              ]}
                             """.formatted(lower(5), plan, reversibility, plan, lower(6), lower(17), recommendedLabel,
-                                answeredLabel, lower(4), lower(8), lower(9));
+                            answeredLabel, lower(4), lower(8), lower(9));
     }
 
     /** Letters of exactly this length: a fixture text as wide as the one it stands for. */
