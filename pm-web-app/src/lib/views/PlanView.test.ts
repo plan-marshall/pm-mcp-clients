@@ -6465,6 +6465,53 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
       expect(getActivity).toHaveBeenCalledTimes(2);
     });
 
+    it('reads once more when an entry that arrived meanwhile jumps beyond the answer', async () => {
+      const second = deferredRead();
+      const getActivity = vi
+        .spyOn(apiClient, 'getTaskActivity')
+        .mockResolvedValueOnce({ ...task, entries: [text(1, 'one')] })
+        .mockReturnValueOnce(second.promise)
+        .mockResolvedValueOnce({
+          ...task,
+          entries: [text(1, 'one'), text(2, 'two'), text(3, 'three')],
+        });
+
+      render(PlanView);
+      await screen.findByTestId('activity-feed');
+      await waitFor(() => expect(emit).not.toBeNull());
+      emit!('reset', {});
+      await waitFor(() => expect(getActivity).toHaveBeenCalledTimes(2));
+      // The answer was taken before the second entry was journaled; the third shows that.
+      emit!('activity', text(3, 'three'));
+      second.resolve({ ...task, entries: [text(1, 'one')] });
+
+      await waitFor(() =>
+        expect(activityRowTexts().map((row) => row[2])).toEqual(['one', 'two', 'three']),
+      );
+      expect(getActivity).toHaveBeenCalledTimes(3);
+    });
+
+    it('keeps the order of the journal when it dropped entries below one that arrived meanwhile', async () => {
+      const second = deferredRead();
+      const getActivity = vi
+        .spyOn(apiClient, 'getTaskActivity')
+        .mockResolvedValueOnce({ ...task, entries: [text(1, 'one')] })
+        .mockReturnValueOnce(second.promise);
+
+      render(PlanView);
+      await screen.findByTestId('activity-feed');
+      await waitFor(() => expect(emit).not.toBeNull());
+      emit!('reset', {});
+      await waitFor(() => expect(getActivity).toHaveBeenCalledTimes(2));
+      emit!('activity', text(2, 'two'));
+      second.resolve({ ...task, entries: [text(3, 'three'), text(4, 'four')] });
+
+      await waitFor(() =>
+        expect(activityRowTexts().map((row) => row[2])).toEqual(['two', 'three', 'four']),
+      );
+      expect(getActivity).toHaveBeenCalledTimes(2);
+    });
+
     it('reads once more when the stream says reset again while a read runs', async () => {
       const second = deferredRead();
       const getActivity = vi

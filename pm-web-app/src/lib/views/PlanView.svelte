@@ -1544,8 +1544,9 @@
    *
    * The rows stay on screen until the answer is there, and a failed read keeps them; it is tried
    * again on the next accepted read of the plan, as a failed first read is. An entry the stream
-   * delivers meanwhile is added once after the answer, without a new measure of its position: the
-   * answer is the newest the client can ask for. The read opens no stream.
+   * delivers meanwhile is added once after the answer, in the order of the journal. Where those
+   * entries show a jump beyond the answer, the answer was older than the loss and one more read
+   * follows. The read opens no stream.
    *
    * @param pId the plan the task belongs to
    * @param tId the task's id
@@ -1564,10 +1565,10 @@
       const loaded = await apiClient.getTaskActivity(pId, tId);
       if (generation !== activityLoadGeneration) return;
       activityReread = null;
-      taskActivity = { ...loaded, entries: readActivityEntries(loaded.entries) };
-      appendActivityEntries(reread.held);
+      const answered = readActivityEntries(loaded.entries);
+      taskActivity = { ...loaded, entries: mergeHeldEntries(answered, reread.held) };
       activityReadFailed = false;
-      if (reread.again) {
+      if (reread.again || jumpsBeyond(answered, reread.held)) {
         void rereadTaskActivity(pId, tId, generation);
       }
     } catch {
@@ -1576,6 +1577,46 @@
       appendActivityEntries(reread.held);
       activityReadFailed = true;
     }
+  }
+
+  /**
+   * @param answered the entries a read answered
+   * @param held the entries the stream delivered while the read ran
+   * @returns the answer with the held entries it does not hold. Where every entry has a position
+   *   the list stands in the order of the journal, also when the journal dropped its oldest entries
+   *   between the stream's entry and the answer; an entry without a position stays where it came.
+   */
+  function mergeHeldEntries(answered: ActivityEntry[], held: ActivityEntry[]): ActivityEntry[] {
+    const merged = [...answered];
+    for (const entry of held) {
+      if (!isKnownEntry(merged, entry.seq)) {
+        merged.push(entry);
+      }
+    }
+    if (merged.length > answered.length && merged.every((entry) => entry.seq > 0)) {
+      merged.sort((a, b) => a.seq - b.seq);
+    }
+    return merged;
+  }
+
+  /**
+   * @param answered the entries a read answered
+   * @param held the entries the stream delivered while the read ran
+   * @returns whether a held entry lies more than one above the position before it, counted from the
+   *   highest position of the answer: entries were lost that the answer does not hold either
+   */
+  function jumpsBeyond(answered: ActivityEntry[], held: ActivityEntry[]): boolean {
+    let highest = highestSeq(answered);
+    if (highest === 0) return false;
+    const above = held
+      .map((entry) => entry.seq)
+      .filter((seq) => seq > highest)
+      .sort((a, b) => a - b);
+    for (const seq of above) {
+      if (seq > highest + 1) return true;
+      highest = seq;
+    }
+    return false;
   }
 
   /**

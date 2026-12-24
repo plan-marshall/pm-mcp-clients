@@ -1040,10 +1040,19 @@ class OverviewFullScreenAppTest {
 
             assertTrue(keys.handle(TuiKeyAction.BACK));
             assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind());
-            send("activity", text(3, third));
 
-            assertTrue(streamClosed.await(5, TimeUnit.SECONDS), "the stream stayed open after the level was left");
+            // A write to a stream the client closed fails on the write that learns of it, which need
+            // not be the first one: the fixture is given frames until one fails.
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            boolean closed = false;
+            while (!closed && System.nanoTime() < deadline) {
+                send("activity", text(3, third));
+                closed = streamClosed.await(20, TimeUnit.MILLISECONDS);
+            }
+
+            assertTrue(closed, "the stream stayed open after the level was left");
             assertEquals(1, streamsOpened.get());
+            assertFalse(entryTexts().contains(third));
         }
 
         @Test
@@ -1209,11 +1218,13 @@ class OverviewFullScreenAppTest {
                     var keys = app.keyHandler();
                     assertTrue(app.stack().select("task:TASK-003"), () -> String.valueOf(app.stack().rows()));
                     assertTrue(keys.handle(TuiKeyAction.OPEN));
-                    var read = app.stack().rows().size();
 
+                    // No count is taken before the wait: the stream is open by now and its entry may
+                    // stand already.
                     awaitRows(app, "Analyzing module dependencies...");
-                    assertEquals(read + 1, app.stack().rows().size(),
-                                        "the entry of the stream stands once below the rows of the read");
+                    assertEquals(1, rowsOf(app).stream()
+                                        .filter(line -> line.contains("Analyzing module dependencies...")).count(),
+                                        "the entry of the stream stands once");
 
                     assertTrue(keys.handle(TuiKeyAction.BACK));
                     assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind());

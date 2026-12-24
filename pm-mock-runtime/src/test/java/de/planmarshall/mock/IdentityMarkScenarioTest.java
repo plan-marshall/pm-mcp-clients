@@ -374,6 +374,7 @@ class IdentityMarkScenarioTest {
             assertAll(
                     () -> assertEquals(title, row.get("title")),
                     () -> assertEquals(mark("XQ", "tone:3"), row.get("mark")),
+                    () -> assertNotNull(row.get("running_since"), "the row is dated, so it sorts as the newest"),
                     () -> assertEquals(listedBefore + 1, listedAfter),
                     () -> assertEquals(countedBefore + 1, activeEpicsOf(mock, "pm-mcp-clients")),
                     () -> assertNull(epicOfProject(mock, "pm-mcp-core", body(started).get("id")),
@@ -398,10 +399,18 @@ class IdentityMarkScenarioTest {
             assertEquals(201, started.status(), started.bodyText());
             var row = epicOfProject(mock, checkout, body(started).get("id"));
             assertNotNull(row, "the started epic is not among the project's epics");
+            var entry = mock.send("POST", "/api/v1/projects/" + checkout + "/entries",
+                    Map.of("kind", "epic", "objective", Generators.letterStrings(8, 20).next()));
+            var unenrolled = mock.send("POST", "/api/v1/projects/" + checkout + "/unenrol", Map.of());
             assertAll(
                     () -> assertEquals(title, row.get("title")),
                     () -> assertEquals(mark("XQ", "tone:2"), row.get("mark")),
-                    () -> assertEquals(1, activeEpicsOf(mock, checkout)));
+                    () -> assertEquals(1, activeEpicsOf(mock, checkout)),
+                    // The start dialogue opens its entry in the added project too.
+                    () -> assertEquals(201, entry.status(), entry.bodyText()),
+                    // The started epic is work that runs: the project is not unenrolled under it.
+                    () -> assertEquals(409, unenrolled.status(), unenrolled.bodyText()),
+                    () -> assertEquals("scope_active", body(unenrolled).get("error")));
         }
     }
 

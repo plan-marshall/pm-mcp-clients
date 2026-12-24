@@ -845,7 +845,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param title     the epic's title
      * @param projectId the project the start named, if any
      */
-    private record StartedEpic(String title, @Nullable String projectId) {
+    private record StartedEpic(String title, @Nullable String projectId, Instant startedAt) {
     }
 
     private final AtomicReference<Scenario> currentScenario = new AtomicReference<>();
@@ -4811,7 +4811,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 title = JsonTree.string(event.data(), KEY_TITLE);
             }
             if (epicId != null) {
-                startedEpics.put(epicId, new StartedEpic(title != null ? title : epicId, projectId));
+                startedEpics.put(epicId, new StartedEpic(title != null ? title : epicId, projectId, Instant.now()));
                 synchronized (startLock) {
                     startedEpicIds.add(epicId);
                 }
@@ -5830,6 +5830,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         null);
                 beingAddedProjects.remove(being);
                 enrolledProjects.add(enrolled);
+                startRegistry.projectEnrolled(checkoutName);
                 broadcastEvent(ProjectChangedEvent.EVENT_NAME,
                         Map.of(KEY_EVENT, EVENT_PROJECT_CHANGED, KEY_PROJECT_ID, enrolled.projectId(),
                                 "enrolled", enrolled.projectId()));
@@ -6109,7 +6110,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     }
                 }
                 id = uniqueEpicId(slug(title));
-                startedEpics.put(id, new StartedEpic(title, projectId));
+                startedEpics.put(id, new StartedEpic(title, projectId, Instant.now()));
                 if (mark != null) {
                     identityMarks.setEpic(id, mark);
                 }
@@ -8285,7 +8286,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         for (var id : startedEpicsOf(projectId)) {
             var started = startedEpics.get(id);
             if (started != null && !held.contains(id)) {
-                rows.add(new ActiveEpicSummary(id, started.title(), null, 0, 0, 0, 0, null, null, List.of(), null)
+                rows.add(new ActiveEpicSummary(id, started.title(), started.startedAt(), 0, 0, 0, 0, null, null,
+                        List.of(), null)
                         .toMap());
             }
         }
@@ -8295,13 +8297,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /**
      * @param projectId the project
      * @return the ids of the epics started in the run that belong to the project and have not ended,
-     *         sorted
+     *         sorted; an epic the scenario seeds is the scenario's own to list and to count
      */
     private List<String> startedEpicsOf(String projectId) {
         var ids = new ArrayList<String>();
         synchronized (controlLock) {
             startedEpics.forEach((id, epic) -> {
-                if (projectId.equals(epic.projectId()) && !epicEnded(id)) {
+                if (projectId.equals(epic.projectId()) && !controlEpics.containsKey(id) && !epicEnded(id)) {
                     ids.add(id);
                 }
             });
@@ -8340,7 +8342,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var counts = new HashMap<String, Integer>();
         synchronized (controlLock) {
             startedEpics.forEach((id, epic) -> {
-                if (!epicEnded(id)) {
+                if (!controlEpics.containsKey(id) && !epicEnded(id)) {
                     counts.merge(epic.projectId(), 1, Integer::sum);
                 }
             });
@@ -8354,7 +8356,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @return the project, counting the epics started in it during the run among its active ones
      */
     private static EnrolledProject withStartedEpicsCounted(EnrolledProject project, Map<String, Integer> counts) {
-        int started = counts.getOrDefault(project.projectId(), 0);
+        // A released project reports no active work: its record and its release say so.
+        int started = project.isReleased() ? 0 : counts.getOrDefault(project.projectId(), 0);
         if (started == 0) {
             return project;
         }
@@ -11852,7 +11855,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             for (var p : enrolledProjects) {
                 if (p.projectId().equals(projectId)) {
                     var map = new LinkedHashMap<String, Object>(p.toMap());
-                    map.put(EnrolledProject.FIELD_ACTIVE_EPICS_COUNT, p.activeEpicsCount() + startedRows.size());
+                    map.put(EnrolledProject.FIELD_ACTIVE_EPICS_COUNT,
+                            p.activeEpicsCount() + (p.isReleased() ? 0 : startedRows.size()));
                     map.put(KEY_PLANS, List.of());
                     map.put(KEY_EPICS, startedRows);
                     map.put("alongside_landings", List.of());
@@ -12147,6 +12151,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private void handleUnenrolProject(MockHttpResponse response, String projectId) throws IOException {
+        // Read before the projects lock is taken: the started epics are guarded by the control lock.
+        int startedEpicCount = startedEpicCounts().getOrDefault(projectId, 0);
         synchronized (projectsLock) {
             EnrolledProject target = null;
             for (var p : enrolledProjects) {
@@ -12159,12 +12165,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 sendProjectNotFound(response, projectId);
                 return;
             }
-            if (target.activePlansCount() > 0 || target.activeEpicsCount() > 0) {
+            int activeEpics = target.activeEpicsCount() + startedEpicCount;
+            if (target.activePlansCount() > 0 || activeEpics > 0) {
                 response.json(409, Map.of(
                         KEY_ERROR, "scope_active",
                         KEY_MESSAGE, projectId + " cannot be unenrolled while work runs",
                         "active_plans", target.activePlansCount(),
-                        "active_epics", target.activeEpicsCount()
+                        "active_epics", activeEpics
                 ));
                 return;
             }

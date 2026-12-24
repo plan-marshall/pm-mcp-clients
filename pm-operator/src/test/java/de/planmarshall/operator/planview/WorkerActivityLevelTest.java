@@ -430,6 +430,23 @@ class WorkerActivityLevelTest {
         }
 
         @Test
+        @DisplayName("is kept by the answer of an empty journal, and stays open where the operator opened it")
+        void staysAboveAnEmptyAnswerAndOpen() throws Exception {
+            var longText = (word() + " ").repeat(30).strip();
+            var level = level(activity(""));
+            level.offer(read(written(1, longText)));
+            assertTrue(level.openRow("activity:entry:0"));
+
+            level.update(TaskActivity.fromJson(activity("")));
+
+            var rows = level.rows("en", 120);
+            assertAll(
+                                () -> assertEquals(1, level.activity().entries().size()),
+                                () -> assertNotNull(row(rows, "activity:entry:0").details(),
+                                                    "the entry put back is the one that was opened"));
+        }
+
+        @Test
         @DisplayName("is dropped when the list holds its position, and an older one that it does not hold is added")
         void dropsAKnownPosition() throws Exception {
             var level = level(activity("", written(1, word()), written(3, word())));

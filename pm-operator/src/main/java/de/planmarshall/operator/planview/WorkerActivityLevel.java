@@ -217,7 +217,11 @@ public final class WorkerActivityLevel {
         }
         openedEntries.clear();
         openedEntries.addAll(moved);
-        this.activity = new TaskActivity(activity.taskId(), activity.role(), activity.harness(), activity.model(),
+        this.activity = withEntries(activity, entries);
+    }
+
+    private static TaskActivity withEntries(TaskActivity activity, List<ActivityEntry> entries) {
+        return new TaskActivity(activity.taskId(), activity.role(), activity.harness(), activity.model(),
                             activity.attempt(), activity.durationSeconds(), activity.tokensSoFar(), entries,
                             activity.offTrack(), activity.serverOnly(), activity.gapCount());
     }
@@ -226,12 +230,17 @@ public final class WorkerActivityLevel {
         Objects.requireNonNull(fresh, "fresh");
         // A read can be answered before an entry the stream delivered meanwhile: an entry held whose
         // position lies above every position of the answer is not lost by the answer.
+        // The answer of an empty journal has the highest position 0, below every held one. The
+        // entries are put back as they stood: none of them is new, so no opened entry moves.
         long answered = fresh.entries().stream().mapToLong(ActivityEntry::seq).max().orElse(0L);
-        var newer = answered > 0
-                            ? activity.entries().stream().filter(held -> held.seq() > answered).toList()
-                            : List.<ActivityEntry>of();
-        this.activity = fresh;
-        newer.forEach(this::add);
+        var newer = activity.entries().stream().filter(held -> held.seq() > answered).toList();
+        if (newer.isEmpty()) {
+            this.activity = fresh;
+        } else {
+            var entries = new ArrayList<>(fresh.entries());
+            entries.addAll(newer);
+            this.activity = withEntries(fresh, entries);
+        }
         var surviving = new HashSet<EntryKey>();
         var entries = activity.entries();
         for (int index = 0; index < entries.size(); index++) {
