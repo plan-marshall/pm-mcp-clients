@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.UnaryOperator;
@@ -290,6 +291,7 @@ class ChatStreamFollowerTest {
         private static final String CTRL_C = "\u0003";
 
         private final CountDownLatch typed = new CountDownLatch(1);
+        private final AtomicBoolean closedByTheReply = new AtomicBoolean();
         private final AtomicReference<ChatStreamFollower.Outcome> outcome = new AtomicReference<>();
         private final AtomicReference<StartPrompt.InterruptException> interrupt = new AtomicReference<>();
 
@@ -408,7 +410,9 @@ class ChatStreamFollowerTest {
                 }
                 following.join(5000);
 
-                assertEquals(List.of(), outcome.get().heldLines());
+                assertAll(
+                                    () -> assertTrue(closedByTheReply.get(), "the reply ended before the interrupt was handled"),
+                                    () -> assertEquals(List.of(), outcome.get().heldLines()));
             } finally {
                 typed.countDown();
             }
@@ -425,7 +429,7 @@ class ChatStreamFollowerTest {
                                             var closing = new CountDownLatch(1);
                                             reader.getTerminal().handle(Terminal.Signal.INT, _ -> closing.countDown());
                                             typed.countDown();
-                                            assertTrue(closing.await(5, TimeUnit.SECONDS), "the reply ended");
+                                            closedByTheReply.set(closing.await(5, TimeUnit.SECONDS));
                                         }
                                         throw e.getCause();
                                     }
