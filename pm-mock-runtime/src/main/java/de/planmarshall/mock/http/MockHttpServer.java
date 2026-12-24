@@ -38,6 +38,7 @@ import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
 
 import de.cuioss.tools.logging.CuiLogger;
+import de.planmarshall.api.MachineApiPaths;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.resource.ApiErrorCode;
 
@@ -55,6 +56,9 @@ public final class MockHttpServer implements AutoCloseable {
     private final ServerSocketChannel server;
     private final MockHttpHandler handler;
     private final @Nullable Path unixSocketPath;
+    /** The route whose body is a recording of speech. */
+    private static final String RECORDING_PATH = MachineApiPaths.TRANSCRIPTIONS;
+
     private final List<MockHttpRequest> requests = new CopyOnWriteArrayList<>();
     private final BlockingQueue<MockHttpRequest> arrivals = new LinkedBlockingQueue<>();
     private final Thread acceptor;
@@ -167,8 +171,13 @@ public final class MockHttpServer implements AutoCloseable {
             if (request == null) {
                 return;
             }
-            requests.add(request);
-            arrivals.add(request);
+            // A recording is never kept: the log of received requests holds the request without it.
+            var logged = RECORDING_PATH.equals(request.path())
+                    ? new MockHttpRequest(request.method(), request.target(), request.headers(), new byte[0],
+                            request.receivedNanos())
+                    : request;
+            requests.add(logged);
+            arrivals.add(logged);
             var response = new MockHttpResponse(out);
             invokeHandler(request, response);
         } catch (IOException _) {
