@@ -1832,7 +1832,8 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
     void loadOnboardingState();
     // The roles step records the methods of the speech role, also where no consent changed: a
     // settings view that holds the role reads it again.
-    if (get(runtimeStore).machineSpeech) void loadMachineSpeech();
+    // A first read still under way counts too: its answer may be from before the step.
+    if (get(runtimeStore).machineSpeech || speechReads > 0) void loadMachineSpeech();
   } else if (event === 'machine.settings_changed') {
     void loadMachineSettings();
   } else if (event === 'needs_operator.changed') {
@@ -2466,6 +2467,8 @@ const METHOD_OF_SPEECH_CONSENT: Readonly<Record<string, string>> = {
 function markSpeechConsentWithdrawn(kind: string): void {
   const withdrawn = METHOD_OF_SPEECH_CONSENT[kind];
   if (!withdrawn) return;
+  // A read under way may have been answered before the withdrawal: its answer is dropped.
+  speechReads += 1;
   runtimeStore.update((s) =>
     s.machineSpeech
       ? {

@@ -531,6 +531,65 @@ class SpeechRoleScenarioTest {
         }
 
         @Test
+        @DisplayName("refuses an answer the consent does not know instead of taking the first one")
+        void shouldRefuseAnUnknownAnswer() throws Exception {
+            try (var session = Session.onboarding()) {
+                session.choose("\"local\"", MODEL, "");
+                var unknown = Generators.letterStrings(9, 12).next();
+
+                var response = session.stepResponse(
+                        "{\"link\":\"" + unknown + "\",\"kind\":\"scan_speech_model\"}");
+
+                assertRefused(session, response, 409, "act_not_available");
+                assertEquals(CONSENT, session.state().get("state"));
+                assertEquals(NOTHING_ALLOWED, session.role());
+            }
+        }
+
+        @Test
+        @DisplayName("refuses methods that are no list and leaves the allowed ones as they are")
+        void shouldRefuseMethodsThatAreNoList() throws Exception {
+            try (var session = Session.onboarding()) {
+                session.allow(SpeechMethod.BROWSER, "", "", YES_REMEMBER);
+                session.link("dictation");
+
+                var response = session.stepResponse("{\"link\":\"allow\",\"methods\":\"browser\"}");
+
+                assertRefused(session, response, 400, "invalid_arguments");
+                assertEquals(List.of(SpeechMethod.BROWSER), session.role().allowed());
+            }
+        }
+
+        @Test
+        @DisplayName("looks for no new model when the remembered consent was withdrawn during the walk")
+        void shouldNotScanAfterTheConsentWasWithdrawn() throws Exception {
+            try (var session = Session.onboarding()) {
+                session.allow(SpeechMethod.LOCAL, MODEL, "", YES_REMEMBER);
+                session.choose("\"local\",\"browser\"", MODEL_ENGLISH, "");
+                session.withdraw("scan_speech_model");
+
+                session.answer(YES_REMEMBER);
+
+                assertEquals(List.of(SpeechMethod.BROWSER), session.role().allowed());
+            }
+        }
+
+        @Test
+        @DisplayName("keeps the model checked already when the consent was withdrawn during the walk")
+        void shouldKeepTheCheckedModelAfterTheConsentWasWithdrawn() throws Exception {
+            try (var session = Session.onboarding()) {
+                session.allow(SpeechMethod.LOCAL, MODEL, "", YES_REMEMBER);
+                session.choose("\"local\",\"browser\"", MODEL, "");
+                session.withdraw("scan_speech_model");
+
+                session.answer(YES_REMEMBER);
+
+                assertEquals(List.of(SpeechMethod.BROWSER, SpeechMethod.LOCAL), session.role().allowed());
+                assertTrue(session.role().method(SpeechMethod.LOCAL).available());
+            }
+        }
+
+        @Test
         @DisplayName("allows and remembers through the links' own addresses as through the step route")
         void shouldWalkThroughTheLinksOwnAddresses() throws Exception {
             try (var session = Session.onboarding()) {

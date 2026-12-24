@@ -218,6 +218,8 @@ final class SpeechRegistry {
     private @Nullable String origin;
     private final Deque<SpeechMethod> pending = new ArrayDeque<>();
     private final Set<SpeechMethod> granted = EnumSet.noneOf(SpeechMethod.class);
+    /** The methods consented to for this walk only, which no withdrawal of a remembered consent undoes. */
+    private final Set<SpeechMethod> grantedOnce = EnumSet.noneOf(SpeechMethod.class);
     private int asked;
     private @Nullable String walkModelPath;
     private @Nullable String walkProviderId;
@@ -346,6 +348,7 @@ final class SpeechRegistry {
         origin = from;
         pending.clear();
         granted.clear();
+        grantedOnce.clear();
         asked = 0;
         walkModelPath = null;
         walkProviderId = null;
@@ -596,7 +599,11 @@ final class SpeechRegistry {
     }
 
     private Step choose(Map<String, Object> body) {
-        var named = JsonTree.asArray(body.get(KEY_METHODS));
+        var sent = body.get(KEY_METHODS);
+        var named = JsonTree.asArray(sent);
+        if (sent != null && named == null) {
+            return Step.refused(ApiErrorCode.INVALID_ARGUMENTS, "methods is a list of the methods to allow");
+        }
         var chosen = methodsOf(named);
         if (named != null && new HashSet<>(named).size() != chosen.size()) {
             return Step.refused(ApiErrorCode.INVALID_ARGUMENTS, "methods names a method the role does not have");
@@ -669,18 +676,29 @@ final class SpeechRegistry {
         }
         if (answer == ConsentAnswer.YES_REMEMBER) {
             ledger.remember(kind, method == SpeechMethod.PROVIDER ? walkProviderId : null, channel);
+        } else if (answer == ConsentAnswer.YES) {
+            grantedOnce.add(method);
         }
         return pending.isEmpty() ? recordWalk() : Step.to(STATE_CONSENT);
     }
 
     /** Records the methods whose consent was given, and checks the local model where it is one. */
     private Step recordWalk() {
+        // The consent to look for a model may be withdrawn while the walk waits for another answer: no
+        // new model is looked for then, and a model checked already stays as it is.
+        var mayScan = grantedOnce.contains(SpeechMethod.LOCAL)
+                || ledger.remembered(ConsentKind.SCAN_SPEECH_MODEL, null);
+        var keepsModel = allowed.contains(SpeechMethod.LOCAL) && check == CheckOutcome.FOUND
+                && Objects.equals(walkModelPath, modelPath);
+        if (!mayScan && !keepsModel) {
+            granted.remove(SpeechMethod.LOCAL);
+        }
         allowed.clear();
         allowed.addAll(granted);
         if (granted.contains(SpeechMethod.PROVIDER)) {
             providerId = walkProviderId;
         }
-        if (!granted.contains(SpeechMethod.LOCAL)) {
+        if (!granted.contains(SpeechMethod.LOCAL) || !mayScan) {
             return Step.to(STATE_WRITE);
         }
         runCheck(Objects.requireNonNull(walkModelPath));

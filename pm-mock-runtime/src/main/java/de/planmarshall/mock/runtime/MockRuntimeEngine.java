@@ -10496,6 +10496,27 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
+     * Refuses a step of the speech role's walk that names a link its state does not have: an answer to
+     * a consent is never replaced by another one. Only a step without a link takes the state's first.
+     *
+     * @param stateId  the state the step was read against
+     * @param state    its definition
+     * @param linkName the link the step names, or {@code null}
+     * @param response the response a refusal is written to
+     * @return whether the step was refused
+     * @throws IOException on write failure
+     */
+    private static boolean refusedAsUnknown(String stateId, StateDefinition state, @Nullable String linkName,
+            MockHttpResponse response) throws IOException {
+        if (linkName == null || !SpeechRegistry.isWalkState(stateId) || state.links().containsKey(linkName)) {
+            return false;
+        }
+        response.json(409, Map.of(KEY_ERROR, ApiErrorCode.ACT_NOT_AVAILABLE.wire(), KEY_MESSAGE,
+                "The state offers no link of this name", KEY_STATE, stateId));
+        return true;
+    }
+
+    /**
      * Lets the speech role take a step of the onboarding, whichever address the step came to: the
      * step route or the link's own.
      *
@@ -10539,6 +10560,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     previousState != null ? previousState : ""));
             return;
         }
+        if (refusedAsUnknown(previousState, state, linkName, response)) {
+            return;
+        }
         var chosen = chooseLink(state, linkName);
         var link = chosen.getValue();
         if (link.status() >= 400) {
@@ -10546,8 +10570,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     Objects.requireNonNullElse(link.error(), "rejected"), KEY_STATE, previousState));
             return;
         }
-        if (previousState != null && (previousState.startsWith("language.")
-                || previousState.startsWith("language.reconfigure"))) {
+        if (previousState != null && previousState.startsWith("language.")) {
             recordInterfaceLanguage(body, previousState, linkName);
         }
         recordStepAnswer(previousState, linkName, body);

@@ -1809,6 +1809,54 @@ describe('the machine settings the store writes', () => {
     },
   );
 
+  it('drops a read from before a withdrawal when the settings cannot be read again', async () => {
+    // Arrange: a read of the role is under way when the consent is withdrawn
+    const before = { methods: [{ method: 'browser', allowed: true, available: true }] };
+    let answerBefore: (role: typeof before) => void = () => {};
+    vi.spyOn(apiClient, 'getMachineSettings')
+      .mockResolvedValueOnce({ revision: 5 } as never)
+      .mockRejectedValueOnce(new Error('network_offline'));
+    vi.spyOn(apiClient, 'getMachineSpeech').mockReturnValueOnce(
+      new Promise((resolve) => (answerBefore = resolve)) as never,
+    );
+    vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue({ applied: true } as never);
+    runtimeStore.update((s) => ({ ...s, machineSpeech: before as never }));
+
+    // Act
+    await loadMachineSettings();
+    await withdrawConsent('transcribe_browser');
+    answerBefore(before);
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+
+    // Assert
+    expect(get(runtimeStore).machineSpeech?.methods).toEqual([
+      { method: 'browser', allowed: true, available: false, reason: 'consent_missing' },
+    ]);
+  });
+
+  it('reads the role again after an onboarding step while its first read is under way', async () => {
+    // Arrange: the first read answers last, with the role from before the step
+    const before = { methods: [{ method: 'browser', allowed: true, available: true }] };
+    const after = { methods: [{ method: 'browser', allowed: false, available: false }] };
+    let answerBefore: (role: typeof before) => void = () => {};
+    runtimeStore.update((s) => ({ ...s, machineSpeech: undefined }));
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({ revision: 5 } as never);
+    vi.spyOn(apiClient, 'getOnboardingState').mockRejectedValue(new Error('not needed'));
+    vi.spyOn(apiClient, 'getMachineSpeech')
+      .mockReturnValueOnce(new Promise((resolve) => (answerBefore = resolve)) as never)
+      .mockResolvedValueOnce(after as never);
+
+    // Act
+    await loadMachineSettings();
+    handleRuntimeEvent('onboarding.step_completed', {});
+    await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual(after));
+    answerBefore(before);
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+
+    // Assert
+    expect(get(runtimeStore).machineSpeech).toEqual(after);
+  });
+
   it('keeps a checked local model in use when the consent to look for one is withdrawn', async () => {
     // Arrange
     const role = { methods: [{ method: 'local', allowed: true, available: true }] };

@@ -56,6 +56,22 @@ class SpeechDialogueTest {
     }
 
     @Test
+    @DisplayName("keeps the labels apart when a name reads like another provider's label")
+    void keepsLabelsApartFromAName() {
+        var name = Generators.letterStrings(4, 10).next();
+        var first = Generators.letterStrings(4, 10).next();
+        var second = first + Generators.letterStrings(1, 4).next();
+        var third = second + Generators.letterStrings(1, 4).next();
+        var likeALabel = name + " (" + second + ")";
+
+        var labels = SpeechDialogue.providerLabels(List.of(new SpeechDialogue.Provider(first, name),
+                            new SpeechDialogue.Provider(second, name), new SpeechDialogue.Provider(third, likeALabel)));
+
+        assertEquals(List.of(name + " (" + first + ")", name + " (" + second + ")",
+                            likeALabel + " (" + third + ")"), labels);
+    }
+
+    @Test
     @DisplayName("names the kind of the consent in an answer to the walk, and nothing in any other answer")
     void namesTheConsentInAnAnswerOfTheWalk() {
         var kind = Generators.letterStrings(4, 16).next();

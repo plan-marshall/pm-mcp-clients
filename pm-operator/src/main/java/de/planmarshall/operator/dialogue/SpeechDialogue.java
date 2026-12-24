@@ -177,17 +177,23 @@ final class SpeechDialogue {
 
     /**
      * @param providers the providers a state offers
-     * @return one label per provider, at its position: the name, with the id where two providers
-     *         share a name, so that a label names one provider
+     * @return one label per provider, at its position and no two alike, so that a label names one
+     *         provider: the name, with the id where a name is shared; with the id of every provider
+     *         where a name reads like the label of another one
      */
     static List<String> providerLabels(List<Provider> providers) {
         var labels = new ArrayList<String>();
         for (var provider : providers) {
             var shared = providers.stream().filter(other -> other.name().equals(provider.name())).count() > 1;
-            labels.add(shared ? provider.name() + " (" + TerminalSanitizer.sanitizeLine(provider.id()) + ")"
-                                : provider.name());
+            labels.add(shared ? labelWithId(provider) : provider.name());
         }
-        return labels;
+        return labels.stream().distinct().count() == labels.size()
+                            ? labels
+                            : providers.stream().map(SpeechDialogue::labelWithId).toList();
+    }
+
+    private static String labelWithId(Provider provider) {
+        return provider.name() + " (" + TerminalSanitizer.sanitizeLine(provider.id()) + ")";
     }
 
     /**

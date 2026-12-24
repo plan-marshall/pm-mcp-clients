@@ -13,13 +13,18 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.List;
+import java.util.stream.Stream;
 
 import de.planmarshall.mock.StandardScenarios;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * The walk of the speech role in the terminal's roles step (PM-WF-24), against the mock runtime:
@@ -218,25 +223,29 @@ class SpeechRoleWalkTest {
                                                 "✓ Dictation: provider"));
     }
 
-    @Test
-    @DisplayName("says each outcome of the local model's check: English only, the sample failed, no model found")
-    void saysEachOutcomeOfTheCheck() throws Exception {
-        var englishOnly = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n2\n~/models/ggml-small.en.bin\nr\nb\nq\n", "config", "roles");
-        var failed = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n2\n\n~/models/ggml-broken.bin\nr\nb\nq\n", "config", "roles");
-        var missing = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n2\n~/models/none.bin\nr\nb\nq\n", "config", "roles");
-
-        assertAll(
-                            () -> assertWalk(englishOnly.rendered(),
+    /** Each outcome of the check: the model files typed, and the lines the walk then says. */
+    static Stream<Arguments> checkOutcomes() {
+        // A file no fixture names: the scenario's models are ggml-*.bin.
+        var absent = "~/models/" + Generators.letterStrings(6, 12).next() + ".bin";
+        return Stream.of(
+                            Arguments.of("English only", "~/models/ggml-small.en.bin", List.of(
                                                 "  ✓  whisper.cpp small.en found · English only",
-                                                "✓ Dictation: local model"),
-                            () -> assertWalk(failed.rendered(),
+                                                "✓ Dictation: local model")),
+                            Arguments.of("the sample failed, after an empty answer", "\n~/models/ggml-broken.bin", List.of(
                                                 "  Fill in this field.",
-                                                "  ✗  the model did not understand the sample"),
-                            () -> assertWalk(missing.rendered(),
-                                                "  ✗  No local speech model found. Install one and look again."));
+                                                "  ✗  the model did not understand the sample")),
+                            Arguments.of("no model found", absent, List.of(
+                                                "  ✗  No local speech model found. Install one and look again.")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("checkOutcomes")
+    @DisplayName("says the outcome of the local model's check")
+    void saysTheOutcomeOfTheCheck(String outcomeName, String typed, List<String> expected) throws Exception {
+        var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
+                            "v\n\n2\n" + typed + "\nr\nb\nq\n", "config", "roles");
+
+        assertWalk(outcome.rendered(), expected.toArray(String[]::new));
     }
 
     @Test
