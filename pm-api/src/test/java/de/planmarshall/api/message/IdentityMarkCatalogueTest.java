@@ -85,7 +85,7 @@ class IdentityMarkCatalogueTest {
             colour               | Colour | Farbe
             colour.proposed      | {colour} (proposed) | {colour} (vorgeschlagen)
             colour.hint.project  | Proposed: the least used colour among the active projects. | Vorgeschlagen: die am wenigsten verwendete Farbe unter den aktiven Projekten.
-            colour.hint.epic     | Proposed: the least used tone among the active epics of the project. | Vorgeschlagen: der am wenigsten verwendete Ton unter den aktiven Epics des Projekts.
+            colour.hint.epic     | Proposed: the least used tone among the other active epics of the project. | Vorgeschlagen: der am wenigsten verwendete Ton unter den anderen aktiven Epics des Projekts.
             tones                | Tones of the project's colour | Töne der Projektfarbe
             tone                 | Tone {number} | Ton {number}
             other_colours        | Other colours | Andere Farben

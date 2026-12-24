@@ -11855,10 +11855,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             for (var p : enrolledProjects) {
                 if (p.projectId().equals(projectId)) {
                     var map = new LinkedHashMap<String, Object>(p.toMap());
-                    map.put(EnrolledProject.FIELD_ACTIVE_EPICS_COUNT,
-                            p.activeEpicsCount() + (p.isReleased() ? 0 : startedRows.size()));
+                    // A released project reports no active work, as its release said.
+                    var rows = p.isReleased() ? List.<Map<String, Object>>of() : startedRows;
+                    map.put(EnrolledProject.FIELD_ACTIVE_EPICS_COUNT, p.activeEpicsCount() + rows.size());
                     map.put(KEY_PLANS, List.of());
-                    map.put(KEY_EPICS, startedRows);
+                    map.put(KEY_EPICS, rows);
                     map.put("alongside_landings", List.of());
                     response.json(200, map);
                     return;

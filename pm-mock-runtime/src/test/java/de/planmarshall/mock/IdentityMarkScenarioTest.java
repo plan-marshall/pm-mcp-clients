@@ -355,6 +355,24 @@ class IdentityMarkScenarioTest {
         return request;
     }
 
+    /** @return letters no project or epic of the scenarios holds, for an epic */
+    private static String epicLetters() {
+        return Generators.fixedValues("XQ", "QX", "ZQ", "QZ").next();
+    }
+
+    /** @return letters no project or epic of the scenarios holds, for a project */
+    private static String projectLetters() {
+        return Generators.fixedValues("QY", "ZV", "XW", "VY").next();
+    }
+
+    private static String tone() {
+        return Generators.fixedValues("tone:1", "tone:2", "tone:3", "tone:4", "tone:5", "tone:6").next();
+    }
+
+    private static String hue() {
+        return Generators.fixedValues("pine", "moss", "ochre", "ocean", "lagoon").next();
+    }
+
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"projects-and-start#projects.explorer", "running-work#control.ready", "running-work"})
     @DisplayName("an epic started in the run stands in its project's detail with its title and mark, and is counted")
@@ -364,8 +382,10 @@ class IdentityMarkScenarioTest {
             var countedBefore = activeEpicsOf(mock, "pm-mcp-clients");
             var listedBefore = JsonTree.asArray(body(mock.get("/api/v1/projects/pm-mcp-clients")).get("epics")).size();
 
+            var chosen = mark(epicLetters(), tone());
+
             var started = mock.send("POST", "/api/v1/projects/pm-mcp-clients/epics/start",
-                    epicRequest(title, "XQ", "tone:3"));
+                    epicRequest(title, (String) chosen.get("letters"), (String) chosen.get("colour")));
 
             assertEquals(201, started.status(), started.bodyText());
             var row = epicOfProject(mock, "pm-mcp-clients", body(started).get("id"));
@@ -373,7 +393,7 @@ class IdentityMarkScenarioTest {
             var listedAfter = JsonTree.asArray(body(mock.get("/api/v1/projects/pm-mcp-clients")).get("epics")).size();
             assertAll(
                     () -> assertEquals(title, row.get("title")),
-                    () -> assertEquals(mark("XQ", "tone:3"), row.get("mark")),
+                    () -> assertEquals(chosen, row.get("mark")),
                     () -> assertNotNull(row.get("running_since"), "the row is dated, so it sorts as the newest"),
                     () -> assertEquals(listedBefore + 1, listedAfter),
                     () -> assertEquals(countedBefore + 1, activeEpicsOf(mock, "pm-mcp-clients")),
@@ -389,11 +409,12 @@ class IdentityMarkScenarioTest {
             var checkout = "rate-" + Generators.letterStrings(4, 10).next().toLowerCase();
             var title = "Xq " + Generators.letterStrings(6, 12).next();
             mock.send("POST", "/api/v1/project-onboardings", Map.of("path", "~/git/" + checkout));
+            var chosen = mark(epicLetters(), tone());
             var enrolled = mock.send("POST", "/api/v1/entries/ent-" + checkout + "/links/set",
-                    Map.of("mark", mark("RT", "pine")));
+                    Map.of("mark", mark(projectLetters(), hue())));
 
             var started = mock.send("POST", "/api/v1/projects/" + checkout + "/epics/start",
-                    epicRequest(title, "XQ", "tone:2"));
+                    epicRequest(title, (String) chosen.get("letters"), (String) chosen.get("colour")));
 
             assertEquals(200, enrolled.status(), enrolled.bodyText());
             assertEquals(201, started.status(), started.bodyText());
@@ -404,7 +425,7 @@ class IdentityMarkScenarioTest {
             var unenrolled = mock.send("POST", "/api/v1/projects/" + checkout + "/unenrol", Map.of());
             assertAll(
                     () -> assertEquals(title, row.get("title")),
-                    () -> assertEquals(mark("XQ", "tone:2"), row.get("mark")),
+                    () -> assertEquals(chosen, row.get("mark")),
                     () -> assertEquals(1, activeEpicsOf(mock, checkout)),
                     // The start dialogue opens its entry in the added project too.
                     () -> assertEquals(201, entry.status(), entry.bodyText()),
@@ -419,7 +440,7 @@ class IdentityMarkScenarioTest {
     void startStaysRefusedWhereItWas() throws Exception {
         try (var mock = Mock.start()) {
             var unknown = "none-" + Generators.letterStrings(4, 10).next().toLowerCase();
-            var request = epicRequest("Xq " + Generators.letterStrings(6, 12).next(), "XQ", "tone:1");
+            var request = epicRequest("Xq " + Generators.letterStrings(6, 12).next(), epicLetters(), tone());
 
             var notReady = mock.send("POST", "/api/v1/projects/plan-marshall/epics/start", request);
             var notEnrolled = mock.send("POST", "/api/v1/projects/" + unknown + "/epics/start", request);
@@ -437,12 +458,13 @@ class IdentityMarkScenarioTest {
     @DisplayName("adding a checkout named like an enrolled project is refused and changes no mark")
     void checkoutNamedLikeAnEnrolledProjectChangesNoMark() throws Exception {
         try (var mock = Mock.start()) {
-            mock.send("PUT", "/api/v1/projects/pm-mcp-core/mark", mark("CR", "indigo"));
+            var held = mark(projectLetters(), hue());
+            mock.send("PUT", "/api/v1/projects/pm-mcp-core/mark", held);
             var folder = "~/" + Generators.letterStrings(4, 10).next().toLowerCase() + "/pm-mcp-core";
             mock.send("POST", "/api/v1/project-onboardings", Map.of("path", folder));
             var act = "/api/v1/entries/ent-pm-mcp-core/links/set";
 
-            var withMark = mock.send("POST", act, Map.of("mark", mark("ZZ", "pine")));
+            var withMark = mock.send("POST", act, Map.of("mark", mark(epicLetters(), hue())));
             var withoutMark = mock.send("POST", act, Map.of());
 
             assertAll(
@@ -450,7 +472,7 @@ class IdentityMarkScenarioTest {
                     () -> assertEquals("enrolment_root_conflict", body(withMark).get("error")),
                     () -> assertEquals("pm-mcp-core", body(withMark).get("project_id")),
                     () -> assertEquals(409, withoutMark.status(), withoutMark.bodyText()),
-                    () -> assertEquals(mark("CR", "indigo"), markOfProject(mock, "pm-mcp-core")),
+                    () -> assertEquals(held, markOfProject(mock, "pm-mcp-core")),
                     // The run stays where it was: the step can be left or sent for another checkout.
                     () -> assertEquals(200, mock.get("/api/v1/entries/ent-pm-mcp-core").status()));
         }
