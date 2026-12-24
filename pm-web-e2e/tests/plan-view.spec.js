@@ -196,9 +196,9 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
 
     // A result and a turn are no rows of their own.
     const kinds = column.getByTestId('activity-kind');
-    await expect(kinds.filter({ hasText: /^tool$/ })).toHaveCount(2);
+    await expect(kinds.getByText('tool', { exact: true })).toHaveCount(2);
     await expect(kinds.filter({ hasText: 'tool result' })).toHaveCount(0);
-    await expect(kinds.filter({ hasText: /^turn$/ })).toHaveCount(0);
+    await expect(kinds.getByText('turn', { exact: true })).toHaveCount(0);
 
     // The other kinds of the journal the mock serves for this task.
     await expect(column.getByTestId('activity-egress')).toHaveText(
