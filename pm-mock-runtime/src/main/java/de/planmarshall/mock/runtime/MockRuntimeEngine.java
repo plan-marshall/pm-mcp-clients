@@ -250,6 +250,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private static final CuiLogger LOGGER = new CuiLogger(MockRuntimeEngine.class);
 
+    private static final String PATH_RELEASE = "/release";
     private static final String KEY_ERROR = "error";
     private static final String KEY_MESSAGE = "message";
     private static final String KEY_STATE = "state";
@@ -11833,9 +11834,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             handleStartProjectOnboarding(request, response);
             return true;
         }
-        if (path.startsWith(PREFIX_PROJECTS) && path.endsWith("/release")
-                && path.indexOf('/', PREFIX_PROJECTS.length()) == path.length() - "/release".length()) {
-            var prjId = path.substring(PREFIX_PROJECTS.length(), path.length() - "/release".length());
+        if (path.startsWith(PREFIX_PROJECTS) && path.endsWith(PATH_RELEASE)
+                && path.indexOf('/', PREFIX_PROJECTS.length()) == path.length() - PATH_RELEASE.length()) {
+            var prjId = path.substring(PREFIX_PROJECTS.length(), path.length() - PATH_RELEASE.length());
             handleReleaseProject(request, response, prjId);
             return true;
         }

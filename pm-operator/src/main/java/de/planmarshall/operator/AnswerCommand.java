@@ -18,6 +18,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.TreeMap;
 import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
 import org.jline.reader.EndOfFileException;
@@ -514,7 +515,8 @@ public final class AnswerCommand implements Callable<Integer> {
 
     private int submitWithdraw(RuntimeClient runtime, PrintWriter out, DecisionEnvelope envelope,
                         String safeQid, String locale) throws IOException {
-        var response = runtime.send(HttpRequest.json("POST", resolveDecisionPath(safeQid) + PATH_WITHDRAW, "{}"));
+        var response = runtime.send(HttpRequest.json("POST", resolveDecisionPath(safeQid) + PATH_WITHDRAW,
+                            withdrawal(note)));
         if (isAccepted(response.status())) {
             answeredHere(envelope);
             printNoneFitsDone(out, envelope, locale);
@@ -777,6 +779,8 @@ public final class AnswerCommand implements Callable<Integer> {
         REPEAT,
         /** The decision is read again and printed as it stands. */
         REFRESH,
+        /** The runtime refused the act because the decision changed: it says so and is read again. */
+        REFUSED,
         DONE
     }
 
@@ -808,7 +812,7 @@ public final class AnswerCommand implements Callable<Integer> {
         private @Nullable String note;
         private final Map<Integer, PartAnswer> answers = new LinkedHashMap<>();
         /** The answers a change of a part put aside: they return where the part is answered as before. */
-        private final Map<Integer, PartAnswer> aside = new LinkedHashMap<>();
+        private final Map<Integer, PartAnswer> aside = new TreeMap<>();
         private @Nullable PartAnswer changed;
 
         /** Opens a part again from the confirmation: it and every later part lose their answers. */
@@ -822,6 +826,22 @@ public final class AnswerCommand implements Callable<Integer> {
                 }
             });
             answers.keySet().removeIf(key -> key >= part);
+        }
+
+        /**
+         * Goes back to the part before. From a part that was opened again, that part is the one opened
+         * again now: what it held waits with the later answers.
+         */
+        void back() {
+            if (index == 0) {
+                return;
+            }
+            var opened = changed;
+            if (opened != null) {
+                aside.put(index, opened);
+                changed = answers.get(index - 1);
+            }
+            index--;
         }
 
         /** Asks every part again from the first; the note stays. */
@@ -1351,11 +1371,14 @@ public final class AnswerCommand implements Callable<Integer> {
                 case REFRESH -> {
                     return new Showing(OptionalInt.empty(), false);
                 }
+                case REFUSED -> {
+                    return new Showing(OptionalInt.empty(), true);
+                }
                 case REPEAT -> {
                     // The loop prints the options of the same part again.
                 }
                 case NOTE -> walk.note = outcome.note();
-                case BACK -> walk.index = Math.max(0, index - 1);
+                case BACK -> walk.back();
                 case ANSWER -> take(session, walk, Objects.requireNonNull(outcome.answer()));
             }
         }
@@ -1792,8 +1815,7 @@ public final class AnswerCommand implements Callable<Integer> {
 
     /**
      * What stands beside an option: its votes, with the band where the option has the majority the
-     * band speaks of; in a part nobody voted on, who recommends the recommended option, or that it was
-     * not voted on; else nothing.
+     * band speaks of; in a part nobody voted on, who recommends the recommended option; else nothing.
      */
     private static String formatOptionSupport(DecisionOption opt, boolean isRec, DecisionPart part, String locale) {
         var qs = opt.quorumSupport();
@@ -1805,7 +1827,7 @@ public final class AnswerCommand implements Callable<Integer> {
             return role != null
                                 ? MessageCatalogue.format(locale, "operator.decision.recommended_by",
                                 Map.of(ROLE_KEY, TerminalSanitizer.sanitizeLine(role)))
-                                : getMessage(locale, "decision.support.not_voted");
+                                : "";
         }
         var votes = MessageCatalogue.format(locale, "decision.support.votes", Map.of(
                             "votes", qs.votesCount(),
@@ -2330,7 +2352,7 @@ public final class AnswerCommand implements Callable<Integer> {
             }
             var path = resolveDecisionPath(OperatorUrlUtil.encodePathSegment(envelope.id())) + PATH_WITHDRAW;
             var response = session.runtime().send(HttpRequest.json("POST", path,
-                                JsonTree.write(note == null ? Map.of() : Map.of("note", note))));
+                                withdrawal(note)));
             if (isAccepted(response.status())) {
                 answeredHere(envelope);
                 printNoneFitsDone(out, envelope, locale);
@@ -2338,10 +2360,15 @@ public final class AnswerCommand implements Callable<Integer> {
             }
             var refused = new OperatorRefusedException("withdraw " + envelope.id(), response);
             if (refused.code() == ApiErrorCode.CONFLICT) {
-                return new PartOutcome(PartSignal.REFRESH, null, note, 0);
+                return new PartOutcome(PartSignal.REFUSED, null, note, 0);
             }
             return printedRefusal(session, refused) ? new PartOutcome(PartSignal.DONE, null, note, 1) : null;
         }
+    }
+
+    /** @return the body of a withdrawal, with the note where the operator gave one */
+    private static String withdrawal(@Nullable String note) {
+        return JsonTree.write(note == null || note.isBlank() ? Map.of() : Map.of("note", note));
     }
 
     private static void printNoneFitsDone(PrintWriter out, DecisionEnvelope envelope, String locale) {

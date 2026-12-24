@@ -119,7 +119,7 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
                 out.flush();
                 return 3;
             }
-            if (!confirm(locale)) {
+            if (!confirm(out, locale)) {
                 err.println(MessageCatalogue.get(locale, "enrolment.harness.declined"));
                 err.flush();
                 return 1;
@@ -242,7 +242,7 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
         return safe.substring(0, VALUE_WIDTH - 1) + Glyphs.ELLIPSIS;
     }
 
-    private boolean confirm(String locale) throws IOException {
+    private boolean confirm(PrintWriter out, String locale) throws IOException {
         try (var lease = context.openTerminal()) {
             var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
             String line;
@@ -251,7 +251,7 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
                                     MessageCatalogue.get(locale, "enrolment.harness.confirm") + " " + Glyphs.CHEVRON + " "));
             } catch (UserInterruptException _) {
                 // The interrupt is the exit-code table's 130, not a declined confirmation.
-                throw new StartPrompt.InterruptException();
+                throw StartPrompt.InterruptException.announcedAt(out, locale, "operator.dialogue.label.enrol_harness");
             } catch (EndOfFileException _) {
                 return false;
             }

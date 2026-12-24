@@ -461,6 +461,21 @@ public final class StartPrompt {
         }
 
         /**
+         * The interrupt of a verb that asks one question and has no dialogue of its own: it says where
+         * it stopped here, and its callers only pass the exit code on.
+         *
+         * @param out    the output of the verb
+         * @param locale the interface locale
+         * @param label  the key of the catalogue that names what was asked
+         * @return the interrupt to throw
+         */
+        static InterruptException announcedAt(PrintWriter out, String locale, String label) {
+            var interrupt = new InterruptException();
+            interrupt.leave(out, locale, MessageCatalogue.format(locale, label, Map.of()));
+            return new InterruptException(true);
+        }
+
+        /**
          * Says where the dialogue stopped and that nothing was sent ({@code 03-dialogues.adoc#keys}),
          * unless the interrupted prompt said it.
          *

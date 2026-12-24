@@ -777,12 +777,12 @@ class ConsoleNoticeTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {
-                        "en | ! Decide Q-031  %s · descriptions · blocks the project's setup · can be undone  →",
-                        "de | ! Entscheiden Q-031  %s · descriptions · blockiert die Einrichtung des Projekts · lässt sich rückgängig machen  →"})
+                        "en | ! Decide Q-031  %s · Descriptions · blocks the project's setup · can be undone  →",
+                        "de | ! Entscheiden Q-031  %s · Beschreibungen · blockiert die Einrichtung des Projekts · lässt sich rückgängig machen  →"})
     @DisplayName("a setup's question names its step and whether it can be undone (TE-179)")
     void setupQuestionNamesStepAndReversibility(String locale, String line) {
         var title = Generators.letterStrings(8, 20).next();
-        var decision = Map.<String, Object>of("id", "Q-031", "scope", "project_setup", "title", title,
+        var decision = Map.<String, Object>of("id", "Q-031", "scope", "setup", "title", title,
                             "subject", "setup of pm-mcp-clients", "asking_phase", "descriptions", "blocks", "setup",
                             "reversibility", "reversible");
 

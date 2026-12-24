@@ -32,6 +32,9 @@ record DecisionAddress(String scopeId, String id, String scopePath) {
 
     private static final String API = "/api/v1/";
 
+    /** The wire value of a project setup's scope ({@code DecisionScope#PROJECT_SETUP}). */
+    private static final String SETUP = "setup";
+
     /** @return the full form, {@code <scope_id>/<question_id>} */
     String address() {
         return scopeId + "/" + id;
@@ -78,16 +81,24 @@ record DecisionAddress(String scopeId, String id, String scopePath) {
         if (plan != null && !plan.isBlank()) {
             return plan;
         }
+        var project = JsonTree.string(decision, "project");
+        if (isSetup(decision) && project != null && !project.isBlank()) {
+            return project;
+        }
         // The subject ends with the id: "epic storage-v2", "setup of pm-mcp-clients", "start in …".
         var subject = Objects.requireNonNullElse(JsonTree.string(decision, "subject"), "").strip();
         return subject.substring(subject.lastIndexOf(' ') + 1);
+    }
+
+    private static boolean isSetup(Map<String, Object> decision) {
+        return SETUP.equals(JsonTree.string(decision, "scope"));
     }
 
     private static String scopePathOf(Map<String, Object> decision, String scopeId) {
         var segment = OperatorUrlUtil.encodePathSegment(scopeId);
         return switch (Objects.requireNonNullElse(JsonTree.string(decision, "scope"), "")) {
             case "epic" -> API + "epics/" + segment;
-            case "project_setup" -> API + "projects/" + segment + "/workspace";
+            case SETUP -> API + "projects/" + segment + "/workspace";
             default -> API + "plans/" + segment;
         };
     }

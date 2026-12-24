@@ -351,7 +351,14 @@ final class StartDialogue {
      * A checkout without changes, and a landing that does not commit them, are said and add nothing.
      */
     private void addLocalChanges() throws IOException {
-        var preview = api.previewLocalChanges(project);
+        final LocalChangesPreview preview;
+        try {
+            preview = api.previewLocalChanges(project);
+        } catch (OperatorRefusedException refused) {
+            // The sources chosen so far stay; the refusal ends this one alone.
+            prompt.refusalRaw(OutputSafety.stripControlSequences(refused.message(prompt.locale())));
+            return;
+        }
         if (preview.changedFiles().isEmpty()) {
             prompt.line(Style.Role.ATTENTION, "start.cause.no_local_changes", Map.of());
             return;
@@ -386,7 +393,13 @@ final class StartDialogue {
 
     /** Prints what {@code --local-changes} adds; the argument itself is the confirmation. */
     private void previewGiven() throws IOException {
-        var preview = api.previewLocalChanges(project);
+        final LocalChangesPreview preview;
+        try {
+            preview = api.previewLocalChanges(project);
+        } catch (OperatorRefusedException _) {
+            // A preview that cannot be read changes nothing: adding the source has its own refusal.
+            return;
+        }
         if (preview.eligible() && !preview.changedFiles().isEmpty()) {
             printPreview(preview);
         }
@@ -820,9 +833,22 @@ final class StartDialogue {
         prompt.line(Style.Role.DONE, "start.started.console_title",
                             Map.of("name", OutputSafety.stripControlSequences(name)));
         if (kind.epic()) {
-            new EpicDecompositionDialogue(api, prompt, project, name, answers.instruction).run();
+            decompose(name);
         }
         followOrBack(name);
+    }
+
+    /** Asks for the cut of the started epic. Leaving it leaves the cut, never the start, which is done. */
+    private void decompose(String epic) throws IOException {
+        try {
+            new EpicDecompositionDialogue(api, prompt, project, epic, answers.instruction).run();
+        } catch (StartPrompt.InterruptException interrupt) {
+            interrupt.leaveWith(prompt.out(), text("start.decomposition.left_kept", Map.of("epic",
+                                OutputSafety.stripControlSequences(epic))));
+            throw new StartPrompt.InterruptException(true);
+        } catch (StartPrompt.StartLeftException _) {
+            prompt.line("start.decomposition.left_kept", Map.of("epic", OutputSafety.stripControlSequences(epic)));
+        }
     }
 
     /**

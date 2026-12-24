@@ -28,7 +28,8 @@ class SettingNamesTest {
     @CsvSource({
                         "en, landing.pull-request, Pull request",
                         "en, landing.main, Main branch",
-                        "en, landing.files, Files in the checkout"})
+                        "en, landing.files, Files in the checkout",
+                        "de, landing.files, Dateien im Checkout"})
     @DisplayName("a value the catalogue knows is shown by its name, never by its wire id")
     void knownValue(String locale, String wire, String name) {
         assertEquals(name, SettingNames.value(locale, wire));

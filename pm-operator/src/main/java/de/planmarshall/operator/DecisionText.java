@@ -82,7 +82,7 @@ class DecisionText {
             changes.add(MessageCatalogue.format(locale, "operator.decision.change.recommendation", Map.of()));
         }
         return changes.isEmpty()
-                            ? MessageCatalogue.format(locale, "decision.changed", Map.of())
+                            ? MessageCatalogue.format(locale, "operator.decision.change.other", Map.of())
                             : String.join(", ", changes);
     }
 

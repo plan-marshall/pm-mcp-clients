@@ -222,6 +222,8 @@ class AcceptEditCommandTest {
 
                 assertAll(
                                     () -> assertEquals(130, code, out.toString()),
+                                    () -> assertTrue(out.toString().contains(
+                                                        "Left the acceptance of the edit. Nothing was sent."), out.toString()),
                                     () -> assertEquals(0, posts(server), "requests: " + server.requests()));
             }
         }

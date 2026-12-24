@@ -355,6 +355,29 @@ class StartDialogueTest {
     }
 
     @Test
+    @DisplayName("Follow it on Enter opens the adopted epic")
+    void epicAdoptionIsFollowed() throws Exception {
+        var outcome = runWithCode(StandardScenarios.START_EPIC_ADOPT, "\n",
+                            "epic", "add", "--project", PROJECT, "--adopt", "relay-hardening");
+        assertAll(
+                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.requests().stream()
+                                                .anyMatch(request -> request.target().startsWith("/api/v1/epics/relay-hardening")),
+                                                outcome.rendered()));
+    }
+
+    @Test
+    @DisplayName("the end of the input in the cut of a started epic leaves the cut, never the start")
+    void epicCutLeft() throws Exception {
+        var rendered = plain(run(StandardScenarios.START_EPIC, "\n",
+                            "epic", "add", "--project", PROJECT, "--description", Generators.letterStrings(8, 16).next()));
+        assertAll(
+                            () -> assertTrue(rendered.contains("has started"), rendered),
+                            () -> assertTrue(rendered.contains("Left [3/3] Decomposition of "), rendered),
+                            () -> assertFalse(rendered.contains("Left the start"), rendered));
+    }
+
+    @Test
     @DisplayName("a failed adoption is shown and abandon leaves nothing created")
     void epicAdoptionFailure() throws Exception {
         var outcome = runWithCode(StandardScenarios.START_EPIC_ADOPT, "x\n",

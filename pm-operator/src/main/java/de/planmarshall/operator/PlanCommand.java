@@ -112,6 +112,7 @@ import picocli.CommandLine.TypeConversionException;
 @ReadVerb
 public final class PlanCommand implements Callable<Integer> {
 
+    private static final String VERB_SETTINGS = "plan settings ";
     private static final String KIND = "plan";
     private static final String RUNNING_STATE = "running";
     private static final String PLANS_API = "/api/v1/plans/";
@@ -1870,7 +1871,7 @@ public final class PlanCommand implements Callable<Integer> {
             if (response.status() == 200) {
                 return PlanSettingsRecord.fromJson(response.bodyText());
             }
-            throw new OperatorRefusedException("plan settings " + planId, response);
+            throw new OperatorRefusedException(VERB_SETTINGS + planId, response);
         }
 
         private int apply(PrintWriter out, PlanSettingsRecord settings, String aspect, @Nullable String value)
@@ -1947,7 +1948,7 @@ public final class PlanCommand implements Callable<Integer> {
             // Every other answer is the runtime's own refusal: the code it sent decides the cause the
             // catalogue renders, and a code the catalogue does not know keeps the neutral line.
             return new PutOutcome(new PlanSettingsUpdateResult(false, false, revision, null, null),
-                                new OperatorRefusedException("plan settings " + planId, response));
+                                new OperatorRefusedException(VERB_SETTINGS + planId, response));
         }
 
         private int refused(PrintWriter out, String aspect, @Nullable String value,
@@ -2060,7 +2061,7 @@ public final class PlanCommand implements Callable<Integer> {
             for (var entry : settings.values()) {
                 var group = PlanSettingsDialogue.groupOf(entry.aspect());
                 commands.add(PlanSettingsDialogue.GROUP_INTEGRATIONS.equals(group)
-                                    ? "plan settings " + planId + " --set "
+                                    ? VERB_SETTINGS + planId + " --set "
                                                         + OutputSafety.stripControlSequences(entry.aspect()) + "=\u2026"
                                     : "config " + group + " --plan " + planId);
             }

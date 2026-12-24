@@ -20,8 +20,11 @@ import org.jline.terminal.Terminal;
 @UtilityClass
 class TypedAhead {
 
-    /** How long the next character is waited for: only what is there already is discarded. */
-    private static final long WAIT_MILLIS = 1L;
+    /**
+     * How long the next character is waited for: long enough for the terminal's reader thread to hand
+     * over what is there already, too short for a key typed at the prompt.
+     */
+    private static final long WAIT_MILLIS = 20L;
 
     /**
      * Empties the terminal's input. The terminal is read without its line discipline, so a line that

@@ -197,6 +197,22 @@ class AnswerTranscriptTest {
                                                     posts.toString()));
         }
 
+        @Test
+        @DisplayName("<scope>/<id> of a project's setup goes below the project, also where its name differs from its id")
+        void fullAddressOfASetup() {
+            var project = "s-" + lower(8);
+            list = "[{\"id\":\"%s\",\"scope\":\"setup\",\"project\":\"%s\",\"subject\":\"setup of %s\",\"title\":\"%s\"}]"
+                                .formatted(ID, project, lower(6), lower(5));
+            envelopes.add(decision().json());
+
+            var code = run("en", "2\n", "answer", project + "/" + ID);
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(posts.get(0).startsWith("/api/v1/projects/" + project
+                                                    + "/workspace/decisions/" + ID + "/answer"), posts.toString()));
+        }
+
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', value = {
                             "en | Q-007 waits in several places. Answer one by its full address:",
@@ -526,6 +542,35 @@ class AnswerTranscriptTest {
         }
 
         @Test
+        @DisplayName("back from an opened part to the one before, both as before: the later answers return")
+        void backFromAnOpenedPartKeepsTheAnswers() {
+            envelopes.add(threeParts());
+
+            var code = run("en", "1\n1\n2\n2\nb\n1\n\n", "answer", ID);
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertFalse(out.toString().contains("was opened again"), out.toString()),
+                                () -> assertEquals(1, posts.size(), posts.toString()));
+        }
+
+        @Test
+        @DisplayName("back from an opened part to the one before, which changes: every later part opens again")
+        void backFromAnOpenedPartToAChange() {
+            envelopes.add(threeParts());
+
+            var code = run("en", "1\n1\n1\n2\nb\n2\n1\n1\n\n", "answer", ID);
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(1, count(out.toString(), "Part 2 was opened again, because part 1 changed."),
+                                                    out.toString()),
+                                () -> assertEquals(1, count(out.toString(), "Part 3 was opened again, because part 1 changed."),
+                                                    out.toString()),
+                                () -> assertEquals(1, posts.size(), posts.toString()));
+        }
+
+        @Test
         @DisplayName("a part answered as before opens nothing again")
         void sameAnswerOpensNothing() {
             envelopes.add(twoParts());
@@ -554,6 +599,48 @@ class AnswerTranscriptTest {
             assertAll(
                                 () -> assertTrue(posts.get(0).startsWith(DECISION + "/withdraw"), posts.toString()),
                                 () -> assertEquals(note, answer(0).get("note"), posts.toString()));
+        }
+
+        @Test
+        @DisplayName("the direct form sends the note as well")
+        void directFormSendsTheNote() {
+            var note = lower(14);
+            envelopes.add(decision().json());
+
+            var code = run("en", "", "answer", ID, "--action", "withdraw", "--note", note);
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(note, answer(0).get("note"), posts.toString()));
+        }
+
+        @Test
+        @DisplayName("none fits for a decision closed meanwhile says so, and names no chat")
+        void closedMeanwhile() {
+            envelopes.add(decision().json());
+            envelopes.add(GONE);
+            refusals.add("{\"error\":\"conflict\"}");
+
+            var code = run("en", "x\n\n", "answer", ID);
+
+            assertAll(
+                                () -> assertEquals(1, code),
+                                () -> assertTrue(out.toString().contains("Q-007 is closed. Nothing was sent."), out.toString()),
+                                () -> assertFalse(out.toString().contains("chat has ended"), out.toString()));
+        }
+
+        @Test
+        @DisplayName("none fits refused as a conflict says that something changed and asks again")
+        void conflictIsSaid() {
+            envelopes.add(decision().json());
+            refusals.add("{\"error\":\"conflict\"}");
+
+            var code = run("en", "x\n\n2\n", "answer", ID);
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(out.toString().contains("Something changed in the meantime"), out.toString()),
+                                () -> assertEquals("2", answer(1).get("option"), posts.toString()));
         }
 
         @Test
@@ -689,6 +776,18 @@ class AnswerTranscriptTest {
                                 () -> assertFalse(out.toString().contains("not voted on"), out.toString()));
         }
 
+        @Test
+        @DisplayName("a recommended option of a part without any vote does not say it either")
+        void noVotesAtAll() {
+            envelopes.add(decision().json());
+
+            run("en", "q\n", "answer", ID);
+
+            assertAll(
+                                () -> assertEquals("    1) " + first + " \u2190", option(1), out.toString()),
+                                () -> assertFalse(out.toString().contains("not voted on"), out.toString()));
+        }
+
         @ParameterizedTest(name = "{0} for, {1} against")
         @CsvSource({"2, 1, true", "3, 0, true", "1, 1, false", "0, 0, false"})
         @DisplayName("the plan goes on is said only for more than half of the votes")
@@ -747,7 +846,7 @@ class AnswerTranscriptTest {
             assertAll(
                                 () -> assertTrue(out.toString().contains(BOLD + "Question Q-007"), out.toString()),
                                 () -> assertTrue(out.toString().contains(BOLD + "  " + question + RESET), out.toString()),
-                                () -> assertTrue(screen.contains(first + "? [Enter]"), screen));
+                                () -> assertTrue(screen.contains(BOLD + first + "? [Enter]"), screen));
         }
 
         @Test
@@ -768,7 +867,7 @@ class AnswerTranscriptTest {
                 terminal.type(input);
                 join(runner, terminal);
                 assertEquals(0, code.get(), err.toString());
-                return String.join("\n", terminal.screen().lines());
+                return terminal.rawOutput();
             }
         }
     }
@@ -781,7 +880,7 @@ class AnswerTranscriptTest {
         @DisplayName("a setup question asks with the recommended label")
         void setupPromptNamesTheLabel() {
             envelopes.add("""
-                                {"id":"Q-007","title":"%1$s","subject":"setup of %2$s","scope":"project_setup",
+                                {"id":"Q-007","title":"%1$s","subject":"setup of %2$s","scope":"setup",
                                  "asking_phase":"descriptions","asking_role":"enrich","blocks":"setup",
                                  "reversibility":"reversible","project":"%2$s",
                                  "parts":[{"part_id":"1","question":"%1$s","recommendation":"1","recommending_role":"enrich",
@@ -895,6 +994,17 @@ class AnswerTranscriptTest {
 
     private static String lower(int length) {
         return Generators.letterStrings(length, length).next().toLowerCase(Locale.ROOT);
+    }
+
+    /** Three parts that stand on their own, so that only the dialogue decides which one is asked. */
+    private String threeParts() {
+        var part = """
+                            {"part_id":"%d","question":"%s?","options":[{"key":"1","label":"%s"},{"key":"2","label":"%s"}]}""";
+        return """
+                            {"id":"Q-007","title":"%1$s","subject":"plan %2$s","scope":"plan","asking_role":"outline",
+                             "blocks":"plan","reversibility":"reversible","plan":"%2$s","parts":[%3$s,%4$s,%5$s]}
+                            """.formatted(lower(12), plan, part.formatted(1, lower(8), first, second),
+                            part.formatted(2, lower(9), first, second), part.formatted(3, lower(10), first, second));
     }
 
     private String twoParts() {

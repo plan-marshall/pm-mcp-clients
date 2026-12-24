@@ -17,6 +17,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.decision.DecisionScope;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.event.EventKind;
 import de.planmarshall.api.json.JsonNumber;
@@ -46,6 +47,7 @@ public final class ConsoleNotice {
     private static final String DASH = Glyphs.DASH + " ";
     private static final String QUIET = Glyphs.SQUARE + " ";
     private static final String SCOPE = "scope";
+    private static final String RECOMMENDATION = "recommendation";
     private static final String OPTION = "option";
     private static final String REASON = "reason";
     private static final String CONDITION = "condition";
@@ -600,7 +602,7 @@ public final class ConsoleNotice {
         var safeRecommendation = recommendation != null
                             ? TerminalSanitizer.sanitizeLine(recommendation) : null;
         var detail = safeRecommendation != null ? summary + Glyphs.SEP + safeRecommendation : summary;
-        if ("project_setup".equals(stringOf(source, SCOPE))) {
+        if (DecisionScope.PROJECT_SETUP.value().equals(stringOf(source, SCOPE))) {
             detail = setupDetail(locale, source, summary);
         }
         return noticeLine(locale, "decision", id, subject, detail, "answer " + id, style);
@@ -608,7 +610,10 @@ public final class ConsoleNotice {
 
     /** A setup's question names its step, where a plan's names its phase, and whether it can be undone. */
     private static String setupDetail(String locale, Map<String, Object> source, String summary) {
-        var step = TerminalSanitizer.sanitizeLine(textOr(source, "asking_phase", ""));
+        var phase = TerminalSanitizer.sanitizeLine(textOr(source, "asking_phase", ""));
+        var stepKey = "project.step." + phase;
+        var step = MessageCatalogue.hasKey(locale, stepKey)
+                            ? MessageCatalogue.format(locale, stepKey, Map.of()) : phase;
         var key = "decision.reversibility." + textOr(source, "reversibility", "reversible");
         var words = MessageCatalogue.hasKey(locale, key) ? MessageCatalogue.format(locale, key, Map.of()) : "";
         return Stream.of(step, summary, words).filter(text -> !text.isBlank()).collect(Collectors.joining(Glyphs.SEP));
@@ -1052,7 +1057,7 @@ public final class ConsoleNotice {
     static @Nullable String reversibleRecommendation(@Nullable Map<String, Object> source) {
         var parts = source == null || !isReversible(source) ? null : JsonTree.asArray(source.get("parts"));
         var part = parts == null || parts.isEmpty() ? null : JsonTree.asObject(parts.getFirst());
-        var key = part == null ? null : stringOf(part, "recommendation");
+        var key = part == null ? null : stringOf(part, RECOMMENDATION);
         return key == null ? null : optionLabel(part, key);
     }
 
@@ -1061,14 +1066,14 @@ public final class ConsoleNotice {
         if (parts != null && !parts.isEmpty()) {
             var part = JsonTree.asObject(parts.get(0));
             if (part != null) {
-                var key = stringOf(part, "recommendation");
+                var key = stringOf(part, RECOMMENDATION);
                 var label = key != null ? optionLabel(part, key) : null;
                 if (label != null) {
                     return key + ") " + label;
                 }
             }
         }
-        return stringOf(source, "recommendation");
+        return stringOf(source, RECOMMENDATION);
     }
 
     private static @Nullable String optionLabel(Map<String, Object> part, String key) {

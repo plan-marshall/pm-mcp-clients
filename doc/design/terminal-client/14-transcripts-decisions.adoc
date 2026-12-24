@@ -156,7 +156,7 @@ pm [1 question] › answer Q-003
 Question Q-003 · plan cli-onboarding · refine · blocks the plan · can be undone
   Should the console keep a history of answers to questions?
 
-    1) Commands only ←                      not voted on
+    1) Commands only ←                      recommended by refine
     2) Commands and answers
   Recommended by refine: Commands only. Answers can hold content of the project.
 

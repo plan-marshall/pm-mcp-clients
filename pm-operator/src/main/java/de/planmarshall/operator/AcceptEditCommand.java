@@ -327,7 +327,7 @@ public final class AcceptEditCommand implements Callable<Integer> {
             out.flush();
             return EXIT_NEEDS_INPUT;
         }
-        if (!confirm(context, locale)) {
+        if (!confirm(context, out, locale)) {
             // The decline is a refusal of the act: its line goes to stderr (03-dialogues.adoc#refusals).
             err.println(MessageCatalogue.format(locale, "enrolment.accept.declined", Map.of()));
             err.flush();
@@ -387,7 +387,7 @@ public final class AcceptEditCommand implements Callable<Integer> {
      * @return {@code true} only for a typed yes; an end of input and a failed read never confirm
      * @throws StartPrompt.InterruptException on {@code Ctrl+C}, the exit code table's {@code 130}
      */
-    private static boolean confirm(OperatorContext context, String locale) throws IOException {
+    private static boolean confirm(OperatorContext context, PrintWriter out, String locale) throws IOException {
         try (var lease = context.openTerminal()) {
             var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
             final String line;
@@ -396,7 +396,7 @@ public final class AcceptEditCommand implements Callable<Integer> {
                                     MessageCatalogue.format(locale, "enrolment.accept.confirm", Map.of())
                                                         + " " + Glyphs.CHEVRON + " "));
             } catch (UserInterruptException _) {
-                throw new StartPrompt.InterruptException();
+                throw StartPrompt.InterruptException.announcedAt(out, locale, "operator.dialogue.label.accept_edit");
             } catch (EndOfFileException | IOError _) {
                 return false;
             }
