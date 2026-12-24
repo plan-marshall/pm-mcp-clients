@@ -246,7 +246,7 @@ class OverviewKeysTest {
         var written = new StringWriter();
         app.dialogueOutput(new PrintWriter(written, true));
         var aboveTheDialogue = new ArrayList<String>();
-        app.verbRunner(args -> {
+        app.verbRunner(_ -> {
             aboveTheDialogue.add(written.toString());
             bodyOf.put("/api/v1/machine/needs-operator", needs());
             return 0;

@@ -1138,17 +1138,17 @@ public final class AnswerCommand implements Callable<Integer> {
         if (handleInfo(session, envelope, context, choice)) {
             return null;
         }
-        return answerOrLeave(session, envelope, context, new Typed(choice, chatOption != null));
+        return answerOrLeave(session, envelope, context, new Typed(choice, chatOption));
     }
 
     /**
      * What the operator typed at a part's prompt.
      *
      * @param choice      the trimmed input
-     * @param chatOffered whether the prompt offered the chat, which the line of an input that is not
-     *                    offered then names among the keys
+     * @param chatOption the chat as the prompt offered it, or {@code null} where it offered none; the
+     *                   line of an input that is not offered names its key among the others
      */
-    private record Typed(String choice, boolean chatOffered) {
+    private record Typed(String choice, @Nullable String chatOption) {
     }
 
     /**
@@ -1399,7 +1399,7 @@ public final class AnswerCommand implements Callable<Integer> {
             return new PartOutcome(PartSignal.ANSWER, new PartAnswer(picked.key(), false), context.currentNote(), 0);
         }
         printNotOffered(session.out(), session.locale(), choice,
-                            partKeys(context, session.locale(), typed.chatOffered()));
+                            partKeys(context, session.locale(), typed.chatOption()));
         return null;
     }
 
@@ -1414,38 +1414,18 @@ public final class AnswerCommand implements Callable<Integer> {
         out.flush();
     }
 
-    /** @return the keys a part's prompt offers, in the order the prompt names them, the leave key last */
-    private static List<String> partKeys(PartContext context, String locale, boolean chatOffered) {
-        var keys = Keys.of(locale);
+    /**
+     * @return the keys a part's prompt offers, in the order the prompt names them, the leave key last;
+     *         they are read from what the prompt is built from, so the two cannot differ
+     */
+    private static List<String> partKeys(PartContext context, String locale, @Nullable String chatOption) {
         var offered = new ArrayList<String>();
-        if (enterLabel(context) != null) {
-            offered.add(KEY_ENTER);
+        for (var offer : partOffers(context, locale, chatOption)) {
+            if (offer.key() != null) {
+                offered.add(offer.key());
+            }
         }
-        var range = optionRange(context.part());
-        if (!range.isEmpty()) {
-            offered.add(range);
-        }
-        if (context.part().allowOwnWords()) {
-            offered.add(KEY_OWN_WORDS);
-        }
-        if (context.part().allowNote()) {
-            offered.add(keys.note());
-        }
-        if (context.index() > 0) {
-            offered.add(keys.back());
-        }
-        if (chatOffered) {
-            offered.add(getMessage(locale, CHAT_KEY_KEY));
-        }
-        if (context.noneFits()) {
-            offered.add(KEY_NONE_FITS);
-        }
-        offered.add(keys.later());
-        if (context.recommendationHidden()) {
-            offered.add(KEY_RECOMMENDATION);
-        }
-        offered.add(KEY_HELP);
-        offered.add(keys.leave());
+        offered.add(Keys.of(locale).leave());
         return offered;
     }
 
@@ -1721,42 +1701,61 @@ public final class AnswerCommand implements Callable<Integer> {
      * key the part offers ({@code 14-transcripts-decisions.adoc}).
      */
     private static String buildPartPrompt(PartContext context, String locale, @Nullable String chatOption) {
+        return String.join(PromptWrap.SEPARATOR,
+                            partOffers(context, locale, chatOption).stream().map(Offer::segment).toList());
+    }
+
+    /**
+     * One segment of a part's prompt.
+     *
+     * @param key     the key the segment offers, or {@code null} where it offers none
+     * @param segment the segment as the prompt shows it
+     */
+    private record Offer(@Nullable String key, String segment) {
+    }
+
+    /** What a part's prompt offers, in its order: the one source of the prompt and of the keys named beside it. */
+    private static List<Offer> partOffers(PartContext context, String locale, @Nullable String chatOption) {
         var part = context.part();
-        var rangeStr = optionRange(part);
-        var segments = new ArrayList<String>();
+        var keys = Keys.of(locale);
+        var range = optionRange(part);
+        var rangeKey = range.isEmpty() ? null : range;
+        var offers = new ArrayList<Offer>();
         var onEnter = enterLabel(context);
-        if (onEnter != null) {
-            segments.add(onEnter + "? [Enter]");
-            if (part.options().size() > 1) {
-                segments.add(MessageCatalogue.format(locale, "operator.decision.prompt.other", Map.of(RANGE_KEY, rangeStr)));
-            }
+        if (onEnter == null) {
+            offers.add(new Offer(rangeKey,
+                                MessageCatalogue.format(locale, "operator.decision.prompt.choose", Map.of(RANGE_KEY, range))));
         } else {
-            segments.add(MessageCatalogue.format(locale, "operator.decision.prompt.choose", Map.of(RANGE_KEY, rangeStr)));
+            offers.add(new Offer(KEY_ENTER, onEnter + "? [Enter]"));
+            if (part.options().size() > 1) {
+                offers.add(new Offer(rangeKey,
+                                    MessageCatalogue.format(locale, "operator.decision.prompt.other", Map.of(RANGE_KEY, range))));
+            }
         }
         if (part.allowOwnWords()) {
-            segments.add(getMessage(locale, "operator.decision.prompt.own_words"));
+            offers.add(new Offer(KEY_OWN_WORDS, getMessage(locale, "operator.decision.prompt.own_words")));
         }
         if (part.allowNote()) {
-            segments.add(context.currentNote() != null
-                                ? Keys.of(locale).note() + ") " + getMessage(locale, "operator.decision.note_set")
-                                : getMessage(locale, "operator.decision.prompt.add_note"));
+            offers.add(new Offer(keys.note(), context.currentNote() != null
+                                ? keys.note() + ") " + getMessage(locale, "operator.decision.note_set")
+                                : getMessage(locale, "operator.decision.prompt.add_note")));
         }
         if (context.index() > 0) {
-            segments.add(getMessage(locale, PROMPT_BACK));
+            offers.add(new Offer(keys.back(), getMessage(locale, PROMPT_BACK)));
         }
         if (chatOption != null) {
-            segments.add(chatOption);
+            offers.add(new Offer(getMessage(locale, CHAT_KEY_KEY), chatOption));
         }
         if (context.noneFits()) {
-            segments.add(getMessage(locale, "operator.decision.prompt.none_fits"));
+            offers.add(new Offer(KEY_NONE_FITS, getMessage(locale, "operator.decision.prompt.none_fits")));
         }
-        segments.add(getMessage(locale, "operator.decision.prompt.later"));
+        offers.add(new Offer(keys.later(), getMessage(locale, "operator.decision.prompt.later")));
         if (context.recommendationHidden()) {
-            segments.add(getMessage(locale, "operator.decision.prompt.recommendation"));
+            offers.add(new Offer(KEY_RECOMMENDATION, getMessage(locale, "operator.decision.prompt.recommendation")));
         }
-        segments.add(getMessage(locale, "operator.decision.prompt.help"));
-        segments.add(Glyphs.CHEVRON + " ");
-        return String.join(PromptWrap.SEPARATOR, segments);
+        offers.add(new Offer(KEY_HELP, getMessage(locale, "operator.decision.prompt.help")));
+        offers.add(new Offer(null, Glyphs.CHEVRON + " "));
+        return offers;
     }
 
     /**

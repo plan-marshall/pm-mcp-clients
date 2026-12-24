@@ -32,6 +32,8 @@ import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiMenuEntry;
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,6 +43,7 @@ import org.junit.jupiter.api.Test;
  * mnemonic (TE-102, TE-106). Every realistic menu in both languages has unique triggers, drops
  * nothing, and never uses {@code a} (which closes the menu).
  */
+@EnableGeneratorController
 @DisplayName("MnemonicCollisionTest")
 class MnemonicCollisionTest {
 
@@ -51,7 +54,7 @@ class MnemonicCollisionTest {
                         "findings", "watches", "chat", "archive", "cancel");
 
     private static HoldRecord hold(String kind, List<String> acts) {
-        return new HoldRecord("H-" + kind, "p", "plan", kind, "cause", 1,
+        return new HoldRecord("H-" + kind, name(), "plan", kind, name(), 1,
                             Instant.parse("2026-10-16T10:00:00Z"), null, null, null, null, null, acts, null, null,
                             null);
     }
@@ -74,7 +77,12 @@ class MnemonicCollisionTest {
         for (var action : offered) {
             list.add(ActionAvailability.enabled(action));
         }
-        return new WorkActions("p", "plan", state, null, holdKind, null, list);
+        return new WorkActions(name(), "plan", state, null, holdKind, null, list);
+    }
+
+    /** A free-form value of a fixture: an id, a cause or a label the menus only pass on. */
+    private static String name() {
+        return Generators.letterStrings(3, 12).next();
     }
 
     private static void assertClean(ActionsMenu menu, String context) {
@@ -131,7 +139,7 @@ class MnemonicCollisionTest {
     @Test
     @DisplayName("an overdue epic offers the two acts of its wait beside its cancel")
     void overdueEpicOffersItsActs() {
-        var labels = new ActionMenus.EpicLabels("next", List.of(), true, 0, 1, 2);
+        var labels = new ActionMenus.EpicLabels(name(), List.of(), true, 0, 1, 2);
         var menu = ActionMenus.epic("en", actions("held", "overdue", EPIC_ACTIONS), labels, null);
         assertEquals(List.of("observe_now", "cancel_run", "cancel_epic"),
                             menu.entries().stream().map(TuiMenuEntry::action).toList().subList(0, 3));

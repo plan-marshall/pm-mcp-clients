@@ -51,19 +51,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 class ReviewPromoteEditTest {
 
     private static final String EPIC = "e";
-    private static final String ITEM = """
-                        {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
-                         "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                         "trust":"trusted","state":"%s","proposal":"promote to a plan"}""";
-    private static final String DRAFT = """
-                        ,"drafted_plan":{"plan_id":"relay-cursor","objective":"write the cursor after delivery",
-                          "deliverables":["cursor write order"],"surface":["pm-relay"],"dependencies":[]}""";
-    private static final String PLAN_READ_BACK = """
-                        ,"read_back":{"kind":"plan","before":"cursor write order",
-                          "after":"cursor write order and fsync"}""";
-    private static final String ITEM_READ_BACK = """
-                        ,"read_back":{"kind":"rules","before":"cover every transport",
-                          "after":"cover every transport, the SSE stream included"}""";
 
     private static final String PROMOTE = "/review/items/F-1/promote";
     private static final String EDIT = "/review/items/F-1/edit";
@@ -74,6 +61,15 @@ class ReviewPromoteEditTest {
     private RuntimeFixture fixture;
     private VirtualScreenTerminal virtual;
     private StringWriter out;
+    private String statement;
+    private String rule;
+    private String ruleAfter;
+    private String draftedPlan;
+    private String deliverable;
+    private String deliverableAfter;
+    private String origin;
+    private String objective;
+    private String surface;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -85,6 +81,15 @@ class ReviewPromoteEditTest {
         fixture.writeToken("test-token");
         virtual = VirtualScreenTerminal.create(160, 40);
         out = new StringWriter();
+        statement = Generators.letterStrings(30, 30).next();
+        rule = Generators.letterStrings(12, 24).next();
+        ruleAfter = rule + " " + Generators.letterStrings(8, 24).next();
+        draftedPlan = Generators.letterStrings(8, 16).next();
+        deliverable = Generators.letterStrings(12, 24).next();
+        deliverableAfter = deliverable + " " + Generators.letterStrings(4, 12).next();
+        origin = words();
+        objective = words();
+        surface = words();
     }
 
     @AfterEach
@@ -93,10 +98,40 @@ class ReviewPromoteEditTest {
         fixture.close();
     }
 
-    private static String review(String state, String extra) {
+    private String item(String state) {
+        return """
+                            {"item_id":"F-1","register":"findings","statement":"%s",
+                             "rules":["%s"],"origin":"%s",
+                             "trust":"trusted","state":"%s","proposal":"promote to a plan"}"""
+                            .formatted(statement, rule, origin, state);
+    }
+
+    /** The plan the planning role drafted from the item. */
+    private String draft() {
+        return """
+                            ,"drafted_plan":{"plan_id":"%s","objective":"%s",
+                              "deliverables":["%s"],"surface":["%s"],"dependencies":[]}"""
+                            .formatted(draftedPlan, objective, deliverable, surface);
+    }
+
+    /** The read-back of a redrafted plan: its deliverable before and after the instruction. */
+    private String planReadBack() {
+        return """
+                            ,"read_back":{"kind":"plan","before":"%s",
+                              "after":"%s"}""".formatted(deliverable, deliverableAfter);
+    }
+
+    /** The read-back of an edited item: its rule before and after the instruction. */
+    private String itemReadBack() {
+        return """
+                            ,"read_back":{"kind":"rules","before":"%s",
+                              "after":"%s"}""".formatted(rule, ruleAfter);
+    }
+
+    private String review(String state, String extra) {
         var open = "open".equals(state);
         return "{\"review_id\":\"R-1\",\"epic_id\":\"e\",\"register\":\"findings\",\"state\":\"open\",\"decided\":"
-                            + (open ? 0 : 1) + ",\"total\":1,\"items\":[" + ITEM.formatted(state) + "]" + extra + "}";
+                            + (open ? 0 : 1) + ",\"total\":1,\"items\":[" + item(state) + "]" + extra + "}";
     }
 
     /** Serves the open review, and for each act the review the runtime answers it with. */
@@ -107,11 +142,11 @@ class ReviewPromoteEditTest {
             if (path.endsWith(PROMOTE)) {
                 drafted.set(true);
                 response.json(200, review("open", request.bodyText().contains("instruction")
-                                    ? DRAFT + PLAN_READ_BACK : DRAFT));
+                                    ? draft() + planReadBack() : draft()));
             } else if (path.endsWith(EDIT)) {
-                response.json(200, review("open", ITEM_READ_BACK));
+                response.json(200, review("open", itemReadBack()));
             } else if (path.endsWith(ACCEPT) || path.endsWith(DISCARD)) {
-                response.json(200, review("open", drafted.get() ? DRAFT : ""));
+                response.json(200, review("open", drafted.get() ? draft() : ""));
             } else if (path.endsWith(STAGE)) {
                 response.json(200, review("promoted", ""));
             } else if (path.contains("/disposition")) {
@@ -145,7 +180,7 @@ class ReviewPromoteEditTest {
         var server = fixture.start((request, response) -> {
             var path = request.target();
             if (path.endsWith(PROMOTE)) {
-                response.json(200, review("open", DRAFT));
+                response.json(200, review("open", draft()));
             } else if (path.endsWith(STAGE) && refusals.getAndIncrement() == 0) {
                 response.json(409, "{\"error\":{\"code\":\"conflict\",\"message\":\"the ledger moved\"}}");
             } else if (path.endsWith(STAGE)) {
@@ -167,7 +202,7 @@ class ReviewPromoteEditTest {
     @DisplayName("a draft that waited before this promote is named as such, and staging names the plan, not the item")
     void waitingDraftIsNotClaimedForTheItem() throws Exception {
         var server = fixture.start((request, response) -> response.json(200,
-                            review(request.target().endsWith(STAGE) ? "promoted" : "open", DRAFT)));
+                            review(request.target().endsWith(STAGE) ? "promoted" : "open", draft())));
 
         run("en_US.UTF-8", "p\n\nq\n");
 
@@ -200,7 +235,7 @@ class ReviewPromoteEditTest {
             } else if (path.endsWith(STAGE)) {
                 response.json(200, review("promoted", ""));
             } else {
-                response.json(200, review("open", path.endsWith(PROMOTE) ? DRAFT : ""));
+                response.json(200, review("open", path.endsWith(PROMOTE) ? draft() : ""));
             }
         });
 
@@ -285,7 +320,7 @@ class ReviewPromoteEditTest {
             assertAll(
                                 () -> assertTrue(lines.contains("F-1   offen"), lines.toString()),
                                 () -> assertEquals(1, lines.stream()
-                                                                        .filter(line -> line.contains("Reconnect loses the last event")).count(),
+                                                                        .filter(line -> line.contains(statement)).count(),
                                                     lines.toString()));
         }
 
@@ -354,9 +389,9 @@ class ReviewPromoteEditTest {
                                 () -> assertEquals(List.of(PROMOTE + " {\"register\":\"findings\"}",
                                                     STAGE + " {\"register\":\"findings\"}"), acts(server)),
                                 () -> assertTrue(text.contains("the planning role drafts the plan"), text),
-                                () -> assertTrue(text.contains("Plan relay-cursor"), text),
+                                () -> assertTrue(text.contains("Plan " + draftedPlan), text),
                                 () -> assertTrue(text.contains("Stage it? [Enter]   e) edit   b) back   ?   › "), text),
-                                () -> assertTrue(text.contains("F-1 promoted: relay-cursor staged"), text));
+                                () -> assertTrue(text.contains("F-1 promoted: " + draftedPlan + " staged"), text));
         }
 
         @Test
@@ -385,8 +420,8 @@ class ReviewPromoteEditTest {
                                                     STAGE + " {\"register\":\"findings\"}"), acts(server)),
                                 () -> assertTrue(text.contains("What should change in the drafted plan?"), text),
                                 () -> assertTrue(text.contains("the planning role drafts the plan again"), text),
-                                () -> assertTrue(text.contains("  - cursor write order"), text),
-                                () -> assertTrue(text.contains("  + cursor write order and fsync"), text),
+                                () -> assertTrue(text.contains("  - " + deliverable), text),
+                                () -> assertTrue(text.contains("  + " + deliverableAfter), text),
                                 () -> assertTrue(text.contains("Accept? [Enter]   i) instruct again   x) discard   ?   › "),
                                                     text));
         }
@@ -436,8 +471,8 @@ class ReviewPromoteEditTest {
                                                     ACCEPT + " {\"register\":\"findings\"}"), acts(server)),
                                 () -> assertTrue(text.contains("What should change?"), text),
                                 () -> assertTrue(text.contains("the planning role rewrites F-1"), text),
-                                () -> assertTrue(text.contains("  - cover every transport"), text),
-                                () -> assertTrue(text.contains("  + cover every transport, the SSE stream included"), text));
+                                () -> assertTrue(text.contains("  - " + rule), text),
+                                () -> assertTrue(text.contains("  + " + ruleAfter), text));
         }
 
         @Test

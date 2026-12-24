@@ -77,7 +77,7 @@ class OnboardingKeySetTest {
                         // Enter always takes the primary link; a second link carries its number.
                         continue;
                     }
-                    byKey.computeIfAbsent(key.toLowerCase(Locale.ROOT), k -> new ArrayList<>()).add(link.id());
+                    byKey.computeIfAbsent(key.toLowerCase(Locale.ROOT), _ -> new ArrayList<>()).add(link.id());
                     if (key.matches("\\d|\\?")) {
                         failures.add(locale + " " + stateId + ": link " + link.id() + " uses non-letter key "
                                             + key);
@@ -123,12 +123,12 @@ class OnboardingKeySetTest {
                 var byKey = new LinkedHashMap<String, List<String>>();
                 // back is a link of every state with a previous choice, and the leave key is taken in
                 // every dialogue: neither may be the key of a relation of the state.
-                byKey.computeIfAbsent("de".equals(locale) ? "v" : "q", k -> new ArrayList<>()).add("leave");
+                byKey.computeIfAbsent("de".equals(locale) ? "v" : "q", _ -> new ArrayList<>()).add("leave");
                 var relations = new ArrayList<>(design.get(stateId));
                 relations.add("back");
                 for (var relation : relations) {
                     var key = MessageCatalogue.format(locale, "operator.key." + relation, Map.of());
-                    byKey.computeIfAbsent(key.toLowerCase(Locale.ROOT), k -> new ArrayList<>()).add(relation);
+                    byKey.computeIfAbsent(key.toLowerCase(Locale.ROOT), _ -> new ArrayList<>()).add(relation);
                 }
                 byKey.forEach((key, shared) -> {
                     if (shared.size() > 1) {

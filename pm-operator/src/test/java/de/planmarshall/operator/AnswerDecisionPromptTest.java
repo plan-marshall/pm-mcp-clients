@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.jline.terminal.Size;
@@ -56,6 +57,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 class AnswerDecisionPromptTest {
 
     private static final int COLUMNS = 80;
+    /** What follows the label {@code Enter} answers with in the prompt. */
+    private static final String ENTER_ANSWERS = "? [Enter]";
 
     @TempDir
     Path tempDir;
@@ -65,6 +68,10 @@ class AnswerDecisionPromptTest {
     private StringWriter err;
     private StringWriter terminalText;
     private final List<String> acts = new CopyOnWriteArrayList<>();
+    /** The first option of the two-part decision's first part, the one its role recommends. */
+    private String recommendedLabel;
+    /** The second option of that part, the one the tests answer with before they go back. */
+    private String answeredLabel;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -73,6 +80,9 @@ class AnswerDecisionPromptTest {
         out = new StringWriter();
         err = new StringWriter();
         terminalText = new StringWriter();
+        // Upper against lower case: neither label can stand inside the other, whatever is generated.
+        recommendedLabel = letters(6).toUpperCase(Locale.ROOT);
+        answeredLabel = letters(10).toLowerCase(Locale.ROOT);
     }
 
     @AfterEach
@@ -152,12 +162,14 @@ class AnswerDecisionPromptTest {
         @Test
         @DisplayName("a setup question the workflow raised itself shows no x, and x is not offered")
         void setupDecisionOffersNoNoneFits() throws Exception {
+            var project = letters(5);
+            var question = letters(14);
             serve("Q-030", """
-                                {"id": "Q-030", "title": "Which landing?", "subject": "setup of relay", "scope": "project_setup",
-                                 "blocks": "setup", "reversibility": "reversible", "project": "relay",
-                                 "parts": [{"part_id": "1", "question": "Which landing?",
-                                   "options": [{"key": "1", "label": "A pull request"}, {"key": "2", "label": "Files"}]}]}
-                                """);
+                                {"id": "Q-030", "title": "%s", "subject": "setup of %s", "scope": "project_setup",
+                                 "blocks": "setup", "reversibility": "reversible", "project": "%s",
+                                 "parts": [{"part_id": "1", "question": "%s",
+                                   "options": [{"key": "1", "label": "%s"}, {"key": "2", "label": "%s"}]}]}
+                                """.formatted(question, project, project, question, letters(14), letters(5)));
 
             var code = run("en", "x\nq\n", "answer", "Q-030");
 
@@ -172,12 +184,14 @@ class AnswerDecisionPromptTest {
         @Test
         @DisplayName("a decision escalated with no quorum declared and no asking role shows no x")
         void escalatedWithoutQuorumOffersNoNoneFits() throws Exception {
+            var plan = letters(9);
+            var question = letters(8);
             serve("Q-031", """
-                                {"id": "Q-031", "title": "Proceed?", "subject": "plan fix-relay", "scope": "plan",
-                                 "blocks": "plan", "reversibility": "reversible", "plan": "fix-relay",
-                                 "parts": [{"part_id": "1", "question": "Proceed?",
-                                   "options": [{"key": "1", "label": "Yes"}, {"key": "2", "label": "No"}]}]}
-                                """);
+                                {"id": "Q-031", "title": "%s", "subject": "plan %s", "scope": "plan",
+                                 "blocks": "plan", "reversibility": "reversible", "plan": "%s",
+                                 "parts": [{"part_id": "1", "question": "%s",
+                                   "options": [{"key": "1", "label": "%s"}, {"key": "2", "label": "%s"}]}]}
+                                """.formatted(question, plan, plan, question, letters(3), letters(2)));
 
             run("en", "q\n", "answer", "Q-031");
 
@@ -190,15 +204,17 @@ class AnswerDecisionPromptTest {
         @Test
         @DisplayName("a declared quorum that can vote again offers x without an asking role")
         void declaredQuorumOffersNoneFits() throws Exception {
+            var plan = letters(9);
+            var question = letters(8);
             serve("Q-032", """
-                                {"id": "Q-032", "title": "Proceed?", "subject": "plan fix-relay", "scope": "plan",
-                                 "blocks": "plan", "reversibility": "reversible", "plan": "fix-relay",
-                                 "parts": [{"part_id": "1", "question": "Proceed?",
-                                   "options": [{"key": "1", "label": "Yes",
+                                {"id": "Q-032", "title": "%s", "subject": "plan %s", "scope": "plan",
+                                 "blocks": "plan", "reversibility": "reversible", "plan": "%s",
+                                 "parts": [{"part_id": "1", "question": "%s",
+                                   "options": [{"key": "1", "label": "%s",
                                      "quorum_support": {"band": "clear_majority", "votes_count": 2, "total_votes": 3,
                                        "models_count": 2}},
-                                    {"key": "2", "label": "No"}]}]}
-                                """);
+                                    {"key": "2", "label": "%s"}]}]}
+                                """.formatted(question, plan, plan, question, letters(3), letters(2)));
 
             var code = run("en", "x\n\n", "answer", "Q-032");
 
@@ -221,10 +237,10 @@ class AnswerDecisionPromptTest {
 
             var code = run("en", "2\nb\n\n1\n\n", "answer", "Q-021");
 
-            var marked = out.toString().lines().filter(line -> line.contains("2) A database")).toList();
+            var marked = out.toString().lines().filter(line -> line.contains("2) " + answeredLabel)).toList();
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(terminalText.toString().contains("A database? [Enter]"),
+                                () -> assertTrue(terminalText.toString().contains(answeredLabel + ENTER_ANSWERS),
                                                     terminalText.toString()),
                                 () -> assertEquals(2, marked.size(), out.toString()),
                                 () -> assertFalse(marked.get(0).contains("✎"), out.toString()),
@@ -242,9 +258,9 @@ class AnswerDecisionPromptTest {
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(terminalText.toString().contains("A database? [Enter]"),
+                                () -> assertTrue(terminalText.toString().contains(answeredLabel + ENTER_ANSWERS),
                                                     terminalText.toString()),
-                                () -> assertFalse(terminalText.toString().contains("A file? [Enter]"), terminalText.toString()),
+                                () -> assertFalse(terminalText.toString().contains(recommendedLabel + ENTER_ANSWERS), terminalText.toString()),
                                 () -> assertFalse(out.toString().contains("←"), out.toString()),
                                 () -> assertFalse(out.toString().contains("Recommended by"), out.toString()),
                                 () -> assertEquals("2", answers().get("1"), acts.toString()));
@@ -293,10 +309,11 @@ class AnswerDecisionPromptTest {
         @BeforeEach
         void serveWaiver() throws IOException {
             reason = Generators.letterStrings(8, 24).next();
+            var plan = letters(11);
             serve("WR-7", """
-                                {"id": "WR-7", "is_waiver": true, "subject": "plan session-log", "plan": "session-log",
-                                 "waiver_gate": "coverage:pm-api", "waiver_reason": "generated classes"}
-                                """);
+                                {"id": "WR-7", "is_waiver": true, "subject": "plan %s", "plan": "%s",
+                                 "waiver_gate": "coverage:pm-api", "waiver_reason": "%s"}
+                                """.formatted(plan, plan, letters(17)));
         }
 
         @ParameterizedTest(name = "{0}: {1} then {2}")
@@ -380,29 +397,44 @@ class AnswerDecisionPromptTest {
 
     /** A decision a role asked, with a recommendation, own words and, where asked for, a note. */
     private static String asked(String id, String reversibility, boolean note) {
+        var plan = letters(9);
+        // Every text is as long as the design's example, so the prompt wraps at 80 columns as it does there.
         return """
-                            {"id": "%s", "title": "Pick a strategy", "subject": "plan fix-relay", "scope": "plan",
-                             "asking_role": "implement", "blocks": "plan", "reversibility": "%s", "plan": "fix-relay",
-                             "parts": [{"part_id": "1", "question": "Which strategy?", "recommendation": "1",
-                               "recommending_role": "implement", "recommendation_rationale": "Keeps history linear",
+                            {"id": "%s", "title": "%s", "subject": "plan %s", "scope": "plan",
+                             "asking_role": "implement", "blocks": "plan", "reversibility": "%s", "plan": "%s",
+                             "parts": [{"part_id": "1", "question": "%s", "recommendation": "1",
+                               "recommending_role": "implement", "recommendation_rationale": "%s",
                                "allow_own_words": true, "allow_note": %s,
-                               "options": [{"key": "1", "label": "Rebase onto main"},
-                                           {"key": "2", "label": "Merge main into the branch"}]}]}
-                            """.formatted(id, reversibility, note);
+                               "options": [{"key": "1", "label": "%s"},
+                                           {"key": "2", "label": "%s"}]}]}
+                            """.formatted(id, letters(15), plan, reversibility, plan, letters(15), letters(20), note,
+                                letters(16), letters(26));
     }
 
-    private static String twoParts(String reversibility) {
+    /** A decision of two parts; the first recommends {@link #recommendedLabel} beside {@link #answeredLabel}. */
+    private String twoParts(String reversibility) {
+        var plan = letters(10);
         return """
-                            {"id": "Q-021", "title": "Store", "subject": "plan storage-v2", "scope": "plan",
-                             "asking_role": "outline", "blocks": "plan", "reversibility": "%s", "plan": "storage-v2",
+                            {"id": "Q-021", "title": "%s", "subject": "plan %s", "scope": "plan",
+                             "asking_role": "outline", "blocks": "plan", "reversibility": "%s", "plan": "%s",
                              "parts": [
-                               {"part_id": "1", "question": "Where?", "recommendation": "1", "recommending_role": "outline",
-                                "recommendation_rationale": "Simple isolation.",
-                                "options": [{"key": "1", "label": "A file"}, {"key": "2", "label": "A database"}]},
-                               {"part_id": "2", "question": "How?",
-                                "options": [{"key": "1", "label": "At start"}, {"key": "2", "label": "By a verb"}]}
+                               {"part_id": "1", "question": "%s", "recommendation": "1", "recommending_role": "outline",
+                                "recommendation_rationale": "%s",
+                                "options": [{"key": "1", "label": "%s"}, {"key": "2", "label": "%s"}]},
+                               {"part_id": "2", "question": "%s",
+                                "options": [{"key": "1", "label": "%s"}, {"key": "2", "label": "%s"}]}
                              ]}
-                            """.formatted(reversibility);
+                            """.formatted(lower(5), plan, reversibility, plan, lower(6), lower(17), recommendedLabel,
+                                answeredLabel, lower(4), lower(8), lower(9));
+    }
+
+    /** Letters of exactly this length: a fixture text as wide as the one it stands for. */
+    private static String letters(int length) {
+        return Generators.letterStrings(length, length).next();
+    }
+
+    private static String lower(int length) {
+        return letters(length).toLowerCase(Locale.ROOT);
     }
 
     private int run(String locale, String input, String... args) {

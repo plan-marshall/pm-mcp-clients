@@ -13,18 +13,27 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
  * A prompt is broken between its segments only, and the mark the operator types behind is never
  * left alone on a row ({@code doc/design/terminal-client/03-dialogues.adoc#frame}; TE-187). The
- * prompts are the catalogue's shapes, so they are the expectation and stay literal.
+ * prompts of the catalogue are the expectation and stay literal; a segment that stands for any text
+ * of its width is generated.
  */
+@EnableGeneratorController
 @DisplayName("PromptWrap breaks a prompt between its keys")
 class PromptWrapTest {
 
     private static final String NL = System.lineSeparator();
+
+    /** A segment of the given width whose text the wrap only measures. */
+    private static String letters(int length) {
+        return Generators.letterStrings(length, length).next();
+    }
 
     @Test
     @DisplayName("a prompt that fits stays one row")
@@ -49,27 +58,33 @@ class PromptWrapTest {
     @Test
     @DisplayName("the mark takes the segment before it along instead of standing alone")
     void markIsNeverAlone() {
-        var prompt = "aaaaaaaaaa   bbbbbbbbbb   cc   › ";
+        var first = letters(10);
+        var second = letters(10);
+        var last = letters(2);
+        var prompt = first + "   " + second + "   " + last + "   › ";
 
         var wrapped = PromptWrap.betweenKeys(prompt, 30);
 
-        assertEquals("aaaaaaaaaa   bbbbbbbbbb" + NL + "cc   › ", wrapped);
+        assertEquals(first + "   " + second + NL + last + "   › ", wrapped);
     }
 
     @Test
     @DisplayName("a last row with no room left to type gives its last key and the mark a row of their own")
     void crowdedMarkMovesDown() {
-        var prompt = "aaaaaaaaaa   bbbbbbbbbb   cccccccc   › ";
+        var first = letters(10);
+        var second = letters(10);
+        var last = letters(8);
+        var prompt = first + "   " + second + "   " + last + "   › ";
 
         var wrapped = PromptWrap.betweenKeys(prompt, 40);
 
-        assertEquals("aaaaaaaaaa   bbbbbbbbbb" + NL + "cccccccc   › ", wrapped);
+        assertEquals(first + "   " + second + NL + last + "   › ", wrapped);
     }
 
     @Test
     @DisplayName("a terminal that reports no width is wrapped at 80")
     void noWidthMeansEighty() {
-        var segment = "k) " + "x".repeat(37);
+        var segment = "k) " + letters(37);
         var prompt = segment + "   " + segment + "   › ";
 
         var wrapped = PromptWrap.betweenKeys(prompt, 0);
@@ -90,7 +105,7 @@ class PromptWrapTest {
     @Test
     @DisplayName("an indented prompt keeps every row with its indent within the width")
     void indentedRowsStayWithinTheWidth() {
-        var prompt = "a) " + "x".repeat(30) + "   b) " + "y".repeat(30) + "   c) " + "z".repeat(30) + "   ?   \u203a ";
+        var prompt = "a) " + letters(30) + "   b) " + letters(30) + "   c) " + letters(30) + "   ?   \u203a ";
 
         var wrapped = PromptWrap.indented(prompt, 80, "  ");
 
@@ -104,7 +119,7 @@ class PromptWrapTest {
     @Test
     @DisplayName("a segment wider than the terminal is left whole")
     void wideSegmentIsLeftWhole() {
-        var prompt = "x".repeat(40) + "   › ";
+        var prompt = letters(40) + "   › ";
 
         assertEquals(prompt, PromptWrap.betweenKeys(prompt, 20));
     }

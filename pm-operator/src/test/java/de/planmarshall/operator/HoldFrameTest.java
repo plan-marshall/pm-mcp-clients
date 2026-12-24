@@ -54,12 +54,21 @@ import org.junit.jupiter.params.provider.CsvSource;
 class HoldFrameTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-16T14:49:00Z"), ZoneOffset.UTC);
-    private static final String PLAN = "fix-relay";
     private static final String RESOLVE = "/resolve";
+    private static final String ENGLISH = "en_US.UTF-8";
+    private static final String GERMAN = "de_DE.UTF-8";
+    private static final String JSON_SUFFIX = ".json";
 
     private RuntimeFixture fixture;
     private VirtualScreenTerminal virtual;
     private StringWriter out;
+    /** The plan that holds; as long as the design's example, so the frame keeps its width. */
+    private String plan;
+    private String cause;
+    /** The file of the integrity hold, as long as the design's example. */
+    private String file;
+    private String awaitedId;
+    private int pullRequestNumber;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -71,6 +80,11 @@ class HoldFrameTest {
         fixture.writeToken("test-token");
         virtual = VirtualScreenTerminal.create(160, 40);
         out = new StringWriter();
+        plan = Generators.letterStrings(9, 9).next();
+        cause = Generators.letterStrings(46, 46).next();
+        file = Generators.letterStrings(10, 10).next() + JSON_SUFFIX;
+        awaitedId = Generators.letterStrings(3, 8).next();
+        pullRequestNumber = Generators.integers(100, 999).next();
     }
 
     @AfterEach
@@ -87,13 +101,14 @@ class HoldFrameTest {
     }
 
     private FakeRuntimeServer serve(String holds, boolean released) throws IOException {
+        var stillHeld = Generators.letterStrings(8, 16).next();
         return fixture.start((request, response) -> {
             var path = request.target();
             if (path.endsWith("/holds")) {
                 response.json(200, holds);
             } else if (path.endsWith(RESOLVE)) {
-                response.json(200, new HoldResolutionResult("H-1", released, released ? null : "still waiting",
-                                    PLAN).toJson());
+                response.json(200, new HoldResolutionResult("H-1", released, released ? null : stillHeld,
+                                    plan).toJson());
             } else {
                 response.send(404, null, "");
             }
@@ -103,7 +118,7 @@ class HoldFrameTest {
     private int run(String lang, String keys) throws IOException {
         virtual.type(keys);
         virtual.endOfInput();
-        return HoldDialogue.run(context(lang), new PrintWriter(out), PLAN, null, false);
+        return HoldDialogue.run(context(lang), new PrintWriter(out), plan, null, false);
     }
 
     @Test
@@ -111,9 +126,9 @@ class HoldFrameTest {
     void actsWrapBetweenKeysAtTheWidth() throws Exception {
         virtual.close();
         virtual = VirtualScreenTerminal.create(80, 24);
-        serve(integrity("references.json", digest(), digest()), true);
+        serve(integrity(file, digest(), digest()), true);
 
-        run("de_DE.UTF-8", "v\n");
+        run(GERMAN, "v\n");
 
         var acts = lines().stream().filter(line -> line.contains(") ")).toList();
         assertAll(
@@ -141,30 +156,36 @@ class HoldFrameTest {
         return digest.substring(0, 4) + "…" + digest.substring(digest.length() - 4);
     }
 
-    private static String integrity(String file, String recorded, String current) {
+    private String integrity(String path, String recorded, String current) {
         return """
-                            [{"hold_id":"H-1","subject_id":"fix-relay","subject_kind":"plan","kind":"integrity_hold",
-                              "cause":"the plan's store file changed outside the runtime","attempts":0,
+                            [{"hold_id":"H-1","subject_id":"%s","subject_kind":"plan","kind":"integrity_hold",
+                              "cause":"%s","attempts":0,
                               "since":"2026-10-16T10:31:00Z","file_path":"%s","recorded_size":4812,
                               "recorded_digest":"%s","current_size":5034,"current_digest":"%s",
                               "acts":["retry","accept","abort"]}]
-                            """.formatted(file, recorded, current);
+                            """.formatted(plan, cause, path, recorded, current);
     }
 
-    private static String overdue(String awaited, String pullRequest) {
+    private String overdue(String awaited, String pullRequest) {
         return """
-                            [{"hold_id":"H-1","subject_id":"fix-relay","subject_kind":"plan","kind":"overdue",
-                              "cause":"the checks of #214 have not changed for 47 min","attempts":0,
+                            [{"hold_id":"H-1","subject_id":"%s","subject_kind":"plan","kind":"overdue",
+                              "cause":"%s","attempts":0,
                               "since":"2026-10-16T14:49:00Z","awaited":%s,
                               "acts":["observe_now","cancel_run","end_plan"]%s}]
-                            """.formatted(awaited, pullRequest);
+                            """.formatted(plan, cause, awaited, pullRequest);
     }
 
-    private static final String CI_WAIT = """
-                        {"kind":"wait","id":"ci-214","since":"2026-10-16T13:30:00Z","duration":900,
-                         "last_change":"2026-10-16T14:02:00Z"}""";
-    private static final String PULL_REQUEST =
-                        ",\"pull_request_url\":\"https://github.com/plan-marshall/pm-mcp-clients/pull/214\"";
+    /** A wait on the CI: its last change 47 min before the clock, its bound 15 min. */
+    private String ciWait() {
+        return """
+                            {"kind":"wait","id":"%s","since":"2026-10-16T13:30:00Z","duration":900,
+                             "last_change":"2026-10-16T14:02:00Z"}""".formatted(awaitedId);
+    }
+
+    private String pullRequest() {
+        return ",\"pull_request_url\":\"https://github.com/" + Generators.letterStrings(4, 12).next() + "/"
+                            + Generators.letterStrings(4, 12).next() + "/pull/" + pullRequestNumber + "\"";
+    }
 
     @Nested
     @DisplayName("an integrity hold")
@@ -173,17 +194,17 @@ class HoldFrameTest {
         @Test
         @DisplayName("names the file, since when it holds, and shortens the digests in the middle (TE-154, TE-202)")
         void namesTheFileInItsFrame() throws Exception {
-            var file = Generators.letterStrings(6, 12).next() + ".json";
+            var path = Generators.letterStrings(6, 12).next() + JSON_SUFFIX;
             var recorded = digest();
             var current = digest();
-            serve(integrity(file, recorded, current), true);
+            serve(integrity(path, recorded, current), true);
 
-            assertEquals(0, run("en_US.UTF-8", "q\n"));
+            assertEquals(0, run(ENGLISH, "q\n"));
 
             assertEquals(List.of(
-                                                    "fix-relay holds: an integrity hold since 10:31",
-                                                    "  cause   the plan's store file changed outside the runtime",
-                                                    "  file    " + file,
+                                                    plan + " holds: an integrity hold since 10:31",
+                                                    "  cause   " + cause,
+                                                    "  file    " + path,
                                                     "  recorded  4,812 bytes   sha256 " + shortened(recorded),
                                                     "  current   5,034 bytes   sha256 " + shortened(current),
                                                     "  The earlier content is not kept: accept the change as it is, or abort.",
@@ -194,17 +215,17 @@ class HoldFrameTest {
         @Test
         @DisplayName("names the file in German too")
         void namesTheFileInGerman() throws Exception {
-            var file = Generators.letterStrings(6, 12).next() + ".json";
+            var path = Generators.letterStrings(6, 12).next() + JSON_SUFFIX;
             var recorded = digest();
-            serve(integrity(file, recorded, recorded), true);
+            serve(integrity(path, recorded, recorded), true);
 
-            assertEquals(0, run("de_DE.UTF-8", "v\n"));
+            assertEquals(0, run(GERMAN, "v\n"));
 
             var lines = lines();
             assertAll(
-                                () -> assertEquals("fix-relay wird durch eine Integritätssperre aufgehalten seit 10:31",
+                                () -> assertEquals(plan + " wird durch eine Integritätssperre aufgehalten seit 10:31",
                                                     lines.getFirst()),
-                                () -> assertEquals("  Datei      " + file, lines.get(2)),
+                                () -> assertEquals("  Datei      " + path, lines.get(2)),
                                 () -> assertEquals("  aufgezeichnet  4.812 Bytes   sha256 " + shortened(recorded),
                                                     lines.get(3)),
                                 () -> assertTrue(lines.getLast().endsWith("   ?   › "), lines.getLast()));
@@ -214,22 +235,22 @@ class HoldFrameTest {
         @DisplayName("a digest too short to shorten is printed whole, and a hold without since names none")
         void shortDigestAndNoSince() throws Exception {
             var digest = Generators.letterStrings(8, 8).next().toLowerCase(Locale.ROOT);
-            serve(integrity("references.json", digest, digest).replace("\"since\":\"2026-10-16T10:31:00Z\",", ""),
+            serve(integrity(file, digest, digest).replace("\"since\":\"2026-10-16T10:31:00Z\",", ""),
                                 true);
 
-            assertEquals(0, run("en_US.UTF-8", "q\n"));
+            assertEquals(0, run(ENGLISH, "q\n"));
 
             assertAll(
-                                () -> assertEquals("fix-relay holds: an integrity hold", lines().getFirst()),
+                                () -> assertEquals(plan + " holds: an integrity hold", lines().getFirst()),
                                 () -> assertEquals("  recorded  4,812 bytes   sha256 " + digest, lines().get(3)));
         }
 
         @Test
         @DisplayName("? explains the prompt and asks again, and sends nothing")
         void helpExplains() throws Exception {
-            var server = serve(integrity("references.json", digest(), digest()), true);
+            var server = serve(integrity(file, digest(), digest()), true);
 
-            assertEquals(0, run("en_US.UTF-8", "?\nq\n"));
+            assertEquals(0, run(ENGLISH, "?\nq\n"));
 
             var text = out.toString();
             assertAll(
@@ -243,10 +264,10 @@ class HoldFrameTest {
         @Test
         @DisplayName("an input that is no key is answered with the keys, ? among them")
         void notOfferedNamesHelp() throws Exception {
-            serve(integrity("references.json", digest(), digest()), true);
+            serve(integrity(file, digest(), digest()), true);
             var input = Generators.letterStrings(8, 12).next();
 
-            assertEquals(0, run("en_US.UTF-8", input + "\nq\n"));
+            assertEquals(0, run(ENGLISH, input + "\nq\n"));
 
             assertTrue(out.toString().contains(input + " is not offered here: r, i, x, ?, q"), out.toString());
         }
@@ -259,14 +280,15 @@ class HoldFrameTest {
         @Test
         @DisplayName("names what it awaits and offers its acts with texts and keys (TE-160)")
         void namesWhatItAwaits() throws Exception {
-            serve(overdue(CI_WAIT, PULL_REQUEST), true);
+            serve(overdue(ciWait(), pullRequest()), true);
 
-            assertEquals(0, run("en_US.UTF-8", "q\n"));
+            assertEquals(0, run(ENGLISH, "q\n"));
 
             assertEquals(List.of(
-                                                    "fix-relay holds: its CI wait is overdue since 14:49",
-                                                    "  cause   the checks of #214 have not changed for 47 min",
-                                                    "  awaits  the checks of #214 · no change for 47 min · expected 15 min",
+                                                    plan + " holds: its CI wait is overdue since 14:49",
+                                                    "  cause   " + cause,
+                                                    "  awaits  the checks of #" + pullRequestNumber
+                                                                        + " · no change for 47 min · expected 15 min",
                                                     "  c) Check again now   i) Cancel the CI run…   x) End the plan…   ?   › "),
                                 lines());
         }
@@ -274,56 +296,58 @@ class HoldFrameTest {
         @Test
         @DisplayName("names what it awaits in German, with the German keys")
         void namesWhatItAwaitsInGerman() throws Exception {
-            serve(overdue(CI_WAIT, PULL_REQUEST), true);
+            serve(overdue(ciWait(), pullRequest()), true);
 
-            assertEquals(0, run("de_DE.UTF-8", "v\n"));
+            assertEquals(0, run(GERMAN, "v\n"));
 
             assertEquals(List.of(
-                                                    "fix-relay wird aufgehalten: das Warten auf die CI ist überfällig seit 14:49",
-                                                    "  Ursache    the checks of #214 have not changed for 47 min",
-                                                    "  erwartet   die Prüfungen von #214 · keine Änderung seit 47 min · erwartet 15 min",
+                                                    plan + " wird aufgehalten: das Warten auf die CI ist überfällig seit 14:49",
+                                                    "  Ursache    " + cause,
+                                                    "  erwartet   die Prüfungen von #" + pullRequestNumber
+                                                                        + " · keine Änderung seit 47 min · erwartet 15 min",
                                                     "  j) Prüfe jetzt erneut   l) Brich den CI-Lauf ab…   x) Beende den Plan…   ?   › "),
                                 lines());
         }
 
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', value = {
-                            "wait    | fix-relay holds: its CI wait is overdue since 14:49 | awaits  wait w-7 · waiting for 1 h 19 min",
-                            "job     | fix-relay holds: its job is overdue since 14:49     | awaits  job w-7 · waiting for 1 h 19 min",
-                            "task    | fix-relay holds: its task is overdue since 14:49    | awaits  task w-7 · waiting for 1 h 19 min",
-                            "lease   | fix-relay holds: its lease is overdue since 14:49   | awaits  lease w-7 · waiting for 1 h 19 min",
-                            "beacon  | fix-relay holds: a wait is overdue since 14:49      | awaits  beacon w-7 · waiting for 1 h 19 min"})
+                            "wait    | holds: its CI wait is overdue since 14:49 | awaits  wait %s · waiting for 1 h 19 min",
+                            "job     | holds: its job is overdue since 14:49     | awaits  job %s · waiting for 1 h 19 min",
+                            "task    | holds: its task is overdue since 14:49    | awaits  task %s · waiting for 1 h 19 min",
+                            "lease   | holds: its lease is overdue since 14:49   | awaits  lease %s · waiting for 1 h 19 min",
+                            "beacon  | holds: a wait is overdue since 14:49      | awaits  beacon %s · waiting for 1 h 19 min"})
         @DisplayName("the title's words follow the kind of what is awaited, and a wait without a change or a bound says so")
         void titleFollowsTheAwaitedKind(String kind, String title, String awaits) throws Exception {
-            serve(overdue("{\"kind\":\"" + kind + "\",\"id\":\"w-7\",\"since\":\"2026-10-16T13:30:00Z\"}", ""), true);
+            serve(overdue("{\"kind\":\"" + kind + "\",\"id\":\"" + awaitedId
+                                + "\",\"since\":\"2026-10-16T13:30:00Z\"}", ""), true);
 
-            assertEquals(0, run("en_US.UTF-8", "q\n"));
+            assertEquals(0, run(ENGLISH, "q\n"));
 
             assertAll(
-                                () -> assertEquals(title, lines().getFirst()),
-                                () -> assertEquals("  " + awaits, lines().get(2)));
+                                () -> assertEquals(plan + " " + title, lines().getFirst()),
+                                () -> assertEquals("  " + awaits.formatted(awaitedId), lines().get(2)));
         }
 
         @Test
         @DisplayName("check again now is sent at once, with no confirmation")
         void observeNowIsSent() throws Exception {
-            var server = serve(overdue(CI_WAIT, PULL_REQUEST), true);
+            var server = serve(overdue(ciWait(), pullRequest()), true);
 
-            assertEquals(0, run("en_US.UTF-8", "c\n"));
+            assertEquals(0, run(ENGLISH, "c\n"));
 
             assertAll(
                                 () -> assertEquals(1, resolveBodies(server).size()),
                                 () -> assertTrue(resolveBodies(server).getFirst().contains("\"act\":\"observe_now\""),
                                                     resolveBodies(server).toString()),
-                                () -> assertTrue(out.toString().contains("fix-relay goes on"), out.toString()));
+                                () -> assertTrue(out.toString().contains(plan + " goes on"), out.toString()));
         }
 
         @Test
         @DisplayName("cancelling the CI run names what follows and is sent on yes")
         void cancelRunConfirms() throws Exception {
-            var server = serve(overdue(CI_WAIT, PULL_REQUEST), true);
+            var server = serve(overdue(ciWait(), pullRequest()), true);
 
-            assertEquals(0, run("en_US.UTF-8", "i\ny\n"));
+            assertEquals(0, run(ENGLISH, "i\ny\n"));
 
             var text = out.toString();
             assertAll(
@@ -339,9 +363,9 @@ class HoldFrameTest {
         @Test
         @DisplayName("cancelling the CI run sends nothing on no")
         void cancelRunDeclined() throws Exception {
-            var server = serve(overdue(CI_WAIT, PULL_REQUEST), true);
+            var server = serve(overdue(ciWait(), pullRequest()), true);
 
-            assertEquals(0, run("en_US.UTF-8", "i\nn\n"));
+            assertEquals(0, run(ENGLISH, "i\nn\n"));
 
             assertEquals(List.of(), resolveBodies(server));
         }
@@ -349,9 +373,9 @@ class HoldFrameTest {
         @Test
         @DisplayName("the German key of cancelling the CI run confirms in German")
         void cancelRunInGerman() throws Exception {
-            var server = serve(overdue(CI_WAIT, PULL_REQUEST), true);
+            var server = serve(overdue(ciWait(), pullRequest()), true);
 
-            assertEquals(0, run("de_DE.UTF-8", "l\nj\n"));
+            assertEquals(0, run(GERMAN, "l\nj\n"));
 
             var text = out.toString();
             assertAll(
