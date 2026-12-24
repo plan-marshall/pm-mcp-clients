@@ -63,7 +63,7 @@ class SpeechContractTest {
                 "PROVIDER, provider, TRANSCRIBE_PROVIDER, true"})
         @DisplayName("carries its wire name, its consent kind and whether the runtime transcribes it")
         void shouldCarryWireNameAndConsent(SpeechMethod method, String wire, ConsentKind consent,
-                boolean transcribedByRuntime) {
+                                           boolean transcribedByRuntime) {
             assertAll(
                     () -> assertEquals(wire, method.wireValue()),
                     () -> assertEquals(consent, method.consentKind()),
@@ -139,7 +139,7 @@ class SpeechContractTest {
                 "provider, credential_missing, CREDENTIAL_MISSING"})
         @DisplayName("reads a method that is allowed and not available with its reason")
         void shouldReadUnavailableMethodWithReason(String method, String wireReason,
-                SpeechUnavailableReason reason) throws Exception {
+                                                   SpeechUnavailableReason reason) throws Exception {
             var role = SpeechRole.fromJson("{\"methods\":[{\"method\":\"" + method
                     + "\",\"allowed\":true,\"available\":false,\"reason\":\"" + wireReason + "\"}]}");
 
@@ -246,7 +246,7 @@ class SpeechContractTest {
                     () -> assertEquals("project", MachineApiPaths.TRANSCRIPTION_PROJECT_PARAM),
                     () -> assertEquals("language", MachineApiPaths.TRANSCRIPTION_LANGUAGE_PARAM),
                     () -> assertEquals("audio/wav", TranscriptionRequest.MEDIA_TYPE),
-                    () -> assertEquals(8 * 1024 * 1024, TranscriptionRequest.MAXIMUM_BYTES));
+                    () -> assertEquals(TranscriptionRequest.MAXIMUM_BYTES, 8 * 1024 * 1024));
         }
 
         @Test

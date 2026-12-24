@@ -126,7 +126,7 @@ class OnboardingRecordsTest {
                 "TRANSCRIBE_PROVIDER, transcribe_provider, GOES_ON, true"})
         @DisplayName("carries the three kinds of the speech role")
         void shouldCarryTheSpeechKinds(ConsentKind kind, String wire, ConsentKind.NoBehavior no,
-                boolean onlyRemembered) {
+                                       boolean onlyRemembered) {
             assertEquals(wire, kind.wireValue());
             assertEquals(no, kind.noBehavior());
             assertEquals(onlyRemembered, kind.onlyRemembered());

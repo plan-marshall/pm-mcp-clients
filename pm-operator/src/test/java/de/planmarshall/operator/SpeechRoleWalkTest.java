@@ -95,7 +95,7 @@ class SpeechRoleWalkTest {
                                                 "  Dictation · the speech role: browser, local model",
                                                 "Record this choice? [Enter]   b) Back   v) Dictation   q) leave   ?  › b"),
                             () -> assertTrue(lines(outcome.rendered()).stream().anyMatch(line -> line.startsWith(
-                                                "Allow methods for dictation:  1) [ ] The browser's recognition  2) [ ] A local")),
+                                                                    "Allow methods for dictation:  1) [ ] The browser's recognition  2) [ ] A local")),
                                                 outcome.rendered()));
     }
 

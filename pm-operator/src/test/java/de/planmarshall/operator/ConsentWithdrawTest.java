@@ -32,9 +32,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.api.io.TempDir;
 
 @EnableGeneratorController
 @DisplayName("config consents withdrawal")
@@ -109,9 +109,9 @@ class ConsentWithdrawTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource({
-        "scan_speech_model, look for a local speech model",
-        "transcribe_browser, let the browser turn dictation into text",
-        "transcribe_provider, send dictation to a speech provider"})
+                        "scan_speech_model, look for a local speech model",
+                        "transcribe_browser, let the browser turn dictation into text",
+                        "transcribe_provider, send dictation to a speech provider"})
     @DisplayName("each consent of the speech role is listed and withdrawn by its kind, asked again in the roles step")
     void withdrawsEachSpeechConsent(String kind, String title) throws Exception {
         fixture.start((request, response) -> {

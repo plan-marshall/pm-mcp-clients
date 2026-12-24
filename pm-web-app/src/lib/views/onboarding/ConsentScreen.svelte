@@ -51,6 +51,9 @@
     if (target) view.onLink(target.id, { remember: false });
   }
 
+  /** The active catalogue's translator, so the texts follow a language switch. */
+  const translator = fromStore(t);
+
   /** Whether the consent allows a method that sends what is dictated off the machine. */
   const sendsSpeech = $derived(
     consentKind === 'transcribe_browser' || consentKind === 'transcribe_provider',
@@ -72,9 +75,6 @@
 
   /** The third answer a state may offer: allow the probing, refuse the model's advice. */
   const noAdvice = $derived(view.linkBy('no_advice'));
-
-  /** The active catalogue's translator, so the heading follows a language switch. */
-  const translator = fromStore(t);
 
   /** The catalogue's heading of the consent state, and the runtime's summary under it. */
   const heading = $derived(

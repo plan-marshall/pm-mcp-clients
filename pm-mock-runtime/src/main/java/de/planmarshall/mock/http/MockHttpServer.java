@@ -174,7 +174,7 @@ public final class MockHttpServer implements AutoCloseable {
             // A recording is never kept: the log of received requests holds the request without it.
             var logged = RECORDING_PATH.equals(request.path())
                     ? new MockHttpRequest(request.method(), request.target(), request.headers(), new byte[0],
-                            request.receivedNanos())
+                    request.receivedNanos())
                     : request;
             requests.add(logged);
             arrivals.add(logged);

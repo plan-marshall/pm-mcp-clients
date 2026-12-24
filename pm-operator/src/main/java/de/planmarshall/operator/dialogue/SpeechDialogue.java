@@ -12,17 +12,16 @@ package de.planmarshall.operator.dialogue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.speech.SpeechMethod;
 import de.planmarshall.api.speech.SpeechMethodState;
 import de.planmarshall.api.speech.SpeechRole;
 import de.planmarshall.api.speech.SpeechUnavailableReason;
 import de.planmarshall.operator.TerminalSanitizer;
 import de.planmarshall.operator.tui.Glyphs;
-
-import org.jspecify.annotations.Nullable;
 
 /**
  * The texts of the speech role in the roles step (PM-WF-24): the choice of its methods, the lines
@@ -250,7 +249,7 @@ final class SpeechDialogue {
         if (state.method() == SpeechMethod.PROVIDER) {
             return state.reason() == SpeechUnavailableReason.CREDENTIAL_MISSING
                                 ? failed(factLine(locale, shortName(locale, state.method()),
-                                                    MessageCatalogue.format(locale, "onboard.roles.speech.token_missing", Map.of())))
+                                MessageCatalogue.format(locale, "onboard.roles.speech.token_missing", Map.of())))
                                 : null;
         }
         if (state.method() != SpeechMethod.LOCAL) {

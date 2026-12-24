@@ -32,7 +32,7 @@ import de.planmarshall.api.http.HttpRequest;
  * @param audio    the recording
  */
 public record TranscriptionRequest(SpeechMethod method, @Nullable String project, @Nullable String language,
-        byte[] audio) {
+                                   byte[] audio) {
 
     /** The media type of the recording. */
     public static final String MEDIA_TYPE = "audio/wav";
