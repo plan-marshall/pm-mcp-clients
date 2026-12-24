@@ -570,7 +570,7 @@ From the document review of 2026-12-15 (inbox message `doc-review-2026-12-15-001
 
 > F, OD 1, recurrence 2026-12-23: PLAN-28's landing message is `complete: false` (`total_tokens`, `model`, `effort` unknown on Claude Code; the text names the model and effort).
 > [keep: owed_outside — the harness's landing message lacks the token count; the owner is plan-marshall]
-> F, OD 3, recurrence 2026-12-24: the review gate of plan-marshall's runbook lane counts 0 findings in a review body where there are some (0 against 15 on #952, 0 against 3 on #951): its count pattern (`runbook_lane.py:3205-3214` at its `origin/main`) knows `(N)` and `: N`, CodeRabbit now writes `· N` behind a badge image. The lanes count by hand meanwhile. The report to plan-marshall waits for the operator's word.
+> F, OD 3, recurrence 2026-12-24: the review gate of plan-marshall's runbook lane counts 0 findings in a review body where there are some (0 against 15 on #952, 0 against 3 on #951): its count pattern (`runbook_lane.py:3205-3214` at its `origin/main`) knows `(N)` and `: N`, CodeRabbit now writes `· N` behind a badge image. The lanes count by hand meanwhile. FILED 2026-12-24 on the operator's word ("report. pull first and land then") as `ui-improvements-orchestrator-002` in plan-marshall's `lessons-routing` inbox (#2177, `01f18ff13`), an addendum: others had reported it already (`ui-extensibility-069`, `libraries-iteration-2-129`, routed as `lessons-routing-127` to `live-blockers`).
 > [keep: owed_outside — the owner is plan-marshall]
 
 **F. Owned outside this repository (leads, never staged here).** OD 1 (the harness gap: `total_tokens` and `plugin_version` unknown on opencode and

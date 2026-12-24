@@ -4,7 +4,7 @@
 
 ## START HERE
 
-**Resume anchor**: TASK FOR SATURDAY 2026-12-26 (the operator): check whether api.adoptium.net offers Java 27 again; if so, put it back into .github/project.yml (taken out with #956). PLAN-24 (#952), PLAN-36 (#953) and PLAN-38 are running (the operator, 2026-12-24). PLAN-37 follows PLAN-36, PLAN-27 follows PLAN-24, PLAN-3 is parked; one slot is free. Next: analyze the next landing. After PLAN-36: one trivial documentation pull request for the page headers. After PLAN-24: read the held prompt again. Open for the operator: report the review gate's count to plan-marshall, ask the daemon's owner about detail_link (owner-register.md), close #934 and remove the worktree 28-gate-reformat with its branch.
+**Resume anchor**: TASK FOR SATURDAY 2026-12-26 (the operator): check whether api.adoptium.net offers Java 27 again; if so, put it back into .github/project.yml (taken out with #956). PLAN-24 (#952), PLAN-36 (#953) and PLAN-38 are running (the operator, 2026-12-24). PLAN-37 follows PLAN-36, PLAN-27 follows PLAN-24, PLAN-3 is parked; one slot is free. Next: analyze the next landing. After PLAN-36: one trivial documentation pull request for the page headers. After PLAN-24: read the held prompt again. Open for the operator: ask the daemon's owner about detail_link (owner-register.md), close #934 and remove the worktree 28-gate-reformat with its branch.
 **Phase**: orchestrating
 **Archived**: 32 rows in queue/archive/, 32 files in plans/archive/ and 3 charters in workstreams/archive/
 **Running**:
