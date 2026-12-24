@@ -1586,7 +1586,7 @@ class WorkChatDialogueTest {
             assertAll(
                                 () -> assertEquals(0, accepted.exitCode(), accepted.rendered()),
                                 () -> assertTrue(accepted.rendered().contains("A new plan is being started with this "
-                                                    + "description, as entry " + entry + "; go on with its sources."),
+                                                                        + "description, as entry " + entry + "; go on with its sources."),
                                                     accepted.rendered()));
         }
 
