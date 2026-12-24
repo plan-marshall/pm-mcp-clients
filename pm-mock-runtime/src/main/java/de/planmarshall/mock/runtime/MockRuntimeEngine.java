@@ -8333,11 +8333,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private List<Object> withStartedEpicsCounted(List<?> projects) {
         var counted = new ArrayList<Object>();
+        var counts = startedEpicCounts();
         for (var row : projects) {
-            // Counted is what the project's detail adds as a row, so the two always agree: an epic
-            // the detail of the scenario lists already is neither a new row nor counted again.
             int started = row instanceof Map<?, ?> map && map.get(KEY_PROJECT_ID) instanceof String id
-                    ? startedEpicRows(id, listedEpics(id)).size() : 0;
+                    ? counts.getOrDefault(id, 0) : 0;
             if (started == 0) {
                 counted.add(row);
                 continue;
@@ -8351,16 +8350,23 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * @return the number of epics started in the run that have not ended, by the id of their project
+     * @return the number of epics started in the run that a project's detail adds as rows, by the id
+     *         of the project: what is counted is what is listed, so an epic the detail of the scenario
+     *         holds already is not counted again
      */
     private Map<String, Integer> startedEpicCounts() {
         var counts = new HashMap<String, Integer>();
-        synchronized (controlLock) {
-            startedEpics.forEach((id, epic) -> {
-                if (!controlEpics.containsKey(id) && !epicEnded(id)) {
-                    counts.merge(epic.projectId(), 1, Integer::sum);
-                }
-            });
+        var projects = new HashSet<String>();
+        startedEpics.values().forEach(epic -> {
+            if (epic.projectId() != null) {
+                projects.add(epic.projectId());
+            }
+        });
+        for (var projectId : projects) {
+            int added = startedEpicRows(projectId, listedEpics(projectId)).size();
+            if (added > 0) {
+                counts.put(projectId, added);
+            }
         }
         return counts;
     }
@@ -11865,7 +11871,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private void handleGetSingleProject(MockHttpResponse response, String projectId) throws IOException {
         // Read before the projects lock is taken: the started epics are guarded by the control lock.
-        var startedRows = startedEpicRows(projectId, List.of());
+        var startedRows = startedEpicRows(projectId, listedEpics(projectId));
         synchronized (projectsLock) {
             for (var p : enrolledProjects) {
                 if (p.projectId().equals(projectId)) {

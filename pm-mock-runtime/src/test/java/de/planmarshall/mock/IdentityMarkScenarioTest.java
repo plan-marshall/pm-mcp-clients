@@ -42,6 +42,7 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.project.ProjectReleaseRequest;
+import de.planmarshall.api.start.StartStateResource;
 import de.planmarshall.mock.scenario.Scenario;
 import de.planmarshall.mock.scenario.StateDefinition;
 
@@ -414,6 +415,33 @@ class IdentityMarkScenarioTest {
                     epicRequest(title, epicLetters(), tone()));
 
             assertEquals(201, started.status(), started.bodyText());
+            var listedAfter = JsonTree.asArray(body(mock.get("/api/v1/projects/pm-mcp-clients")).get("epics")).size();
+            assertEquals(listedAfter - listedBefore, activeEpicsOf(mock, "pm-mcp-clients") - countedBefore);
+        }
+    }
+
+    @ParameterizedTest(name = "{0}: {1}")
+    @CsvSource(textBlock = """
+            projects-and-start#projects.explorer, storage-migration
+            running-work,                         relay-docs-epic
+            running-work,                         relay-hardening
+            """)
+    @DisplayName("an entry created under an id the scenario names is counted as often as it becomes a row of the detail")
+    void createdEpicIsCountedWhereItIsARow(String state, String named) throws Exception {
+        try (var mock = Mock.start(state)) {
+            // The project list of projects-and-start is the explorer, the one of running-work the
+            // scenario's list: both count what the detail lists.
+            var countedBefore = activeEpicsOf(mock, "pm-mcp-clients");
+            var listedBefore = JsonTree.asArray(body(mock.get("/api/v1/projects/pm-mcp-clients")).get("epics")).size();
+            var opened = mock.send("POST", "/api/v1/projects/pm-mcp-clients/entries",
+                    Map.of("kind", "epic", "objective", Generators.letterStrings(8, 20).next()));
+            assertEquals(201, opened.status(), opened.bodyText());
+            var entryId = StartStateResource.fromJson(opened.bodyText()).entryId();
+
+            var created = mock.send("POST", "/api/v1/entries/" + entryId + "/links/create",
+                    Map.of("plan_id", named, "title", Generators.letterStrings(8, 20).next()));
+
+            assertEquals(200, created.status(), created.bodyText());
             var listedAfter = JsonTree.asArray(body(mock.get("/api/v1/projects/pm-mcp-clients")).get("epics")).size();
             assertEquals(listedAfter - listedBefore, activeEpicsOf(mock, "pm-mcp-clients") - countedBefore);
         }
