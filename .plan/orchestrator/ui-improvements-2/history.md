@@ -1894,3 +1894,13 @@ that blocks emission on a corroborated HOLD), the build-server hang in the `pm-m
 > ↪ Archived to history.md § "Watches closed (relocated 2026-12-23)" — PLAN-19's leftovers: all placed and shipped (PLAN-20, PLAN-22, PLAN-11); the secret marker is filed at core, row in `owner-register.md`
 
 <!-- end-condense-generation: 3 -->
+
+## Open Defects closed (relocated 2026-12-24)
+
+Closed 2026-12-24: the item names the landing of core's PLAN-CL-77 as its end, and that landed 2026-12-23 (`aa7550861`, #1198). Re-read then: core's `QueuedRevision.ON_START` is `chat.applies.on_start`, "applies when the paused plan is started", and the terminal's `ChatRevisionText.line` reads the same key. Core's landing record names wrong reasons and a notice sent twice (its F1, F6), which are core's. Not shown: the line against a running daemon, because the chat's apply has no caller there yet.
+
+- The paused-plan line of the terminal client against the real daemon: PLAN-258 removed the client's override on the runtime's specification;
+  the mock now models the claim, so this repository's tests cannot detect a divergence. Closes when `pm-e2e` in `plan-marshall-mcp` shows the
+  line or when core's PLAN-CL-77 lands (Watch of 2026-12-12).
+  [keep: open_item — carried from the old epic `ui-improvements`: its plan ids belong to that epic and have no row in this ledger, and the item is still open; re-ground it before staging (cleanup 2026-12-15)]
+  [decided 2026-12-15 (handle-open, the orchestrator, confidence 75 over the threshold 69; not put to the operator, nothing to decide): the item stays a watch with its own trigger. Core's PLAN-CL-77 (`chat-plan-revision`) is still `staged` in core's `pm-mcp-core-closure` queue at `origin/main` (read 2026-12-15) and its spec builds the pause and resumption of a plan while a proposal window is open, the state the terminal's paused-plan line shows; the item closes when that plan lands or when `pm-e2e` shows the line. Re-read core's landing then. Nothing is sent or staged]

@@ -4,7 +4,7 @@
 
 ## START HERE
 
-**Resume anchor**: PLAN-24, PLAN-35 and PLAN-36 are emitted (2026-12-24); the operator starts them. PLAN-37 follows PLAN-36, PLAN-27 follows PLAN-24, PLAN-3 is parked. Next: analyze the first landing. Open for the operator: exec-hardening and npm-release-age (G23), whether to close #934 and remove the worktree 28-gate-reformat, whether to ask the daemon's owner about detail_link (owner-register.md), the design of the web catalogue settings.
+**Resume anchor**: PLAN-24, PLAN-35 and PLAN-36 are emitted (2026-12-24); the operator starts them, no trace of a start yet. PLAN-37 follows PLAN-36, PLAN-27 follows PLAN-24, PLAN-3 is parked; one slot is free. Next: analyze the first landing. Open for the operator: a shared leftover plan led by G24 (the terminal and core's type secret), exec-hardening and npm-release-age (G23), whether to close #934 and remove the worktree 28-gate-reformat, whether to ask the daemon's owner about detail_link (owner-register.md), the design of the web catalogue settings.
 **Phase**: orchestrating
 **Archived**: 31 rows in queue/archive/, 31 files in plans/archive/ and 3 charters in workstreams/archive/
 **Parked**:
