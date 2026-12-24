@@ -485,7 +485,7 @@ pm ›
        → log in to Claude Code in another terminal, then check again:
          claude login
 
-Check Claude Code again? [Enter]   x) leave it out   o) choose again   q) leave   ?   › ⏎
+Check Claude Code again? [Enter]   x) leave it out   g) choose again   q) leave   ?   › ⏎
   Claude Code
     ✓  version 2.4.1 is supported (2.0 – 2.x)
     ✓  logged in

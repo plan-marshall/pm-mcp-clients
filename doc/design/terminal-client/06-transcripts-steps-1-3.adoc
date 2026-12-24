@@ -186,7 +186,7 @@ y) yes   r) yes, and don't ask again   n) not now   ?   › r
     ✓  version 1.9.0 is supported (1.5 – 1.x)
     ✓  logged in
 
-Check Claude Code again? [Enter]   x) leave it out   o) choose again   ?   › ⏎
+Check Claude Code again? [Enter]   x) leave it out   g) choose again   ?   › ⏎
   Claude Code
     ✓  version 2.4.1 is supported (2.0 – 2.x)
     ✓  logged in
