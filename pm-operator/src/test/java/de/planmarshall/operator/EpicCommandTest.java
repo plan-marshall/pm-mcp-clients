@@ -228,8 +228,11 @@ class EpicCommandTest {
     @DisplayName("a plan of the epic in the sanity check is printed with the name of that phase")
     void printedEpicNamesTheSanityCheck() throws Exception {
         var epicId = "epic-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
-        var body = "{\"epic_id\":\"" + epicId + "\",\"title\":\"Relay\",\"project\":\"pm-mcp-clients\","
-                            + "\"state\":\"running\",\"running_plans\":[{\"plan_id\":\"plan-1\",\"title\":\"First\","
+        var epicTitle = "Epic " + Generators.letterStrings(4, 8).next();
+        var planId = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var planTitle = "Plan " + Generators.letterStrings(4, 8).next();
+        var body = "{\"epic_id\":\"" + epicId + "\",\"title\":\"" + epicTitle + "\",\"project\":\"pm-mcp-clients\","
+                            + "\"state\":\"running\",\"running_plans\":[{\"plan_id\":\"" + planId + "\",\"title\":\"" + planTitle + "\","
                             + "\"current_phase\":\"sanity-check\",\"phase_state\":\"running\"}],"
                             + "\"staged_plans\":[],\"review_ready\":false,\"alongside_landings\":[]}";
         fixture.start((request, response) -> {
@@ -242,7 +245,11 @@ class EpicCommandTest {
 
         execute("epic", epicId);
 
-        assertTrue(out.toString().contains("sanity-check"), out.toString());
+        // The row of the plan: a body that cannot be read is printed as it came, and holds the phase too.
+        var row = out.toString().lines().filter(line -> line.contains(planTitle)).findFirst().orElseThrow();
+        assertAll(
+                            () -> assertTrue(row.contains("sanity-check"), out.toString()),
+                            () -> assertFalse(out.toString().contains("current_phase"), out.toString()));
     }
 
     @Test

@@ -2758,7 +2758,7 @@ class WorkChatDialogueTest {
                     posted.add(request.bodyText());
                     response.json(202, "{\"turn_id\":\"T-1\"}");
                 } else if (path.endsWith("/chat")) {
-                    response.json(200, posted.isEmpty() ? emptyChat(chatId) : answeredChat(chatId));
+                    response.json(200, posted.isEmpty() ? emptyChat(chatId) : answeredChat(chatId, "o ok"));
                 } else {
                     response.send(404, null, "");
                 }
@@ -3146,6 +3146,7 @@ class WorkChatDialogueTest {
         @Timeout(30)
         @DisplayName("a line half typed when the reply ends stands in the next first line, and nothing of it is sent")
         void halfTypedLineStandsInTheNextFirstLine() throws Exception {
+            var message = Generators.letterStrings(6, 12).next();
             var half = Generators.letterStrings(6, 12).next();
             var rest = Generators.letterStrings(6, 12).next();
             var replyMayEnd = new CountDownLatch(1);
@@ -3164,7 +3165,7 @@ class WorkChatDialogueTest {
                     posted.add(request.bodyText());
                     response.json(202, "{\"turn_id\":\"T-1\"}");
                 } else if (path.endsWith("/chat")) {
-                    response.json(200, posted.isEmpty() ? emptyChat() : answeredChat("C-1"));
+                    response.json(200, posted.isEmpty() ? emptyChat() : answeredChat("C-1", message));
                 } else {
                     response.send(404, null, "");
                 }
@@ -3178,7 +3179,7 @@ class WorkChatDialogueTest {
                         throw new UncheckedIOException(e);
                     }
                 });
-                term.type("hi\n\n");
+                term.type(message + "\n\n");
                 awaitWritingPrompt(term, 1);
                 term.type(half);
                 assertTrue(term.awaitOutput(half, 1, 5000), term.rawOutput());
@@ -3308,10 +3309,11 @@ class WorkChatDialogueTest {
             return chatJson(chatId, "plan", "plan", "outline", "");
         }
 
-        /** @return the chat once the runtime answered the operator's message {@code T-1} */
-        private String answeredChat(String chatId) {
+        /** @return the chat once the runtime answered the message {@code T-1} of the operator */
+        private String answeredChat(String chatId, String message) {
             return chatJson(chatId, "plan", "plan", "outline",
-                                turnJson("T-1", "operator", "hi", "") + "," + turnJson("T-2", "replan", "Answer", ""));
+                                turnJson("T-1", "operator", message, "") + ","
+                                                    + turnJson("T-2", "replan", Generators.letterStrings(6, 12).next(), ""));
         }
 
         private String chatJson(String kind, String scope, String phase, String turns) {

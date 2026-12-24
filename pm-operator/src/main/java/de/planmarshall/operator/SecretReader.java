@@ -66,8 +66,6 @@ public final class SecretReader {
      * @throws UserInterruptException if the operator presses {@code Ctrl+C} while typing
      */
     public static char @Nullable [] readAt(String prompt, Terminal terminal, PrintWriter out) throws IOException {
-        out.print(prompt);
-        out.flush();
         var buffer = new Buffer();
         var originalAttributes = terminal.enterRawMode();
         boolean completed;
@@ -79,6 +77,9 @@ public final class SecretReader {
             var raw = terminal.getAttributes();
             raw.setLocalFlag(Attributes.LocalFlag.ISIG, false);
             terminal.setAttributes(raw);
+            // Only now: what is typed or pasted as soon as the prompt stands must not be echoed.
+            out.print(prompt);
+            out.flush();
             completed = readInto(terminal.reader(), buffer);
         } catch (UserInterruptException | IOException e) {
             buffer.clear();

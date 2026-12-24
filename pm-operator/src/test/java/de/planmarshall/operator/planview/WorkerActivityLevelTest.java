@@ -574,9 +574,9 @@ class WorkerActivityLevelTest {
         @DisplayName("keeps its name when a read answers without the entries before it, with and without a position")
         void keepsItsNameAcrossATrim(int step) throws Exception {
             var chosenWords = "chosen " + Generators.letterStrings(6, 12).next();
-            var gone = entry(step, "14:01:00", "harness", "text", "\"text\":\"gone\"");
+            var gone = entry(step, "14:01:00", "harness", "text", "\"text\":\"gone " + Generators.letterStrings(6, 12).next() + "\"");
             var chosen = entry(2 * step, "14:02:00", "harness", "text", "\"text\":\"" + chosenWords + "\"");
-            var later = entry(3 * step, "14:03:00", "harness", "text", "\"text\":\"later\"");
+            var later = entry(3 * step, "14:03:00", "harness", "text", "\"text\":\"later " + Generators.letterStrings(6, 12).next() + "\"");
             var level = level(activity("", gone, chosen, later));
             var stack = stackOn(level, chosenWords);
 

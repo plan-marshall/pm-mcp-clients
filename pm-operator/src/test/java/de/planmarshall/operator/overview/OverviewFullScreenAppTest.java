@@ -1118,7 +1118,8 @@ class OverviewFullScreenAppTest {
          * @param expected  what the line of the selected row holds after the read
          */
         private void awaitHighlightAfterTheJournalGaveUp(int firstLeft, String expected) throws Exception {
-            var entries = IntStream.rangeClosed(1, 6).mapToObj(seq -> text(seq, seq == 2 ? second : "entry " + seq))
+            var words = Generators.letterStrings(6, 12).next();
+            var entries = IntStream.rangeClosed(1, 6).mapToObj(seq -> text(seq, seq == 2 ? second : "entry " + seq + " " + words))
                                 .toList();
             activityJson = ActivityKindsFixture.activity("", entries.toArray(String[]::new));
             openTheActivity();

@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.jline.terminal.impl.DumbTerminal;
@@ -373,21 +374,22 @@ class AnswerDirectFormTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @CsvSource({"en,Question Q-31 \u00b7 plan fix-relay \u00b7 sanity-check \u00b7", "de,Frage Q-31 \u00b7 Plan fix-relay \u00b7 sanity-check \u00b7"})
+    @CsvSource({"en,Question Q-31 \u00b7 plan %s \u00b7 sanity-check \u00b7", "de,Frage Q-31 \u00b7 Plan %s \u00b7 sanity-check \u00b7"})
     @DisplayName("a decision asked in the sanity check names that phase in both languages")
     void sanityCheckIsNamed(String locale, String head) throws Exception {
+        var plan = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
         serve("Q-31", """
-                            {"id": "Q-31", "title": "Strategy", "subject": "plan fix-relay", "scope": "plan",
+                            {"id": "Q-31", "title": "%s", "subject": "plan %s", "scope": "plan",
                              "asking_phase": "sanity-check", "blocks": "plan", "reversibility": "reversible",
-                             "plan": "fix-relay",
+                             "plan": "%s",
                              "parts": [{"part_id": "1", "question": "Which?",
                                "options": [{"key": "1", "label": "Rebase"}, {"key": "2", "label": "Keep"}]}]}
-                            """);
+                            """.formatted(Generators.letterStrings(4, 12).next(), plan, plan));
 
         var code = run(locale, "1\n", "answer", "Q-31", "-i");
 
         assertEquals(0, code, err.toString());
-        assertTrue(out.toString().contains(head), out.toString());
+        assertTrue(out.toString().contains(head.formatted(plan)), out.toString());
     }
 
     @Test

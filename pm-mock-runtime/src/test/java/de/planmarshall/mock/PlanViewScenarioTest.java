@@ -45,6 +45,7 @@ import org.junit.jupiter.api.condition.OS;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import de.planmarshall.mock.scenario.ScenarioLoader;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
@@ -126,7 +127,12 @@ class PlanViewScenarioTest {
         @Test
         @DisplayName("serves a plan in each phase")
         void eachPhase() throws Exception {
-            for (var phase : List.of("init", "refine", "outline", "plan", "execute", "sanity-check", "finalize")) {
+            // Read from the scenario, so that a phase added there is tested here.
+            var prefix = "process.phase.";
+            var phases = ScenarioLoader.load(StandardScenarios.RUNNING_WORK).states().keySet().stream()
+                    .filter(state -> state.startsWith(prefix)).map(state -> state.substring(prefix.length())).toList();
+            assertTrue(phases.contains("sanity-check"), phases.toString());
+            for (var phase : phases) {
                 try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#process.phase." + phase)) {
                     var tree = ProcessTree.fromJson(
                             get(runtime, "/api/v1/plans/fix-relay/process").bodyText());
@@ -137,6 +143,28 @@ class PlanViewScenarioTest {
                     assertEquals(NodeState.RUNNING, NodeState.fromValue(current.state()), phase);
                 }
             }
+        }
+
+        @Test
+        @DisplayName("names the sanity check in the list of the plans too, and leaves the other plans as they are")
+        void sanityCheckInTheListOfPlans() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#process.phase.sanity-check");
+                 var start = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var expected = phasesOfThePlans(start);
+                expected.put("fix-relay", "sanity-check");
+
+                assertEquals(expected, phasesOfThePlans(runtime));
+            }
+        }
+
+        private static Map<String, String> phasesOfThePlans(MockRuntime runtime) throws Exception {
+            var phases = new LinkedHashMap<String, String>();
+            var answer = JsonTree.asObject(JsonTree.parse(get(runtime, "/api/v1/plans").bodyText()));
+            for (var item : JsonTree.asArray(answer.get("plans"))) {
+                var plan = JsonTree.asObject(item);
+                phases.put(JsonTree.string(plan, "id"), JsonTree.string(plan, "phase"));
+            }
+            return phases;
         }
 
         @Test

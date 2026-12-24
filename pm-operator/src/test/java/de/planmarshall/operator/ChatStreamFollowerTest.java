@@ -15,6 +15,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.jline.terminal.Terminal;
+import org.jline.reader.UserInterruptException;
+import org.jline.reader.LineReader;
+import java.util.function.UnaryOperator;
+import java.lang.reflect.Proxy;
+import java.lang.reflect.InvocationTargetException;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
@@ -46,6 +52,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -287,13 +295,14 @@ class ChatStreamFollowerTest {
 
         /** Serves a reply that starts at once and ends when {@link #typed} is counted down. */
         private void serveAReply() throws IOException {
+            var reply = Generators.letterStrings(6, 12).next();
             fixture.start((request, response) -> {
                 if (request.target().endsWith("/events")) {
                     try (var stream = response.events(200)) {
                         stream.send("chat.turn.started", eventData("chat.turn.started", started()));
                         if (typed.await(10, TimeUnit.SECONDS)) {
                             stream.send("chat.turn.completed",
-                                                eventData("chat.turn.completed", message("C-1", "T-2", "Answer")));
+                                                eventData("chat.turn.completed", message("C-1", "T-2", reply)));
                         }
                     } catch (InterruptedException _) {
                         Thread.currentThread().interrupt();
@@ -305,7 +314,12 @@ class ChatStreamFollowerTest {
         }
 
         private Thread follow(ChatStreamFollower follower) {
-            var reader = new StartPrompt(context, new PrintWriter(new StringWriter()), "en_US.UTF-8", false).reader();
+            return follow(follower, UnaryOperator.identity());
+        }
+
+        private Thread follow(ChatStreamFollower follower, UnaryOperator<LineReader> wrapped) {
+            var reader = wrapped.apply(new StartPrompt(context, new PrintWriter(new StringWriter()), "en_US.UTF-8", false)
+                                .reader());
             return Thread.ofPlatform().start(() -> {
                 try {
                     outcome.set(follower.followReply(reader, "C-1", "T-1", "replan", new HashSet<>()));
@@ -375,6 +389,47 @@ class ChatStreamFollowerTest {
             } finally {
                 typed.countDown();
             }
+        }
+
+        @ParameterizedTest(name = "as a signal: {0}")
+        @ValueSource(booleans = {false, true})
+        @DisplayName("and given up by Ctrl+C is not kept when the reply ends before the interrupt is handled")
+        void ctrlCAtTheEndOfTheReplyKeepsNothing(boolean signal) throws Exception {
+            serveAReply();
+            try (var follower = open()) {
+                var following = follow(follower, this::endTheReplyBeforeTheInterruptIsHandled);
+                assertTrue(virtual.awaitOutput(WRITING, 1, 5000), virtual.rawOutput());
+                typeHalf(Generators.letterStrings(6, 12).next());
+
+                if (signal) {
+                    virtual.terminal().raise(Terminal.Signal.INT);
+                } else {
+                    virtual.type(CTRL_C);
+                }
+                following.join(5000);
+
+                assertEquals(List.of(), outcome.get().heldLines());
+            } finally {
+                typed.countDown();
+            }
+        }
+
+        /** The reader, which passes an interrupt on only after the reply ended and closes the prompt. */
+        private LineReader endTheReplyBeforeTheInterruptIsHandled(LineReader reader) {
+            return (LineReader) Proxy.newProxyInstance(LineReader.class.getClassLoader(), new Class<?>[]{LineReader.class},
+                                (_, method, arguments) -> {
+                                    try {
+                                        return method.invoke(reader, arguments);
+                                    } catch (InvocationTargetException e) {
+                                        if (e.getCause() instanceof UserInterruptException) {
+                                            var closing = new CountDownLatch(1);
+                                            reader.getTerminal().handle(Terminal.Signal.INT, _ -> closing.countDown());
+                                            typed.countDown();
+                                            assertTrue(closing.await(5, TimeUnit.SECONDS), "the reply ended");
+                                        }
+                                        throw e.getCause();
+                                    }
+                                });
         }
     }
 

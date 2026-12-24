@@ -6183,6 +6183,45 @@
           "summary": "A plan in the sanity check",
           "runtime": {
             "routes": {
+              "GET /api/v1/plans": {
+                "plans": [
+                  {
+                    "id": "fix-relay",
+                    "title": "Fix Relay Transport",
+                    "project": "pm-mcp-clients",
+                    "phase": "sanity-check",
+                    "state": "running"
+                  },
+                  {
+                    "id": "drop-legacy-api",
+                    "title": "Drop the legacy endpoints",
+                    "project": "pm-mcp-clients",
+                    "phase": "finalize",
+                    "state": "waiting_for_you"
+                  },
+                  {
+                    "id": "relay-metrics",
+                    "title": "Relay metrics",
+                    "project": "pm-mcp-clients",
+                    "phase": "execute",
+                    "state": "paused"
+                  },
+                  {
+                    "id": "session-log",
+                    "title": "Session log and generations",
+                    "project": "pm-mcp-core",
+                    "phase": "execute",
+                    "state": "running"
+                  },
+                  {
+                    "id": "profile-loader",
+                    "title": "Profile loader",
+                    "project": "pm-mcp-core",
+                    "phase": "finalize",
+                    "state": "paused"
+                  }
+                ]
+              },
               "GET /api/v1/plans/fix-relay/process": {
                 "plan_id": "fix-relay",
                 "title": "Fix Relay Transport",
