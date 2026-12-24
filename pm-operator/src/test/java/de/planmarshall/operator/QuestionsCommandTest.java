@@ -720,6 +720,7 @@ class QuestionsCommandTest {
                                       "title": "Select merge strategy",
                                       "subject": "plan fix-relay",
                                       "scope": "plan",
+                                      "asking_role": "implement",
                                       "blocks": "plan",
                                       "reversibility": "reversible",
                                       "parts": []
@@ -1246,7 +1247,7 @@ class QuestionsCommandTest {
         assertEquals(0, code);
         var output = out.toString();
         assertTrue(output.contains("Evidence details:"));
-        assertTrue(output.contains("Please choose a valid option or action."));
+        assertTrue(output.contains("invalid is not offered here: rebase, w, l, ?, q"));
         assertTrue(output.contains("✓ Q-001 answered: Rebase"));
     }
 

@@ -1,0 +1,418 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.jline.terminal.Size;
+import org.jline.terminal.impl.DumbTerminal;
+
+import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.testsupport.RuntimeFixture;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+/**
+ * The decision prompt of the terminal assessment of December 2026 (TE-155, TE-156, TE-157, TE-159,
+ * TE-187, TE-189): wrapped between its keys, {@code ?r} named where the recommendation is hidden,
+ * none fits offered only where a role can ask anew or a quorum can vote again, the earlier answer on
+ * {@code Enter} after back, an input that is not offered answered with the keys that are, and the
+ * dialogue's own keys never taken as a waiver's reason.
+ */
+@DisplayName("the decision prompt names its keys, wraps between them and keeps what was answered")
+@EnableGeneratorController
+class AnswerDecisionPromptTest {
+
+    private static final int COLUMNS = 80;
+
+    @TempDir
+    Path tempDir;
+
+    private RuntimeFixture fixture;
+    private StringWriter out;
+    private StringWriter err;
+    private StringWriter terminalText;
+    private final List<String> acts = new CopyOnWriteArrayList<>();
+
+    @BeforeEach
+    void setUp() throws IOException {
+        fixture = RuntimeFixture.create();
+        PmOperatorTest.writeLiveRecord(fixture);
+        out = new StringWriter();
+        err = new StringWriter();
+        terminalText = new StringWriter();
+    }
+
+    @AfterEach
+    void tearDown() throws Exception {
+        if (fixture != null) {
+            fixture.close();
+        }
+    }
+
+    @Nested
+    @DisplayName("TE-187: the prompt is wrapped between keys")
+    class Wrapped {
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(delimiter = '|', value = {
+                "en | w) in my own words | m) add a note | x) none fits | l) later",
+                "de | w) in eigenen Worten | n) Notiz hinzufügen | x) nichts passt | s) später"})
+        @DisplayName("at 80 columns no row is longer than the terminal and no key is broken")
+        void wrappedBetweenKeysAtEighty(String locale, String ownWords, String note, String noneFits,
+                String later) throws IOException {
+            serve("Q-007", asked("Q-007", "reversible", true));
+
+            var code = run(locale, "1\n", "answer", "Q-007");
+
+            var rows = terminalText.toString().lines().toList();
+            assertAll(
+                    () -> assertEquals(0, code, err.toString()),
+                    () -> assertTrue(rows.stream().allMatch(row -> row.codePointCount(0, row.length()) <= COLUMNS),
+                            terminalText.toString()),
+                    () -> assertTrue(rows.stream().anyMatch(row -> row.contains(ownWords)), terminalText.toString()),
+                    () -> assertTrue(rows.stream().anyMatch(row -> row.contains(note)), terminalText.toString()),
+                    () -> assertTrue(rows.stream().anyMatch(row -> row.contains(noneFits)), terminalText.toString()),
+                    () -> assertTrue(rows.stream().anyMatch(row -> row.contains(later)), terminalText.toString()),
+                    () -> assertTrue(rows.stream().noneMatch(row -> "›".equals(row.strip())),
+                            terminalText.toString()));
+        }
+    }
+
+    @Nested
+    @DisplayName("TE-155: a hidden recommendation names its key")
+    class HiddenRecommendation {
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(delimiter = '|', value = {
+                "en | The recommendation is one step away, so that you weigh the options first: ?r | ?r) recommendation",
+                "de | Die Empfehlung ist einen Schritt entfernt, damit du zuerst die Optionen abwägst: ?r | ?r) Empfehlung"})
+        @DisplayName("the line below the options and the prompt both name ?r")
+        void recommendationKeyNamed(String locale, String line, String key) throws IOException {
+            serve("Q-009", asked("Q-009", "irreversible", false));
+
+            var code = run(locale, "?r\n" + leaveKey(locale) + "\n", "answer", "Q-009");
+
+            assertAll(
+                    () -> assertEquals(0, code, err.toString()),
+                    () -> assertTrue(out.toString().contains(line), out.toString()),
+                    () -> assertTrue(terminalText.toString().contains(key), terminalText.toString()),
+                    () -> assertTrue(acts.isEmpty(), acts.toString()));
+        }
+
+        @Test
+        @DisplayName("a decision whose recommendation is shown offers no ?r in its prompt")
+        void shownRecommendationOffersNoKey() throws IOException {
+            serve("Q-007", asked("Q-007", "reversible", false));
+
+            run("en", "q\n", "answer", "Q-007");
+
+            assertFalse(terminalText.toString().contains("?r)"), terminalText.toString());
+        }
+    }
+
+    @Nested
+    @DisplayName("TE-156: none fits is offered only where someone can think again")
+    class NoneFits {
+
+        @Test
+        @DisplayName("a setup question the workflow raised itself shows no x, and x is not offered")
+        void setupDecisionOffersNoNoneFits() throws IOException {
+            serve("Q-030", """
+                    {"id": "Q-030", "title": "Which landing?", "subject": "setup of relay", "scope": "project_setup",
+                     "blocks": "setup", "reversibility": "reversible", "project": "relay",
+                     "parts": [{"part_id": "1", "question": "Which landing?",
+                       "options": [{"key": "1", "label": "A pull request"}, {"key": "2", "label": "Files"}]}]}
+                    """);
+
+            var code = run("en", "x\nq\n", "answer", "Q-030");
+
+            assertAll(
+                    () -> assertEquals(0, code, err.toString()),
+                    () -> assertFalse(terminalText.toString().contains("x) none fits"), terminalText.toString()),
+                    () -> assertTrue(out.toString().contains("x is not offered here: 1-2, h, l, ?, q"),
+                            out.toString()),
+                    () -> assertTrue(acts.isEmpty(), acts.toString()));
+        }
+
+        @Test
+        @DisplayName("a decision escalated with no quorum declared and no asking role shows no x")
+        void escalatedWithoutQuorumOffersNoNoneFits() throws IOException {
+            serve("Q-031", """
+                    {"id": "Q-031", "title": "Proceed?", "subject": "plan fix-relay", "scope": "plan",
+                     "blocks": "plan", "reversibility": "reversible", "plan": "fix-relay",
+                     "parts": [{"part_id": "1", "question": "Proceed?",
+                       "options": [{"key": "1", "label": "Yes"}, {"key": "2", "label": "No"}]}]}
+                    """);
+
+            run("en", "q\n", "answer", "Q-031");
+
+            assertFalse(terminalText.toString().contains("x) none fits"), terminalText.toString());
+        }
+
+        @Test
+        @DisplayName("a declared quorum that can vote again offers x without an asking role")
+        void declaredQuorumOffersNoneFits() throws IOException {
+            serve("Q-032", """
+                    {"id": "Q-032", "title": "Proceed?", "subject": "plan fix-relay", "scope": "plan",
+                     "blocks": "plan", "reversibility": "reversible", "plan": "fix-relay",
+                     "parts": [{"part_id": "1", "question": "Proceed?",
+                       "options": [{"key": "1", "label": "Yes",
+                         "quorum_support": {"band": "clear_majority", "votes_count": 2, "total_votes": 3,
+                           "models_count": 2}},
+                        {"key": "2", "label": "No"}]}]}
+                    """);
+
+            var code = run("en", "x\n\n", "answer", "Q-032");
+
+            assertAll(
+                    () -> assertEquals(0, code, err.toString()),
+                    () -> assertTrue(terminalText.toString().contains("x) none fits"), terminalText.toString()),
+                    () -> assertEquals(1, acts.size(), acts.toString()),
+                    () -> assertTrue(acts.get(0).startsWith("/api/v1/decisions/Q-032/withdraw"), acts.toString()));
+        }
+    }
+
+    @Nested
+    @DisplayName("TE-157: after back, Enter keeps the earlier answer and the list marks it")
+    class AfterBack {
+
+        @Test
+        @DisplayName("the prompt names the earlier answer on Enter and the option list marks it")
+        void earlierAnswerNamedAndMarked() throws IOException {
+            serve("Q-021", twoParts("reversible"));
+
+            var code = run("en", "2\nb\n\n1\n\n", "answer", "Q-021");
+
+            var marked = out.toString().lines().filter(line -> line.contains("2) A database")).toList();
+            assertAll(
+                    () -> assertEquals(0, code, err.toString()),
+                    () -> assertTrue(terminalText.toString().contains("A database? [Enter]"),
+                            terminalText.toString()),
+                    () -> assertEquals(2, marked.size(), out.toString()),
+                    () -> assertFalse(marked.get(0).contains("✎"), out.toString()),
+                    () -> assertTrue(marked.get(1).contains("✎"), out.toString()),
+                    () -> assertEquals("2", answers().get("1"), acts.toString()),
+                    () -> assertEquals("1", answers().get("2"), acts.toString()));
+        }
+
+        @Test
+        @DisplayName("an irreversible decision keeps its recommendation hidden after back")
+        void irreversibleKeepsRecommendationHidden() throws IOException {
+            serve("Q-021", twoParts("irreversible"));
+
+            var code = run("en", "2\nb\n\n1\n\n", "answer", "Q-021");
+
+            assertAll(
+                    () -> assertEquals(0, code, err.toString()),
+                    () -> assertTrue(terminalText.toString().contains("A database? [Enter]"),
+                            terminalText.toString()),
+                    () -> assertFalse(terminalText.toString().contains("A file? [Enter]"), terminalText.toString()),
+                    () -> assertFalse(out.toString().contains("←"), out.toString()),
+                    () -> assertFalse(out.toString().contains("Recommended by"), out.toString()),
+                    () -> assertEquals("2", answers().get("1"), acts.toString()));
+        }
+    }
+
+    @Nested
+    @DisplayName("TE-189: an input that is not offered is answered with the keys that are")
+    class NotOffered {
+
+        @ParameterizedTest(name = "{0}: {1}")
+        @CsvSource(delimiter = '|', value = {
+                "en | zz | zz is not offered here: 1-2, w, m, h, x, l, ?, q",
+                "de | h  | h wird hier nicht angeboten: 1-2, w, n, t, x, s, ?, v"})
+        @DisplayName("the line names the input and every key of the prompt")
+        void namesInputAndKeys(String locale, String input, String expected) throws IOException {
+            serve("Q-007", asked("Q-007", "reversible", true));
+
+            var code = run(locale, input + "\n" + leaveKey(locale) + "\n", "answer", "Q-007");
+
+            assertAll(
+                    () -> assertEquals(0, code, err.toString()),
+                    () -> assertTrue(out.toString().contains(expected), out.toString()),
+                    () -> assertFalse(out.toString().contains("Please choose a valid option"), out.toString()),
+                    () -> assertFalse(out.toString().contains("Bitte wähle eine gültige Option"), out.toString()),
+                    () -> assertTrue(acts.isEmpty(), acts.toString()));
+        }
+
+        @Test
+        @DisplayName("Enter where nothing is preselected says that Enter does nothing here")
+        void enterWithoutDefault() throws IOException {
+            serve("Q-009", asked("Q-009", "irreversible", false));
+
+            run("en", "\nq\n", "answer", "Q-009");
+
+            assertTrue(out.toString().contains("Enter does nothing here; type one of the keys."), out.toString());
+        }
+    }
+
+    @Nested
+    @DisplayName("TE-159: the waiver's reason prompt keeps the dialogue's own keys")
+    class WaiverReason {
+
+        private String reason;
+
+        @BeforeEach
+        void serveWaiver() throws IOException {
+            reason = Generators.letterStrings(8, 24).next();
+            serve("WR-7", """
+                    {"id": "WR-7", "is_waiver": true, "subject": "plan session-log", "plan": "session-log",
+                     "waiver_gate": "coverage:pm-api", "waiver_reason": "generated classes"}
+                    """);
+        }
+
+        @ParameterizedTest(name = "{0}: {1} then {2}")
+        @CsvSource({"en, y, q, Left WR-7. Nothing was sent.", "en, d, q, Left WR-7. Nothing was sent.",
+                "de, w, v, Verlassen: WR-7. Es wurde nichts gesendet.",
+                "de, a, v, Verlassen: WR-7. Es wurde nichts gesendet."})
+        @DisplayName("the leave key at the reason leaves and sends nothing")
+        void leaveKeyIsNoReason(String locale, String act, String leave, String expected) {
+            var code = run(locale, act + "\n" + leave + "\n", "answer", "WR-7");
+
+            assertAll(
+                    () -> assertEquals(0, code, err.toString()),
+                    () -> assertTrue(out.toString().contains(expected), out.toString()),
+                    () -> assertTrue(acts.isEmpty(), acts.toString()));
+        }
+
+        @ParameterizedTest(name = "{0}: {1} then {2}")
+        @CsvSource({"en, y, b, l, WR-7 stays open", "de, a, z, s, WR-7 bleibt offen"})
+        @DisplayName("the back key at the reason returns to the waiver's prompt and sends nothing")
+        void backKeyIsNoReason(String locale, String act, String back, String later, String expected) {
+            var code = run(locale, act + "\n" + back + "\n" + later + "\n", "answer", "WR-7");
+
+            assertAll(
+                    () -> assertEquals(0, code, err.toString()),
+                    () -> assertTrue(out.toString().contains(expected), out.toString()),
+                    () -> assertTrue(acts.isEmpty(), acts.toString()));
+        }
+
+        @Test
+        @DisplayName("nothing is sent until a real reason is typed, and the prompt names back and leave")
+        void realReasonIsSent() {
+            var code = run("en", "y\n\nb\ny\n" + reason + "\n", "answer", "WR-7");
+
+            assertAll(
+                    () -> assertEquals(0, code, err.toString()),
+                    () -> assertTrue(terminalText.toString().contains("Reason (required):   b) back   q) leave"),
+                            terminalText.toString()),
+                    () -> assertTrue(out.toString().contains("A reason is required."), out.toString()),
+                    () -> assertEquals(1, acts.size(), acts.toString()),
+                    () -> assertEquals("waive", body(0).get("action"), acts.toString()),
+                    () -> assertEquals(reason, body(0).get("reason"), acts.toString()));
+        }
+    }
+
+    private static String leaveKey(String locale) {
+        return "de".equals(locale) ? "v" : "q";
+    }
+
+    private void serve(String id, String envelope) throws IOException {
+        fixture.start((request, response) -> {
+            var target = request.target();
+            var decision = "/api/v1/decisions/" + id;
+            if (decision.equals(target) && "GET".equals(request.method())) {
+                response.json(200, envelope);
+            } else if (target.startsWith(decision + "/") && "POST".equals(request.method())) {
+                acts.add(target + " " + request.bodyText());
+                response.json(200, "{\"ok\":true}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+    }
+
+    private Map<String, Object> body(int index) {
+        var act = acts.get(index);
+        try {
+            var body = JsonTree.asObject(JsonTree.parse(act.substring(act.indexOf(' ') + 1)));
+            assertNotNull(body, act);
+            return body;
+        } catch (IOException e) {
+            throw new UncheckedIOException(act, e);
+        }
+    }
+
+    private Map<String, Object> answers() {
+        assertEquals(1, acts.size(), acts.toString());
+        var parts = JsonTree.asObject(body(0).get("part_answers"));
+        assertNotNull(parts, acts.toString());
+        return parts;
+    }
+
+    /** A decision a role asked, with a recommendation, own words and, where asked for, a note. */
+    private static String asked(String id, String reversibility, boolean note) {
+        return """
+                {"id": "%s", "title": "Pick a strategy", "subject": "plan fix-relay", "scope": "plan",
+                 "asking_role": "implement", "blocks": "plan", "reversibility": "%s", "plan": "fix-relay",
+                 "parts": [{"part_id": "1", "question": "Which strategy?", "recommendation": "1",
+                   "recommending_role": "implement", "recommendation_rationale": "Keeps history linear",
+                   "allow_own_words": true, "allow_note": %s,
+                   "options": [{"key": "1", "label": "Rebase onto main"},
+                               {"key": "2", "label": "Merge main into the branch"}]}]}
+                """.formatted(id, reversibility, note);
+    }
+
+    private static String twoParts(String reversibility) {
+        return """
+                {"id": "Q-021", "title": "Store", "subject": "plan storage-v2", "scope": "plan",
+                 "asking_role": "outline", "blocks": "plan", "reversibility": "%s", "plan": "storage-v2",
+                 "parts": [
+                   {"part_id": "1", "question": "Where?", "recommendation": "1", "recommending_role": "outline",
+                    "recommendation_rationale": "Simple isolation.",
+                    "options": [{"key": "1", "label": "A file"}, {"key": "2", "label": "A database"}]},
+                   {"part_id": "2", "question": "How?",
+                    "options": [{"key": "1", "label": "At start"}, {"key": "2", "label": "By a verb"}]}
+                 ]}
+                """.formatted(reversibility);
+    }
+
+    private int run(String locale, String input, String... args) {
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("LANG", "de".equals(locale) ? "de_DE.UTF-8" : "en_US.UTF-8");
+        var terminalBytes = new ByteArrayOutputStream();
+        var inStream = new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8));
+        var context = new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment),
+                () -> {
+                    var terminal = new DumbTerminal(inStream, terminalBytes);
+                    terminal.setSize(Size.of(COLUMNS, 24));
+                    return terminal;
+                }, null);
+        var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+        terminalText.write(terminalBytes.toString(StandardCharsets.UTF_8));
+        return code;
+    }
+}

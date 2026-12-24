@@ -1,0 +1,101 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator.dialogue;
+
+import java.util.ArrayList;
+import java.util.List;
+import lombok.experimental.UtilityClass;
+
+/**
+ * Wraps the prompt line of a dialogue between its keys
+ * ({@code doc/design/terminal-client/03-dialogues.adoc#frame}): a prompt names its links as
+ * segments three spaces apart ({@code Decide? [Enter]   b) back   ?   ›}), and a row that is too long
+ * for the terminal is broken between two segments, never inside a key or a word. The mark the
+ * operator types behind never stands alone on a row: it takes the segment before it along.
+ */
+@UtilityClass
+public class PromptWrap {
+
+    /** What separates two segments of a prompt. */
+    public static final String SEPARATOR = "   ";
+
+    /** The width a prompt is wrapped to where the terminal reports none. */
+    public static final int DEFAULT_WIDTH = 80;
+
+    /** The cells kept free behind the mark, so that a short answer stays on the mark's row. */
+    private static final int INPUT_CELLS = 4;
+
+    /**
+     * Wraps a prompt between its segments.
+     *
+     * @param prompt the prompt in one row, its segments {@link #SEPARATOR} apart
+     * @param width  the terminal's width in cells; a value below one means {@link #DEFAULT_WIDTH}
+     * @return the prompt, with a line break in place of a separator wherever the row would pass the
+     *         width; a prompt that fits, and a segment that alone is wider, are returned unchanged
+     */
+    public static String betweenKeys(String prompt, int width) {
+        var columns = width < 1 ? DEFAULT_WIDTH : width;
+        if (cells(prompt) + INPUT_CELLS <= columns) {
+            return prompt;
+        }
+        var rows = rows(List.of(prompt.split(SEPARATOR, -1)), columns);
+        return String.join(System.lineSeparator(), rows);
+    }
+
+    private static List<String> rows(List<String> segments, int columns) {
+        var rows = new ArrayList<List<String>>();
+        var row = new ArrayList<String>();
+        var used = 0;
+        for (var segment : segments) {
+            var needed = cells(segment) + (row.isEmpty() ? 0 : SEPARATOR.length());
+            if (!row.isEmpty() && used + needed > columns) {
+                rows.add(row);
+                row = new ArrayList<>();
+                needed = cells(segment);
+                used = 0;
+            }
+            row.add(segment);
+            used += needed;
+        }
+        rows.add(row);
+        keepTheMarkCompany(rows, columns);
+        return rows.stream().map(parts -> String.join(SEPARATOR, parts)).toList();
+    }
+
+    /**
+     * The last segment is the mark the operator types behind. A mark alone on the last row, or one
+     * with no room left to type, takes the last segment of the row above along; behind a segment that
+     * alone is wider than the terminal it stays where it was.
+     */
+    private static void keepTheMarkCompany(List<List<String>> rows, int columns) {
+        var last = rows.getLast();
+        var lastCells = cells(String.join(SEPARATOR, last));
+        var crowded = lastCells + INPUT_CELLS > columns && last.size() > 2;
+        if (crowded) {
+            var mark = last.removeLast();
+            var company = last.removeLast();
+            rows.add(new ArrayList<>(List.of(company, mark)));
+            return;
+        }
+        if (last.size() == 1 && rows.size() > 1) {
+            var above = rows.get(rows.size() - 2);
+            if (above.size() > 1) {
+                last.addFirst(above.removeLast());
+            } else {
+                // A segment wider than the terminal breaks wherever the terminal breaks it: the mark stays on it.
+                above.add(rows.removeLast().getFirst());
+            }
+        }
+    }
+
+    private static int cells(String text) {
+        return text.codePointCount(0, text.length());
+    }
+}

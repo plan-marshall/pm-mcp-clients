@@ -601,7 +601,7 @@ class AnswerRefusalTest {
                             {
                               "id": "%s", "revision": 1, "title": "Pick", "subject": "%s",
                               "scope": "%s", "blocks": "%s", "reversibility": "reversible",
-                              "plan": "storage-v2", "project": "%s",
+                              "asking_role": "outline", "plan": "storage-v2", "project": "%s",
                               "parts": [{"part_id": "1", "question": "Which?", "options": [{"key": "1", "label": "Yes"}]}]
                             }
                             """.formatted(id, subject, scope, blocks, project);
