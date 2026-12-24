@@ -174,7 +174,8 @@ public final class CredentialsCommand implements Callable<Integer> {
         out.println("  " + pad(MessageCatalogue.format(locale, "operator.credentials.now", Map.of()))
                             + MessageCatalogue.format(locale, "operator.credentials.now_value",
                             Map.of("kind", kindOf(status, locale),
-                                                "expiry", expiryOf(status, locale))));
+                                                "expiry", OperatorStyle.paintWarning(expiryOf(status, locale),
+                                                                    OperatorStyle.of(context)))));
         out.println("  " + MessageCatalogue.format(locale, "operator.credentials.store_hint",
                             Map.of("store", storeHint(status, locale))));
         out.flush();

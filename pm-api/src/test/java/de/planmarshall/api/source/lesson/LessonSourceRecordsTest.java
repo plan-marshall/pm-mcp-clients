@@ -72,6 +72,24 @@ class LessonSourceRecordsTest {
     }
 
     @Test
+    @DisplayName("LessonReleaseResult round-trips each outcome and refuses a release without its issue body")
+    void releaseResultRoundTrips() throws Exception {
+        var id = Generators.letterStrings(4, 12).next();
+        var released = new LessonReleaseResult(id, LessonReleaseResult.STATUS_RELEASED,
+                Generators.nonBlankStrings().next(), null, List.of());
+        var refused = new LessonReleaseResult(id, LessonReleaseResult.STATUS_REFUSED, null, "duplicate",
+                List.of(Generators.letterStrings(4, 12).next()));
+
+        assertEquals(released, LessonReleaseResult.fromJson(released.toJson()));
+        assertEquals(refused, LessonReleaseResult.fromJson(refused.toJson()));
+        assertFalse(released.toMap().containsKey("reason"));
+        assertThrows(JsonFormatException.class,
+                () -> LessonReleaseResult.fromJson("{\"lesson_id\":\"les-1\",\"status\":\"released\"}"));
+        assertThrows(JsonFormatException.class, () -> LessonReleaseResult.fromJson("{\"lesson_id\":\"les-1\"}"));
+        assertThrows(JsonFormatException.class, () -> LessonReleaseResult.fromJson("[]"));
+    }
+
+    @Test
     @DisplayName("LessonPremiseCheckResult round-trips and reports whether the premise holds")
     void premiseCheckResultRoundTrips() throws Exception {
         var broken = new LessonPremiseCheckResult("les-0007", LessonPremiseCheckResult.STATUS_BROKEN,

@@ -639,6 +639,9 @@ public final class ProjectCommand implements Callable<Integer> {
                 var prompt = text(locale, "project.release.reason") + "  " + Glyphs.CHEVRON + " ";
                 var line = readLineSafe(reader, context, prompt);
                 return line != null && !line.isBlank() ? line.trim() : defaultReason;
+            } catch (StartPrompt.InterruptException interrupt) {
+                interrupt.leave(out, locale, text(locale, "operator.dialogue.label.release"));
+                throw interrupt;
             } catch (IOException _) {
                 return defaultReason;
             }
@@ -672,8 +675,8 @@ public final class ProjectCommand implements Callable<Integer> {
                     return 0;
                 }
                 return null;
-            } catch (StartPrompt.InterruptException _) {
-                return StartPrompt.EXIT_INTERRUPTED;
+            } catch (StartPrompt.InterruptException interrupt) {
+                return interrupt.leave(out, locale, text(locale, "operator.dialogue.label.release"));
             }
         }
 
@@ -764,8 +767,8 @@ public final class ProjectCommand implements Callable<Integer> {
                                         text(locale, "project.release.unenrol_explain"))) {
                         return 0;
                     }
-                } catch (StartPrompt.InterruptException _) {
-                    return StartPrompt.EXIT_INTERRUPTED;
+                } catch (StartPrompt.InterruptException interrupt) {
+                    return interrupt.leave(out, locale, text(locale, "operator.dialogue.label.unenrol"));
                 }
             }
 

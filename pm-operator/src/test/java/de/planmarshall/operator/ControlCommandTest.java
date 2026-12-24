@@ -171,7 +171,11 @@ class ControlCommandTest {
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertTrue(out.toString().contains("Settings \u00b7 " + plan)),
-                            () -> assertTrue(out.toString().contains("landing.pull-request")),
+                            () -> assertTrue(out.toString().matches("(?s).*Landing +Pull request +from the project.*"),
+                                                out.toString()),
+                            () -> assertFalse(out.toString().contains("landing.pull-request"), out.toString()),
+                            () -> assertTrue(out.toString().contains("Change a value: config plan-defaults --plan "
+                                                + plan), out.toString()),
                             () -> assertTrue(out.toString().contains("from the project"))
         );
     }

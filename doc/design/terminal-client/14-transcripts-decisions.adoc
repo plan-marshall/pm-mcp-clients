@@ -269,11 +269,12 @@ Question Q-014 · plan fix-relay · plan · blocks the plan · can be undone
 pm [1 question] › answer Q-031
   Should the generated sources of pm-api be described as a module of their own?
   1) yes   2) no, with pm-api ← recommended by enrich
-Answer? [Enter]   other: 1-2   w) in my own words   h) chat   l) later   ?   › l
+no, with pm-api? [Enter]   other: 1-2   w) in my own words   h) chat   l) later   ?   › l
 Q-031 stays open; the setup of pm-mcp-clients waits for it. questions lists it.
 ----
 
 * A decision of a project's setup is announced, listed by `questions`, and answered like a plan's; its subject is `setup of <project>` and its step stands where a plan's phase would (link:../shared/decisions.adoc#setup[Decisions, A Project's Setup Asks]). A decision of a start's entry is the same, its subject `start in <project>`.
+* The prompt names what `Enter` sends, the recommended option: `<label>? [Enter]`. A question without a recommendation sends nothing on `Enter`; its prompt asks for a number (`Choose: 1-2`).
 * `h) chat` goes to the role of the task that asked (`enrich` here); for a question the setup's workflow raised itself, `h` is refused with `decision.chat.no_role`. A decision of the setup offers no _none fits_ unless it declares a quorum.
 
 [#t-decision-waiver]
@@ -305,7 +306,7 @@ Waiver request WR-3 · plan session-log · gate coverage:pm-api
   …
 Waive the gate or decline the request?   y) waive, with a reason   d) decline, with a reason   l) later   ?   › d
 Reason (required): › the missing tests are part of this plan; write them
-✓ Declined WR-3: the plan takes its next step without the waiver.
+✓ Declined WR-3: the gate stays failed, and the plan is handed back with a comment that names the declined request.
 pm › answer WR-4
 …
 Waive the gate or decline the request?   y) waive, with a reason   d) decline, with a reason   l) later   ?   › l
@@ -359,12 +360,12 @@ The prompts and result lines only the terminal has; what both clients show is `d
 |Nichts passt: {scope, select, epic {das Epic} setup {das Setup von {project}} entry {der Start in {project}} other {der Plan}} überlegt neu und fragt noch einmal. Senden?
 
 |`operator.decision.answered_parts`
-|{id} answered.
-|{id} beantwortet.
+|✓ {id} answered.
+|✓ {id} beantwortet.
 
 |`operator.decision.answered_own_words`
-|{id} answered in your own words.
-|{id} in deinen eigenen Worten beantwortet.
+|✓ {id} answered in your own words.
+|✓ {id} in deinen eigenen Worten beantwortet.
 
 |`operator.decision.with_note`
 |(with your note)
@@ -391,20 +392,60 @@ The prompts and result lines only the terminal has; what both clients show is `d
 |Ein Grund ist nötig.
 
 |`operator.decision.waived`
-|Waived {gate} for {plan}.
-|Waiver für {gate} in {plan} gewährt.
+|✓ Waived {gate} for {plan}.
+|✓ Waiver für {gate} in {plan} gewährt.
 
 |`operator.decision.chat_use_words`
 |Answer in these words?
 |Mit diesen Worten antworten?
 
 |`operator.decision.answered_after_chat`
-|{id} answered after a chat: {answer}
-|{id} nach einem Chat beantwortet: {answer}
+|✓ {id} answered after a chat: {answer}
+|✓ {id} nach einem Chat beantwortet: {answer}
 
 |`operator.decision.declined`
-|Declined {id}: the plan takes its next step without the waiver.
-|{id} abgelehnt: der Plan geht ohne den Waiver seinen nächsten Schritt.
+|✓ Declined {id}: the gate stays failed, and the plan is handed back with a comment that names the declined request.
+|✓ {id} abgelehnt: Das Gate bleibt fehlgeschlagen, und der Plan geht mit einem Kommentar an dich zurück, der die abgelehnte Anfrage nennt.
+
+|`operator.decision.your_words`
+|your words:
+|deine Worte:
+
+|`operator.decision.closed_meanwhile`
+|{id} is closed. Nothing was sent.
+|{id} ist geschlossen. Es wurde nichts gesendet.
+
+|`operator.decision.chat_closed`
+|– {id} is closed; the chat has ended with it.
+|– {id} ist geschlossen; der Chat endet mit ihr.
+
+|`operator.decision.change.option_added`
+|a new option: {label}
+|eine neue Option: {label}
+
+|`operator.decision.change.option_removed`
+|an option is gone: {label}
+|eine Option ist entfallen: {label}
+
+|`operator.decision.change.question`
+|the question reads differently
+|die Frage lautet anders
+
+|`operator.decision.change.recommendation`
+|the recommendation is another one
+|die Empfehlung ist eine andere
+
+|`operator.decision.ambiguous`
+|{id} waits in several places. Answer one by its full address:
+|{id} wartet an mehreren Stellen. Beantworte eine mit ihrer vollen Adresse:
+
+|`operator.decision.candidate`
+|  answer {address}
+|  answer {address}
+
+|`operator.questions.recommended`
+|recommended: {option}
+|empfohlen: {option}
 
 |`operator.decision.input_error`
 |Error reading interactive input: {message}

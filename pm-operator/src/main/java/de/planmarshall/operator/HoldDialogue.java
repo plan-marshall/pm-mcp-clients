@@ -105,8 +105,9 @@ final class HoldDialogue {
             return dialogue.execute(holdId);
         } catch (StartPrompt.MissingInputException _) {
             return StartDialogue.EXIT_MISSING_INPUT;
-        } catch (StartPrompt.InterruptException _) {
-            return StartPrompt.EXIT_INTERRUPTED;
+        } catch (StartPrompt.InterruptException interrupt) {
+            return interrupt.leave(out, dialogue.prompt.locale(), MessageCatalogue.format(dialogue.prompt.locale(),
+                                "operator.dialogue.label.hold", Map.of("plan", OutputSafety.stripControlSequences(planId))));
         } catch (StartPrompt.StartLeftException _) {
             return 0;
         }

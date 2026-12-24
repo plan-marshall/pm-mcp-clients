@@ -50,6 +50,7 @@ import de.planmarshall.api.onboarding.MachineSettingsUpdateResult;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -269,9 +270,9 @@ public final class ConfigCommand implements Callable<Integer> {
         out.flush();
     }
 
-    private static String settingsPrompt(String locale, int count) {
-        return MessageCatalogue.format(locale, "operator.settings.open_prompt",
-                            Map.of(RANGE, "1-" + count))
+    private String settingsPrompt(String locale, int count) {
+        return OperatorStyle.of(context).paint(Style.Role.PLACE, MessageCatalogue.format(locale,
+                            "operator.settings.open_prompt", Map.of(RANGE, "1-" + count)))
                             + "   " + ChoicePrompt.leaveKey(locale) + ") "
                             + MessageCatalogue.format(locale, "operator.devices.leave", Map.of())
                             + "   ?   " + Glyphs.CHEVRON + " ";
@@ -447,9 +448,10 @@ public final class ConfigCommand implements Callable<Integer> {
      * ({@code CLI-UC-F-05}): the index is right-aligned and the label padded to the widest one, so a
      * value starts in the same column on every row.
      */
-    private static void printSettings(PrintWriter out, String locale, List<Item> items) {
-        out.println(MessageCatalogue.format(locale, "operator.settings.header",
-                            Map.of(TITLE, MessageCatalogue.format(locale, "onboard.settings.title", Map.of()))));
+    private void printSettings(PrintWriter out, String locale, List<Item> items) {
+        out.println(OperatorStyle.of(context).paint(Style.Role.PLACE, MessageCatalogue.format(locale,
+                            "operator.settings.header",
+                            Map.of(TITLE, MessageCatalogue.format(locale, "onboard.settings.title", Map.of())))));
         printItems(out, locale, items);
         if (items.isEmpty()) {
             out.println(MessageCatalogue.format(locale, "operator.settings.none", Map.of()));
@@ -540,7 +542,8 @@ public final class ConfigCommand implements Callable<Integer> {
         };
     }
 
-    private static void printItems(PrintWriter out, String locale, List<Item> items) {
+    private void printItems(PrintWriter out, String locale, List<Item> items) {
+        var style = OperatorStyle.of(context);
         int indexWidth = String.valueOf(Math.max(items.size(), 1)).length();
         int labelWidth = 0;
         for (var item : items) {
@@ -553,12 +556,12 @@ public final class ConfigCommand implements Callable<Integer> {
             var itemGroup = item.group();
             if (itemGroup != null && !itemGroup.equals(group)) {
                 group = itemGroup;
-                out.println("  " + MessageCatalogue.format(locale, itemGroup, Map.of()));
+                out.println("  " + style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, itemGroup, Map.of())));
             }
             out.println(MessageCatalogue.format(locale, "operator.settings.row", Map.of(
                                 INDEX, rightAligned(String.valueOf(number++), indexWidth),
                                 "name", pad(shortened(item.label()), labelWidth),
-                                VALUE, item.value())));
+                                VALUE, OperatorStyle.paintWarning(item.value(), style))));
         }
     }
 

@@ -536,7 +536,10 @@ class ControlDialoguesTest {
         virtual.type("1\n2\nk\n");
         assertEquals(0, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", "plan-defaults", false));
         var text = out.toString();
-        assertTrue(text.contains("landing.pull-request"), text);
+        assertTrue(text.contains("Landing  Pull request"), text);
+        assertTrue(text.contains("it is now Pull request"), text);
+        assertTrue(text.contains("1) Pull request  2) Main branch"), text);
+        assertFalse(text.contains("landing."), text);
         assertTrue(text.contains("Changed meanwhile"), text);
     }
 
@@ -1678,10 +1681,10 @@ class ControlDialoguesTest {
             assertEquals(0, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", null, false));
 
             var text = out.toString();
-            assertTrue(text.contains("role.planning"), text);
+            assertTrue(text.contains("Role planning"), text);
             assertTrue(text.contains("from the machine"), text);
-            assertFalse(text.contains("integration.github"), text);
-            assertFalse(text.contains("provider.speech"), text);
+            assertFalse(text.contains("Integration github"), text);
+            assertFalse(text.contains("Provider speech"), text);
         }
 
         @Test

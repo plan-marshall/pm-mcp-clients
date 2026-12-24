@@ -108,7 +108,7 @@ final class WorkActionDialogue {
             return HoldDialogue.run(context, out, id, holdId, action, noInput);
         }
         var dialogue = new WorkActionDialogue(context, out, kind, id, noInput, null);
-        return dialogue.guarded(() -> dialogue.execute(action, epic));
+        return dialogue.guarded(action, () -> dialogue.execute(action, epic));
     }
 
     /**
@@ -129,7 +129,7 @@ final class WorkActionDialogue {
     static int next(OperatorContext context, PrintWriter out, String epicId, @Nullable Boolean raiseAnswer,
                         boolean noInput) throws IOException {
         var dialogue = new WorkActionDialogue(context, out, EPIC, epicId, noInput, raiseAnswer);
-        return dialogue.guarded(() -> dialogue.next(dialogue.client.epic(epicId)));
+        return dialogue.guarded("next", () -> dialogue.next(dialogue.client.epic(epicId)));
     }
 
     @FunctionalInterface
@@ -137,15 +137,15 @@ final class WorkActionDialogue {
         int run() throws IOException;
     }
 
-    private int guarded(Step step) throws IOException {
+    private int guarded(String action, Step step) throws IOException {
         try {
             return step.run();
         } catch (StartPrompt.MissingInputException _) {
             out.println(MessageCatalogue.format(prompt.locale(), "operator.actions.stopped", Map.of()));
             out.flush();
             return StartDialogue.EXIT_MISSING_INPUT;
-        } catch (StartPrompt.InterruptException _) {
-            return StartPrompt.EXIT_INTERRUPTED;
+        } catch (StartPrompt.InterruptException interrupt) {
+            return interrupt.leave(out, prompt.locale(), dialogueLabel(action));
         } catch (StartPrompt.StartLeftException _) {
             return 0;
         }
@@ -356,7 +356,9 @@ final class WorkActionDialogue {
     }
 
     private String dialogueLabel(String action) {
-        return MessageCatalogue.format(prompt.locale(), "operator.dialogue.label." + action, Map.of());
+        var key = "operator.dialogue.label." + action;
+        return MessageCatalogue.format(prompt.locale(),
+                            MessageCatalogue.hasKey(prompt.locale(), key) ? key : "operator.dialogue.label.act", Map.of());
     }
 
 

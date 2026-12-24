@@ -249,7 +249,8 @@ public final class ActionMenus {
         return switch (action) {
             case "pause" -> text(locale, "control.plan.pause") + ELLIPSIS;
             case "start" -> text(locale, "control.plan.start");
-            case ACTION_CANCEL -> text(locale, "control.plan.cancel") + ELLIPSIS;
+            case ACTION_CANCEL -> MessageCatalogue.format(locale, "operator.actions.cancel.confirm",
+                                Map.of("action", ACTION_CANCEL)) + ELLIPSIS;
             case "abandon" -> text(locale, "control.plan.abandon") + ELLIPSIS;
             case "chat" -> text(locale, KEY_PLAN_CHAT) + ELLIPSIS;
             case "settings" -> text(locale, "control.plan.settings") + ELLIPSIS;

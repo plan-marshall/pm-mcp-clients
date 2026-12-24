@@ -101,7 +101,7 @@ pm › plan add
   Id     [codeberg-provider-issues] ← from the title
 Start the plan? [Enter]   e) edit   ?   › ⏎
 ✓ codeberg-provider-issues has started
-    f) Follow it   b) back to the project
+    f) Follow it   b) back to the project   ?   › ⏎
 pm ›
 ----
 
@@ -114,7 +114,7 @@ pm ›
 * `l` lists the unclaimed lessons, numbered (<<lesson>>); `c` shows the local changes as files with their counts of lines before they are added (<<local-changes>>).
 * `b) back` is named and taken exactly where the entry's links carry `back`: in the sources of a plan with no source stored, never in an epic's and never in those of a follow-up, which starts with its description.
 * *Chat that is not offered* answers `h` with `Chat is not available yet: <reason>`. The reason is the start's own guard (`start.chat.waits`) or one of the specification's closed codes, each said in a sentence of the interface language (`start.chat.disabled.role_undefined`, `.role_unqualified`, `.no_planning_role`); a code the client does not know gets a neutral sentence (`start.chat.disabled.unknown`), and the raw code is never printed.
-* _Follow it_ opens the plan's view (xref:16-plan-view.adoc[The Plan View]); _back to the project_ opens the project's actions in the explorer.
+* _Follow it_ (`f`) opens the plan's view (xref:16-plan-view.adoc[The Plan View]); _back to the project_ (`b`) opens the project's actions in the explorer. The plan has started, so `Enter`, `q`, `Ctrl+C` and the end of the input leave without another word, and with `--no-input` nothing is asked.
 * What the plan needs and has no value for (its posture, its base branch) is not asked here: where no level sets it, the plan's first phase asks it in one operator wait, `init.options`, before the base is stamped (link:../../../../pm-mcp-core/doc/specification/state-catalogue/02-plan-phases-1-3.adoc[State Catalogue, Phase 1]); the answer is the plan's own value.
 
 [#create-failed]
@@ -240,11 +240,11 @@ With `--no-input` an unscreened source stops the run like a flagged one.
 ----
 [1/2] Sources · What does the plan start from?
   … c
-  Local changes of /home/oliver/git/pm-mcp-clients against main
-    M  pm-relay/src/main/java/…/Reconnect.java           +42   −7
-    M  pm-relay/src/test/java/…/ReconnectTest.java       +88   −0
-    A  doc/design/relay.adoc                             +31
-    D  pm-relay/src/main/java/…/OldBackoff.java                −54
+  Local changes of pm-mcp-clients against main
+    pm-relay/src/main/java/…/Reconnect.java           +42      −7
+    pm-relay/src/test/java/…/ReconnectTest.java       +88      −0
+    doc/design/relay.adoc                             +31      −0
+    pm-relay/src/main/java/…/OldBackoff.java           +0     −54
   Add the local changes? [Enter]   n) not now   ?   › ⏎
     ✓  local changes   4 files, +161 −61   stored · captured when the plan starts
   A plan that lands local changes starts from them alone, with descriptions and documents at most.
@@ -261,7 +261,7 @@ Start the plan? [Enter]   e) edit   ?   › ⏎
 pm ›
 ----
 
-* `source-local-changes.preview` lists the changed files against the branch with their counts of lines; `n` leaves them out, and nothing is recorded. With no local changes left when the preview runs, the source fails with `the checkout has no local changes any more`, to be removed.
+* `source-local-changes.preview` lists the changed files against the branch with their counts of lines (the preview carries no kind of change, so none is shown); `n` leaves them out, and nothing is recorded. With no local changes left when the preview runs, the source fails with `the checkout has no local changes any more`, to be removed.
 * At creation the changes are captured and landed as link:../shared/starting-work.adoc#local-changes[Starting Work, Local Changes] says; the creation names a file changed since the preview.
 * *A landing that commits*: a plan from the local changes needs a landing that commits them. While the project's landing in force is `landing.files`, `start.sources` does not offer the local changes: the key is left out, and the line below the keys names the reason and the project's setting `landing`, which the operator changes in the project's settings (`project setup <project_id>`; link:../shared/starting-work.adoc#landing-refused[Starting Work, A Landing That Does Not Fit]):
 
@@ -299,7 +299,7 @@ Chat · a new plan in pm-mcp-clients · with refine · the request   an empty li
   Proposed addition to the description
   + Comments are read with the issue. Pull requests of Codeberg are out of
   + scope for this plan.
-Accept?   [Enter] accept   r) reject   › ⏎
+Accept? [Enter]   r) reject   ?   › ⏎
     ✓  description stored
   you  › ⏎
 Left the chat; it stays with a new plan in pm-mcp-clients.
@@ -370,7 +370,7 @@ pm › epic add
 Follow it? [Enter]   q) leave   ?   › ⏎
 ----
 
-* `epic add --adopt <epic_id>` adopts as one shell command. The lines are `start.epic.adopt.offer`, `operator.start.adopt.option` with the key `operator.start.key.adopt`, `operator.start.adopt.done`, and `operator.start.follow`.
+* `epic add --adopt <epic_id>` adopts as one shell command. The lines are `start.epic.adopt.offer`, `operator.start.adopt.option` with the key `operator.start.key.adopt`, `operator.start.adopt.done`, and `start.adopt.follow`.
 * Where the ledger cannot be adopted (`start-epic.adopt-failed`), the cause is printed (`start.epic.adopt.failed`) with `t) try again`, `b) back` to ①, and `x) abandon`.
 
 [#decomposition]
@@ -404,7 +404,7 @@ Accept? [Enter]   i) instruct again   x) discard   ?   › ⏎
   1-4) open a plan   +) add a plan   h) chat   r) draft again   Enter) agree   › ⏎
 ✓ relay-hardening: 2 workstreams, 4 plans committed
     started: relay-reconnect-backoff (1 of 1 at once)
-    f) Follow it   b) back to the project
+    f) Follow it   b) back to the project   ?   › ⏎
 pm ›
 ----
 

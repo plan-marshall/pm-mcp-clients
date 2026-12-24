@@ -498,7 +498,7 @@ public final class StateDialogue {
         if (before == ChoicePrompt.CancelState.INTERRUPT) {
             finishProgress(progress);
             printStopLine(frame);
-            throw new StartPrompt.InterruptException();
+            throw new StartPrompt.InterruptException(true);
         }
         if (before == ChoicePrompt.CancelState.INPUT_CLOSED) {
             finishProgress(progress);
@@ -510,7 +510,7 @@ public final class StateDialogue {
         if (after == ChoicePrompt.CancelState.INTERRUPT) {
             finishProgress(progress);
             printStopLine(frame);
-            throw new StartPrompt.InterruptException();
+            throw new StartPrompt.InterruptException(true);
         }
         if (after == ChoicePrompt.CancelState.INPUT_CLOSED) {
             finishProgress(progress);
@@ -519,7 +519,7 @@ public final class StateDialogue {
         if (next == null) {
             finishProgress(progress);
             printStopLine(frame);
-            throw new StartPrompt.InterruptException();
+            throw new StartPrompt.InterruptException(true);
         }
         if (!next.links().isEmpty() || next.isFinal()) {
             finishProgress(progress);

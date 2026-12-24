@@ -81,6 +81,7 @@ public final class EntryFlow {
     private final OperatorContext context;
     private final List<OnboardingAspect> aspects;
     private boolean dialogueStopped;
+    private boolean dialogueRan;
     private final List<String> stepKeys;
 
     /**
@@ -105,6 +106,13 @@ public final class EntryFlow {
      */
     public List<OnboardingAspect> aspects() {
         return aspects;
+    }
+
+    /**
+     * @return whether the entry ran the machine's onboarding, whose last lines say how to go on
+     */
+    boolean dialogueRan() {
+        return dialogueRan;
     }
 
     /**
@@ -601,6 +609,7 @@ public final class EntryFlow {
                             (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId).style(style)).style(style)
                             .suppressEntryIntro(introAlreadyShown);
         dialogueStopped = false;
+        dialogueRan = true;
         try {
             dialogue.run();
         } catch (StartPrompt.StartLeftException | StartPrompt.MissingInputException _) {

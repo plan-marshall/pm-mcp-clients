@@ -15,10 +15,12 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
@@ -1071,8 +1073,9 @@ public final class PlanCommand implements Callable<Integer> {
             String point;
             try {
                 point = point(out);
-            } catch (StartPrompt.InterruptException _) {
-                return StartPrompt.EXIT_INTERRUPTED;
+            } catch (StartPrompt.InterruptException interrupt) {
+                return interrupt.leave(out, context.locale(), MessageCatalogue.format(context.locale(),
+                                    "operator.dialogue.label.pause", Map.of()));
             } catch (StartPrompt.StartLeftException _) {
                 return 0;
             }
@@ -2032,14 +2035,36 @@ public final class PlanCommand implements Callable<Integer> {
 
         private void printSettings(PrintWriter out, PlanSettingsRecord settings) {
             var locale = context.locale();
-            out.println(MessageCatalogue.format(locale, "control.settings.title", Map.of("plan", planId)));
+            out.println(OperatorStyle.of(context).paint(Style.Role.PLACE,
+                                MessageCatalogue.format(locale, "control.settings.title", Map.of("plan", planId))));
             for (var entry : settings.values()) {
                 out.printf("  %-18s %-28s %s%n",
-                                    entry.aspect(),
-                                    entry.value() != null ? OutputSafety.stripControlSequences(entry.value()) : Glyphs.EM_DASH,
+                                    SettingNames.aspect(locale, entry.aspect()),
+                                    entry.value() != null ? SettingNames.value(locale, entry.value()) : Glyphs.EM_DASH,
                                     MessageCatalogue.format(locale, "control.settings.origin", Map.of("origin", entry.origin())));
             }
+            for (var command : changeCommands(settings)) {
+                out.println(MessageCatalogue.format(locale, "operator.plan.settings.change", Map.of("command", command)));
+            }
             out.flush();
+        }
+
+        /**
+         * @param settings the plan's settings
+         * @return for each group the plan has values in, the verb that changes them
+         *         ({@code 19-actions.adoc#settings}); the integrations have no {@code config} verb, so
+         *         their value is set with this one
+         */
+        private Set<String> changeCommands(PlanSettingsRecord settings) {
+            var commands = new LinkedHashSet<String>();
+            for (var entry : settings.values()) {
+                var group = PlanSettingsDialogue.groupOf(entry.aspect());
+                commands.add(PlanSettingsDialogue.GROUP_INTEGRATIONS.equals(group)
+                                    ? "plan settings " + planId + " --set "
+                                                        + OutputSafety.stripControlSequences(entry.aspect()) + "=\u2026"
+                                    : "config " + group + " --plan " + planId);
+            }
+            return commands;
         }
     }
 }

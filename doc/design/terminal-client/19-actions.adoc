@@ -137,13 +137,24 @@ Applies where fix-relay next reads it; the plan's version becomes 7.
 
 pm › config plan-defaults --plan fix-relay
 Plan defaults · plan fix-relay
-  Landing   1) landing.pull-request ← from the project   2) landing.main   3) landing.files
+  Landing   1) Pull request ← from the project   2) Main branch   3) Files only
   …   › 2
-landing.main is refused: the base branch of pm-mcp-clients is protected
-  Landing   1) landing.pull-request ← from the project   2) landing.main   3) landing.files
+Main branch is refused: the base branch of pm-mcp-clients is protected
+  Landing   1) Pull request ← from the project   2) Main branch   3) Files only
   …   › 3
 Too late: fix-relay is landing; the new version would not contain where it is. Nothing changed.
 pm ›
+----
+
+`plan settings <plan_id>` prints every value under its catalogue name with its origin, and below them the verb that changes each group:
+
+[source,text]
+----
+pm › plan settings fix-relay
+Settings · fix-relay
+  Landing            Pull request                 from the project
+  …
+Change a value: config plan-defaults --plan fix-relay
 ----
 
 * A refused value prints its reason and asks the value again; `--no-input` stops there with the reason.

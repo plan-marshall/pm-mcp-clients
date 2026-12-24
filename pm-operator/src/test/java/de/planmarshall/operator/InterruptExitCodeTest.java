@@ -148,6 +148,7 @@ class InterruptExitCodeTest {
 
         assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString());
         assertEquals(130, code, out.toString());
+        assertLeftOnce("Left the pause. Nothing was sent.");
         assertNoAct(server);
     }
 
@@ -167,6 +168,7 @@ class InterruptExitCodeTest {
 
         assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString());
         assertEquals(130, code, out.toString());
+        assertLeftOnce("Left the hold of " + subject + ". Nothing was sent.");
         assertNoAct(server);
     }
 
@@ -185,6 +187,7 @@ class InterruptExitCodeTest {
                             () -> ReviewDialogue.run(context, new PrintWriter(out), epic, "findings", false));
 
         assertEquals(130, code, out.toString());
+        assertLeftOnce("Left the review of " + epic + ". What was decided stays; the rest stays open.");
         assertNoAct(server);
     }
 
@@ -197,6 +200,7 @@ class InterruptExitCodeTest {
                             new PrintWriter(new StringWriter()), "plan", "pause", subject));
 
         assertEquals(130, code, out.toString());
+        assertLeftOnce("Left the pause. Nothing was sent.");
         assertNoAct(server);
     }
 
@@ -215,6 +219,7 @@ class InterruptExitCodeTest {
                             new PrintWriter(new StringWriter()), "project", "release", project, "--yes"));
 
         assertEquals(130, code, out.toString());
+        assertLeftOnce("Left the release. Nothing was sent.");
         assertNoAct(server);
     }
 
@@ -227,6 +232,7 @@ class InterruptExitCodeTest {
                             new PrintWriter(new StringWriter()), "plan", "cancel", subject));
 
         assertEquals(130, code, out.toString());
+        assertLeftOnce("Left the cancellation. Nothing was sent.");
         assertNoAct(server);
     }
 
@@ -256,6 +262,7 @@ class InterruptExitCodeTest {
         });
 
         assertEquals(130, code, out.toString());
+        assertLeftOnce(". Nothing was sent. Enter continues the setup.");
         assertNoAct(server);
     }
 
@@ -274,7 +281,15 @@ class InterruptExitCodeTest {
                             new PrintWriter(new StringWriter()), "project", "setup", project));
 
         assertEquals(130, code, out.toString());
+        assertLeftOnce(". Nothing was sent. Enter continues the setup.");
         assertNoAct(server);
+    }
+
+    /** The interrupt says where the dialogue stopped, once. */
+    private void assertLeftOnce(String line) {
+        var text = out.toString();
+        assertTrue(text.contains(line), text);
+        assertEquals(text.indexOf("Left "), text.lastIndexOf("Left "), "the dialogue is left once: " + text);
     }
 
     /**
