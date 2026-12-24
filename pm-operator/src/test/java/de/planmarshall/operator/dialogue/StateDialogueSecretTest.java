@@ -148,6 +148,30 @@ class StateDialogueSecretTest {
         assertTrue(trace.shows(prompt), "the prompt names the field");
     }
 
+    @Test
+    @DisplayName("is asked again when nothing was typed, and is then sent")
+    void anEmptySecretIsAskedAgain() throws Exception {
+        var secret = Generators.letterStrings(8, 40).next();
+
+        var trace = run("en", "\"value\":\"secret\"", "\n\n" + secret + "\n");
+
+        assertAll(
+                            () -> assertTrue(trace.shows("Type the value; an empty one is not sent."), "the client says why it asks again"),
+                            () -> assertEquals(1, trace.bodies().size(), "one request"),
+                            () -> assertTrue(trace.bodies().stream().anyMatch(body -> secret.equals(body.get("value"))),
+                                                "the request carries the value"));
+    }
+
+    @Test
+    @DisplayName("is left out of the request when it is optional and nothing was typed")
+    void anOptionalSecretIsLeftOut() throws Exception {
+        var trace = run("en", "\"value\":\"secret[8..200]?\"", "\n\n");
+
+        assertAll(
+                            () -> assertEquals(1, trace.bodies().size(), "one request"),
+                            () -> assertFalse(trace.bodies().getFirst().containsKey("value"), "the request has no such field"));
+    }
+
     @ParameterizedTest(name = "{0}: {1} characters")
     @CsvSource(delimiter = '|', value = {
                         "en|7|The value needs 8 to 20 characters. It was not sent.",
