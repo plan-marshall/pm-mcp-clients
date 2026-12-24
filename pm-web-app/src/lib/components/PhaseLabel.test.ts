@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import path from 'node:path';
 import { render } from '@testing-library/svelte';
 import PhaseLabel, { PHASES, ROLES } from './PhaseLabel.svelte';
+import { workflowIconUrl } from '../icons/workflowIcons';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { ruleOf, styleOf } from '../../test/templateStyle';
@@ -21,8 +22,16 @@ function useCatalogue(locale: 'en' | 'de'): void {
 }
 
 describe('PhaseLabel', () => {
-  it('carries the six phases of the workflow visual language', () => {
-    expect([...PHASES]).toEqual(['init', 'refine', 'outline', 'plan', 'execute', 'finalize']);
+  it('carries the seven phases in the order of the workflow', () => {
+    expect([...PHASES]).toEqual([
+      'init',
+      'refine',
+      'outline',
+      'plan',
+      'execute',
+      'sanity-check',
+      'finalize',
+    ]);
   });
 
   it.each(['en', 'de'] as const)('draws each phase with its icon and its word in %s', (locale) => {
@@ -38,6 +47,19 @@ describe('PhaseLabel', () => {
       unmount();
     }
   });
+
+  it.each(['en', 'de'] as const)(
+    'draws sanity-check by its word, with the neutral workflow icon, in %s',
+    (locale) => {
+      useCatalogue(locale);
+      const { container } = render(PhaseLabel, { props: { phase: 'sanity-check' } });
+
+      expect(container.querySelector('.phase-label__word')).toHaveTextContent('sanity-check');
+      expect(container.querySelector('[data-workflow-icon]')?.getAttribute('style')).toContain(
+        workflowIconUrl('workflow.default'),
+      );
+    },
+  );
 
   it.each([
     ['en', 'execute · implement'],

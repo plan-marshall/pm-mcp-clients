@@ -3128,6 +3128,62 @@ class WorkChatDialogueTest {
             assertEquals(List.of("alpha", "beta", "gamma"), outcomeRef.get().heldLines());
         }
 
+        @Test
+        @Timeout(30)
+        @DisplayName("a line half typed when the reply ends stands in the next first line, and nothing of it is sent")
+        void halfTypedLineStandsInTheNextFirstLine() throws Exception {
+            var half = Generators.letterStrings(6, 12).next();
+            var rest = Generators.letterStrings(6, 12).next();
+            var replyMayEnd = new CountDownLatch(1);
+            var posted = new CopyOnWriteArrayList<String>();
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        assertTrue(replyMayEnd.await(10, TimeUnit.SECONDS));
+                        stream.send("chat.turn.completed",
+                                            eventData("chat.turn.completed", SUBJECT, replyPayload()));
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat/turns")) {
+                    posted.add(request.bodyText());
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, emptyChat());
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(new StringWriter())) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                term.type("hi\n\n");
+                awaitWritingPrompt(term, 1);
+                term.type(half);
+                assertTrue(term.awaitOutput(half, 1, 5000), term.rawOutput());
+
+                replyMayEnd.countDown();
+
+                var kept = term.awaitOutput(half, 2, 5000);
+                var postedBeforeEnter = List.copyOf(posted);
+                term.type(rest + "\n\n");
+                term.endOfInput();
+                runner.join(5000);
+                assertAll(
+                                    () -> assertTrue(kept, "the next first line shows the half-typed one: " + term.rawOutput()),
+                                    () -> assertEquals(1, postedBeforeEnter.size(), postedBeforeEnter.toString()),
+                                    () -> assertEquals(2, posted.size(), posted.toString()),
+                                    () -> assertTrue(posted.getLast().contains(half + rest), posted.getLast()));
+            }
+        }
+
         /**
          * Waits until the writing prompt has been drawn {@code expected} times: one draw per line the
          * input loop has read and handed over.
@@ -3138,9 +3194,10 @@ class WorkChatDialogueTest {
         }
 
         @ParameterizedTest(name = "phase {0}, scope {1}, kind {2} -> no-proposal printed {3}")
-        @CsvSource({"outline,plan,plan,true", "execute,plan,plan,false", "finalize,plan,plan,false",
+        @CsvSource({"outline,plan,plan,true", "execute,plan,plan,false", "sanity-check,plan,plan,true",
+                            "finalize,plan,plan,false",
                             "outline,archive,plan,false", "outline,plan,epic,false"})
-        @DisplayName("the no-proposal notice is said once and only before the revision window")
+        @DisplayName("the no-proposal notice is said once and only outside the revision window")
         void noProposalNoticeIsPhaseAware(String phase, String scope, String kind, boolean expected) throws Exception {
             var path = new AtomicInteger();
             var empty = chatJson(kind, scope, phase, "");

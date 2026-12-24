@@ -11,6 +11,7 @@ package de.planmarshall.operator.planview;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -48,12 +49,15 @@ public final class WorkerActivityLevel {
     private final String nodeId;
     private String taskState;
     private final Clock clock;
-    private final Set<EntryKey> openedEntries = new HashSet<>();
+    /** The name of each entry the level holds, in the order of the entries; a name is given once. */
+    private final List<Long> names = new ArrayList<>();
+    private final Set<Long> openedEntries = new HashSet<>();
+    private long nextName;
 
     /**
-     * An opened entry, keyed by its content and its occurrence counted from the journal's tail so
-     * that trimming older entries keeps the expansion on the occurrence that survived, while two
-     * equal occurrences still open separately.
+     * What identifies an entry across two reads: its content and its occurrence counted from the
+     * journal's tail, so that a journal that gave up its oldest entries keeps the name of the
+     * occurrence that survived, while two equal occurrences still have a name each.
      */
     private record EntryKey(ActivityEntry entry, int reverseOccurrence) {
     }
@@ -119,6 +123,7 @@ public final class WorkerActivityLevel {
         this.nodeId = nodeId != null ? nodeId : "";
         this.activity = Objects.requireNonNull(activity, "activity");
         this.taskState = taskState != null && !taskState.isBlank() ? taskState : "running";
+        nameEntries(Map.of());
     }
 
     /** @return the task's activity as last read */
@@ -209,15 +214,33 @@ public final class WorkerActivityLevel {
     private void add(ActivityEntry entry) {
         var entries = new ArrayList<>(activity.entries());
         entries.add(entry);
-        // An opened entry is keyed by its occurrence counted from the tail: an equal entry below it
-        // moves that count by one, so the expansion stays on the row the operator opened.
-        var moved = new HashSet<EntryKey>();
-        for (var key : openedEntries) {
-            moved.add(key.entry().equals(entry) ? new EntryKey(key.entry(), key.reverseOccurrence() + 1) : key);
-        }
-        openedEntries.clear();
-        openedEntries.addAll(moved);
+        names.add(nextName++);
         this.activity = withEntries(activity, entries);
+    }
+
+    /** @return the name of each entry held, by what identifies the entry across two reads */
+    private Map<EntryKey, Long> namesByKey() {
+        var held = new HashMap<EntryKey, Long>();
+        var entries = activity.entries();
+        for (int index = 0; index < entries.size(); index++) {
+            held.put(entryKey(entries, index), names.get(index));
+        }
+        return held;
+    }
+
+    /**
+     * Names the entries the level holds now: an entry held before keeps its name, and a new one gets
+     * a name no entry had, so that no name moves to another entry.
+     *
+     * @param held the names of the entries held before
+     */
+    private void nameEntries(Map<EntryKey, Long> held) {
+        names.clear();
+        var entries = activity.entries();
+        for (int index = 0; index < entries.size(); index++) {
+            var name = held.get(entryKey(entries, index));
+            names.add(name != null ? name : nextName++);
+        }
     }
 
     private static TaskActivity withEntries(TaskActivity activity, List<ActivityEntry> entries) {
@@ -232,8 +255,9 @@ public final class WorkerActivityLevel {
         // position lies above every position of the answer is not lost by the answer.
         // The answer of an empty journal has the highest position 0, below every held one. The
         // entries are put back as they stood: none of them is new, so no opened entry moves.
+        var held = namesByKey();
         long answered = fresh.entries().stream().mapToLong(ActivityEntry::seq).max().orElse(0L);
-        var newer = activity.entries().stream().filter(held -> held.seq() > answered).toList();
+        var newer = activity.entries().stream().filter(entry -> entry.seq() > answered).toList();
         if (newer.isEmpty()) {
             this.activity = fresh;
         } else {
@@ -241,12 +265,8 @@ public final class WorkerActivityLevel {
             entries.addAll(newer);
             this.activity = withEntries(fresh, entries);
         }
-        var surviving = new HashSet<EntryKey>();
-        var entries = activity.entries();
-        for (int index = 0; index < entries.size(); index++) {
-            surviving.add(entryKey(entries, index));
-        }
-        openedEntries.retainAll(surviving);
+        nameEntries(held);
+        openedEntries.retainAll(names);
     }
 
     /**
@@ -279,12 +299,38 @@ public final class WorkerActivityLevel {
             return false;
         }
         try {
-            var index = Integer.parseInt(rowId.substring(ENTRY_PREFIX.length()));
-            var entries = activity.entries();
-            return index >= 0 && index < entries.size() && openedEntries.add(entryKey(entries, index));
+            var name = Long.valueOf(rowId.substring(ENTRY_PREFIX.length()));
+            return names.contains(name) && openedEntries.add(name);
         } catch (NumberFormatException _) {
             return false;
         }
+    }
+
+    /**
+     * Finds the entry the selection goes to when its own entry is gone after a new read.
+     *
+     * @param before the rows before the read, with the selected one
+     * @param goneId the id of the selected row
+     * @param after  the rows after the read
+     * @return the id of the entry that stood nearest and is left, the later one of two as near; the
+     *         oldest entry of the new read when none is left; {@code null} when there is no entry, or
+     *         when the row was no entry or is still there
+     */
+    public static @Nullable String nearestEntryLeft(List<TuiRow> before, String goneId, List<TuiRow> after) {
+        var left = after.stream().map(TuiRow::id).filter(WorkerActivityLevel::isEntryRowId).toList();
+        if (!isEntryRowId(goneId) || left.contains(goneId) || left.isEmpty()) {
+            return null;
+        }
+        var ids = before.stream().map(TuiRow::id).toList();
+        int gone = ids.indexOf(goneId);
+        for (int distance = 1; distance < ids.size(); distance++) {
+            for (int index : new int[]{gone + distance, gone - distance}) {
+                if (index >= 0 && index < ids.size() && left.contains(ids.get(index))) {
+                    return ids.get(index);
+                }
+            }
+        }
+        return left.getFirst();
     }
 
     private static EntryKey entryKey(List<ActivityEntry> entries, int index) {
@@ -328,9 +374,10 @@ public final class WorkerActivityLevel {
         }
         for (var line : lines) {
             var text = line.text();
-            var details = openedEntries.contains(entryKey(entries, line.entryIndex()))
+            var name = names.get(line.entryIndex());
+            var details = openedEntries.contains(name)
                                 ? String.join("\n", wrap(text, Math.max(20, columns - WRAP_MARGIN))) : null;
-            rows.add(new TuiRow(ENTRY_PREFIX + line.entryIndex(), List.of(TuiSegment.plain(text)), details,
+            rows.add(new TuiRow(ENTRY_PREFIX + name, List.of(TuiSegment.plain(text)), details,
                                 false, false));
         }
         return rows;

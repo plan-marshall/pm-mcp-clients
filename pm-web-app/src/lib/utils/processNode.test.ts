@@ -113,7 +113,7 @@ describe('getNodeKindIcon', () => {
   it.each([
     ['a state', { node_id: 'execute.envelope', title: 'execute.envelope', kind: 'state' }],
     ['the sanity-check root', { node_id: 'sanity-check', title: 'sanity-check', kind: 'state' }],
-    ['a phase outside the six', { node_id: 'sanity-check', title: 'sanity-check', kind: 'phase' }],
+    ['a phase without a drawing of its own', { node_id: 'sanity-check', title: 'sanity-check', kind: 'phase' }],
     ['an unknown sub-workflow', { node_id: 'no-such-unit', title: 'x', kind: 'sub_workflow' }],
   ])('draws %s with the neutral workflow icon', (_case, overrides) => {
     expect(getNodeKindIcon(nodeIn('planned', overrides))).toBe('workflow.default');

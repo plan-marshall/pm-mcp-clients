@@ -338,8 +338,8 @@ class MessageCatalogueTest {
     }
 
     @ParameterizedTest(name = "phase.name.{0} is ''{0}'' in both languages")
-    @DisplayName("Carries the six phase words of texts-and-languages.adoc, phases")
-    @ValueSource(strings = {"init", "refine", "outline", "plan", "execute", "finalize"})
+    @DisplayName("Carries the seven phase words of texts-and-languages.adoc, phases")
+    @ValueSource(strings = {"init", "refine", "outline", "plan", "execute", "sanity-check", "finalize"})
     void shouldCarryThePhaseWords(String phase) {
         var key = "phase.name." + phase;
 

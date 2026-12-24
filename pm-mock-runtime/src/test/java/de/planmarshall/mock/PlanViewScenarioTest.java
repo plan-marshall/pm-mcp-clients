@@ -126,7 +126,7 @@ class PlanViewScenarioTest {
         @Test
         @DisplayName("serves a plan in each phase")
         void eachPhase() throws Exception {
-            for (var phase : List.of("init", "refine", "outline", "plan", "execute", "finalize")) {
+            for (var phase : List.of("init", "refine", "outline", "plan", "execute", "sanity-check", "finalize")) {
                 try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#process.phase." + phase)) {
                     var tree = ProcessTree.fromJson(
                             get(runtime, "/api/v1/plans/fix-relay/process").bodyText());

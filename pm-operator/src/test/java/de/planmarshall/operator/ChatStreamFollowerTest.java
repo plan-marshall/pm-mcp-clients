@@ -9,8 +9,10 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -27,8 +29,10 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 
 import de.planmarshall.api.chat.ChatEndedEvent;
@@ -40,6 +44,7 @@ import de.planmarshall.operator.tui.VirtualScreenTerminal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -57,6 +62,9 @@ import org.junit.jupiter.api.condition.OS;
 class ChatStreamFollowerTest {
 
     private static final String SUBJECT = "fix-relay";
+
+    /** A part of the prompt the operator types at while the role writes. */
+    private static final String WRITING = "the reply goes on";
 
     private RuntimeFixture fixture;
     private VirtualScreenTerminal virtual;
@@ -264,6 +272,109 @@ class ChatStreamFollowerTest {
             var pending = follower.drainNotices();
             assertEquals(1, pending.notices().size(), pending.toString());
             assertTrue(pending.ends().isEmpty(), pending.toString());
+        }
+    }
+
+    @Nested
+    @DisplayName("what is typed while the role writes")
+    class TypedWhileTheRoleWrites {
+
+        private static final String CTRL_C = "\u0003";
+
+        private final CountDownLatch typed = new CountDownLatch(1);
+        private final AtomicReference<ChatStreamFollower.Outcome> outcome = new AtomicReference<>();
+        private final AtomicReference<StartPrompt.InterruptException> interrupt = new AtomicReference<>();
+
+        /** Serves a reply that starts at once and ends when {@link #typed} is counted down. */
+        private void serveAReply() throws IOException {
+            fixture.start((request, response) -> {
+                if (request.target().endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        stream.send("chat.turn.started", eventData("chat.turn.started", started()));
+                        if (typed.await(10, TimeUnit.SECONDS)) {
+                            stream.send("chat.turn.completed",
+                                                eventData("chat.turn.completed", message("C-1", "T-2", "Answer")));
+                        }
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+        }
+
+        private Thread follow(ChatStreamFollower follower) {
+            var reader = new StartPrompt(context, new PrintWriter(new StringWriter()), "en_US.UTF-8", false).reader();
+            return Thread.ofPlatform().start(() -> {
+                try {
+                    outcome.set(follower.followReply(reader, "C-1", "T-1", "replan", new HashSet<>()));
+                } catch (StartPrompt.InterruptException e) {
+                    interrupt.set(e);
+                }
+            });
+        }
+
+        /** Types the text and waits until the line editor drew it, which proves that it took it. */
+        private void typeHalf(String text) throws InterruptedException {
+            virtual.type(text);
+            assertTrue(virtual.awaitOutput(text, 1, 5000), virtual.rawOutput());
+        }
+
+        @Test
+        @DisplayName("and not entered when the reply ends is kept as it stands, its last space included")
+        void keepsAHalfTypedLine() throws Exception {
+            var half = Generators.letterStrings(6, 12).next() + " " + Generators.letterStrings(6, 12).next();
+            serveAReply();
+            try (var follower = open()) {
+                var following = follow(follower);
+                assertTrue(virtual.awaitOutput(WRITING, 1, 5000), virtual.rawOutput());
+                typeHalf(half);
+
+                typed.countDown();
+                following.join(5000);
+
+                assertEquals(List.of(half), outcome.get().heldLines());
+            }
+        }
+
+        @Test
+        @DisplayName("stands behind the lines entered before it, in order")
+        void keepsAHalfTypedLineBehindTheEnteredOnes() throws Exception {
+            var entered = Generators.letterStrings(6, 12).next();
+            var half = Generators.letterStrings(13, 20).next();
+            serveAReply();
+            try (var follower = open()) {
+                var following = follow(follower);
+                assertTrue(virtual.awaitOutput(WRITING, 1, 5000), virtual.rawOutput());
+                virtual.type(entered + "\n");
+                typeHalf(half);
+
+                typed.countDown();
+                following.join(5000);
+
+                assertEquals(List.of(entered, half), outcome.get().heldLines());
+            }
+        }
+
+        @Test
+        @DisplayName("is given up by Ctrl+C, which interrupts the chat as it did")
+        void ctrlCStillInterrupts() throws Exception {
+            serveAReply();
+            try (var follower = open()) {
+                var following = follow(follower);
+                assertTrue(virtual.awaitOutput(WRITING, 1, 5000), virtual.rawOutput());
+                typeHalf(Generators.letterStrings(6, 12).next());
+
+                virtual.type(CTRL_C);
+                following.join(5000);
+
+                assertAll(
+                                    () -> assertNotNull(interrupt.get(), "Ctrl+C interrupts the chat"),
+                                    () -> assertNull(outcome.get(), "no outcome, so nothing is held or sent"));
+            } finally {
+                typed.countDown();
+            }
         }
     }
 

@@ -6170,6 +6170,232 @@
       },
       "links": {}
     },
+    "process.phase.sanity-check": {
+      "representation": {
+        "scope": {
+          "kind": "workspace",
+          "project_id": "pm-mcp-clients"
+        },
+        "state": {
+          "state_id": "process.phase.sanity-check"
+        },
+        "facts": {
+          "summary": "A plan in the sanity check",
+          "runtime": {
+            "routes": {
+              "GET /api/v1/plans/fix-relay/process": {
+                "plan_id": "fix-relay",
+                "title": "Fix Relay Transport",
+                "project": {
+                  "project_id": "pm-mcp-clients",
+                  "display_name": "pm-mcp-clients",
+                  "link": "/api/v1/projects/pm-mcp-clients"
+                },
+                "epic": {
+                  "epic_id": "relay-hardening",
+                  "title": "Relay Hardening",
+                  "link": "/api/v1/epics/relay-hardening/process"
+                },
+                "current_phase": "sanity-check",
+                "phase_state": "running",
+                "activity": "sanity-check",
+                "needs_operator": false,
+                "instance_version": 1,
+                "tokens_so_far": {
+                  "total": 412000,
+                  "input": 380000,
+                  "output": 32000,
+                  "floor": true,
+                  "tasks_total": 17,
+                  "tasks_measured": 15,
+                  "none_yet": false,
+                  "not_measured": false
+                },
+                "nodes": [
+                  {
+                    "node_id": "init",
+                    "title": "phase init",
+                    "kind": "phase",
+                    "state": "done",
+                    "run_count": 1,
+                    "current_run": 1,
+                    "duration_seconds": 120,
+                    "sub_nodes": [],
+                    "leaf_tasks": []
+                  },
+                  {
+                    "node_id": "refine",
+                    "title": "phase refine",
+                    "kind": "phase",
+                    "state": "done",
+                    "run_count": 1,
+                    "current_run": 1,
+                    "duration_seconds": 120,
+                    "sub_nodes": [],
+                    "leaf_tasks": []
+                  },
+                  {
+                    "node_id": "outline",
+                    "title": "phase outline",
+                    "kind": "phase",
+                    "state": "done",
+                    "run_count": 1,
+                    "current_run": 1,
+                    "duration_seconds": 120,
+                    "sub_nodes": [],
+                    "leaf_tasks": []
+                  },
+                  {
+                    "node_id": "plan",
+                    "title": "phase plan",
+                    "kind": "phase",
+                    "state": "done",
+                    "run_count": 1,
+                    "current_run": 1,
+                    "duration_seconds": 120,
+                    "sub_nodes": [],
+                    "leaf_tasks": []
+                  },
+                  {
+                    "node_id": "execute",
+                    "title": "phase execute",
+                    "kind": "phase",
+                    "state": "done",
+                    "run_count": 1,
+                    "current_run": 1,
+                    "duration_seconds": 120,
+                    "sub_nodes": [],
+                    "leaf_tasks": []
+                  },
+                  {
+                    "node_id": "sanity-check",
+                    "title": "phase sanity-check",
+                    "kind": "phase",
+                    "state": "running",
+                    "run_count": 1,
+                    "current_run": 1,
+                    "duration_seconds": 120,
+                    "sub_nodes": [],
+                    "leaf_tasks": []
+                  },
+                  {
+                    "node_id": "finalize",
+                    "title": "phase finalize",
+                    "kind": "phase",
+                    "state": "planned",
+                    "run_count": 0,
+                    "current_run": 0,
+                    "duration_seconds": 0,
+                    "sub_nodes": [],
+                    "leaf_tasks": []
+                  }
+                ],
+                "current_position_path": [
+                  "sanity-check"
+                ],
+                "duration_seconds": 7800
+              },
+              "GET /api/v1/projects/pm-mcp-clients": {
+                "project_id": "pm-mcp-clients",
+                "display_name": "pm-mcp-clients",
+                "plans": [
+                  {
+                    "plan_id": "fix-relay",
+                    "title": "Fix Relay Transport",
+                    "current_phase": "sanity-check",
+                    "phase_state": "running",
+                    "running_since": "2026-10-16T13:28:00Z",
+                    "phase_entered_at": "2026-10-16T15:13:00Z",
+                    "tasks_done": 3,
+                    "tasks_total": 3,
+                    "epic_id": "relay-hardening",
+                    "epic_title": "Relay Hardening",
+                    "change": {
+                      "files": 16,
+                      "insertions": 340,
+                      "deletions": 27,
+                      "unplanned": 2
+                    }
+                  },
+                  {
+                    "plan_id": "drop-legacy-api",
+                    "title": "Drop the legacy endpoints",
+                    "current_phase": "finalize",
+                    "phase_state": "waiting_for_you",
+                    "needs_operator_kind": "decision",
+                    "needs_operator_count": 1,
+                    "running_since": "2026-10-16T12:10:00Z",
+                    "phase_entered_at": "2026-10-16T15:05:00Z",
+                    "tasks_done": 4,
+                    "tasks_total": 4
+                  },
+                  {
+                    "plan_id": "relay-metrics",
+                    "title": "Relay metrics",
+                    "current_phase": "execute",
+                    "phase_state": "paused",
+                    "running_since": "2026-10-16T09:20:00Z",
+                    "phase_entered_at": "2026-10-16T14:20:00Z",
+                    "tasks_done": 8,
+                    "tasks_total": 8,
+                    "epic_id": "relay-hardening",
+                    "epic_title": "Relay Hardening"
+                  }
+                ],
+                "epics": [
+                  {
+                    "epic_id": "relay-hardening",
+                    "title": "Relay Hardening",
+                    "running_since": "2026-10-13T15:38:00Z",
+                    "running_plans_count": 1,
+                    "staged_plans_count": 3,
+                    "plans_done": 4,
+                    "plans_total": 9,
+                    "plans": [
+                      {
+                        "plan_id": "fix-relay",
+                        "title": "Fix Relay Transport",
+                        "current_phase": "sanity-check",
+                        "phase_state": "running",
+                        "running_since": "2026-10-16T13:28:00Z",
+                        "phase_entered_at": "2026-10-16T15:13:00Z",
+                        "tasks_done": 3,
+                        "tasks_total": 3,
+                        "epic_id": "relay-hardening",
+                        "epic_title": "Relay Hardening",
+                        "change": {
+                          "files": 16,
+                          "insertions": 340,
+                          "deletions": 27,
+                          "unplanned": 2
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "alongside_landings": [
+                  {
+                    "unit": "remediation.ci-failure",
+                    "state": "failed",
+                    "kind": "unit",
+                    "hold_kind": "landing_failed"
+                  },
+                  {
+                    "unit": null,
+                    "state": "running",
+                    "count": 2,
+                    "kind": "removal",
+                    "hold_kind": null
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "links": []
+      },
+      "links": {}
+    },
     "process.phase.finalize": {
       "representation": {
         "scope": {

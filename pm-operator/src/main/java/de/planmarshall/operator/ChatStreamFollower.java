@@ -444,13 +444,26 @@ final class ChatStreamFollower implements AutoCloseable {
         }
     }
 
+    /**
+     * Reads one line at the writing prompt.
+     *
+     * <p>The interrupt has two senders: the operator's {@code Ctrl+C} while the role writes, which
+     * interrupts the chat and gives up what was typed, and the end of the reply, which closes the
+     * prompt ({@link #joinInputThread}). At the end of the reply nobody gave the line up, so its
+     * part typed so far is held behind the entered lines, its spaces included.
+     *
+     * @param session the followed reply
+     * @return the entered line, or {@code null} when the prompt was closed without one
+     */
     private @Nullable String readWritingLine(FollowSession session) {
         try {
             return session.reader.readLine(session.writingPrompt);
-        } catch (UserInterruptException _) {
+        } catch (UserInterruptException e) {
             if (session.finished.compareAndSet(false, true)) {
                 session.interruptedByUser.set(true);
                 enqueue(StreamItem.WAKEUP);
+            } else {
+                session.hold(e.getPartialLine());
             }
             return null;
         } catch (EndOfFileException | IOError _) {
@@ -474,7 +487,7 @@ final class ChatStreamFollower implements AutoCloseable {
             session.finished.set(true);
             enqueue(StreamItem.WAKEUP);
             return false;
-        } else if (!line.isBlank()) {
+        } else {
             session.hold(line);
         }
         return true;
@@ -791,8 +804,11 @@ final class ChatStreamFollower implements AutoCloseable {
             return activeReplyTurnId;
         }
 
-        private synchronized void hold(String line) {
-            heldLines.add(line);
+        /** Keeps what was typed for the next first line; a blank text is nothing to keep. */
+        private synchronized void hold(@Nullable String text) {
+            if (text != null && !text.isBlank()) {
+                heldLines.add(text);
+            }
         }
 
         private synchronized List<String> heldLinesSnapshot() {

@@ -27,6 +27,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.EnumSet;
+import org.jspecify.annotations.Nullable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -40,13 +42,18 @@ import de.planmarshall.api.process.TaskActivity;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.operator.tui.TuiLayout;
+import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiViewStack;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("WorkerActivityLevel")
 @EnableGeneratorController
@@ -360,17 +367,54 @@ class WorkerActivityLevelTest {
         level.update(TaskActivity.fromJson(activity("", second, tail)));
         var afterTrim = level.rows("en", 120);
         assertAll(
-                            () -> assertNotNull(row(afterTrim, "activity:entry:0").details(),
+                            () -> assertNotNull(row(afterTrim, "activity:entry:1").details(),
                                                 "the entry that survived the trim keeps its expansion"),
-                            () -> assertNull(row(afterTrim, "activity:entry:1").details())
+                            () -> assertNull(row(afterTrim, "activity:entry:2").details())
         );
 
         level.update(TaskActivity.fromJson(activity("", tail)), "done");
         assertAll(
-                            () -> assertNull(row(level.rows("en", 120), "activity:entry:0").details(),
+                            () -> assertNull(row(level.rows("en", 120), "activity:entry:2").details(),
                                                 "a trimmed entry's expansion is released"),
                             () -> assertTrue(text(level).contains("done 6 min"), text(level))
         );
+    }
+
+    @ParameterizedTest(name = "{0} is gone, {1} are left: {2}")
+    @CsvSource(nullValues = "none", value = {
+                        "2, 0 1 3 4, 3",
+                        "2, 0 1 4, 1",
+                        "4, 0 1, 1",
+                        "0, 3 4, 3",
+                        "2, 7 8, 7",
+                        "2, 1 2 3, none"})
+    @DisplayName("the nearest entry left takes the selection, the later one of two as near, never the head")
+    void nearestEntryLeft(int gone, String left, @Nullable Integer nearest) {
+        var before = rowsOf("0 1 2 3 4");
+
+        var found = WorkerActivityLevel.nearestEntryLeft(before, "activity:entry:" + gone, rowsOf(left));
+
+        assertEquals(nearest == null ? null : "activity:entry:" + nearest, found);
+    }
+
+    @Test
+    @DisplayName("no entry takes the selection when none is left, or when the row gone was no entry")
+    void noEntryIsNearest() {
+        var before = rowsOf("0 1");
+        var headOnly = List.of(TuiRow.leaf(WorkerActivityLevel.SUBHEADER_ROW_ID, "head"));
+
+        assertAll(
+                            () -> assertNull(WorkerActivityLevel.nearestEntryLeft(before, "activity:entry:1", headOnly)),
+                            () -> assertNull(WorkerActivityLevel.nearestEntryLeft(before, "activity:gap", before)));
+    }
+
+    private static List<TuiRow> rowsOf(String entries) {
+        var rows = new ArrayList<TuiRow>();
+        rows.add(TuiRow.leaf(WorkerActivityLevel.SUBHEADER_ROW_ID, "head"));
+        for (var entry : entries.split(" ")) {
+            rows.add(TuiRow.leaf("activity:entry:" + entry, entry));
+        }
+        return rows;
     }
 
     @Nested
@@ -506,6 +550,44 @@ class WorkerActivityLevelTest {
                                 () -> assertNull(row(rows, "activity:entry:2").details(),
                                                     "the equal entry below is not the one that was opened"),
                                 () -> assertNull(row(rows, "activity:entry:3").details()));
+        }
+    }
+
+    @Nested
+    @DisplayName("the row of an entry")
+    class RowOfAnEntry {
+
+        private static final int WIDTH = 120;
+
+        /** The level's rows on a stack, as the full-screen view holds them, with one entry selected. */
+        private static TuiViewStack stackOn(WorkerActivityLevel level, String words) {
+            var stack = new TuiViewStack();
+            stack.push(TuiLevel.of(TuiLevel.Kind.PLAN_ACTIVITY, "fix-relay/TASK-003", "activity"),
+                                level.rows("en", WIDTH), null);
+            var chosen = stack.rows().stream().filter(row -> row.line().contains(words)).findFirst().orElseThrow();
+            assertTrue(stack.select(chosen.id()));
+            return stack;
+        }
+
+        @ParameterizedTest(name = "position of the entries counted by {0}")
+        @ValueSource(ints = {0, 1})
+        @DisplayName("keeps its name when a read answers without the entries before it, with and without a position")
+        void keepsItsNameAcrossATrim(int step) throws Exception {
+            var chosenWords = "chosen " + Generators.letterStrings(6, 12).next();
+            var gone = entry(step, "14:01:00", "harness", "text", "\"text\":\"gone\"");
+            var chosen = entry(2 * step, "14:02:00", "harness", "text", "\"text\":\"" + chosenWords + "\"");
+            var later = entry(3 * step, "14:03:00", "harness", "text", "\"text\":\"later\"");
+            var level = level(activity("", gone, chosen, later));
+            var stack = stackOn(level, chosenWords);
+
+            level.update(TaskActivity.fromJson(activity("", chosen, later)));
+            stack.refresh(level.rows("en", WIDTH));
+
+            var selected = Objects.requireNonNull(stack.selected());
+            assertAll(
+                                () -> assertTrue(selected.line().contains(chosenWords), selected.line()),
+                                () -> assertTrue(level.openRow(selected.id()), "the selected entry opens"),
+                                () -> assertNotNull(row(level.rows("en", WIDTH), selected.id()).details()));
         }
     }
 

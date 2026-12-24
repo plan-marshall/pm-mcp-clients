@@ -26,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jline.terminal.impl.DumbTerminal;
@@ -221,6 +222,27 @@ class EpicCommandTest {
                             () -> assertTrue(output.contains("epic findings " + epicId), output),
                             () -> assertTrue(output.contains("Showing the 1 needs read so far; page 2 could not be read."), output)
         );
+    }
+
+    @Test
+    @DisplayName("a plan of the epic in the sanity check is printed with the name of that phase")
+    void printedEpicNamesTheSanityCheck() throws Exception {
+        var epicId = "epic-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var body = "{\"epic_id\":\"" + epicId + "\",\"title\":\"Relay\",\"project\":\"pm-mcp-clients\","
+                            + "\"state\":\"running\",\"running_plans\":[{\"plan_id\":\"plan-1\",\"title\":\"First\","
+                            + "\"current_phase\":\"sanity-check\",\"phase_state\":\"running\"}],"
+                            + "\"staged_plans\":[],\"review_ready\":false,\"alongside_landings\":[]}";
+        fixture.start((request, response) -> {
+            if (("/api/v1/epics/" + epicId + "/process").equals(request.target())) {
+                response.json(200, body);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        execute("epic", epicId);
+
+        assertTrue(out.toString().contains("sanity-check"), out.toString());
     }
 
     @Test

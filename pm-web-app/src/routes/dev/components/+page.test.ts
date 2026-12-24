@@ -467,7 +467,7 @@ describe('/dev/components page fixture', () => {
         for (const block of renderThemes(locale)) {
           // Every reason of the closed list, the counted form, the danger tone and the row's own.
           expect(block.querySelectorAll('.reason-badge')).toHaveLength(REASONS.length + 3);
-          // The six phases, the form that names the asking role and the two rows' phases.
+          // Every phase, the form that names the asking role and the two rows' phases.
           expect(block.querySelectorAll('.phase-label')).toHaveLength(PHASES.length + 3);
           const markerFixture = block.querySelector('[data-testid="marker-fixture"]');
           expect(markerFixture?.querySelectorAll('.marker')).toHaveLength(MARKERS.length);
