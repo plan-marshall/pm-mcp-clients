@@ -23,6 +23,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.HashMap;
 import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
 
@@ -463,8 +464,11 @@ class AnswerSanitizationTest {
     private int run(InputStream inStream, StringWriter terminalText, String... args) {
         var terminalBytes = new ByteArrayOutputStream();
         var termProvider = (OperatorContext.TerminalProvider) () -> new DumbTerminal(inStream, terminalBytes);
-        var context = new OperatorContext(fixture.environment(), tempDir, true,
-                            ClientEnvironment.capture(fixture.environment()), termProvider, null);
+        // A terminal without styles: every sequence that is left came from the decision's text.
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("TERM", "dumb");
+        var context = new OperatorContext(environment, tempDir, true,
+                            ClientEnvironment.capture(environment), termProvider, null);
         var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
         terminalText.write(terminalBytes.toString(StandardCharsets.UTF_8));
         return code;

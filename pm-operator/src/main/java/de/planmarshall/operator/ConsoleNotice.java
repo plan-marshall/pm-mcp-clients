@@ -937,6 +937,21 @@ public final class ConsoleNotice {
                             style);
     }
 
+    /**
+     * The same line for the answer dialogue, whose own answer was refused because of it.
+     *
+     * @param locale  the interface locale
+     * @param id      the id of the decision
+     * @param channel the wire name of the channel the answer came through
+     * @param device  the device, or {@code null}
+     * @param answer  the answer that was given
+     * @return the line
+     */
+    static String answeredElsewhere(String locale, String id, String channel, @Nullable String device,
+                        String answer) {
+        return formatAnsweredElsewhere(locale, id, channelText(locale, channel), device, answer);
+    }
+
     private static String channelText(String locale, String channel) {
         var key = "operator.console.channel." + channel;
         return MessageCatalogue.hasKey(locale, key)
