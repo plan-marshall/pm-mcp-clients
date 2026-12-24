@@ -47,8 +47,9 @@ although every step succeeded, and the command after it is then not run: read th
   consuming verb removes the file. An update of the body starts from the body `ci pr view` returns right before you
   prepare it, not from a copy you kept: a reviewer may have appended a section of its own (CodeRabbit's summary), which
   an older copy deletes.
-- The one read `ci` cannot do is a workflow run that is not a pull-request check (the snapshot deploy on `main`):
-  read it with `gh run list` and `gh run view`, read-only.
+- The one read `ci` cannot do is a workflow run that is not a pull-request check (the build and the snapshot deploy on
+  `main`): read it with `gh run list` and `gh run view`, read-only. `ci checks rerun --run-id <id>` starts such a run
+  again too.
 - Builds: only as under _Builds_, never `./mvnw`. Never `install`: a compile check uses `compile`, so `~/.m2` receives
   no SNAPSHOT of this branch.
 - Sonar: `plan-marshall:workflow-integration-sonar:sonar read_open_issues` for the open findings and
@@ -115,6 +116,10 @@ although every step succeeded, and the command after it is then not run: read th
   the module itself pass without a match: read the test count at the end of the log, and a run that ran no test of the
   module tested nothing. The command is not measured, so the default bound of 300 s ends it as `timeout`. In-process,
   the Bash timeout of 600000 ends it first: give it `--timeout 540` there.
+- The Playwright build with a port block (gate 1) takes `--timeout 1800` from the start: the port arguments make it a
+  command the project has not measured, and it runs for 12 to 14 minutes. Ended at the default bound, it has left its
+  dev server on the assigned port. Before you stop such a server, check by its working directory and its start time that
+  this run started it.
 - Read `status`, `errors` and `log_file` of every result. The answer of `build_server wait` holds no test count: it is
   at the end of the log `log_file` names.
 
@@ -125,10 +130,12 @@ although every step succeeded, and the command after it is then not run: read th
 - Confirm or refute every HYPOTHESIS by reading code, and record `file:line`. A premise of the spec that is false is
   corrected in your work and named in the landing; it is not a reason to stop.
 - Evidence is something you ran and read. Where a fix needs a test, see the test fail without it first: write the test
-  and run it before the fix. When the fix is there already and you disable it for that run, note in the progress file
-  which files you are about to put in that state before you change them, and remove the note when they are restored:
-  after a compaction or a restart nothing else says that the sources are not the ones to commit. A restart that finds
-  the note restores those files before anything is committed.
+  and run it before the fix. Read why each test fails: only the assertion the fix is to meet counts, not an error of
+  the test itself (a wrong cast, a wrong literal), which is corrected and run again before the fix. This holds for the
+  browser tests of a "Done when" too. When the fix is there already and you disable it for that run, note in the
+  progress file which files you are about to put in that state before you change them, and remove the note when they
+  are restored: after a compaction or a restart nothing else says that the sources are not the ones to commit. A
+  restart that finds the note restores those files before anything is committed.
 - Evidence holds for the pull request body and for every reply too: check a commit id against `git log` and a statement
   about behaviour against the code before you post it, one about a tool outside the repository against a run of that
   tool, and bring the body up to date after every push.
@@ -136,7 +143,8 @@ although every step succeeded, and the command after it is then not run: read th
   with the same pattern in the same pull request; leave one as residue only when it would break the file limit.
 - Keep the progress file current: decisions, evidence, what is done. After a restart or a compaction, read it.
 - Before a deliverable, load the skills and the persona its `Skills:` and `Persona:` lines name
-  (`plan-marshall:persona-<name>`).
+  (`plan-marshall:persona-<name>`). Note in the progress file which are loaded and which are still to load: after a
+  compaction the rest is easily forgotten.
 - Every concrete implementation follows the project skill `traced-implementation` (`CLAUDE.md`, _Project_): update
   the specification, implementation watch and traceability of `doc/` with the code, and the documents it names
   elsewhere in their own pull request. That pull request is made in its repository's own checkout, passes that
@@ -256,7 +264,14 @@ although every step succeeded, and the command after it is then not run: read th
    `git-workflow switch-and-pull --project-dir . --base main`. Never `git branch -D`. When a step refuses (for example
    a worktree with ignored content), clear only generated content of this run and retry once; what still remains sets
    `cleanup_owed=true` and is named under Residue.
-2. Run `resolve` again for the current stamp. Write the landing file and send it with the inbox write command. It
+2. Read the workflow runs of the merge commit on `main` until they are done (`gh run list --branch main`): the merge
+   queue being green does not make them green, and a failed `Maven Build` skips the snapshot deploy. Read the log of a
+   failed run. A failure your change caused is yours to fix, in a pull request of its own that passes the gates. One
+   from outside the change (an unstable test, a service that is down) is run again once, and once more when the second
+   failure has another cause outside the change; do not wait for a service that stays down. An unstable test is named
+   under Residue with its cause as far as you read it. File the landing in either case: a build still red and a
+   snapshot not deployed stand first under Residue, and in what you tell the user.
+3. Run `resolve` again for the current stamp. Write the landing file and send it with the inbox write command. It
    starts with this block, then short sections: Deliverables (with every pull request of the plan), Hypotheses,
    Findings, Decisions taken without asking (the commits no reviewer saw among them), Questions asked, Residue (what
    this runbook missed or got wrong, and what you left for a follow-up).
@@ -282,8 +297,8 @@ review_body_findings_handled=<your own count>
 sonar_open_new_issues=<measured count|unknown>
 ```
 
-3. Validate it: `plan-marshall:plan-orchestrator:orchestrator inbox landing-check --slug <slug> --message <name>`.
+4. Validate it: `plan-marshall:plan-orchestrator:orchestrator inbox landing-check --slug <slug> --message <name>`.
    The check counts `unknown` as missing: only `total_tokens` may be reported (the user reads the usage before and
    after the run). A `surface_delta` of `unmeasured` in its answer is no missing key.
-4. Last, tell the user what the run taught that would improve this runbook, `CLAUDE.md` or `AGENTS.md`: each point with
+5. Last, tell the user what the run taught that would improve this runbook, `CLAUDE.md` or `AGENTS.md`: each point with
    what it cost. Apply it only when the user asks, on a `chore/` branch.
