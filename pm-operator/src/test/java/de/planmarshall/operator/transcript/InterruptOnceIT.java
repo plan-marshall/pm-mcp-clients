@@ -90,6 +90,10 @@ class InterruptOnceIT {
             assertAll(
                                 () -> assertFalse(atThePrompt.contains(CONSOLE_HINT),
                                                     "the console's prompt was interrupted too:\n" + atThePrompt),
+                                () -> assertTrue(atThePrompt.contains("Left "),
+                                                    "the operator is told what was left:\n" + atThePrompt),
+                                () -> assertFalse(atThePrompt.contains("Type plans or tui"),
+                                                    "no hint about the full screen after a dialogue:\n" + atThePrompt),
                                 () -> assertEquals(0, session.exitCode(), session.rawOutput())
             );
             harness.assertNoAct();

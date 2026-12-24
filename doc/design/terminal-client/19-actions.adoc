@@ -137,10 +137,10 @@ Applies where fix-relay next reads it; the plan's version becomes 7.
 
 pm › config plan-defaults --plan fix-relay
 Plan defaults · plan fix-relay
-  Landing   1) Pull request ← from the project   2) Main branch   3) Files only
+  Landing   1) Pull request ← from the project   2) Main branch   3) Files in the checkout
   …   › 2
 Main branch is refused: the base branch of pm-mcp-clients is protected
-  Landing   1) Pull request ← from the project   2) Main branch   3) Files only
+  Landing   1) Pull request ← from the project   2) Main branch   3) Files in the checkout
   …   › 3
 Too late: fix-relay is landing; the new version would not contain where it is. Nothing changed.
 pm ›

@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.overview;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -198,6 +199,27 @@ class OverviewExplorerKeysTest {
     @Nested
     @DisplayName("the actions menu of a row")
     class ActionsMenu {
+
+        @Test
+        @DisplayName("opened at a project, the explorer shows that project's actions; an unknown project leaves the root")
+        void opensAtTheActionsOfAProject() throws IOException {
+            var at = at(second);
+            var unknown = at("no-" + second);
+
+            assertAll(
+                                () -> assertEquals(ProjectsExplorerLevel.allProjectRowId(second),
+                                                    at.stack().selected().id()),
+                                () -> assertNotNull(at.buildScreen().menu(), "the project's actions are open"),
+                                () -> assertNull(unknown.buildScreen().menu(), "nothing is opened"));
+        }
+
+        private OverviewFullScreenApp at(String project) throws IOException {
+            var view = new OverviewFullScreenApp(context, virtual.terminal(),
+                                OverviewFullScreenApp.InitialSelection.explorer(project), clock,
+                                new OverviewStateStore(context.stateDirectory()), new ConsoleNoticeBuffer());
+            view.loadInitialData(context.runtime(false));
+            return view;
+        }
 
         @Test
         @DisplayName("Enter on a ready project opens its actions, and r there opens its running work")
