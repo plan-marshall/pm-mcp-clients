@@ -69,7 +69,7 @@ class StateDialogueSecretTest {
         public StateDialogue.Frame fetch() {
             return bodies.isEmpty() ? form
                                 : new StateDialogue.Frame("onboard.completed", "completed", 7, 7, "This machine is ready",
-                                                    Map.of(), List.of());
+                                Map.of(), List.of());
         }
 
         @Override
