@@ -5,6 +5,7 @@ import {
   type StateRepresentation,
   type OnboardingState,
   type MachineSettingsRecord,
+  type SpeechRole,
   type MachineSettingsUpdateResult,
   type ProjectOverviewResponse,
   type EventStreamState,
@@ -96,6 +97,8 @@ export interface RuntimeState {
    */
   onboardingRefusal?: string | null;
   machineSettings?: MachineSettingsRecord | null;
+  /** The speech role of the machine's answer, read with the settings; `null` before the first read. */
+  machineSpeech?: SpeechRole | null;
   isRevoked: boolean;
   revokedReason: string;
   revokedInfo?: RevokedInfo | null;
@@ -649,7 +652,10 @@ export function startRouteFor(
  * @param place the remembered place
  * @returns the facts the fall-backs read
  */
-export function factsOf(summary: ProjectOverviewResponse | null, place: RememberedPlace): PlaceFacts {
+export function factsOf(
+  summary: ProjectOverviewResponse | null,
+  place: RememberedPlace,
+): PlaceFacts {
   const projects = summary?.projects ?? [];
   const project = place.project
     ? projects.find((entry) => entry.project_id === place.project)
@@ -1824,6 +1830,10 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
     handleProjectViewEvent(event);
   } else if (event === 'onboarding.step_completed') {
     void loadOnboardingState();
+    // The roles step records the methods of the speech role, also where no consent changed: a
+    // settings view that holds the role reads it again.
+    // A first read still under way counts too: its answer may be from before the step.
+    if (get(runtimeStore).machineSpeech || speechReads > 0) void loadMachineSpeech();
   } else if (event === 'machine.settings_changed') {
     void loadMachineSettings();
   } else if (event === 'needs_operator.changed') {
@@ -1866,13 +1876,7 @@ export async function pairBrowser(code: string): Promise<void> {
     deviceLabel: res.label,
     machineName,
     isOnboarded: onboarded,
-    currentRoute: startRouteFor(
-      currentAddress(),
-      onboarded,
-      place,
-      factsOf(summary, place),
-      false,
-    ),
+    currentRoute: startRouteFor(currentAddress(), onboarded, place, factsOf(summary, place), false),
     selectedPlanId: currentAddress()?.planId ?? requested?.planId ?? null,
     selectedEpicId: requested?.epicId ?? null,
     startProjectId: requested?.projectId ?? null,
@@ -1966,10 +1970,8 @@ export function routeParamsOf(state: RuntimeState): RouteParams {
         ? (state.selectedOnboardingId ?? state.selectedProjectId ?? undefined)
         : undefined,
     // The designer's unit and level are its query identifiers beside its project.
-    unit:
-      state.currentRoute === 'designer' ? (state.designerUnitId ?? undefined) : undefined,
-    level:
-      state.currentRoute === 'designer' ? (state.designerLevel ?? undefined) : undefined,
+    unit: state.currentRoute === 'designer' ? (state.designerUnitId ?? undefined) : undefined,
+    level: state.currentRoute === 'designer' ? (state.designerLevel ?? undefined) : undefined,
   };
 }
 
@@ -2180,9 +2182,11 @@ export function adoptRouteFromLocation(): AppRoute | null {
       // One report's own address names the report; the view resolves its plan from the report.
       selectedReportId: match.reportId ?? null,
       // The decisions route focuses the decision its query or its path names, the same way.
-      selectedDecisionId: match.decisionId ?? (match.route === 'decisions'
-        ? new URLSearchParams(window.location.search).get('decision')
-        : null),
+      selectedDecisionId:
+        match.decisionId ??
+        (match.route === 'decisions'
+          ? new URLSearchParams(window.location.search).get('decision')
+          : null),
       // The designer keeps the project, unit and level it was opened for the same way.
       ...(match.route === 'designer'
         ? {
@@ -2417,10 +2421,69 @@ export async function loadMachineSettings(): Promise<MachineSettingsRecord | nul
   try {
     const settings = await apiClient.getMachineSettings();
     runtimeStore.update((s) => ({ ...s, machineSettings: settings }));
+    // The speech role follows the remembered consents: a withdrawn one takes its method out of use,
+    // so every read of the settings reads the role again. The settings do not wait for it: the role
+    // is a second read, and one that stalls must not hold back what was read already.
+    void loadMachineSpeech();
     return settings;
   } catch {
     return null;
   }
+}
+
+/** The count of the speech role's reads, so that an answer a later read overtook is dropped. */
+let speechReads = 0;
+
+/**
+ * Reads the speech role of the machine's answer into the store. A read that fails leaves the role
+ * the store holds: the settings stay readable without it. Only the answer of the latest read is
+ * taken, so an older one that arrives late never puts back what a withdrawal took out.
+ */
+async function loadMachineSpeech(): Promise<void> {
+  const read = ++speechReads;
+  try {
+    const speech = await apiClient.getMachineSpeech();
+    if (read !== speechReads) return;
+    runtimeStore.update((s) => ({ ...s, machineSpeech: speech }));
+  } catch {
+    // The role stays as it was read last.
+  }
+}
+
+/** The method each consent of the speech role lets send what is dictated. */
+const METHOD_OF_SPEECH_CONSENT: Readonly<Record<string, string>> = {
+  transcribe_browser: 'browser',
+  transcribe_provider: 'provider',
+};
+
+/**
+ * Takes the method of a withdrawn speech consent out of use in the role the store holds, before
+ * the role is read again: the withdrawal is committed, and a read that then fails must not leave
+ * the method listed as in use. The consent to look for a local model has no such method: a model
+ * checked once stays usable.
+ *
+ * @param kind the kind of the withdrawn consent
+ */
+function markSpeechConsentWithdrawn(kind: string): void {
+  const withdrawn = METHOD_OF_SPEECH_CONSENT[kind];
+  if (!withdrawn) return;
+  // A read under way may have been answered before the withdrawal: its answer is dropped.
+  speechReads += 1;
+  runtimeStore.update((s) =>
+    s.machineSpeech
+      ? {
+          ...s,
+          machineSpeech: {
+            ...s.machineSpeech,
+            methods: s.machineSpeech.methods.map((method) =>
+              method.method === withdrawn && method.allowed
+                ? { ...method, available: false, reason: 'consent_missing' as const }
+                : method,
+            ),
+          },
+        }
+      : s,
+  );
 }
 
 /**
@@ -2460,6 +2523,7 @@ export async function withdrawConsent(
   const target = revision ?? get(runtimeStore).machineSettings?.revision ?? 0;
   try {
     const result = await apiClient.withdrawConsent(kind, target);
+    if (result.applied) markSpeechConsentWithdrawn(kind);
     await loadMachineSettings();
     return result;
   } catch {
@@ -2672,9 +2736,7 @@ export function selectPlanNode(nodeId: string | null, options: { keepTab?: boole
     current?.route === 'plan' || current?.route === 'task' ? (current.planId ?? null) : null;
   const state = get(runtimeStore);
   const path =
-    nodeId === null
-      ? null
-      : (nodePathIn(state.currentProcessTree?.nodes ?? [], nodeId) ?? nodeId);
+    nodeId === null ? null : (nodePathIn(state.currentProcessTree?.nodes ?? [], nodeId) ?? nodeId);
   runtimeStore.update((s) => ({
     ...s,
     phaseNode: path,

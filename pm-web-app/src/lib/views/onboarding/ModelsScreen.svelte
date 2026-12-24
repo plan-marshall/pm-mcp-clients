@@ -1,6 +1,9 @@
 <script lang="ts">
   import Button from '../../components/Button.svelte';
-  import ModelsChoice, { type ModelHarnessInfo, type ModelRow } from '../../components/ModelsChoice.svelte';
+  import ModelsChoice, {
+    type ModelHarnessInfo,
+    type ModelRow,
+  } from '../../components/ModelsChoice.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 

@@ -87,7 +87,9 @@ class OnboardingCatalogueTest {
     }
 
     private static String titleKey(String stateId) {
-        return "onboard." + StateDialogue.normalise(stateId) + ".title";
+        // A state whose title the design keeps under another key is read where the dialogue reads it.
+        var own = SpeechDialogue.titleKey(stateId);
+        return own != null ? own : "onboard." + StateDialogue.normalise(stateId) + ".title";
     }
 
     /**

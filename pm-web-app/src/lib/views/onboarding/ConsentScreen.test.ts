@@ -57,12 +57,18 @@ describe('ConsentScreen', () => {
 
     expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(1);
     await fireEvent.click(getByRole('button', { name: PRIMARY_LABEL }));
-    expect(onLink).toHaveBeenCalledWith('yes_remember', { remember: true });
+    expect(onLink).toHaveBeenCalledWith('yes_remember', {
+      remember: true,
+      kind: 'transcribe_browser',
+    });
 
     onLink.mockClear();
     await fireEvent.click(getByTestId('consent-remember'));
     await fireEvent.click(getByRole('button', { name: PRIMARY_LABEL }));
-    expect(onLink).toHaveBeenCalledWith('yes_remember', { remember: true });
+    expect(onLink).toHaveBeenCalledWith('yes_remember', {
+      remember: true,
+      kind: 'transcribe_browser',
+    });
     expect(onLink).not.toHaveBeenCalledWith('no', expect.anything());
   });
 

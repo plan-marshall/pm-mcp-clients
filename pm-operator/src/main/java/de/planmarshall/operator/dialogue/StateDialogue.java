@@ -32,6 +32,7 @@ import de.planmarshall.api.display.Display;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
+import de.planmarshall.api.speech.SpeechMethod;
 import de.planmarshall.operator.OperatorStyle;
 import de.planmarshall.operator.StartPrompt;
 import de.planmarshall.operator.TerminalSanitizer;
@@ -455,6 +456,9 @@ public final class StateDialogue {
     }
 
     private void updateDisplay(Frame frame, DisplayState display, @Nullable ChoicePrompt workingPrompt) {
+        if (SpeechDialogue.inWalk(frame.stateId())) {
+            display.speechWalk = true;
+        }
         if (frame.equals(display.last)) {
             return;
         }
@@ -466,8 +470,21 @@ public final class StateDialogue {
             finishProgress(display.progressShown);
             display.progressShown = null;
         }
+        printSpeechResult(frame, display);
         render(frame);
         display.last = frame;
+    }
+
+    private void printSpeechResult(Frame frame, DisplayState display) {
+        if (!display.speechWalk || SpeechDialogue.inWalk(frame.stateId())) {
+            return;
+        }
+        // The walk behind the sent choice is over: the state it returned to names what is allowed.
+        display.speechWalk = false;
+        for (var line : SpeechDialogue.resultLines(locale, frame)) {
+            out.println(line);
+        }
+        out.flush();
     }
 
     private static boolean isWorkingUpdate(Frame frame, @Nullable Frame last, boolean working) {
@@ -479,6 +496,7 @@ public final class StateDialogue {
     private static final class DisplayState {
         private @Nullable Frame last;
         private @Nullable String progressShown;
+        private boolean speechWalk;
     }
 
     private record Next(Frame frame, boolean redraw) {
@@ -580,7 +598,7 @@ public final class StateDialogue {
             updateLocale(chosen.values());
         }
         if (isConsent(frame) && "no".equals(chosen.link().id())
-                            && next.stateId().equals(frame.stateId())) {
+                            && next.stateId().equals(frame.stateId()) && !SpeechDialogue.inWalk(frame.stateId())) {
             out.println("  " + MessageCatalogue.format(locale, "common.consent.nothing_done", Map.of()));
             out.flush();
             return new Next(next, true);
@@ -621,11 +639,62 @@ public final class StateDialogue {
                             .leaveMessageKey("operator.dialogue.left_onboarding");
         if (isConsent(frame)) {
             var id = prompt.askStateConsent(title(frame), consentChoices(frame));
-            return new Chosen(linkById(frame, id), Map.of());
+            return new Chosen(linkById(frame, id), SpeechDialogue.consentBody(frame));
         }
         var id = prompt.askState(title(frame), stateChoices(frame), null);
         var link = linkById(frame, id);
+        if (SpeechDialogue.isChoice(frame) && SpeechDialogue.LINK_ALLOW.equals(id)) {
+            return new Chosen(link, readSpeechChoice(prompt, frame));
+        }
         return new Chosen(link, readParams(prompt, link, frame));
+    }
+
+    /**
+     * Reads the methods of the speech role with the toggles of every list parameter, then what a
+     * chosen method needs: the model file of a local model, the provider of a speech provider.
+     *
+     * @param prompt the prompt of the state
+     * @param frame  the state of the choice
+     * @return the values the choice sends
+     */
+    private Map<String, Object> readSpeechChoice(ChoicePrompt prompt, Frame frame) {
+        var names = SpeechDialogue.offeredNames(locale, frame);
+        var allowed = SpeechDialogue.allowedNames(locale, frame).stream().filter(names::contains).toList();
+        var chosen = readToggle(prompt, stepText("onboard.roles.speech.choose_title"), names, allowed,
+                            ParamType.parse("list<text>"));
+        var methods = SpeechDialogue.methodsOf(locale, chosen instanceof List<?> list ? list : List.of());
+        var values = new LinkedHashMap<String, Object>();
+        values.put(SpeechDialogue.PARAM_METHODS, methods.stream().map(SpeechMethod::wireValue).toList());
+        if (methods.contains(SpeechMethod.LOCAL)) {
+            values.put(SpeechDialogue.PARAM_MODEL_PATH, readModelFile(prompt, frame));
+        }
+        if (methods.contains(SpeechMethod.PROVIDER)) {
+            // A provider is offered only where the state names one, and is taken by its position:
+            // two providers may share a name, and each label names one of them.
+            var providers = SpeechDialogue.providers(frame);
+            var labels = SpeechDialogue.providerLabels(providers);
+            var position = labels.indexOf(askEnum(prompt, frame, SpeechDialogue.PARAM_PROVIDER_ID,
+                                stepText("onboard.roles.speech.provider_choose"), labels, false));
+            values.put(SpeechDialogue.PARAM_PROVIDER_ID, providers.get(position).id());
+        }
+        return values;
+    }
+
+    private String readModelFile(ChoicePrompt prompt, Frame frame) {
+        var recorded = frame.facts().get(SpeechDialogue.PARAM_MODEL_PATH) instanceof String path ? path.trim() : "";
+        var label = stepText("onboard.roles.speech.model_file");
+        while (true) {
+            var line = prompt.readPromptedLine(recorded.isEmpty() ? label
+                                : label + " [" + TerminalSanitizer.sanitizeLine(recorded) + "]").trim();
+            if (!line.isEmpty()) {
+                return line;
+            }
+            if (!recorded.isEmpty()) {
+                return recorded;
+            }
+            out.println("  " + MessageCatalogue.format(locale, "web.form.required", Map.of()));
+            out.flush();
+        }
     }
 
     private String leaveLabel(Frame frame) {
@@ -1172,11 +1241,19 @@ public final class StateDialogue {
         if (ONBOARD_COMPLETED.equals(frame.stateId())) {
             return completedContent(frame);
         }
+        if (SpeechDialogue.isChoice(frame)) {
+            return SpeechDialogue.choiceContent(locale);
+        }
         var lines = new ArrayList<String>();
         if (!hasTitle(frame) && frame.summary() != null && !frame.summary().isBlank()) {
             lines.add(TerminalSanitizer.sanitizeLine(frame.summary()));
         }
+        lines.addAll(SpeechDialogue.consentContent(locale, frame));
         addFacts(lines, frame);
+        var speech = SpeechDialogue.overviewLine(locale, frame);
+        if (speech != null) {
+            lines.add(speech);
+        }
         return lines;
     }
 
@@ -1228,7 +1305,7 @@ public final class StateDialogue {
     private void addFacts(List<String> lines, Frame frame) {
         for (var entry : frame.facts().entrySet()) {
             var label = factLabel(frame.stateId(), entry.getKey());
-            if (label == null) {
+            if (label == null || SpeechDialogue.saysFact(frame, entry.getKey())) {
                 continue;
             }
             if (isScalar(entry.getValue())) {
@@ -1429,7 +1506,8 @@ public final class StateDialogue {
                                     "project.ready.title", Map.of("project", project)));
             }
         }
-        var key = prefix(frame.stateId()) + normalise(frame.stateId()) + ".title";
+        var own = SpeechDialogue.titleKey(frame.stateId());
+        var key = own != null ? own : prefix(frame.stateId()) + normalise(frame.stateId()) + ".title";
         if (MessageCatalogue.hasKey(locale, key)) {
             var rendered = MessageCatalogue.format(locale, key, frame.facts());
             if (rendered.indexOf('{') < 0) {
@@ -1456,8 +1534,9 @@ public final class StateDialogue {
      * @return whether the catalogue names a title for the state
      */
     public static boolean hasTitleOf(String locale, Frame frame) {
+        var own = SpeechDialogue.titleKey(frame.stateId());
         return MessageCatalogue.hasKey(locale,
-                            prefix(frame.stateId()) + normalise(frame.stateId()) + ".title");
+                            own != null ? own : prefix(frame.stateId()) + normalise(frame.stateId()) + ".title");
     }
 
     /**

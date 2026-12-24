@@ -46,12 +46,7 @@
     <StateHeading {view} />
   </div>
   {#if stores.length > 0}
-    <AspectChoice
-      kind="store"
-      {stores}
-      busy={view.busy}
-      onRecord={record}
-    />
+    <AspectChoice kind="store" {stores} busy={view.busy} onRecord={record} />
     {#if backLink}
       <div class="state-card__actions">
         <Button variant="secondary" loading={view.busy} on:click={() => view.onLink(backLink.id)}>
