@@ -348,6 +348,17 @@ final class StartRegistry {
         return projectId != null ? projectId : DEFAULT_PROJECT;
     }
 
+    /**
+     * Makes a project enrolled in the run one that work starts in, with the defaults of a project
+     * the scenario does not describe.
+     *
+     * @param projectId the project
+     */
+    synchronized void projectEnrolled(String projectId) {
+        projectLandings.putIfAbsent(projectId, LANDING_PULL_REQUEST);
+        projectAutoStart.putIfAbsent(projectId, Boolean.TRUE);
+    }
+
     private void seedDefaults(Scenario scenario, Map<String, Object> fixture) {
         var projectId = projectOf(fixture);
         var landing = JsonTree.string(fixture, KEY_LANDING);

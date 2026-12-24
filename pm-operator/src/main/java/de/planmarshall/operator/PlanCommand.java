@@ -621,7 +621,18 @@ public final class PlanCommand implements Callable<Integer> {
                             KEY_DURATION, duration,
                             KEY_TOKENS, tokensStr)));
 
-        for (var line : ActivityLines.of(locale, context.clock(), act.entries())) {
+        // The notes the full-screen level draws below its head (16-plan-view.adoc#activity).
+        if (act.gapCount() > 0) {
+            out.println("  " + MessageCatalogue.format(locale, "plan.activity.gap", Map.of(KEY_COUNT, act.gapCount())));
+        }
+        if (act.serverOnly()) {
+            out.println("  " + MessageCatalogue.format(locale, "plan.activity.server_only", Map.of()));
+        }
+        var lines = ActivityLines.of(locale, context.clock(), act.entries());
+        if (lines.isEmpty()) {
+            out.println("  " + MessageCatalogue.format(locale, "plan.activity.empty", Map.of()));
+        }
+        for (var line : lines) {
             out.println(line.text());
         }
 

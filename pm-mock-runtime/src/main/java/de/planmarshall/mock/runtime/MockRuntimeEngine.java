@@ -21,6 +21,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
@@ -138,6 +139,7 @@ import de.planmarshall.api.onboarding.MachineSettingsUpdateResult;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.onboarding.OnboardingStepCompletedEvent;
 import de.planmarshall.api.onboarding.PlanDefaults;
+import de.planmarshall.api.overview.ActiveEpicSummary;
 import de.planmarshall.api.overview.ChangeSize;
 import de.planmarshall.api.overview.FindKind;
 import de.planmarshall.api.overview.FindMatch;
@@ -843,7 +845,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param title     the epic's title
      * @param projectId the project the start named, if any
      */
-    private record StartedEpic(String title, @Nullable String projectId) {
+    private record StartedEpic(String title, @Nullable String projectId, Instant startedAt) {
     }
 
     private final AtomicReference<Scenario> currentScenario = new AtomicReference<>();
@@ -4809,7 +4811,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 title = JsonTree.string(event.data(), KEY_TITLE);
             }
             if (epicId != null) {
-                startedEpics.put(epicId, new StartedEpic(title != null ? title : epicId, projectId));
+                startedEpics.put(epicId, new StartedEpic(title != null ? title : epicId, projectId, Instant.now()));
                 synchronized (startLock) {
                     startedEpicIds.add(epicId);
                 }
@@ -5800,6 +5802,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 var checkoutName = being.checkoutPath().contains("/")
                         ? being.checkoutPath().substring(being.checkoutPath().lastIndexOf('/') + 1)
                         : being.checkoutPath();
+                // A checkout named like an enrolled project is not a new project: the act is refused
+                // before a mark is taken, so the enrolled project keeps its own.
+                if (enrolledProjects.stream().anyMatch(candidate -> candidate.projectId().equals(checkoutName))) {
+                    response.json(409, Map.of(KEY_ERROR, ApiErrorCode.ENROLMENT_ROOT_CONFLICT.wire(),
+                            KEY_MESSAGE, checkoutName + " is enrolled already",
+                            KEY_PROJECT_ID, checkoutName));
+                    return true;
+                }
                 // A refused mark leaves the onboarding where it was, so the step can be sent again.
                 if (request.body().length > 0 && !takeProjectMark(response, checkoutName,
                         readBodyObject(request).get(IdentityMark.MEMBER))) {
@@ -5819,10 +5829,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         false,
                         null);
                 beingAddedProjects.remove(being);
-                boolean exists = enrolledProjects.stream().anyMatch(candidate -> candidate.projectId().equals(enrolled.projectId()));
-                if (!exists) {
-                    enrolledProjects.add(enrolled);
-                }
+                enrolledProjects.add(enrolled);
                 broadcastEvent(ProjectChangedEvent.EVENT_NAME,
                         Map.of(KEY_EVENT, EVENT_PROJECT_CHANGED, KEY_PROJECT_ID, enrolled.projectId(),
                                 "enrolled", enrolled.projectId()));
@@ -5990,11 +5997,25 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     KEY_PROJECT_ID, projectId, "need", "credential sonar"));
             return false;
         }
-        if (!Set.of(CONST_PM_MCP_CLIENTS, CONST_PM_MCP_CORE).contains(projectId)) {
+        if (!Set.of(CONST_PM_MCP_CLIENTS, CONST_PM_MCP_CORE).contains(projectId) && !enrolledAndReady(projectId)) {
             response.json(404, Map.of(KEY_ERROR, ERR_PROJECT_NOT_ENROLLED, KEY_MESSAGE, "Unknown project: " + projectId));
             return false;
         }
+        // Every project the gate lets through is one the start dialogue opens an entry in, however
+        // it came to be enrolled: by the scenario, by an onboarding or by the enrol verb.
+        startRegistry.projectEnrolled(projectId);
         return true;
+    }
+
+    /**
+     * @param projectId a project id
+     * @return whether the project is enrolled, not released and ready, as one added in the run is
+     */
+    private boolean enrolledAndReady(String projectId) {
+        synchronized (projectsLock) {
+            return enrolledProjects.stream().anyMatch(project -> project.projectId().equals(projectId)
+                    && !project.isReleased() && project.readiness() == ProjectReadiness.READY);
+        }
     }
 
     private void handleListRecipes(MockHttpResponse response) throws IOException {
@@ -6091,7 +6112,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     }
                 }
                 id = uniqueEpicId(slug(title));
-                startedEpics.put(id, new StartedEpic(title, projectId));
+                startedEpics.put(id, new StartedEpic(title, projectId, Instant.now()));
                 if (mark != null) {
                     identityMarks.setEpic(id, mark);
                 }
@@ -8219,7 +8240,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if ((PATH_PROJECTS.equals(path) || "/api/v1/overview".equals(path))
                 && map.get(CONST_PROJECTS) instanceof List<?> list) {
             var copy = orderedMap(map);
-            copy.put(CONST_PROJECTS, orderedProjects(list));
+            copy.put(CONST_PROJECTS, orderedProjects(withStartedEpicsCounted(list)));
             response.json(route.status(), copy);
             return;
         }
@@ -8239,11 +8260,132 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     epics.add(epicRow);
                 }
             }
+            epics.addAll(startedEpicRows(path.substring(PREFIX_PROJECTS.length()), epics));
             copy.put(KEY_EPICS, orderedActiveWork(epics));
             response.json(route.status(), copy);
             return;
         }
         response.json(route.status(), rep);
+    }
+
+    /**
+     * The epics started in the run that belong to a project and have not ended, as rows of the
+     * project's detail: the scenario's fixture cannot name them, so the mock adds them, each with
+     * its title. The mark of a row is the one the read's overlay finds for its id.
+     *
+     * @param projectId the project
+     * @param listed    the rows the detail holds already
+     * @return one row per started epic the detail does not hold yet, in the order of their ids
+     */
+    private List<Map<String, Object>> startedEpicRows(String projectId, List<?> listed) {
+        var held = new HashSet<String>();
+        for (var row : listed) {
+            if (row instanceof Map<?, ?> map && map.get(KEY_EPIC_ID) instanceof String id) {
+                held.add(id);
+            }
+        }
+        var rows = new ArrayList<Map<String, Object>>();
+        for (var id : startedEpicsOf(projectId)) {
+            var started = startedEpics.get(id);
+            if (started != null && !held.contains(id)) {
+                rows.add(new ActiveEpicSummary(id, started.title(), started.startedAt(), 0, 0, 0, 0, null, null,
+                        List.of(), null)
+                        .toMap());
+            }
+        }
+        return rows;
+    }
+
+    /**
+     * @param projectId the project
+     * @return the ids of the epics started in the run that belong to the project and have not ended,
+     *         sorted; an epic the scenario seeds is the scenario's own to list and to count
+     */
+    private List<String> startedEpicsOf(String projectId) {
+        var ids = new ArrayList<String>();
+        synchronized (controlLock) {
+            startedEpics.forEach((id, epic) -> {
+                if (projectId.equals(epic.projectId()) && !controlEpics.containsKey(id) && !epicEnded(id)) {
+                    ids.add(id);
+                }
+            });
+        }
+        Collections.sort(ids);
+        return ids;
+    }
+
+    /**
+     * @param projectId a project
+     * @return the epics the scenario's detail of the project lists, empty where it serves none
+     */
+    private List<?> listedEpics(String projectId) {
+        var detail = Optional.ofNullable(activeRoute("GET", PREFIX_PROJECTS + projectId))
+                .map(RouteDefinition::representation)
+                .map(JsonTree::asObject)
+                .orElse(null);
+        return rowsOf(detail, KEY_EPICS);
+    }
+
+    /**
+     * @param projects the projects of the overview as the scenario serves them
+     * @return the projects, each counting the epics started in it during the run among its active
+     *         ones
+     */
+    private List<Object> withStartedEpicsCounted(List<?> projects) {
+        var counted = new ArrayList<Object>();
+        var counts = startedEpicCounts();
+        for (var row : projects) {
+            int started = row instanceof Map<?, ?> map && map.get(KEY_PROJECT_ID) instanceof String id
+                    ? counts.getOrDefault(id, 0) : 0;
+            if (started == 0) {
+                counted.add(row);
+                continue;
+            }
+            var copy = orderedMap((Map<?, ?>) row);
+            var before = JsonTree.number(copy, EnrolledProject.FIELD_ACTIVE_EPICS_COUNT);
+            copy.put(EnrolledProject.FIELD_ACTIVE_EPICS_COUNT, (before == null ? 0 : before.intValue()) + started);
+            counted.add(copy);
+        }
+        return counted;
+    }
+
+    /**
+     * @return the number of epics started in the run that a project's detail adds as rows, by the id
+     *         of the project: what is counted is what is listed, so an epic the detail of the scenario
+     *         holds already is not counted again
+     */
+    private Map<String, Integer> startedEpicCounts() {
+        var counts = new HashMap<String, Integer>();
+        var projects = new HashSet<String>();
+        startedEpics.values().forEach(epic -> {
+            if (epic.projectId() != null) {
+                projects.add(epic.projectId());
+            }
+        });
+        for (var projectId : projects) {
+            int added = startedEpicRows(projectId, listedEpics(projectId)).size();
+            if (added > 0) {
+                counts.put(projectId, added);
+            }
+        }
+        return counts;
+    }
+
+    /**
+     * @param project an enrolled project
+     * @param counts  the started epics by project, of {@link #startedEpicCounts()}
+     * @return the project, counting the epics started in it during the run among its active ones
+     */
+    private static EnrolledProject withStartedEpicsCounted(EnrolledProject project, Map<String, Integer> counts) {
+        // A released project reports no active work: its record and its release say so.
+        int started = project.isReleased() ? 0 : counts.getOrDefault(project.projectId(), 0);
+        if (started == 0) {
+            return project;
+        }
+        return new EnrolledProject(project.projectId(), project.displayName(), project.remoteUrl(),
+                project.readiness(), project.setupNeedsSummary(), project.needsOperatorCount(),
+                project.activePlansCount(), project.activeEpicsCount() + started, project.lastActive(),
+                project.isFavourite(), project.isReleased(), project.mark());
     }
 
     /**
@@ -8422,7 +8564,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         KEY_PROJECT_ID, prj,
                         KEY_DISPLAY_NAME, prj,
                         KEY_PLANS, List.of(),
-                        KEY_EPICS, List.of(),
+                        KEY_EPICS, startedEpicRows(prj, List.of()),
                         "alongside_landings", List.of()
                 ));
                 return true;
@@ -11691,9 +11833,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private void handleGetProjectsExplorer(MockHttpResponse response) throws IOException {
+        // Read before the projects lock is taken: the started epics are guarded by the control lock.
+        var started = startedEpicCounts();
         synchronized (projectsLock) {
             var favs = favouriteProjectIds.stream()
                     .flatMap(favId -> enrolledProjects.stream().filter(p -> p.projectId().equals(favId)))
+                    .map(p -> withStartedEpicsCounted(p, started))
                     .toList();
 
             var cutoff = Instant.parse("2026-09-17T00:00:00Z");
@@ -11701,10 +11846,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     .filter(p -> !p.isFavourite() && !p.isReleased() && p.lastActive() != null && p.lastActive().isAfter(cutoff))
                     .sorted((a, b) -> b.lastActive().compareTo(a.lastActive()))
                     .limit(5)
+                    .map(p -> withStartedEpicsCounted(p, started))
                     .toList();
 
             var all = enrolledProjects.stream()
                     .sorted((a, b) -> a.displayName().compareToIgnoreCase(b.displayName()))
+                    .map(p -> withStartedEpicsCounted(p, started))
                     .toList();
 
             var being = new ArrayList<>(beingAddedProjects);
@@ -11723,12 +11870,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private void handleGetSingleProject(MockHttpResponse response, String projectId) throws IOException {
+        // Read before the projects lock is taken: the started epics are guarded by the control lock.
+        var startedRows = startedEpicRows(projectId, listedEpics(projectId));
         synchronized (projectsLock) {
             for (var p : enrolledProjects) {
                 if (p.projectId().equals(projectId)) {
                     var map = new LinkedHashMap<String, Object>(p.toMap());
+                    // A released project reports no active work, as its release said.
+                    var rows = p.isReleased() ? List.<Map<String, Object>>of() : startedRows;
+                    map.put(EnrolledProject.FIELD_ACTIVE_EPICS_COUNT, p.activeEpicsCount() + rows.size());
                     map.put(KEY_PLANS, List.of());
-                    map.put(KEY_EPICS, List.of());
+                    map.put(KEY_EPICS, rows);
                     map.put("alongside_landings", List.of());
                     response.json(200, map);
                     return;
@@ -12021,6 +12173,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private void handleUnenrolProject(MockHttpResponse response, String projectId) throws IOException {
+        // Read before the projects lock is taken: the started epics are guarded by the control lock.
+        int startedEpicCount = startedEpicCounts().getOrDefault(projectId, 0);
         synchronized (projectsLock) {
             EnrolledProject target = null;
             for (var p : enrolledProjects) {
@@ -12033,12 +12187,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 sendProjectNotFound(response, projectId);
                 return;
             }
-            if (target.activePlansCount() > 0 || target.activeEpicsCount() > 0) {
+            int activeEpics = target.activeEpicsCount() + startedEpicCount;
+            if (target.activePlansCount() > 0 || activeEpics > 0) {
                 response.json(409, Map.of(
                         KEY_ERROR, "scope_active",
                         KEY_MESSAGE, projectId + " cannot be unenrolled while work runs",
                         "active_plans", target.activePlansCount(),
-                        "active_epics", target.activeEpicsCount()
+                        "active_epics", activeEpics
                 ));
                 return;
             }

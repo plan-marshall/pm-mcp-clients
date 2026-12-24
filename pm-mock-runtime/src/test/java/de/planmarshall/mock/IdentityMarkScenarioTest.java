@@ -25,12 +25,14 @@ import java.util.Map;
 import java.util.Set;
 
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -40,6 +42,7 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.project.ProjectReleaseRequest;
+import de.planmarshall.api.start.StartStateResource;
 import de.planmarshall.mock.scenario.Scenario;
 import de.planmarshall.mock.scenario.StateDefinition;
 
@@ -312,6 +315,227 @@ class IdentityMarkScenarioTest {
                     () -> assertEquals(201, started.status(), started.bodyText()),
                     () -> assertNotEquals("relay-hardening", body(started).get("id")),
                     () -> assertEquals(mark("HD", "tone:2"), body(mock.get(path)).get("mark")));
+        }
+    }
+
+    /** @return the row of the epic among the epics of the project's detail, or {@code null} */
+    private static @Nullable Map<String, Object> epicOfProject(Mock mock, String projectId, Object epicId)
+            throws IOException {
+        var detail = body(mock.get("/api/v1/projects/" + projectId));
+        var epics = JsonTree.asArray(detail.get("epics"));
+        assertNotNull(epics, detail.toString());
+        for (var entry : epics) {
+            var epic = JsonTree.asObject(entry);
+            if (epicId.equals(epic.get("epic_id"))) {
+                return epic;
+            }
+        }
+        return null;
+    }
+
+    /** @return the number of active epics the project list counts for the project */
+    private static int activeEpicsOf(Mock mock, String projectId) throws IOException {
+        var listed = body(mock.get("/api/v1/projects"));
+        var all = JsonTree.asArray(listed.getOrDefault("all_projects", listed.get("projects")));
+        assertNotNull(all, listed.toString());
+        for (var entry : all) {
+            var project = JsonTree.asObject(entry);
+            if (projectId.equals(project.get("project_id"))) {
+                var count = JsonTree.number(project, "active_epics_count");
+                return count == null ? 0 : count.intValue();
+            }
+        }
+        throw new AssertionError("project not listed: " + projectId);
+    }
+
+    private static Map<String, Object> epicRequest(String title, String letters, String colour) {
+        var request = new LinkedHashMap<String, Object>();
+        request.put("title", title);
+        request.put("objective", Generators.letterStrings(8, 20).next());
+        request.put("mark", mark(letters, colour));
+        return request;
+    }
+
+    /** @return letters no project or epic of the scenarios holds, for an epic */
+    private static String epicLetters() {
+        return Generators.fixedValues("XQ", "QX", "ZQ", "QZ").next();
+    }
+
+    /** @return letters no project or epic of the scenarios holds, for a project */
+    private static String projectLetters() {
+        return Generators.fixedValues("QY", "ZV", "XW", "VY").next();
+    }
+
+    private static String tone() {
+        return Generators.fixedValues("tone:1", "tone:2", "tone:3", "tone:4", "tone:5", "tone:6").next();
+    }
+
+    private static String hue() {
+        return Generators.fixedValues("pine", "moss", "ochre", "ocean", "lagoon").next();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"projects-and-start#projects.explorer", "running-work#control.ready", "running-work"})
+    @DisplayName("an epic started in the run stands in its project's detail with its title and mark, and is counted")
+    void startedEpicStandsInTheProjectsDetail(String state) throws Exception {
+        try (var mock = Mock.start(state)) {
+            var title = "Xq " + Generators.letterStrings(6, 12).next();
+            var countedBefore = activeEpicsOf(mock, "pm-mcp-clients");
+            var listedBefore = JsonTree.asArray(body(mock.get("/api/v1/projects/pm-mcp-clients")).get("epics")).size();
+
+            var chosen = mark(epicLetters(), tone());
+
+            var started = mock.send("POST", "/api/v1/projects/pm-mcp-clients/epics/start",
+                    epicRequest(title, (String) chosen.get("letters"), (String) chosen.get("colour")));
+
+            assertEquals(201, started.status(), started.bodyText());
+            var row = epicOfProject(mock, "pm-mcp-clients", body(started).get("id"));
+            assertNotNull(row, "the started epic is not among the project's epics");
+            var listedAfter = JsonTree.asArray(body(mock.get("/api/v1/projects/pm-mcp-clients")).get("epics")).size();
+            assertAll(
+                    () -> assertEquals(title, row.get("title")),
+                    () -> assertEquals(chosen, row.get("mark")),
+                    () -> assertNotNull(row.get("running_since"), "the row is dated, so it sorts as the newest"),
+                    () -> assertEquals(listedBefore + 1, listedAfter),
+                    () -> assertEquals(countedBefore + 1, activeEpicsOf(mock, "pm-mcp-clients")),
+                    () -> assertNull(epicOfProject(mock, "pm-mcp-core", body(started).get("id")),
+                            "the epic belongs to one project"));
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"Relay Hardening", "Storage Migration", "Platform Setup"})
+    @DisplayName("an epic started under a title the scenario's detail may list already is counted as often as it is a new row")
+    void countAndRowsAgreeForATitleOfTheScenario(String title) throws Exception {
+        try (var mock = Mock.start()) {
+            var countedBefore = activeEpicsOf(mock, "pm-mcp-clients");
+            var listedBefore = JsonTree.asArray(body(mock.get("/api/v1/projects/pm-mcp-clients")).get("epics")).size();
+
+            var started = mock.send("POST", "/api/v1/projects/pm-mcp-clients/epics/start",
+                    epicRequest(title, epicLetters(), tone()));
+
+            assertEquals(201, started.status(), started.bodyText());
+            var listedAfter = JsonTree.asArray(body(mock.get("/api/v1/projects/pm-mcp-clients")).get("epics")).size();
+            assertEquals(listedAfter - listedBefore, activeEpicsOf(mock, "pm-mcp-clients") - countedBefore);
+        }
+    }
+
+    @ParameterizedTest(name = "{0}: {1}")
+    @CsvSource(textBlock = """
+            projects-and-start#projects.explorer, storage-migration
+            running-work,                         relay-docs-epic
+            running-work,                         relay-hardening
+            """)
+    @DisplayName("an entry created under an id the scenario names is counted as often as it becomes a row of the detail")
+    void createdEpicIsCountedWhereItIsARow(String state, String named) throws Exception {
+        try (var mock = Mock.start(state)) {
+            // The project list of projects-and-start is the explorer, the one of running-work the
+            // scenario's list: both count what the detail lists.
+            var countedBefore = activeEpicsOf(mock, "pm-mcp-clients");
+            var listedBefore = JsonTree.asArray(body(mock.get("/api/v1/projects/pm-mcp-clients")).get("epics")).size();
+            var opened = mock.send("POST", "/api/v1/projects/pm-mcp-clients/entries",
+                    Map.of("kind", "epic", "objective", Generators.letterStrings(8, 20).next()));
+            assertEquals(201, opened.status(), opened.bodyText());
+            var entryId = StartStateResource.fromJson(opened.bodyText()).entryId();
+
+            var created = mock.send("POST", "/api/v1/entries/" + entryId + "/links/create",
+                    Map.of("plan_id", named, "title", Generators.letterStrings(8, 20).next()));
+
+            assertEquals(200, created.status(), created.bodyText());
+            var listedAfter = JsonTree.asArray(body(mock.get("/api/v1/projects/pm-mcp-clients")).get("epics")).size();
+            assertEquals(listedAfter - listedBefore, activeEpicsOf(mock, "pm-mcp-clients") - countedBefore);
+        }
+    }
+
+    @Test
+    @DisplayName("an entry opens in a ready project enrolled by the enrol verb")
+    void entryOpensInAProjectOfTheEnrolVerb() throws Exception {
+        try (var mock = Mock.start()) {
+            var checkout = "rate-" + Generators.letterStrings(4, 10).next().toLowerCase();
+            var enrolled = mock.send("POST", "/api/v1/enrol", Map.of("path", "~/git/" + checkout));
+
+            var entry = mock.send("POST", "/api/v1/projects/" + checkout + "/entries",
+                    Map.of("kind", "epic", "objective", Generators.letterStrings(8, 20).next()));
+
+            assertAll(
+                    () -> assertTrue(enrolled.status() == 200 || enrolled.status() == 201, enrolled.bodyText()),
+                    () -> assertEquals(201, entry.status(), entry.bodyText()));
+        }
+    }
+
+    @Test
+    @DisplayName("an epic starts in a project added in the run, and stands in its detail with its mark")
+    void epicStartsInAProjectAddedInTheRun() throws Exception {
+        try (var mock = Mock.start()) {
+            var checkout = "rate-" + Generators.letterStrings(4, 10).next().toLowerCase();
+            var title = "Xq " + Generators.letterStrings(6, 12).next();
+            mock.send("POST", "/api/v1/project-onboardings", Map.of("path", "~/git/" + checkout));
+            var chosen = mark(epicLetters(), tone());
+            var enrolled = mock.send("POST", "/api/v1/entries/ent-" + checkout + "/links/set",
+                    Map.of("mark", mark(projectLetters(), hue())));
+
+            var started = mock.send("POST", "/api/v1/projects/" + checkout + "/epics/start",
+                    epicRequest(title, (String) chosen.get("letters"), (String) chosen.get("colour")));
+
+            assertEquals(200, enrolled.status(), enrolled.bodyText());
+            assertEquals(201, started.status(), started.bodyText());
+            var row = epicOfProject(mock, checkout, body(started).get("id"));
+            assertNotNull(row, "the started epic is not among the project's epics");
+            var entry = mock.send("POST", "/api/v1/projects/" + checkout + "/entries",
+                    Map.of("kind", "epic", "objective", Generators.letterStrings(8, 20).next()));
+            var unenrolled = mock.send("POST", "/api/v1/projects/" + checkout + "/unenrol", Map.of());
+            assertAll(
+                    () -> assertEquals(title, row.get("title")),
+                    () -> assertEquals(chosen, row.get("mark")),
+                    () -> assertEquals(1, activeEpicsOf(mock, checkout)),
+                    // The start dialogue opens its entry in the added project too.
+                    () -> assertEquals(201, entry.status(), entry.bodyText()),
+                    // The started epic is work that runs: the project is not unenrolled under it.
+                    () -> assertEquals(409, unenrolled.status(), unenrolled.bodyText()),
+                    () -> assertEquals("scope_active", body(unenrolled).get("error")));
+        }
+    }
+
+    @Test
+    @DisplayName("a start is refused as before in a project that is not ready and in one that is not enrolled")
+    void startStaysRefusedWhereItWas() throws Exception {
+        try (var mock = Mock.start()) {
+            var unknown = "none-" + Generators.letterStrings(4, 10).next().toLowerCase();
+            var request = epicRequest("Xq " + Generators.letterStrings(6, 12).next(), epicLetters(), tone());
+
+            var notReady = mock.send("POST", "/api/v1/projects/plan-marshall/epics/start", request);
+            var notEnrolled = mock.send("POST", "/api/v1/projects/" + unknown + "/epics/start", request);
+
+            assertAll(
+                    () -> assertEquals(409, notReady.status(), notReady.bodyText()),
+                    () -> assertEquals("act_not_available", body(notReady).get("error")),
+                    () -> assertEquals("project_not_ready", body(notReady).get("reason")),
+                    () -> assertEquals(404, notEnrolled.status(), notEnrolled.bodyText()),
+                    () -> assertEquals("project_not_enrolled", body(notEnrolled).get("error")));
+        }
+    }
+
+    @Test
+    @DisplayName("adding a checkout named like an enrolled project is refused and changes no mark")
+    void checkoutNamedLikeAnEnrolledProjectChangesNoMark() throws Exception {
+        try (var mock = Mock.start()) {
+            var held = mark(projectLetters(), hue());
+            mock.send("PUT", "/api/v1/projects/pm-mcp-core/mark", held);
+            var folder = "~/" + Generators.letterStrings(4, 10).next().toLowerCase() + "/pm-mcp-core";
+            mock.send("POST", "/api/v1/project-onboardings", Map.of("path", folder));
+            var act = "/api/v1/entries/ent-pm-mcp-core/links/set";
+
+            var withMark = mock.send("POST", act, Map.of("mark", mark(epicLetters(), hue())));
+            var withoutMark = mock.send("POST", act, Map.of());
+
+            assertAll(
+                    () -> assertEquals(409, withMark.status(), withMark.bodyText()),
+                    () -> assertEquals("enrolment_root_conflict", body(withMark).get("error")),
+                    () -> assertEquals("pm-mcp-core", body(withMark).get("project_id")),
+                    () -> assertEquals(409, withoutMark.status(), withoutMark.bodyText()),
+                    () -> assertEquals(held, markOfProject(mock, "pm-mcp-core")),
+                    // The run stays where it was: the step can be left or sent for another checkout.
+                    () -> assertEquals(200, mock.get("/api/v1/entries/ent-pm-mcp-core").status()));
         }
     }
 

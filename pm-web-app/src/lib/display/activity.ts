@@ -50,9 +50,11 @@ export function activityKindOf(kind: string): ActivityKind | 'unknown' {
 /**
  * Assigns each result to the call it answers.
  *
- * Within an attempt the results arrive in the order of their calls, so a result belongs to the
- * earliest call of its attempt that has none yet. A result with no such call is assigned to
- * nothing.
+ * An entry of the journal names no call, so the assignment rests on an assumption the journal
+ * does not guarantee: that within an attempt the results arrive in the order of their calls. A
+ * result is therefore given to the earliest call of its attempt that has none yet, and a harness
+ * that answers calls out of order, or a list that misses an entry, puts a result on another call.
+ * A result with no such call is assigned to nothing.
  *
  * @param entries the entries of the task's activity, oldest first
  * @returns the result of each call that has one, by the position of the call

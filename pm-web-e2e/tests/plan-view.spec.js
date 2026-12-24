@@ -195,8 +195,10 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     await expect(readCall.getByTestId('tool-failed')).toHaveCount(0);
 
     // A result and a turn are no rows of their own.
-    await expect(column.getByRole('img', { name: 'tool result' })).toHaveCount(0);
-    await expect(column.getByRole('img', { name: 'turn', exact: true })).toHaveCount(0);
+    const kinds = column.getByTestId('activity-kind');
+    await expect(kinds.getByText('tool', { exact: true })).toHaveCount(2);
+    await expect(kinds.filter({ hasText: 'tool result' })).toHaveCount(0);
+    await expect(kinds.getByText('turn', { exact: true })).toHaveCount(0);
 
     // The other kinds of the journal the mock serves for this task.
     await expect(column.getByTestId('activity-egress')).toHaveText(
@@ -209,6 +211,43 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     await expect(rows.filter({ hasText: 'submits TASK-003' })).toHaveCount(1);
     await expect(rows.filter({ hasText: 'Q-014' })).toHaveCount(1);
   });
+
+  for (const width of [1440, 390]) {
+    test(`shows the word of a refused connection on its row at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openPlan(page, 'Fix Relay Transport');
+      await page
+        .getByTestId('plan-process-switch')
+        .getByRole('radio', { name: 'Outline' })
+        .click();
+      await page.getByTestId('task-TASK-003').click();
+      await page.setViewportSize({ width, height: 900 });
+      const column = page.getByTestId('task-column');
+      const egress = column
+        .getByTestId('activity-entry')
+        .filter({ has: page.getByTestId('activity-egress') });
+
+      // The word of the kind is text on the row, beside what the row shows.
+      await expect(egress).toHaveCount(1);
+      await expect(egress.getByTestId('activity-kind')).toHaveText('refused');
+      await expect(egress.getByText('refused', { exact: true })).toBeVisible();
+      await expect(egress.getByTestId('activity-egress')).toHaveText(
+        'connection to registry.example.org:443',
+      );
+
+      // The word stays and the body wraps: neither the page nor the column scrolls sideways.
+      const overflow = await page.evaluate(() => {
+        const taskColumn = document.querySelector('[data-testid="task-column"]');
+        return {
+          page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          column: taskColumn ? taskColumn.scrollWidth - taskColumn.clientWidth : -1,
+        };
+      });
+      expect(overflow.page).toBeLessThanOrEqual(1);
+      expect(overflow.column).toBeGreaterThanOrEqual(0);
+      expect(overflow.column).toBeLessThanOrEqual(1);
+    });
+  }
 
   test('shows taken and not-taken steps, leaf rows without a toggle and the prune reason', async ({
     page,

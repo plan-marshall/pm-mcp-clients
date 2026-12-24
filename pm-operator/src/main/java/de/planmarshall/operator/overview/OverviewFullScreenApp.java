@@ -51,6 +51,7 @@ import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.overview.ProjectOverviewResponse;
 import de.planmarshall.api.overview.ProjectSummary;
+import de.planmarshall.api.process.ActivityEntry;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.process.TaskActivity;
 import de.planmarshall.api.project.BeingAddedProject;
@@ -276,7 +277,9 @@ public final class OverviewFullScreenApp {
     private final Map<String, ChangesLevel> changesLevels = new ConcurrentHashMap<>();
     private final Map<String, PlanCompletionLevel> completions = new ConcurrentHashMap<>();
     private final Map<String, EpicViewLevel> epicViews = new ConcurrentHashMap<>();
-    private final AtomicBoolean activityFollow = new AtomicBoolean(true);
+    /** The live stream of the activity level that is shown; {@code null} while none is. */
+    private final AtomicReference<@Nullable ShownActivityStream> activityStream = new AtomicReference<>();
+    private final Object activityStreamLock = new Object();
     private volatile @Nullable String pendingAnswerPlanId;
     private @Nullable ActionsMenu actionsMenu;
     private @Nullable TuiMenu runtimeMenu;
@@ -380,6 +383,7 @@ public final class OverviewFullScreenApp {
         } finally {
             activeDriver = null;
             running.set(false);
+            syncActivityStream();
             sseThread.interrupt();
             saveState();
             noticeBuffer.deactivate();
@@ -1115,6 +1119,7 @@ public final class OverviewFullScreenApp {
 
     void stop() {
         running.set(false);
+        syncActivityStream();
     }
 
     synchronized TuiScreen buildScreen() {
@@ -1961,17 +1966,30 @@ public final class OverviewFullScreenApp {
         }
     }
 
-    private void refreshActivity(RuntimeClient runtime) {
+    /**
+     * @param view an activity level
+     * @return the path of the activity of its task
+     */
+    private static String activityPath(WorkerActivityLevel view) {
+        return PLANS_API_PREFIX + OperatorUrlUtil.encodePathSegment(view.planId())
+                            + "/tasks/" + OperatorUrlUtil.encodePathSegment(view.taskId()) + "/activity";
+    }
+
+    /**
+     * Reads the activity of the shown level again and replaces its rows.
+     *
+     * @param runtime the runtime
+     * @return {@code true} when the activity was read, also where its level was left meanwhile
+     */
+    private boolean refreshActivity(RuntimeClient runtime) {
         var view = currentActivity.get();
         if (view == null) {
-            return;
+            return false;
         }
         try {
-            var path = PLANS_API_PREFIX + OperatorUrlUtil.encodePathSegment(view.planId())
-                                + "/tasks/" + OperatorUrlUtil.encodePathSegment(view.taskId()) + "/activity";
-            var response = runtime.send(HttpRequest.get(path));
+            var response = runtime.send(HttpRequest.get(activityPath(view)));
             if (response.status() != 200) {
-                return;
+                return false;
             }
             var planView = planViews.get(view.planId());
             if (planView != null) {
@@ -1981,19 +1999,129 @@ public final class OverviewFullScreenApp {
             var taskState = planView != null ? planView.taskStatusOf(view.taskId()) : null;
             synchronized (this) {
                 if (!isCurrentActivity(view)) {
-                    return;
+                    return true;
                 }
                 view.update(fresh, taskState);
-                var rows = view.rows(locale, viewColumns());
-                boolean follow = activityFollow.get();
-                stack.refresh(rows);
-                if (follow && !rows.isEmpty()) {
-                    stack.select(rows.getLast().id());
-                }
+                showActivityRows(view);
             }
             terminal.raise(Terminal.Signal.WINCH);
+            return true;
         } catch (IOException | IllegalArgumentException _) {
             // best-effort refresh
+            return false;
+        }
+    }
+
+    /** The live stream of an activity level, with the level it belongs to. */
+    private record ShownActivityStream(WorkerActivityLevel view, WorkerActivityStream stream) {
+    }
+
+    /**
+     * Opens the live stream of the activity level that is shown and closes the one of a level that
+     * is not: the stream is open only while its level is the one on screen
+     * ({@code 16-plan-view.adoc#activity}). Called after every key, and when the view ends. A stream
+     * that ended because the runtime serves none stays held while its level is shown, so that a key
+     * on the level asks for no stream again.
+     */
+    private void syncActivityStream() {
+        synchronized (activityStreamLock) {
+            WorkerActivityLevel shown;
+            synchronized (this) {
+                var view = currentActivity.get();
+                shown = running.get() && view != null && isCurrentActivity(view) ? view : null;
+            }
+            var held = activityStream.get();
+            if (held != null && held.view() != shown) {
+                activityStream.set(null);
+                held.stream().close();
+                held = null;
+            }
+            if (held == null && shown != null) {
+                activityStream.set(new ShownActivityStream(shown, openActivityStream(shown)));
+            }
+        }
+    }
+
+    private WorkerActivityStream openActivityStream(WorkerActivityLevel view) {
+        var path = activityPath(view) + "/events";
+        var stream = new WorkerActivityStream(() -> context.runtime(false).open(HttpRequest.get(path)),
+                            new WorkerActivityStream.Listener() {
+                                @Override
+                                public void entry(ActivityEntry entry) {
+                                    takeActivityEntry(view, entry);
+                                }
+
+                                @Override
+                                public void lost() {
+                                    readActivityAgain();
+                                }
+                            });
+        stream.start();
+        return stream;
+    }
+
+    /**
+     * Takes an entry of the live stream: it is added below the last one, and one whose position
+     * shows that entries were lost has the activity read again first.
+     *
+     * @param view  the level the stream belongs to
+     * @param entry the entry
+     */
+    private void takeActivityEntry(WorkerActivityLevel view, ActivityEntry entry) {
+        WorkerActivityLevel.Arrival arrival;
+        synchronized (this) {
+            if (!running.get() || !isCurrentActivity(view)) {
+                return;
+            }
+            arrival = view.offer(entry);
+            if (arrival == WorkerActivityLevel.Arrival.ADDED) {
+                showActivityRows(view);
+            }
+        }
+        if (arrival == WorkerActivityLevel.Arrival.GAP) {
+            // A read that failed leaves the entry out: the list keeps its highest position, so the
+            // next entry shows the jump again and the read is tried again.
+            if (!readActivityAgain()) {
+                return;
+            }
+            synchronized (this) {
+                if (isCurrentActivity(view) && view.append(entry)) {
+                    showActivityRows(view);
+                }
+            }
+        }
+        if (arrival != WorkerActivityLevel.Arrival.KNOWN) {
+            terminal.raise(Terminal.Signal.WINCH);
+        }
+    }
+
+    /** @return {@code true} when the activity of the shown level was read */
+    private boolean readActivityAgain() {
+        if (!running.get()) {
+            return false;
+        }
+        try {
+            return refreshActivity(context.runtime(false));
+        } catch (IOException _) {
+            // A runtime that cannot be read now leaves the rows the level had.
+            return false;
+        }
+    }
+
+    /**
+     * Draws the level's rows again. The selection stays on the row the operator chose; only while
+     * it stands on the last row does it follow the newest entry. Called under the monitor.
+     *
+     * @param view the activity level
+     */
+    private void showActivityRows(WorkerActivityLevel view) {
+        var before = stack.rows();
+        var selected = stack.selected();
+        boolean atTail = selected != null && !before.isEmpty() && before.getLast().id().equals(selected.id());
+        var rows = view.rows(locale, viewColumns());
+        stack.refresh(rows);
+        if (atTail && !rows.isEmpty()) {
+            stack.select(rows.getLast().id());
         }
     }
 
@@ -2408,12 +2536,17 @@ public final class OverviewFullScreenApp {
                     selectedId = row != null ? row.id() : null;
                 }
                 changesOpenSelected(selectedId);
+                syncActivityStream();
                 return true;
             }
+            boolean handled;
             synchronized (OverviewFullScreenApp.this) {
                 statusMessage = null;
-                return handleLocked(action);
+                handled = handleLocked(action);
             }
+            // The key may have opened a worker's level or left it: its stream follows.
+            syncActivityStream();
+            return handled;
         }
 
         /**
@@ -2573,9 +2706,6 @@ public final class OverviewFullScreenApp {
         private boolean handleLocked(TuiKeyAction action) {
             switch (action) {
                 case MOVE_UP -> {
-                    if (isActivityLevel()) {
-                        activityFollow.set(false);
-                    }
                     stack.move(-1);
                     skipExplorerHeaders(-1);
                     skipReportHeadings(-1);
@@ -2587,15 +2717,9 @@ public final class OverviewFullScreenApp {
                     skipExplorerHeaders(1);
                     skipReportHeadings(1);
                     skipOverviewHeadings(1);
-                    if (isActivityLevel()) {
-                        activityFollow.set(true);
-                    }
                     checkEndedPagination();
                 }
                 case PAGE_UP -> {
-                    if (isActivityLevel()) {
-                        activityFollow.set(false);
-                    }
                     stack.page(-1, TuiLayout.pageRows(viewRows(),
                                         stack.level().kind() == TuiLevel.Kind.SYSTEM ? systemBanner : null));
                     skipExplorerHeaders(-1);
@@ -2609,9 +2733,6 @@ public final class OverviewFullScreenApp {
                     skipExplorerHeaders(1);
                     skipReportHeadings(1);
                     skipOverviewHeadings(1);
-                    if (isActivityLevel()) {
-                        activityFollow.set(true);
-                    }
                     checkEndedPagination();
                 }
                 case FIRST -> {
@@ -2625,9 +2746,6 @@ public final class OverviewFullScreenApp {
                     skipExplorerHeaders(-1);
                     skipReportHeadings(-1);
                     skipOverviewHeadings(-1);
-                    if (isActivityLevel()) {
-                        activityFollow.set(true);
-                    }
                     checkEndedPagination();
                 }
                 case HELP -> {
@@ -3566,7 +3684,6 @@ public final class OverviewFullScreenApp {
                 var levelId = planId + "/" + taskId;
                 currentActivity.set(activity);
                 activities.put(levelId, activity);
-                activityFollow.set(true);
                 var level = TuiLevel.of(TuiLevel.Kind.PLAN_ACTIVITY, levelId, activity.breadcrumb());
                 var rows = activity.rows(locale, viewColumns());
                 stack.push(level, rows, rows.isEmpty() ? null : rows.getLast().id());
@@ -3823,10 +3940,6 @@ public final class OverviewFullScreenApp {
             } catch (IOException _) {
                 // best effort
             }
-        }
-
-        private boolean isActivityLevel() {
-            return level().kind() == TuiLevel.Kind.PLAN_ACTIVITY;
         }
 
         private void drillDownWorkItem(String itemId) {

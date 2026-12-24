@@ -373,6 +373,142 @@ class WorkerActivityLevelTest {
         );
     }
 
+    @Nested
+    @DisplayName("an entry of the live stream")
+    class LiveEntry {
+
+        private static String written(int seq, String words) {
+            return entry(seq, "14:0" + seq + ":00", "harness", "text", "\"text\":\"" + words + "\"");
+        }
+
+        private static String word() {
+            return Generators.letterStrings(6, 12).next();
+        }
+
+        private static ActivityEntry read(String json) throws IOException {
+            return ActivityEntry.fromJson(json);
+        }
+
+        @Test
+        @DisplayName("is added below the last one when its position is the next")
+        void addsTheNext() throws Exception {
+            var one = word();
+            var words = word();
+            var level = level(activity("\"gap_count\":2,\"server_only\":true," + OFF_TRACK, written(1, one)));
+
+            var arrival = level.offer(read(written(2, words)));
+
+            assertAll(
+                                () -> assertEquals(WorkerActivityLevel.Arrival.ADDED, arrival),
+                                () -> assertEquals(List.of("  14:01:00  wrote     " + one, "  14:02:00  wrote     " + words),
+                                                    entryLines(level, "en")),
+                                // The head, the banner and the notes of the read stay as they were.
+                                () -> assertEquals(2, level.activity().gapCount()),
+                                () -> assertTrue(level.activity().serverOnly()),
+                                () -> assertNotNull(level.activity().offTrack()),
+                                () -> assertEquals("TASK-003", level.taskId()));
+        }
+
+        @Test
+        @DisplayName("is kept by a read answered before it, and gives way to a read that holds its position")
+        void staysAboveAnOlderAnswer() throws Exception {
+            var one = written(1, word());
+            var two = written(2, word());
+            var three = written(3, word());
+            var level = level(activity("", one));
+            level.offer(read(two));
+            level.offer(read(three));
+
+            level.update(TaskActivity.fromJson(activity("", one, two)));
+            var afterTheOlderAnswer = level.activity().entries().stream().map(ActivityEntry::seq).toList();
+            level.update(TaskActivity.fromJson(activity("", one, two, three)));
+
+            assertAll(
+                                () -> assertEquals(List.of(1L, 2L, 3L), afterTheOlderAnswer),
+                                () -> assertEquals(List.of(1L, 2L, 3L),
+                                                    level.activity().entries().stream().map(ActivityEntry::seq).toList()));
+        }
+
+        @Test
+        @DisplayName("is kept by the answer of an empty journal, and stays open where the operator opened it")
+        void staysAboveAnEmptyAnswerAndOpen() throws Exception {
+            var longText = (word() + " ").repeat(30).strip();
+            var level = level(activity(""));
+            level.offer(read(written(1, longText)));
+            assertTrue(level.openRow("activity:entry:0"));
+
+            level.update(TaskActivity.fromJson(activity("")));
+
+            var rows = level.rows("en", 120);
+            assertAll(
+                                () -> assertEquals(1, level.activity().entries().size()),
+                                () -> assertNotNull(row(rows, "activity:entry:0").details(),
+                                                    "the entry put back is the one that was opened"));
+        }
+
+        @Test
+        @DisplayName("is dropped when the list holds its position, and an older one that it does not hold is added")
+        void dropsAKnownPosition() throws Exception {
+            var level = level(activity("", written(1, word()), written(3, word())));
+
+            assertAll(
+                                () -> assertEquals(WorkerActivityLevel.Arrival.KNOWN, level.offer(read(written(3, word())))),
+                                () -> assertFalse(level.append(read(written(1, word())))),
+                                () -> assertEquals(WorkerActivityLevel.Arrival.ADDED, level.offer(read(written(2, word())))),
+                                () -> assertEquals(3, level.activity().entries().size()));
+        }
+
+        @Test
+        @DisplayName("is not added when its position jumps past the next one, and is added once after the read")
+        void reportsAJump() throws Exception {
+            var level = level(activity("", written(1, word())));
+            var jumped = read(written(3, word()));
+
+            var arrival = level.offer(jumped);
+
+            assertAll(
+                                () -> assertEquals(WorkerActivityLevel.Arrival.GAP, arrival),
+                                () -> assertEquals(1, level.activity().entries().size()),
+                                () -> assertTrue(level.append(jumped)),
+                                () -> assertFalse(level.append(jumped)),
+                                () -> assertEquals(2, level.activity().entries().size()));
+        }
+
+        @Test
+        @DisplayName("is never a jump on a list that holds no position, and never known without a position")
+        void measuresNothingWithoutAPosition() throws Exception {
+            var empty = level(activity(""));
+            var unnumbered = level(activity("", written(0, word())));
+
+            assertAll(
+                                () -> assertEquals(WorkerActivityLevel.Arrival.ADDED, empty.offer(read(written(5, word())))),
+                                () -> assertEquals(WorkerActivityLevel.Arrival.ADDED,
+                                                    unnumbered.offer(read(written(0, word())))),
+                                () -> assertEquals(WorkerActivityLevel.Arrival.ADDED,
+                                                    unnumbered.offer(read(written(7, word())))),
+                                () -> assertEquals(3, unnumbered.activity().entries().size()));
+        }
+
+        @Test
+        @DisplayName("leaves an opened entry open on its own row, also below an equal one")
+        void keepsTheOpenedEntry() throws Exception {
+            var longText = (word() + " ").repeat(30).strip();
+            var level = level(activity("", written(0, longText), written(2, word())));
+            assertTrue(level.openRow("activity:entry:0"));
+
+            level.offer(read(written(0, longText)));
+            level.offer(read(written(3, word())));
+
+            var rows = level.rows("en", 120);
+            assertAll(
+                                () -> assertNotNull(row(rows, "activity:entry:0").details()),
+                                () -> assertNull(row(rows, "activity:entry:1").details()),
+                                () -> assertNull(row(rows, "activity:entry:2").details(),
+                                                    "the equal entry below is not the one that was opened"),
+                                () -> assertNull(row(rows, "activity:entry:3").details()));
+        }
+    }
+
     private static TuiRow row(List<TuiRow> rows, String id) {
         return rows.stream().filter(row -> row.id().equals(id)).findFirst().orElseThrow();
     }
