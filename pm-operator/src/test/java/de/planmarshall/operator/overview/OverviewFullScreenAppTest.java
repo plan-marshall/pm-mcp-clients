@@ -12,6 +12,7 @@ package de.planmarshall.operator.overview;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -1104,7 +1105,7 @@ class OverviewFullScreenAppTest {
 
             await("the entry of the stream", () -> entryTexts().equals(List.of(first, second)));
             assertAll(
-                                () -> assertFalse(tail.equals(app.stack().selected().id())),
+                                () -> assertNotEquals(tail, app.stack().selected().id()),
                                 () -> assertEquals(app.stack().rows().getLast().id(), app.stack().selected().id()));
         }
 
@@ -1130,7 +1131,7 @@ class OverviewFullScreenAppTest {
         @DisplayName("the entry the mock sends when the stream opens is drawn without a key press")
         void drawsTheEntryOfTheMock() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.PLAN_VIEW);
-                    var virtual = VirtualScreenTerminal.create(120, 30)) {
+                 var virtual = VirtualScreenTerminal.create(120, 30)) {
                 var env = new HashMap<>(runtime.environment());
                 env.put("LANG", "en_US.UTF-8");
                 var context = new OperatorContext(env, runtime.base().getParent(), true, ClientEnvironment.capture(env),
