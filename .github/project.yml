@@ -10,7 +10,9 @@ release:
   create-github-release: false
 
 maven-build:
-  java-versions: '["25","27"]'
+  # Java 27 is taken out for now: api.adoptium.net, where setup-java gets it, answers 403 since
+  # 2026-12-24, and a failed 27 job cancels the 25 job. Put it back as '["25","27"]' once it answers.
+  java-versions: '["25"]'
   java-version: '25'
   # The parent POM is resolved from the organisation registry, which answers no anonymous request: every
   # Maven step gets the workflow token, which the server of .mvn/settings.xml reads.
