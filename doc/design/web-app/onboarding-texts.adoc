@@ -153,6 +153,18 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |`onboard.roles.speech.terminal_note`
 |The microphone is the web app's; the terminal records no audio.
 |Das Mikrofon gehört zur Web-App; das Terminal nimmt nichts auf.
+
+|`onboard.roles.speech-check.title`
+|Looking for the local speech model and checking it with a sample
+|Das lokale Sprachmodell wird gesucht und mit einer Probe geprüft
+
+|`onboard.roles.speech-write.title`
+|Recording the methods allowed for dictation
+|Die zum Diktieren erlaubten Methoden werden vermerkt
+
+|`common.consent.field.sends`
+|Sends
+|Sendet
 |===
 
 [#texts-web]
