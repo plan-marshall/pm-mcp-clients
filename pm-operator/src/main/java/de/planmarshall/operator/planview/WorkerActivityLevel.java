@@ -223,7 +223,15 @@ public final class WorkerActivityLevel {
     }
 
     private void replaceActivity(TaskActivity fresh) {
-        this.activity = Objects.requireNonNull(fresh, "fresh");
+        Objects.requireNonNull(fresh, "fresh");
+        // A read can be answered before an entry the stream delivered meanwhile: an entry held whose
+        // position lies above every position of the answer is not lost by the answer.
+        long answered = fresh.entries().stream().mapToLong(ActivityEntry::seq).max().orElse(0L);
+        var newer = answered > 0
+                ? activity.entries().stream().filter(held -> held.seq() > answered).toList()
+                : List.<ActivityEntry>of();
+        this.activity = fresh;
+        newer.forEach(this::add);
         var surviving = new HashSet<EntryKey>();
         var entries = activity.entries();
         for (int index = 0; index < entries.size(); index++) {

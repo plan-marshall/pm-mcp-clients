@@ -26,18 +26,17 @@ import de.planmarshall.api.process.ActivityEntry;
  * ({@code doc/design/terminal-client/16-plan-view.adoc#activity}).
  *
  * <p>The stream delivers each entry of the journal as the event {@code activity}. It can lose
- * entries: it says so with {@code reset}, and a stream that ended and was opened again replays
- * nothing, because the client sends no position. Both are reported as {@link Listener#lost()}, on
- * which the level reads its activity again. A runtime that answers the stream's request with
- * anything but an event stream serves none: the level then stays what its reads make it, and no
- * request is repeated.
+ * entries: it says so with {@code reset}, and a connection replays nothing of what was journaled
+ * before it opened, because the client sends no position. Both are reported as
+ * {@link Listener#lost()}, on which the level reads its activity again: after every connection
+ * that opens, the first one too, since entries can be journaled between the level's read and the
+ * connection. A runtime that answers the stream's request with anything but an event stream serves
+ * none: this stream then ends and asks no more, and the level stays what its reads make it.
  *
  * <p>Every member of an entry is untrusted; this class reads an entry and draws nothing.
  */
 final class WorkerActivityStream implements AutoCloseable {
 
-    /** The event whose payload is one entry of the journal. */
-    static final String ACTIVITY_EVENT = "activity";
     private static final long RECONNECT_MILLIS = 1000L;
 
     /** Opens the request of the stream. */
@@ -59,7 +58,7 @@ final class WorkerActivityStream implements AutoCloseable {
          */
         void entry(ActivityEntry entry);
 
-        /** The stream lost entries, or was opened again after it ended. */
+        /** A connection of the stream opened, or the stream said that it lost entries. */
         void lost();
     }
 
@@ -85,13 +84,14 @@ final class WorkerActivityStream implements AutoCloseable {
         thread.start();
     }
 
-    /** @return whether the stream has not been closed */
+    /** @return whether the stream has neither been closed nor ended for a runtime that serves none */
     boolean isOpen() {
         return open.get();
     }
 
     /**
-     * Closes the stream: its connection is closed at once, and nothing is reported after it.
+     * Closes the stream: its connection is closed at once and no further event is read. A report
+     * that is under way when the stream closes still ends.
      */
     @Override
     public void close() {
@@ -101,10 +101,8 @@ final class WorkerActivityStream implements AutoCloseable {
     }
 
     private void follow() {
-        boolean again = false;
         while (open.get()) {
-            boolean served = followOnce(again);
-            again = true;
+            boolean served = followOnce();
             if (!served || !pause()) {
                 open.set(false);
             }
@@ -114,16 +112,15 @@ final class WorkerActivityStream implements AutoCloseable {
     /**
      * Follows one connection until it ends.
      *
-     * @param again whether a connection of this stream was open before
      * @return {@code false} when the runtime serves no stream, so that none is asked for again
      */
-    private boolean followOnce(boolean again) {
+    private boolean followOnce() {
         try (var current = connector.open()) {
             if (current.status() != 200 || !current.isEventStream()) {
                 return false;
             }
             exchange.set(current);
-            if (again && open.get()) {
+            if (open.get()) {
                 listener.lost();
             }
             var events = current.events();
@@ -143,7 +140,7 @@ final class WorkerActivityStream implements AutoCloseable {
     private void report(SseEvent event) {
         if (EventName.RESET.wire().equals(event.event())) {
             listener.lost();
-        } else if (ACTIVITY_EVENT.equals(event.event())) {
+        } else if (EventName.ACTIVITY.wire().equals(event.event())) {
             var entry = entryOf(event.data());
             if (entry != null) {
                 listener.entry(entry);

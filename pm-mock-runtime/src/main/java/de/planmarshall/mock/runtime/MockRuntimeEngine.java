@@ -8319,13 +8319,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var counts = startedEpicCounts();
         var counted = new ArrayList<Object>();
         for (var row : projects) {
-            int started = row instanceof Map<?, ?> map && map.get(KEY_PROJECT_ID) instanceof String id
-                    ? counts.getOrDefault(id, 0) : 0;
-            if (started == 0) {
+            if (!(row instanceof Map<?, ?> map) || !(map.get(KEY_PROJECT_ID) instanceof String id)
+                    || counts.getOrDefault(id, 0) == 0) {
                 counted.add(row);
                 continue;
             }
-            var copy = orderedMap((Map<?, ?>) row);
+            int started = counts.get(id);
+            var copy = orderedMap(map);
             var before = JsonTree.number(copy, EnrolledProject.FIELD_ACTIVE_EPICS_COUNT);
             copy.put(EnrolledProject.FIELD_ACTIVE_EPICS_COUNT, (before == null ? 0 : before.intValue()) + started);
             counted.add(copy);

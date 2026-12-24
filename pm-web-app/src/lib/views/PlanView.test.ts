@@ -6449,8 +6449,8 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
       await waitFor(() => expect(emit).not.toBeNull());
       emit!('reset', {});
       await waitFor(() => expect(getActivity).toHaveBeenCalledTimes(2));
-      // The answer of the read holds the third entry, the fourth is newer than it; a second reset
-      // while the read runs starts no read beside it.
+      // The answer of the read holds the third entry; the fourth is newer than it and arrives
+      // twice while the read runs.
       emit!('activity', text(3, 'three'));
       emit!('activity', text(4, 'four'));
       emit!('activity', text(4, 'four'));

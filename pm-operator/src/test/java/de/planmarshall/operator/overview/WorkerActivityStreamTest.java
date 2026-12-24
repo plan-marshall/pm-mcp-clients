@@ -120,7 +120,7 @@ class WorkerActivityStreamTest {
     }
 
     @Test
-    @DisplayName("reports each entry, a loss on reset, and nothing for other events or data that is no entry")
+    @DisplayName("reports the connection, each entry and a loss on reset, and nothing for other events or data that is no entry")
     void reportsEntriesAndLosses() throws Exception {
         var words = Generators.letterStrings(6, 12).next();
         var held = new CountDownLatch(1);
@@ -138,7 +138,7 @@ class WorkerActivityStreamTest {
             }
         });
 
-        await("the loss", () -> losses.get() == 1);
+        await("the connection and the reset", () -> losses.get() == 2);
         held.countDown();
 
         assertAll(
@@ -148,7 +148,7 @@ class WorkerActivityStreamTest {
     }
 
     @Test
-    @DisplayName("a stream that ended is opened again and reported as a loss, and a close ends it")
+    @DisplayName("a stream that ended is opened again and each connection is reported; after a close none follows")
     void opensAgainAfterTheEnd() throws Exception {
         var release = new CountDownLatch(1);
         follow((_, response) -> {
@@ -168,7 +168,7 @@ class WorkerActivityStreamTest {
 
         assertAll(
                             () -> assertEquals(2, connects.get()),
-                            () -> assertEquals(1, losses.get(), "only a connection after the first is a loss"),
+                            () -> assertEquals(2, losses.get(), "each connection is reported once"),
                             () -> assertFalse(stream.isOpen()));
     }
 
@@ -191,7 +191,7 @@ class WorkerActivityStreamTest {
         });
         stream.start();
 
-        await("the first connect", () -> connects.get() >= 1);
+        await("the second connect", () -> connects.get() >= 2);
         assertTrue(stream.isOpen());
         stream.close();
 

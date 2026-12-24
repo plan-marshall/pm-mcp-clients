@@ -279,6 +279,7 @@ public final class OverviewFullScreenApp {
     private final Map<String, EpicViewLevel> epicViews = new ConcurrentHashMap<>();
     /** The live stream of the activity level that is shown; {@code null} while none is. */
     private final AtomicReference<@Nullable ShownActivityStream> activityStream = new AtomicReference<>();
+    private final Object activityStreamLock = new Object();
     private volatile @Nullable String pendingAnswerPlanId;
     private @Nullable ActionsMenu actionsMenu;
     private @Nullable TuiMenu runtimeMenu;
@@ -1965,17 +1966,30 @@ public final class OverviewFullScreenApp {
         }
     }
 
-    private void refreshActivity(RuntimeClient runtime) {
+    /**
+     * @param view an activity level
+     * @return the path of the activity of its task
+     */
+    private static String activityPath(WorkerActivityLevel view) {
+        return PLANS_API_PREFIX + OperatorUrlUtil.encodePathSegment(view.planId())
+                            + "/tasks/" + OperatorUrlUtil.encodePathSegment(view.taskId()) + "/activity";
+    }
+
+    /**
+     * Reads the activity of the shown level again and replaces its rows.
+     *
+     * @param runtime the runtime
+     * @return {@code true} when the activity was read, also where its level was left meanwhile
+     */
+    private boolean refreshActivity(RuntimeClient runtime) {
         var view = currentActivity.get();
         if (view == null) {
-            return;
+            return false;
         }
         try {
-            var path = PLANS_API_PREFIX + OperatorUrlUtil.encodePathSegment(view.planId())
-                                + "/tasks/" + OperatorUrlUtil.encodePathSegment(view.taskId()) + "/activity";
-            var response = runtime.send(HttpRequest.get(path));
+            var response = runtime.send(HttpRequest.get(activityPath(view)));
             if (response.status() != 200) {
-                return;
+                return false;
             }
             var planView = planViews.get(view.planId());
             if (planView != null) {
@@ -1985,14 +1999,16 @@ public final class OverviewFullScreenApp {
             var taskState = planView != null ? planView.taskStatusOf(view.taskId()) : null;
             synchronized (this) {
                 if (!isCurrentActivity(view)) {
-                    return;
+                    return true;
                 }
                 view.update(fresh, taskState);
                 showActivityRows(view);
             }
             terminal.raise(Terminal.Signal.WINCH);
+            return true;
         } catch (IOException | IllegalArgumentException _) {
             // best-effort refresh
+            return false;
         }
     }
 
@@ -2003,28 +2019,31 @@ public final class OverviewFullScreenApp {
     /**
      * Opens the live stream of the activity level that is shown and closes the one of a level that
      * is not: the stream is open only while its level is the one on screen
-     * ({@code 16-plan-view.adoc#activity}). Called after every key, and when the view ends.
+     * ({@code 16-plan-view.adoc#activity}). Called after every key, and when the view ends. A stream
+     * that ended because the runtime serves none stays held while its level is shown, so that a key
+     * on the level asks for no stream again.
      */
     private void syncActivityStream() {
-        WorkerActivityLevel shown;
-        synchronized (this) {
-            var view = currentActivity.get();
-            shown = running.get() && view != null && isCurrentActivity(view) ? view : null;
-        }
-        var held = activityStream.get();
-        if (held != null && (held.view() != shown || !held.stream().isOpen())) {
-            activityStream.set(null);
-            held.stream().close();
-            held = null;
-        }
-        if (held == null && shown != null) {
-            activityStream.set(new ShownActivityStream(shown, openActivityStream(shown)));
+        synchronized (activityStreamLock) {
+            WorkerActivityLevel shown;
+            synchronized (this) {
+                var view = currentActivity.get();
+                shown = running.get() && view != null && isCurrentActivity(view) ? view : null;
+            }
+            var held = activityStream.get();
+            if (held != null && held.view() != shown) {
+                activityStream.set(null);
+                held.stream().close();
+                held = null;
+            }
+            if (held == null && shown != null) {
+                activityStream.set(new ShownActivityStream(shown, openActivityStream(shown)));
+            }
         }
     }
 
     private WorkerActivityStream openActivityStream(WorkerActivityLevel view) {
-        var path = PLANS_API_PREFIX + OperatorUrlUtil.encodePathSegment(view.planId())
-                            + "/tasks/" + OperatorUrlUtil.encodePathSegment(view.taskId()) + "/activity/events";
+        var path = activityPath(view) + "/events";
         var stream = new WorkerActivityStream(() -> context.runtime(false).open(HttpRequest.get(path)),
                             new WorkerActivityStream.Listener() {
                                 @Override
@@ -2051,7 +2070,7 @@ public final class OverviewFullScreenApp {
     private void takeActivityEntry(WorkerActivityLevel view, ActivityEntry entry) {
         WorkerActivityLevel.Arrival arrival;
         synchronized (this) {
-            if (!isCurrentActivity(view)) {
+            if (!running.get() || !isCurrentActivity(view)) {
                 return;
             }
             arrival = view.offer(entry);
@@ -2060,7 +2079,11 @@ public final class OverviewFullScreenApp {
             }
         }
         if (arrival == WorkerActivityLevel.Arrival.GAP) {
-            readActivityAgain();
+            // A read that failed leaves the entry out: the list keeps its highest position, so the
+            // next entry shows the jump again and the read is tried again.
+            if (!readActivityAgain()) {
+                return;
+            }
             synchronized (this) {
                 if (isCurrentActivity(view) && view.append(entry)) {
                     showActivityRows(view);
@@ -2072,11 +2095,16 @@ public final class OverviewFullScreenApp {
         }
     }
 
-    private void readActivityAgain() {
+    /** @return {@code true} when the activity of the shown level was read */
+    private boolean readActivityAgain() {
+        if (!running.get()) {
+            return false;
+        }
         try {
-            refreshActivity(context.runtime(false));
+            return refreshActivity(context.runtime(false));
         } catch (IOException _) {
             // A runtime that cannot be read now leaves the rows the level had.
+            return false;
         }
     }
 

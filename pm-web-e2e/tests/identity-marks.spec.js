@@ -153,8 +153,8 @@ test.describe('Identity marks of projects and epics', () => {
     await expect(addedMark).toHaveAttribute('title', 'PR');
     await expect(addedMark).toHaveAttribute('data-hue', 'plum');
 
-    // The mock starts work only in the projects its scenario declares, so the epic starts in
-    // pm-mcp-clients, which first takes the mark its settings propose.
+    // The epic starts in pm-mcp-clients, the project whose recipes the scenario declares, which
+    // first takes the mark its settings propose.
     await page.goto('/projects/pm-mcp-clients');
     await page.getByTestId('project-page').getByRole('tab', { name: 'Setup' }).click();
     const editor = page.getByTestId('project-mark-section');

@@ -1176,7 +1176,7 @@
         activityReadFailed = false;
         if (taskActivity === null) {
           activityRetryToken += 1;
-        } else {
+        } else if (unsubscribeActivity !== null) {
           // The read that failed was one beside the open stream: its rows are on screen and its
           // stream is open, so the retry is that read again and no new load.
           requestActivityReread(currentId, taskLevelTaskId, activityLoadGeneration);
@@ -1483,7 +1483,7 @@
    * resources again (the event catalogue), and an entry whose position lies more than one above
    * the highest one held shows it too. Either way the list is read again over the open stream. A
    * list that holds no position yet has nothing to measure a jump against. Whether the server
-   * replays from a position is not the client's to assume, so no position is sent.
+   * replays from a position is not the client's to assume, so it asks for none of its own.
    *
    * @param pId the plan the task belongs to
    * @param tId the task's id
@@ -1601,6 +1601,8 @@
   async function loadTaskActivity(pId: string, tId: string) {
     const generation = ++activityLoadGeneration;
     activityReread = null;
+    // A failure belongs to the task it was read for: another task's load starts without it.
+    activityReadFailed = false;
     if (unsubscribeActivity) {
       unsubscribeActivity();
       unsubscribeActivity = null;

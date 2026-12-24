@@ -912,6 +912,8 @@ class OverviewFullScreenAppTest {
         /** Counted down when a write to the stream fails, which is what a closed stream answers. */
         private final CountDownLatch streamClosed = new CountDownLatch(1);
         private volatile String activityJson = "";
+        private volatile int activityStatus = 200;
+        private volatile boolean streamServed = true;
 
         private String first;
         private String second;
@@ -939,8 +941,8 @@ class OverviewFullScreenAppTest {
             if ("/api/v1/plans/pln-live/process".equals(path)) {
                 response.json(200, PROCESS_JSON);
             } else if (ACTIVITY_PATH.equals(path)) {
-                response.json(200, activityJson);
-            } else if ((ACTIVITY_PATH + "/events").equals(path)) {
+                response.json(activityStatus, activityJson);
+            } else if (streamServed && (ACTIVITY_PATH + "/events").equals(path)) {
                 streamFrames(response);
             } else {
                 response.send(404, null, "{\"error\":\"not_found\"}");
@@ -982,6 +984,8 @@ class OverviewFullScreenAppTest {
             assertTrue(app.stack().select("task:TASK-003"), () -> String.valueOf(app.stack().rows()));
             assertTrue(keys.handle(TuiKeyAction.OPEN));
             assertEquals(TuiLevel.Kind.PLAN_ACTIVITY, app.stack().level().kind());
+            // The level reads once more when the connection of its stream opens.
+            await("the read after the connection", () -> requestCounts.getOrDefault(ACTIVITY_PATH, 0) == 2);
             return keys;
         }
 
@@ -1009,7 +1013,7 @@ class OverviewFullScreenAppTest {
 
             await("the entry of the stream", () -> entryTexts().equals(List.of(first, second)));
             assertAll(
-                                () -> assertEquals(1, requestCounts.get(ACTIVITY_PATH), "the entry is added, not read"),
+                                () -> assertEquals(2, requestCounts.get(ACTIVITY_PATH), "the entry is added, not read"),
                                 () -> assertEquals(1, streamsOpened.get()));
         }
 
@@ -1024,7 +1028,7 @@ class OverviewFullScreenAppTest {
             send("activity", text(2, second));
 
             await("the next entry", () -> entryTexts().equals(List.of(first, second)));
-            assertEquals(1, requestCounts.get(ACTIVITY_PATH));
+            assertEquals(2, requestCounts.get(ACTIVITY_PATH));
         }
 
         @Test
@@ -1054,7 +1058,7 @@ class OverviewFullScreenAppTest {
             send("activity", text(3, third));
             await("the entry after the read", () -> entryTexts().equals(List.of(first, second, third)));
             assertAll(
-                                () -> assertEquals(2, requestCounts.get(ACTIVITY_PATH)),
+                                () -> assertEquals(3, requestCounts.get(ACTIVITY_PATH)),
                                 () -> assertEquals(1, streamsOpened.get(), "the read opens no second stream"));
         }
 
@@ -1067,7 +1071,7 @@ class OverviewFullScreenAppTest {
             send("activity", text(3, third));
 
             await("the read after the jump", () -> entryTexts().equals(List.of(first, second, third)));
-            assertEquals(2, requestCounts.get(ACTIVITY_PATH));
+            assertEquals(3, requestCounts.get(ACTIVITY_PATH));
         }
 
         @Test
@@ -1079,7 +1083,7 @@ class OverviewFullScreenAppTest {
             send("activity", text(3, third));
 
             await("the read after the jump", () -> entryTexts().equals(List.of(first, second, third)));
-            assertEquals(2, requestCounts.get(ACTIVITY_PATH));
+            assertEquals(3, requestCounts.get(ACTIVITY_PATH));
         }
 
         @Test
@@ -1119,7 +1123,66 @@ class OverviewFullScreenAppTest {
 
             await("the second stream", () -> streamsOpened.get() == 2);
             await("the read after the reconnect", () -> entryTexts().equals(List.of(first, second)));
-            assertEquals(2, requestCounts.get(ACTIVITY_PATH));
+            assertEquals(3, requestCounts.get(ACTIVITY_PATH));
+        }
+
+        @Test
+        @DisplayName("a read that fails after a jump leaves the entry out, and the next entry leads to the read again")
+        void triesAFailedReadAgain() throws Exception {
+            openTheActivity();
+            var fourth = "fourth " + Generators.letterStrings(6, 12).next();
+            activityStatus = 503;
+
+            send("activity", text(3, third));
+
+            await("the failed read", () -> requestCounts.get(ACTIVITY_PATH) == 3);
+            assertEquals(List.of(first), entryTexts(), "the entry of the jump stays out while the gap is not read");
+            activityStatus = 200;
+            activityJson = ActivityKindsFixture.activity("", text(1, first), text(2, second), text(3, third));
+            send("activity", text(4, fourth));
+
+            await("the read after the next entry", () -> entryTexts().equals(List.of(first, second, third, fourth)));
+            assertEquals(4, requestCounts.get(ACTIVITY_PATH));
+        }
+
+        @Test
+        @DisplayName("an entry the stream delivered is kept by a read that was answered before it")
+        void keepsAnEntryAboveTheAnswer() throws Exception {
+            openTheActivity();
+            send("activity", text(2, second));
+            await("the entry of the stream", () -> entryTexts().equals(List.of(first, second)));
+
+            // The fixture still answers the read with the first entry alone.
+            send("reset", "{\"event\":\"reset\"}");
+
+            await("the read after reset", () -> requestCounts.get(ACTIVITY_PATH) == 3);
+            send("activity", text(3, third));
+            await("the entry after the read", () -> entryTexts().equals(List.of(first, second, third)));
+            assertEquals(3, requestCounts.get(ACTIVITY_PATH), "the kept entry leaves no jump to read for");
+        }
+
+        @Test
+        @DisplayName("a runtime that serves no stream is asked for it once, whatever keys follow on the level")
+        void asksOnceForAStreamThatIsNotServed() throws Exception {
+            streamServed = false;
+            var virtual = VirtualScreenTerminal.create(120, 30);
+            app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+            var runtime = createContext(virtual).runtime(false);
+            app.loadInitialData(runtime);
+            assertTrue(app.openPlan(runtime, "pln-live", null));
+            var keys = app.keyHandler();
+            assertTrue(app.stack().select("task:TASK-003"));
+            assertTrue(keys.handle(TuiKeyAction.OPEN));
+            await("the request of the stream", () -> requestCounts.getOrDefault(ACTIVITY_PATH + "/events", 0) == 1);
+
+            keys.handle(TuiKeyAction.FIRST);
+            keys.handle(TuiKeyAction.LAST);
+            keys.handle(TuiKeyAction.FIRST);
+
+            assertAll(
+                                () -> assertEquals(1, requestCounts.get(ACTIVITY_PATH + "/events")),
+                                () -> assertEquals(1, requestCounts.get(ACTIVITY_PATH), "no stream, no read beside the first"),
+                                () -> assertEquals(List.of(first), entryTexts()));
         }
     }
 
@@ -1149,7 +1212,8 @@ class OverviewFullScreenAppTest {
                     var read = app.stack().rows().size();
 
                     awaitRows(app, "Analyzing module dependencies...");
-                    assertEquals(read + 1, app.stack().rows().size(), "one entry of the stream, no second read");
+                    assertEquals(read + 1, app.stack().rows().size(),
+                                        "the entry of the stream stands once below the rows of the read");
 
                     assertTrue(keys.handle(TuiKeyAction.BACK));
                     assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind());
