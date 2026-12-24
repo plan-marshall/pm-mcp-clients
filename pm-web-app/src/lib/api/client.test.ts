@@ -1118,6 +1118,27 @@ describe('ApiClient', () => {
       ]);
     });
 
+    it('reads the speech role of the machine, and no method where the answer names no role', async () => {
+      // Arrange
+      const role = {
+        methods: [
+          { method: 'browser', allowed: true, available: true },
+          { method: 'local', allowed: true, available: false, reason: 'model_not_found' },
+        ],
+      };
+      answer(200, { machine_id: 'mbp', speech: role });
+
+      // Act
+      const read = await client.getMachineSpeech();
+
+      // Assert
+      expect(read).toEqual(role);
+      expect(sent[0]).toMatchObject({ method: 'GET', url: '/api/v1/machine' });
+
+      answer(200, { machine_id: 'mbp' });
+      expect(await client.getMachineSpeech()).toEqual({ methods: [] });
+    });
+
     it('returns a conflicting change of a setting instead of throwing it', async () => {
       // Arrange
       answer(409, { status: 'conflict', current_value: 'ask', revision: 9 });

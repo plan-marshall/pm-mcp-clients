@@ -51,6 +51,25 @@
     if (target) view.onLink(target.id, { remember: false });
   }
 
+  /** Whether the consent allows a method that sends what is dictated off the machine. */
+  const sendsSpeech = $derived(
+    consentKind === 'transcribe_browser' || consentKind === 'transcribe_provider',
+  );
+
+  /**
+   * Where the audio goes, for a speech consent (shared/consents.adoc, The Speech Consents): the
+   * method's line of the catalogue, with the provider the state names.
+   */
+  const speechWhere = $derived(
+    sendsSpeech
+      ? translator.current('common.transcribe.where', {
+          method:
+            view.field('method') ?? (consentKind === 'transcribe_browser' ? 'browser' : 'provider'),
+          provider: view.field('provider') ?? 'none',
+        })
+      : undefined,
+  );
+
   /** The third answer a state may offer: allow the probing, refuse the model's advice. */
   const noAdvice = $derived(view.linkBy('no_advice'));
 
@@ -63,20 +82,25 @@
   );
 </script>
 
-<ConsentBox
-  title={heading.title}
-  summary={heading.summary ?? undefined}
-  looksFor={view.field('looks_for')}
-  inDir={view.field('in')}
-  runs={view.field('runs')}
-  never={view.field('never')}
-  tokens={view.field('tokens')}
-  canRemember={consentKind !== 'auto_run' && consentKind !== 'verify_harness_profile'}
-  rememberedOnly={rememberedOnly}
-  busy={view.busy}
-  primaryLabel={view.consentAction()}
-  declineWithoutAdviceLabel={noAdvice ? view.linkLabel(noAdvice.id) : undefined}
-  onDeclineWithoutAdvice={noAdvice ? () => view.onLink(noAdvice.id) : undefined}
-  onAccept={accept}
-  onDecline={decline}
-/>
+<!-- One state asks the speech role's consents in turn: each kind starts with its own answer. -->
+{#key consentKind}
+  <ConsentBox
+    title={heading.title}
+    summary={sendsSpeech
+      ? translator.current('common.transcribe.method', { method: view.field('method') ?? '' })
+      : (heading.summary ?? undefined)}
+    looksFor={view.field('looks_for')}
+    inDir={view.field('in')}
+    runs={speechWhere ?? view.field('runs')}
+    never={sendsSpeech ? translator.current('common.transcribe.never') : view.field('never')}
+    tokens={view.field('tokens')}
+    canRemember={consentKind !== 'auto_run' && consentKind !== 'verify_harness_profile'}
+    {rememberedOnly}
+    busy={view.busy}
+    primaryLabel={view.consentAction()}
+    declineWithoutAdviceLabel={noAdvice ? view.linkLabel(noAdvice.id) : undefined}
+    onDeclineWithoutAdvice={noAdvice ? () => view.onLink(noAdvice.id) : undefined}
+    onAccept={accept}
+    onDecline={decline}
+  />
+{/key}

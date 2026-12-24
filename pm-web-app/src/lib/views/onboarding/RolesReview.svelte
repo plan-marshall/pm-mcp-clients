@@ -44,6 +44,8 @@
   import TextField from '../../components/TextField.svelte';
   import { hasMessage, t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import { speechRoleOf } from './speech';
+  import SpeechLine from './SpeechLine.svelte';
   import StateHeading from './StateHeading.svelte';
 
   /**
@@ -396,7 +398,10 @@
 
   /** The state's other links, beside the steward act and the record act, as the design draws them. */
   const otherLinks = $derived(
-    view.links.filter((link) => link.id !== recordLink()?.id && link.id !== 'ask_steward'),
+    view.links.filter(
+      (link) =>
+        link.id !== recordLink()?.id && link.id !== 'ask_steward' && link.id !== 'dictation',
+    ),
   );
 
   /** Records the assignment: the changed rows, the decided departures, or nothing when untouched. */
@@ -585,6 +590,14 @@
       </section>
     {/each}
   </div>
+
+  {#if view.linkBy('dictation')}
+    <SpeechLine
+      methods={speechRoleOf(view.state?.speech)}
+      busy={view.busy}
+      onChoose={() => view.onLink('dictation')}
+    />
+  {/if}
 
   <div class="state-card__actions">
     {#each otherLinks as link (link.id)}

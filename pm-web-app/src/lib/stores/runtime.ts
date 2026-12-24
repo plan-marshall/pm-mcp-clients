@@ -5,6 +5,7 @@ import {
   type StateRepresentation,
   type OnboardingState,
   type MachineSettingsRecord,
+  type SpeechRole,
   type MachineSettingsUpdateResult,
   type ProjectOverviewResponse,
   type EventStreamState,
@@ -96,6 +97,8 @@ export interface RuntimeState {
    */
   onboardingRefusal?: string | null;
   machineSettings?: MachineSettingsRecord | null;
+  /** The speech role of the machine's answer, read with the settings; `null` before the first read. */
+  machineSpeech?: SpeechRole | null;
   isRevoked: boolean;
   revokedReason: string;
   revokedInfo?: RevokedInfo | null;
@@ -2417,9 +2420,25 @@ export async function loadMachineSettings(): Promise<MachineSettingsRecord | nul
   try {
     const settings = await apiClient.getMachineSettings();
     runtimeStore.update((s) => ({ ...s, machineSettings: settings }));
+    // The speech role follows the remembered consents: a withdrawn one takes its method out of use,
+    // so every read of the settings reads the role again.
+    await loadMachineSpeech();
     return settings;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Reads the speech role of the machine's answer into the store. A read that fails leaves the role
+ * the store holds: the settings stay readable without it.
+ */
+async function loadMachineSpeech(): Promise<void> {
+  try {
+    const speech = await apiClient.getMachineSpeech();
+    runtimeStore.update((s) => ({ ...s, machineSpeech: speech }));
+  } catch {
+    // The role stays as it was read last.
   }
 }
 

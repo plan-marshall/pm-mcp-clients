@@ -7,6 +7,7 @@ import { currentLocale, messagesStore } from '../../i18n';
 import { loadMessages } from '../../../test/catalogue-fixture';
 import ScreenHost from './ScreenHost.svelte';
 import {
+  INPUT_STATES,
   OTHER_FRAME_STATES,
   SCREEN_RULES,
   screenFor,
@@ -87,6 +88,18 @@ describe('the onboarding screen registry', () => {
 
       expect(claims).toHaveLength(1);
     }
+  });
+
+  it('names roles.speech as an input state with a screen of its own, never a read-only one', () => {
+    expect(INPUT_STATES['roles.speech']).toBe('speech');
+    for (const [stateId, screenName] of Object.entries(INPUT_STATES)) {
+      expect(SCENARIO_STATES[stateId]).toBeDefined();
+      expect(screenNameFor(stateId)).toBe(screenName);
+      expect(screenNameFor(stateId)).not.toBe('status');
+    }
+    expect(screenNameFor('roles.speech-consent')).toBe('consent');
+    expect(screenNameFor('roles.speech-check')).toBe('working');
+    expect(screenNameFor('roles.speech-write')).toBe('working');
   });
 
   it('names every rule once', () => {

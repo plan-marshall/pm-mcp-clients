@@ -47,6 +47,7 @@ import {
   setChatTurn,
   startOnboardingAuto,
   stopRuntimeRecovery,
+  loadMachineSettings,
   storeCredential,
   loadOnboardingState,
   selectObjectTab,
@@ -1692,6 +1693,24 @@ describe('the machine settings the store writes', () => {
     expect(kind).toHaveBeenCalledWith('credential:github', 'pat', 4);
     expect(result).toEqual({ ok: true, cause: '', kindFailed: false, refreshFailed: false });
     expect(get(runtimeStore).machineSettings?.revision).toBe(5);
+  });
+
+  it('reads the speech role with the machine settings, and keeps the last role when its read fails', async () => {
+    // Arrange
+    const role = { methods: [{ method: 'browser', allowed: true, available: true }] };
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({ revision: 5 } as never);
+    const speech = vi.spyOn(apiClient, 'getMachineSpeech').mockResolvedValueOnce(role);
+
+    // Act
+    await loadMachineSettings();
+
+    // Assert
+    expect(get(runtimeStore).machineSpeech).toEqual(role);
+
+    speech.mockRejectedValueOnce(new Error('network_offline'));
+    const settings = await loadMachineSettings();
+    expect(settings?.revision).toBe(5);
+    expect(get(runtimeStore).machineSpeech).toEqual(role);
   });
 
   it('keeps a stored token when its kind and the read-back fail', async () => {
