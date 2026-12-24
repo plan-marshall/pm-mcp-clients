@@ -85,6 +85,10 @@ final class StartDialogue {
     private static final String KEY_ACCEPT_UNTRUSTED = "operator.start.key.accept_untrusted";
     private static final String KEY_REMOVE = "operator.start.key.remove";
     private static final String INDENT = "  ";
+    private static final String CHAT_DISABLED = "start.chat.disabled.";
+    private static final String CHAT_OWN_GUARD = "start.chat.";
+    private static final String KEY_BACK = "operator.key.back";
+    private static final String LINK_BACK = "back";
 
     private final OperatorContext context;
     private final EntryKind kind;
@@ -281,7 +285,7 @@ final class StartDialogue {
             return;
         }
         renderer.sources(state, 1, totalSteps(), project, fromWorkingDirectory);
-        var row = renderer.sourcesPrompt(entry);
+        var row = renderer.sourcesPrompt(entry, offersBack());
         handleSourceKey(prompt.askRaw(wrapped(row), KEY_STATE_SOURCES, row, entry.entryId()));
     }
 
@@ -320,6 +324,10 @@ final class StartDialogue {
             openChat();
             return;
         }
+        if (renderer.key(KEY_BACK).equals(key) && offersBack()) {
+            state = act(LINK_BACK, Map.of());
+            return;
+        }
         if (renderer.key(StartRenderer.KEY_REMOVE_ONE).equals(key) && !entry.sources().isEmpty()) {
             removeSource();
             return;
@@ -336,6 +344,14 @@ final class StartDialogue {
         var columns = prompt.reader().getTerminal().getColumns();
         var rows = PromptWrap.betweenKeys(row, columns < 1 ? columns : Math.max(1, columns - INDENT.length()));
         return INDENT + rows.replace(System.lineSeparator(), System.lineSeparator() + INDENT);
+    }
+
+    /**
+     * @return whether the entry's links carry {@code back} in the state shown: the sources of a plan
+     *         with no source stored do, an epic's and those of a follow-up, which starts with one, do not
+     */
+    private boolean offersBack() {
+        return state.link(LINK_BACK) != null;
     }
 
     private @Nullable SourceKind kindOfKey(String key) {
@@ -356,6 +372,9 @@ final class StartDialogue {
         }
         if (!entry.sources().isEmpty()) {
             keys.add(renderer.key(StartRenderer.KEY_REMOVE_ONE));
+        }
+        if (offersBack()) {
+            keys.add(renderer.key(KEY_BACK));
         }
         keys.add(leaveKey());
         keys.add("?");
@@ -445,7 +464,7 @@ final class StartDialogue {
             prompt.raw(INDENT + INDENT + text("start.lesson.row", Map.of("number", index + 1,
                                 KEY_TITLE, TerminalSanitizer.sanitizeLine(lesson.title()), "age", age)));
         }
-        var back = renderer.key("operator.key.back");
+        var back = renderer.key(KEY_BACK);
         while (true) {
             var answer = prompt.askRaw("", KEY_STATE_SOURCES, text("start.source.lesson", Map.of()),
                                 entry().entryId());
@@ -948,12 +967,33 @@ final class StartDialogue {
     // ---------------------------------------------------------------------------------------------
     // Chat
 
+    /**
+     * Says why the chat is not offered. The runtime names the reason as one of the specification's
+     * closed codes ({@code role_undefined}, {@code role_unqualified}, {@code no_planning_role}) or
+     * as the key of the start's own guard ({@code start.chat.waits}); each has a sentence in the
+     * catalogue. A reason this client does not know gets a neutral sentence: the raw code is the
+     * runtime's and is never printed.
+     */
+    private String chatReason(@Nullable String disabled) {
+        if (disabled == null || disabled.isBlank()) {
+            return "";
+        }
+        var args = Map.of(KEY_KIND, kind.wireValue());
+        var coded = CHAT_DISABLED + disabled;
+        if (MessageCatalogue.hasKey(prompt.locale(), coded)) {
+            return text(coded, args);
+        }
+        if (disabled.startsWith(CHAT_OWN_GUARD) && MessageCatalogue.hasKey(prompt.locale(), disabled)) {
+            return text(disabled, args);
+        }
+        return text(CHAT_DISABLED + "unknown", args);
+    }
+
     private void openChat() throws IOException {
         var entry = entry();
         if (!entry.chatAvailable()) {
-            var disabled = entry.chatDisabledReason();
-            var reason = disabled != null ? text(disabled, Map.of(KEY_KIND, kind.wireValue())) : "";
-            prompt.line(Style.Role.ATTENTION, "start.chat.waits_title", Map.of(KEY_REASON, reason));
+            prompt.line(Style.Role.ATTENTION, "start.chat.waits_title",
+                                Map.of(KEY_REASON, chatReason(entry.chatDisabledReason())));
             return;
         }
         // The chat is the entry's own chat resource (Starting Work, Chatting About the Request): it is

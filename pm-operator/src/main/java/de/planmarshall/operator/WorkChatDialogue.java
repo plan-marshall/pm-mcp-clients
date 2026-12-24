@@ -1217,9 +1217,15 @@ final class WorkChatDialogue {
                         ChatLoopState loop) throws IOException {
         var cleanSubject = OutputSafety.stripControlSequences(displaySubject);
         if (loop.endedChat) {
-            client.chatProposal(kind, subjectId, proposal.turnId(), true);
+            var applied = client.chatProposal(kind, subjectId, proposal.turnId(), true).proposal();
+            var openedEntry = applied != null ? applied.entryId() : null;
             var resolvedProject = client.endedProject(kind, subjectId);
-            if (resolvedProject != null && !resolvedProject.isBlank()) {
+            if (resolvedProject != null && !resolvedProject.isBlank() && openedEntry != null) {
+                // The runtime names the entry the follow-up opened: the id is what `plan add --entry` takes.
+                prompt.line("control.chat.follow_up.opened_entry",
+                                    Map.of(KEY_PROJECT, OutputSafety.stripControlSequences(resolvedProject),
+                                                        "entry", OutputSafety.stripControlSequences(openedEntry)));
+            } else if (resolvedProject != null && !resolvedProject.isBlank()) {
                 prompt.line("control.chat.follow_up.opened",
                                     Map.of(KEY_PROJECT, OutputSafety.stripControlSequences(resolvedProject)));
             } else {

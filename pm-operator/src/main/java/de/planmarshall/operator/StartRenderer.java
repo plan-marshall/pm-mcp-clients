@@ -109,12 +109,13 @@ final class StartRenderer {
     /**
      * The prompt of the sources step in one row: every kind of source the entry offers with its
      * key, the chat where the entry offers it, Enter once the list can continue, the removal once a
-     * source exists, and the explanation. A key that does nothing in the entry's state is not named.
+     * source exists, back where the entry's links carry it, and the explanation. A key that does nothing in the entry's state is not named.
      *
      * @param entry the entry
+     * @param back  whether the entry's links carry {@code back}
      * @return the row, its segments {@link #SEPARATOR} apart
      */
-    String sourcesPrompt(EntryResource entry) {
+    String sourcesPrompt(EntryResource entry, boolean back) {
         var keys = new StringJoiner(SEPARATOR);
         for (var offer : entry.kindOffers()) {
             if (offer.available()) {
@@ -131,6 +132,9 @@ final class StartRenderer {
         }
         if (!entry.sources().isEmpty()) {
             keys.add(text("start.sources.remove_one", Map.of("key", key(KEY_REMOVE_ONE))));
+        }
+        if (back) {
+            keys.add(text("start.sources.back", Map.of("key", key("operator.key.back"))));
         }
         keys.add(text("start.sources.help", Map.of()));
         return keys.toString();

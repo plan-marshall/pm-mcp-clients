@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -46,6 +47,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -158,6 +160,84 @@ class StartDialogueContractTest {
                                                 outcome.rendered()));
     }
 
+    @ParameterizedTest(name = "in {0} the reason {1} reads \"{2}\"")
+    @CsvSource(delimiter = '|', textBlock = """
+                        en_US.UTF-8 | role_undefined   | Chat is not available yet: the role the chat goes to does not exist or is invalid; check the roles in the setup
+                        en_US.UTF-8 | role_unqualified | Chat is not available yet: no configuration of the role the chat goes to qualifies yet; qualify one in the setup
+                        en_US.UTF-8 | no_planning_role | Chat is not available yet: this start has no planning role to chat with
+                        en_US.UTF-8 | start.chat.waits | Chat is not available yet: available once a source is stored and every source from outside the machine is screened
+                        de_DE.UTF-8 | role_undefined   | Chat ist noch nicht verfügbar: die Rolle, an die der Chat geht, gibt es nicht oder sie ist ungültig; prüfe die Rollen in der Einrichtung
+                        de_DE.UTF-8 | role_unqualified | Chat ist noch nicht verfügbar: noch keine Konfiguration der Rolle, an die der Chat geht, ist qualifiziert; qualifiziere eine in der Einrichtung
+                        de_DE.UTF-8 | no_planning_role | Chat ist noch nicht verfügbar: dieser Start hat keine planende Rolle für einen Chat
+                        """)
+    @DisplayName("a closed reason of the disabled chat is said in a sentence of the interface language (PLAN-24 D8)")
+    void chatReasonIsSaidInWords(String lang, String code, String sentence) throws Exception {
+        var sources = state(entry(EntryKind.PLAN, code, List.of(described())), null, List.of());
+        var leave = lang.startsWith("de") ? "v" : "q";
+        var chat = lang.startsWith("de") ? "t" : "h";
+
+        var outcome = run(lang, (request, response) -> response.json(200, sources.toJson()), chat + "\n" + leave + "\n",
+                            "plan", "add", "--project", project(), "--entry", ENTRY);
+
+        assertAll(
+                            () -> assertTrue(outcome.rendered().contains(sentence), outcome.rendered()),
+                            () -> assertFalse(outcome.rendered().contains(": " + code), outcome.rendered()));
+    }
+
+    @Test
+    @DisplayName("a reason this client does not know is answered with a neutral sentence, never with the raw code")
+    void unknownChatReasonIsNeverPrintedRaw() throws Exception {
+        var code = "zq_" + Generators.letterStrings(8, 12).next();
+        var sources = state(entry(EntryKind.PLAN, code, List.of(described())), null, List.of());
+
+        var outcome = run((request, response) -> response.json(200, sources.toJson()), "h\nq\n",
+                            "plan", "add", "--project", project(), "--entry", ENTRY);
+
+        assertAll(
+                            () -> assertTrue(outcome.rendered().contains("Chat is not available yet: the runtime names a "
+                                                + "reason this version of pm-operator does not know"), outcome.rendered()),
+                            () -> assertFalse(outcome.rendered().contains(code), outcome.rendered()));
+    }
+
+    @Test
+    @DisplayName("the sources of a plan without a source offer back, and the key follows the entry's link (PLAN-24 D8)")
+    void backIsOfferedAndFollowedWhereTheEntryCarriesIt() throws Exception {
+        var sources = state(entry(EntryKind.PLAN, "start.chat.waits", List.of()), null, List.of());
+        var followed = new ArrayList<String>();
+
+        var outcome = run((request, response) -> {
+            if ("POST".equals(request.method())) {
+                followed.add(request.target());
+            }
+            response.json(200, sources.toJson());
+        }, "b\nq\n", "plan", "add", "--project", project(), "--entry", ENTRY);
+
+        assertAll(
+                            () -> assertTrue(outcome.rendered().contains("b) back"), outcome.rendered()),
+                            () -> assertEquals(List.of(ENTRY_TARGET + "/links/back"), followed, outcome.rendered()));
+    }
+
+    @ParameterizedTest(name = "an entry of kind {0} with {1} stored source(s)")
+    @CsvSource({"PLAN,1", "EPIC,0", "EPIC,1"})
+    @DisplayName("back is neither offered nor taken where the entry's links do not carry it")
+    void backIsAbsentWhereTheEntryDoesNotCarryIt(EntryKind entryKind, int stored) throws Exception {
+        var sources = state(entry(entryKind, "start.chat.waits", stored == 0 ? List.of() : List.of(described())),
+                            null, List.of());
+        var followed = new ArrayList<String>();
+
+        var outcome = run((request, response) -> {
+            if ("POST".equals(request.method())) {
+                followed.add(request.target());
+            }
+            response.json(200, sources.toJson());
+        }, "b\nq\n", entryKind == EntryKind.EPIC ? "epic" : "plan", "add", "--project", project(), "--entry", ENTRY);
+
+        assertAll(
+                            () -> assertFalse(outcome.rendered().contains("b) back"), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("b is not offered here"), outcome.rendered()),
+                            () -> assertEquals(List.of(), followed, outcome.rendered()));
+    }
+
     private static String project() {
         return Generators.letterStrings(4, 12).next();
     }
@@ -178,6 +258,12 @@ class StartDialogueContractTest {
                             "start.chat.waits", null, List.of(), null);
     }
 
+    private static EntryResource entry(EntryKind entryKind, String chatReason, List<SourceResource> sources) {
+        return new EntryResource(ENTRY, entryKind, "project", StartState.SOURCES, null, null, sources,
+                            List.of(SourceKindOffer.available(SourceKind.DESCRIPTION)), !sources.isEmpty(), false,
+                            chatReason, null, List.of(), null);
+    }
+
     private static StartStateResource state(EntryResource entry, @Nullable StartReadyResource ready,
                         List<RecipeRef> recipes) {
         return StartStateResource.of(entry, ready, null, null, recipes);
@@ -186,11 +272,17 @@ class StartDialogueContractTest {
     private static StartTestSupport.Outcome run(FakeRuntimeServer.Handler handler, @Nullable String input,
                         String... args)
                         throws Exception {
+        return run("en_US.UTF-8", handler, input, args);
+    }
+
+    private static StartTestSupport.Outcome run(String lang, FakeRuntimeServer.Handler handler,
+                        @Nullable String input, String... args)
+                        throws Exception {
         try (var fixture = RuntimeFixture.create(); var driver = TerminalTestDriver.create()) {
             PmOperatorTest.writeLiveRecord(fixture);
             fixture.start(handler);
             var environment = new HashMap<>(fixture.environment());
-            environment.put("LANG", "en_US.UTF-8");
+            environment.put("LANG", lang);
             environment.put("USER", "operator");
             driver.project(environment, fixture.base().getParent());
             if (input != null) {
