@@ -218,7 +218,11 @@
     if (decision === 'accept') return 'accepted';
     if (decision === 'reject') return 'default';
     if (isOpen(role)) return 'unmet';
-    return role.origin === 'steward' ? 'steward' : role.origin === 'changed' ? 'changed' : 'default';
+    return role.origin === 'steward'
+      ? 'steward'
+      : role.origin === 'changed'
+        ? 'changed'
+        : 'default';
   }
 
   /** @param kind the origin the row names @returns the tone its status label carries */
@@ -249,7 +253,8 @@
   }
 
   /** @param role the role's id @param decision the decision to take on its departure */
-  function decide(role: RoleRow, decision: 'accept' | 'reject'): void {    decisions[role.role] = decision;
+  function decide(role: RoleRow, decision: 'accept' | 'reject'): void {
+    decisions[role.role] = decision;
     decidedOn[role.role] = departureSnapshot(role);
     // Accepting takes the steward's proposal; rejecting returns the row to the role's default.
     const target = decision === 'accept' ? role.departure : role.default;
@@ -337,7 +342,8 @@
   /** @param role the role's id @returns the assignment the operator's decision settles on, if any */
   function decidedTarget(role: RoleRow): Draft | undefined {
     const decision = decisions[role.role];
-    const target = decision === 'accept' ? role.departure : decision === 'reject' ? role.default : undefined;
+    const target =
+      decision === 'accept' ? role.departure : decision === 'reject' ? role.default : undefined;
     if (!target) return undefined;
     return {
       harness_id: target.harness_id ?? role.harness_id ?? '',

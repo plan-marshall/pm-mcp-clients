@@ -659,6 +659,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String ERR_LOOPBACK_ONLY = "loopback_only";
     private static final String FIELD_SCOPE_KIND = "kind";
     private static final String CONSENT_PREFIX = "consent:";
+    /** The value a settings change carries for a consent that was remembered. */
+    private static final String VALUE_REMEMBERED = "remembered";
     private static final String CREDENTIAL_PREFIX = "credential:";
     private static final String CONST_CLAUDE = "claude";
     /** The provider key the mock's fixtures record a credential for. */
@@ -3145,7 +3147,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         //    domain defaults: a scenario definition is never shadowed by a Java fixture, and an
         //    operator link under /links/ is always served as the scenario declares it.
         var route = activeRoute(request.method(), path);
-        if (!isLiveDomainPath(path) && handleStateLinkOrRoute(request, response, route)) {
+        if (!isLiveDomainPath(path) && handleStateLinkOrRoute(request, response, route, isWeb)) {
             return;
         }
 
@@ -3155,7 +3157,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
 
         // 7. A live path no domain handler claimed falls back to the scenario's link or route.
-        if (handleStateLinkOrRoute(request, response, route)) {
+        if (handleStateLinkOrRoute(request, response, route, isWeb)) {
             return;
         }
 
@@ -3174,8 +3176,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @throws IOException on I/O error
      */
     private boolean handleStateLinkOrRoute(MockHttpRequest request, MockHttpResponse response,
-            @Nullable RouteDefinition route) throws IOException {
-        if (handleStateLink(request, response)) {
+            @Nullable RouteDefinition route, boolean isWeb) throws IOException {
+        if (handleStateLink(request, response, isWeb)) {
             return true;
         }
         if (route != null) {
@@ -3447,7 +3449,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return true;
     }
 
-    private boolean handleStateLink(MockHttpRequest request, MockHttpResponse response) throws IOException {
+    private boolean handleStateLink(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
+            throws IOException {
         StateDefinition state;
         String activeStateId;
         synchronized (this) {
@@ -3489,6 +3492,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         // and before the state lock, so the revision write takes only the onboarding lock.
         var answer = parseBody(request.body());
         var answerBody = answer != null ? answer : Map.<String, Object>of();
+        String entered;
         if (activeStateId.startsWith("language.")) {
             recordInterfaceLanguage(answerBody, activeStateId, linkName);
         }
@@ -3497,6 +3501,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (activeStateId.startsWith("harness.")
                 && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
             recordHarnessChoice(answerBody);
+        }
+        // The speech role takes the step here as on the step route, so a caller that follows a
+        // link's own address allows and remembers what the other route would.
+        var target = speechTarget(activeStateId, linkName, answerBody, linkDef.next(), isWeb, response);
+        if (target == null) {
+            return true;
         }
         synchronized (this) {
             if (!Objects.equals(this.currentStateId.get(), activeStateId)) {
@@ -3508,12 +3518,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 return true;
             }
             recordAspectAnswer(activeStateId, linkName, answerBody);
-            transitionTo(onboardingTarget(activeStateId, linkName, linkDef.next()));
-            state = currentScenario.get().state(this.currentStateId.get());
+            transitionTo(onboardingTarget(activeStateId, linkName, target));
+            entered = this.currentStateId.get();
+            state = currentScenario.get().state(entered);
         }
 
         var nextRep = state != null ? state.representation() : Map.of();
-        response.json(linkDef.status(), nextRep);
+        response.json(linkDef.status(), nextRep instanceof Map<?, ?> declared
+                ? speechRegistry.represent(entered, declared)
+                : nextRep);
         return true;
     }
 
@@ -10225,8 +10238,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 consent.put(KEY_PROVIDER, provider);
             }
             machineRememberedConsents.add(consent);
-            // The remembered consents are part of the settings snapshot: a change moves its revision.
+            // The remembered consents are part of the settings snapshot: a change moves its revision,
+            // and a settings view open in another client reads the list and the role again.
             machineSettingsRevision++;
+            broadcastEvent(MachineSettingsChangedEvent.EVENT_NAME, new MachineSettingsChangedEvent(
+                    CONSENT_PREFIX + kind.wireValue(), VALUE_REMEMBERED, machineSettingsRevision, channel)
+                    .toMap());
         }
     }
 
@@ -10461,6 +10478,35 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return aspect != null ? aspect.step() - 1 : 0;
     }
 
+    /**
+     * Lets the speech role take a step of the onboarding, whichever address the step came to: the
+     * step route or the link's own.
+     *
+     * @param stateId      the state the step leaves
+     * @param linkName     the link taken
+     * @param body         the step's body
+     * @param scenarioNext the state the scenario's link names
+     * @param isWeb        whether the step came through the web listener
+     * @param response     the response a refusal is written to
+     * @return the state to enter, or {@code null} after the role refused the step on the response
+     * @throws IOException on write failure
+     */
+    private @Nullable String speechTarget(@Nullable String stateId, @Nullable String linkName,
+            Map<String, Object> body, String scenarioNext, boolean isWeb, MockHttpResponse response)
+            throws IOException {
+        var left = stateId != null ? stateId : "";
+        var step = speechRegistry.step(left, linkName, body, scenarioNext, consentChannel(isWeb));
+        var refusal = step.refusal();
+        if (refusal != null) {
+            var detail = step.detail();
+            response.json(refusal.status(), Map.of(KEY_ERROR, refusal.wire(), KEY_MESSAGE,
+                    detail != null ? detail : "", KEY_STATE, left));
+            return null;
+        }
+        var next = step.next();
+        return next != null ? next : scenarioNext;
+    }
+
     private void handleOnboardingStep(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
             throws IOException {
         var body = readBodyMap(request);
@@ -10483,17 +10529,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     Objects.requireNonNullElse(link.error(), "rejected"), KEY_STATE, previousState));
             return;
         }
-        var speechStep = speechRegistry.step(Objects.requireNonNullElse(previousState, ""), chosen.getKey(), body,
-                link.next(), consentChannel(isWeb));
-        var refusal = speechStep.refusal();
-        if (refusal != null) {
-            response.json(refusal.status(), Map.of(KEY_ERROR, refusal.wire(), KEY_MESSAGE,
-                    Objects.requireNonNullElse(speechStep.detail(), ""), KEY_STATE,
-                    Objects.requireNonNullElse(previousState, "")));
+        var scenarioNext = speechTarget(previousState, chosen.getKey(), body, link.next(), isWeb, response);
+        if (scenarioNext == null) {
             return;
         }
-        var speechNext = speechStep.next();
-        var scenarioNext = speechNext != null ? speechNext : link.next();
         if (previousState != null && (previousState.startsWith("language.")
                 || previousState.startsWith("language.reconfigure"))) {
             recordInterfaceLanguage(body, previousState, linkName);

@@ -24,6 +24,7 @@ import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -84,10 +85,8 @@ class SpeechRoleScenarioTest {
     private static final String YES_REMEMBER = "yes_remember";
 
     /** The role as the machine names it before a method is allowed: every method, each off. */
-    private static final SpeechRole NOTHING_ALLOWED = new SpeechRole(List.of(
-            SpeechMethodState.off(SpeechMethod.BROWSER),
-            SpeechMethodState.off(SpeechMethod.LOCAL),
-            SpeechMethodState.off(SpeechMethod.PROVIDER)));
+    private static final SpeechRole NOTHING_ALLOWED = new SpeechRole(
+            Stream.of(SpeechMethod.values()).map(SpeechMethodState::off).toList());
 
     /** A scheduler that plays every timed move at once and in order, so no test waits on time. */
     private static final class ImmediateScheduler extends ScheduledThreadPoolExecutor {
@@ -302,9 +301,11 @@ class SpeechRoleScenarioTest {
                 "~/models/ggml-small.bin, whisper.cpp small, found, false, -",
                 "~/models/ggml-small.en.bin, whisper.cpp small.en, found, true, -",
                 "~/models/ggml-broken.bin, whisper.cpp broken, sample_failed, false, model_check_failed",
-                "~/models/none.bin, -, not_found, false, model_not_found"})
-        void shouldWalkTheLocalModel(String path, String name, String outcome, boolean englishOnly, String reason)
-                throws Exception {
+                "-, -, not_found, false, model_not_found"})
+        void shouldWalkTheLocalModel(String fixture, String name, String outcome, boolean englishOnly,
+                String reason) throws Exception {
+            // A path no fixture names is input; the paths of the fixtures are the cases.
+            var path = fixture != null ? fixture : "~/models/" + Generators.letterStrings(6, 12).next() + ".bin";
             try (var session = Session.onboarding()) {
                 var consent = session.choose("\"local\"", path, "");
 
@@ -466,13 +467,61 @@ class SpeechRoleScenarioTest {
 
                 session.link(YES_REMEMBER);
 
+                var remembered = events.next();
+                assertNotNull(remembered);
+                var consent = JsonTree.asObject(JsonTree.parse(remembered.data()));
                 var event = events.next();
                 assertNotNull(event);
                 var data = JsonTree.asObject(JsonTree.parse(event.data()));
                 assertAll(
+                        () -> assertEquals("machine.settings_changed", remembered.event()),
+                        () -> assertEquals("consent:transcribe_browser", JsonTree.string(consent, "key")),
+                        () -> assertEquals("remembered", JsonTree.string(consent, "value")),
                         () -> assertEquals("onboarding.step_completed", event.event()),
                         () -> assertEquals("roles", JsonTree.string(data, "aspect")),
                         () -> assertEquals(REVIEW, JsonTree.string(data, "state")));
+            }
+        }
+
+        @Test
+        @DisplayName("takes an answer only for the consent it names, so a client that shows an earlier frame answers nothing")
+        void shouldTakeAnAnswerOnlyForTheConsentItNames() throws Exception {
+            try (var session = Session.onboarding()) {
+                session.choose("\"browser\",\"provider\"", "", PROVIDER_WITH_TOKEN);
+                session.step("{\"link\":\"yes_remember\",\"kind\":\"transcribe_browser\"}");
+
+                var late = session.stepResponse("{\"link\":\"yes_remember\",\"kind\":\"transcribe_browser\"}");
+
+                assertEquals(409, late.status(), late.bodyText());
+                var refusal = session.json(late);
+                assertAll(
+                        () -> assertEquals("act_not_available", refusal.get("error")),
+                        () -> assertEquals("the consent transcribe_browser is no longer asked",
+                                refusal.get("message")),
+                        () -> assertEquals("transcribe_provider", session.state().get("kind")),
+                        () -> assertEquals(NOTHING_ALLOWED, session.role()));
+            }
+        }
+
+        @Test
+        @DisplayName("allows and remembers through the links' own addresses as through the step route")
+        void shouldWalkThroughTheLinksOwnAddresses() throws Exception {
+            try (var session = Session.onboarding()) {
+                session.link("dictation");
+
+                var consent = session.send(HttpRequest.json("POST", "/api/v1/onboarding/roles/speech-allow",
+                        "{\"methods\":[\"browser\"]}"));
+                var recorded = session.send(HttpRequest.json("POST",
+                        "/api/v1/onboarding/roles/speech-remember", "{}"));
+
+                assertAll(
+                        () -> assertEquals(200, consent.status(), consent.bodyText()),
+                        // A link's own address answers the state's representation, its facts beneath it.
+                        () -> assertEquals("transcribe_browser", Objects.requireNonNull(
+                                JsonTree.asObject(session.json(consent).get("facts"))).get("kind")),
+                        () -> assertEquals(200, recorded.status(), recorded.bodyText()),
+                        () -> assertEquals(List.of(SpeechMethod.BROWSER), session.role().allowed()),
+                        () -> assertTrue(session.role().method(SpeechMethod.BROWSER).available()));
             }
         }
 
@@ -799,6 +848,21 @@ class SpeechRoleScenarioTest {
 
                 var response = session.send(new HttpRequest("POST", "/api/v1/transcriptions?method=local",
                         Map.of("Content-Type", "audio/wav"), tooLarge));
+
+                assertRefused(session, response, 400, "invalid_arguments");
+            }
+        }
+
+        @Test
+        @DisplayName("refuses a WAV whose data chunk ends past the recording")
+        void shouldRefuseAWavWhoseChunkIsCutOff() throws Exception {
+            try (var session = Session.onboarding()) {
+                session.allow(SpeechMethod.LOCAL, MODEL, "", YES_REMEMBER);
+                var whole = wav(16_000, 1, new byte[] {1, 2});
+                var cutOff = Arrays.copyOf(whole, whole.length - 2);
+
+                var response = session.send(new HttpRequest("POST", "/api/v1/transcriptions?method=local",
+                        Map.of("Content-Type", "audio/wav"), cutOff));
 
                 assertRefused(session, response, 400, "invalid_arguments");
             }

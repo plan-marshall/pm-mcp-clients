@@ -275,7 +275,7 @@ describe.each(WALKS)('the walk of the method $method', (walk) => {
     ).toBeInTheDocument();
     await fireEvent.click(screen.getByTestId('consent-remember'));
     await fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
-    expect(onLink).toHaveBeenLastCalledWith('yes_remember', { remember: true });
+    expect(onLink).toHaveBeenLastCalledWith('yes_remember', { remember: true, kind: walk.kind });
     cleanup();
 
     render(SpeechLine, { props: { methods: roleWith(walk.allowed) } });
@@ -290,7 +290,7 @@ describe.each(WALKS)('the walk of the method $method', (walk) => {
       props: { view: viewOf(consentState(walk), linksOf(...walk.answers), onLink) },
     });
     await fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-    expect(onLink).toHaveBeenLastCalledWith('no', { remember: false });
+    expect(onLink).toHaveBeenLastCalledWith('no', { remember: false, kind: walk.kind });
     cleanup();
 
     render(SpeechLine, { props: { methods: OFF } });
@@ -338,7 +338,7 @@ describe('the consents of the speech role', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
 
-    expect(onLink).toHaveBeenCalledWith('yes', { remember: false });
+    expect(onLink).toHaveBeenCalledWith('yes', { remember: false, kind: 'scan_speech_model' });
   });
 
   it('starts each kind with its own answer when one state asks two consents in turn', async () => {
@@ -355,7 +355,7 @@ describe('the consents of the speech role', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
 
     // The browser's consent can only be remembered; the local model's starts as "this time".
-    expect(onLink).toHaveBeenCalledWith('yes', { remember: false });
+    expect(onLink).toHaveBeenCalledWith('yes', { remember: false, kind: 'scan_speech_model' });
   });
 });
 
@@ -403,6 +403,11 @@ describe('the line of the speech role', () => {
       '✓ whisper-small.en found · English only',
     ],
     [
+      'a model no check has passed',
+      { method: 'local', allowed: true, available: false },
+      '✗ not looked for yet',
+    ],
+    [
       'no model found',
       { method: 'local', allowed: true, available: false, reason: 'model_not_found' },
       '✗ No local speech model found. Install one and look again.',
@@ -445,6 +450,25 @@ describe('the line of the speech role', () => {
       'provider: token missing',
     );
     expect(screen.getByTestId('speech-line-status')).toHaveTextContent('provider');
+  });
+
+  it('repeats where the audio of each method in use goes', () => {
+    render(SpeechLine, {
+      props: {
+        methods: roleWith(
+          { method: 'local', allowed: true, available: true, model: { name: 'whisper-small' } },
+          { method: 'provider', allowed: true, available: true, provider_id: 'openai' },
+        ),
+      },
+    });
+
+    expect(screen.getByTestId('speech-where-local')).toHaveTextContent(
+      'local model: From this browser over the paired connection to this machine, and it stays there.',
+    );
+    expect(screen.getByTestId('speech-where-provider')).toHaveTextContent(
+      'provider: To the provider you choose, with its token.',
+    );
+    expect(screen.queryByTestId('speech-where-browser')).not.toBeInTheDocument();
   });
 
   it('takes a method whose consent was withdrawn out of the line', () => {

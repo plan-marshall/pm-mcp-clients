@@ -57,6 +57,7 @@ final class SpeechDialogue {
 
     private static final String WALK_PREFIX = STATE_CHOOSE + "-";
     private static final String METHOD = "method";
+    private static final String FACT_KIND = "kind";
     private static final String PROVIDER = "provider";
     private static final String FACT_LINE = "onboard.state.fact_line";
     private static final String LABEL = "label";
@@ -158,6 +159,46 @@ final class SpeechDialogue {
         var role = SpeechRole.fromMap(Map.of(PARAM_METHODS, frame.facts().getOrDefault(PARAM_METHODS, List.of())));
         var all = methodNames(locale);
         return role.allowed().stream().map(method -> all.get(method.ordinal())).toList();
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param frame  the state of the choice
+     * @return the names of the methods the state can allow, in the order of the contract: a speech
+     *         provider only where the state offers one to choose
+     */
+    static List<String> offeredNames(String locale, StateDialogue.Frame frame) {
+        var names = new ArrayList<>(methodNames(locale));
+        if (providers(frame).isEmpty()) {
+            names.remove(SpeechMethod.PROVIDER.ordinal());
+        }
+        return names;
+    }
+
+    /**
+     * @param providers the providers a state offers
+     * @return one label per provider, at its position: the name, with the id where two providers
+     *         share a name, so that a label names one provider
+     */
+    static List<String> providerLabels(List<Provider> providers) {
+        var labels = new ArrayList<String>();
+        for (var provider : providers) {
+            var shared = providers.stream().filter(other -> other.name().equals(provider.name())).count() > 1;
+            labels.add(shared ? provider.name() + " (" + TerminalSanitizer.sanitizeLine(provider.id()) + ")"
+                    : provider.name());
+        }
+        return labels;
+    }
+
+    /**
+     * @param frame a state
+     * @return what an answer to the state sends beside its link: the kind of the consent a frame of
+     *         the walk asks, so that the answer is one to the consent the operator saw
+     */
+    static Map<String, Object> consentBody(StateDialogue.Frame frame) {
+        return inWalk(frame.stateId()) && frame.facts().get(FACT_KIND) instanceof String kind
+                ? Map.of(FACT_KIND, kind)
+                : Map.of();
     }
 
     /**

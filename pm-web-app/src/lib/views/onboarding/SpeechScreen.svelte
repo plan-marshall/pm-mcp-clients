@@ -60,6 +60,7 @@
     if (!localModel) return $t('onboard.roles.speech.not_scanned');
     if (localModel.reason === 'model_not_found') return $t('onboard.roles.speech.model_missing');
     if (localModel.reason === 'model_check_failed') return $t('onboard.roles.speech.sample_failed');
+    if (!localModel.available) return $t('onboard.roles.speech.not_scanned');
     return $t('onboard.roles.speech.model_found', {
       model: localModel.model?.name ?? localModel.model?.model_path ?? '',
     });

@@ -80,7 +80,7 @@ Every `onboard` key named above has its texts in the pack link:https://github.co
 [#texts-speech]
 === The Speech Role
 
-The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#speech[The Speech Role]), shared with the terminal client; the D4 voice package adds them to the pack. The names of the methods and where their audio goes are `common.transcribe.*` (link:../shared/consents.adoc#texts[Consents, Texts]).
+The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#speech[The Speech Role]), shared with the terminal client; they are in the pack with the roles step that reads them, ahead of the D4 voice package. The names of the methods and where their audio goes are `common.transcribe.*` (link:../shared/consents.adoc#texts[Consents, Texts]).
 
 [cols="3,3,3",options="header"]
 |===

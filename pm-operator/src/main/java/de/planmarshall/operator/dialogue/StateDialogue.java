@@ -639,7 +639,7 @@ public final class StateDialogue {
                             .leaveMessageKey("operator.dialogue.left_onboarding");
         if (isConsent(frame)) {
             var id = prompt.askStateConsent(title(frame), consentChoices(frame));
-            return new Chosen(linkById(frame, id), Map.of());
+            return new Chosen(linkById(frame, id), SpeechDialogue.consentBody(frame));
         }
         var id = prompt.askState(title(frame), stateChoices(frame), null);
         var link = linkById(frame, id);
@@ -658,22 +658,24 @@ public final class StateDialogue {
      * @return the values the choice sends
      */
     private Map<String, Object> readSpeechChoice(ChoicePrompt prompt, Frame frame) {
-        var names = SpeechDialogue.methodNames(locale);
-        var chosen = readToggle(prompt, stepText("onboard.roles.speech.choose_title"), names,
-                            SpeechDialogue.allowedNames(locale, frame), ParamType.parse("list<text>"));
+        var names = SpeechDialogue.offeredNames(locale, frame);
+        var allowed = SpeechDialogue.allowedNames(locale, frame).stream().filter(names::contains).toList();
+        var chosen = readToggle(prompt, stepText("onboard.roles.speech.choose_title"), names, allowed,
+                            ParamType.parse("list<text>"));
         var methods = SpeechDialogue.methodsOf(locale, chosen instanceof List<?> list ? list : List.of());
         var values = new LinkedHashMap<String, Object>();
         values.put(SpeechDialogue.PARAM_METHODS, methods.stream().map(SpeechMethod::wireValue).toList());
         if (methods.contains(SpeechMethod.LOCAL)) {
             values.put(SpeechDialogue.PARAM_MODEL_PATH, readModelFile(prompt, frame));
         }
-        var providers = SpeechDialogue.providers(frame);
-        if (methods.contains(SpeechMethod.PROVIDER) && !providers.isEmpty()) {
-            var name = askEnum(prompt, frame, SpeechDialogue.PARAM_PROVIDER_ID,
-                                stepText("onboard.roles.speech.provider_choose"),
-                                providers.stream().map(SpeechDialogue.Provider::name).toList(), false);
-            providers.stream().filter(provider -> provider.name().equals(name)).findFirst()
-                                .ifPresent(provider -> values.put(SpeechDialogue.PARAM_PROVIDER_ID, provider.id()));
+        if (methods.contains(SpeechMethod.PROVIDER)) {
+            // A provider is offered only where the state names one, and is taken by its position:
+            // two providers may share a name, and each label names one of them.
+            var providers = SpeechDialogue.providers(frame);
+            var labels = SpeechDialogue.providerLabels(providers);
+            var position = labels.indexOf(askEnum(prompt, frame, SpeechDialogue.PARAM_PROVIDER_ID,
+                                stepText("onboard.roles.speech.provider_choose"), labels, false));
+            values.put(SpeechDialogue.PARAM_PROVIDER_ID, providers.get(position).id());
         }
         return values;
     }

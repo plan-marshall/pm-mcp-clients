@@ -92,6 +92,10 @@ function localLine(method: SpeechMethodState): SpeechCheckLine {
   if (method.reason === 'model_check_failed') {
     return { ...base, ok: false, key: 'onboard.roles.speech.sample_failed' };
   }
+  // A model no check has passed is not reported as found.
+  if (!method.available) {
+    return { ...base, ok: false, key: 'onboard.roles.speech.not_scanned' };
+  }
   return {
     method: method.method,
     ok: true,

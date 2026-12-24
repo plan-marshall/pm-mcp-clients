@@ -104,6 +104,7 @@ final class SpeechRegistry {
     private static final String KEY_FACTS = "facts";
     private static final String KEY_LINKS = "links";
     private static final String KEY_ID = "id";
+    private static final String KEY_KIND = "kind";
     private static final String FIXTURE_RUNTIME = "runtime";
     private static final String LANGUAGE_ENGLISH = "en";
     private static final String DEFAULT_TEXT = "Add a retry to the upload step.";
@@ -357,7 +358,15 @@ final class SpeechRegistry {
      *         allowed and whether it is available, the consents read as they stand
      */
     synchronized SpeechRole role() {
-        return new SpeechRole(List.of(browserState(), localState(), providerState()));
+        var states = new ArrayList<SpeechMethodState>();
+        for (var method : SpeechMethod.values()) {
+            states.add(switch (method) {
+                case BROWSER -> browserState();
+                case LOCAL -> localState();
+                case PROVIDER -> providerState();
+            });
+        }
+        return new SpeechRole(states);
     }
 
     private SpeechMethodState browserState() {
@@ -491,7 +500,7 @@ final class SpeechRegistry {
     private void consentFacts(Map<String, Object> facts) {
         var method = currentConsent();
         facts.keySet().removeIf(key -> !KEY_SUMMARY.equals(key));
-        facts.put("kind", method.consentKind().wireValue());
+        facts.put(KEY_KIND, method.consentKind().wireValue());
         facts.put(KEY_METHOD, method.wireValue());
         facts.put("position", asked + 1);
         facts.put("count", asked + Math.max(pending.size(), 1));
@@ -568,7 +577,7 @@ final class SpeechRegistry {
             return LINK_ALLOW.equals(linkId) ? choose(body) : leave(linkId, scenarioNext);
         }
         if (STATE_CONSENT.equals(stateId)) {
-            return answer(ConsentAnswer.fromWire(linkId), channel, scenarioNext);
+            return answer(ConsentAnswer.fromWire(linkId), JsonTree.string(body, KEY_KIND), channel, scenarioNext);
         }
         return Step.to(scenarioNext);
     }
@@ -633,12 +642,19 @@ final class SpeechRegistry {
         }
     }
 
-    private Step answer(@Nullable ConsentAnswer answer, String channel, String scenarioNext) {
+    private Step answer(@Nullable ConsentAnswer answer, @Nullable String answeredKind, String channel,
+            String scenarioNext) {
         var method = pending.peekFirst();
         if (method == null) {
             return Step.to(cameFrom(scenarioNext));
         }
         var kind = method.consentKind();
+        // An answer that names its consent is one to the frame the operator saw: a second client that
+        // still shows an earlier frame never answers the one asked now.
+        if (answeredKind != null && !answeredKind.equals(kind.wireValue())) {
+            return Step.refused(ApiErrorCode.ACT_NOT_AVAILABLE,
+                    "the consent " + answeredKind + " is no longer asked");
+        }
         if (answer == null || !kind.answers().contains(answer)) {
             return Step.refused(ApiErrorCode.ACT_NOT_AVAILABLE,
                     "the consent " + kind.wireValue() + " does not offer this answer");
@@ -874,7 +890,8 @@ final class SpeechRegistry {
         var offset = 12;
         while (offset + 8 <= bytes.length) {
             var size = littleEndian(bytes, offset + 4, 4);
-            if (size < 0) {
+            // A chunk lies whole inside the recording; only the pad byte of the last one may be absent.
+            if (size < 0 || size > bytes.length - offset - 8) {
                 return false;
             }
             if (tag(bytes, offset, "fmt ")) {
@@ -884,9 +901,6 @@ final class SpeechRegistry {
             }
             // A chunk of odd size is followed by one pad byte.
             offset += 8 + size + (size & 1);
-            if (offset < 0) {
-                return false;
-            }
         }
         return formatFits && hasData;
     }

@@ -109,13 +109,16 @@ class SpeechContractTest {
         @Test
         @DisplayName("reads every method allowed and available")
         void shouldReadEveryMethodAvailable() throws Exception {
+            var name = Generators.letterStrings(4, 16).next();
+            var path = "~/models/" + Generators.letterStrings(4, 16).next() + ".bin";
+            var provider = Generators.letterStrings(4, 12).next();
             var role = SpeechRole.fromJson("""
                     {"methods":[
                       {"method":"browser","allowed":true,"available":true},
                       {"method":"local","allowed":true,"available":true,
-                       "model":{"name":"whisper-small","model_path":"~/models/ggml-small.bin","english_only":false}},
-                      {"method":"provider","allowed":true,"available":true,"provider_id":"openai"}]}
-                    """);
+                       "model":{"name":"%s","model_path":"%s","english_only":false}},
+                      {"method":"provider","allowed":true,"available":true,"provider_id":"%s"}]}
+                    """.formatted(name, path, provider));
 
             assertAll(
                     () -> assertEquals(3, role.methods().size()),
@@ -123,9 +126,9 @@ class SpeechContractTest {
                             role.allowed()),
                     () -> assertEquals(List.of(SpeechMethod.BROWSER, SpeechMethod.LOCAL, SpeechMethod.PROVIDER),
                             role.available()),
-                    () -> assertEquals(new LocalSpeechModel("whisper-small", "~/models/ggml-small.bin", false),
+                    () -> assertEquals(new LocalSpeechModel(name, path, false),
                             role.method(SpeechMethod.LOCAL).model()),
-                    () -> assertEquals("openai", role.method(SpeechMethod.PROVIDER).providerId()),
+                    () -> assertEquals(provider, role.method(SpeechMethod.PROVIDER).providerId()),
                     () -> assertNull(role.method(SpeechMethod.BROWSER).reason()));
         }
 
@@ -169,8 +172,8 @@ class SpeechContractTest {
         void shouldReadEnglishOnlyModel() throws Exception {
             var role = SpeechRole.fromJson("""
                     {"methods":[{"method":"local","allowed":true,"available":true,
-                      "model":{"name":"whisper-small.en","model_path":"/m/ggml-small.en.bin","english_only":true}}]}
-                    """);
+                      "model":{"name":"%s","model_path":"/%s","english_only":true}}]}
+                    """.formatted(Generators.letterStrings(4, 16).next(), Generators.letterStrings(4, 16).next()));
 
             assertTrue(role.method(SpeechMethod.LOCAL).model().englishOnly());
         }
@@ -180,17 +183,18 @@ class SpeechContractTest {
         void shouldReadOverUnknownMembers() throws Exception {
             var unknownMember = Generators.letterStrings(8, 16).next();
             var unknownValue = Generators.letterStrings(8, 16).next();
+            var model = Generators.letterStrings(1, 12).next();
             var role = SpeechRole.fromJson("{\"" + unknownMember + "\":{\"deep\":[1,2]},\"methods\":["
                     + "{\"method\":\"" + unknownValue + "x\",\"allowed\":true,\"available\":true},"
                     + "{\"method\":\"local\",\"allowed\":true,\"available\":false,\"reason\":\"" + unknownValue
-                    + "x\",\"" + unknownMember + "\":7,\"model\":{\"name\":\"m\",\"" + unknownMember
+                    + "x\",\"" + unknownMember + "\":7,\"model\":{\"name\":\"" + model + "\",\"" + unknownMember
                     + "\":true}}]}");
 
             assertAll(
                     () -> assertEquals(1, role.methods().size()),
                     () -> assertEquals(SpeechMethod.LOCAL, role.methods().getFirst().method()),
                     () -> assertNull(role.methods().getFirst().reason()),
-                    () -> assertEquals(new LocalSpeechModel("m", null, false), role.methods().getFirst().model()));
+                    () -> assertEquals(new LocalSpeechModel(model, null, false), role.methods().getFirst().model()));
         }
 
         @Test
@@ -267,12 +271,16 @@ class SpeechContractTest {
         @DisplayName("sends the project and the language as parameters")
         void shouldBuildTargetWithProjectAndLanguage() {
             var audio = recording();
+            var first = Generators.letterStrings(2, 8).next();
+            var second = Generators.letterStrings(2, 8).next();
+            var third = Generators.letterStrings(2, 8).next();
 
-            var request = new TranscriptionRequest(SpeechMethod.PROVIDER, "pm mcp/clients", "de", audio)
-                    .toHttpRequest();
+            // A space and a slash in the project, so the target shows both encoded.
+            var request = new TranscriptionRequest(SpeechMethod.PROVIDER, first + " " + second + "/" + third, "de",
+                    audio).toHttpRequest();
 
-            assertEquals("/api/v1/transcriptions?method=provider&project=pm+mcp%2Fclients&language=de",
-                    request.target());
+            assertEquals("/api/v1/transcriptions?method=provider&project=" + first + "+" + second + "%2F" + third
+                    + "&language=de", request.target());
         }
 
         @Test

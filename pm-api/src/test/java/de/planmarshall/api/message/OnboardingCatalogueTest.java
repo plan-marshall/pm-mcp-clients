@@ -254,6 +254,8 @@ class OnboardingCatalogueTest {
     @Test
     @DisplayName("formats the allowed methods, the action and where the audio goes")
     void shouldFormatSpeechTexts() {
+        var provider = Generators.letterStrings(3, 12).next();
+        var model = Generators.letterStrings(3, 12).next();
         assertAll(
                 () -> assertEquals("Off", MessageCatalogue.format("en", "onboard.roles.speech.allowed",
                         Map.of("count", 0, "methods", ""))),
@@ -265,14 +267,14 @@ class OnboardingCatalogueTest {
                         Map.of("count", 1))),
                 () -> assertEquals("Erlaube 2 Methoden", MessageCatalogue.format("de",
                         "onboard.roles.speech.action", Map.of("count", 2))),
-                () -> assertEquals("To OpenAI.", MessageCatalogue.format("en", "common.transcribe.where",
-                        Map.of("method", "provider", "provider", "OpenAI"))),
+                () -> assertEquals("To " + provider + ".", MessageCatalogue.format("en", "common.transcribe.where",
+                        Map.of("method", "provider", "provider", provider))),
                 () -> assertEquals("An den Provider, den du w\u00e4hlst, mit seinem Token.",
                         MessageCatalogue.format("de", "common.transcribe.where",
                                 Map.of("method", "provider", "provider", "none"))),
                 () -> assertEquals("lokales Modell", MessageCatalogue.format("de", "common.transcribe.method_short",
                         Map.of("method", "local"))),
-                () -> assertEquals("whisper-small found", MessageCatalogue.format("en",
-                        "onboard.roles.speech.model_found", Map.of("model", "whisper-small"))));
+                () -> assertEquals(model + " found", MessageCatalogue.format("en",
+                        "onboard.roles.speech.model_found", Map.of("model", model))));
     }
 }

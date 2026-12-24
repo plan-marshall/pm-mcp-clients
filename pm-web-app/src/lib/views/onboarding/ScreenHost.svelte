@@ -16,22 +16,25 @@
    * state leave the focus where it was, so the move keys on the state's id, never on the component
    * — two consent states in a row share one screen.
    */
-  let {
-    screen,
-    view,
-  }: { screen: Component<ScreenProps> | null; view: OnboardingScreenContext } = $props();
+  let { screen, view }: { screen: Component<ScreenProps> | null; view: OnboardingScreenContext } =
+    $props();
 
   const Screen = $derived(screen);
 
   let host = $state<HTMLElement>();
-  /** The last state id the host observed, so only a change of id moves the focus. */
+  /**
+   * The last screen the host observed, so only a change of it moves the focus: the state id, and
+   * the kind of a consent, because one state asks the speech role's consents in turn.
+   */
   let lastStateId: string | null = null;
   /** Whether a non-null state was seen at all; the first one is the page's first render. */
   let observedState = false;
 
   $effect(() => {
-    const stateId = view.state?.state ?? null;
-    if (stateId === null) return;
+    const id = view.state?.state ?? null;
+    if (id === null) return;
+    const kind = (view.state as Record<string, unknown> | null)?.kind;
+    const stateId = `${id}\u0000${typeof kind === 'string' ? kind : ''}`;
     if (!observedState) {
       observedState = true;
       lastStateId = stateId;

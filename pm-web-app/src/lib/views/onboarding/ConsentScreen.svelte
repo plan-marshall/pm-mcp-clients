@@ -17,7 +17,7 @@
       : (view.linkBy('yes', 'remember', 'yes_remember') ?? view.links[view.links.length - 1]);
     if (!target) return;
     const remembered = remember || target.id === 'remember' || target.id === 'yes_remember';
-    view.onLink(target.id, { remember: remembered });
+    view.onLink(target.id, { remember: remembered, ...answered });
   }
 
   /** The consent kind the runtime reports; it decides remembers and the primary label. */
@@ -48,7 +48,7 @@
           link.id !== 'yes_remember' &&
           link.id !== 'no_advice',
       );
-    if (target) view.onLink(target.id, { remember: false });
+    if (target) view.onLink(target.id, { remember: false, ...answered });
   }
 
   /** The active catalogue's translator, so the texts follow a language switch. */
@@ -71,6 +71,14 @@
           provider: view.field('provider') ?? 'none',
         })
       : undefined,
+  );
+
+  /**
+   * What an answer to a consent of the speech role names: its kind. The state asks several kinds in
+   * turn under one id, and the runtime takes the answer only for the kind this screen showed.
+   */
+  const answered = $derived(
+    sendsSpeech || consentKind === 'scan_speech_model' ? { kind: consentKind } : {},
   );
 
   /** The third answer a state may offer: allow the probing, refuse the model's advice. */

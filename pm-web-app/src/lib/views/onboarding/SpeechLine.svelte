@@ -32,6 +32,20 @@
       .join(', '),
   );
 
+  /**
+   * Where the audio of each method in use goes, as the choice said it. The role names a provider by
+   * its id only, so the line of a provider is the one that names none.
+   */
+  const destinations = $derived(
+    inUse.map((method) => ({
+      method: method.method,
+      text: `${$t('common.transcribe.method_short', { method: method.method })}: ${$t(
+        'common.transcribe.where',
+        { method: method.method, provider: 'none' },
+      )}`,
+    })),
+  );
+
   /** The check lines with their text: the outcome, a provider's under its short name, and English only. */
   const checks = $derived(
     checkLinesOf(methods).map((check) => ({
@@ -56,6 +70,13 @@
     </span>
   </div>
   <p class="speech-line__text">{$t('onboard.roles.speech.text')}</p>
+  {#if destinations.length > 0}
+    <ul class="speech-line__where">
+      {#each destinations as destination (destination.method)}
+        <li data-testid={`speech-where-${destination.method}`}>{destination.text}</li>
+      {/each}
+    </ul>
+  {/if}
   {#if checks.length > 0}
     <ul class="speech-line__checks">
       {#each checks as check (check.method)}
@@ -108,6 +129,17 @@
   }
 
   .speech-line__text {
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+
+  .speech-line__where {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
   }
