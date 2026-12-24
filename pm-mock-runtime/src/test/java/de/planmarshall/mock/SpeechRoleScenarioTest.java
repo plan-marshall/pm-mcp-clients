@@ -453,6 +453,27 @@ class SpeechRoleScenarioTest {
         }
 
         @Test
+        @DisplayName("announces the recorded methods, so a client reads the overview again")
+        void shouldAnnounceTheRecordedMethods() throws Exception {
+            try (var session = Session.onboarding();
+                 var exchange = session.client.open(HttpRequest.get("/api/v1/events")
+                         .withHeader("Authorization", session.auth))) {
+                var events = exchange.events();
+                session.choose("\"browser\"", "", "");
+
+                session.link(YES_REMEMBER);
+
+                var event = events.next();
+                assertNotNull(event);
+                var data = JsonTree.asObject(JsonTree.parse(event.data()));
+                assertAll(
+                        () -> assertEquals("onboarding.step_completed", event.event()),
+                        () -> assertEquals("roles", JsonTree.string(data, "aspect")),
+                        () -> assertEquals(REVIEW, JsonTree.string(data, "state")));
+            }
+        }
+
+        @Test
         @DisplayName("returns to the settings' roles run when the walk was opened from there")
         void shouldReturnToWhereTheWalkCameFrom() throws Exception {
             try (var session = new Session(StandardScenarios.FULLY_ONBOARDED, "roles.reconfigure")) {
