@@ -32,6 +32,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.io.TempDir;
 
 @EnableGeneratorController
@@ -105,6 +107,41 @@ class ConsentWithdrawTest {
                                                 bodies.toString()));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+        "scan_speech_model, look for a local speech model",
+        "transcribe_browser, let the browser turn dictation into text",
+        "transcribe_provider, send dictation to a speech provider"})
+    @DisplayName("each consent of the speech role is listed and withdrawn by its kind, asked again in the roles step")
+    void withdrawsEachSpeechConsent(String kind, String title) throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, SPEECH_SETTINGS);
+            } else if ("/api/v1/machine/settings".equals(request.target()) && "PUT".equals(request.method())) {
+                bodies.add(request.bodyText());
+                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":2}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = run("", "config", "consents", "--withdraw", kind, "--yes");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains(") look for a local speech model    scan_speech_model"), text),
+                            () -> assertTrue(text.contains(") let the browser turn dictation into text    transcribe_browser"),
+                                                text),
+                            () -> assertTrue(text.contains(") send dictation to a speech provider    transcribe_provider"), text),
+                            () -> assertTrue(text.contains("Withdraw \"" + title + "\""), text),
+                            () -> assertTrue(text.contains("[4/7] Roles"), text),
+                            () -> assertTrue(text.contains("1 consent withdrawn"), text),
+                            () -> assertEquals(1, bodies.size(), bodies.toString()),
+                            () -> assertTrue(bodies.getFirst().contains("\"key\":\"consent:" + kind + "\""),
+                                                bodies.toString()));
+    }
+
     @Test
     @DisplayName("the interactive confirmation asks to withdraw with Enter and keeps with k, not 'apply yours again'")
     void interactiveConfirmationAsksToWithdraw() throws Exception {
@@ -153,6 +190,23 @@ class ConsentWithdrawTest {
                             () -> assertTrue(text.contains("Changed meanwhile: it is now kept."), text),
                             () -> assertFalse(text.contains("it is now ."), text));
     }
+
+    private static final String SPEECH_SETTINGS = """
+                        {"revision":1,
+                         "aspects":[{"aspect":"roles","step":4,"summary":"31 roles"}],
+                         "language_interface":"en","language_model":"en","documents_mode":"ask",
+                         "cleanup_durations":{"plans_after_days":30,"epics_after_days":30,"logs_after_days":30,
+                                              "reports_after_days":30,"unenrolled_after_days":30,"remind_after_days":3},
+                         "plan_defaults":{"landing":"landing.pull-request","method":"method.test-first",
+                                          "asking":"ask.key-points"},
+                         "consents":[{"kind":"scan_speech_model","status":"remembered","remember":true,
+                                      "channel":"terminal"},
+                                     {"kind":"transcribe_browser","status":"remembered","remember":true,
+                                      "channel":"web"},
+                                     {"kind":"transcribe_provider","status":"remembered","remember":true,
+                                      "channel":"web","provider":"openai"}],
+                         "credentials":[]}
+                        """;
 
     private static final String SETTINGS = """
                         {"revision":1,
