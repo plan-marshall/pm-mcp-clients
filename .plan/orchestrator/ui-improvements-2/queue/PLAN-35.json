@@ -2,10 +2,10 @@
   "id": "PLAN-35",
   "slug": "live-activity-and-mark-leftovers",
   "workstream": "WS-06",
-  "status": "running",
+  "status": "shipped",
   "lane": "runbook",
-  "plan_marshall_plan_id": "",
-  "pr": "",
-  "landing": "",
+  "plan_marshall_plan_id": "35-live-activity-and-mark-leftovers",
+  "pr": "951",
+  "landing": "landings/PLAN-35.md",
   "seq": 35
 }
