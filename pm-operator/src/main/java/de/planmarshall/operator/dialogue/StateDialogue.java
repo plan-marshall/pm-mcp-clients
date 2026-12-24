@@ -810,7 +810,7 @@ public final class StateDialogue {
         return TOKEN.equals(name)
                             ? label
                             : MessageCatalogue.format(locale, "operator.dialogue.secret_field",
-                                                Map.of("field", TerminalSanitizer.sanitizeLine(label)));
+                            Map.of("field", TerminalSanitizer.sanitizeLine(label)));
     }
 
     private String fieldLabel(String name) {
