@@ -57,7 +57,8 @@ import de.planmarshall.operator.tui.Glyphs;
  * Follows a chat subject's SSE stream from before the chat is opened so live reply steps,
  * completed lines, worker replacements, and failures print above JLine's writing prompt via
  * {@link LineReader#printAbove(String)} while input stays line-based ({@code s} + Enter stops,
- * {@code q} + Enter leaves, any other line is held for the next first line).
+ * {@code q} + Enter leaves, any other line is held for the next first line). A line not yet entered
+ * when the reply ends is held the same way.
  */
 final class ChatStreamFollower implements AutoCloseable {
 

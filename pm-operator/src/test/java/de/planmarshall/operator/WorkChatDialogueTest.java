@@ -131,6 +131,19 @@ class WorkChatDialogueTest {
         fixture.close();
     }
 
+    /**
+     * Waits for the end of the thread a dialogue runs on. A dialogue that lives on after its test
+     * reads the runtime again once the fake is closed, and that read starts the runtime on demand:
+     * it creates directories below the machine root while the root is being deleted.
+     *
+     * @param runner the dialogue's thread
+     * @throws InterruptedException when the test is interrupted while waiting
+     */
+    private static void awaitEnd(Thread runner) throws InterruptedException {
+        runner.join(5000);
+        assertFalse(runner.isAlive(), "the dialogue ended before its test does");
+    }
+
     @Test
     @DisplayName("an input the proposal does not offer is answered, and q leaves with nothing sent")
     void unofferedInputAtTheProposal() throws Exception {
@@ -573,7 +586,7 @@ class WorkChatDialogueTest {
             awaitScreenContains(virtual, "Line one", "Part two red");
             virtual.type("q\n");
             virtual.endOfInput();
-            runner.join(5000);
+            awaitEnd(runner);
 
             var screen = screenText(virtual);
             var combined = out + "\n" + screen;
@@ -668,7 +681,7 @@ class WorkChatDialogueTest {
             awaitScreenContains(virtual, "Stopped; the reply so far is kept.");
             virtual.type("q\n");
             virtual.endOfInput();
-            runner.join(5000);
+            awaitEnd(runner);
 
             var combined = out + "\n" + screenText(virtual);
             assertAll(
@@ -719,7 +732,7 @@ class WorkChatDialogueTest {
             awaitScreenContains(virtual, "s) stop the reply");
             virtual.type("q\n");
             virtual.endOfInput();
-            runner.join(5000);
+            awaitEnd(runner);
             left.countDown();
 
             assertAll(
@@ -819,7 +832,7 @@ class WorkChatDialogueTest {
             awaitScreenContains(virtual, "done2");
             virtual.type("q\n");
             virtual.endOfInput();
-            runner.join(5000);
+            awaitEnd(runner);
 
             assertAll(
                                 () -> assertEquals(0, exitRef.get(), out.toString()),
@@ -887,7 +900,7 @@ class WorkChatDialogueTest {
             awaitScreenContains(virtual, "The reply starts again.", "Fresh full reply");
             virtual.type("q\n");
             virtual.endOfInput();
-            runner.join(5000);
+            awaitEnd(runner);
 
             var combined = out + "\n" + screenText(virtual);
             assertAll(
@@ -953,7 +966,7 @@ class WorkChatDialogueTest {
             awaitScreenContains(virtual, expectedText);
             virtual.type("q\n");
             virtual.endOfInput();
-            runner.join(5000);
+            awaitEnd(runner);
 
             var combined = out + "\n" + screenText(virtual);
             assertAll(
@@ -1034,7 +1047,7 @@ class WorkChatDialogueTest {
                 awaitScreenContains(virtual, "answers");
                 virtual.type("q\n");
                 virtual.endOfInput();
-                runner.join(5000);
+                awaitEnd(runner);
 
                 var combined = out + "\n" + screenText(virtual);
                 assertAll(
@@ -1101,7 +1114,7 @@ class WorkChatDialogueTest {
             runner.join(5000);
             boolean exitedBeforeEof = !runner.isAlive();
             virtual.endOfInput();
-            runner.join(5000);
+            awaitEnd(runner);
 
             assertAll(
                                 () -> assertTrue(exitedBeforeEof, "chat.ended must end followReply before EOF"),
@@ -1179,10 +1192,10 @@ class WorkChatDialogueTest {
             virtual.type("two\n\n");
             assertTrue(virtual.awaitOutput("you", 3, 5_000L), "expected prompt 3: " + virtual.rawOutput());
             virtual.type("q\n");
-            runner.join(5_000L);
+            runner.join(5000);
             boolean finishedBeforeEof = !runner.isAlive();
             virtual.endOfInput();
-            runner.join(5_000L);
+            awaitEnd(runner);
 
             assertAll(
                                 () -> assertTrue(finishedBeforeEof, "dialogue must finish on q before EOF"),
@@ -1859,7 +1872,7 @@ class WorkChatDialogueTest {
                 var screen = screenText(term);
                 term.type("q\n");
                 term.endOfInput();
-                runner.join(5000);
+                awaitEnd(runner);
                 var text = out.toString();
                 assertAll(
                                     () -> assertEquals(0, exitRef.get(), text),
@@ -2216,7 +2229,7 @@ class WorkChatDialogueTest {
                 awaitScreenContains(term, "Answer");
                 term.type("q\n");
                 term.endOfInput();
-                runner.join(5000);
+                awaitEnd(runner);
             }
             assertEquals(0, exitRef.get(), out.toString());
             var text = TestText.plain(out.toString());
@@ -2488,7 +2501,7 @@ class WorkChatDialogueTest {
                 }
                 term.type("q\n");
                 term.endOfInput();
-                runner.join(5000);
+                awaitEnd(runner);
                 done.countDown();
                 var all = term.rawOutput() + "\n" + out;
                 assertAll(
@@ -2567,7 +2580,7 @@ class WorkChatDialogueTest {
                 assertTrue(term.awaitOutput("you", 2, 5000), term.rawOutput());
                 term.type("q\n");
                 term.endOfInput();
-                runner.join(5000);
+                awaitEnd(runner);
                 done.countDown();
                 var all = term.rawOutput() + "\n" + out;
                 assertAll(
@@ -2641,7 +2654,7 @@ class WorkChatDialogueTest {
                 term.type("o " + decisionId + "\n\n");
                 term.type("q\n");
                 term.endOfInput();
-                runner.join(5000);
+                awaitEnd(runner);
                 done.countDown();
                 var target = outcome.get() == null ? null : outcome.get().openTarget();
                 assertNull(target);
@@ -2689,7 +2702,7 @@ class WorkChatDialogueTest {
                 assertTrue(term.awaitOutput("The earlier chat is kept with", 1, 5000), term.rawOutput());
                 term.type("q\n");
                 term.endOfInput();
-                runner.join(5000);
+                awaitEnd(runner);
                 var all = term.rawOutput() + "\n" + out;
                 assertFalse(all.contains("has ended; the chat has ended with it"), all);
             }
@@ -2720,7 +2733,7 @@ class WorkChatDialogueTest {
                 assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
                 term.type("q\n");
                 term.endOfInput();
-                runner.join(5000);
+                awaitEnd(runner);
                 assertAll(
                                     () -> assertTrue(out.toString().contains("TASK-4 done"), out.toString()),
                                     () -> assertFalse(out.toString().lines()
@@ -2748,7 +2761,7 @@ class WorkChatDialogueTest {
                     posted.add(request.bodyText());
                     response.json(202, "{\"turn_id\":\"T-1\"}");
                 } else if (path.endsWith("/chat")) {
-                    response.json(200, emptyChat(chatId));
+                    response.json(200, posted.isEmpty() ? emptyChat(chatId) : answeredChat(chatId));
                 } else {
                     response.send(404, null, "");
                 }
@@ -2767,7 +2780,7 @@ class WorkChatDialogueTest {
                 term.type("o ok\n\n");
                 term.type("q\n");
                 term.endOfInput();
-                runner.join(5000);
+                awaitEnd(runner);
                 assertTrue(posted.stream().anyMatch(body -> body.contains("o ok")), posted.toString());
             }
         }
@@ -2801,7 +2814,7 @@ class WorkChatDialogueTest {
                 term.type("older\n");
                 term.type("q\n");
                 term.endOfInput();
-                runner.join(5000);
+                awaitEnd(runner);
                 assertTrue(out.toString().contains("earlier turns could not be read"), out.toString());
                 assertFalse(runner.isAlive(), "the chat goes on after the page could not be read");
             }
@@ -2851,7 +2864,7 @@ class WorkChatDialogueTest {
                 assertTrue(term.awaitOutput("The earlier chat is kept with", 1, 5000), term.rawOutput());
                 term.type("q\n");
                 term.endOfInput();
-                runner.join(5000);
+                awaitEnd(runner);
             }
         }
 
@@ -2895,7 +2908,7 @@ class WorkChatDialogueTest {
                 assertTrue(term.awaitOutput("#215 merged", 1, 5000), term.rawOutput());
                 term.type("q\n");
                 term.endOfInput();
-                runner.join(5000);
+                awaitEnd(runner);
                 var all = term.rawOutput() + "\n" + out;
                 assertFalse(all.contains("#214 merged"), all);
             }
@@ -3016,7 +3029,7 @@ class WorkChatDialogueTest {
                 }
                 term.type("q\n");
                 term.endOfInput();
-                runner.join(5000);
+                awaitEnd(runner);
                 screen = String.join("\n", term.screen().lines());
             }
             return new Result(out.toString(), screen);
@@ -3074,7 +3087,7 @@ class WorkChatDialogueTest {
                     }
                 });
                 term.type("hi\n\n");
-                runner.join(5000);
+                awaitEnd(runner);
             }
             return out.toString();
         }
@@ -3082,13 +3095,13 @@ class WorkChatDialogueTest {
         @Test
         @DisplayName("three lines typed while the role writes are kept in order")
         void heldLinesAreKeptInOrder() throws Exception {
-            var started = new CountDownLatch(1);
+            var promptDrawn = new CountDownLatch(1);
             var linesTyped = new CountDownLatch(1);
             fixture.start((request, response) -> {
                 if (request.target().endsWith("/events")) {
                     try (var stream = response.events(200)) {
+                        assertTrue(promptDrawn.await(5, TimeUnit.SECONDS));
                         stream.send("chat.turn.started", startedData());
-                        started.countDown();
                         assertTrue(linesTyped.await(5, TimeUnit.SECONDS));
                         stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
                                             Map.of("chat_id", "C-1", "turn_id", "T-2", "kind", "message",
@@ -3111,18 +3124,22 @@ class WorkChatDialogueTest {
                                     "en_US.UTF-8", false);
                 var runner = Thread.ofPlatform().start(() -> outcomeRef.set(follower.followReply(
                                     prompt.reader(), "C-1", "T-1", "replan", new HashSet<>())));
-                assertTrue(started.await(5, TimeUnit.SECONDS));
-                // Each readLine re-draws the writing prompt: the next one appearing proves the
-                // previous line was consumed, so the completion cannot overtake a held line.
+                // The header of the reply is printed above the prompt, which draws the prompt again:
+                // the reply starts on a drawn prompt, so that this second drawing is always there
+                // and is not taken for a line that was read.
                 awaitWritingPrompt(term, 1);
-                term.type("alpha\n");
+                promptDrawn.countDown();
                 awaitWritingPrompt(term, 2);
-                term.type("beta\n");
+                // From here on each readLine draws the prompt once: the next one appearing proves the
+                // previous line was consumed, so the completion cannot overtake a held line.
+                term.type("alpha\n");
                 awaitWritingPrompt(term, 3);
-                term.type("gamma\n");
+                term.type("beta\n");
                 awaitWritingPrompt(term, 4);
+                term.type("gamma\n");
+                awaitWritingPrompt(term, 5);
                 linesTyped.countDown();
-                runner.join(5000);
+                awaitEnd(runner);
                 follower.close();
             }
             assertEquals(List.of("alpha", "beta", "gamma"), outcomeRef.get().heldLines());
@@ -3150,7 +3167,7 @@ class WorkChatDialogueTest {
                     posted.add(request.bodyText());
                     response.json(202, "{\"turn_id\":\"T-1\"}");
                 } else if (path.endsWith("/chat")) {
-                    response.json(200, emptyChat());
+                    response.json(200, posted.isEmpty() ? emptyChat() : answeredChat("C-1"));
                 } else {
                     response.send(404, null, "");
                 }
@@ -3175,7 +3192,7 @@ class WorkChatDialogueTest {
                 var postedBeforeEnter = List.copyOf(posted);
                 term.type(rest + "\n\n");
                 term.endOfInput();
-                runner.join(5000);
+                awaitEnd(runner);
                 assertAll(
                                     () -> assertTrue(kept, "the next first line shows the half-typed one: " + term.rawOutput()),
                                     () -> assertEquals(1, postedBeforeEnter.size(), postedBeforeEnter.toString()),
@@ -3185,8 +3202,8 @@ class WorkChatDialogueTest {
         }
 
         /**
-         * Waits until the writing prompt has been drawn {@code expected} times: one draw per line the
-         * input loop has read and handed over.
+         * Waits until the writing prompt has been drawn {@code expected} times: once for each line the
+         * input loop has read and handed over, and once more for each line printed above the prompt.
          */
         private static void awaitWritingPrompt(VirtualScreenTerminal term, int expected)
                             throws InterruptedException {
@@ -3273,6 +3290,12 @@ class WorkChatDialogueTest {
 
         private String emptyChat(String chatId) {
             return chatJson(chatId, "plan", "plan", "outline", "");
+        }
+
+        /** @return the chat once the runtime answered the operator's message {@code T-1} */
+        private String answeredChat(String chatId) {
+            return chatJson(chatId, "plan", "plan", "outline",
+                                turnJson("T-1", "operator", "hi", "") + "," + turnJson("T-2", "replan", "Answer", ""));
         }
 
         private String chatJson(String kind, String scope, String phase, String turns) {

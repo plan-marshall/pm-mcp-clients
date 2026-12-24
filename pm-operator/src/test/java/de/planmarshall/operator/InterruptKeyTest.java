@@ -18,6 +18,7 @@ import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import org.jline.terminal.Attributes;
@@ -50,6 +51,7 @@ class InterruptKeyTest {
         try (var virtual = VirtualScreenTerminal.create(80, 24)) {
             var terminal = rawWithoutSignalKeys(virtual.terminal());
             virtual.type(CTRL_C + typedAhead);
+            awaitKey(terminal, CTRL_C);
 
             var taken = InterruptKey.take(terminal);
 
@@ -66,6 +68,7 @@ class InterruptKeyTest {
         try (var virtual = VirtualScreenTerminal.create(80, 24)) {
             var terminal = rawWithoutSignalKeys(virtual.terminal());
             virtual.type(String.valueOf(CTRL_C) + CTRL_C);
+            awaitKey(terminal, CTRL_C);
 
             var taken = InterruptKey.take(terminal);
 
@@ -83,6 +86,7 @@ class InterruptKeyTest {
         try (var virtual = VirtualScreenTerminal.create(80, 24)) {
             var terminal = rawWithoutSignalKeys(virtual.terminal());
             virtual.type(typed);
+            awaitKey(terminal, typed.charAt(0));
 
             var taken = InterruptKey.take(terminal);
 
@@ -190,6 +194,14 @@ class InterruptKeyTest {
         public void close() {
             taken = true;
         }
+    }
+
+    /**
+     * Waits until the typed key is in the terminal's input, without taking it: the virtual terminal
+     * hands a key on from a thread of its own, which may run later than the short look lasts.
+     */
+    private static void awaitKey(Terminal terminal, char key) throws IOException {
+        assertEquals(key, terminal.reader().peek(5_000L), "the typed key reached the terminal's input");
     }
 
     /** The terminal as the line reader holds it while it reads: raw, without the kernel's signal keys. */
