@@ -183,7 +183,7 @@ The speech role `transcribe` turns what the operator dictates into text (link:..
 * *A local model* stays on the machine and needs no consent for the audio; looking for it and running its check is `scan_speech_model`.
 * *Only remembered*: the two consents allow a method the clients use later, not an action of the state, so they offer _yes, and don't ask again_ and _not now_ only; the automatic run never asks them, and the speech role stays off there.
 * *Withdrawn* in the list of <<remembered>>, the method is out of use at once in both clients, and no browser offers it until it is allowed again in the roles step.
-* *The terminal client* asks and lists these consents like every other and records no audio.
+* *The terminal client* asks and lists these consents like every other and records no audio; its frame labels where the audio goes `Sends` (`common.consent.field.sends`).
 
 [#remembered]
 == The Remembered Consents
