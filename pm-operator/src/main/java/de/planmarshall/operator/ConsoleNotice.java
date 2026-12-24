@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
@@ -598,7 +600,18 @@ public final class ConsoleNotice {
         var safeRecommendation = recommendation != null
                             ? TerminalSanitizer.sanitizeLine(recommendation) : null;
         var detail = safeRecommendation != null ? summary + Glyphs.SEP + safeRecommendation : summary;
+        if ("project_setup".equals(stringOf(source, SCOPE))) {
+            detail = setupDetail(locale, source, summary);
+        }
         return noticeLine(locale, "decision", id, subject, detail, "answer " + id, style);
+    }
+
+    /** A setup's question names its step, where a plan's names its phase, and whether it can be undone. */
+    private static String setupDetail(String locale, Map<String, Object> source, String summary) {
+        var step = TerminalSanitizer.sanitizeLine(textOr(source, "asking_phase", ""));
+        var key = "decision.reversibility." + textOr(source, "reversibility", "reversible");
+        var words = MessageCatalogue.hasKey(locale, key) ? MessageCatalogue.format(locale, key, Map.of()) : "";
+        return Stream.of(step, summary, words).filter(text -> !text.isBlank()).collect(Collectors.joining(Glyphs.SEP));
     }
 
     /**
@@ -1029,6 +1042,18 @@ public final class ConsoleNotice {
      */
     private static String summaryOf(String locale, Map<String, Object> source) {
         return DecisionBlockWords.text(locale, stringOf(source, "blocks"));
+    }
+
+    /**
+     * @param source the decision envelope, or {@code null}
+     * @return the label of the first part's recommended option, or {@code null} where none is named or
+     *         the decision cannot simply be undone
+     */
+    static @Nullable String reversibleRecommendation(@Nullable Map<String, Object> source) {
+        var parts = source == null || !isReversible(source) ? null : JsonTree.asArray(source.get("parts"));
+        var part = parts == null || parts.isEmpty() ? null : JsonTree.asObject(parts.getFirst());
+        var key = part == null ? null : stringOf(part, "recommendation");
+        return key == null ? null : optionLabel(part, key);
     }
 
     private static @Nullable String recommendationOf(Map<String, Object> source) {

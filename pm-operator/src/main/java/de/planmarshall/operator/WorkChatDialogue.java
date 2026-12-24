@@ -1384,7 +1384,10 @@ final class WorkChatDialogue {
             return;
         }
         prompt.raw(Style.Role.PLACE, proposalHeading(proposal, endedChat));
-        prompt.raw(Style.Role.PLACE, "  + " + OutputSafety.stripControlSequences(proposal.summary()));
+        if (proposal.before() == null && proposal.after() == null) {
+            // Only a proposal without its change in full shows the summary in its place.
+            prompt.raw(Style.Role.PLACE, "  + " + OutputSafety.stripControlSequences(proposal.summary()));
+        }
         if (proposal.before() != null) {
             prompt.raw(Style.Role.DANGER, "  - " + OutputSafety.stripControlSequences(proposal.before()));
         }
@@ -1463,7 +1466,7 @@ final class WorkChatDialogue {
         var question = MessageCatalogue.format(prompt.locale(), questionKey, Map.of());
         var rejectKey = MessageCatalogue.format(prompt.locale(), "operator.actions.key.reject", Map.of());
         while (true) {
-            var answer = prompt.askRaw(question + "   " + MessageCatalogue.format(prompt.locale(),
+            var answer = prompt.askRaw(question + " " + MessageCatalogue.format(prompt.locale(),
                                 "operator.actions.accept_reject", Map.of("key", rejectKey)),
                                 STATE_ID, question, subjectId);
             if (answer.isEmpty()) {
@@ -1511,7 +1514,7 @@ final class WorkChatDialogue {
     }
 
     private String rejectOnlyQuestion(String rejectKey, String rejectLabel) {
-        return rejectKey + ") " + rejectLabel;
+        return rejectKey + ") " + rejectLabel + "   ?";
     }
 
     private String leaveKey() {

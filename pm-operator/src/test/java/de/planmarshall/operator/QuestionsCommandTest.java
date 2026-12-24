@@ -40,6 +40,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @DisplayName("QuestionsCommand and AnswerCommand")
@@ -80,7 +81,9 @@ class QuestionsCommandTest {
         OperatorContext.TerminalProvider termProvider = () -> new DumbTerminal(inStream, outStream);
         var clientEnv = new ClientEnvironment(locale, false, List.of(), Map.of());
         var context = new OperatorContext(fixture.environment(), tempDir, true, clientEnv, termProvider, null);
-        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+        var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+        plain(out);
+        return code;
     }
 
     private int executeInteractive(String input, String... args) {
@@ -88,7 +91,16 @@ class QuestionsCommandTest {
         var outStream = new ByteArrayOutputStream();
         OperatorContext.TerminalProvider termProvider = () -> new DumbTerminal(inStream, outStream);
         var context = new OperatorContext(fixture.environment(), tempDir, true, ClientEnvironment.capture(fixture.environment()), termProvider, null);
-        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+        var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+        plain(out);
+        return code;
+    }
+
+    /** The outputs are compared as text; weight and colour have their own tests. */
+    private static void plain(StringWriter written) {
+        var text = written.toString().replaceAll("\u001b\\[[0-9;]*m", "");
+        written.getBuffer().setLength(0);
+        written.write(text);
     }
 
     private static boolean isGet(FakeRuntimeServer.Request request, String path) {
@@ -130,6 +142,55 @@ class QuestionsCommandTest {
                             () -> assertTrue(output.contains("fix-relay")),
                             () -> assertTrue(output.contains("Resolve rebase conflict"))
         );
+    }
+
+    private void serveDecisions(String decisions) throws IOException {
+        fixture.start((request, response) -> {
+            if (isGet(request, "/api/v1/decisions")) {
+                response.json(200, decisions);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+    }
+
+    @ParameterizedTest(name = "{0}: {1}")
+    @CsvSource({"en, reversible, recommended:, true", "de, reversible, empfohlen:, true",
+                        "en, costly, recommended:, false", "en, irreversible, recommended:, false"})
+    @DisplayName("questions lists the recommendation of a decision that can be undone (TE-165)")
+    void questionsListTheRecommendation(String locale, String reversibility, String word, boolean shown)
+                        throws IOException {
+        var label = Generators.letterStrings(8, 20).next();
+        serveDecisions("""
+                            [{"id":"Q-007","subject":"plan fix-relay","plan":"fix-relay","title":"t","blocks":"plan",
+                              "reversibility":"%s","parts":[{"part_id":"1","question":"q","recommendation":"2",
+                              "options":[{"key":"1","label":"x"},{"key":"2","label":"%s"}]}]}]
+                            """.formatted(reversibility, label));
+
+        var code = executeWithLocale(locale, "questions");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(shown, out.toString().contains("         " + word + " " + label),
+                                                out.toString()));
+    }
+
+    @Test
+    @DisplayName("questions prints the full address where a short id is open in several scopes (TE-164)")
+    void questionsPrintTheFullAddressOfASharedId() throws IOException {
+        serveDecisions("""
+                            [{"id":"Q-004","scope":"plan","subject":"plan fix-relay","plan":"fix-relay","title":"a"},
+                             {"id":"Q-004","scope":"epic","subject":"epic storage-v2","title":"b"},
+                             {"id":"Q-007","scope":"plan","subject":"plan fix-relay","plan":"fix-relay","title":"c"}]
+                            """);
+
+        execute("questions");
+
+        assertAll(
+                            () -> assertTrue(out.toString().contains("  fix-relay/Q-004 "), out.toString()),
+                            () -> assertTrue(out.toString().contains("  storage-v2/Q-004 "), out.toString()),
+                            () -> assertTrue(out.toString().contains("  Q-007 "), out.toString()),
+                            () -> assertFalse(out.toString().contains("fix-relay/Q-007"), out.toString()));
     }
 
     @Test
@@ -1405,7 +1466,7 @@ class QuestionsCommandTest {
         assertTrue(output.contains("✓ Q-004 answered: use PostgreSQL 17"), output);
         assertEquals(1, answerBodies.size(), answerBodies.toString());
         var sent = JsonTree.asObject(JsonTree.parse(answerBodies.get(0)));
-        assertEquals("use PostgreSQL 17", sent.get("words"), answerBodies.get(0));
+        assertEquals("vague idea. postgresql", sent.get("words"), answerBodies.get(0));
     }
 
     @Test

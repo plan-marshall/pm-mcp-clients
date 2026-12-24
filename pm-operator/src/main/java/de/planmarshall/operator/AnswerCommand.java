@@ -2052,7 +2052,8 @@ public final class AnswerCommand implements Callable<Integer> {
 
     /** @return whether the votes on the part are split or reached no consensus */
     private static boolean votesSplit(DecisionPart part) {
-        return part.options().stream()
+        // An option with more than half of the votes settles it, whatever band the others carry.
+        return part.options().stream().noneMatch(AnswerCommand::hasMajority) && part.options().stream()
                             .map(DecisionOption::quorumSupport)
                             .filter(Objects::nonNull)
                             .anyMatch(support -> support.band() == QuorumBand.SPLIT

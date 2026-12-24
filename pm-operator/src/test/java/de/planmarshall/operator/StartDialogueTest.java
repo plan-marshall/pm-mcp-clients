@@ -64,8 +64,8 @@ class StartDialogueTest {
     private static final String SEEDED_PROPOSAL = "T-0103";
     /** The text of the role's second reply in the mock's scripted conversation, the first one sent here. */
     private static final String REPLY = "Here is what I would change.";
-    /** The summary of the proposal that reply makes about the entry's description. */
-    private static final String NEW_PROPOSAL = "Make the request more precise.";
+    /** The changed text of the proposal that reply makes about the entry's description. */
+    private static final String NEW_PROPOSAL = "Fix the relay's reconnect: keep the cursor across a restart.";
 
     @Test
     @DisplayName("plan add applies its arguments and starts without asking")
@@ -497,12 +497,12 @@ class StartDialogueTest {
                             () -> assertTrue(rendered.contains(
                                                                     "Chat · a new plan in " + PROJECT + " · with refine · the request"),
                                                 rendered),
-                            () -> assertTrue(rendered.contains("an empty first line leaves it"), rendered),
+                            () -> assertTrue(rendered.contains("an empty line leaves it"), rendered),
                             () -> assertTrue(rendered.contains("What did you understand, and what is unclear?"),
                                                 rendered),
                             () -> assertTrue(rendered.contains("A provider that reads Codeberg issues"), rendered),
                             () -> assertTrue(rendered.contains("Proposed addition to the description"), rendered),
-                            () -> assertTrue(rendered.contains("An addition to the description"), rendered),
+                            () -> assertTrue(rendered.contains("Comments are read with the issue"), rendered),
                             () -> assertTrue(rendered.contains(
                                                                     "Left the chat; it stays with a new plan in " + PROJECT + "."),
                                                 rendered),
@@ -699,7 +699,7 @@ class StartDialogueTest {
                             "h\nWhat about comments?\nz\n?\nq\n\n\n\n",
                             "plan", "add", "--project", PROJECT, "--entry", "ent-3f9a2c41");
         assertAll(
-                            () -> assertTrue(rendered.contains("An addition to the description"), rendered),
+                            () -> assertTrue(rendered.contains("Comments are read with the issue"), rendered),
                             () -> assertTrue(rendered.contains("z is not offered here: r, q, ?"), rendered),
                             () -> assertTrue(rendered.contains("Nothing more is explained here"), rendered),
                             () -> assertFalse(rendered.contains("description stored"), rendered),

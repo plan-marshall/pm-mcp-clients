@@ -545,9 +545,14 @@ final class ReviewDialogue {
     }
 
     private ReviewResource drop(ReviewItemResource item) throws IOException {
-        var reason = prompt.askRaw(text("control.review.drop_reason") + StartPrompt.SUFFIX, STATE_ID,
-                            text("control.review.drop"), epicId);
+        var reason = prompt.askRaw(text("control.review.drop_reason"), STATE_ID, text("control.review.drop"), epicId);
         leaveIf(reason);
+        while (reason.isBlank()) {
+            // What is dropped leaves the epic's work for good, so its reason is recorded with it.
+            prompt.line("operator.actions.end.reason_required", Map.of());
+            reason = prompt.askRaw(text("control.review.drop_reason"), STATE_ID, text("control.review.drop"), epicId);
+            leaveIf(reason);
+        }
         var updated = client.disposition(epicId, item.itemId(), ReviewDisposition.DROPPED.value(), reason);
         prompt.line(Style.Role.DANGER, "operator.actions.review.dropped",
                             Map.of("item", OutputSafety.stripControlSequences(item.itemId())));
