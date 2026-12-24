@@ -372,13 +372,13 @@ class SpeechContractTest {
         @DisplayName("reads and writes a failure with its reason as a message key")
         void shouldCarryFailureReason() throws Exception {
             var failure = TranscriptionFailure.fromJson(
-                    "{\"error\":\"transcription_failed\",\"reason\":\"common.transcribe.failed.provider\",\"x\":1}");
+                    "{\"error\":\"transcription_failed\",\"reason\":\"error.transcription_failed.cause\",\"x\":1}");
 
             assertAll(
                     () -> assertEquals(ApiErrorCode.TRANSCRIPTION_FAILED, failure.code()),
-                    () -> assertEquals("common.transcribe.failed.provider", failure.reason()),
+                    () -> assertEquals("error.transcription_failed.cause", failure.reason()),
                     () -> assertEquals("{\"error\":\"transcription_failed\","
-                            + "\"reason\":\"common.transcribe.failed.provider\"}", failure.toJson()),
+                            + "\"reason\":\"error.transcription_failed.cause\"}", failure.toJson()),
                     () -> assertNull(TranscriptionFailure.fromJson("{\"error\":\"transcription_not_allowed\"}")
                             .reason()),
                     () -> assertThrows(IOException.class, () -> TranscriptionFailure.fromJson("{\"error\":\"nope\"}")));

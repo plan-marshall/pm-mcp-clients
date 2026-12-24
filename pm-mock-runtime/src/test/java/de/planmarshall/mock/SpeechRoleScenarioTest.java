@@ -75,6 +75,8 @@ class SpeechRoleScenarioTest {
     private static final String PROVIDER_WITH_TOKEN = "openai";
     private static final String PROVIDER_WITHOUT_TOKEN = "groq";
     private static final String REVIEW = "roles.review";
+    private static final String RECONFIGURE = "roles.reconfigure";
+    private static final String NOT_ALLOWED = "transcription_not_allowed";
     private static final String CHOOSE = "roles.speech";
     private static final String CONSENT = "roles.speech-consent";
     private static final String CHECK = "roles.speech-check";
@@ -475,13 +477,44 @@ class SpeechRoleScenarioTest {
         }
 
         @Test
+        @DisplayName("returns where the scenario says when a state of the walk was entered without its link")
+        void shouldFollowTheScenarioWithoutAnOpenedWalk() throws Exception {
+            try (var back = new Session(StandardScenarios.FULLY_ONBOARDED, CHOOSE);
+                 var allow = new Session(StandardScenarios.FULLY_ONBOARDED, CHOOSE)) {
+                var left = back.link("back");
+                allow.step("{\"link\":\"allow\",\"methods\":[\"browser\"]}");
+                allow.link(YES_REMEMBER);
+
+                assertEquals(RECONFIGURE, left.get("state"));
+                assertEquals(RECONFIGURE, allow.state().get("state"));
+                assertEquals(List.of(SpeechMethod.BROWSER), allow.role().allowed());
+            }
+        }
+
+        @Test
+        @DisplayName("keeps a Change run opened from the result open through the walk")
+        void shouldKeepTheChangeRunOpenThroughTheWalk() throws Exception {
+            try (var session = new Session(StandardScenarios.ONBOARDING, "auto.result")) {
+                assertEquals(RECONFIGURE, session.link("change:roles").get("state"));
+
+                var opened = session.link("dictation");
+                var left = session.link("back");
+                var ended = session.link("set");
+
+                assertEquals(CHOOSE, opened.get("state"));
+                assertEquals(RECONFIGURE, left.get("state"));
+                assertEquals("auto.result", ended.get("state"));
+            }
+        }
+
+        @Test
         @DisplayName("returns to the settings' roles run when the walk was opened from there")
         void shouldReturnToWhereTheWalkCameFrom() throws Exception {
-            try (var session = new Session(StandardScenarios.FULLY_ONBOARDED, "roles.reconfigure")) {
+            try (var session = new Session(StandardScenarios.FULLY_ONBOARDED, RECONFIGURE)) {
                 assertEquals(CONSENT, session.choose("\"browser\"", "", "").get("state"));
                 session.link(YES_REMEMBER);
 
-                assertEquals("roles.reconfigure", session.state().get("state"));
+                assertEquals(RECONFIGURE, session.state().get("state"));
                 assertEquals(List.of(SpeechMethod.BROWSER), session.role().allowed());
             }
         }
@@ -568,6 +601,15 @@ class SpeechRoleScenarioTest {
             assertEquals(code, session.json(response).get("error"));
         }
 
+        /** The refusal names the check that failed, so the order of the checks is what a test reads. */
+        private static void assertNotAllowed(Session session, HttpResponse response, String message)
+                throws IOException {
+            assertEquals(409, response.status(), response.bodyText());
+            var body = session.json(response);
+            assertEquals(NOT_ALLOWED, body.get("error"));
+            assertEquals(message, body.get("message"));
+        }
+
         @Test
         @DisplayName("answers the scripted text for a method the machine allows")
         void shouldAnswerTheScriptedText() throws Exception {
@@ -621,7 +663,7 @@ class SpeechRoleScenarioTest {
                 var response = session.transcribe(SpeechMethod.PROVIDER, null, null, speech());
 
                 assertRefused(session, response, 502, "transcription_failed");
-                assertEquals("common.transcribe.failed.provider", session.json(response).get("reason"));
+                assertEquals("error.transcription_failed.cause", session.json(response).get("reason"));
             }
         }
 
@@ -643,7 +685,7 @@ class SpeechRoleScenarioTest {
             try (var session = Session.onboarding()) {
                 var response = session.transcribe(SpeechMethod.LOCAL, null, null, speech());
 
-                assertRefused(session, response, 409, "transcription_not_allowed");
+                assertNotAllowed(session, response, "The machine does not allow the method local");
             }
         }
 
@@ -657,7 +699,7 @@ class SpeechRoleScenarioTest {
                 var other = session.transcribe(SpeechMethod.LOCAL, Generators.letterStrings(5, 9).next(), null,
                         speech());
 
-                assertRefused(session, narrowed, 409, "transcription_not_allowed");
+                assertNotAllowed(session, narrowed, "The project does not allow the method local");
                 assertEquals(200, other.status(), other.bodyText());
             }
         }
@@ -671,7 +713,7 @@ class SpeechRoleScenarioTest {
 
                 var response = session.transcribe(SpeechMethod.PROVIDER, null, null, speech());
 
-                assertRefused(session, response, 409, "transcription_not_allowed");
+                assertNotAllowed(session, response, "The method provider is not available: consent_missing");
             }
         }
 
@@ -683,7 +725,7 @@ class SpeechRoleScenarioTest {
 
                 var response = session.transcribe(SpeechMethod.PROVIDER, null, null, speech());
 
-                assertRefused(session, response, 409, "transcription_not_allowed");
+                assertNotAllowed(session, response, "The method provider is not available: credential_missing");
             }
         }
 
@@ -695,7 +737,7 @@ class SpeechRoleScenarioTest {
 
                 var response = session.transcribe(SpeechMethod.LOCAL, null, null, speech());
 
-                assertRefused(session, response, 409, "transcription_not_allowed");
+                assertNotAllowed(session, response, "The method local is not available: model_check_failed");
             }
         }
 
@@ -709,9 +751,23 @@ class SpeechRoleScenarioTest {
                 var unnamed = session.transcribe(SpeechMethod.LOCAL, null, null, speech());
                 var english = session.transcribe(SpeechMethod.LOCAL, null, "en", speech());
 
-                assertRefused(session, german, 409, "transcription_not_allowed");
-                assertRefused(session, unnamed, 409, "transcription_not_allowed");
+                assertNotAllowed(session, german, "The local model knows English only");
+                assertNotAllowed(session, unnamed, "The local model knows English only");
                 assertEquals(200, english.status(), english.bodyText());
+            }
+        }
+
+        @Test
+        @DisplayName("checks in the order of the specification: the project before the model, the model before the language")
+        void shouldCheckInTheOrderOfTheSpecification() throws Exception {
+            try (var session = Session.onboarding()) {
+                session.allow(SpeechMethod.LOCAL, MODEL_BROKEN, "", YES_REMEMBER);
+
+                var narrowedAndBroken = session.transcribe(SpeechMethod.LOCAL, "docs", "de", speech());
+                var brokenOnly = session.transcribe(SpeechMethod.LOCAL, null, "de", speech());
+
+                assertNotAllowed(session, narrowedAndBroken, "The project does not allow the method local");
+                assertNotAllowed(session, brokenOnly, "The method local is not available: model_check_failed");
             }
         }
 
@@ -818,7 +874,7 @@ class SpeechRoleScenarioTest {
                 var machine = session.json(session.send(HttpRequest.get("/api/v1/machine")));
 
                 assertEquals(NOTHING_ALLOWED.toMap(), machine.get("speech"));
-                assertTrue(machine.size() > 1, "the scenario's own members stay: " + machine.keySet());
+                assertEquals("mock-machine", machine.get("name"), "the scenario's own members stay");
             }
         }
 
@@ -832,7 +888,6 @@ class SpeechRoleScenarioTest {
 
                 assertEquals(NOTHING_ALLOWED, session.role());
                 assertNull(session.role().method(SpeechMethod.LOCAL).model());
-                assertNotNull(session.state().get("state"));
             }
         }
     }

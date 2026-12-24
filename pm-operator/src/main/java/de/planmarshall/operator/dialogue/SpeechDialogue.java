@@ -16,6 +16,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.speech.LocalSpeechModel;
 import de.planmarshall.api.speech.SpeechMethod;
 import de.planmarshall.api.speech.SpeechMethodState;
 import de.planmarshall.api.speech.SpeechRole;
@@ -262,9 +263,8 @@ final class SpeechDialogue {
             return failed(MessageCatalogue.format(locale, "onboard.roles.speech.sample_failed", Map.of()));
         }
         var model = state.model();
-        var name = model == null ? "" : model.name() != null ? model.name() : model.modelPath();
         var found = MessageCatalogue.format(locale, "onboard.roles.speech.model_found",
-                            Map.of("model", TerminalSanitizer.sanitizeLine(name != null ? name : "")));
+                            Map.of("model", TerminalSanitizer.sanitizeLine(modelLabel(model))));
         var line = Glyphs.CHECK + INDENT + found;
         return model != null && model.englishOnly()
                             ? line + Glyphs.SEP + MessageCatalogue.format(locale, "onboard.roles.speech.english_only", Map.of())
@@ -285,6 +285,14 @@ final class SpeechDialogue {
     private static String where(String locale, SpeechMethod method, @Nullable String provider) {
         return MessageCatalogue.format(locale, KEY_WHERE, Map.of(METHOD, method.wireValue(), PROVIDER,
                             provider != null && !provider.isBlank() ? TerminalSanitizer.sanitizeLine(provider) : "none"));
+    }
+
+    private static String modelLabel(@Nullable LocalSpeechModel model) {
+        if (model == null) {
+            return "";
+        }
+        var name = model.name() != null ? model.name() : model.modelPath();
+        return name != null ? name : "";
     }
 
     private static String failed(String text) {

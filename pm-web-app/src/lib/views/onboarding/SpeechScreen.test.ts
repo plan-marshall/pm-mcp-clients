@@ -428,7 +428,7 @@ describe('the line of the speech role', () => {
     },
   );
 
-  it('says that a provider’s token is missing, by the provider’s name', () => {
+  it('says that a provider’s token is missing', () => {
     render(SpeechLine, {
       props: {
         methods: roleWith({
@@ -438,11 +438,12 @@ describe('the line of the speech role', () => {
           reason: 'credential_missing',
           provider_id: 'groq',
         }),
-        providerName: (id: string) => (id === 'groq' ? 'Groq' : id),
       },
     });
 
-    expect(screen.getByTestId('speech-check-provider')).toHaveTextContent('Groq: token missing');
+    expect(screen.getByTestId('speech-check-provider')).toHaveTextContent(
+      'provider: token missing',
+    );
     expect(screen.getByTestId('speech-line-status')).toHaveTextContent('provider');
   });
 

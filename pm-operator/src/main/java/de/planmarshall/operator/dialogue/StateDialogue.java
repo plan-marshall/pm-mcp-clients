@@ -598,7 +598,7 @@ public final class StateDialogue {
             updateLocale(chosen.values());
         }
         if (isConsent(frame) && "no".equals(chosen.link().id())
-                            && next.stateId().equals(frame.stateId())) {
+                            && next.stateId().equals(frame.stateId()) && !SpeechDialogue.inWalk(frame.stateId())) {
             out.println("  " + MessageCatalogue.format(locale, "common.consent.nothing_done", Map.of()));
             out.flush();
             return new Next(next, true);

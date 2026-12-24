@@ -13,6 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+
 import java.util.List;
 
 import de.planmarshall.mock.StandardScenarios;
@@ -25,6 +27,7 @@ import org.junit.jupiter.api.Test;
  * the lines are those of {@code doc/design/terminal-client/07-transcripts-steps-4-7.adoc}
  * ({@code t-roles-speech}), which this test holds literally in both languages.
  */
+@EnableGeneratorController
 @DisplayName("the speech role in the terminal's roles step")
 class SpeechRoleWalkTest {
 
@@ -87,7 +90,10 @@ class SpeechRoleWalkTest {
                                                 "r) Yes, and don't ask again   n) Not now   q) leave   ?  › r",
                                                 "Roles · Allow these methods for dictation?",
                                                 "  2/2 look for a local speech model",
+                                                "  Looks for: the program whisper-cli of a local speech model",
+                                                "  In: the directories of the login PATH",
                                                 "  Runs: its check with the model file " + MODEL_FILE,
+                                                "  Never: uses the network or sends a recording off this machine",
                                                 "y) Yes   r) Yes, and don't ask again   n) Not now   q) leave   ?  › y",
                                                 "  ✓  whisper.cpp small found",
                                                 "✓ Dictation: browser, local model",
@@ -135,6 +141,10 @@ class SpeechRoleWalkTest {
                                                 "m) Ja, und nicht mehr fragen   n) Nicht jetzt   v) verlassen   ?  › m",
                                                 "Rollen · Diese Methoden zum Diktieren erlauben?",
                                                 "  2/2 nach einem lokalen Sprachmodell suchen",
+                                                "  Sucht nach: the program whisper-cli of a local speech model",
+                                                "  In: the directories of the login PATH",
+                                                "  Führt aus: its check with the model file " + MODEL_FILE,
+                                                "  Niemals: uses the network or sends a recording off this machine",
                                                 "j) Ja   m) Ja, und nicht mehr fragen   n) Nicht jetzt   v) verlassen   ?  › j",
                                                 "  ✓  whisper.cpp small gefunden",
                                                 "✓ Diktieren: Browser, lokales Modell",
@@ -171,6 +181,25 @@ class SpeechRoleWalkTest {
                                                 "r) Yes, and don't ask again   n) Not now   q) leave   ?  › n",
                                                 "Dictation: Off",
                                                 "  Dictation · the speech role: Off"));
+    }
+
+    @Test
+    @DisplayName("goes on to the next consent after a refused one, without saying that nothing was done")
+    void goesOnAfterARefusedConsent() throws Exception {
+        var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
+                            "v\n\n1 2\n" + MODEL_FILE + "\nn\ny\nb\nq\n", "config", "roles");
+
+        assertAll(
+                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertWalk(outcome.rendered(),
+                                                "  1/2 let the browser turn dictation into text",
+                                                "r) Yes, and don't ask again   n) Not now   q) leave   ?  › n",
+                                                "Roles · Allow these methods for dictation?",
+                                                "  2/2 look for a local speech model",
+                                                "  ✓  whisper.cpp small found",
+                                                "✓ Dictation: local model"),
+                            () -> assertTrue(lines(outcome.rendered()).stream().noneMatch("  Nothing was done."::equals),
+                                                outcome.rendered()));
     }
 
     @Test

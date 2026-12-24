@@ -107,7 +107,7 @@ public record TranscriptionRequest(SpeechMethod method, @Nullable String project
      * @return the {@code POST} that carries the recording as its body
      */
     public HttpRequest toHttpRequest() {
-        return new HttpRequest("POST", target(), Map.of("Content-Type", MEDIA_TYPE), audio);
+        return new HttpRequest("POST", target(), Map.of("Content-Type", MEDIA_TYPE), audio.clone());
     }
 
     @Override

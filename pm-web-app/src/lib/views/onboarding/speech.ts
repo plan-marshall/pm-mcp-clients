@@ -62,14 +62,10 @@ export function methodsInUse(methods: readonly SpeechMethodState[]): SpeechMetho
 
 /**
  * @param methods the methods of the role
- * @param providerName the name of a provider by its id
  * @returns the check lines of the methods in use: the local model's outcome, and a provider whose
  *     token is missing
  */
-export function checkLinesOf(
-  methods: readonly SpeechMethodState[],
-  providerName: (id: string) => string,
-): SpeechCheckLine[] {
+export function checkLinesOf(methods: readonly SpeechMethodState[]): SpeechCheckLine[] {
   const lines: SpeechCheckLine[] = [];
   for (const method of methodsInUse(methods)) {
     if (method.method === 'local') {
@@ -79,7 +75,7 @@ export function checkLinesOf(
         method: method.method,
         ok: false,
         key: 'onboard.roles.speech.token_missing',
-        params: { provider: providerName(method.provider_id ?? '') },
+        params: {},
         englishOnly: false,
       });
     }

@@ -13,15 +13,13 @@
   interface Props {
     /** The methods of the role, as the runtime names them. */
     methods: readonly SpeechMethodState[];
-    /** The name of a provider by its id; the id where the state names none. */
-    providerName?: (id: string) => string;
     /** Whether a step is in flight. */
     busy?: boolean;
     /** Opens the choice of methods; without it the line is read-only. */
     onChoose?: () => void;
   }
 
-  let { methods, providerName = (id) => id, busy = false, onChoose }: Props = $props();
+  let { methods, busy = false, onChoose }: Props = $props();
 
   const titleId = uniqueId('speech-line');
 
@@ -34,13 +32,15 @@
       .join(', '),
   );
 
-  /** The check lines with their text: the provider it is about, the outcome, and English only. */
+  /** The check lines with their text: the outcome, a provider's under its short name, and English only. */
   const checks = $derived(
-    checkLinesOf(methods, providerName).map((check) => ({
+    checkLinesOf(methods).map((check) => ({
       method: check.method,
       ok: check.ok,
       text: [
-        check.params.provider ? `${check.params.provider}: ` : '',
+        check.method === 'provider'
+          ? `${$t('common.transcribe.method_short', { method: check.method })}: `
+          : '',
         $t(check.key, check.params),
         check.englishOnly ? ` · ${$t('onboard.roles.speech.english_only')}` : '',
       ].join(''),
