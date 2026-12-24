@@ -3123,7 +3123,21 @@ class WorkChatDialogueTest {
             assertTrue(text.contains(expected), text);
         }
 
+        @Test
+        @DisplayName("a decision that closes while its chat is open ends the chat with the decision, not with its plan (TE-158)")
+        void closedDecisionEndsItsChat() throws Exception {
+            var text = runEnded("plan-decision", SUBJECT + "/Q-007", "subject_ended");
+
+            assertAll(
+                                () -> assertTrue(text.contains("\u2013 Q-007 is closed; the chat has ended with it."), text),
+                                () -> assertFalse(text.contains(SUBJECT + " has ended"), text));
+        }
+
         private String runEnded(String endedBy) throws Exception {
+            return runEnded("plan", SUBJECT, endedBy);
+        }
+
+        private String runEnded(String kind, String subject, String endedBy) throws Exception {
             var turnPosted = new CountDownLatch(1);
             var chat = emptyChat();
             fixture.start((request, response) -> {
@@ -3134,7 +3148,7 @@ class WorkChatDialogueTest {
                         var ended = new LinkedHashMap<String, Object>();
                         ended.put("chat_id", "C-1");
                         ended.put("ended_by", endedBy);
-                        stream.send("chat.ended", eventData("chat.ended", SUBJECT, ended));
+                        stream.send("chat.ended", eventData("chat.ended", subject, ended));
                         pump();
                     } catch (InterruptedException _) {
                         Thread.currentThread().interrupt();
@@ -3153,7 +3167,7 @@ class WorkChatDialogueTest {
                 var fixed = fixedContext(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
-                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                        WorkChatDialogue.run(fixed, writer, kind, subject, false, false);
                     } catch (IOException e) {
                         throw new UncheckedIOException(e);
                     }
