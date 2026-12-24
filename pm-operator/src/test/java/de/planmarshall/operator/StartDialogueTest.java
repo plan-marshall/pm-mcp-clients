@@ -369,8 +369,9 @@ class StartDialogueTest {
     @Test
     @DisplayName("the end of the input in the cut of a started epic leaves the cut, never the start")
     void epicCutLeft() throws Exception {
-        var rendered = plain(run(StandardScenarios.START_EPIC, "\n",
-                            "epic", "add", "--project", PROJECT, "--description", Generators.letterStrings(8, 16).next()));
+        var rendered = plain(run(StandardScenarios.START_EPIC, "\n\n",
+                            "epic", "add", "--project", PROJECT, "--title", "Relay hardening",
+                            "--description", Generators.letterStrings(8, 16).next()));
         assertAll(
                             () -> assertTrue(rendered.contains("has started"), rendered),
                             () -> assertTrue(rendered.contains("Left [3/3] Decomposition of "), rendered),
@@ -534,7 +535,7 @@ class StartDialogueTest {
                             "epic", "add", "--project", PROJECT, "--title", "Relay hardening");
         assertAll(
                             () -> assertTrue(rendered.contains("draft"), rendered),
-                            () -> assertTrue(rendered.contains("Left the start"), rendered));
+                            () -> assertTrue(rendered.contains("Left [3/3] Decomposition of relay-hardening"), rendered));
     }
 
     @Test
@@ -545,7 +546,7 @@ class StartDialogueTest {
                             "epic", "add", "--project", PROJECT, "--title", "Relay hardening");
         assertAll(
                             () -> assertTrue(rendered.contains("relay-docs"), rendered),
-                            () -> assertTrue(rendered.contains("Left the start"), rendered));
+                            () -> assertTrue(rendered.contains("Left [3/3] Decomposition of relay-hardening"), rendered));
     }
 
     @Test
@@ -557,7 +558,7 @@ class StartDialogueTest {
                             "epic", "add", "--project", PROJECT, "--title", "Relay hardening");
         assertAll(
                             () -> assertTrue(rendered.contains("old against new"), rendered),
-                            () -> assertTrue(rendered.contains("Left the start"), rendered));
+                            () -> assertTrue(rendered.contains("Left [3/3] Decomposition of relay-hardening"), rendered));
     }
 
     @Test

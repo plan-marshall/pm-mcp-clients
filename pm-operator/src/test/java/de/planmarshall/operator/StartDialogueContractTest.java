@@ -97,6 +97,26 @@ class StartDialogueContractTest {
     }
 
     @Test
+    @DisplayName("a refused preview of the local changes is said, and the sources prompt stays")
+    void refusedPreviewKeepsTheSources() throws Exception {
+        var offering = new EntryResource(ENTRY, EntryKind.PLAN, "project", StartState.SOURCES, null, null,
+                            List.of(described()), List.of(SourceKindOffer.available(SourceKind.LOCAL_CHANGES)), false, false,
+                            "start.chat.waits", null, List.of(), null);
+        var sources = state(offering, null, List.of());
+        var outcome = run((request, response) -> {
+            if (request.target().endsWith("/sources/local-changes/preview")) {
+                response.json(409, "{\"error\":\"act_not_available\"}");
+            } else {
+                response.json(200, sources.toJson());
+            }
+        }, "c\nq\n", "plan", "add", "--project", project(), "--entry", ENTRY);
+        assertAll(
+                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("This act is not possible now"), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("Left the start"), outcome.rendered()));
+    }
+
+    @Test
     @DisplayName("a recipe step without recipes says the project offers none and never offers the machine's")
     void recipeStepWithoutRecipesOffersNone() throws Exception {
         var project = project();
