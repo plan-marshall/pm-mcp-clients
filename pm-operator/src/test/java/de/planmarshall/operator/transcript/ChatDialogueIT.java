@@ -225,7 +225,7 @@ class ChatDialogueIT {
     }
 
     @Test
-    @DisplayName("ended-work follow-up accept prints control.chat.follow_up.opened and leaves without ending chat")
+    @DisplayName("ended-work follow-up accept prints control.chat.follow_up.opened_entry and leaves without ending chat")
     void endedWorkFollowUpOpened() throws Exception {
         var prompt = "FollowUp-" + Generators.letterStrings(4, 7).next();
         try (var harness = DialogueHarness.start(StandardScenarios.RUNNING_WORK);
@@ -240,7 +240,7 @@ class ChatDialogueIT {
             assertAll(
                                 () -> assertEquals(0, session.exitCode(), session.rawOutput()),
                                 () -> assertTrue(session.screenText().contains(
-                                                                        "A new plan is being started in pm-mcp-clients with this description; go on with its sources."),
+                                                                        "A new plan is being started in pm-mcp-clients with this description, as entry ent-"),
                                                     session.screenText()),
                                 () -> assertTrue(session.screenText().contains(
                                                                         "Left the chat; it stays with " + PLAN_ENDED + "."),
@@ -275,7 +275,7 @@ class ChatDialogueIT {
              var session = harness.openWithLocale(lang, "plan", "add", "--project", "pm-mcp-clients",
                                  "--entry", entry)) {
             awaitAfter(session, sourcesMarker, "?  \u203a");
-            DialogueHarness.type(session, "h\n");
+            DialogueHarness.type(session, sourcesMarker.charAt(0) + "\n");
             assertTrue(session.awaitText(acceptPrompt, DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, "\n");
             awaitAfter(session, expectedStored, turnPrompt);
