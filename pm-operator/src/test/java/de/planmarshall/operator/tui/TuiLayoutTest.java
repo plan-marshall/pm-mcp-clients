@@ -771,6 +771,18 @@ class TuiLayoutTest {
         }
 
         @Test
+        @DisplayName("shortens a path in its folders and keeps the file's name")
+        void keepsTheNameOfAPath() {
+            assertAll(
+                                () -> assertEquals("src/ma\u2026/Reconnect.java",
+                                                    TuiLayout.truncatePath("src/main/java/Reconnect.java", 22)),
+                                () -> assertEquals("src/Reconnect.java",
+                                                    TuiLayout.truncatePath("src/Reconnect.java", 18)),
+                                () -> assertEquals("Recon\u2026", TuiLayout.truncatePath("src/Reconnect.java", 6)),
+                                () -> assertEquals("Recon\u2026", TuiLayout.truncatePath("Reconnect.java", 6)));
+        }
+
+        @Test
         @DisplayName("counts a wide glyph as two columns and never splits it")
         void countsWideGlyphs() {
             var truncated = TuiLayout.truncate("\u6f22\u5b57\u6f22", 4);

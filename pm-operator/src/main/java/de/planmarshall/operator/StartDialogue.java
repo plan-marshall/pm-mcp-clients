@@ -88,6 +88,12 @@ final class StartDialogue {
     private static final String KEY_ACCEPT_UNTRUSTED = "operator.start.key.accept_untrusted";
     private static final String KEY_REMOVE = "operator.start.key.remove";
     private static final String INDENT = "  ";
+
+    /** The columns the two line counts of a previewed file take beside its path. */
+    private static final int COUNT_COLUMNS = 16;
+
+    /** The width assumed for a terminal that names none. */
+    private static final int DEFAULT_COLUMNS = 80;
     private static final String CHAT_DISABLED = "start.chat.disabled.";
     private static final String CHAT_PACK = "start.chat.";
     private static final String CHAT_OWN_GUARD = "start.chat.waits";
@@ -390,11 +396,15 @@ final class StartDialogue {
         prompt.raw(INDENT + prompt.paint(Style.Role.PLACE, text("start.local_changes.preview", Map.of(
                             KEY_PROJECT, OutputSafety.stripControlSequences(project), "branch",
                             OutputSafety.stripControlSequences(Objects.requireNonNullElse(preview.branch(), "HEAD"))))));
-        int width = preview.changedFiles().stream()
-                            .mapToInt(file -> TuiLayout.displayWidth(OutputSafety.stripControlSequences(file.path())))
-                            .max().orElse(0);
-        for (var file : preview.changedFiles()) {
-            var path = OutputSafety.stripControlSequences(file.path());
+        int columns = prompt.reader().getTerminal().getColumns();
+        int room = (columns > 0 ? columns : DEFAULT_COLUMNS) - 2 * INDENT.length() - COUNT_COLUMNS;
+        var paths = preview.changedFiles().stream()
+                            .map(file -> TuiLayout.truncatePath(OutputSafety.stripControlSequences(file.path()), room))
+                            .toList();
+        int width = paths.stream().mapToInt(TuiLayout::displayWidth).max().orElse(0);
+        for (int index = 0; index < paths.size(); index++) {
+            var file = preview.changedFiles().get(index);
+            var path = paths.get(index);
             prompt.raw(INDENT + INDENT + path + " ".repeat(width - TuiLayout.displayWidth(path))
                                 + String.format(Locale.ROOT, " %7s %7s", "+" + file.additions(),
                                                     Glyphs.MINUS + file.deletions()));
