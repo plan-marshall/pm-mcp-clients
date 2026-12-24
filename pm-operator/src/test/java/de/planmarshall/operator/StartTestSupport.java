@@ -41,7 +41,7 @@ final class StartTestSupport {
     }
 
     /**
-     * @param lang     the value of {@code LANG}, which chooses the interface language
+     * @param lang     the value of {@code LANG}, which sets the interface language
      * @param scenario the mock scenario
      * @param input    the scripted keys, or {@code null} for none; the script ends after them
      * @param args     the verb and its arguments

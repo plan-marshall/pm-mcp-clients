@@ -1544,6 +1544,57 @@ class WorkChatDialogueTest {
         void endedWorkAcceptPrintsFollowUpOpenedAndLeavesWithoutEnding() throws Exception {
             var project = "proj-" + Generators.letterStrings(4, 7).next().toLowerCase();
             var subject = "ended-" + Generators.letterStrings(4, 7).next().toLowerCase();
+
+            var accepted = acceptEndedFollowUp(project, subject, null);
+
+            assertAll(
+                                () -> assertEquals(0, accepted.exitCode(), accepted.rendered()),
+                                () -> assertTrue(accepted.rendered().contains(
+                                                                        "A new plan is being started in " + project + " with this description; go on with its sources."),
+                                                    accepted.rendered()),
+                                () -> assertTrue(accepted.rendered().contains("Left the chat; it stays with " + subject + "."),
+                                                    accepted.rendered()),
+                                () -> assertTrue(accepted.requests().stream().noneMatch(
+                                                                        req -> req.target().endsWith("/chat/end")),
+                                                    accepted.requests().toString()));
+        }
+
+        @Test
+        @DisplayName("an applied follow-up that names its entry prints the entry's id beside the opened line (PLAN-24 D8)")
+        void appliedFollowUpNamesItsEntry() throws Exception {
+            var project = "proj-" + Generators.letterStrings(4, 7).next().toLowerCase();
+            var subject = "ended-" + Generators.letterStrings(4, 7).next().toLowerCase();
+            var entry = "ent-" + Generators.letterStrings(6, 8).next().toLowerCase();
+
+            var accepted = acceptEndedFollowUp(project, subject, entry);
+
+            assertAll(
+                                () -> assertEquals(0, accepted.exitCode(), accepted.rendered()),
+                                () -> assertTrue(accepted.rendered().contains("A new plan is being started in " + project
+                                                    + " with this description, as entry " + entry
+                                                    + "; go on with its sources."), accepted.rendered()));
+        }
+
+        @Test
+        @DisplayName("an applied follow-up names its entry also where the project of the ended work is not found")
+        void appliedFollowUpNamesItsEntryWithoutAProject() throws Exception {
+            var subject = "ended-" + Generators.letterStrings(4, 7).next().toLowerCase();
+            var entry = "ent-" + Generators.letterStrings(6, 8).next().toLowerCase();
+
+            var accepted = acceptEndedFollowUp(null, subject, entry);
+
+            assertAll(
+                                () -> assertEquals(0, accepted.exitCode(), accepted.rendered()),
+                                () -> assertTrue(accepted.rendered().contains("A new plan is being started with this "
+                                                                        + "description, as entry " + entry + "; go on with its sources."),
+                                                    accepted.rendered()));
+        }
+
+        private record AcceptedFollowUp(int exitCode, String rendered, List<FakeRuntimeServer.Request> requests) {
+        }
+
+        private AcceptedFollowUp acceptEndedFollowUp(@Nullable String project, String subject, @Nullable String entry)
+                            throws Exception {
             var endedChat = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
                                 + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"archive\","
                                 + "\"state\":\"chat.read-back\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
@@ -1555,13 +1606,16 @@ class WorkChatDialogueTest {
                                 + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:01Z\"},"
                                 + "\"turns\":[],"
                                 + "\"proposal\":{\"turn_id\":\"T-3\",\"reply_turn_id\":\"T-2\",\"kind\":\"follow_up\","
-                                + "\"summary\":\"Follow-up plan\",\"after\":\"Next try\",\"state\":\"applied\"}}";
+                                + "\"summary\":\"Follow-up plan\",\"after\":\"Next try\",\"state\":\"applied\""
+                                + (entry == null ? "" : ",\"entry_id\":\"" + entry + "\"") + "}}";
             var server = fixture.start((request, response) -> {
                 var path = request.target();
                 if (path.endsWith("/chat")) {
                     response.json(200, endedChat);
                 } else if (path.endsWith("/proposal/accept")) {
                     response.json(200, appliedChat);
+                } else if ("/api/v1/projects".equals(path) && project == null) {
+                    response.json(200, "{\"projects\":[],\"favourites\":[]}");
                 } else if ("/api/v1/projects".equals(path)) {
                     response.json(200, "{\"projects\":[{\"project_id\":\"" + project + "\","
                                         + "\"state\":\"ready\",\"favourite\":false}],\"favourites\":[]}");
@@ -1578,16 +1632,7 @@ class WorkChatDialogueTest {
             virtual.type("\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, true, false);
 
-            assertAll(
-                                () -> assertEquals(0, exitCode, out.toString()),
-                                () -> assertTrue(out.toString().contains(
-                                                                        "A new plan is being started in " + project + " with this description; go on with its sources."),
-                                                    out.toString()),
-                                () -> assertTrue(out.toString().contains("Left the chat; it stays with " + subject + "."),
-                                                    out.toString()),
-                                () -> assertTrue(server.requests().stream().noneMatch(
-                                                                        req -> req.target().endsWith("/chat/end")),
-                                                    server.requests().toString()));
+            return new AcceptedFollowUp(exitCode, out.toString(), server.requests());
         }
 
         @Test

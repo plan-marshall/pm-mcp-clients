@@ -57,8 +57,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 @EnableGeneratorController
 class AnswerKeysTest {
 
-    private static final String NOT_OFFERED = "Please choose a valid option or action.";
-    private static final String NOT_OFFERED_DE = "Bitte wähle eine gültige Option oder Aktion.";
+    private static final String NOT_OFFERED = " is not offered here: ";
+    private static final String NOT_OFFERED_DE = " wird hier nicht angeboten: ";
 
     @TempDir
     Path tempDir;
@@ -136,8 +136,11 @@ class AnswerKeysTest {
         void germanPromptNamesItsKeys() {
             run("de", "s\n", "answer", "WR-7");
 
-            assertTrue(terminalText.toString().contains("w) gewähren, mit Grund   a) ablehnen, mit Grund   s) später"),
-                                terminalText.toString());
+            var prompt = terminalText.toString();
+            assertAll(
+                                () -> assertTrue(prompt.contains("w) gewähren, mit Grund"), prompt),
+                                () -> assertTrue(prompt.contains("a) ablehnen, mit Grund"), prompt),
+                                () -> assertTrue(prompt.contains("s) später"), prompt));
         }
 
         @ParameterizedTest(name = "{0}: {1}")
@@ -406,7 +409,7 @@ class AnswerKeysTest {
     private static String single(String id, String reversibility, String evidence) {
         return """
                             {"id": "%s", "title": "Endpoints", "subject": "plan drop-api", "scope": "plan",
-                             "blocks": "plan", "reversibility": "%s", "plan": "drop-api", "evidence": %s,
+                             "asking_role": "implement", "blocks": "plan", "reversibility": "%s", "plan": "drop-api", "evidence": %s,
                              "parts": [
                                {"part_id": "1", "question": "Delete them?", "allow_own_words": true,
                                 "options": [{"key": "1", "label": "Delete"}, {"key": "2", "label": "Keep"}]}

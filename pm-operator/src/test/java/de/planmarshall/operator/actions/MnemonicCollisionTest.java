@@ -14,6 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -41,6 +43,7 @@ import org.junit.jupiter.api.Test;
  * mnemonic (TE-102, TE-106). Every realistic menu in both languages has unique triggers, drops
  * nothing, and never uses {@code a} (which closes the menu).
  */
+@EnableGeneratorController
 @DisplayName("MnemonicCollisionTest")
 class MnemonicCollisionTest {
 
@@ -51,18 +54,16 @@ class MnemonicCollisionTest {
                         "findings", "watches", "chat", "archive", "cancel");
 
     private static HoldRecord hold(String kind, List<String> acts) {
-        return new HoldRecord("H-" + kind, "p", "plan", kind, "cause", 1,
+        return new HoldRecord("H-" + kind, name(), "plan", kind, name(), 1,
                             Instant.parse("2026-10-16T10:00:00Z"), null, null, null, null, null, acts, null, null,
                             null);
     }
 
-    /**
-     * The holds of a plan whose acts this version draws. The acts of an overdue hold
-     * ({@code observe_now}, {@code cancel_run}) have no texts and keys yet, so its menu is not built here.
-     */
+    /** The holds of a plan, each with the acts the runtime names for its kind. */
     private static List<HoldRecord> planHolds() {
         return List.of(
                             hold("stalled", List.of("retry", "recycle", "end_plan")),
+                            hold("overdue", List.of("observe_now", "cancel_run", "end_plan")),
                             hold("condition", List.of("retry", "grant", "add_credential", "raise_budget",
                                                 "end_plan")),
                             hold("integrity_hold", List.of("retry", "accept", "abort")),
@@ -76,7 +77,12 @@ class MnemonicCollisionTest {
         for (var action : offered) {
             list.add(ActionAvailability.enabled(action));
         }
-        return new WorkActions("p", "plan", state, null, holdKind, null, list);
+        return new WorkActions(name(), "plan", state, null, holdKind, null, list);
+    }
+
+    /** A free-form value of a fixture: an id, a cause or a label the menus only pass on. */
+    private static String name() {
+        return Generators.letterStrings(3, 12).next();
     }
 
     private static void assertClean(ActionsMenu menu, String context) {
@@ -112,6 +118,31 @@ class MnemonicCollisionTest {
                 }
             }
         }
+    }
+
+    @Test
+    @DisplayName("the acts of an overdue hold have a text and a one-letter key in en and de (TE-160)")
+    void overdueActsHaveTextsAndKeys() {
+        var hold = hold("overdue", List.of("observe_now", "cancel_run", "end_plan"));
+        var english = ActionMenus.plan("en", actions("held", "overdue", PLAN_RUNNING), hold, null, null).entries();
+        var german = ActionMenus.plan("de", actions("held", "overdue", PLAN_RUNNING), hold, null, null).entries();
+        assertAll(
+                            () -> assertEquals(List.of("c", "i", "x"), triggers(english).subList(0, 3)),
+                            () -> assertEquals(List.of("Check again now", "Cancel the CI run…", "End the plan…"),
+                                                english.stream().map(TuiMenuEntry::label).toList().subList(0, 3)),
+                            () -> assertEquals(List.of("j", "l", "x"), triggers(german).subList(0, 3)),
+                            () -> assertEquals(List.of("Prüfe jetzt erneut", "Brich den CI-Lauf ab…",
+                                                                    "Beende den Plan…"),
+                                                german.stream().map(TuiMenuEntry::label).toList().subList(0, 3)));
+    }
+
+    @Test
+    @DisplayName("an overdue epic offers the two acts of its wait beside its cancel")
+    void overdueEpicOffersItsActs() {
+        var labels = new ActionMenus.EpicLabels(name(), List.of(), true, 0, 1, 2);
+        var menu = ActionMenus.epic("en", actions("held", "overdue", EPIC_ACTIONS), labels, null);
+        assertEquals(List.of("observe_now", "cancel_run", "cancel_epic"),
+                            menu.entries().stream().map(TuiMenuEntry::action).toList().subList(0, 3));
     }
 
     @Test
