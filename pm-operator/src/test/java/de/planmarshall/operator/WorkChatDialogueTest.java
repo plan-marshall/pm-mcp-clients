@@ -131,6 +131,21 @@ class WorkChatDialogueTest {
         fixture.close();
     }
 
+    /** @return whether the dialogue wrote the text in time */
+    private static boolean awaitWritten(StringWriter out, String text) throws InterruptedException {
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (!TestText.plain(out.toString()).contains(text)) {
+            if (System.nanoTime() > deadline) {
+                return false;
+            }
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+            if (Thread.interrupted()) {
+                throw new InterruptedException();
+            }
+        }
+        return true;
+    }
+
     /**
      * Waits for the end of the thread a dialogue runs on. A dialogue that lives on after its test
      * reads the runtime again once the fake is closed, and that read starts the runtime on demand:
@@ -583,7 +598,8 @@ class WorkChatDialogueTest {
             });
             virtual.type("hello\n\n");
             assertTrue(eventsReady.await(5, TimeUnit.SECONDS));
-            awaitScreenContains(virtual, "Line one", "Part two red");
+            // The mark of the untrusted reply comes with its completion: q before that leaves the reply.
+            awaitScreenContains(virtual, "Line one", "Part two red", "untrusted");
             virtual.type("q\n");
             virtual.endOfInput();
             awaitEnd(runner);
@@ -2226,7 +2242,8 @@ class WorkChatDialogueTest {
                 });
                 term.type("hi\n\n");
                 assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
-                awaitScreenContains(term, "Answer");
+                // The answer's text comes before its completion, and q before that leaves the reply.
+                assertTrue(awaitWritten(out, "\u25c6 Q-007"), out.toString());
                 term.type("q\n");
                 term.endOfInput();
                 awaitEnd(runner);
