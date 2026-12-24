@@ -599,9 +599,8 @@ final class SpeechRegistry {
     }
 
     private Step choose(Map<String, Object> body) {
-        var sent = body.get(KEY_METHODS);
-        var named = JsonTree.asArray(sent);
-        if (sent != null && named == null) {
+        var named = JsonTree.asArray(body.get(KEY_METHODS));
+        if (named == null && body.containsKey(KEY_METHODS)) {
             return Step.refused(ApiErrorCode.INVALID_ARGUMENTS, "methods is a list of the methods to allow");
         }
         var chosen = methodsOf(named);

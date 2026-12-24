@@ -546,14 +546,15 @@ class SpeechRoleScenarioTest {
             }
         }
 
-        @Test
+        @ParameterizedTest(name = "methods: {0}")
         @DisplayName("refuses methods that are no list and leaves the allowed ones as they are")
-        void shouldRefuseMethodsThatAreNoList() throws Exception {
+        @ValueSource(strings = {"\"browser\"", "null", "{}"})
+        void shouldRefuseMethodsThatAreNoList(String methods) throws Exception {
             try (var session = Session.onboarding()) {
                 session.allow(SpeechMethod.BROWSER, "", "", YES_REMEMBER);
                 session.link("dictation");
 
-                var response = session.stepResponse("{\"link\":\"allow\",\"methods\":\"browser\"}");
+                var response = session.stepResponse("{\"link\":\"allow\",\"methods\":" + methods + "}");
 
                 assertRefused(session, response, 400, "invalid_arguments");
                 assertEquals(List.of(SpeechMethod.BROWSER), session.role().allowed());

@@ -10570,7 +10570,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     Objects.requireNonNullElse(link.error(), "rejected"), KEY_STATE, previousState));
             return;
         }
-        if (previousState != null && previousState.startsWith("language.")) {
+        if (previousState.startsWith("language.")) {
             recordInterfaceLanguage(body, previousState, linkName);
         }
         recordStepAnswer(previousState, linkName, body);
