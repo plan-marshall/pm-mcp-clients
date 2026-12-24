@@ -1,3 +1,5 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import type { SpeechMethodState } from '../../api/client';
@@ -7,6 +9,7 @@ import ConsentScreen from './ConsentScreen.svelte';
 import SpeechLine from './SpeechLine.svelte';
 import SpeechScreen from './SpeechScreen.svelte';
 import type { OfferedLink, OnboardingScreenContext } from './screens';
+import { SPEECH_METHODS } from './speech';
 
 /**
  * The speech role's screens (PM-WF-24; onboarding-steps-4-7.adoc, The Speech Role): the choice of
@@ -79,6 +82,22 @@ beforeEach(() => {
 });
 
 describe('the choice of methods', () => {
+  it('draws the methods the contract defines, in its order', () => {
+    const contract = fs.readFileSync(
+      path.resolve(
+        __dirname,
+        '../../../../../pm-api/src/main/java/de/planmarshall/api/speech/SpeechMethod.java',
+      ),
+      'utf-8',
+    );
+    const wireNames = [...contract.matchAll(/^ {4}[A-Z_]+\("([a-z_]+)"/gm)].map(
+      (match) => match[1],
+    );
+
+    expect(wireNames).toContain('browser');
+    expect(SPEECH_METHODS).toEqual(wireNames);
+  });
+
   it('names each method with where its audio goes and chooses none at first', () => {
     render(SpeechScreen, {
       props: { view: viewOf(chooseState(), linksOf('allow', 'back'), vi.fn()) },
