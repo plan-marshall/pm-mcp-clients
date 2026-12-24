@@ -228,8 +228,8 @@ public final class WorkerActivityLevel {
         // position lies above every position of the answer is not lost by the answer.
         long answered = fresh.entries().stream().mapToLong(ActivityEntry::seq).max().orElse(0L);
         var newer = answered > 0
-                ? activity.entries().stream().filter(held -> held.seq() > answered).toList()
-                : List.<ActivityEntry>of();
+                            ? activity.entries().stream().filter(held -> held.seq() > answered).toList()
+                            : List.<ActivityEntry>of();
         this.activity = fresh;
         newer.forEach(this::add);
         var surviving = new HashSet<EntryKey>();
