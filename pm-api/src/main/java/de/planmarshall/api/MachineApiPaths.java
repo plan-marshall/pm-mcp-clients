@@ -31,6 +31,18 @@ public final class MachineApiPaths {
     /** The query parameter of {@link #FIND}; an empty value is refused. */
     public static final String QUERY_PARAM = "q";
 
+    /** The transcription of a recording by a method the machine allows. */
+    public static final String TRANSCRIPTIONS = "/api/v1/transcriptions";
+
+    /** The query parameter of {@link #TRANSCRIPTIONS} that names the method, {@code local} or {@code provider}. */
+    public static final String TRANSCRIPTION_METHOD_PARAM = "method";
+
+    /** The optional query parameter of {@link #TRANSCRIPTIONS} that names the project of the field. */
+    public static final String TRANSCRIPTION_PROJECT_PARAM = "project";
+
+    /** The optional query parameter of {@link #TRANSCRIPTIONS} that names the language dictated in. */
+    public static final String TRANSCRIPTION_LANGUAGE_PARAM = "language";
+
     private MachineApiPaths() {
         // Constants only
     }

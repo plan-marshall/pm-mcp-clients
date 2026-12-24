@@ -44,6 +44,8 @@
   import TextField from '../../components/TextField.svelte';
   import { hasMessage, t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import { speechRoleOf } from './speech';
+  import SpeechLine from './SpeechLine.svelte';
   import StateHeading from './StateHeading.svelte';
 
   /**
@@ -216,7 +218,11 @@
     if (decision === 'accept') return 'accepted';
     if (decision === 'reject') return 'default';
     if (isOpen(role)) return 'unmet';
-    return role.origin === 'steward' ? 'steward' : role.origin === 'changed' ? 'changed' : 'default';
+    return role.origin === 'steward'
+      ? 'steward'
+      : role.origin === 'changed'
+        ? 'changed'
+        : 'default';
   }
 
   /** @param kind the origin the row names @returns the tone its status label carries */
@@ -247,7 +253,8 @@
   }
 
   /** @param role the role's id @param decision the decision to take on its departure */
-  function decide(role: RoleRow, decision: 'accept' | 'reject'): void {    decisions[role.role] = decision;
+  function decide(role: RoleRow, decision: 'accept' | 'reject'): void {
+    decisions[role.role] = decision;
     decidedOn[role.role] = departureSnapshot(role);
     // Accepting takes the steward's proposal; rejecting returns the row to the role's default.
     const target = decision === 'accept' ? role.departure : role.default;
@@ -335,7 +342,8 @@
   /** @param role the role's id @returns the assignment the operator's decision settles on, if any */
   function decidedTarget(role: RoleRow): Draft | undefined {
     const decision = decisions[role.role];
-    const target = decision === 'accept' ? role.departure : decision === 'reject' ? role.default : undefined;
+    const target =
+      decision === 'accept' ? role.departure : decision === 'reject' ? role.default : undefined;
     if (!target) return undefined;
     return {
       harness_id: target.harness_id ?? role.harness_id ?? '',
@@ -396,7 +404,10 @@
 
   /** The state's other links, beside the steward act and the record act, as the design draws them. */
   const otherLinks = $derived(
-    view.links.filter((link) => link.id !== recordLink()?.id && link.id !== 'ask_steward'),
+    view.links.filter(
+      (link) =>
+        link.id !== recordLink()?.id && link.id !== 'ask_steward' && link.id !== 'dictation',
+    ),
   );
 
   /** Records the assignment: the changed rows, the decided departures, or nothing when untouched. */
@@ -585,6 +596,14 @@
       </section>
     {/each}
   </div>
+
+  {#if view.linkBy('dictation')}
+    <SpeechLine
+      methods={speechRoleOf(view.state?.speech)}
+      busy={view.busy}
+      onChoose={() => view.onLink('dictation')}
+    />
+  {/if}
 
   <div class="state-card__actions">
     {#each otherLinks as link (link.id)}

@@ -47,6 +47,7 @@ import {
   setChatTurn,
   startOnboardingAuto,
   stopRuntimeRecovery,
+  loadMachineSettings,
   storeCredential,
   loadOnboardingState,
   selectObjectTab,
@@ -690,7 +691,8 @@ describe('the remembered place at the start', () => {
     expect(get(runtimeStore).currentRoute).toBe('inbox');
   });
 
-  it('opens the list of what waits from the rail with its own lens', () => {    // Arrange: a paired browser that is already somewhere else.
+  it('opens the list of what waits from the rail with its own lens', () => {
+    // Arrange: a paired browser that is already somewhere else.
     window.history.replaceState({ path: '/reports', pmApp: true }, '', '/reports');
     runtimeStore.set(
       makeRuntimeState({ currentRoute: 'reports', isPaired: true, isOnboarded: true }),
@@ -1162,16 +1164,13 @@ describe('the runtime events the store follows', () => {
     expect(get(runtimeStore).isListenerClosed).toBe(false);
   });
 
-  it.each(PROJECT_REFRESH_EVENTS)(
-    'tells the project views that %s happened',
-    (event) => {
-      // Act
-      handleRuntimeEvent(event, { project_id: 'pm-mcp-clients' });
+  it.each(PROJECT_REFRESH_EVENTS)('tells the project views that %s happened', (event) => {
+    // Act
+    handleRuntimeEvent(event, { project_id: 'pm-mcp-clients' });
 
-      // Assert
-      expect(get(runtimeStore).projectEventNotice).toMatch(new RegExp(`^${event}_\\d+$`));
-    },
-  );
+    // Assert
+    expect(get(runtimeStore).projectEventNotice).toMatch(new RegExp(`^${event}_\\d+$`));
+  });
 
   it.each([...IDENTITY_MARK_EVENTS])(
     'reads the list of what waits again when %s announces a changed mark',
@@ -1237,7 +1236,10 @@ describe('the runtime events the store follows', () => {
     handleRuntimeEvent('epic.mark_changed', { epic_id: 'relay-hardening' });
 
     await vi.waitFor(() =>
-      expect(get(runtimeStore).currentEpicResource?.mark).toEqual({ letters: 'RH', colour: 'tone:2' }),
+      expect(get(runtimeStore).currentEpicResource?.mark).toEqual({
+        letters: 'RH',
+        colour: 'tone:2',
+      }),
     );
     expect(read).toHaveBeenCalledWith('relay-hardening');
 
@@ -1275,13 +1277,19 @@ describe('the runtime events the store follows', () => {
     // The second read answers first, with the mark of now; the first one after it, with the old.
     answers[1]?.({ ...held, mark: { letters: 'R2', colour: 'tone:2' } });
     await vi.waitFor(() =>
-      expect(get(runtimeStore).currentEpicResource?.mark).toEqual({ letters: 'R2', colour: 'tone:2' }),
+      expect(get(runtimeStore).currentEpicResource?.mark).toEqual({
+        letters: 'R2',
+        colour: 'tone:2',
+      }),
     );
     answers[0]?.({ ...held, mark: { letters: 'RH', colour: 'tone:1' } });
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(get(runtimeStore).currentEpicResource?.mark).toEqual({ letters: 'R2', colour: 'tone:2' });
+    expect(get(runtimeStore).currentEpicResource?.mark).toEqual({
+      letters: 'R2',
+      colour: 'tone:2',
+    });
     runtimeStore.update((s) => ({ ...s, currentEpicResource: null }));
   });
 
@@ -1306,7 +1314,10 @@ describe('the runtime events the store follows', () => {
     }));
 
     await vi.waitFor(() =>
-      expect(get(runtimeStore).currentEpicResource?.mark).toEqual({ letters: 'R2', colour: 'tone:2' }),
+      expect(get(runtimeStore).currentEpicResource?.mark).toEqual({
+        letters: 'R2',
+        colour: 'tone:2',
+      }),
     );
     expect(read).toHaveBeenCalledTimes(1);
     runtimeStore.update((s) => ({ ...s, selectedEpicId: null, currentEpicResource: null }));
@@ -1353,6 +1364,22 @@ describe('the runtime events the store follows', () => {
 
     // Assert
     await vi.waitFor(() => expect(reread).toHaveBeenCalledTimes(1));
+  });
+
+  it('reads the speech role again after an onboarding step where the settings hold it', async () => {
+    // Arrange: a role recorded without a new consent announces no settings change
+    localStorage.setItem('pm_device_secret', 'pmw_valid');
+    const before = { methods: [{ method: 'browser', allowed: false, available: false }] };
+    const after = { methods: [{ method: 'browser', allowed: true, available: true }] };
+    runtimeStore.update((s) => ({ ...s, machineSpeech: before as never }));
+    vi.spyOn(apiClient, 'getOnboardingState').mockRejectedValue(new Error('not needed'));
+    vi.spyOn(apiClient, 'getMachineSpeech').mockResolvedValue(after as never);
+
+    // Act
+    handleRuntimeEvent('onboarding.step_completed', {});
+
+    // Assert
+    await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual(after));
   });
 });
 
@@ -1694,6 +1721,160 @@ describe('the machine settings the store writes', () => {
     expect(get(runtimeStore).machineSettings?.revision).toBe(5);
   });
 
+  it('reads the speech role with the machine settings, and keeps the last role when its read fails', async () => {
+    // Arrange
+    const role = { methods: [{ method: 'browser', allowed: true, available: true }] };
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({ revision: 5 } as never);
+    const speech = vi.spyOn(apiClient, 'getMachineSpeech').mockResolvedValueOnce(role);
+
+    // Act
+    await loadMachineSettings();
+
+    // Assert
+    await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual(role));
+
+    speech.mockRejectedValueOnce(new Error('network_offline'));
+    const settings = await loadMachineSettings();
+    expect(settings?.revision).toBe(5);
+    await vi.waitFor(() => expect(speech).toHaveBeenCalledTimes(2));
+    expect(get(runtimeStore).machineSpeech).toEqual(role);
+  });
+
+  it('answers the machine settings without waiting for the speech role', async () => {
+    // Arrange: a read of the role that never answers
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({ revision: 6 } as never);
+    vi.spyOn(apiClient, 'getMachineSpeech').mockReturnValue(new Promise(() => {}));
+
+    // Act
+    const settings = await loadMachineSettings();
+
+    // Assert
+    expect(settings?.revision).toBe(6);
+    expect(get(runtimeStore).machineSettings?.revision).toBe(6);
+  });
+
+  it('drops the answer of a read of the speech role that a later read overtook', async () => {
+    // Arrange: the first read answers after the second
+    const before = { methods: [{ method: 'browser', allowed: true, available: true }] };
+    const after = { methods: [{ method: 'browser', allowed: false, available: false }] };
+    let answerFirst: (role: typeof before) => void = () => {};
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({ revision: 5 } as never);
+    vi.spyOn(apiClient, 'getMachineSpeech')
+      .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)) as never)
+      .mockResolvedValueOnce(after as never);
+
+    // Act
+    await loadMachineSettings();
+    await loadMachineSettings();
+    await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual(after));
+    answerFirst(before);
+    await Promise.resolve();
+
+    // Assert
+    expect(get(runtimeStore).machineSpeech).toEqual(after);
+  });
+
+  it.each([
+    ['transcribe_browser', 'browser'],
+    ['transcribe_provider', 'provider'],
+  ])(
+    'takes the method of the withdrawn consent %s out of use when the role cannot be read again',
+    async (kind, method) => {
+      // Arrange
+      const other = method === 'browser' ? 'provider' : 'browser';
+      runtimeStore.update((s) => ({
+        ...s,
+        machineSpeech: {
+          methods: [
+            { method, allowed: true, available: true },
+            { method: other, allowed: true, available: true },
+          ],
+        } as never,
+      }));
+      vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue({ applied: true } as never);
+      vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({ revision: 5 } as never);
+      const speech = vi
+        .spyOn(apiClient, 'getMachineSpeech')
+        .mockRejectedValue(new Error('network_offline'));
+
+      // Act
+      await withdrawConsent(kind);
+      await vi.waitFor(() => expect(speech).toHaveBeenCalled());
+
+      // Assert
+      expect(get(runtimeStore).machineSpeech?.methods).toEqual([
+        { method, allowed: true, available: false, reason: 'consent_missing' },
+        { method: other, allowed: true, available: true },
+      ]);
+    },
+  );
+
+  it('drops a read from before a withdrawal when the settings cannot be read again', async () => {
+    // Arrange: a read of the role is under way when the consent is withdrawn
+    const before = { methods: [{ method: 'browser', allowed: true, available: true }] };
+    let answerBefore: (role: typeof before) => void = () => {};
+    vi.spyOn(apiClient, 'getMachineSettings')
+      .mockResolvedValueOnce({ revision: 5 } as never)
+      .mockRejectedValueOnce(new Error('network_offline'));
+    vi.spyOn(apiClient, 'getMachineSpeech').mockReturnValueOnce(
+      new Promise((resolve) => (answerBefore = resolve)) as never,
+    );
+    vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue({ applied: true } as never);
+    runtimeStore.update((s) => ({ ...s, machineSpeech: before as never }));
+
+    // Act
+    await loadMachineSettings();
+    await withdrawConsent('transcribe_browser');
+    answerBefore(before);
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+
+    // Assert
+    expect(get(runtimeStore).machineSpeech?.methods).toEqual([
+      { method: 'browser', allowed: true, available: false, reason: 'consent_missing' },
+    ]);
+  });
+
+  it('reads the role again after an onboarding step while its first read is under way', async () => {
+    // Arrange: the first read answers last, with the role from before the step
+    const before = { methods: [{ method: 'browser', allowed: true, available: true }] };
+    const after = { methods: [{ method: 'browser', allowed: false, available: false }] };
+    let answerBefore: (role: typeof before) => void = () => {};
+    runtimeStore.update((s) => ({ ...s, machineSpeech: undefined }));
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({ revision: 5 } as never);
+    vi.spyOn(apiClient, 'getOnboardingState').mockRejectedValue(new Error('not needed'));
+    vi.spyOn(apiClient, 'getMachineSpeech')
+      .mockReturnValueOnce(new Promise((resolve) => (answerBefore = resolve)) as never)
+      .mockResolvedValueOnce(after as never);
+
+    // Act
+    await loadMachineSettings();
+    handleRuntimeEvent('onboarding.step_completed', {});
+    await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual(after));
+    answerBefore(before);
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+
+    // Assert
+    expect(get(runtimeStore).machineSpeech).toEqual(after);
+  });
+
+  it('keeps a checked local model in use when the consent to look for one is withdrawn', async () => {
+    // Arrange
+    const role = { methods: [{ method: 'local', allowed: true, available: true }] };
+    runtimeStore.update((s) => ({ ...s, machineSpeech: role as never }));
+    vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue({ applied: true } as never);
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({ revision: 5 } as never);
+    const speech = vi
+      .spyOn(apiClient, 'getMachineSpeech')
+      .mockRejectedValue(new Error('network_offline'));
+
+    // Act
+    await withdrawConsent('scan_speech_model');
+    await vi.waitFor(() => expect(speech).toHaveBeenCalled());
+
+    // Assert
+    expect(get(runtimeStore).machineSpeech).toEqual(role);
+  });
+
   it('keeps a stored token when its kind and the read-back fail', async () => {
     // Arrange
     vi.spyOn(apiClient, 'setCredential').mockResolvedValue(undefined);
@@ -1831,9 +2012,7 @@ describe('the decision announcer', () => {
     vi.advanceTimersByTime(DECISION_BURST_MS);
 
     // Assert: one title for the three, and its click opens the list of open decisions.
-    expect(shown.map((notification) => notification.title)).toEqual([
-      '3 decisions wait for you',
-    ]);
+    expect(shown.map((notification) => notification.title)).toEqual(['3 decisions wait for you']);
     shown[0].onclick();
     expect(openList).toHaveBeenCalledOnce();
     expect(opened).toEqual([]);
@@ -1865,9 +2044,7 @@ describe('the decision announcer', () => {
     vi.advanceTimersByTime(DECISION_BURST_MS);
 
     // Assert
-    expect(shown.map((notification) => notification.title)).toEqual([
-      'Release asks for a waiver',
-    ]);
+    expect(shown.map((notification) => notification.title)).toEqual(['Release asks for a waiver']);
   });
 
   it('drops a decision answered before its notification shows', () => {

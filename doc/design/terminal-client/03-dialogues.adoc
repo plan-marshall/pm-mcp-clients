@@ -120,6 +120,11 @@ This table names the keys for reading; their values are texts of the catalogue, 
 |`ask_steward`
 |`roles.review`
 
+|`v`
+|`d`
+|`dictation` (the speech role)
+|`roles.review`, `roles.reconfigure`
+
 |`r`
 |`r`
 |`reset_default`

@@ -49,6 +49,7 @@ import ProvidersFailedScreen from './ProvidersFailedScreen.svelte';
 import AutoResultScreen from './AutoResultScreen.svelte';
 import DefaultsScreen from './DefaultsScreen.svelte';
 import StatusScreen from './StatusScreen.svelte';
+import SpeechScreen from './SpeechScreen.svelte';
 
 /**
  * A link the state offers. A step is taken by naming the link's id on the onboarding's one step
@@ -129,12 +130,21 @@ function stateFacts(state: OnboardingState | null): Record<string, string | numb
 }
 
 /**
+ * The states whose title the catalogue keeps under a key that is not their id: the speech role's
+ * consent is a text of the speech role (`onboarding-texts.adoc`, The Speech Role).
+ */
+const OWN_TITLE_KEYS: Record<string, string> = {
+  'roles.speech-consent': 'onboard.roles.speech.consent.title',
+};
+
+/**
  * @param stateId the state's id, as the runtime reports it
  * @returns the catalogue key of the state's title
  */
 export function titleKeyOf(stateId: string): string {
   const bare = stateId.startsWith('onboard.') ? stateId.slice('onboard.'.length) : stateId;
-  return `onboard.${bare}.title`;
+  const own = OWN_TITLE_KEYS[bare];
+  return own ?? `onboard.${bare}.title`;
 }
 
 /** @param text a formatted catalogue text @returns whether it is usable as a heading */
@@ -207,6 +217,8 @@ const WORKING_STATES = new Set([
   'catalogue.record',
   'roles.validate',
   'roles.propose',
+  'roles.speech-check',
+  'roles.speech-write',
   'store.check',
   'store.record',
   'providers.verify',
@@ -216,17 +228,16 @@ const WORKING_STATES = new Set([
   'defaults.record',
 ]);
 
+/** States whose design is a read-only summary: the runtime reports what happened, in its words. */
+const STATUS_STATES = new Set(['providers.credentials', 'providers.verified', 'sonar.key']);
+
 /**
- * States whose design is a read-only summary: the runtime reports what happened, in its words.
- * The speech role's methods (`roles.speech`) are read-only here until the speech role is built
- * (the design document keeps `AGREED`): its title and the links the runtime offers are drawn.
+ * The states that take the operator's input on a screen of their own, by the screen's name. The
+ * registry test reads it to say that an input state is never drawn read-only.
  */
-const STATUS_STATES = new Set([
-  'providers.credentials',
-  'providers.verified',
-  'sonar.key',
-  'roles.speech',
-]);
+export const INPUT_STATES: Readonly<Record<string, string>> = {
+  'roles.speech': 'speech',
+};
 
 /**
  * The states whose design is a working state: the ones named above, plus every state whose id
@@ -348,6 +359,11 @@ export const SCREEN_RULES: readonly ScreenRule[] = [
     id: 'roles',
     claims: (stateId) => stateId === 'roles.review' || stateId === 'roles.reconfigure',
     screen: RolesScreen,
+  },
+  {
+    id: 'speech',
+    claims: (stateId) => stateId === 'roles.speech',
+    screen: SpeechScreen,
   },
   {
     id: 'store',

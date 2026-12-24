@@ -17,7 +17,7 @@
       : (view.linkBy('yes', 'remember', 'yes_remember') ?? view.links[view.links.length - 1]);
     if (!target) return;
     const remembered = remember || target.id === 'remember' || target.id === 'yes_remember';
-    view.onLink(target.id, { remember: remembered });
+    view.onLink(target.id, { remember: remembered, ...answered });
   }
 
   /** The consent kind the runtime reports; it decides remembers and the primary label. */
@@ -48,14 +48,41 @@
           link.id !== 'yes_remember' &&
           link.id !== 'no_advice',
       );
-    if (target) view.onLink(target.id, { remember: false });
+    if (target) view.onLink(target.id, { remember: false, ...answered });
   }
+
+  /** The active catalogue's translator, so the texts follow a language switch. */
+  const translator = fromStore(t);
+
+  /** Whether the consent allows a method that sends what is dictated off the machine. */
+  const sendsSpeech = $derived(
+    consentKind === 'transcribe_browser' || consentKind === 'transcribe_provider',
+  );
+
+  /**
+   * Where the audio goes, for a speech consent (shared/consents.adoc, The Speech Consents): the
+   * method's line of the catalogue, with the provider the state names.
+   */
+  const speechWhere = $derived(
+    sendsSpeech
+      ? translator.current('common.transcribe.where', {
+          method:
+            view.field('method') ?? (consentKind === 'transcribe_browser' ? 'browser' : 'provider'),
+          provider: view.field('provider') ?? 'none',
+        })
+      : undefined,
+  );
+
+  /**
+   * What an answer to a consent of the speech role names: its kind. The state asks several kinds in
+   * turn under one id, and the runtime takes the answer only for the kind this screen showed.
+   */
+  const answered = $derived(
+    sendsSpeech || consentKind === 'scan_speech_model' ? { kind: consentKind } : {},
+  );
 
   /** The third answer a state may offer: allow the probing, refuse the model's advice. */
   const noAdvice = $derived(view.linkBy('no_advice'));
-
-  /** The active catalogue's translator, so the heading follows a language switch. */
-  const translator = fromStore(t);
 
   /** The catalogue's heading of the consent state, and the runtime's summary under it. */
   const heading = $derived(
@@ -63,20 +90,25 @@
   );
 </script>
 
-<ConsentBox
-  title={heading.title}
-  summary={heading.summary ?? undefined}
-  looksFor={view.field('looks_for')}
-  inDir={view.field('in')}
-  runs={view.field('runs')}
-  never={view.field('never')}
-  tokens={view.field('tokens')}
-  canRemember={consentKind !== 'auto_run' && consentKind !== 'verify_harness_profile'}
-  rememberedOnly={rememberedOnly}
-  busy={view.busy}
-  primaryLabel={view.consentAction()}
-  declineWithoutAdviceLabel={noAdvice ? view.linkLabel(noAdvice.id) : undefined}
-  onDeclineWithoutAdvice={noAdvice ? () => view.onLink(noAdvice.id) : undefined}
-  onAccept={accept}
-  onDecline={decline}
-/>
+<!-- One state asks the speech role's consents in turn: each kind starts with its own answer. -->
+{#key consentKind}
+  <ConsentBox
+    title={heading.title}
+    summary={sendsSpeech
+      ? translator.current('common.transcribe.method', { method: view.field('method') ?? '' })
+      : (heading.summary ?? undefined)}
+    looksFor={view.field('looks_for')}
+    inDir={view.field('in')}
+    runs={speechWhere ?? view.field('runs')}
+    never={sendsSpeech ? translator.current('common.transcribe.never') : view.field('never')}
+    tokens={view.field('tokens')}
+    canRemember={consentKind !== 'auto_run' && consentKind !== 'verify_harness_profile'}
+    {rememberedOnly}
+    busy={view.busy}
+    primaryLabel={view.consentAction()}
+    declineWithoutAdviceLabel={noAdvice ? view.linkLabel(noAdvice.id) : undefined}
+    onDeclineWithoutAdvice={noAdvice ? () => view.onLink(noAdvice.id) : undefined}
+    onAccept={accept}
+    onDecline={decline}
+  />
+{/key}

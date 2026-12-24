@@ -1157,7 +1157,7 @@ public final class ChoicePrompt {
         }
         parts.add(leaveKey() + ") " + MessageCatalogue.format(locale, "operator.dialogue.leave", Map.of()));
         parts.add("?");
-        return String.join("   ", parts) + StartPrompt.SUFFIX;
+        return PromptWrap.betweenKeys(String.join(PromptWrap.SEPARATOR, parts) + StartPrompt.SUFFIX, barWidth());
     }
 
     private @Nullable StateChoice stateChoiceFor(String line, List<StateChoice> stateChoices) {

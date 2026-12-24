@@ -9,7 +9,7 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboar
 
 _Relies on: link:../../../../pm-mcp-core/doc/specification/state-catalogue/14-machine-onboarding.adoc[State Catalogue, Machine Onboarding], link:../../../../pm-mcp-core/doc/specification/state-catalogue/19-onboarding-aspects-models-providers.adoc[Onboarding Aspects, Part 2], link:../../../../pm-mcp-core/doc/specification/store-schemas/12-machine-stores.adoc#consent[Store Schemas, Consent Before Acting], link:../../specification/cli-and-security/01-cli-and-installer.adoc#two-channels[CLI, Coordination & Security, Operator Choices in the Web App and the Terminal], link:../../specification/cli-and-security/03-web-app.adoc#web-app[CLI, Coordination & Security Specification, Web App]_
 
-Status: `AGREED`. A part of link:onboarding.adoc[Onboarding]; its introduction applies here. `AGREED` because the speech role its texts describe is not built: the pack carries no `onboard.roles.speech.*` or `common.transcribe.*` key, and the D4 voice package that would add them is not built.
+Status: `AGREED`. A part of link:onboarding.adoc[Onboarding]; its introduction applies here. `AGREED` because the speech role its texts describe is built in the clients only: the clients and the mock runtime carry it (PLAN-36), and it is not proven against the engine and the daemon, which do not yet carry the role `transcribe` and `POST /api/v1/transcriptions`; the voice input of the chat that uses the methods (D4) is not built.
 
 [#texts]
 == Texts
@@ -80,7 +80,7 @@ Every `onboard` key named above has its texts in the pack link:https://github.co
 [#texts-speech]
 === The Speech Role
 
-The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#speech[The Speech Role]), shared with the terminal client; the D4 voice package adds them to the pack. The names of the methods and where their audio goes are `common.transcribe.*` (link:../shared/consents.adoc#texts[Consents, Texts]).
+The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#speech[The Speech Role]), shared with the terminal client; they are in the pack with the roles step that reads them, ahead of the D4 voice package. The names of the methods and where their audio goes are `common.transcribe.*` (link:../shared/consents.adoc#texts[Consents, Texts]).
 
 [cols="3,3,3",options="header"]
 |===
@@ -88,7 +88,7 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 
 |`onboard.roles.speech.title`
 |Dictation · the speech role
-|Diktieren · die Sprach-Role
+|Diktieren · die Sprach-Rolle
 
 |`onboard.roles.speech.text`
 |Turns what you dictate in the web app into text. Your system's dictation works without it.
@@ -153,6 +153,18 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |`onboard.roles.speech.terminal_note`
 |The microphone is the web app's; the terminal records no audio.
 |Das Mikrofon gehört zur Web-App; das Terminal nimmt nichts auf.
+
+|`onboard.roles.speech-check.title`
+|Looking for the local speech model and checking it with a sample
+|Das lokale Sprachmodell wird gesucht und mit einer Probe geprüft
+
+|`onboard.roles.speech-write.title`
+|Recording the methods allowed for dictation
+|Die zum Diktieren erlaubten Methoden werden vermerkt
+
+|`common.consent.field.sends`
+|Sends
+|Sendet
 |===
 
 [#texts-web]

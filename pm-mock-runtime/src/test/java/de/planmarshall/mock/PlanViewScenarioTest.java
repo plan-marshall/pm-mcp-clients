@@ -150,21 +150,25 @@ class PlanViewScenarioTest {
         void sanityCheckInTheListOfPlans() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#process.phase.sanity-check");
                  var start = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
-                var expected = phasesOfThePlans(start);
-                expected.put("fix-relay", "sanity-check");
+                var expected = plans(start);
+                // The whole entries, so that the list of the state cannot drift from the one it stands for.
+                for (var plan : expected) {
+                    if ("fix-relay".equals(plan.get("id"))) {
+                        plan.put("phase", "sanity-check");
+                    }
+                }
 
-                assertEquals(expected, phasesOfThePlans(runtime));
+                assertEquals(expected, plans(runtime));
             }
         }
 
-        private static Map<String, String> phasesOfThePlans(MockRuntime runtime) throws Exception {
-            var phases = new LinkedHashMap<String, String>();
+        private static List<Map<String, @Nullable Object>> plans(MockRuntime runtime) throws Exception {
             var answer = JsonTree.asObject(JsonTree.parse(get(runtime, "/api/v1/plans").bodyText()));
-            for (var item : JsonTree.asArray(answer.get("plans"))) {
-                var plan = JsonTree.asObject(item);
-                phases.put(JsonTree.string(plan, "id"), JsonTree.string(plan, "phase"));
+            var plans = new ArrayList<Map<String, @Nullable Object>>();
+            for (var plan : JsonTree.asArray(answer.get("plans"))) {
+                plans.add(new LinkedHashMap<>(JsonTree.asObject(plan)));
             }
-            return phases;
+            return plans;
         }
 
         @Test

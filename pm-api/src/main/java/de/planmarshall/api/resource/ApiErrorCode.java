@@ -154,7 +154,13 @@ public enum ApiErrorCode {
     /** A chosen identity mark whose letters another active project or epic holds. */
     IDENTITY_MARK_IN_USE("identity_mark_in_use", 409),
 
-    // 423, 500, 503: the store or the runtime is not in a state to serve the request.
+    /**
+     * A transcription by a method the machine or the project does not allow, or whose consent is
+     * not given, or by a local model that knows English only in any other language.
+     */
+    TRANSCRIPTION_NOT_ALLOWED("transcription_not_allowed", 409),
+
+    // 423, 500, 502, 503: the store or the runtime is not in a state to serve the request.
 
     /** The chosen keyring is locked and unlocking it needs the operator. */
     CREDENTIAL_STORE_LOCKED("credential_store_locked", 423),
@@ -164,6 +170,9 @@ public enum ApiErrorCode {
 
     /** The chosen credential store failed a read, a write, a delete, or a read-back. */
     CREDENTIAL_STORE_FAILED("credential_store_failed", 500),
+
+    /** The local speech model or the speech provider failed a transcription; nothing is kept. */
+    TRANSCRIPTION_FAILED("transcription_failed", 502),
 
     /** Retryable: the addressed project's recovery has not finished within its wait. */
     RUNTIME_RECOVERING("runtime_recovering", 503);

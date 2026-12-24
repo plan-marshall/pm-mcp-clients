@@ -7,6 +7,7 @@ import { currentLocale, messagesStore } from '../../i18n';
 import { loadMessages } from '../../../test/catalogue-fixture';
 import ScreenHost from './ScreenHost.svelte';
 import {
+  INPUT_STATES,
   OTHER_FRAME_STATES,
   SCREEN_RULES,
   screenFor,
@@ -27,9 +28,8 @@ import {
  */
 
 /** The scenario's states, keyed by their id. */
-const SCENARIO_STATES = (
-  onboardingScenario as unknown as { states: Record<string, unknown> }
-).states;
+const SCENARIO_STATES = (onboardingScenario as unknown as { states: Record<string, unknown> })
+  .states;
 
 /**
  * @returns every id of the scenario, in the order the file lists them
@@ -49,9 +49,7 @@ describe('the onboarding screen registry', () => {
   it('draws every onboarding state with a designed screen, never the fallback', () => {
     const fallbackOnly = scenarioStateIds().filter(
       (id) =>
-        !id.startsWith('entry.') &&
-        !OTHER_FRAME_STATES.has(id) &&
-        screenNameFor(id) === 'missing',
+        !id.startsWith('entry.') && !OTHER_FRAME_STATES.has(id) && screenNameFor(id) === 'missing',
     );
 
     // `entry.*` is the operator's decision and the other frames own their states; every other
@@ -87,6 +85,18 @@ describe('the onboarding screen registry', () => {
 
       expect(claims).toHaveLength(1);
     }
+  });
+
+  it('names roles.speech as an input state with a screen of its own, never a read-only one', () => {
+    expect(INPUT_STATES['roles.speech']).toBe('speech');
+    for (const [stateId, screenName] of Object.entries(INPUT_STATES)) {
+      expect(SCENARIO_STATES[stateId]).toBeDefined();
+      expect(screenNameFor(stateId)).toBe(screenName);
+      expect(screenNameFor(stateId)).not.toBe('status');
+    }
+    expect(screenNameFor('roles.speech-consent')).toBe('consent');
+    expect(screenNameFor('roles.speech-check')).toBe('working');
+    expect(screenNameFor('roles.speech-write')).toBe('working');
   });
 
   it('names every rule once', () => {
@@ -125,6 +135,26 @@ describe('the onboarding screen registry', () => {
 
     expect(naming).toEqual([]);
     expect(screenNameFor('roles.propose')).toBe('working');
+  });
+
+  it('moves the focus to the heading when one state asks its next consent', async () => {
+    currentLocale.set('en');
+    messagesStore.set(loadMessages('en'));
+    const viewOf = (kind: string) =>
+      ({
+        state: { state: 'roles.speech-consent', kind },
+        onBack: vi.fn(),
+      }) as unknown as OnboardingScreenContext;
+    const { rerender, container } = render(ScreenHost, {
+      props: { screen: screenFor('unknown.state'), view: viewOf('transcribe_browser') },
+    });
+    const focused = (): Element | null => container.ownerDocument.activeElement;
+    const before = focused();
+
+    await rerender({ screen: screenFor('unknown.state'), view: viewOf('scan_speech_model') });
+
+    await vi.waitFor(() => expect(focused()).not.toBe(before));
+    expect(container.contains(focused())).toBe(true);
   });
 
   it('renders the generic screen, never an error, for a state with no rule', () => {

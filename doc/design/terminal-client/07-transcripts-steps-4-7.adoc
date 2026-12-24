@@ -113,41 +113,55 @@ Use these roles? [Enter]   e) adjust roles   d) reset to default   ?   ›
 * `roles.validate` that finds an invalid role returns to the list with the role marked `⚠ <reason>` and the prompt naming it.
 
 [#t-roles-speech]
-=== The Speech Role (`roles.review`, `roles.speech-consent`)
+=== The Speech Role (`roles.review`, `roles.reconfigure`, `roles.speech`, `roles.speech-consent`, `roles.speech-check`, `roles.speech-write`)
+
+The transcript is the walk of a later run (`pm-operator config roles`), whose lines `SpeechRoleWalkTest` holds literally and in their order in English and German (the progress lines of the two working states and the toggle prompt's full width apart); in the first run the same lines stand under `[4/7] Roles ·` and the overview is `roles.review` with its own prompt.
 
 [source,text]
 ----
-[4/7] Roles · Give every role a harness and a model
-    …
-  Dictation · the speech role      Off
-Use the defaults? [Enter]   e) adjust roles   s) ask the steward   v) dictation   ?   › v
-[4/7] Roles · Allow methods for dictation
+Roles · Change the roles again
+  Dictation · the speech role: Off
+Record this choice? [Enter]   b) Back   v) Dictation   q) leave   ?  › v
+Roles · Dictation · the speech role
   The microphone is the web app's; the terminal records no audio.
-    1) [ ] The browser's recognition
-           To the speech service of the browser you use: Chrome and Edge
-           their maker's cloud service, Safari Apple's service or this device.
-    2) [ ] A local model on this machine
-           It stays on this machine.
-    3) [ ] A speech provider
-           To the provider you choose, with its token.
-Toggle: 1-3   b) back   ?   › 1 2
-Allow 2 methods? [Enter]   toggle: 1-3   b) back   ?   › ⏎
-Model file   ?   › ~/models/ggml-small.bin
-[4/7] Roles · Allow these methods for dictation?
-  1) let the browser turn dictation into text   transcribe_browser
-     sends   what you dictate to the speech service of the browser you use
-     never   keeps a recording on this machine or in this browser, or uses
-             the models that work your plans
-r) yes, and don't ask again   n) not now   ?   › r
-  2) look for a local speech model             scan_speech_model
-     runs    the check of a local speech model found on this machine
-y) yes   r) yes, and don't ask again   n) not now   ?   › y
-  ✓  whisper-small found
+  1) The browser's recognition
+  To the speech service of the browser you use: Chrome and Edge their maker's
+  cloud service, Safari Apple's service or this device.
+  2) A local model on this machine
+  From this browser over the paired connection to this machine, and it stays
+  there.
+  3) A speech provider
+  To the provider you choose, with its token.
+Allow? [Enter]   b) Back   q) leave   ?  › ⏎
+Allow methods for dictation:  1) [ ] The browser's recognition  2) [ ] A local model on this machine  3) [ ] A speech provider: › 1 2
+Model file: › ~/models/ggml-small.bin
+Roles · Allow these methods for dictation?
+  1/2 let the browser turn dictation into text
+  Sends: To the speech service of the browser you use: Chrome and Edge their
+  maker's cloud service, Safari Apple's service or this device.
+  Never: keeps a recording on this machine or in this browser, or uses the
+  models that work your plans; what the chosen service keeps is that service's
+  decision
+r) Yes, and don't ask again   n) Not now   q) leave   ?  › r
+Roles · Allow these methods for dictation?
+  2/2 look for a local speech model
+  Looks for: the program whisper-cli of a local speech model
+  In: the directories of the login PATH
+  Runs: its check with the model file ~/models/ggml-small.bin
+  Never: uses the network or sends a recording off this machine
+y) Yes   r) Yes, and don't ask again   n) Not now   q) leave   ?  › y
+  ✓  whisper.cpp small found
 ✓ Dictation: browser, local model
+Roles · Change the roles again
+  Dictation · the speech role: browser, local model
+Record this choice? [Enter]   b) Back   v) Dictation   q) leave   ?  ›
 ----
 
-* Each kind is answered in turn. `transcribe_browser` and `transcribe_provider` are only remembered, so their prompt offers no `y`; `scan_speech_model` offers all three answers. `v) dictation` stands in every prompt of the overview, also while roles are still open. The speech role is the web app's microphone; the terminal chooses its methods and asks their consents like the web app's roles step (link:../web-app/onboarding-steps-4-7.adoc#speech[Web App, Onboarding, The Speech Role]) and records no audio. A local model asks its model file by its path (`onboard.roles.speech.model_file`) before the consents, and its check line adds `English only` (`onboard.roles.speech.english_only`) where the model knows no other language. A method whose consent is not given is not allowed; a provider's token is asked in step 6 in the first run, and here in a later run.
-* The texts are those of link:../web-app/onboarding-texts.adoc#texts-speech[Onboarding, Texts, The Speech Role] and link:../shared/consents.adoc#texts[Consents, Texts]; the consents are link:../shared/consents.adoc#speech[The Speech Consents].
+* `v) Dictation` (`operator.key.dictation`, German `d`) stands in every prompt of the overview, also while roles are still open, and in the roles step of a later run (`roles.reconfigure`). The overview says the role in one line, the methods in use or `Off` (`onboard.roles.speech.title`, `onboard.roles.speech.allowed`). The speech role is the web app's microphone; the terminal chooses its methods and asks their consents like the web app's roles step (link:../web-app/onboarding-steps-4-7.adoc#speech[Web App, Onboarding, The Speech Role]) and records no audio, which the first line of the choice says (`onboard.roles.speech.terminal_note`).
+* The choice uses the dialogue's own forms and no second one: Enter takes `allow`, then the methods are toggled by their numbers in the toggle prompt of every list value (the methods the machine allows already are marked `[x]` and Enter keeps them), then each chosen method is asked what it needs. A local model asks its model file by its path (`onboard.roles.speech.model_file`) before the consents; an empty answer keeps the recorded file, and is asked again (`web.form.required`) where none is recorded. A speech provider asks which provider, by its name (`onboard.roles.speech.provider_choose`), and with its id beside the name where two providers share one; where the state offers no provider, the method is not among the toggles.
+* Each kind not remembered yet is answered in turn, in a frame of its own that counts it (`1/2`); a kind remembered already is not asked again, so a walk whose kinds are all remembered asks none and goes on to the check and the record. An answer names the kind it answers, so it is never taken for another frame. `transcribe_browser` and `transcribe_provider` are only remembered, so their prompt offers no `y` and answers it with `y is not offered here: r, n, q`; their frame says what is sent and where (`common.consent.field.sends`, `common.transcribe.where`) and what never happens (`common.transcribe.never`). `scan_speech_model` offers all three answers and shows the lines of every scan consent. A method whose consent is not given is not allowed, and the next consent follows without the line `Nothing was done.` of a consent that stays.
+* After the last consent the working states draw their progress line, and the return to the overview prints the check of each method in use that has one, then the methods now allowed: `✓  {model} found` (`onboard.roles.speech.model_found`), with `· English only` (`onboard.roles.speech.english_only`) where the model knows no other language; `✗  the model did not understand the sample`; `✗  No local speech model found. Install one and look again.`; `✗  provider: token missing` for a provider without its token, which is asked in step 6 in the first run and in the credentials of a later run. With no method allowed the line is `Dictation: Off`, without the check mark. Leaving the choice with `b` prints no such line.
+* The texts are those of link:../web-app/onboarding-texts.adoc#texts-speech[Onboarding, Texts, The Speech Role] and link:../shared/consents.adoc#texts[Consents, Texts]; the consents are link:../shared/consents.adoc#speech[The Speech Consents]. `pm-operator config consents` lists the three kinds once remembered and withdraws each by its kind; the withdrawal names the roles step (`[4/7] Roles`) as the place it is asked again.
 
 [#t-credentials]
 == Credentials — step 5

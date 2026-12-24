@@ -68,7 +68,7 @@
       </Button>
       {#if entering}
         <CredentialEntry
-          credentialKey={credentialKey}
+          {credentialKey}
           label={provider}
           on:saved={() => {
             // The token is stored: close the entry and take the state's own re-check, so the saved
