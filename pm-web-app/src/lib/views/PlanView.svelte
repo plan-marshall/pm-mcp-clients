@@ -36,9 +36,11 @@
   import Link from '../components/Link.svelte';
   import {
     ACTIVITY_EVENT,
+    ACTIVITY_RESET_EVENT,
     apiClient,
     readActivityEntries,
     readActivityEntry,
+    type ActivityEntry,
     type ProcessTree,
     type ProcessNode,
     type LeafTask,
@@ -999,6 +1001,14 @@
    * the current feed and never opens a subscription the operator cannot see.
    */
   let activityLoadGeneration = 0;
+  /**
+   * The read that replaces the list after the stream lost entries, while it runs: the entries the
+   * stream delivers meanwhile, and whether the stream reported a loss again.
+   *
+   * `null` while no such read runs. The read belongs to the load of its generation: a newer load or
+   * leaving the task drops it with everything it holds.
+   */
+  let activityReread: { held: ActivityEntry[]; again: boolean } | null = null;
 
   onMount(async () => {
     if (typeof window !== 'undefined' && window.matchMedia) {
@@ -1050,6 +1060,7 @@
     // A read still in flight must not open a subscription for a view that is gone: the generation
     // makes its answer stale, so it neither writes nor subscribes.
     activityLoadGeneration += 1;
+    activityReread = null;
     runtimeStore.update((s) => ({ ...s, currentProcessTree: null }));
     if (clockTimer !== null) {
       clearInterval(clockTimer);
@@ -1089,6 +1100,7 @@
       void loadTaskActivity(planId, taskLevelTaskId);
     } else {
       activityLoadGeneration += 1;
+      activityReread = null;
       activityReadFailed = false;
       taskActivity = null;
       if (unsubscribeActivity) {
@@ -1162,7 +1174,13 @@
       // depends on the token, so only a failure (never a plain refresh) reopens the stream.
       if (activityReadFailed && taskLevelTaskId !== null && res.plan_id === currentId) {
         activityReadFailed = false;
-        activityRetryToken += 1;
+        if (taskActivity === null) {
+          activityRetryToken += 1;
+        } else if (unsubscribeActivity !== null) {
+          // The read that failed was one beside the open stream: its rows are on screen and its
+          // stream is open, so the retry is that read again and no new load.
+          requestActivityReread(currentId, taskLevelTaskId, activityLoadGeneration);
+        }
       }
       if (previousPlanId !== null && previousPlanId !== res.plan_id) {
         // Another plan is open: the size the last capture announced belonged to the old one, and
@@ -1458,8 +1476,174 @@
     return typeof value === 'string' ? value : null;
   }
 
+  /**
+   * Takes one event of the task's activity stream.
+   *
+   * The stream can lose entries: it says so with `reset`, on which a client reads the scope's
+   * resources again (the event catalogue), and an entry whose position lies more than one above
+   * the highest one held shows it too. Either way the list is read again over the open stream. A
+   * list that holds no position yet has nothing to measure a jump against. Whether the server
+   * replays from a position is not the client's to assume, so it asks for none of its own.
+   *
+   * @param pId the plan the task belongs to
+   * @param tId the task's id
+   * @param generation the load the stream belongs to
+   * @param event the name of the event
+   * @param data its payload
+   */
+  function onActivityEvent(
+    pId: string,
+    tId: string,
+    generation: number,
+    event: string,
+    data: unknown,
+  ): void {
+    if (generation !== activityLoadGeneration || !taskActivity) return;
+    if (event === ACTIVITY_RESET_EVENT) {
+      requestActivityReread(pId, tId, generation);
+      return;
+    }
+    const entry = event === ACTIVITY_EVENT ? readActivityEntry(data) : null;
+    if (!entry) return;
+    if (activityReread) {
+      // The answer of the running read decides what is new: the entry waits for it.
+      activityReread.held.push(entry);
+      return;
+    }
+    const highest = highestSeq(taskActivity.entries);
+    if (highest > 0 && entry.seq > highest + 1) {
+      requestActivityReread(pId, tId, generation, entry);
+      return;
+    }
+    appendActivityEntries([entry]);
+  }
+
+  /**
+   * Starts the read that replaces the list, or notes for the running one that it is to run again.
+   *
+   * @param pId the plan the task belongs to
+   * @param tId the task's id
+   * @param generation the load the read belongs to
+   * @param entry the entry whose position showed the loss, kept for after the read
+   */
+  function requestActivityReread(
+    pId: string,
+    tId: string,
+    generation: number,
+    entry?: ActivityEntry,
+  ): void {
+    if (activityReread) {
+      activityReread.again = true;
+      return;
+    }
+    void rereadTaskActivity(pId, tId, generation, entry ? [entry] : []);
+  }
+
+  /**
+   * Reads the task's activity again and replaces the list, beside the open stream.
+   *
+   * The rows stay on screen until the answer is there, and a failed read keeps them; it is tried
+   * again on the next accepted read of the plan, as a failed first read is. An entry the stream
+   * delivers meanwhile is added once after the answer, in the order of the journal. Where those
+   * entries show a jump beyond the answer, the answer was older than the loss and one more read
+   * follows. The read opens no stream.
+   *
+   * @param pId the plan the task belongs to
+   * @param tId the task's id
+   * @param generation the load the read belongs to
+   * @param held the entries that already wait for the answer
+   */
+  async function rereadTaskActivity(
+    pId: string,
+    tId: string,
+    generation: number,
+    held: ActivityEntry[] = [],
+  ): Promise<void> {
+    const reread = { held, again: false };
+    activityReread = reread;
+    try {
+      const loaded = await apiClient.getTaskActivity(pId, tId);
+      if (generation !== activityLoadGeneration) return;
+      activityReread = null;
+      const answered = readActivityEntries(loaded.entries);
+      taskActivity = { ...loaded, entries: mergeHeldEntries(answered, reread.held) };
+      activityReadFailed = false;
+      if (reread.again || jumpsBeyond(answered, reread.held)) {
+        void rereadTaskActivity(pId, tId, generation);
+      }
+    } catch {
+      if (generation !== activityLoadGeneration) return;
+      activityReread = null;
+      appendActivityEntries(reread.held);
+      activityReadFailed = true;
+    }
+  }
+
+  /**
+   * @param answered the entries a read answered
+   * @param held the entries the stream delivered while the read ran
+   * @returns the answer with the held entries it does not hold. Where every entry has a position
+   *   the list stands in the order of the journal, also when the journal dropped its oldest entries
+   *   between the stream's entry and the answer; an entry without a position stays where it came.
+   */
+  function mergeHeldEntries(answered: ActivityEntry[], held: ActivityEntry[]): ActivityEntry[] {
+    const merged = [...answered];
+    for (const entry of held) {
+      if (!isKnownEntry(merged, entry.seq)) {
+        merged.push(entry);
+      }
+    }
+    if (merged.length > answered.length && merged.every((entry) => entry.seq > 0)) {
+      merged.sort((a, b) => a.seq - b.seq);
+    }
+    return merged;
+  }
+
+  /**
+   * @param answered the entries a read answered
+   * @param held the entries the stream delivered while the read ran
+   * @returns whether a held entry lies more than one above the position before it, counted from the
+   *   highest position of the answer: entries were lost that the answer does not hold either
+   */
+  function jumpsBeyond(answered: ActivityEntry[], held: ActivityEntry[]): boolean {
+    let highest = highestSeq(answered);
+    if (highest === 0) return false;
+    const above = held
+      .map((entry) => entry.seq)
+      .filter((seq) => seq > highest)
+      .sort((a, b) => a - b);
+    for (const seq of above) {
+      if (seq > highest + 1) return true;
+      highest = seq;
+    }
+    return false;
+  }
+
+  /**
+   * Adds the entries the list does not hold yet, in the order they came.
+   *
+   * @param entries entries of the stream
+   */
+  function appendActivityEntries(entries: ActivityEntry[]): void {
+    if (!taskActivity) return;
+    const next = [...taskActivity.entries];
+    for (const entry of entries) {
+      if (!isKnownEntry(next, entry.seq)) {
+        next.push(entry);
+      }
+    }
+    if (next.length === taskActivity.entries.length) return;
+    // The clock the day headers are measured at moves with the arrival: an entry recorded just
+    // after midnight opens the new day as "today".
+    clock = Date.now();
+    taskActivity = { ...taskActivity, entries: next };
+  }
+
   async function loadTaskActivity(pId: string, tId: string) {
     const generation = ++activityLoadGeneration;
+    activityReread = null;
+    // A failure belongs to the task it was read for: another task's load starts without it.
+    activityReadFailed = false;
     if (unsubscribeActivity) {
       unsubscribeActivity();
       unsubscribeActivity = null;
@@ -1472,18 +1656,11 @@
       // The first read and the stream go through the one reader of an entry: every member of an
       // entry is untrusted, whichever way it came.
       taskActivity = { ...loaded, entries: readActivityEntries(loaded.entries) };
-      unsubscribeActivity = apiClient.subscribeTaskActivity(pId, tId, (event, data) => {
-        const entry = event === ACTIVITY_EVENT ? readActivityEntry(data) : null;
-        if (taskActivity && entry && !isKnownEntry(taskActivity.entries, entry.seq)) {
-          // The clock the day headers are measured at moves with the arrival: an entry recorded
-          // just after midnight opens the new day as "today".
-          clock = Date.now();
-          taskActivity = {
-            ...taskActivity,
-            entries: [...taskActivity.entries, entry],
-          };
-        }
-      });
+      // An entry the journal took between this read and the stream's first event shows as a jump
+      // of the position, which reads the list again.
+      unsubscribeActivity = apiClient.subscribeTaskActivity(pId, tId, (event, data) =>
+        onActivityEvent(pId, tId, generation, event, data),
+      );
       activityReadFailed = false;
     } catch {
       if (generation === activityLoadGeneration) {
@@ -1963,6 +2140,14 @@
     return seq > 0 && entries.some((entry) => entry.seq === seq);
   }
 
+  /**
+   * @param entries the entries the activity holds
+   * @returns the highest position among them, or `0` where none carries one
+   */
+  function highestSeq(entries: TaskActivity['entries']): number {
+    return entries.reduce((highest, entry) => Math.max(highest, entry.seq), 0);
+  }
+
   /** The rows the feed draws: a result stands on the row of its call, a turn draws nothing. */
   const activityEntries = $derived(activityRows(taskActivity?.entries ?? []));
 
@@ -2383,13 +2568,11 @@
                 {/if}
                 <div class="activity-entry activity-entry--{row.kind}" data-testid="activity-entry">
                   <span class="entry-time mono">{entryClock(entry.at)}</span>
-                  <span
-                    class="entry-kind"
-                    data-testid="activity-kind"
-                    role="img"
-                    aria-label={activityKindWord(row)}
-                  >
+                  <!-- The word of the kind stands on the row (`plan-view.adoc#worker`); the icon beside
+                       it is decorative, so the word is read once. -->
+                  <span class="entry-kind" data-testid="activity-kind">
                     <Icon name={activityKindIcon(row.kind)} size={16} />
+                    <span class="entry-kind-word">{activityKindWord(row)}</span>
                   </span>
                   <!-- Every member of an entry is untrusted: each is drawn as a text node after
                        its control sequences are removed, never as markup and never as a link. -->
@@ -3319,13 +3502,20 @@
   .entry-kind {
     display: inline-flex;
     align-items: center;
+    gap: var(--space-1);
     flex-shrink: 0;
     color: var(--color-text-secondary);
   }
 
+  /* The word keeps its line at every width; the body beside it takes what is left and wraps. */
+  .entry-kind-word {
+    white-space: nowrap;
+  }
+
   .entry-body {
     flex: 1;
-    word-break: break-word;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   .tool-call {

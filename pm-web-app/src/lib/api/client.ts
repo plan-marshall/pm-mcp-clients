@@ -581,6 +581,12 @@ export interface ActivityEntry {
 export const ACTIVITY_EVENT = 'activity';
 
 /**
+ * The event by which a stream says that it lost events: the client reads the scope's resources
+ * again.
+ */
+export const ACTIVITY_RESET_EVENT = 'reset';
+
+/**
  * @param value a value of the wire
  * @returns the value when it is an object that is no list, otherwise `null`
  */

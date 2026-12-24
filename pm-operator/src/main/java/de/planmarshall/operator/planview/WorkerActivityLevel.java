@@ -58,6 +58,19 @@ public final class WorkerActivityLevel {
     private record EntryKey(ActivityEntry entry, int reverseOccurrence) {
     }
 
+    /** What an entry of the live stream is to the list the level holds. */
+    public enum Arrival {
+        /** The entry was added below the last one. */
+        ADDED,
+        /** The list holds an entry of that position already; nothing changed. */
+        KNOWN,
+        /**
+         * The entry's position lies more than one above the highest one held: entries between them
+         * were lost, the entry was not added, and the activity is to be read again.
+         */
+        GAP
+    }
+
     /**
      * @param planId   the plan id
      * @param nodeId   the leaf's node id
@@ -150,8 +163,84 @@ public final class WorkerActivityLevel {
         }
     }
 
+    /**
+     * Takes an entry of the live stream.
+     *
+     * <p>The first read and the stream can deliver the same entry, which its position in the
+     * journal tells; an entry without a position is never taken for one already held. A list that
+     * holds no position yet has nothing to measure a jump against.
+     *
+     * @param entry the entry the stream delivered
+     * @return what the entry is to the list
+     */
+    public Arrival offer(ActivityEntry entry) {
+        Objects.requireNonNull(entry, "entry");
+        if (isKnown(entry)) {
+            return Arrival.KNOWN;
+        }
+        long highest = activity.entries().stream().mapToLong(ActivityEntry::seq).max().orElse(0L);
+        if (highest > 0 && entry.seq() > highest + 1) {
+            return Arrival.GAP;
+        }
+        add(entry);
+        return Arrival.ADDED;
+    }
+
+    /**
+     * Adds an entry below the last one unless the list holds its position, without measuring the
+     * position: for the entry that showed a jump, after the activity was read again.
+     *
+     * @param entry the entry
+     * @return {@code true} when the entry was added
+     */
+    public boolean append(ActivityEntry entry) {
+        Objects.requireNonNull(entry, "entry");
+        if (isKnown(entry)) {
+            return false;
+        }
+        add(entry);
+        return true;
+    }
+
+    private boolean isKnown(ActivityEntry entry) {
+        return entry.seq() > 0 && activity.entries().stream().anyMatch(held -> held.seq() == entry.seq());
+    }
+
+    private void add(ActivityEntry entry) {
+        var entries = new ArrayList<>(activity.entries());
+        entries.add(entry);
+        // An opened entry is keyed by its occurrence counted from the tail: an equal entry below it
+        // moves that count by one, so the expansion stays on the row the operator opened.
+        var moved = new HashSet<EntryKey>();
+        for (var key : openedEntries) {
+            moved.add(key.entry().equals(entry) ? new EntryKey(key.entry(), key.reverseOccurrence() + 1) : key);
+        }
+        openedEntries.clear();
+        openedEntries.addAll(moved);
+        this.activity = withEntries(activity, entries);
+    }
+
+    private static TaskActivity withEntries(TaskActivity activity, List<ActivityEntry> entries) {
+        return new TaskActivity(activity.taskId(), activity.role(), activity.harness(), activity.model(),
+                            activity.attempt(), activity.durationSeconds(), activity.tokensSoFar(), entries,
+                            activity.offTrack(), activity.serverOnly(), activity.gapCount());
+    }
+
     private void replaceActivity(TaskActivity fresh) {
-        this.activity = Objects.requireNonNull(fresh, "fresh");
+        Objects.requireNonNull(fresh, "fresh");
+        // A read can be answered before an entry the stream delivered meanwhile: an entry held whose
+        // position lies above every position of the answer is not lost by the answer.
+        // The answer of an empty journal has the highest position 0, below every held one. The
+        // entries are put back as they stood: none of them is new, so no opened entry moves.
+        long answered = fresh.entries().stream().mapToLong(ActivityEntry::seq).max().orElse(0L);
+        var newer = activity.entries().stream().filter(held -> held.seq() > answered).toList();
+        if (newer.isEmpty()) {
+            this.activity = fresh;
+        } else {
+            var entries = new ArrayList<>(fresh.entries());
+            entries.addAll(newer);
+            this.activity = withEntries(fresh, entries);
+        }
         var surviving = new HashSet<EntryKey>();
         var entries = activity.entries();
         for (int index = 0; index < entries.size(); index++) {

@@ -37,6 +37,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("PlanViewCommandTest")
@@ -516,6 +517,42 @@ class PlanViewCommandTest {
                             () -> assertTrue(output.contains("  12:00:01  wrote     " + text), output),
                             () -> assertTrue(output.contains("  12:00:05  changed   " + path), output),
                             () -> assertTrue(output.contains("  12:00:10  asked     " + questionId), output));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+                        en | %d older entries gave way | This harness reports no steps; only what the server saw is shown. | No activity entries yet.
+                        de | %d ältere Einträge sind entfallen | Dieser Harness meldet keine Schritte; gezeigt wird nur, was der Server gesehen hat. | Noch keine Aktivitätseinträge.
+                        """)
+    @DisplayName("prints the notes the full-screen level draws: the gap, the harness without steps, no entries")
+    void shouldPrintTheNotesOfTheLevel(String locale, String gap, String serverOnly, String empty) throws Exception {
+        var count = Generators.integers(2, 99).next();
+        serveActivity("TASK-003", ActivityKindsFixture.activity("\"gap_count\":" + count + ",\"server_only\":true",
+                            ActivityKindsFixture.entry(1, "14:03:05", "harness", "turn", "\"stop_reason\":\"end_turn\"")));
+
+        int code = execute(UTC, locale, "plan", "fix-relay", "--activity", "TASK-003");
+        var lines = out.toString().lines().toList();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(List.of("  " + gap.formatted(count), "  " + serverOnly, "  " + empty),
+                                                lines.subList(2, lines.size()), out.toString()));
+    }
+
+    @Test
+    @DisplayName("prints no note for a whole journal of a harness that reports its steps")
+    void shouldPrintNoNoteForAWholeJournal() throws Exception {
+        var text = Generators.letterStrings(8, 24).next();
+        serveActivity("TASK-003", ActivityKindsFixture.activity("\"gap_count\":0,\"server_only\":false",
+                            ActivityKindsFixture.entry(1, "12:00:01", "harness", "text", "\"text\":\"" + text + "\"")));
+
+        int code = execute(UTC, "en", "plan", "fix-relay", "--activity", "TASK-003");
+        var lines = out.toString().lines().toList();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(List.of("  12:00:01  wrote     " + text), lines.subList(2, lines.size()),
+                                                out.toString()));
     }
 
     private void serveActivity(String taskId, String body) throws IOException {

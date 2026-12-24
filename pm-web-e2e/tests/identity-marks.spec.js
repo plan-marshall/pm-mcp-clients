@@ -153,8 +153,8 @@ test.describe('Identity marks of projects and epics', () => {
     await expect(addedMark).toHaveAttribute('title', 'PR');
     await expect(addedMark).toHaveAttribute('data-hue', 'plum');
 
-    // The mock starts work only in the projects its scenario declares, so the epic starts in
-    // pm-mcp-clients, which first takes the mark its settings propose.
+    // The epic starts in pm-mcp-clients, the project whose recipes the scenario declares, which
+    // first takes the mark its settings propose.
     await page.goto('/projects/pm-mcp-clients');
     await page.getByTestId('project-page').getByRole('tab', { name: 'Setup' }).click();
     const editor = page.getByTestId('project-mark-section');
@@ -180,18 +180,15 @@ test.describe('Identity marks of projects and epics', () => {
     await expect(page.getByTestId('started-mark')).toHaveCount(0);
 
     // Both chosen marks stand in Running work: the added project's in its row of the list, and the
-    // epic's in Find, in front of the tile of its project. The mock's list of a project's epics is
-    // a fixture of the scenario and does not grow by an epic started in the run, so the epic is
-    // read where the mock does name it.
+    // epic's on its card among the epics of its project, in front of the tile of that project.
     await openProject(page, 'pm-mcp-clients');
     await expect(addedMark).toHaveAttribute('data-hue', 'plum');
     await expect(
       page.getByTestId('project-row-pm-mcp-clients').locator('.identity-mark'),
     ).toHaveAttribute('title', 'CL');
-    await page.getByRole('button', { name: 'Search' }).click();
-    await page.getByTestId('command-palette-field').fill('Relay hardening');
+    await page.getByRole('radio', { name: /by epic/i }).click();
     const epicMark = page
-      .getByTestId('command-palette-match')
+      .getByTestId('epic-card')
       .filter({ hasText: 'Relay hardening' })
       .locator('.epic-mark');
     await expect(epicMark).toHaveAttribute('title', 'RH');
