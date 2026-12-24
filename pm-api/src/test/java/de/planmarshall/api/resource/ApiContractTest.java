@@ -58,9 +58,10 @@ class ApiContractTest {
             "enrolment_invalid", "harness_version_unsupported", "web_listener_conflict",
             "not_withdrawable", "upgrade_not_possible", "credential_store_unavailable",
             "unit_not_designable", "unit_invalid", "no_project_to_compose", "identity_mark_in_use",
-            // 423, 500, 503
+            "transcription_not_allowed",
+            // 423, 500, 502, 503
             "credential_store_locked", "internal_fault", "credential_store_failed",
-            "runtime_recovering");
+            "transcription_failed", "runtime_recovering");
 
     private static final List<String> LINK_RELATIONS =
             List.of("self", "status", "stop", "web", "credentials", "events");
@@ -71,7 +72,7 @@ class ApiContractTest {
         assertEquals(ERROR_CODES, ApiErrorCode.wireValues());
         assertEquals(ERROR_CODES.size(), ApiErrorCode.values().length);
         assertEquals(ERROR_CODES.size(), ApiErrorCode.wireValues().stream().distinct().count());
-        assertEquals(List.of(400, 403, 404, 409, 423, 500, 503), ApiErrorCode.statuses());
+        assertEquals(List.of(400, 403, 404, 409, 423, 500, 502, 503), ApiErrorCode.statuses());
 
         assertAll(
                 () -> assertEquals(400, ApiErrorCode.INVALID_ARGUMENTS.status()),

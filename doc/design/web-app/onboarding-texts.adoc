@@ -88,7 +88,7 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 
 |`onboard.roles.speech.title`
 |Dictation · the speech role
-|Diktieren · die Sprach-Role
+|Diktieren · die Sprach-Rolle
 
 |`onboard.roles.speech.text`
 |Turns what you dictate in the web app into text. Your system's dictation works without it.
