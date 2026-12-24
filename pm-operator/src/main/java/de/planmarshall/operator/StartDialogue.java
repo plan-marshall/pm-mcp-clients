@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.display.Display;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
@@ -40,6 +41,7 @@ import de.planmarshall.api.start.SourceState;
 import de.planmarshall.api.start.StartState;
 import de.planmarshall.api.start.StartStateResource;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.PromptWrap;
 import de.planmarshall.operator.tui.Style;
 
 /**
@@ -77,6 +79,17 @@ final class StartDialogue {
     private static final String KEY_STATE_ADOPT_FAILED = "start-epic.adopt-failed";
     private static final String KEY_DOCUMENTS = "start.source.documents";
     private static final String KEY_ADOPT_PROMPT = "start.adopt.prompt";
+    private static final String KEY_CHAT = "operator.actions.key.chat";
+    private static final String KEY_TRY_AGAIN = "operator.start.key.try_again";
+    private static final String KEY_USE_ANYWAY = "operator.start.key.use_anyway";
+    private static final String KEY_ACCEPT_UNTRUSTED = "operator.start.key.accept_untrusted";
+    private static final String KEY_REMOVE = "operator.start.key.remove";
+    private static final String INDENT = "  ";
+    private static final String CHAT_DISABLED = "start.chat.disabled.";
+    private static final String CHAT_PACK = "start.chat.";
+    private static final String CHAT_OWN_GUARD = "start.chat.waits";
+    private static final String KEY_BACK = "operator.key.back";
+    private static final String LINK_BACK = "back";
 
     private final OperatorContext context;
     private final EntryKind kind;
@@ -273,9 +286,8 @@ final class StartDialogue {
             return;
         }
         renderer.sources(state, 1, totalSteps(), project, fromWorkingDirectory);
-        var answer = prompt.askRaw(text("start.sources.key_prompt", Map.of()), KEY_STATE_SOURCES,
-                            text("start.sources.key_prompt", Map.of()), entry.entryId());
-        handleSourceKey(answer);
+        var row = renderer.sourcesPrompt(entry, offersBack());
+        handleSourceKey(prompt.askRaw(wrapped(row), KEY_STATE_SOURCES, row, entry.entryId()));
     }
 
     private void handleSourceKey(String answer) throws IOException {
@@ -299,31 +311,67 @@ final class StartDialogue {
         var key = answer.toLowerCase(Locale.ROOT);
         var sourceKind = kindOfKey(key);
         if (sourceKind != null && offered(sourceKind)) {
-            switch (sourceKind) {
-                case DESCRIPTION -> addDescription();
-                case DOCUMENTS -> addDocument();
-                case ISSUE -> addExternal(SourceKind.ISSUE, "start.issue.field");
-                case LESSON -> addExternal(SourceKind.LESSON, "start.source.lesson");
-                case LOCAL_CHANGES -> addSource(new SourceIntent(SourceKind.LOCAL_CHANGES, null));
-                case PULL_REQUEST -> addExternal(SourceKind.PULL_REQUEST, "start.pr.field");
-            }
-            return;
+            addOfKind(sourceKind);
+        } else if (!otherSourceKey(entry, key)) {
+            // A kind the list does not offer, x without a source, and any other input change nothing.
+            notOffered(answer, sourceKeys(entry));
         }
-        if ("h".equals(key) && entry.recipe() == null) {
-            openChat();
-            return;
-        }
-        if ("x".equals(key) && !entry.sources().isEmpty()) {
-            removeSource();
-            return;
-        }
-        // A kind the list does not offer, x without a source, and any other input change nothing.
-        notOffered(answer, sourceKeys(entry));
     }
 
-    private static @Nullable SourceKind kindOfKey(String key) {
+    private void addOfKind(SourceKind sourceKind) throws IOException {
+        switch (sourceKind) {
+            case DESCRIPTION -> addDescription();
+            case DOCUMENTS -> addDocument();
+            case ISSUE -> addExternal(SourceKind.ISSUE, "start.issue.field");
+            case LESSON -> addLesson();
+            case LOCAL_CHANGES -> addSource(new SourceIntent(SourceKind.LOCAL_CHANGES, null));
+            case PULL_REQUEST -> addExternal(SourceKind.PULL_REQUEST, "start.pr.field");
+        }
+    }
+
+    /**
+     * Takes a key of the sources prompt that names no kind: the chat, back or removing a source,
+     * each only where the prompt offers it.
+     *
+     * @return whether the key was one of them
+     */
+    private boolean otherSourceKey(EntryResource entry, String key) throws IOException {
+        if (renderer.key(KEY_CHAT).equals(key) && entry.recipe() == null) {
+            openChat();
+            return true;
+        }
+        if (renderer.key(KEY_BACK).equals(key) && offersBack()) {
+            // Back from the sources of a recipe leaves the recipe: it is chosen again, as from its parameters.
+            recipeSelected = false;
+            state = act(LINK_BACK, Map.of());
+            return true;
+        }
+        if (renderer.key(StartRenderer.KEY_REMOVE_ONE).equals(key) && !entry.sources().isEmpty()) {
+            removeSource();
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Wraps the sources prompt between its keys at the terminal's width, each further row indented
+     * like the first.
+     */
+    private String wrapped(String row) {
+        return PromptWrap.indented(row, prompt.reader().getTerminal().getColumns(), INDENT);
+    }
+
+    /**
+     * @return whether the entry's links carry {@code back} in the state shown: the sources of a plan
+     *         with no source stored do, an epic's and those of a follow-up, which starts with one, do not
+     */
+    private boolean offersBack() {
+        return state.link(LINK_BACK) != null;
+    }
+
+    private @Nullable SourceKind kindOfKey(String key) {
         for (var sourceKind : SourceKind.values()) {
-            if (StartRenderer.keyOf(sourceKind).equals(key)) {
+            if (renderer.keyOf(sourceKind).equals(key)) {
                 return sourceKind;
             }
         }
@@ -333,12 +381,15 @@ final class StartDialogue {
     private String sourceKeys(EntryResource entry) {
         var keys = new ArrayList<String>();
         entry.kindOffers().stream().filter(SourceKindOffer::available)
-                            .forEach(offer -> keys.add(StartRenderer.keyOf(offer.kind())));
+                            .forEach(offer -> keys.add(renderer.keyOf(offer.kind())));
         if (entry.chatAvailable()) {
-            keys.add("h");
+            keys.add(renderer.key(KEY_CHAT));
         }
         if (!entry.sources().isEmpty()) {
-            keys.add("x");
+            keys.add(renderer.key(StartRenderer.KEY_REMOVE_ONE));
+        }
+        if (offersBack()) {
+            keys.add(renderer.key(KEY_BACK));
         }
         keys.add(leaveKey());
         keys.add("?");
@@ -405,6 +456,50 @@ final class StartDialogue {
         }
     }
 
+    /**
+     * The lesson source: the unclaimed lessons of the project, numbered and newest first, and the
+     * number of one adds it (design <em>Starting Work</em>, a lesson). A run that asks nothing has
+     * no list to choose from and names its lesson with {@code --lesson}.
+     */
+    private void addLesson() throws IOException {
+        if (!prompt.asks()) {
+            addExternal(SourceKind.LESSON, "start.source.lesson");
+            return;
+        }
+        // The lessons are those of the project the entry belongs to, which a resumed entry names itself.
+        var owner = entry().projectId();
+        var lessons = api.unclaimedLessons(owner);
+        if (lessons.isEmpty()) {
+            prompt.line(Style.Role.MUTED, "start.sources.no_lessons", Map.of());
+            return;
+        }
+        prompt.raw(INDENT + text("start.lesson.list", Map.of(KEY_PROJECT, OutputSafety.stripControlSequences(owner))));
+        for (var index = 0; index < lessons.size(); index++) {
+            var lesson = lessons.get(index);
+            var age = text("start.lesson.age", Map.of("age",
+                                Display.duration(prompt.locale(), lesson.recordedAt(), context.clock())));
+            prompt.raw(INDENT + INDENT + text("start.lesson.row", Map.of("number", index + 1,
+                                KEY_TITLE, TerminalSanitizer.sanitizeLine(lesson.title()), "age", age)));
+        }
+        var back = renderer.key(KEY_BACK);
+        while (true) {
+            var answer = prompt.askRaw("", KEY_STATE_SOURCES, text("start.source.lesson", Map.of()),
+                                entry().entryId());
+            if (answer.isEmpty() || back.equals(answer.toLowerCase(Locale.ROOT))) {
+                return;
+            }
+            if (leaves(answer)) {
+                throw new StartPrompt.StartLeftException();
+            }
+            var chosen = indexIn(answer, lessons.size());
+            if (chosen > 0) {
+                addSource(new SourceIntent(SourceKind.LESSON, lessons.get(chosen - 1).lessonId()));
+                return;
+            }
+            notOffered(answer, (lessons.size() == 1 ? "1" : "1-" + lessons.size()) + ", " + back + ", " + leaveKey());
+        }
+    }
+
     private void documentsMode() throws IOException {
         var mode = answers.documentsMode();
         if (mode == null) {
@@ -444,8 +539,9 @@ final class StartDialogue {
 
     private void resolvePending(SourceResource source) throws IOException {
         renderer.sourceLine(source);
-        var keys = pendingKeys(source);
-        var options = pendingOptions(keys);
+        var acts = pendingActs(source);
+        var keys = acts.stream().map(renderer::key).toList();
+        var options = pendingOptions(acts);
         if (!prompt.asks()) {
             StartPrompt.missing(KEY_STATE_SOURCES, options, entry().entryId());
             return;
@@ -460,49 +556,51 @@ final class StartDialogue {
             unoffered(answer, String.join(", ", keys) + ", " + leaveKey());
             return;
         }
-        switch (key) {
-            case "t" -> state = act("retry:" + source.sourceId(), Map.of());
-            case "r" -> state = act("remove:" + source.sourceId(), Map.of());
-            default -> {
-                var reason = prompt.askReason(KEY_STATE_SOURCES, text("start.source.reason", Map.of()),
-                                    entry().entryId());
-                state = act("accept:" + source.sourceId(), Map.of(KEY_REASON, reason));
-            }
+        var retry = renderer.key(KEY_TRY_AGAIN);
+        var remove = renderer.key(KEY_REMOVE);
+        if (retry.equals(key)) {
+            state = act("retry:" + source.sourceId(), Map.of());
+        } else if (remove.equals(key)) {
+            state = act("remove:" + source.sourceId(), Map.of());
+        } else {
+            var reason = prompt.askReason(KEY_STATE_SOURCES, text("start.source.reason", Map.of()),
+                                entry().entryId());
+            state = act("accept:" + source.sourceId(), Map.of(KEY_REASON, reason));
         }
     }
 
     /**
-     * The keys a source that waits for the operator offers: a failed or unscreened one tries again
-     * ({@code t}) only where it names a cause that allows it, as the runtime retries no other, a
-     * flagged one is used anyway ({@code u}), an unscreened one accepted as untrusted ({@code a}),
-     * and every one can be removed.
+     * The acts a source that waits for the operator offers, each named by the catalogue key of its
+     * mnemonic: a failed or unscreened one tries again only where it names a cause that allows it, as
+     * the runtime retries no other, a flagged one is used anyway, an unscreened one accepted as
+     * untrusted, and every one can be removed.
      */
-    private static List<String> pendingKeys(SourceResource source) {
-        var keys = new ArrayList<String>();
+    private static List<String> pendingActs(SourceResource source) {
+        var acts = new ArrayList<String>();
         if (source.state() == SourceState.FLAGGED) {
-            keys.add("u");
+            acts.add(KEY_USE_ANYWAY);
         } else {
             var failure = source.failure();
             if (failure != null && failure.retryable()) {
-                keys.add("t");
+                acts.add(KEY_TRY_AGAIN);
             }
             if (source.state() == SourceState.UNSCREENED) {
-                keys.add("a");
+                acts.add(KEY_ACCEPT_UNTRUSTED);
             }
         }
-        keys.add("r");
-        return keys;
+        acts.add(KEY_REMOVE);
+        return acts;
     }
 
-    private String pendingOptions(List<String> keys) {
+    private String pendingOptions(List<String> acts) {
         var options = new ArrayList<String>();
-        for (var key : keys) {
-            options.add(text(switch (key) {
-                case "t" -> "start.source.try_again";
-                case "u" -> "start.source.use_anyway";
-                case "a" -> "start.source.accept_untrusted";
+        for (var act : acts) {
+            options.add(text(switch (act) {
+                case KEY_TRY_AGAIN -> "start.source.try_again";
+                case KEY_USE_ANYWAY -> "start.source.use_anyway";
+                case KEY_ACCEPT_UNTRUSTED -> "start.source.accept_untrusted";
                 default -> "start.source.remove_option";
-            }, Map.of()));
+            }, Map.of("key", renderer.key(act))));
         }
         return String.join("   ", options);
     }
@@ -886,12 +984,32 @@ final class StartDialogue {
     // ---------------------------------------------------------------------------------------------
     // Chat
 
+    /**
+     * Says why the chat is not offered. The runtime names the reason as one of the specification's
+     * closed codes ({@code role_undefined}, {@code role_unqualified}, {@code no_planning_role}),
+     * bare or as a key of the start's pack, or as the key of the start's own guard
+     * ({@code start.chat.waits}); each has a sentence in the catalogue. A reason this client does not know gets a neutral sentence: the raw code is the
+     * runtime's and is never printed.
+     */
+    private String chatReason(@Nullable String disabled) {
+        if (disabled == null || disabled.isBlank()) {
+            return "";
+        }
+        var args = Map.of(KEY_KIND, kind.wireValue());
+        if (CHAT_OWN_GUARD.equals(disabled)) {
+            return text(disabled, args);
+        }
+        // A runtime that names the code as a key of the start's pack means the same closed code.
+        var code = disabled.startsWith(CHAT_PACK) ? disabled.substring(CHAT_PACK.length()) : disabled;
+        var coded = CHAT_DISABLED + code;
+        return text(MessageCatalogue.hasKey(prompt.locale(), coded) ? coded : CHAT_DISABLED + "unknown", args);
+    }
+
     private void openChat() throws IOException {
         var entry = entry();
         if (!entry.chatAvailable()) {
-            var disabled = entry.chatDisabledReason();
-            var reason = disabled != null ? text(disabled, Map.of(KEY_KIND, kind.wireValue())) : "";
-            prompt.line(Style.Role.ATTENTION, "start.chat.waits_title", Map.of(KEY_REASON, reason));
+            prompt.line(Style.Role.ATTENTION, "start.chat.waits_title",
+                                Map.of(KEY_REASON, chatReason(entry.chatDisabledReason())));
             return;
         }
         // The chat is the entry's own chat resource (Starting Work, Chatting About the Request): it is

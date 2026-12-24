@@ -156,7 +156,7 @@ class AnswerMultipartTest {
         assertEquals(0, code);
         var rendered = out.toString();
         assertTrue(terminalText.toString().contains("Choose:"), terminalText.toString());
-        assertTrue(rendered.contains("Please choose a valid option"), rendered);
+        assertTrue(rendered.contains("Enter does nothing here; type one of the keys."), rendered);
         assertTrue(rendered.contains("Q-001 answered: Rebase"), rendered);
         assertEquals(1, postedBodies.size(), postedBodies.toString());
         assertFalse(postedBodies.get(0).contains("\"option\":\"2\""), postedBodies.get(0));
@@ -199,7 +199,7 @@ class AnswerMultipartTest {
 
         assertEquals(0, code);
         assertFalse(terminalText.toString().contains("h) chat"), terminalText.toString());
-        assertTrue(out.toString().contains("Please choose a valid option"), out.toString());
+        assertTrue(out.toString().contains("h is not offered here: Enter, 1-2, w, m, l, ?, q"), out.toString());
         assertTrue(out.toString().contains("Q-001 answered"), out.toString());
     }
 
@@ -270,7 +270,7 @@ class AnswerMultipartTest {
         var code = run("w\n" + words() + "\nzz\n\n", "answer", "Q-001", "-i");
 
         assertEquals(0, code);
-        assertTrue(out.toString().contains("Please choose a valid option or action."), out.toString());
+        assertTrue(out.toString().contains("zz is not offered here: Enter, e, o, ?"), out.toString());
         assertEquals(1, postedBodies.size(), postedBodies.toString());
         var body = JsonTree.asObject(JsonTree.parse(postedBodies.get(0)));
         assertEquals(reading, body.get("words"), postedBodies.get(0));

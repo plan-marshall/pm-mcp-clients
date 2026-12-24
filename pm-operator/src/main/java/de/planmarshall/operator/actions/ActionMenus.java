@@ -203,6 +203,10 @@ public final class ActionMenus {
                 addHoldAct(entries, used, locale, ACTION_RETRY);
                 addHoldAct(entries, used, locale, "recycle");
             }
+            case "overdue" -> {
+                addHoldAct(entries, used, locale, HoldActs.OBSERVE_NOW);
+                addHoldAct(entries, used, locale, HoldActs.CANCEL_RUN);
+            }
             case "condition" -> {
                 addHoldAct(entries, used, locale, ACTION_RETRY);
                 addHoldAct(entries, used, locale, "grant");

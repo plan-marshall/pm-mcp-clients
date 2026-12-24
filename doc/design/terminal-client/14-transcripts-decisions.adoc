@@ -39,6 +39,10 @@ pm ›
 ----
 
 * The options keep the workflow's order; the recommended one is marked, not moved.
+* The prompt wraps between its keys at the terminal's width (`Rebase onto main? [Enter]   other: 1-3   w) in my own words   m) add a note` and, on the next row, `h) chat   x) none fits   l) later   ?   ›` at 80 columns); a key is never cut in two.
+* A key the decision does not offer is not named, and typing it is answered and sends nothing: `<input> is not offered here: <the keys offered>` (`operator.dialogue.not_offered`). `x) none fits` is named only where the decision has an asking role or a quorum behind its options.
+* A decision whose stake is costly keeps the recommendation one step away (`The recommendation is one step away, so that you weigh the options first: ?r`, with `Votes: split.` before it where they are); the prompt then names `?r) recommendation`, and `?r` shows it with what speaks against it.
+* Opened from a _Decide_ row of the overview, the dialogue stands below its origin: `Needs you › Decide › Q-007 · the answer returns you to the overview` (`operator.decision.opened_from`).
 * `?2` shows the votes for option 2, each with its role, model, reason, and the model's own estimate, labelled as such.
 
 [#t-decision-irreversible]

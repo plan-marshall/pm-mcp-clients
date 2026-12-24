@@ -720,6 +720,7 @@ class QuestionsCommandTest {
                                       "title": "Select merge strategy",
                                       "subject": "plan fix-relay",
                                       "scope": "plan",
+                                      "asking_role": "implement",
                                       "blocks": "plan",
                                       "reversibility": "reversible",
                                       "parts": []
@@ -1086,6 +1087,7 @@ class QuestionsCommandTest {
                                       "title": "Select strategy",
                                       "subject": "plan fix-relay",
                                       "scope": "plan",
+                                      "asking_role": "implement",
                                       "blocks": "plan",
                                       "reversibility": "reversible",
                                       "parts": [
@@ -1122,6 +1124,8 @@ class QuestionsCommandTest {
         out = new StringWriter();
         int codeNoneFitsReject = executeInteractive("x\nb\nl\n", "answer", "Q-001", "-i");
         assertEquals(0, codeNoneFitsReject);
+        // x opens the confirmation and b withdraws it: neither is answered as a key the prompt does not offer.
+        assertFalse(out.toString().contains("is not offered here"), out.toString());
         assertTrue(out.toString().contains("stays open"), out.toString());
         assertTrue(answerPosts.isEmpty(), "a withdrawn or deferred answer sent " + answerPosts);
 
@@ -1246,7 +1250,7 @@ class QuestionsCommandTest {
         assertEquals(0, code);
         var output = out.toString();
         assertTrue(output.contains("Evidence details:"));
-        assertTrue(output.contains("Please choose a valid option or action."));
+        assertTrue(output.contains("invalid is not offered here: rebase, w, l, ?, q"));
         assertTrue(output.contains("✓ Q-001 answered: Rebase"));
     }
 
