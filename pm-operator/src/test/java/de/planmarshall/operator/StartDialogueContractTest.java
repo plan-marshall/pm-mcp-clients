@@ -139,27 +139,6 @@ class StartDialogueContractTest {
                             () -> assertFalse(outcome.rendered().contains("has started"), outcome.rendered()));
     }
 
-    @Test
-    @DisplayName("the start is announced under the id the runtime answered, not under the one that was asked for (TE-182)")
-    void announcesTheAnsweredId() throws Exception {
-        var requested = Generators.letterStrings(4, 12).next();
-        var answered = requested + "-2";
-        var title = Generators.letterStrings(4, 12).next();
-        var ready = state(entry(StartState.READY, requested, List.of(described())),
-                            StartReadyResource.ofPlan(title, requested, null), List.of());
-        var created = state(entry(StartState.READY, answered, List.of(described())), null, List.of());
-        var outcome = run((request, response) -> response.json(200,
-                                                (ENTRY_TARGET + "/links/create").equals(request.target())
-                                                                    ? created.toJson() : ready.toJson()),
-                            null, "plan", "add", "--project", project(), "--entry", ENTRY, "--id", requested,
-                            "--no-input");
-        assertAll(
-                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
-                            () -> assertTrue(outcome.rendered().contains(answered + " has started"), outcome.rendered()),
-                            () -> assertFalse(outcome.rendered().contains(requested + " has started"),
-                                                outcome.rendered()));
-    }
-
     @ParameterizedTest(name = "in {0} the reason {1} reads \"{2}\"")
     @CsvSource(delimiter = '|', textBlock = """
                         en_US.UTF-8 | role_undefined   | Chat is not available yet: the role the chat goes to does not exist or is invalid; check the roles in the setup

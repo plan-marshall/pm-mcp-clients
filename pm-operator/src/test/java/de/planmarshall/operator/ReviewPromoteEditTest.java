@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -119,6 +120,45 @@ class ReviewPromoteEditTest {
                 response.send(404, null, "");
             }
         });
+    }
+
+    @Test
+    @DisplayName("a promote the runtime answers without a draft says so and stages nothing")
+    void promoteWithoutADraftIsSaid() throws Exception {
+        var server = fixture.start((request, response) -> response.json(200, review("open", "")));
+
+        run("en", "p\nq\n");
+
+        assertAll(
+                            () -> assertTrue(out.toString().contains("The planning role returned no draft; nothing is "
+                                                + "staged, and the item stays open."), out.toString()),
+                            () -> assertTrue(acts(server).stream().noneMatch(act -> act.startsWith(STAGE)),
+                                                acts(server).toString()));
+    }
+
+    @Test
+    @DisplayName("a refused stage is said and keeps the draft: the next promote asks to stage it and drafts nothing new")
+    void refusedStageKeepsTheDraft() throws Exception {
+        var refusals = new AtomicInteger();
+        var server = fixture.start((request, response) -> {
+            var path = request.target();
+            if (path.endsWith(PROMOTE)) {
+                response.json(200, review("open", DRAFT));
+            } else if (path.endsWith(STAGE) && refusals.getAndIncrement() == 0) {
+                response.json(409, "{\"error\":{\"code\":\"conflict\",\"message\":\"the ledger moved\"}}");
+            } else if (path.endsWith(STAGE)) {
+                response.json(200, review("promoted", ""));
+            } else {
+                response.json(200, review("open", ""));
+            }
+        });
+
+        run("en", "p\n\np\n\nq\n");
+
+        var sent = acts(server).stream().map(act -> act.substring(0, act.indexOf(' '))).toList();
+        assertAll(
+                            () -> assertEquals(List.of(PROMOTE, STAGE, STAGE), sent, out.toString()),
+                            () -> assertTrue(out.toString().contains("F-1 promoted"), out.toString()));
     }
 
     private int run(String lang, String keys) throws IOException {

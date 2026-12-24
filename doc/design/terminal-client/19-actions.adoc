@@ -285,7 +285,7 @@ relay-cursor-order · execute · held · holds: an integrity hold since 10:31
   file    references.json
   recorded  4,812 bytes   sha256 3f9a…c21e
   current   5,034 bytes   sha256 b70d…9a44
-  c) accept the change…   x) abort the plan…   ?   › c
+  i) accept the change…   x) abort the plan…   ?   › i
 Accept references.json as it is?   its digest is recorded anew and the plan goes on with it; this cannot be undone
   y) yes   n) no   ?   › y
 ✓ relay-cursor-order goes on with the change
@@ -307,7 +307,7 @@ The acts of a hold are those of the shared design (link:../shared/work-actions.a
 |the act it names as a dialogue: `g) grant read access to <project>…`, `c) add the credential <name>…`, or `b) raise the budget…`; then `r) retry   x) end the plan…`
 
 |integrity hold
-|the tampered file on a line of its own (`file`), with its recorded and current size and digest, each digest shortened in the middle; `c) accept the change…   x) abort the plan…` (an epic's: `x) end the epic…`); no diff and no restore, since the prior content is not kept
+|the tampered file on a line of its own (`file`), with its recorded and current size and digest, each digest shortened in the middle; `i) accept the change…   x) abort the plan…` (an epic's: `x) end the epic…`); no diff and no restore, since the prior content is not kept
 
 |held item of an epic
 |`r) retry` and the item's own acts, `x) end the plan…` for a plan's item, else `x) end the epic…`

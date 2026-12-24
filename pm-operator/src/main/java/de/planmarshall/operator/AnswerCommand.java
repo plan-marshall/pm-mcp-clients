@@ -98,6 +98,7 @@ public final class AnswerCommand implements Callable<Integer> {
     private static final String KEY_NONE_FITS = "x";
     private static final String KEY_CHOOSE_OPTION = "o";
     private static final String KEY_HELP = "?";
+    private static final String PROMPT_BACK = "operator.decision.prompt.back";
     private static final String KEY_RECOMMENDATION = "?r";
     private static final String KEY_ENTER = "Enter";
     /** The mark of an answer or a note the operator can still change. */
@@ -731,7 +732,6 @@ public final class AnswerCommand implements Callable<Integer> {
             }
             choice = choice.trim();
 
-            var keys = Keys.of(session.locale());
             if (isQuitChoice(choice, session.locale())) {
                 printLeftDialogue(session.out(), envelope.id(), session.locale());
                 return 0;
@@ -740,18 +740,34 @@ public final class AnswerCommand implements Callable<Integer> {
                 printLaterDone(session.out(), envelope, session.locale());
                 return 0;
             }
-            if (KEY_HELP.equals(choice)) {
-                printEvidenceDetails(session.out(), envelope.evidence(), session.locale());
-            } else if (keys.waive().equalsIgnoreCase(choice) || keys.decline().equalsIgnoreCase(choice)) {
-                var act = keys.waive().equalsIgnoreCase(choice) ? ACTION_WAIVE : ACTION_DECLINE;
-                var exit = executeWaiverAct(session, envelope, act);
-                if (exit.isPresent()) {
-                    return exit.getAsInt();
-                }
-            } else {
-                printWaiverNeedsAnswer(session.out(), session.locale());
+            var exit = waiverChoice(session, envelope, choice);
+            if (exit.isPresent()) {
+                return exit.getAsInt();
             }
         }
+    }
+
+    /**
+     * Takes one answer to the waiver prompt that neither leaves nor postpones: the evidence, an act,
+     * or an input the prompt does not offer.
+     *
+     * @return the exit code once an act ended the dialogue, or empty while the prompt is asked again
+     */
+    private OptionalInt waiverChoice(DialogueSession session, DecisionEnvelope envelope, String choice)
+                        throws IOException {
+        var keys = Keys.of(session.locale());
+        if (KEY_HELP.equals(choice)) {
+            printEvidenceDetails(session.out(), envelope.evidence(), session.locale());
+            return OptionalInt.empty();
+        }
+        if (keys.waive().equalsIgnoreCase(choice)) {
+            return executeWaiverAct(session, envelope, ACTION_WAIVE);
+        }
+        if (keys.decline().equalsIgnoreCase(choice)) {
+            return executeWaiverAct(session, envelope, ACTION_DECLINE);
+        }
+        printWaiverNeedsAnswer(session.out(), session.locale());
+        return OptionalInt.empty();
     }
 
     /**
@@ -846,7 +862,7 @@ public final class AnswerCommand implements Callable<Integer> {
         var locale = session.locale();
         var keys = Keys.of(locale);
         var prompt = getMessage(locale, "operator.decision.reason_prompt") + PromptWrap.SEPARATOR
-                            + getMessage(locale, "operator.decision.prompt.back") + PromptWrap.SEPARATOR
+                            + getMessage(locale, PROMPT_BACK) + PromptWrap.SEPARATOR
                             + keys.leave() + ") " + getMessage(locale, "operator.dialogue.leave")
                             + PromptWrap.SEPARATOR + Glyphs.CHEVRON + " ";
         while (true) {
@@ -1402,6 +1418,9 @@ public final class AnswerCommand implements Callable<Integer> {
     private static List<String> partKeys(PartContext context, String locale, boolean chatOffered) {
         var keys = Keys.of(locale);
         var offered = new ArrayList<String>();
+        if (enterLabel(context) != null) {
+            offered.add(KEY_ENTER);
+        }
         var range = optionRange(context.part());
         if (!range.isEmpty()) {
             offered.add(range);
@@ -1478,13 +1497,7 @@ public final class AnswerCommand implements Callable<Integer> {
         for (var opt : part.options()) {
             var isRec = stake != DecisionStake.COSTLY
                                 && recommended != null && opt.key().equalsIgnoreCase(recommended.key());
-            var label = TerminalSanitizer.sanitizeLine(opt.label());
-            if (previous != null && !previous.ownWords() && opt.key().equalsIgnoreCase(previous.value())) {
-                label = label + " " + EDIT_MARK;
-            }
-            if (ascii) {
-                label = Glyphs.ascii(label);
-            }
+            var label = optionLabel(opt, previous, ascii);
             var recMark = isRec ? " " + Glyphs.ARROW_LEFT : "  ";
             if (ascii) {
                 recMark = Glyphs.ascii(recMark);
@@ -1501,17 +1514,35 @@ public final class AnswerCommand implements Callable<Integer> {
         if (previous != null && previous.ownWords()) {
             out.println("    " + EDIT_MARK + " " + TerminalSanitizer.sanitizeLine(previous.value()));
         }
-        if (stake == DecisionStake.COSTLY) {
-            if (recommended != null) {
-                out.println("  " + (votesSplit(part) ? getMessage(locale, "operator.decision.votes_split") + " " : "")
-                                    + getMessage(locale, "operator.decision.recommendation_hidden"));
-            }
-        } else {
-            printRationaleIfPresent(out, part, recommended, locale);
-            printDissentIfPresent(out, part, recommended, locale);
-        }
+        printRecommendation(out, part, stake, recommended, locale);
         out.println();
         out.flush();
+    }
+
+    /** The label of an option, with the edit mark where it is the answer the part already has. */
+    private static String optionLabel(DecisionOption opt, @Nullable PartAnswer previous, boolean ascii) {
+        var label = TerminalSanitizer.sanitizeLine(opt.label());
+        if (previous != null && !previous.ownWords() && opt.key().equalsIgnoreCase(previous.value())) {
+            label = label + " " + EDIT_MARK;
+        }
+        return ascii ? Glyphs.ascii(label) : label;
+    }
+
+    /**
+     * What stands below the options: the recommendation with what speaks against it, or, for a
+     * costly decision, the line that keeps it one step away.
+     */
+    private static void printRecommendation(PrintWriter out, DecisionPart part, DecisionStake stake,
+                        @Nullable DecisionOption recommended, String locale) {
+        if (stake != DecisionStake.COSTLY) {
+            printRationaleIfPresent(out, part, recommended, locale);
+            printDissentIfPresent(out, part, recommended, locale);
+            return;
+        }
+        if (recommended != null) {
+            var split = votesSplit(part) ? getMessage(locale, "operator.decision.votes_split") + " " : "";
+            out.println("  " + split + getMessage(locale, "operator.decision.recommendation_hidden"));
+        }
     }
 
     private static String formatOptionSupport(DecisionOption opt, boolean isRec, DecisionPart part, String locale) {
@@ -1711,7 +1742,7 @@ public final class AnswerCommand implements Callable<Integer> {
                                 : getMessage(locale, "operator.decision.prompt.add_note"));
         }
         if (context.index() > 0) {
-            segments.add(getMessage(locale, "operator.decision.prompt.back"));
+            segments.add(getMessage(locale, PROMPT_BACK));
         }
         if (chatOption != null) {
             segments.add(chatOption);
@@ -1991,7 +2022,7 @@ public final class AnswerCommand implements Callable<Integer> {
         var confirmPrompt = MessageCatalogue.format(locale, "operator.decision.none_fits_confirm", Map.of(
                             SCOPE_KEY, scopeSelector(envelope),
                             PROJECT_KEY, projectNoun(envelope, locale)
-        )) + " [Enter]   " + getMessage(locale, "operator.decision.prompt.back") + "   " + Glyphs.CHEVRON + " ";
+        )) + " [Enter]   " + getMessage(locale, PROMPT_BACK) + "   " + Glyphs.CHEVRON + " ";
         while (true) {
             var confirm = readLineSafe(reader, context.environment(), confirmPrompt);
             var choice = confirm.trim();

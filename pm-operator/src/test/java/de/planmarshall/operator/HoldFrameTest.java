@@ -282,7 +282,7 @@ class HoldFrameTest {
                                                     "fix-relay wird aufgehalten: das Warten auf die CI ist überfällig seit 14:49",
                                                     "  Ursache    the checks of #214 have not changed for 47 min",
                                                     "  erwartet   die Prüfungen von #214 · keine Änderung seit 47 min · erwartet 15 min",
-                                                    "  p) Prüfe jetzt erneut   l) Brich den CI-Lauf ab…   x) Beende den Plan…   ?   › "),
+                                                    "  j) Prüfe jetzt erneut   l) Brich den CI-Lauf ab…   x) Beende den Plan…   ?   › "),
                                 lines());
         }
 

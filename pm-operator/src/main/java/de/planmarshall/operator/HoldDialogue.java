@@ -52,7 +52,7 @@ final class HoldDialogue {
     private static final String KEY_HELP = "?";
     private static final String INDENT = "  ";
     private static final String GAP = "   ";
-    private static final String SPAN = "span";
+    private static final String ARG_SPAN = "span";
     private static final int DIGEST_END = 4;
 
     private final StartPrompt prompt;
@@ -238,12 +238,12 @@ final class HoldDialogue {
         var now = clock.instant();
         var lastChange = awaited.lastChange();
         parts.add(lastChange != null
-                            ? text("operator.actions.hold.awaits.no_change", Map.of(SPAN, span(lastChange, now)))
-                            : text("operator.actions.hold.awaits.waiting", Map.of(SPAN, span(awaited.since(), now))));
+                            ? text("operator.actions.hold.awaits.no_change", Map.of(ARG_SPAN, span(lastChange, now)))
+                            : text("operator.actions.hold.awaits.waiting", Map.of(ARG_SPAN, span(awaited.since(), now))));
         var expected = awaited.duration();
         if (expected != null) {
             parts.add(text("operator.actions.hold.awaits.expected",
-                                Map.of(SPAN, Display.duration(prompt.locale(), expected.toSeconds()))));
+                                Map.of(ARG_SPAN, Display.duration(prompt.locale(), expected.toSeconds()))));
         }
         return String.join(Glyphs.SEP, parts);
     }
@@ -292,11 +292,6 @@ final class HoldDialogue {
     }
 
     /**
-     * Asks the act by its key. An empty line or the leave key ({@code q}, German {@code v}) leaves,
-     * {@code ?} explains and asks again; any other input the hold does not offer is answered with one
-     * line and the same prompt, and nothing is sent ({@code 03-dialogues.adoc#keys}).
-     */
-    /**
      * Wraps the acts between their keys at the terminal's width, each row indented like the frame;
      * a run that asks nothing opens no terminal and keeps the one row.
      */
@@ -309,6 +304,11 @@ final class HoldDialogue {
         return INDENT + rows.replace(System.lineSeparator(), System.lineSeparator() + INDENT);
     }
 
+    /**
+     * Asks the act by its key. An empty line or the leave key ({@code q}, German {@code v}) leaves,
+     * {@code ?} explains and asks again; any other input the hold does not offer is answered with one
+     * line and the same prompt, and nothing is sent ({@code 03-dialogues.adoc#keys}).
+     */
     private @Nullable String askAct(HoldRecord hold) {
         var options = new StringBuilder();
         var keys = new ArrayList<String>();

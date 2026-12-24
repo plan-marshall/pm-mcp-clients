@@ -199,7 +199,7 @@ class AnswerMultipartTest {
 
         assertEquals(0, code);
         assertFalse(terminalText.toString().contains("h) chat"), terminalText.toString());
-        assertTrue(out.toString().contains("h is not offered here: 1-2, w, m, l, ?, q"), out.toString());
+        assertTrue(out.toString().contains("h is not offered here: Enter, 1-2, w, m, l, ?, q"), out.toString());
         assertTrue(out.toString().contains("Q-001 answered"), out.toString());
     }
 

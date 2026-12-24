@@ -86,7 +86,8 @@ final class StartDialogue {
     private static final String KEY_REMOVE = "operator.start.key.remove";
     private static final String INDENT = "  ";
     private static final String CHAT_DISABLED = "start.chat.disabled.";
-    private static final String CHAT_OWN_GUARD = "start.chat.";
+    private static final String CHAT_PACK = "start.chat.";
+    private static final String CHAT_OWN_GUARD = "start.chat.waits";
     private static final String KEY_BACK = "operator.key.back";
     private static final String LINK_BACK = "back";
 
@@ -969,9 +970,9 @@ final class StartDialogue {
 
     /**
      * Says why the chat is not offered. The runtime names the reason as one of the specification's
-     * closed codes ({@code role_undefined}, {@code role_unqualified}, {@code no_planning_role}) or
-     * as the key of the start's own guard ({@code start.chat.waits}); each has a sentence in the
-     * catalogue. A reason this client does not know gets a neutral sentence: the raw code is the
+     * closed codes ({@code role_undefined}, {@code role_unqualified}, {@code no_planning_role}),
+     * bare or as a key of the start's pack, or as the key of the start's own guard
+     * ({@code start.chat.waits}); each has a sentence in the catalogue. A reason this client does not know gets a neutral sentence: the raw code is the
      * runtime's and is never printed.
      */
     private String chatReason(@Nullable String disabled) {
@@ -979,14 +980,13 @@ final class StartDialogue {
             return "";
         }
         var args = Map.of(KEY_KIND, kind.wireValue());
-        var coded = CHAT_DISABLED + disabled;
-        if (MessageCatalogue.hasKey(prompt.locale(), coded)) {
-            return text(coded, args);
-        }
-        if (disabled.startsWith(CHAT_OWN_GUARD) && MessageCatalogue.hasKey(prompt.locale(), disabled)) {
+        if (CHAT_OWN_GUARD.equals(disabled)) {
             return text(disabled, args);
         }
-        return text(CHAT_DISABLED + "unknown", args);
+        // A runtime that names the code as a key of the start's pack means the same closed code.
+        var code = disabled.startsWith(CHAT_PACK) ? disabled.substring(CHAT_PACK.length()) : disabled;
+        var coded = CHAT_DISABLED + code;
+        return text(MessageCatalogue.hasKey(prompt.locale(), coded) ? coded : CHAT_DISABLED + "unknown", args);
     }
 
     private void openChat() throws IOException {

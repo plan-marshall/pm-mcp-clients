@@ -21,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.control.DraftedPlan;
 import de.planmarshall.api.control.ReviewDisposition;
 import de.planmarshall.api.control.ReviewItemResource;
+import de.planmarshall.api.control.ReviewReadBackResource;
 import de.planmarshall.api.control.ReviewResource;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.actions.WorkActionsClient;
@@ -252,6 +253,9 @@ final class ReviewDialogue {
                 working(text("control.review.drafting"));
                 current = client.promoteItem(epicId, register, item.itemId(), null);
                 showDraftOf(current);
+                if (current.draftedPlan() == null) {
+                    prompt.line(Style.Role.ATTENTION, "operator.actions.review.no_draft", Map.of());
+                }
             }
             return confirmPlan(current, item);
         } catch (OperatorRefusedException refused) {
@@ -273,11 +277,7 @@ final class ReviewDialogue {
             var answer = prompt.askRaw(question, STATE_ID, text("control.review.stage"), epicId);
             leaveIf(answer);
             if (answer.isEmpty()) {
-                var staged = client.stagePlan(epicId, register);
-                prompt.line(Style.Role.DONE, "operator.actions.review.promoted",
-                                    Map.of("item", OutputSafety.stripControlSequences(item.itemId()),
-                                                        "plan", OutputSafety.stripControlSequences(draft.planId())));
-                return staged;
+                return stage(current, item, draft.planId());
             }
             if (back.equalsIgnoreCase(answer)) {
                 return current;
@@ -289,6 +289,22 @@ final class ReviewDialogue {
             } else {
                 notOffered(answer, KEY_ENTER + ", " + editKey() + ", " + back + ", " + KEY_HELP + ", " + leaveKey());
             }
+        }
+    }
+
+    /**
+     * Stages the drafted plan. A refusal is said and leaves the review as it stood at the prompt, the
+     * draft and what was changed in it included, so that a second try stages the same draft.
+     */
+    private ReviewResource stage(ReviewResource drafted, ReviewItemResource item, String planId) throws IOException {
+        try {
+            var staged = client.stagePlan(epicId, register);
+            prompt.line(Style.Role.DONE, "operator.actions.review.promoted",
+                                Map.of("item", OutputSafety.stripControlSequences(item.itemId()),
+                                                    "plan", OutputSafety.stripControlSequences(planId)));
+            return staged;
+        } catch (OperatorRefusedException refused) {
+            return failed(drafted, refused);
         }
     }
 
@@ -355,16 +371,16 @@ final class ReviewDialogue {
         var question = text("operator.actions.review.accept_prompt") + GAP + instructAgain + ") "
                             + text("operator.actions.review.act.instruct_again") + GAP + discard + ") "
                             + text("operator.actions.review.act.discard") + TAIL;
-        boolean show = true;
+        ReviewReadBackResource shown = null;
         while (true) {
             var readBack = current.readBack();
             if (readBack == null) {
                 return current;
             }
-            if (show) {
+            if (readBack != shown) {
                 showChange(readBack.before(), readBack.after());
+                shown = readBack;
             }
-            show = false;
             var answer = prompt.askRaw(question, STATE_ID, text("control.review.accept"), epicId);
             leaveIf(answer);
             if (answer.isEmpty()) {
@@ -375,10 +391,7 @@ final class ReviewDialogue {
             }
             if (instructAgain.equalsIgnoreCase(answer)) {
                 var next = again.send();
-                if (next != null) {
-                    current = next;
-                    show = true;
-                }
+                current = next != null ? next : current;
             } else if (KEY_HELP.equals(answer)) {
                 prompt.line("operator.actions.review.explain_read_back", Map.of());
             } else {

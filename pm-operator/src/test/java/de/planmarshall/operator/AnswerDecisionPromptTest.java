@@ -139,7 +139,9 @@ class AnswerDecisionPromptTest {
 
             run("en", "q\n", "answer", "Q-007");
 
-            assertFalse(terminalText.toString().contains("?r)"), terminalText.toString());
+            assertAll(
+                                () -> assertTrue(terminalText.toString().contains("l) later"), terminalText.toString()),
+                                () -> assertFalse(terminalText.toString().contains("?r)"), terminalText.toString()));
         }
     }
 
@@ -179,7 +181,10 @@ class AnswerDecisionPromptTest {
 
             run("en", "q\n", "answer", "Q-031");
 
-            assertFalse(terminalText.toString().contains("x) none fits"), terminalText.toString());
+            assertAll(
+                                () -> assertTrue(terminalText.toString().contains("l) later"), terminalText.toString()),
+                                () -> assertFalse(terminalText.toString().contains("x) none fits"),
+                                                    terminalText.toString()));
         }
 
         @Test
@@ -252,8 +257,8 @@ class AnswerDecisionPromptTest {
 
         @ParameterizedTest(name = "{0}: {1}")
         @CsvSource(delimiter = '|', value = {
-                            "en | zz | zz is not offered here: 1-2, w, m, h, x, l, ?, q",
-                            "de | h  | h wird hier nicht angeboten: 1-2, w, n, t, x, s, ?, v"})
+                            "en | zz | zz is not offered here: Enter, 1-2, w, m, h, x, l, ?, q",
+                            "de | h  | h wird hier nicht angeboten: Enter, 1-2, w, n, t, x, s, ?, v"})
         @DisplayName("the line names the input and every key of the prompt")
         void namesInputAndKeys(String locale, String input, String expected) throws Exception {
             serve("Q-007", asked("Q-007", "reversible", true));

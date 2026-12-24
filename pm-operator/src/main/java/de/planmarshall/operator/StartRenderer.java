@@ -414,7 +414,7 @@ final class StartRenderer {
 
     /**
      * Renders the reason of each kind of source that does not combine with the list; the kinds that
-     * do are named by the prompt ({@link #sourcesPrompt(EntryResource)}).
+     * do are named by the prompt ({@link #sourcesPrompt(EntryResource, boolean)}).
      *
      * @param entry the entry
      */

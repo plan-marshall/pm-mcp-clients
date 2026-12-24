@@ -122,7 +122,7 @@ class MnemonicCollisionTest {
                             () -> assertEquals(List.of("c", "i", "x"), triggers(english).subList(0, 3)),
                             () -> assertEquals(List.of("Check again now", "Cancel the CI run…", "End the plan…"),
                                                 english.stream().map(TuiMenuEntry::label).toList().subList(0, 3)),
-                            () -> assertEquals(List.of("p", "l", "x"), triggers(german).subList(0, 3)),
+                            () -> assertEquals(List.of("j", "l", "x"), triggers(german).subList(0, 3)),
                             () -> assertEquals(List.of("Prüfe jetzt erneut", "Brich den CI-Lauf ab…",
                                                                     "Beende den Plan…"),
                                                 german.stream().map(TuiMenuEntry::label).toList().subList(0, 3)));
