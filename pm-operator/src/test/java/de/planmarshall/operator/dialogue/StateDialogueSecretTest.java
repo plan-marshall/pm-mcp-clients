@@ -135,6 +135,19 @@ class StateDialogueSecretTest {
                             () -> assertFalse(trace.shows(secret), "the value is neither on the screen nor in the history"));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+                        "en|passphrase (not shown while you type): \u203a",
+                        "de|passphrase (wird beim Tippen nicht angezeigt): \u203a"})
+    @DisplayName("is asked with the name of its field, so that two secrets are told apart")
+    void thePromptNamesTheField(String locale, String prompt) throws Exception {
+        var secret = Generators.letterStrings(8, 40).next();
+
+        var trace = run(locale, "\"passphrase\":\"secret\"", "\n" + secret + "\n");
+
+        assertTrue(trace.shows(prompt), "the prompt names the field");
+    }
+
     @ParameterizedTest(name = "{0}: {1} characters")
     @CsvSource(delimiter = '|', value = {
                         "en|7|The value needs 8 to 20 characters. It was not sent.",

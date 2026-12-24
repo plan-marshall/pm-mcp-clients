@@ -324,7 +324,7 @@ class ChatStreamFollowerTest {
         @Test
         @DisplayName("and not entered when the reply ends is kept as it stands, its last space included")
         void keepsAHalfTypedLine() throws Exception {
-            var half = Generators.letterStrings(6, 12).next() + " " + Generators.letterStrings(6, 12).next();
+            var half = Generators.letterStrings(6, 12).next() + " " + Generators.letterStrings(6, 12).next() + " ";
             serveAReply();
             try (var follower = open()) {
                 var following = follow(follower);

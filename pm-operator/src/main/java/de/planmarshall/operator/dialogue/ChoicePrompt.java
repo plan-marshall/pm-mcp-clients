@@ -1002,7 +1002,7 @@ public final class ChoicePrompt {
         var terminal = terminal();
         if (terminal != null) {
             try {
-                var secret = SecretReader.read(terminal, out, locale);
+                var secret = SecretReader.readAt(label + ": " + Glyphs.CHEVRON + " ", terminal, out);
                 try {
                     if (secret == null) {
                         throw left();

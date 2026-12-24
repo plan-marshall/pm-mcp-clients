@@ -51,7 +51,22 @@ public final class SecretReader {
      * @throws UserInterruptException if the operator presses {@code Ctrl+C} while typing
      */
     public static char @Nullable [] read(Terminal terminal, PrintWriter out, String locale) throws IOException {
-        out.print(MessageCatalogue.format(locale, "operator.credentials.secret_prompt", Map.of()));
+        return readAt(MessageCatalogue.format(locale, "operator.credentials.secret_prompt", Map.of()), terminal, out);
+    }
+
+    /**
+     * Reads a secret with the echo off at a prompt of the caller, which names the value it asks for.
+     *
+     * @param prompt   the prompt, written as it stands
+     * @param terminal the terminal the secret is read from
+     * @param out      the writer the prompt is written to
+     * @return the secret as {@link #read(Terminal, PrintWriter, String)} returns it, or {@code null}
+     *         when the input ended before a newline
+     * @throws IOException            if the terminal cannot be read
+     * @throws UserInterruptException if the operator presses {@code Ctrl+C} while typing
+     */
+    public static char @Nullable [] readAt(String prompt, Terminal terminal, PrintWriter out) throws IOException {
+        out.print(prompt);
         out.flush();
         var buffer = new Buffer();
         var originalAttributes = terminal.enterRawMode();

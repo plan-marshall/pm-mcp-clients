@@ -1115,9 +1115,9 @@ class OverviewFullScreenAppTest {
          * the entries before the first one left.
          *
          * @param firstLeft the position of the first entry the journal still holds
-         * @return the line of the row that is selected after the read
+         * @param expected  what the line of the selected row holds after the read
          */
-        private String selectedAfterTheJournalGaveUp(int firstLeft) throws IOException {
+        private void awaitHighlightAfterTheJournalGaveUp(int firstLeft, String expected) throws Exception {
             var entries = IntStream.rangeClosed(1, 6).mapToObj(seq -> text(seq, seq == 2 ? second : "entry " + seq))
                                 .toList();
             activityJson = ActivityKindsFixture.activity("", entries.toArray(String[]::new));
@@ -1129,24 +1129,20 @@ class OverviewFullScreenAppTest {
 
             send("reset", "{\"event\":\"reset\"}");
 
-            await("the read after reset", () -> entryTexts().size() == left.size());
-            return Objects.requireNonNull(app.stack().selected()).line();
+            await("the read after reset, with the highlight on " + expected, () -> entryTexts().size() == left.size()
+                                && Objects.requireNonNull(app.stack().selected()).line().contains(expected));
         }
 
         @Test
         @DisplayName("the highlight stays on its entry when a read answers without the oldest entries")
         void keepsTheHighlightOnItsEntry() throws Exception {
-            var selected = selectedAfterTheJournalGaveUp(2);
-
-            assertTrue(selected.contains(second), selected);
+            awaitHighlightAfterTheJournalGaveUp(2, second);
         }
 
         @Test
         @DisplayName("the highlight goes to the nearest entry left when its entry is gone")
         void movesTheHighlightToTheNearestEntry() throws Exception {
-            var selected = selectedAfterTheJournalGaveUp(4);
-
-            assertTrue(selected.contains("entry 4"), selected);
+            awaitHighlightAfterTheJournalGaveUp(4, "entry 4");
         }
 
         @Test

@@ -742,7 +742,7 @@ public final class StateDialogue {
         // The type says what is a secret; the name is the second guard, for a runtime that declares
         // such a value as a text.
         if (SECRET.equals(type.scalar()) || isSecret(name)) {
-            return askSecret(prompt, label, type);
+            return askSecret(prompt, secretLabel(name, label), type);
         }
         if (type.list()) {
             return askToggle(prompt, frame, name, label, type);
@@ -802,6 +802,13 @@ public final class StateDialogue {
             return true;
         }
         return "pat".equals(lower) || lower.endsWith("_pat") || lower.startsWith("pat_");
+    }
+
+    /** The label of a secret says that the value is not shown; the catalogue's own label of a token does so already. */
+    private String secretLabel(String name, String label) {
+        return "token".equals(name)
+                            ? label
+                            : MessageCatalogue.format(locale, "operator.dialogue.secret_field", Map.of("field", TerminalSanitizer.sanitizeLine(label)));
     }
 
     private String fieldLabel(String name) {

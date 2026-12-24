@@ -3188,7 +3188,9 @@ class WorkChatDialogueTest {
 
                 replyMayEnd.countDown();
 
-                var kept = term.awaitOutput(half, 2, 5000);
+                // The reply printed above the writing prompt draws that prompt again with the same text:
+                // only the row of the next first line, which begins with its word, shows that it was kept.
+                var kept = awaitRow(term, "you", half);
                 var postedBeforeEnter = List.copyOf(posted);
                 term.type(rest + "\n\n");
                 term.endOfInput();
@@ -3199,6 +3201,23 @@ class WorkChatDialogueTest {
                                     () -> assertEquals(2, posted.size(), posted.toString()),
                                     () -> assertTrue(posted.getLast().contains(half + rest), posted.getLast()));
             }
+        }
+
+        /** @return whether a row that begins with the word and ends with the text came on the screen in time */
+        private static boolean awaitRow(VirtualScreenTerminal term, String word, String text)
+                            throws InterruptedException {
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (term.screen().lines().stream().map(String::strip)
+                                .noneMatch(row -> row.startsWith(word) && row.endsWith(text))) {
+                if (System.nanoTime() > deadline) {
+                    return false;
+                }
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+                if (Thread.interrupted()) {
+                    throw new InterruptedException();
+                }
+            }
+            return true;
         }
 
         /**

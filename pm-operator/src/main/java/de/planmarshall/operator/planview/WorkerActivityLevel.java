@@ -230,7 +230,8 @@ public final class WorkerActivityLevel {
 
     /**
      * Names the entries the level holds now: an entry held before keeps its name, and a new one gets
-     * a name no entry had, so that no name moves to another entry.
+     * a name no entry had. Entries without a position that are equal in every member are told apart by
+     * their place from the end alone, so among those a name can pass to an equal one.
      *
      * @param held the names of the entries held before
      */
