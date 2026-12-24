@@ -55,6 +55,8 @@ final class ReviewDialogue {
     private final OperatorContext context;
     private final PrintWriter out;
     private final StartPrompt prompt;
+    /** The item this dialogue had the drafted plan made for, or {@code null} where it drafted none. */
+    private @Nullable String draftedFor;
     private final WorkActionsClient client;
     private final String epicId;
     private final String register;
@@ -145,7 +147,9 @@ final class ReviewDialogue {
         var itemLine = MessageCatalogue.format(prompt.locale(), "operator.actions.review.item",
                             Map.of("item", OutputSafety.stripControlSequences(item.itemId()),
                                                 "state", disposition));
-        prompt.raw(OperatorStyle.highlight(itemLine, disposition, OperatorStyle.stateRole(disposition), style,
+        // The colour follows the wire value; the word shown is the catalogue's.
+        var role = OperatorStyle.stateRole(item.disposition().value());
+        prompt.raw(OperatorStyle.highlight(itemLine, disposition, role, style,
                             itemLine.lastIndexOf(disposition)));
         field("control.review.statement", text(item));
         if (!item.rules().isEmpty()) {
@@ -215,21 +219,27 @@ final class ReviewDialogue {
             if (ChoicePrompt.isLeave(prompt.locale(), answer)) {
                 return null;
             }
+            var decision = decisionOf(offered, answer);
+            if (decision != null) {
+                return decision;
+            }
             if (answer.isEmpty()) {
                 prompt.line(Style.Role.ATTENTION, "operator.dialogue.enter_no_default", Map.of());
-                continue;
-            }
-            if (KEY_HELP.equals(answer)) {
+            } else if (KEY_HELP.equals(answer)) {
                 prompt.line("operator.actions.review.explain", Map.of("leave", leaveKey()));
-                continue;
+            } else {
+                notOffered(answer, keys);
             }
-            for (var entry : offered.entrySet()) {
-                if (entry.getKey().equalsIgnoreCase(answer)) {
-                    return entry.getValue();
-                }
-            }
-            notOffered(answer, keys);
         }
+    }
+
+    private static @Nullable Decision decisionOf(Map<String, Decision> offered, String answer) {
+        for (var entry : offered.entrySet()) {
+            if (entry.getKey().equalsIgnoreCase(answer)) {
+                return entry.getValue();
+            }
+        }
+        return null;
     }
 
     /** Wraps a prompt between its keys at the terminal's width; a run that asks nothing opens no terminal. */
@@ -249,13 +259,21 @@ final class ReviewDialogue {
     private ReviewResource promote(ReviewResource review, ReviewItemResource item) throws IOException {
         try {
             var current = review;
-            if (current.draftedPlan() == null) {
+            var waiting = current.draftedPlan();
+            if (waiting == null) {
                 working(text("control.review.drafting"));
                 current = client.promoteItem(epicId, register, item.itemId(), null);
+                draftedFor = item.itemId();
                 showDraftOf(current);
                 if (current.draftedPlan() == null) {
                     prompt.line(Style.Role.ATTENTION, "operator.actions.review.no_draft", Map.of());
                 }
+            } else if (!item.itemId().equals(draftedFor)) {
+                // The draft carries no item: one this dialogue did not draft for this item is named as
+                // what it is before staging is offered.
+                prompt.line(Style.Role.ATTENTION, "operator.actions.review.draft_waiting",
+                                    Map.of("plan", OutputSafety.stripControlSequences(waiting.planId())));
+                showDraft(waiting);
             }
             return confirmPlan(current, item);
         } catch (OperatorRefusedException refused) {
@@ -274,7 +292,7 @@ final class ReviewDialogue {
             if (draft == null) {
                 return current;
             }
-            var answer = prompt.askRaw(question, STATE_ID, text("control.review.stage"), epicId);
+            var answer = prompt.askInline(wrapped(question), STATE_ID, text("control.review.stage"), epicId);
             leaveIf(answer);
             if (answer.isEmpty()) {
                 return stage(current, item, draft.planId());
@@ -299,9 +317,15 @@ final class ReviewDialogue {
     private ReviewResource stage(ReviewResource drafted, ReviewItemResource item, String planId) throws IOException {
         try {
             var staged = client.stagePlan(epicId, register);
-            prompt.line(Style.Role.DONE, "operator.actions.review.promoted",
-                                Map.of("item", OutputSafety.stripControlSequences(item.itemId()),
-                                                    "plan", OutputSafety.stripControlSequences(planId)));
+            var plan = OutputSafety.stripControlSequences(planId);
+            if (item.itemId().equals(draftedFor)) {
+                prompt.line(Style.Role.DONE, "operator.actions.review.promoted",
+                                    Map.of("item", OutputSafety.stripControlSequences(item.itemId()), "plan", plan));
+            } else {
+                // Which item an earlier draft was made for is not known here: only the plan is named.
+                prompt.line(Style.Role.DONE, "operator.actions.review.staged", Map.of("plan", plan));
+            }
+            draftedFor = null;
             return staged;
         } catch (OperatorRefusedException refused) {
             return failed(drafted, refused);
@@ -316,9 +340,17 @@ final class ReviewDialogue {
                 return null;
             }
             working(text("control.review.redrafting"));
-            return client.promoteItem(epicId, register, item.itemId(), words);
+            var redrafted = client.promoteItem(epicId, register, item.itemId(), words);
+            draftedFor = item.itemId();
+            return redrafted;
         };
-        var proposed = instruct.send();
+        ReviewResource proposed;
+        try {
+            proposed = instruct.send();
+        } catch (OperatorRefusedException refused) {
+            // A refused redraft leaves the draft that stands.
+            return failed(drafted, refused);
+        }
         if (proposed == null) {
             return drafted;
         }
@@ -366,11 +398,10 @@ final class ReviewDialogue {
      */
     private ReviewResource readBack(ReviewResource proposed, Instruction again) throws IOException {
         var current = proposed;
-        var instructAgain = key("instruct_again");
-        var discard = key("discard");
-        var question = text("operator.actions.review.accept_prompt") + GAP + instructAgain + ") "
-                            + text("operator.actions.review.act.instruct_again") + GAP + discard + ") "
-                            + text("operator.actions.review.act.discard") + TAIL;
+        var keys = new ReadBackKeys(key("instruct_again"), key("discard"));
+        var question = wrapped(text("operator.actions.review.accept_prompt") + GAP + keys.instructAgain() + ") "
+                            + text("operator.actions.review.act.instruct_again") + GAP + keys.discard() + ") "
+                            + text("operator.actions.review.act.discard") + TAIL);
         ReviewReadBackResource shown = null;
         while (true) {
             var readBack = current.readBack();
@@ -381,24 +412,51 @@ final class ReviewDialogue {
                 showChange(readBack.before(), readBack.after());
                 shown = readBack;
             }
-            var answer = prompt.askRaw(question, STATE_ID, text("control.review.accept"), epicId);
+            var answer = prompt.askInline(question, STATE_ID, text("control.review.accept"), epicId);
             leaveIf(answer);
-            if (answer.isEmpty()) {
-                return client.acceptReadBack(epicId, register);
+            var step = readBackAnswer(current, answer, keys, again);
+            if (step.done()) {
+                return step.review();
             }
-            if (discard.equalsIgnoreCase(answer)) {
-                return client.discardReadBack(epicId, register);
-            }
-            if (instructAgain.equalsIgnoreCase(answer)) {
-                var next = again.send();
-                current = next != null ? next : current;
-            } else if (KEY_HELP.equals(answer)) {
-                prompt.line("operator.actions.review.explain_read_back", Map.of());
-            } else {
-                notOffered(answer, KEY_ENTER + ", " + instructAgain + ", " + discard + ", " + KEY_HELP + ", "
-                                    + leaveKey());
-            }
+            current = step.review();
         }
+    }
+
+    /** The keys of the read-back beside {@code Enter}. */
+    private record ReadBackKeys(String instructAgain, String discard) {
+    }
+
+    /** The review after one answer to the read-back, and whether the read-back is decided with it. */
+    private record ReadBackStep(ReviewResource review, boolean done) {
+    }
+
+    /**
+     * Takes one answer to the read-back. A refused act is said and leaves the read-back as it stood,
+     * so that it is asked again.
+     */
+    private ReadBackStep readBackAnswer(ReviewResource current, String answer, ReadBackKeys keys, Instruction again)
+                        throws IOException {
+        try {
+            if (answer.isEmpty()) {
+                return new ReadBackStep(client.acceptReadBack(epicId, register), true);
+            }
+            if (keys.discard().equalsIgnoreCase(answer)) {
+                return new ReadBackStep(client.discardReadBack(epicId, register), true);
+            }
+            if (keys.instructAgain().equalsIgnoreCase(answer)) {
+                var next = again.send();
+                return new ReadBackStep(next != null ? next : current, false);
+            }
+        } catch (OperatorRefusedException refused) {
+            return new ReadBackStep(failed(current, refused), false);
+        }
+        if (KEY_HELP.equals(answer)) {
+            prompt.line("operator.actions.review.explain_read_back", Map.of());
+        } else {
+            notOffered(answer, KEY_ENTER + ", " + keys.instructAgain() + ", " + keys.discard() + ", " + KEY_HELP
+                                + ", " + leaveKey());
+        }
+        return new ReadBackStep(current, false);
     }
 
     private void showChange(@Nullable String before, @Nullable String after) {
@@ -422,7 +480,10 @@ final class ReviewDialogue {
     }
 
     private String askWords(String key) {
-        return prompt.askRaw("  " + text(key) + StartPrompt.SUFFIX, STATE_ID, text(key), epicId);
+        // The leave key leaves here as at every prompt: nothing is sent (03-dialogues.adoc#keys).
+        var words = prompt.askInline("  " + text(key) + StartPrompt.SUFFIX, STATE_ID, text(key), epicId);
+        leaveIf(words);
+        return words;
     }
 
     /** Names an act the runtime refused and leaves the review as it was. */

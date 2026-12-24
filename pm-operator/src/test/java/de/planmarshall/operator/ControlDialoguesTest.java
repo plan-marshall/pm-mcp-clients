@@ -776,6 +776,24 @@ class ControlDialoguesTest {
         assertTrue(text.contains("e cancelled and archived"), text);
     }
 
+    @ParameterizedTest(name = "answered {0}, {1} request(s) to cancel the run")
+    @CsvSource({"n,0", "y,1"})
+    @DisplayName("cancelling the awaited run of an epic names what follows and is sent only once confirmed")
+    void epicCancelRunIsConfirmedFirst(String answer, int sent) throws Exception {
+        var server = fixture.start((request, response) -> response.json(200, EPIC_ACTIONS));
+        virtual.type(answer + "\n");
+
+        assertEquals(0, dialogue("epic", "e", "cancel_run"), out.toString());
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertTrue(text.contains("The runs of the head are cancelled on the provider"), text),
+                            () -> assertTrue(text.contains("Cancel the CI run"), text),
+                            () -> assertEquals(sent, server.requests().stream()
+                                                .filter(request -> request.target().endsWith("/actions/cancel_run"))
+                                                .count(), text));
+    }
+
     @Test
     @DisplayName("cancelling an epic can let its plans run on")
     void workActionCancelEpicKeepsPlans() throws Exception {

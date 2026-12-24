@@ -126,7 +126,7 @@ final class StartApi {
      * @throws IOException on transport failure, a refused read, or an answer that is not the list
      */
     List<UnclaimedLessonSummary> unclaimedLessons(String project) throws IOException {
-        var response = send(HttpRequest.get("/api/v1/projects/" + OperatorUrlUtil.encodePathSegment(project)
+        var response = send(HttpRequest.get(PROJECTS + OperatorUrlUtil.encodePathSegment(project)
                             + "/sources/lessons"));
         if (response.status() != 200) {
             throw new OperatorRefusedException("unclaimed lessons", response);

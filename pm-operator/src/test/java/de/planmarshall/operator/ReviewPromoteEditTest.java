@@ -34,6 +34,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
@@ -159,6 +161,68 @@ class ReviewPromoteEditTest {
         assertAll(
                             () -> assertEquals(List.of(PROMOTE, STAGE, STAGE), sent, out.toString()),
                             () -> assertTrue(out.toString().contains("F-1 promoted"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("a draft that waited before this promote is named as such, and staging names the plan, not the item")
+    void waitingDraftIsNotClaimedForTheItem() throws Exception {
+        var server = fixture.start((request, response) -> response.json(200,
+                            review(request.target().endsWith(STAGE) ? "promoted" : "open", DRAFT)));
+
+        run("en_US.UTF-8", "p\n\nq\n");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(List.of(STAGE + " {\"register\":\"findings\"}"), acts(server), text),
+                            () -> assertTrue(text.contains("A plan drafted before is still waiting: "), text),
+                            () -> assertTrue(text.contains(" staged"), text),
+                            () -> assertFalse(text.contains("F-1 promoted"), text));
+    }
+
+    @ParameterizedTest(name = "{0} at the instruction prompt after {1}")
+    @CsvSource({"en_US.UTF-8,q,e", "de_DE.UTF-8,v,i", "en_US.UTF-8,q,p|e", "de_DE.UTF-8,v,p|i"})
+    @DisplayName("the leave key at an instruction prompt leaves, and no instruction is sent")
+    void leaveKeyAtTheInstructionPromptSendsNothing(String lang, String leave, String way) throws Exception {
+        var server = serve();
+
+        assertEquals(0, run(lang, way.replace('|', '\n') + "\n" + leave + "\n"));
+
+        assertTrue(acts(server).stream().noneMatch(act -> act.contains("instruction")), acts(server).toString());
+    }
+
+    @Test
+    @DisplayName("a refused redraft is said and keeps the draft that stands: Enter stages it")
+    void refusedRedraftKeepsTheDraft() throws Exception {
+        var server = fixture.start((request, response) -> {
+            var path = request.target();
+            if (path.endsWith(PROMOTE) && request.bodyText().contains("instruction")) {
+                response.json(409, "{\"error\":{\"code\":\"conflict\",\"message\":\"the ledger moved\"}}");
+            } else if (path.endsWith(STAGE)) {
+                response.json(200, review("promoted", ""));
+            } else {
+                response.json(200, review("open", path.endsWith(PROMOTE) ? DRAFT : ""));
+            }
+        });
+
+        run("en_US.UTF-8", "p\ne\n" + words() + "\n\nq\n");
+
+        var sent = acts(server).stream().map(act -> act.substring(0, act.indexOf(' '))).toList();
+        assertAll(
+                            () -> assertEquals(List.of(PROMOTE, PROMOTE, STAGE), sent, out.toString()),
+                            () -> assertTrue(out.toString().contains("F-1 promoted"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("every prompt of the promote ends in one mark")
+    void promptsEndInOneMark() throws Exception {
+        serve();
+
+        run("en_US.UTF-8", "p\ne\n" + words() + "\n\nb\nq\n");
+
+        var plain = out.toString().replaceAll("\u001B\\[[0-9;]*m", "").replaceAll("\\s+", " ");
+        assertAll(
+                            () -> assertTrue(plain.contains("Stage it? [Enter]"), plain),
+                            () -> assertFalse(plain.contains("\u203a \u203a"), plain));
     }
 
     private int run(String lang, String keys) throws IOException {

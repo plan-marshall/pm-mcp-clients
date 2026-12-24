@@ -9,7 +9,9 @@
  */
 package de.planmarshall.operator.dialogue;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -73,6 +75,30 @@ class PromptWrapTest {
         var wrapped = PromptWrap.betweenKeys(prompt, 0);
 
         assertEquals(segment + NL + segment + "   › ", wrapped);
+    }
+
+    @Test
+    @DisplayName("the width is measured in terminal cells: a label of wide characters wraps although its code points fit")
+    void wideCharactersCountTheirCells() {
+        var prompt = "\u754c".repeat(30) + "? [Enter]   l) later   ?   \u203a ";
+
+        var wrapped = PromptWrap.betweenKeys(prompt, 80);
+
+        assertEquals(2, wrapped.lines().count(), wrapped);
+    }
+
+    @Test
+    @DisplayName("an indented prompt keeps every row with its indent within the width")
+    void indentedRowsStayWithinTheWidth() {
+        var prompt = "a) " + "x".repeat(30) + "   b) " + "y".repeat(30) + "   c) " + "z".repeat(30) + "   ?   \u203a ";
+
+        var wrapped = PromptWrap.indented(prompt, 80, "  ");
+
+        assertAll(
+                            () -> assertTrue(wrapped.lines().count() > 1, wrapped),
+                            () -> assertTrue(wrapped.lines().allMatch(row -> row.startsWith("  a) ")
+                                                || row.startsWith("  b) ") || row.startsWith("  c) ")), wrapped),
+                            () -> assertTrue(wrapped.lines().allMatch(row -> row.length() <= 80), wrapped));
     }
 
     @Test

@@ -299,9 +299,7 @@ final class HoldDialogue {
         if (!prompt.asks()) {
             return INDENT + row;
         }
-        var columns = prompt.reader().getTerminal().getColumns();
-        var rows = PromptWrap.betweenKeys(row, columns < 1 ? columns : Math.max(1, columns - INDENT.length()));
-        return INDENT + rows.replace(System.lineSeparator(), System.lineSeparator() + INDENT);
+        return PromptWrap.indented(row, prompt.reader().getTerminal().getColumns(), INDENT);
     }
 
     /**

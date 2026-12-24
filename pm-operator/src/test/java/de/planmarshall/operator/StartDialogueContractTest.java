@@ -20,6 +20,7 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -215,6 +216,28 @@ class StartDialogueContractTest {
                             () -> assertFalse(outcome.rendered().contains("b) back"), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("b is not offered here"), outcome.rendered()),
                             () -> assertEquals(List.of(), followed, outcome.rendered()));
+    }
+
+    @Test
+    @DisplayName("the lesson list is read for the project the resumed entry belongs to, not for the one the call names")
+    void lessonsComeFromTheEntrysProject() throws Exception {
+        var owner = "own" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var lessonEntry = new EntryResource(ENTRY, EntryKind.PLAN, owner, StartState.SOURCES, null, null, List.of(),
+                            List.of(SourceKindOffer.available(SourceKind.LESSON)), false, false, "start.chat.waits",
+                            null, List.of(), null);
+        var sources = state(lessonEntry, null, List.of());
+        var read = new ArrayList<String>();
+
+        var outcome = run((request, response) -> {
+            if (request.target().endsWith("/sources/lessons")) {
+                read.add(request.target());
+                response.json(200, "{\"lessons\":[]}");
+            } else {
+                response.json(200, sources.toJson());
+            }
+        }, "l\nq\n", "plan", "add", "--project", project(), "--entry", ENTRY);
+
+        assertEquals(List.of("/api/v1/projects/" + owner + "/sources/lessons"), read, outcome.rendered());
     }
 
     private static String project() {

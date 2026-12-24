@@ -11,7 +11,10 @@ package de.planmarshall.operator.dialogue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 import lombok.experimental.UtilityClass;
+
+import de.planmarshall.operator.tui.TuiLayout;
 
 /**
  * Wraps the prompt line of a dialogue between its keys
@@ -29,6 +32,9 @@ public class PromptWrap {
     /** The width a prompt is wrapped to where the terminal reports none. */
     public static final int DEFAULT_WIDTH = 80;
 
+    /** The separator as the pattern a prompt is split at. */
+    private static final Pattern BETWEEN = Pattern.compile(SEPARATOR, Pattern.LITERAL);
+
     /** The cells kept free behind the mark, so that a short answer stays on the mark's row. */
     private static final int INPUT_CELLS = 4;
 
@@ -45,8 +51,22 @@ public class PromptWrap {
         if (cells(prompt) + INPUT_CELLS <= columns) {
             return prompt;
         }
-        var rows = rows(List.of(prompt.split(SEPARATOR, -1)), columns);
+        var rows = rows(List.of(BETWEEN.split(prompt, -1)), columns);
         return String.join(System.lineSeparator(), rows);
+    }
+
+    /**
+     * Wraps a prompt between its segments, every row behind the same indent.
+     *
+     * @param prompt the prompt in one row, its segments {@link #SEPARATOR} apart
+     * @param width  the terminal's width in cells; a value below one means {@link #DEFAULT_WIDTH}
+     * @param indent what stands before every row
+     * @return the indented prompt, wrapped so that a row with its indent stays within the width
+     */
+    public static String indented(String prompt, int width, String indent) {
+        var columns = width < 1 ? DEFAULT_WIDTH : width;
+        var rows = betweenKeys(prompt, Math.max(1, columns - cells(indent)));
+        return indent + rows.replace(System.lineSeparator(), System.lineSeparator() + indent);
     }
 
     private static List<String> rows(List<String> segments, int columns) {
@@ -96,6 +116,6 @@ public class PromptWrap {
     }
 
     private static int cells(String text) {
-        return text.codePointCount(0, text.length());
+        return TuiLayout.displayWidth(text);
     }
 }

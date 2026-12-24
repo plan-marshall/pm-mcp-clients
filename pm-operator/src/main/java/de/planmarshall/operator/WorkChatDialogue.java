@@ -1228,6 +1228,9 @@ final class WorkChatDialogue {
             } else if (resolvedProject != null && !resolvedProject.isBlank()) {
                 prompt.line("control.chat.follow_up.opened",
                                     Map.of(KEY_PROJECT, OutputSafety.stripControlSequences(resolvedProject)));
+            } else if (openedEntry != null) {
+                prompt.line("operator.actions.chat.follow_up_opened_entry_no_project",
+                                    Map.of("entry", OutputSafety.stripControlSequences(openedEntry)));
             } else {
                 prompt.line("operator.actions.chat.follow_up_opened_no_project", Map.of());
             }

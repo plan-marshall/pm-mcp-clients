@@ -154,7 +154,10 @@ final class WorkActionDialogue {
     private int execute(String action, @Nullable EpicResource epic) throws IOException {
         var actions = client.actions(kind, id);
         if (EPIC.equals(kind) && HOLD_ACTS.contains(action)) {
-            return "cancel_epic".equals(action) ? endEpic() : generic(action);
+            if ("cancel_epic".equals(action)) {
+                return endEpic();
+            }
+            return HoldActs.CANCEL_RUN.equals(action) ? cancelRun() : generic(action);
         }
         var availability = actions.action(action);
         if (availability == null) {
@@ -204,6 +207,19 @@ final class WorkActionDialogue {
     private int settings() throws IOException {
         var code = PlanSettingsDialogue.run(context, out, id, null, !prompt.asks());
         return code == StartPrompt.EXIT_INTERRUPTED ? 0 : code;
+    }
+
+    /**
+     * Cancels the awaited run of an epic's overdue wait. The act cannot be undone, so what follows it
+     * is named and it is confirmed before anything is sent ({@code 19-actions.adoc#holds}).
+     */
+    private int cancelRun() throws IOException {
+        prompt.raw("  " + MessageCatalogue.format(prompt.locale(), "operator.actions.hold.confirm_cancel_run",
+                            Map.of()));
+        var question = MessageCatalogue.format(prompt.locale(), "operator.actions.hold.confirm",
+                            Map.of(KEY_ACTION, HoldActs.label(prompt.locale(), HoldActs.CANCEL_RUN)));
+        var answer = prompt.askRaw(question, "control.hold", HoldActs.CANCEL_RUN, id);
+        return Answers.isYes(answer) ? generic(HoldActs.CANCEL_RUN) : 0;
     }
 
     private int generic(String action) throws IOException {

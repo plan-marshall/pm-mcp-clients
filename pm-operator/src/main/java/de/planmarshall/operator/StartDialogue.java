@@ -311,30 +311,46 @@ final class StartDialogue {
         var key = answer.toLowerCase(Locale.ROOT);
         var sourceKind = kindOfKey(key);
         if (sourceKind != null && offered(sourceKind)) {
-            switch (sourceKind) {
-                case DESCRIPTION -> addDescription();
-                case DOCUMENTS -> addDocument();
-                case ISSUE -> addExternal(SourceKind.ISSUE, "start.issue.field");
-                case LESSON -> addLesson();
-                case LOCAL_CHANGES -> addSource(new SourceIntent(SourceKind.LOCAL_CHANGES, null));
-                case PULL_REQUEST -> addExternal(SourceKind.PULL_REQUEST, "start.pr.field");
-            }
-            return;
+            addOfKind(sourceKind);
+        } else if (!otherSourceKey(entry, key)) {
+            // A kind the list does not offer, x without a source, and any other input change nothing.
+            notOffered(answer, sourceKeys(entry));
         }
+    }
+
+    private void addOfKind(SourceKind sourceKind) throws IOException {
+        switch (sourceKind) {
+            case DESCRIPTION -> addDescription();
+            case DOCUMENTS -> addDocument();
+            case ISSUE -> addExternal(SourceKind.ISSUE, "start.issue.field");
+            case LESSON -> addLesson();
+            case LOCAL_CHANGES -> addSource(new SourceIntent(SourceKind.LOCAL_CHANGES, null));
+            case PULL_REQUEST -> addExternal(SourceKind.PULL_REQUEST, "start.pr.field");
+        }
+    }
+
+    /**
+     * Takes a key of the sources prompt that names no kind: the chat, back or removing a source,
+     * each only where the prompt offers it.
+     *
+     * @return whether the key was one of them
+     */
+    private boolean otherSourceKey(EntryResource entry, String key) throws IOException {
         if (renderer.key(KEY_CHAT).equals(key) && entry.recipe() == null) {
             openChat();
-            return;
+            return true;
         }
         if (renderer.key(KEY_BACK).equals(key) && offersBack()) {
+            // Back from the sources of a recipe leaves the recipe: it is chosen again, as from its parameters.
+            recipeSelected = false;
             state = act(LINK_BACK, Map.of());
-            return;
+            return true;
         }
         if (renderer.key(StartRenderer.KEY_REMOVE_ONE).equals(key) && !entry.sources().isEmpty()) {
             removeSource();
-            return;
+            return true;
         }
-        // A kind the list does not offer, x without a source, and any other input change nothing.
-        notOffered(answer, sourceKeys(entry));
+        return false;
     }
 
     /**
@@ -342,9 +358,7 @@ final class StartDialogue {
      * like the first.
      */
     private String wrapped(String row) {
-        var columns = prompt.reader().getTerminal().getColumns();
-        var rows = PromptWrap.betweenKeys(row, columns < 1 ? columns : Math.max(1, columns - INDENT.length()));
-        return INDENT + rows.replace(System.lineSeparator(), System.lineSeparator() + INDENT);
+        return PromptWrap.indented(row, prompt.reader().getTerminal().getColumns(), INDENT);
     }
 
     /**
@@ -452,12 +466,14 @@ final class StartDialogue {
             addExternal(SourceKind.LESSON, "start.source.lesson");
             return;
         }
-        var lessons = api.unclaimedLessons(project);
+        // The lessons are those of the project the entry belongs to, which a resumed entry names itself.
+        var owner = entry().projectId();
+        var lessons = api.unclaimedLessons(owner);
         if (lessons.isEmpty()) {
             prompt.line(Style.Role.MUTED, "start.sources.no_lessons", Map.of());
             return;
         }
-        prompt.raw(INDENT + text("start.lesson.list", Map.of(KEY_PROJECT, OutputSafety.stripControlSequences(project))));
+        prompt.raw(INDENT + text("start.lesson.list", Map.of(KEY_PROJECT, OutputSafety.stripControlSequences(owner))));
         for (var index = 0; index < lessons.size(); index++) {
             var lesson = lessons.get(index);
             var age = text("start.lesson.age", Map.of("age",
