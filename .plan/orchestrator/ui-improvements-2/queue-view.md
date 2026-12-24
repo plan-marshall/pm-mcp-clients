@@ -4,9 +4,9 @@
 
 ## START HERE
 
-**Resume anchor**: PLAN-24 (#952) and PLAN-36 (#953) are running, PLAN-38 is emitted and waits for the operator's start (2026-12-24). PLAN-37 follows PLAN-36, PLAN-27 follows PLAN-24, PLAN-3 is parked; one slot is free. Next: drain the late landing message of PLAN-35 if it is still queued and archive its pair, then analyze the next landing. The Java 27 build waits for api.adoptium.net (403); after that the build of main at c2b1d23e runs once more. After PLAN-36: one trivial documentation pull request for the page headers. After PLAN-24: read the held prompt again. Open for the operator: report the review gate's count to plan-marshall, ask the daemon's owner about detail_link (owner-register.md), close #934 and remove the worktree 28-gate-reformat with its branch.
+**Resume anchor**: PLAN-24 (#952) and PLAN-36 (#953) are running, PLAN-38 is emitted and waits for the operator's start (2026-12-24). PLAN-37 follows PLAN-36, PLAN-27 follows PLAN-24, PLAN-3 is parked; one slot is free. Next: analyze the next landing. The Java 27 build waits for api.adoptium.net (403); after that the build of main at c2b1d23e runs once more. After PLAN-36: one trivial documentation pull request for the page headers. After PLAN-24: read the held prompt again. Open for the operator: report the review gate's count to plan-marshall, ask the daemon's owner about detail_link (owner-register.md), close #934 and remove the worktree 28-gate-reformat with its branch.
 **Phase**: orchestrating
-**Archived**: 31 rows in queue/archive/, 31 files in plans/archive/ and 3 charters in workstreams/archive/
+**Archived**: 32 rows in queue/archive/, 32 files in plans/archive/ and 3 charters in workstreams/archive/
 **Running**:
 - PLAN-24 (WS-04)
 - PLAN-36 (WS-07)
@@ -15,7 +15,6 @@
 **Queue** (staged, in order):
 1. PLAN-27 (WS-04)
 2. PLAN-37 (WS-07)
-- PLAN-35 (WS-06) — plan=35-live-activity-and-mark-leftovers — PR 951 — landing=landings/PLAN-35.md — status: shipped
 - PLAN-38 (WS-06) — status: launched
 
 ## Ordered Queue
