@@ -2062,7 +2062,7 @@ public final class PlanCommand implements Callable<Integer> {
                 var group = PlanSettingsDialogue.groupOf(entry.aspect());
                 commands.add(PlanSettingsDialogue.GROUP_INTEGRATIONS.equals(group)
                                     ? VERB_SETTINGS + planId + " --set "
-                                                        + OutputSafety.stripControlSequences(entry.aspect()) + "=\u2026"
+                                    + OutputSafety.stripControlSequences(entry.aspect()) + "=" + Glyphs.ELLIPSIS
                                     : "config " + group + " --plan " + planId);
             }
             return commands;

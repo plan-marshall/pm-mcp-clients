@@ -78,7 +78,7 @@ public class OperatorStyle {
         int warning = value.indexOf(Glyphs.WARN);
         return warning < 0 ? value
                             : value.substring(0, warning)
-                                                + style.paint(Style.Role.ATTENTION, value.substring(warning));
+                            + style.paint(Style.Role.ATTENTION, value.substring(warning));
     }
 
     /**

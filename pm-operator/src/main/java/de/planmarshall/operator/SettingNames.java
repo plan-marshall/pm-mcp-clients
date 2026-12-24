@@ -38,7 +38,7 @@ class SettingNames {
         }
         return dot < 0 ? MessageCatalogue.format(locale, key, Map.of())
                             : MessageCatalogue.format(locale, key, Map.of("name",
-                                                OutputSafety.stripControlSequences(aspect.substring(dot + 1))));
+                            OutputSafety.stripControlSequences(aspect.substring(dot + 1))));
     }
 
     /**

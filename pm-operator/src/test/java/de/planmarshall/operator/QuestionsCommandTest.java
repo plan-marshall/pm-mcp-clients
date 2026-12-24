@@ -159,7 +159,7 @@ class QuestionsCommandTest {
                         "en, costly, recommended:, false", "en, irreversible, recommended:, false"})
     @DisplayName("questions lists the recommendation of a decision that can be undone (TE-165)")
     void questionsListTheRecommendation(String locale, String reversibility, String word, boolean shown)
-                        throws IOException {
+                        throws Exception {
         var label = Generators.letterStrings(8, 20).next();
         serveDecisions("""
                             [{"id":"Q-007","subject":"plan fix-relay","plan":"fix-relay","title":"t","blocks":"plan",
@@ -177,7 +177,7 @@ class QuestionsCommandTest {
 
     @Test
     @DisplayName("questions prints the full address where a short id is open in several scopes (TE-164)")
-    void questionsPrintTheFullAddressOfASharedId() throws IOException {
+    void questionsPrintTheFullAddressOfASharedId() throws Exception {
         serveDecisions("""
                             [{"id":"Q-004","scope":"plan","subject":"plan fix-relay","plan":"fix-relay","title":"a"},
                              {"id":"Q-004","scope":"epic","subject":"epic storage-v2","title":"b"},

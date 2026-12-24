@@ -730,8 +730,8 @@ public final class AnswerCommand implements Callable<Integer> {
         styled(out, Style.Role.DONE, ACTION_DECLINE.equals(act)
                             ? MessageCatalogue.format(locale, "operator.decision.declined", Map.of(ID_KEY, envelope.id()))
                             : MessageCatalogue.format(locale, "operator.decision.waived", Map.of(
-                                                GATE_KEY, waiverGate(envelope, locale),
-                                                PLAN_KEY, planNoun(envelope, locale))));
+                            GATE_KEY, waiverGate(envelope, locale),
+                            PLAN_KEY, planNoun(envelope, locale))));
     }
 
     /**
@@ -1146,7 +1146,7 @@ public final class AnswerCommand implements Callable<Integer> {
             var current = readAgain(session.runtime(), envelope);
             if (current == null) {
                 session.out().println(MessageCatalogue.format(session.locale(), showing.refused()
-                                    ? "operator.decision.closed_meanwhile" : "operator.decision.chat_closed",
+                                                        ? "operator.decision.closed_meanwhile" : "operator.decision.chat_closed",
                                     Map.of(ID_KEY, envelope.id())));
                 session.out().flush();
                 return showing.refused() ? 1 : 0;
@@ -2532,8 +2532,8 @@ public final class AnswerCommand implements Callable<Integer> {
         var interpPath = resolveDecisionPath(OperatorUrlUtil.encodePathSegment(envelope.id())) + PATH_INTERPRET;
         // The line stands before the request leaves: a model reads the words, which takes its time.
         try (var _ = WorkingLine.show(target, OperatorStyle.of(context), MessageCatalogue.format(session.locale(),
-                            "decision.interpret.working", Map.of(ROLE_KEY, ROLE_INTERPRET)),
-                            !type.startsWith(Terminal.TYPE_DUMB))) {
+                                                     "decision.interpret.working", Map.of(ROLE_KEY, ROLE_INTERPRET)),
+                                 !type.startsWith(Terminal.TYPE_DUMB))) {
             var interpRes = session.runtime().send(HttpRequest.json("POST", interpPath,
                                 JsonTree.write(Map.of(WORDS_KEY, words))));
             if (interpRes.status() != 200) {

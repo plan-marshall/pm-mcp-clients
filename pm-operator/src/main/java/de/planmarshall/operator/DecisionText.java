@@ -96,7 +96,7 @@ class DecisionText {
         var matcher = DEPENDENCY.matcher(clean);
         return matcher.matches()
                             ? MessageCatalogue.format(locale, "decision.part.depends_on", Map.of(
-                                                "n", Integer.parseInt(matcher.group(1)), "answer", matcher.group(2)))
+                            "n", Integer.parseInt(matcher.group(1)), "answer", matcher.group(2)))
                             : clean;
     }
 
@@ -124,7 +124,7 @@ class DecisionText {
         var indent = " ".repeat(TuiLayout.displayWidth(lead));
         var room = Math.max(1, columns - indent.length());
         var rows = new ArrayList<String>();
-        for (int from = 0; from < text.length();) {
+        for (int from = 0; from < text.length(); ) {
             var to = rowEnd(text, from, room);
             var row = text.substring(from, to).stripTrailing();
             rows.add((rows.isEmpty() ? lead : indent) + row);
@@ -141,7 +141,7 @@ class DecisionText {
     private static int rowEnd(String text, int from, int room) {
         var cells = 0;
         var blank = -1;
-        for (int i = from; i < text.length();) {
+        for (int i = from; i < text.length(); ) {
             var next = i + Character.charCount(text.codePointAt(i));
             cells += TuiLayout.displayWidth(text.substring(i, next));
             if (cells > room && i > from) {
@@ -157,7 +157,7 @@ class DecisionText {
 
     private static String marks(String row, int offset, boolean[] marked) {
         var marks = new StringBuilder();
-        for (int i = 0; i < row.length();) {
+        for (int i = 0; i < row.length(); ) {
             var next = i + Character.charCount(row.codePointAt(i));
             marks.append((marked[offset + i] ? "^" : " ").repeat(TuiLayout.displayWidth(row.substring(i, next))));
             i = next;

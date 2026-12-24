@@ -202,7 +202,7 @@ class OverviewExplorerKeysTest {
 
         @Test
         @DisplayName("opened at a project, the explorer shows that project's actions; an unknown project leaves the root")
-        void opensAtTheActionsOfAProject() throws IOException {
+        void opensAtTheActionsOfAProject() throws Exception {
             var at = at(second);
             var unknown = at("no-" + second);
 

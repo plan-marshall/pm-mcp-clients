@@ -218,7 +218,7 @@ class StartDialogueTest {
                                                 .anyMatch(line -> line.matches(" {4}\\S+ +\\+\\d+ +\u2212\\d+")), rendered),
                             () -> assertTrue(question > preview, rendered),
                             () -> assertTrue(outcome.requests().stream()
-                                                .anyMatch(request -> request.target().endsWith("/links/add_local_changes")),
+                                                                    .anyMatch(request -> request.target().endsWith("/links/add_local_changes")),
                                                 rendered));
     }
 
@@ -231,7 +231,7 @@ class StartDialogueTest {
         assertAll(
                             () -> assertTrue(rendered.contains("z is not offered here: Enter, n, ?, q"), rendered),
                             () -> assertFalse(outcome.requests().stream()
-                                                .anyMatch(request -> request.target().endsWith("/links/add_local_changes")),
+                                                                    .anyMatch(request -> request.target().endsWith("/links/add_local_changes")),
                                                 rendered),
                             () -> assertTrue(rendered.contains("Left the start"), rendered));
     }
@@ -280,7 +280,7 @@ class StartDialogueTest {
                             () -> assertTrue(rendered.contains("Local changes of " + PROJECT + " against "), rendered),
                             () -> assertFalse(rendered.contains("Add the local changes?"), rendered),
                             () -> assertTrue(outcome.requests().stream()
-                                                .anyMatch(request -> request.target().endsWith("/links/add_local_changes")),
+                                                                    .anyMatch(request -> request.target().endsWith("/links/add_local_changes")),
                                                 rendered));
     }
 
@@ -362,7 +362,7 @@ class StartDialogueTest {
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertTrue(outcome.requests().stream()
-                                                .anyMatch(request -> request.target().startsWith("/api/v1/epics/relay-hardening")),
+                                                                    .anyMatch(request -> request.target().startsWith("/api/v1/epics/relay-hardening")),
                                                 outcome.rendered()));
     }
 

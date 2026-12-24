@@ -237,7 +237,7 @@ final class PlanSettingsDialogue {
         // are asked first, so a refused value is asked again.
         prompt.line("control.settings.refused",
                             Map.of("value", chosen.value() != null ? SettingNames.value(prompt.locale(), chosen.value())
-                                                : SettingNames.aspect(prompt.locale(), aspect),
+                                                                    : SettingNames.aspect(prompt.locale(), aspect),
                                                 "reason", refusalReason(answer)));
     }
 

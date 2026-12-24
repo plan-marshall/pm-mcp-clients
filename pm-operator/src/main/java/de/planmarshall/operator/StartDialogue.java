@@ -420,7 +420,7 @@ final class StartDialogue {
             var path = paths.get(index);
             prompt.raw(INDENT + INDENT + path + " ".repeat(width - TuiLayout.displayWidth(path))
                                 + String.format(Locale.ROOT, " %7s %7s", "+" + file.additions(),
-                                                    Glyphs.MINUS + file.deletions()));
+                                Glyphs.MINUS + file.deletions()));
         }
     }
 

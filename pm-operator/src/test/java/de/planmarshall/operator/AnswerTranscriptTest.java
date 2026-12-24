@@ -17,7 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
-
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -35,6 +34,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
+import java.util.regex.Pattern;
 import org.jline.terminal.Size;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.impl.DumbTerminal;
@@ -367,7 +367,7 @@ class AnswerTranscriptTest {
                 join(runner, terminal);
 
                 assertTrue(out.toString().replaceAll("\u001b\\[[0-9;]*m", "").lines()
-                                    .anyMatch(line -> line.matches(".*interpret is reading your answer  \\d:\\d\\d")),
+                                                        .anyMatch(line -> line.matches(".*interpret is reading your answer  \\d:\\d\\d")),
                                     out.toString());
             }
         }
@@ -980,7 +980,7 @@ class AnswerTranscriptTest {
     }
 
     private static int count(String text, String needle) {
-        return text.split(java.util.regex.Pattern.quote(needle), -1).length - 1;
+        return text.split(Pattern.quote(needle), -1).length - 1;
     }
 
     private static String reading(String type, String text, String... passages) {

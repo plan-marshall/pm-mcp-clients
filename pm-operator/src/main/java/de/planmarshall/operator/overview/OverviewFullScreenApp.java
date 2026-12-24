@@ -605,7 +605,7 @@ public final class OverviewFullScreenApp {
         new OverviewKeyHandler().openProjectMenu();
     }
 
-    void loadInitialEnded(RuntimeClient runtime,List<TuiRow> rootRows, List<ProjectSummary> projects) {
+    void loadInitialEnded(RuntimeClient runtime, List<TuiRow> rootRows, List<ProjectSummary> projects) {
         stack.replaceRoot(ProjectsOverviewLevel.level(locale), rootRows, null);
         String targetProject = initialSelection.project();
         if ((targetProject == null || targetProject.isBlank()) && !projects.isEmpty()) {
