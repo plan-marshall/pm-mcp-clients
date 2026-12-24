@@ -604,10 +604,10 @@ class StartDialogueTest {
         var recipeAudit = run(StandardScenarios.START_SOURCES, "\nh\nq\n",
                             "recipe", "run", "audit", "--project", PROJECT);
         assertAll(
-                            () -> assertTrue(planWithDesc.contains("Continue   Chat"), planWithDesc),
-                            () -> assertTrue(planWithPullRequest.contains("Continue   Chat"), planWithPullRequest),
-                            () -> assertTrue(epicWithDesc.contains("Continue   Chat"), epicWithDesc),
-                            () -> assertFalse(recipeAudit.contains("Continue   Chat"), recipeAudit),
+                            () -> assertTrue(planWithDesc.contains("h) Chat   Enter) Continue"), planWithDesc),
+                            () -> assertTrue(planWithPullRequest.contains("h) Chat   Enter) Continue"), planWithPullRequest),
+                            () -> assertTrue(epicWithDesc.contains("h) Chat   Enter) Continue"), epicWithDesc),
+                            () -> assertFalse(recipeAudit.contains("h) Chat   Enter) Continue"), recipeAudit),
                             () -> assertTrue(recipeAudit.contains("h is not offered here"), recipeAudit));
     }
 
@@ -629,7 +629,7 @@ class StartDialogueTest {
         }, "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         assertAll(
                             () -> assertTrue(sourceRendered.contains("untrusted"), sourceRendered),
-                            () -> assertTrue(sourceRendered.contains("Continue   Chat"), sourceRendered),
+                            () -> assertTrue(sourceRendered.contains("h) Chat   Enter) Continue"), sourceRendered),
                             () -> assertTrue(chatRendered.contains("untrusted"), chatRendered));
     }
 

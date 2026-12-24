@@ -71,6 +71,7 @@ final class WorkChatDialogue {
     private static final String KEY_PLAN = "plan";
     private static final String KEY_VERSION = "version";
     private static final String KEY_PROJECT = "project";
+    private static final String KEY_ENTRY = "entry";
     private static final String KEY_CHAT_LEFT = "operator.actions.chat.left";
     private static final String KEY_CHAT_NEW_COMMAND = "operator.actions.chat.new_command";
     private static final String KEY_NOT_OFFERED = "operator.dialogue.not_offered";
@@ -1219,11 +1220,20 @@ final class WorkChatDialogue {
                         ChatLoopState loop) throws IOException {
         var cleanSubject = OutputSafety.stripControlSequences(displaySubject);
         if (loop.endedChat) {
-            client.chatProposal(kind, subjectId, proposal.turnId(), true);
+            var applied = client.chatProposal(kind, subjectId, proposal.turnId(), true).proposal();
+            var openedEntry = applied != null ? applied.entryId() : null;
             var resolvedProject = client.endedProject(kind, subjectId);
-            if (resolvedProject != null && !resolvedProject.isBlank()) {
+            if (resolvedProject != null && !resolvedProject.isBlank() && openedEntry != null) {
+                // The runtime names the entry the follow-up opened: the id is what `plan add --entry` takes.
+                prompt.line("control.chat.follow_up.opened_entry",
+                                    Map.of(KEY_PROJECT, OutputSafety.stripControlSequences(resolvedProject),
+                                                        KEY_ENTRY, OutputSafety.stripControlSequences(openedEntry)));
+            } else if (resolvedProject != null && !resolvedProject.isBlank()) {
                 prompt.line("control.chat.follow_up.opened",
                                     Map.of(KEY_PROJECT, OutputSafety.stripControlSequences(resolvedProject)));
+            } else if (openedEntry != null) {
+                prompt.line("operator.actions.chat.follow_up_opened_entry_no_project",
+                                    Map.of(KEY_ENTRY, OutputSafety.stripControlSequences(openedEntry)));
             } else {
                 prompt.line("operator.actions.chat.follow_up_opened_no_project", Map.of());
             }
@@ -1552,7 +1562,7 @@ final class WorkChatDialogue {
             default -> MessageCatalogue.format(prompt.locale(), "operator.actions.chat.scope.plan", Map.of());
         };
         var headSubject = switch (kind) {
-            case "entry" -> displaySubject;
+            case KEY_ENTRY -> displaySubject;
             case "plan-decision", "epic-decision", "entry-decision", "workspace-decision" -> scopeIdPart();
             default -> chat.subject().id();
         };

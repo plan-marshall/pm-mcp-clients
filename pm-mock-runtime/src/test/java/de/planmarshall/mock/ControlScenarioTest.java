@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 
 import org.junit.jupiter.api.DisplayName;
@@ -63,6 +64,9 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.SseEvent;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorKind;
+import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.PlanActivity;
 import de.planmarshall.api.process.EpicProcess;
 import de.planmarshall.api.process.ProcessTree;
@@ -288,23 +292,32 @@ class ControlScenarioTest {
         }
 
         @Test
-        @DisplayName("leaves the holds and the need counts of the scenario's start state as they are")
-        void leavesTheStartStateAsItIs() throws Exception {
-            String startNeeds;
-            Object startCounts;
+        @DisplayName("lists the overdue plan among what needs the operator, and leaves the start state as it is")
+        void listsTheOverdueNeed() throws Exception {
+            List<NeedsOperatorItem> startNeeds;
             try (var start = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
-                startNeeds = get(start, "/api/v1/machine/needs-operator").bodyText();
-                startCounts = JsonTree.asObject(JsonTree.parse(get(start, "/api/v1/status").body()))
-                        .get("needs_operator");
+                startNeeds = needs(start);
                 assertTrue(holds(start, "fix-relay").isEmpty(), "the start state has no hold on fix-relay");
             }
             try (var overdue = MockRuntime.start(OVERDUE)) {
-                var overdueStatus = JsonTree.asObject(JsonTree.parse(get(overdue, "/api/v1/status").body()));
+                var overdueNeeds = needs(overdue);
+                var added = overdueNeeds.stream().filter(item -> item.kind() == NeedsOperatorKind.OVERDUE).toList();
+                var rest = overdueNeeds.stream().filter(item -> item.kind() != NeedsOperatorKind.OVERDUE).toList();
                 assertAll(
-                        () -> assertFalse(startNeeds.contains("\"overdue\""), startNeeds),
-                        () -> assertEquals(startNeeds, get(overdue, "/api/v1/machine/needs-operator").bodyText()),
-                        () -> assertEquals(startCounts, overdueStatus.get("needs_operator")));
+                        () -> assertTrue(startNeeds.stream().noneMatch(item -> item.kind() == NeedsOperatorKind.OVERDUE),
+                                startNeeds.toString()),
+                        () -> assertEquals(1, added.size(), overdueNeeds.toString()),
+                        () -> assertEquals("fix-relay", added.getFirst().plan().id()),
+                        () -> assertEquals("/api/v1/plans/fix-relay", added.getFirst().link()),
+                        () -> assertEquals("plan", added.getFirst().blocks()),
+                        () -> assertEquals(Instant.parse("2026-10-16T14:49:00Z"), added.getFirst().since()),
+                        () -> assertEquals(Set.copyOf(startNeeds), Set.copyOf(rest),
+                                "the other needs of the scenario stay as they are"));
             }
+        }
+
+        private static List<NeedsOperatorItem> needs(MockRuntime runtime) throws Exception {
+            return NeedsOperatorPage.fromJson(get(runtime, "/api/v1/machine/needs-operator").bodyText()).items();
         }
 
         @Test

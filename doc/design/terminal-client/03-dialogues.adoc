@@ -105,7 +105,7 @@ This table names the keys for reading; their values are texts of the catalogue, 
 |`choose_another` (choose another store)
 |`harness.blocked`, `store.unavailable`
 
-|`o`
+|`g`
 |`n`
 |`choose_again` (choose again)
 |`harness.blocked`, `store.unavailable`

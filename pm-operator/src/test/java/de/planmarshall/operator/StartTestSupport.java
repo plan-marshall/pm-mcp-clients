@@ -37,12 +37,24 @@ final class StartTestSupport {
      * @throws Exception if the runtime or the verb fails
      */
     static Outcome run(String scenario, String input, String... args) throws Exception {
+        return runIn("en_US.UTF-8", scenario, input, args);
+    }
+
+    /**
+     * @param lang     the value of {@code LANG}, which sets the interface language
+     * @param scenario the mock scenario
+     * @param input    the scripted keys, or {@code null} for none; the script ends after them
+     * @param args     the verb and its arguments
+     * @return the exit code and everything the verb rendered
+     * @throws Exception if the runtime or the verb fails
+     */
+    static Outcome runIn(String lang, String scenario, String input, String... args) throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(scenario)
                                  .timing(MockTiming.ORDERED).build());
              var driver = TerminalTestDriver.create()) {
             recordLiveRuntime(runtime);
             var environment = new HashMap<>(runtime.environment());
-            environment.put("LANG", "en_US.UTF-8");
+            environment.put("LANG", lang);
             environment.put("USER", "operator");
             environment.put("PM_PROJECT", "pm-mcp-clients");
             driver.project(environment, runtime.base().getParent());

@@ -77,7 +77,7 @@ class OnboardingKeySetTest {
                         // Enter always takes the primary link; a second link carries its number.
                         continue;
                     }
-                    byKey.computeIfAbsent(key.toLowerCase(Locale.ROOT), k -> new ArrayList<>()).add(link.id());
+                    byKey.computeIfAbsent(key.toLowerCase(Locale.ROOT), _ -> new ArrayList<>()).add(link.id());
                     if (key.matches("\\d|\\?")) {
                         failures.add(locale + " " + stateId + ": link " + link.id() + " uses non-letter key "
                                             + key);
@@ -89,6 +89,52 @@ class OnboardingKeySetTest {
                                             + entry.getValue());
                     }
                 }
+            }
+        }
+        assertTrue(failures.isEmpty(), String.join("\n", failures));
+    }
+
+    @Test
+    @DisplayName("every state of the design's key table has unique keys in every language")
+    void everyDesignStateOffersUniqueKeysInEveryLanguage() {
+        // ADR 002 forbids tests reading doc/: the relations 03-dialogues.adoc#keys lists per state
+        // are carried here as literal expectations. The mock scenario offers a part of them only
+        // (harness.blocked without choose_another, no store.unavailable, no entry.other-device), so
+        // a walk over the mock's states cannot see two relations of one state sharing a key.
+        var design = Map.ofEntries(
+                            Map.entry("harness.choose", List.of("add", "recheck", "set_default")),
+                            Map.entry("harness.none", List.of("add", "recheck")),
+                            Map.entry("catalogue.select", List.of("add")),
+                            Map.entry("harness.blocked", List.of("recheck", "leave_out", "choose_another",
+                                                "choose_again")),
+                            Map.entry("store.unavailable", List.of("recheck", "choose_another", "choose_again")),
+                            Map.entry("providers.failed", List.of("recheck", "fix_credential", "continue_without")),
+                            Map.entry("providers.credentials", List.of("continue_without")),
+                            Map.entry("roles.review", List.of("edit", "ask_steward", "reset_default")),
+                            Map.entry("harness.add", List.of("edit")),
+                            Map.entry("harness.verify-profile", List.of("edit")),
+                            Map.entry("catalogue.advise", List.of("no_advice")),
+                            Map.entry("onboard.mode", List.of("auto")),
+                            Map.entry("entry.other-device", List.of("yes", "no")),
+                            Map.entry("a consent state", List.of("yes", "yes_remember", "no")));
+        var failures = new ArrayList<String>();
+        for (var stateId : new TreeSet<>(design.keySet())) {
+            for (var locale : LOCALES) {
+                var byKey = new LinkedHashMap<String, List<String>>();
+                // back is a link of every state with a previous choice, and the leave key is taken in
+                // every dialogue: neither may be the key of a relation of the state.
+                byKey.computeIfAbsent("de".equals(locale) ? "v" : "q", _ -> new ArrayList<>()).add("leave");
+                var relations = new ArrayList<>(design.get(stateId));
+                relations.add("back");
+                for (var relation : relations) {
+                    var key = MessageCatalogue.format(locale, "operator.key." + relation, Map.of());
+                    byKey.computeIfAbsent(key.toLowerCase(Locale.ROOT), _ -> new ArrayList<>()).add(relation);
+                }
+                byKey.forEach((key, shared) -> {
+                    if (shared.size() > 1) {
+                        failures.add(locale + " " + stateId + ": key '" + key + "' shared by " + shared);
+                    }
+                });
             }
         }
         assertTrue(failures.isEmpty(), String.join("\n", failures));
@@ -110,7 +156,7 @@ class OnboardingKeySetTest {
                             Map.entry("reset_default", new String[]{"r", "r"}),
                             Map.entry("leave_out", new String[]{"x", "l"}),
                             Map.entry("choose_another", new String[]{"o", "o"}),
-                            Map.entry("choose_again", new String[]{"o", "n"}),
+                            Map.entry("choose_again", new String[]{"g", "n"}),
                             Map.entry("edit", new String[]{"e", "i"}),
                             Map.entry("ask_steward", new String[]{"s", "s"}),
                             Map.entry("fix_credential", new String[]{"t", "t"}),

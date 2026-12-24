@@ -282,9 +282,10 @@ fix-relay · execute · held · holds: a condition since 14:02
 pm › plan relay-cursor-order
 relay-cursor-order · execute · held · holds: an integrity hold since 10:31
   cause   the plan's store file references.json changed outside the runtime
+  file    references.json
   recorded  4,812 bytes   sha256 3f9a…c21e
   current   5,034 bytes   sha256 b70d…9a44
-  c) accept the change…   x) abort the plan…   ?   › c
+  i) accept the change…   x) abort the plan…   ?   › i
 Accept references.json as it is?   its digest is recorded anew and the plan goes on with it; this cannot be undone
   y) yes   n) no   ?   › y
 ✓ relay-cursor-order goes on with the change
@@ -306,7 +307,7 @@ The acts of a hold are those of the shared design (link:../shared/work-actions.a
 |the act it names as a dialogue: `g) grant read access to <project>…`, `c) add the credential <name>…`, or `b) raise the budget…`; then `r) retry   x) end the plan…`
 
 |integrity hold
-|the tampered file with its recorded and current size and digest; `c) accept the change…   x) abort the plan…` (an epic's: `x) end the epic…`); no diff and no restore, since the prior content is not kept
+|the tampered file on a line of its own (`file`), with its recorded and current size and digest, each digest shortened in the middle; `i) accept the change…   x) abort the plan…` (an epic's: `x) end the epic…`); no diff and no restore, since the prior content is not kept
 
 |held item of an epic
 |`r) retry` and the item's own acts, `x) end the plan…` for a plan's item, else `x) end the epic…`
@@ -318,6 +319,8 @@ The acts of a hold are those of the shared design (link:../shared/work-actions.a
 |`r) retry   p) show the pull request   g) give up the removal…`
 |===
 
+* *The frame*: the first line names the hold and, where the runtime names it, since when it stands; the cause, the tries, what an overdue hold awaits and the file of an integrity hold follow indented, then the prompt with the acts, `?` and the prompt mark. `?` explains the prompt and asks again; an input that is no key is answered with the keys offered. The title of an overdue hold follows the kind of what it awaits (`awaited.kind`: the CI wait, a job, a task, a lease, else _a wait is overdue_); where the hold names no pull request, the `awaits` line names the kind and the id of the awaited object, and a wait with no observed change reads `waiting for <span>`.
+* _Cancel the CI run_ prints what follows before it asks (`operator.actions.hold.confirm_cancel_run`): the runs of the head are cancelled on the provider, and the plan takes the cancelled run as a failed one.
 * *After the act* (`hold.apply`): released (`hold.released`), the line `✓ <subject> goes on` (`control.hold.released`), `<subject>` the plan, the epic, or the landing that was held; still held, `hold.show` prints the hold again with `Still held: <cause>` (`control.hold.still_held`) and its prompt.
 * The labels are the shared keys `control.hold.act.<act>`, the kind of the hold the shared `control.hold.kind.<kind>`; the mnemonics are `operator.actions.key.<act>` (xref:22-texts-actions-keys.adoc#actions-keys[Keys]).
 * The holds are exactly these six; a paused plan is none and offers its actions only.
@@ -392,6 +395,9 @@ k) keep   d) drop   p) promote   e) edit   h) chat   f) finish   ›  f
 pm ›
 ----
 
+* *The item line* names the item and its disposition in the catalogue's word (`control.review.state.<disposition>`); the statement stands in its field below and is not repeated in the line, since the item carries no title of its own. The examples above show a title where the runtime will name one.
+* *The prompt* ends with the leave key and `?` (`q) leave   ?   ›`), and wraps between its keys where the terminal is narrower than the row. `Enter` alone decides nothing and is answered with one line; `?` explains the prompt; the marker `←` of the proposed act is drawn once the item names its proposed disposition as a value, which the contract does not carry yet. _Accept the remaining_ is offered from one open item on and keeps each item in its register, as the web app does.
+* *What is sent*: _promote_ `POST …/review/items/<item>/promote` (with `instruction` for a redraft), _edit_ `POST …/review/items/<item>/edit`, the read-back `POST …/review/read-back/accept` or `…/discard`, _Stage it_ `POST …/review/plan/stage`, each with the `register`: the calls of the web app. An act the runtime refuses is named in one line (`control.review.failed`) and the item is asked again.
 * `k) keep` asks whether as a finding or to the watches (in the watches review: as a watch or to the findings), the item's register preselected.
 * `e) edit` at `Stage it?` asks what to change in the drafted plan (`review.instruct-plan`); the planning role drafts it again (`review.redraft-plan`) and the read-back shows old against new (`review.read-back-plan`): `Enter` takes the new draft, `i)` instructs again, `x)` keeps the draft before; each returns to `Stage it?`.
 * `e) edit` on an item works the same on its statement and rules (`review.instruct`, `review.rewrite`, `review.read-back`): `Enter` applies the change, `x)` leaves the item unchanged. The operator's words are not interpreted: the planning role works from them, and only its proposal is read back.
@@ -477,11 +483,12 @@ Chat · codeberg-issues · with replan · its archived record   an empty line le
   + Add the Codeberg issue provider on top of relay-v2.
   + follows codeberg-issues, cancelled: replaced by relay-v2
 Start a plan with it? [Enter]   r) reject   ?   › ⏎
-A new plan is being started in pm-mcp-clients with this description; go on with its sources.
+A new plan is being started in pm-mcp-clients with this description, as entry ent-7c21d0aa; go on with its sources.
 Left the chat; it stays with codeberg-issues.
 ----
 
-* The chat changes nothing of the archive; its only proposal is the follow-up plan's description, and `Enter` accepts it on the runtime, which opens the start of a new plan in the ended work's project with that description stored. The terminal prints `control.chat.follow_up.opened` without naming a way to the entry, and leaves the chat, which goes on and stays with the ended work (`plan chat codeberg-issues` returns to it); nothing starts a second `plan add`, and nothing starts before _Start the plan_ at the ready step.
+* The line names the entry the follow-up opened (`control.chat.follow_up.opened_entry`), the id `plan add --entry` takes, wherever the runtime's answer carries its `entry_id`; an answer without one prints the line without it (`control.chat.follow_up.opened`).
+* The chat changes nothing of the archive; its only proposal is the follow-up plan's description, and `Enter` accepts it on the runtime, which opens the start of a new plan in the ended work's project with that description stored. The terminal prints the line of the bullet above and leaves the chat, which goes on and stays with the ended work (`plan chat codeberg-issues` returns to it); nothing starts a second `plan add`, and nothing starts before _Start the plan_ at the ready step.
 * `r) reject` drops the proposal and the chat goes on; an empty line leaves it, and it stays. The transcript is kept beside the archive entry, outside the archived record.
 
 [#actions-texts]
