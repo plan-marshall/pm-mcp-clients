@@ -41,6 +41,12 @@ public final class HoldActs {
     /** The act that gives up a move's removal from git. */
     public static final String GIVE_UP_REMOVAL = "give_up_removal";
 
+    /** The act that lets an overdue wait observe what it awaits at once. */
+    public static final String OBSERVE_NOW = "observe_now";
+
+    /** The act that cancels the CI runs an overdue wait awaits. */
+    public static final String CANCEL_RUN = "cancel_run";
+
     private HoldActs() {
     }
 
@@ -57,6 +63,8 @@ public final class HoldActs {
             case CANCEL_EPIC -> "control.hold.act.cancel_epic";
             case SHOW_PR -> "operator.actions.hold.act.show_pr";
             case GIVE_UP_REMOVAL -> "control.hold.act.give_up_removal";
+            case OBSERVE_NOW -> "control.hold.act.observe_now";
+            case CANCEL_RUN -> "control.hold.act.cancel_run";
             case "retry" -> "control.hold.act.retry";
             case "recycle" -> "control.hold.act.recycle";
             case "grant" -> "operator.actions.hold.act.grant";

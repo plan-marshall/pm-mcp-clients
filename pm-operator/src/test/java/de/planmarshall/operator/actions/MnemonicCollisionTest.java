@@ -56,13 +56,11 @@ class MnemonicCollisionTest {
                             null);
     }
 
-    /**
-     * The holds of a plan whose acts this version draws. The acts of an overdue hold
-     * ({@code observe_now}, {@code cancel_run}) have no texts and keys yet, so its menu is not built here.
-     */
+    /** The holds of a plan, each with the acts the runtime names for its kind. */
     private static List<HoldRecord> planHolds() {
         return List.of(
                             hold("stalled", List.of("retry", "recycle", "end_plan")),
+                            hold("overdue", List.of("observe_now", "cancel_run", "end_plan")),
                             hold("condition", List.of("retry", "grant", "add_credential", "raise_budget",
                                                 "end_plan")),
                             hold("integrity_hold", List.of("retry", "accept", "abort")),
@@ -112,6 +110,31 @@ class MnemonicCollisionTest {
                 }
             }
         }
+    }
+
+    @Test
+    @DisplayName("the acts of an overdue hold have a text and a one-letter key in en and de (TE-160)")
+    void overdueActsHaveTextsAndKeys() {
+        var hold = hold("overdue", List.of("observe_now", "cancel_run", "end_plan"));
+        var english = ActionMenus.plan("en", actions("held", "overdue", PLAN_RUNNING), hold, null, null).entries();
+        var german = ActionMenus.plan("de", actions("held", "overdue", PLAN_RUNNING), hold, null, null).entries();
+        assertAll(
+                            () -> assertEquals(List.of("c", "i", "x"), triggers(english).subList(0, 3)),
+                            () -> assertEquals(List.of("Check again now", "Cancel the CI run…", "End the plan…"),
+                                                english.stream().map(TuiMenuEntry::label).toList().subList(0, 3)),
+                            () -> assertEquals(List.of("p", "l", "x"), triggers(german).subList(0, 3)),
+                            () -> assertEquals(List.of("Prüfe jetzt erneut", "Brich den CI-Lauf ab…",
+                                                "Beende den Plan…"),
+                                                german.stream().map(TuiMenuEntry::label).toList().subList(0, 3)));
+    }
+
+    @Test
+    @DisplayName("an overdue epic offers the two acts of its wait beside its cancel")
+    void overdueEpicOffersItsActs() {
+        var labels = new ActionMenus.EpicLabels("next", List.of(), true, 0, 1, 2);
+        var menu = ActionMenus.epic("en", actions("held", "overdue", EPIC_ACTIONS), labels, null);
+        assertEquals(List.of("observe_now", "cancel_run", "cancel_epic"),
+                            menu.entries().stream().map(TuiMenuEntry::action).toList().subList(0, 3));
     }
 
     @Test

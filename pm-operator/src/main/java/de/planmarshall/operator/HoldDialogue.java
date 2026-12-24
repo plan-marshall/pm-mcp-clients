@@ -11,7 +11,9 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.text.NumberFormat;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -20,8 +22,10 @@ import java.util.Locale;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.control.AwaitedRecord;
 import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.control.HoldResolutionResult;
+import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.actions.HoldActs;
 import de.planmarshall.operator.actions.WorkActionsClient;
@@ -31,8 +35,9 @@ import de.planmarshall.operator.dialogue.ChoicePrompt;
  * What holds a plan, and its acts ({@code hold.show}, {@code hold.resolve}, {@code hold.apply},
  * UC-CTL-4).
  *
- * <p>It shows the hold's kind, its cause, how often it was tried, and — for an integrity hold —
- * the tampered file with its recorded and current size and digest. An act that cannot be undone
+ * <p>It shows the hold's kind and since when it holds, its cause, how often it was tried, what an
+ * overdue hold awaits, and — for an integrity hold — the tampered file with its recorded and current
+ * size and digest. An act that cannot be undone
  * confirms first; after the act the plan either goes on or the remaining hold is shown again with
  * what still holds it.
  */
@@ -41,6 +46,12 @@ final class HoldDialogue {
     private static final String STATE_ID = "control.hold";
     private static final String ACT_ACCEPT = "accept";
     private static final String ACT_SHOW_PR = "show_pr";
+    private static final String AWAITED_WAIT = "wait";
+    private static final String KEY_HELP = "?";
+    private static final String INDENT = "  ";
+    private static final String GAP = "   ";
+    private static final String SPAN = "span";
+    private static final int DIGEST_END = 4;
 
     private final StartPrompt prompt;
     private final WorkActionsClient client;
@@ -187,56 +198,125 @@ final class HoldDialogue {
     }
 
     private void show(HoldRecord hold) {
-        prompt.raw(MessageCatalogue.format(prompt.locale(), "control.hold.title",
-                            Map.of("name", OutputSafety.stripControlSequences(hold.subjectId()),
-                                                "kind", hold.kind())));
-        prompt.line("operator.actions.hold.cause",
+        var kind = hold.kind() != null ? hold.kind() : "";
+        var awaited = hold.awaited();
+        var title = MessageCatalogue.format(prompt.locale(), "control.hold.title",
+                            Map.of("name", OutputSafety.stripControlSequences(hold.subjectId()), "kind", kind,
+                                                "awaited", awaited != null ? awaited.kind() : ""));
+        var since = hold.since();
+        prompt.raw(since == null ? title : text("operator.actions.hold.since",
+                            Map.of("title", title, "time", timeOrEmpty(since))));
+        indented("operator.actions.hold.cause",
                             Map.of("cause", OutputSafety.stripControlSequences(hold.cause())));
         if (hold.attempts() > 0) {
-            prompt.line("control.hold.tried",
+            indented("control.hold.tried",
                                 Map.of("count", hold.attempts(),
                                                     "time", timeOrEmpty(hold.lastTriedAt())));
         }
-        if ("integrity_hold".equals(hold.kind())) {
-            prompt.line("control.hold.integrity.file",
-                                Map.of("file", OutputSafety.stripControlSequences(
-                                                    hold.filePath() != null ? hold.filePath() : "")));
-            prompt.line("operator.actions.hold.recorded",
-                                Map.of("size", hold.recordedSize() != null ? hold.recordedSize() : 0,
-                                                    "digest", OutputSafety.stripControlSequences(
-                                                                        hold.recordedDigest() != null
-                                                                                            ? hold.recordedDigest() : "")));
-            prompt.line("operator.actions.hold.current",
-                                Map.of("size", hold.currentSize() != null ? hold.currentSize() : 0,
-                                                    "digest", OutputSafety.stripControlSequences(
-                                                                        hold.currentDigest() != null
-                                                                                            ? hold.currentDigest() : "")));
-            prompt.line("control.hold.integrity.no_restore", Map.of());
+        if (awaited != null) {
+            indented("operator.actions.hold.awaits", Map.of("what", awaits(hold, awaited)));
+        }
+        if ("integrity_hold".equals(kind)) {
+            indented("operator.actions.hold.file", Map.of("file", clean(hold.filePath())));
+            indented("operator.actions.hold.recorded",
+                                Map.of("size", size(hold.recordedSize()), "digest", digest(hold.recordedDigest())));
+            indented("operator.actions.hold.current",
+                                Map.of("size", size(hold.currentSize()), "digest", digest(hold.currentDigest())));
+            indented("control.hold.integrity.no_restore", Map.of());
         }
     }
 
     /**
-     * Asks the act by its key. An empty line or the leave key ({@code q}, German {@code v}) leaves;
-     * any other input the hold does not offer is answered with one line and the same prompt, and
-     * nothing is sent ({@code 03-dialogues.adoc#keys}).
+     * What an overdue hold awaits: the object, how long nothing changed or how long the wait lasts,
+     * and the duration it was expected to take ({@code 19-actions.adoc#holds}).
+     */
+    private String awaits(HoldRecord hold, AwaitedRecord awaited) {
+        var parts = new ArrayList<String>();
+        parts.add(awaitedObject(hold, awaited));
+        var now = clock.instant();
+        var lastChange = awaited.lastChange();
+        parts.add(lastChange != null
+                            ? text("operator.actions.hold.awaits.no_change", Map.of(SPAN, span(lastChange, now)))
+                            : text("operator.actions.hold.awaits.waiting", Map.of(SPAN, span(awaited.since(), now))));
+        var expected = awaited.duration();
+        if (expected != null) {
+            parts.add(text("operator.actions.hold.awaits.expected",
+                                Map.of(SPAN, Display.duration(prompt.locale(), expected.toSeconds()))));
+        }
+        return String.join(" \u00b7 ", parts);
+    }
+
+    private String awaitedObject(HoldRecord hold, AwaitedRecord awaited) {
+        var url = hold.pullRequestUrl();
+        if (AWAITED_WAIT.equals(awaited.kind()) && url != null && !url.isBlank()) {
+            return text("operator.actions.hold.awaits.checks",
+                                Map.of("number", number(OutputSafety.stripControlSequences(url))));
+        }
+        var kindKey = "operator.actions.hold.awaits.kind." + awaited.kind();
+        // A kind this version does not know is printed as the runtime sent it.
+        var kind = MessageCatalogue.hasKey(prompt.locale(), kindKey) ? text(kindKey, Map.of())
+                            : OutputSafety.stripControlSequences(awaited.kind());
+        return text("operator.actions.hold.awaits.object",
+                            Map.of("kind", kind, "id", OutputSafety.stripControlSequences(awaited.id())));
+    }
+
+    private String span(Instant from, Instant to) {
+        return Display.duration(prompt.locale(), Duration.between(from, to).toSeconds());
+    }
+
+    private String size(@Nullable Long bytes) {
+        return NumberFormat.getIntegerInstance(Locale.forLanguageTag(prompt.locale().replace('_', '-')))
+                            .format(bytes != null ? bytes : 0L);
+    }
+
+    /** A digest is shortened in the middle, so both ends can be compared at a glance. */
+    private static String digest(@Nullable String digest) {
+        var value = clean(digest);
+        return value.length() > 2 * DIGEST_END + 1
+                            ? value.substring(0, DIGEST_END) + "\u2026" + value.substring(value.length() - DIGEST_END)
+                            : value;
+    }
+
+    private static String clean(@Nullable String value) {
+        return OutputSafety.stripControlSequences(value != null ? value : "");
+    }
+
+    private String text(String key, Map<String, ?> args) {
+        return MessageCatalogue.format(prompt.locale(), key, args);
+    }
+
+    private void indented(String key, Map<String, ?> args) {
+        prompt.raw(INDENT + text(key, args));
+    }
+
+    /**
+     * Asks the act by its key. An empty line or the leave key ({@code q}, German {@code v}) leaves,
+     * {@code ?} explains and asks again; any other input the hold does not offer is answered with one
+     * line and the same prompt, and nothing is sent ({@code 03-dialogues.adoc#keys}).
      */
     private @Nullable String askAct(HoldRecord hold) {
-        var options = new StringBuilder();
+        var options = new StringBuilder(INDENT);
         var keys = new ArrayList<String>();
         for (var act : hold.acts()) {
             var key = actKey(act);
             keys.add(key);
-            options.append(key).append(") ").append(actLabel(act)).append("   ");
+            options.append(key).append(") ").append(actLabel(act)).append(GAP);
         }
         // The catalogue's prompt mark is the mark the line ends with; the shared suffix would draw it twice.
-        options.append(MessageCatalogue.format(prompt.locale(), "operator.actions.hold.prompt", Map.of()))
-                            .append(' ');
-        keys.add(prompt.locale().toLowerCase(Locale.ROOT).startsWith("de") ? "v" : "q");
+        options.append(KEY_HELP).append(GAP)
+                            .append(text("operator.actions.hold.prompt", Map.of())).append(' ');
+        var leave = prompt.locale().toLowerCase(Locale.ROOT).startsWith("de") ? "v" : "q";
+        keys.add(KEY_HELP);
+        keys.add(leave);
         while (true) {
             var answer = prompt.askInline(options.toString(), STATE_ID,
-                                MessageCatalogue.format(prompt.locale(), "control.hold.resolve", Map.of()), planId);
+                                text("control.hold.resolve", Map.of()), planId);
             if (answer.isEmpty() || ChoicePrompt.isLeave(prompt.locale(), answer)) {
                 return null;
+            }
+            if (KEY_HELP.equals(answer)) {
+                indented("operator.actions.hold.explain", Map.of("leave", leave));
+                continue;
             }
             for (var act : hold.acts()) {
                 if (actKey(act).equalsIgnoreCase(answer)) {
@@ -269,6 +349,10 @@ final class HoldDialogue {
                 return null;
             }
         } else if (irreversible(act)) {
+            if (HoldActs.CANCEL_RUN.equals(act)) {
+                // What follows the act is named before it is confirmed (19-actions.adoc#holds).
+                indented("operator.actions.hold.confirm_cancel_run", Map.of());
+            }
             var question = MessageCatalogue.format(prompt.locale(), "operator.actions.hold.confirm",
                                 Map.of("action", actLabel(act)));
             var answer = prompt.askRaw(question, STATE_ID, act, planId);
@@ -311,7 +395,7 @@ final class HoldDialogue {
      *         its own and is asked before this is
      */
     private static boolean irreversible(String act) {
-        return ends(act) || HoldActs.GIVE_UP_REMOVAL.equals(act);
+        return ends(act) || HoldActs.GIVE_UP_REMOVAL.equals(act) || HoldActs.CANCEL_RUN.equals(act);
     }
 
     private static HoldRecord select(List<HoldRecord> holds, @Nullable String holdId) {

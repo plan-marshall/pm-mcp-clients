@@ -319,7 +319,7 @@ class ControlDialoguesTest {
         assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
         var text = out.toString();
         assertTrue(text.contains("references.json"), text);
-        assertTrue(text.contains("4812"), text);
+        assertTrue(text.contains("4,812"), text);
         assertTrue(text.contains("goes on with the change"), text);
     }
 
@@ -1336,9 +1336,9 @@ class ControlDialoguesTest {
             assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
 
             var text = out.toString();
-            assertTrue(text.contains("x) End the plan…   › "), text);
+            assertTrue(text.contains("x) End the plan…   ?   › "), text);
             assertFalse(text.contains("›  ›"), text);
-            assertTrue(text.contains(input + " is not offered here: r, y, x, q"), text);
+            assertTrue(text.contains(input + " is not offered here: r, y, x, ?, q"), text);
             assertTrue(resolveBody(server).contains("\"act\":\"retry\""), server.requests().toString());
         }
 

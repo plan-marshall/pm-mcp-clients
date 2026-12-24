@@ -282,6 +282,7 @@ fix-relay · execute · held · holds: a condition since 14:02
 pm › plan relay-cursor-order
 relay-cursor-order · execute · held · holds: an integrity hold since 10:31
   cause   the plan's store file references.json changed outside the runtime
+  file    references.json
   recorded  4,812 bytes   sha256 3f9a…c21e
   current   5,034 bytes   sha256 b70d…9a44
   c) accept the change…   x) abort the plan…   ?   › c
@@ -306,7 +307,7 @@ The acts of a hold are those of the shared design (link:../shared/work-actions.a
 |the act it names as a dialogue: `g) grant read access to <project>…`, `c) add the credential <name>…`, or `b) raise the budget…`; then `r) retry   x) end the plan…`
 
 |integrity hold
-|the tampered file with its recorded and current size and digest; `c) accept the change…   x) abort the plan…` (an epic's: `x) end the epic…`); no diff and no restore, since the prior content is not kept
+|the tampered file on a line of its own (`file`), with its recorded and current size and digest, each digest shortened in the middle; `c) accept the change…   x) abort the plan…` (an epic's: `x) end the epic…`); no diff and no restore, since the prior content is not kept
 
 |held item of an epic
 |`r) retry` and the item's own acts, `x) end the plan…` for a plan's item, else `x) end the epic…`
@@ -318,6 +319,8 @@ The acts of a hold are those of the shared design (link:../shared/work-actions.a
 |`r) retry   p) show the pull request   g) give up the removal…`
 |===
 
+* *The frame*: the first line names the hold and, where the runtime names it, since when it stands; the cause, the tries, what an overdue hold awaits and the file of an integrity hold follow indented, then the prompt with the acts, `?` and the prompt mark. `?` explains the prompt and asks again; an input that is no key is answered with the keys offered. The title of an overdue hold follows the kind of what it awaits (`awaited.kind`: the CI wait, a job, a task, a lease, else _a wait is overdue_); where the hold names no pull request, the `awaits` line names the kind and the id of the awaited object, and a wait with no observed change reads `waiting for <span>`.
+* _Cancel the CI run_ prints what follows before it asks (`operator.actions.hold.confirm_cancel_run`): the runs of the head are cancelled on the provider, and the plan takes the cancelled run as a failed one.
 * *After the act* (`hold.apply`): released (`hold.released`), the line `✓ <subject> goes on` (`control.hold.released`), `<subject>` the plan, the epic, or the landing that was held; still held, `hold.show` prints the hold again with `Still held: <cause>` (`control.hold.still_held`) and its prompt.
 * The labels are the shared keys `control.hold.act.<act>`, the kind of the hold the shared `control.hold.kind.<kind>`; the mnemonics are `operator.actions.key.<act>` (xref:22-texts-actions-keys.adoc#actions-keys[Keys]).
 * The holds are exactly these six; a paused plan is none and offers its actions only.

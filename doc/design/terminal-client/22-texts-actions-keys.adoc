@@ -11,7 +11,7 @@ link:README.adoc[Terminal Client] » Texts: Keys of the Actions
 [#actions-keys]
 == Keys of the Actions
 
-The mnemonics of the action menu, of the acts of a hold, and of the review, one key per link relation, and `!` for the decision a waiting plan waits for, in the catalogue like the keys of xref:13-texts-operator.adoc#texts-operator-keys[Keys]; `e) edit`, `b) back`, `y) yes`, and `n) no` are the common ones there, and _instruct again_ and _discard_ are those of the decomposition (xref:21-texts-starting.adoc#starting-keys[Starting Work, Keys]). No mnemonic of the menu is `a`, in any language. _Chat_ is `h` in English and `t` in German, the first free letter of its label: `c` is taken in the menu of a plan that holds (_add the credential_, in English also _accept the change_), `h` in German by _pause_. Within each menu and prompt every key is unique, in both languages.
+The mnemonics of the action menu, of the acts of a hold, and of the review, one key per link relation, and `!` for the decision a waiting plan waits for, in the catalogue like the keys of xref:13-texts-operator.adoc#texts-operator-keys[Keys]; `e) edit`, `b) back`, `y) yes`, and `n) no` are the common ones there, and _instruct again_ and _discard_ are those of the decomposition (xref:21-texts-starting.adoc#starting-keys[Starting Work, Keys]). No mnemonic of the menu is `a`, in any language. _Chat_ is `h` in English and `t` in German, the first free letter of its label: `c` is taken in the menu of a plan that holds (_add the credential_, in English also _accept the change_), `h` in German by _pause_. _Cancel the CI run_ is `l` in German (CI-**L**auf): `b` is the watches review in the menu of an epic, which an overdue epic shows beside it. Within each menu and prompt every key is unique, in both languages.
 
 [cols="3,3,3",options="header"]
 |===
@@ -95,7 +95,7 @@ The mnemonics of the action menu, of the acts of a hold, and of the review, one 
 
 |`operator.actions.key.cancel_run`
 |i
-|b
+|l
 
 |`operator.actions.key.grant`
 |g

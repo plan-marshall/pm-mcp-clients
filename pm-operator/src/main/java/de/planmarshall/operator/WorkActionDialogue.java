@@ -23,6 +23,7 @@ import de.planmarshall.api.control.ArchiveCheckLine;
 import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.actions.HoldActs;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.epicview.EpicViewFormatting;
@@ -56,7 +57,7 @@ final class WorkActionDialogue {
     private static final String ACTION_ABANDON = "abandon";
     private static final Set<String> HOLD_ACTS = Set.of("retry", "recycle", "grant", "add_credential",
                         "raise_budget", "accept", ACTION_ABORT, "end_plan", "cancel_epic", "show_pr",
-                        "give_up_removal");
+                        "give_up_removal", HoldActs.OBSERVE_NOW, HoldActs.CANCEL_RUN);
 
     private final OperatorContext context;
     private final PrintWriter out;
