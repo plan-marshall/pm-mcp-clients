@@ -3488,20 +3488,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
 
-        // The language values are part of the settings snapshot: record them before the transition,
-        // and before the state lock, so the revision write takes only the onboarding lock.
         var answer = parseBody(request.body());
         var answerBody = answer != null ? answer : Map.<String, Object>of();
         String entered;
-        if (activeStateId.startsWith("language.")) {
-            recordInterfaceLanguage(answerBody, activeStateId, linkName);
-        }
-        // The harness choice is a machine setting, recorded before the transition and outside the
-        // state lock, as the language write is.
-        if (activeStateId.startsWith("harness.")
-                && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
-            recordHarnessChoice(answerBody);
-        }
         synchronized (this) {
             if (refusedAsLeft(activeStateId, response)) {
                 return true;
@@ -3512,6 +3501,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var target = speechTarget(activeStateId, linkName, answerBody, linkDef.next(), isWeb, response);
             if (target == null) {
                 return true;
+            }
+            // The language and the harness choice are part of the machine's settings: they are recorded
+            // before the transition, and after the check as well.
+            if (activeStateId.startsWith("language.")) {
+                recordInterfaceLanguage(answerBody, activeStateId, linkName);
+            }
+            if (activeStateId.startsWith("harness.")
+                    && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
+                recordHarnessChoice(answerBody);
             }
             recordAspectAnswer(activeStateId, linkName, answerBody);
             transitionTo(onboardingTarget(activeStateId, linkName, target));
@@ -10570,13 +10568,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     Objects.requireNonNullElse(link.error(), "rejected"), KEY_STATE, previousState));
             return;
         }
-        if (previousState.startsWith("language.")) {
-            recordInterfaceLanguage(body, previousState, linkName);
-        }
-        recordStepAnswer(previousState, linkName, body);
         String newState;
         synchronized (this) {
-            // The check, the speech role's change and the transition are one step: a step another client
+            // The check, what the step records and the transition are one step: a step another client
             // overtook is refused and changes nothing.
             if (refusedAsLeft(previousState, response)) {
                 return;
@@ -10585,6 +10579,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (scenarioNext == null) {
                 return;
             }
+            if (previousState.startsWith("language.")) {
+                recordInterfaceLanguage(body, previousState, linkName);
+            }
+            recordStepAnswer(previousState, linkName, body);
             transitionTo(onboardingTarget(previousState, linkName, scenarioNext));
             newState = currentStateId.get();
             state = currentScenario.get().state(newState);
