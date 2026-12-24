@@ -32,10 +32,10 @@ public record SpeechRole(List<SpeechMethodState> methods) {
     /** The member of the machine's answer that holds the role. */
     public static final String MEMBER = "speech";
 
-    private static final String METHODS = "methods";
+    private static final String KEY_METHODS = "methods";
 
     public SpeechRole {
-        methods = List.copyOf(Objects.requireNonNull(methods, METHODS));
+        methods = List.copyOf(Objects.requireNonNull(methods, KEY_METHODS));
     }
 
     /**
@@ -79,7 +79,7 @@ public record SpeechRole(List<SpeechMethodState> methods) {
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(METHODS, methods.stream().map(SpeechMethodState::toMap).toList());
+        map.put(KEY_METHODS, methods.stream().map(SpeechMethodState::toMap).toList());
         return map;
     }
 
@@ -101,7 +101,7 @@ public record SpeechRole(List<SpeechMethodState> methods) {
     public static SpeechRole fromMap(Map<String, Object> map) {
         Objects.requireNonNull(map, "map");
         var methods = new ArrayList<SpeechMethodState>();
-        var reported = JsonTree.asArray(map.get(METHODS));
+        var reported = JsonTree.asArray(map.get(KEY_METHODS));
         if (reported != null) {
             for (var item : reported) {
                 var entry = JsonTree.asObject(item);

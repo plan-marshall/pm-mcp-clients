@@ -24,9 +24,9 @@ import de.planmarshall.api.json.JsonTree;
  */
 public record LocalSpeechModel(@Nullable String name, @Nullable String modelPath, boolean englishOnly) {
 
-    private static final String NAME = "name";
-    private static final String MODEL_PATH = "model_path";
-    private static final String ENGLISH_ONLY = "english_only";
+    private static final String KEY_NAME = "name";
+    private static final String KEY_MODEL_PATH = "model_path";
+    private static final String KEY_ENGLISH_ONLY = "english_only";
 
     /**
      * Converts to a JSON tree map.
@@ -36,12 +36,12 @@ public record LocalSpeechModel(@Nullable String name, @Nullable String modelPath
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
         if (name != null) {
-            map.put(NAME, name);
+            map.put(KEY_NAME, name);
         }
         if (modelPath != null) {
-            map.put(MODEL_PATH, modelPath);
+            map.put(KEY_MODEL_PATH, modelPath);
         }
-        map.put(ENGLISH_ONLY, englishOnly);
+        map.put(KEY_ENGLISH_ONLY, englishOnly);
         return map;
     }
 
@@ -52,7 +52,7 @@ public record LocalSpeechModel(@Nullable String name, @Nullable String modelPath
      * @return parsed model
      */
     public static LocalSpeechModel fromMap(Map<String, Object> map) {
-        return new LocalSpeechModel(JsonTree.string(map, NAME), JsonTree.string(map, MODEL_PATH),
-                Boolean.TRUE.equals(JsonTree.bool(map, ENGLISH_ONLY)));
+        return new LocalSpeechModel(JsonTree.string(map, KEY_NAME), JsonTree.string(map, KEY_MODEL_PATH),
+                Boolean.TRUE.equals(JsonTree.bool(map, KEY_ENGLISH_ONLY)));
     }
 }

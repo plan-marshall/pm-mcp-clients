@@ -28,8 +28,8 @@ import de.planmarshall.api.resource.ApiErrorCode;
  */
 public record TranscriptionFailure(ApiErrorCode code, @Nullable String reason) {
 
-    private static final String ERROR = "error";
-    private static final String REASON = "reason";
+    private static final String KEY_ERROR = "error";
+    private static final String KEY_REASON = "reason";
 
     public TranscriptionFailure {
         Objects.requireNonNull(code, "code");
@@ -42,9 +42,9 @@ public record TranscriptionFailure(ApiErrorCode code, @Nullable String reason) {
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(ERROR, code.wire());
+        map.put(KEY_ERROR, code.wire());
         if (reason != null) {
-            map.put(REASON, reason);
+            map.put(KEY_REASON, reason);
         }
         return map;
     }
@@ -67,10 +67,10 @@ public record TranscriptionFailure(ApiErrorCode code, @Nullable String reason) {
      */
     public static TranscriptionFailure fromJson(String json) throws IOException {
         var obj = JsonTree.asObject(JsonTree.parse(json));
-        var code = obj != null ? ApiErrorCode.fromWireOrNull(JsonTree.string(obj, ERROR)) : null;
+        var code = obj != null ? ApiErrorCode.fromWireOrNull(JsonTree.string(obj, KEY_ERROR)) : null;
         if (code == null) {
             throw new JsonFormatException("Expected an error code in the failure of a transcription");
         }
-        return new TranscriptionFailure(code, JsonTree.string(obj, REASON));
+        return new TranscriptionFailure(code, JsonTree.string(obj, KEY_REASON));
     }
 }

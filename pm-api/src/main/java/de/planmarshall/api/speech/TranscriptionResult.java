@@ -24,10 +24,10 @@ import de.planmarshall.api.json.JsonTree;
  */
 public record TranscriptionResult(String text) {
 
-    private static final String TEXT = "text";
+    private static final String KEY_TEXT = "text";
 
     public TranscriptionResult {
-        Objects.requireNonNull(text, TEXT);
+        Objects.requireNonNull(text, KEY_TEXT);
     }
 
     /**
@@ -43,7 +43,7 @@ public record TranscriptionResult(String text) {
      * @return map representation
      */
     public Map<String, Object> toMap() {
-        return Map.of(TEXT, text);
+        return Map.of(KEY_TEXT, text);
     }
 
     /**
@@ -64,7 +64,7 @@ public record TranscriptionResult(String text) {
      */
     public static TranscriptionResult fromJson(String json) throws IOException {
         var obj = JsonTree.asObject(JsonTree.parse(json));
-        var text = obj != null ? JsonTree.string(obj, TEXT) : null;
+        var text = obj != null ? JsonTree.string(obj, KEY_TEXT) : null;
         if (text == null) {
             throw new JsonFormatException("Expected a text in the answer of a transcription");
         }

@@ -3103,7 +3103,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
         // 1. Control endpoints under /mock/
         if (path.startsWith("/mock/")) {
-            if (!speechRegistry.handleInject(request, response) && !chatRegistry.handleInject(request, response)) {
+            if (!handleInject(request, response)) {
                 handleControlRequest(request, response);
             }
             return;
@@ -3134,15 +3134,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
 
-        // 4. The MCP endpoint of the relay, beside the operator API.
-        if ("/mcp".equals(path)) {
-            handleMcp(request, response);
-            return;
-        }
-
-        // 4a. The speech role: the transcription of a recording, and the machine's answer, which
-        //     names the role's methods as they stand whatever the scenario's route says.
-        if (speechRegistry.handle(request, response) || handleMachineRoute(request, response)) {
+        // 4. The MCP endpoint of the relay, beside the operator API, and the speech role: the
+        //    transcription of a recording, and the machine's answer, which names the role's methods
+        //    as they stand whatever the scenario's route says.
+        if (handleMcpOrSpeech(request, response)) {
             return;
         }
 
@@ -10245,6 +10240,18 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @return {@code true} if the request read the machine
      * @throws IOException on I/O error
      */
+    private boolean handleInject(MockHttpRequest request, MockHttpResponse response) throws IOException {
+        return speechRegistry.handleInject(request, response) || chatRegistry.handleInject(request, response);
+    }
+
+    private boolean handleMcpOrSpeech(MockHttpRequest request, MockHttpResponse response) throws IOException {
+        if ("/mcp".equals(request.path())) {
+            handleMcp(request, response);
+            return true;
+        }
+        return speechRegistry.handle(request, response) || handleMachineRoute(request, response);
+    }
+
     private boolean handleMachineRoute(MockHttpRequest request, MockHttpResponse response) throws IOException {
         if (!"GET".equals(request.method()) || !MachineApiPaths.MACHINE.equals(request.path())) {
             return false;
@@ -10485,7 +10492,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     Objects.requireNonNullElse(previousState, "")));
             return;
         }
-        var scenarioNext = Objects.requireNonNullElse(speechStep.next(), link.next());
+        var speechNext = speechStep.next();
+        var scenarioNext = speechNext != null ? speechNext : link.next();
         if (previousState != null && (previousState.startsWith("language.")
                 || previousState.startsWith("language.reconfigure"))) {
             recordInterfaceLanguage(body, previousState, linkName);

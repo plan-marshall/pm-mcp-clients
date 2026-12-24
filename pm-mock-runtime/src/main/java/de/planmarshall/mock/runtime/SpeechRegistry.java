@@ -271,10 +271,13 @@ final class SpeechRegistry {
         }
         for (var item : models) {
             var model = JsonTree.asObject(item);
-            var path = model != null ? JsonTree.string(model, "path") : null;
+            if (model == null) {
+                continue;
+            }
+            var path = JsonTree.string(model, "path");
             if (path != null) {
                 modelFiles.put(path, new ModelFile(path,
-                        Objects.requireNonNullElse(JsonTree.string(model, KEY_NAME), path),
+                        orElse(JsonTree.string(model, KEY_NAME), path),
                         Boolean.TRUE.equals(JsonTree.bool(model, KEY_ENGLISH_ONLY)),
                         !"fails".equals(JsonTree.string(model, "sample"))));
             }
@@ -287,9 +290,12 @@ final class SpeechRegistry {
         }
         for (var item : list) {
             var provider = JsonTree.asObject(item);
-            var id = provider != null ? JsonTree.string(provider, KEY_ID) : null;
+            if (provider == null) {
+                continue;
+            }
+            var id = JsonTree.string(provider, KEY_ID);
             if (id != null) {
-                providers.add(new Provider(id, Objects.requireNonNullElse(JsonTree.string(provider, KEY_NAME), id),
+                providers.add(new Provider(id, orElse(JsonTree.string(provider, KEY_NAME), id),
                         Boolean.TRUE.equals(JsonTree.bool(provider, "token"))));
             }
         }
@@ -327,8 +333,12 @@ final class SpeechRegistry {
     private static Script scriptOf(Map<String, Object> source, Script fallback) {
         var outcome = Outcome.fromWire(JsonTree.string(source, KEY_OUTCOME));
         return new Script(outcome != null ? outcome : fallback.outcome(),
-                Objects.requireNonNullElse(JsonTree.string(source, KEY_TEXT), fallback.text()),
-                Objects.requireNonNullElse(JsonTree.string(source, KEY_REASON), fallback.reason()));
+                orElse(JsonTree.string(source, KEY_TEXT), fallback.text()),
+                orElse(JsonTree.string(source, KEY_REASON), fallback.reason()));
+    }
+
+    private static String orElse(@Nullable String value, String fallback) {
+        return value != null ? value : fallback;
     }
 
     private void resetWalk(@Nullable String from) {
@@ -410,12 +420,12 @@ final class SpeechRegistry {
      * @param representation the scenario's representation of the state
      * @return the representation to serve; the scenario's own for a state the role adds nothing to
      */
-    synchronized Map<?, ?> represent(@Nullable String stateId, Map<?, ?> representation) {
+    synchronized Map<Object, Object> represent(@Nullable String stateId, Map<?, ?> representation) {
         var offersWalk = offers(representation, LINK_DICTATION);
-        if (!isWalkState(stateId) && !offersWalk) {
-            return representation;
-        }
         var served = new LinkedHashMap<Object, Object>(representation);
+        if (!isWalkState(stateId) && !offersWalk) {
+            return served;
+        }
         var facts = new LinkedHashMap<String, Object>();
         var declared = JsonTree.asObject(representation.get(KEY_FACTS));
         if (declared != null) {
@@ -595,7 +605,7 @@ final class SpeechRegistry {
         walkModelPath = path;
         walkProviderId = providerChoice;
         askOrGrant(chosen, providerChoice);
-        return pending.isEmpty() ? record() : Step.to(STATE_CONSENT);
+        return pending.isEmpty() ? recordWalk() : Step.to(STATE_CONSENT);
     }
 
     /**
@@ -641,11 +651,11 @@ final class SpeechRegistry {
         if (answer == ConsentAnswer.YES_REMEMBER) {
             ledger.remember(kind, method == SpeechMethod.PROVIDER ? walkProviderId : null, channel);
         }
-        return pending.isEmpty() ? record() : Step.to(STATE_CONSENT);
+        return pending.isEmpty() ? recordWalk() : Step.to(STATE_CONSENT);
     }
 
     /** Records the methods whose consent was given, and checks the local model where it is one. */
-    private Step record() {
+    private Step recordWalk() {
         allowed.clear();
         allowed.addAll(granted);
         if (granted.contains(SpeechMethod.PROVIDER)) {

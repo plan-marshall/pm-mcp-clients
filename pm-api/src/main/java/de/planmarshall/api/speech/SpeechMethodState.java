@@ -37,15 +37,15 @@ public record SpeechMethodState(
         @Nullable String providerId
 ) {
 
-    private static final String METHOD = "method";
-    private static final String ALLOWED = "allowed";
-    private static final String AVAILABLE = "available";
-    private static final String REASON = "reason";
-    private static final String MODEL = "model";
-    private static final String PROVIDER_ID = "provider_id";
+    private static final String KEY_METHOD = "method";
+    private static final String KEY_ALLOWED = "allowed";
+    private static final String KEY_AVAILABLE = "available";
+    private static final String KEY_REASON = "reason";
+    private static final String KEY_MODEL = "model";
+    private static final String KEY_PROVIDER_ID = "provider_id";
 
     public SpeechMethodState {
-        Objects.requireNonNull(method, METHOD);
+        Objects.requireNonNull(method, KEY_METHOD);
         if (available && !allowed) {
             throw new IllegalArgumentException("A method that is not allowed is never available: "
                     + method.wireValue());
@@ -75,17 +75,17 @@ public record SpeechMethodState(
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(METHOD, method.wireValue());
-        map.put(ALLOWED, allowed);
-        map.put(AVAILABLE, available);
+        map.put(KEY_METHOD, method.wireValue());
+        map.put(KEY_ALLOWED, allowed);
+        map.put(KEY_AVAILABLE, available);
         if (reason != null) {
-            map.put(REASON, reason.wireValue());
+            map.put(KEY_REASON, reason.wireValue());
         }
         if (model != null) {
-            map.put(MODEL, model.toMap());
+            map.put(KEY_MODEL, model.toMap());
         }
         if (providerId != null) {
-            map.put(PROVIDER_ID, providerId);
+            map.put(KEY_PROVIDER_ID, providerId);
         }
         return map;
     }
@@ -97,16 +97,16 @@ public record SpeechMethodState(
      * @return the parsed state, or {@code null} for a method this client does not know
      */
     public static @Nullable SpeechMethodState fromMap(Map<String, Object> map) {
-        var method = SpeechMethod.fromWire(JsonTree.string(map, METHOD));
+        var method = SpeechMethod.fromWire(JsonTree.string(map, KEY_METHOD));
         if (method == null) {
             return null;
         }
-        var allowed = Boolean.TRUE.equals(JsonTree.bool(map, ALLOWED));
-        var model = JsonTree.object(map, MODEL);
+        var allowed = Boolean.TRUE.equals(JsonTree.bool(map, KEY_ALLOWED));
+        var model = JsonTree.object(map, KEY_MODEL);
         return new SpeechMethodState(method, allowed,
-                allowed && Boolean.TRUE.equals(JsonTree.bool(map, AVAILABLE)),
-                SpeechUnavailableReason.fromWire(JsonTree.string(map, REASON)),
+                allowed && Boolean.TRUE.equals(JsonTree.bool(map, KEY_AVAILABLE)),
+                SpeechUnavailableReason.fromWire(JsonTree.string(map, KEY_REASON)),
                 model != null ? LocalSpeechModel.fromMap(model) : null,
-                JsonTree.string(map, PROVIDER_ID));
+                JsonTree.string(map, KEY_PROVIDER_ID));
     }
 }

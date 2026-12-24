@@ -195,7 +195,7 @@ class SpeechContractTest {
 
         @Test
         @DisplayName("writes every method with the literal names of the wire and reads it back")
-        void shouldWriteLiteralWireNames() throws Exception {
+        void shouldWriteLiteralWireNames() {
             var name = Generators.letterStrings(3, 12).next();
             var path = "/" + Generators.letterStrings(3, 12).next();
             var provider = Generators.letterStrings(3, 12).next();
