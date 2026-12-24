@@ -24,13 +24,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -312,6 +313,136 @@ class IdentityMarkScenarioTest {
                     () -> assertEquals(201, started.status(), started.bodyText()),
                     () -> assertNotEquals("relay-hardening", body(started).get("id")),
                     () -> assertEquals(mark("HD", "tone:2"), body(mock.get(path)).get("mark")));
+        }
+    }
+
+    /** @return the row of the epic among the epics of the project's detail, or {@code null} */
+    private static @Nullable Map<String, Object> epicOfProject(Mock mock, String projectId, Object epicId)
+            throws IOException {
+        var detail = body(mock.get("/api/v1/projects/" + projectId));
+        var epics = JsonTree.asArray(detail.get("epics"));
+        assertNotNull(epics, detail.toString());
+        for (var entry : epics) {
+            var epic = JsonTree.asObject(entry);
+            if (epicId.equals(epic.get("epic_id"))) {
+                return epic;
+            }
+        }
+        return null;
+    }
+
+    /** @return the number of active epics the project list counts for the project */
+    private static int activeEpicsOf(Mock mock, String projectId) throws IOException {
+        var listed = body(mock.get("/api/v1/projects"));
+        var all = JsonTree.asArray(listed.getOrDefault("all_projects", listed.get("projects")));
+        assertNotNull(all, listed.toString());
+        for (var entry : all) {
+            var project = JsonTree.asObject(entry);
+            if (projectId.equals(project.get("project_id"))) {
+                var count = JsonTree.number(project, "active_epics_count");
+                return count == null ? 0 : count.intValue();
+            }
+        }
+        throw new AssertionError("project not listed: " + projectId);
+    }
+
+    private static Map<String, Object> epicRequest(String title, String letters, String colour) {
+        var request = new LinkedHashMap<String, Object>();
+        request.put("title", title);
+        request.put("objective", Generators.letterStrings(8, 20).next());
+        request.put("mark", mark(letters, colour));
+        return request;
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"projects-and-start#projects.explorer", "running-work#control.ready", "running-work"})
+    @DisplayName("an epic started in the run stands in its project's detail with its title and mark, and is counted")
+    void startedEpicStandsInTheProjectsDetail(String state) throws Exception {
+        try (var mock = Mock.start(state)) {
+            var title = "Xq " + Generators.letterStrings(6, 12).next();
+            var countedBefore = activeEpicsOf(mock, "pm-mcp-clients");
+            var listedBefore = JsonTree.asArray(body(mock.get("/api/v1/projects/pm-mcp-clients")).get("epics")).size();
+
+            var started = mock.send("POST", "/api/v1/projects/pm-mcp-clients/epics/start",
+                    epicRequest(title, "XQ", "tone:3"));
+
+            assertEquals(201, started.status(), started.bodyText());
+            var row = epicOfProject(mock, "pm-mcp-clients", body(started).get("id"));
+            assertNotNull(row, "the started epic is not among the project's epics");
+            var listedAfter = JsonTree.asArray(body(mock.get("/api/v1/projects/pm-mcp-clients")).get("epics")).size();
+            assertAll(
+                    () -> assertEquals(title, row.get("title")),
+                    () -> assertEquals(mark("XQ", "tone:3"), row.get("mark")),
+                    () -> assertEquals(listedBefore + 1, listedAfter),
+                    () -> assertEquals(countedBefore + 1, activeEpicsOf(mock, "pm-mcp-clients")),
+                    () -> assertNull(epicOfProject(mock, "pm-mcp-core", body(started).get("id")),
+                            "the epic belongs to one project"));
+        }
+    }
+
+    @Test
+    @DisplayName("an epic starts in a project added in the run, and stands in its detail with its mark")
+    void epicStartsInAProjectAddedInTheRun() throws Exception {
+        try (var mock = Mock.start()) {
+            var checkout = "rate-" + Generators.letterStrings(4, 10).next().toLowerCase();
+            var title = "Xq " + Generators.letterStrings(6, 12).next();
+            mock.send("POST", "/api/v1/project-onboardings", Map.of("path", "~/git/" + checkout));
+            var enrolled = mock.send("POST", "/api/v1/entries/ent-" + checkout + "/links/set",
+                    Map.of("mark", mark("RT", "pine")));
+
+            var started = mock.send("POST", "/api/v1/projects/" + checkout + "/epics/start",
+                    epicRequest(title, "XQ", "tone:2"));
+
+            assertEquals(200, enrolled.status(), enrolled.bodyText());
+            assertEquals(201, started.status(), started.bodyText());
+            var row = epicOfProject(mock, checkout, body(started).get("id"));
+            assertNotNull(row, "the started epic is not among the project's epics");
+            assertAll(
+                    () -> assertEquals(title, row.get("title")),
+                    () -> assertEquals(mark("XQ", "tone:2"), row.get("mark")),
+                    () -> assertEquals(1, activeEpicsOf(mock, checkout)));
+        }
+    }
+
+    @Test
+    @DisplayName("a start is refused as before in a project that is not ready and in one that is not enrolled")
+    void startStaysRefusedWhereItWas() throws Exception {
+        try (var mock = Mock.start()) {
+            var unknown = "none-" + Generators.letterStrings(4, 10).next().toLowerCase();
+            var request = epicRequest("Xq " + Generators.letterStrings(6, 12).next(), "XQ", "tone:1");
+
+            var notReady = mock.send("POST", "/api/v1/projects/plan-marshall/epics/start", request);
+            var notEnrolled = mock.send("POST", "/api/v1/projects/" + unknown + "/epics/start", request);
+
+            assertAll(
+                    () -> assertEquals(409, notReady.status(), notReady.bodyText()),
+                    () -> assertEquals("act_not_available", body(notReady).get("error")),
+                    () -> assertEquals("project_not_ready", body(notReady).get("reason")),
+                    () -> assertEquals(404, notEnrolled.status(), notEnrolled.bodyText()),
+                    () -> assertEquals("project_not_enrolled", body(notEnrolled).get("error")));
+        }
+    }
+
+    @Test
+    @DisplayName("adding a checkout named like an enrolled project is refused and changes no mark")
+    void checkoutNamedLikeAnEnrolledProjectChangesNoMark() throws Exception {
+        try (var mock = Mock.start()) {
+            mock.send("PUT", "/api/v1/projects/pm-mcp-core/mark", mark("CR", "indigo"));
+            var folder = "~/" + Generators.letterStrings(4, 10).next().toLowerCase() + "/pm-mcp-core";
+            mock.send("POST", "/api/v1/project-onboardings", Map.of("path", folder));
+            var act = "/api/v1/entries/ent-pm-mcp-core/links/set";
+
+            var withMark = mock.send("POST", act, Map.of("mark", mark("ZZ", "pine")));
+            var withoutMark = mock.send("POST", act, Map.of());
+
+            assertAll(
+                    () -> assertEquals(409, withMark.status(), withMark.bodyText()),
+                    () -> assertEquals("enrolment_root_conflict", body(withMark).get("error")),
+                    () -> assertEquals("pm-mcp-core", body(withMark).get("project_id")),
+                    () -> assertEquals(409, withoutMark.status(), withoutMark.bodyText()),
+                    () -> assertEquals(mark("CR", "indigo"), markOfProject(mock, "pm-mcp-core")),
+                    // The run stays where it was: the step can be left or sent for another checkout.
+                    () -> assertEquals(200, mock.get("/api/v1/entries/ent-pm-mcp-core").status()));
         }
     }
 

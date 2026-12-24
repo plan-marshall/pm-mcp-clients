@@ -68,12 +68,13 @@ function journal(
 }
 
 /**
- * @returns each drawn activity row as its clock, the word of its kind and its body
+ * @returns each drawn activity row as its clock, the word of its kind as the screen shows it and its
+ *   body
  */
 function activityRowTexts(): string[][] {
   return screen.getAllByTestId('activity-entry').map((row) => [
     row.querySelector('.entry-time')?.textContent ?? '',
-    row.querySelector('[data-testid="activity-kind"]')?.getAttribute('aria-label') ?? '',
+    (row.querySelector('[data-testid="activity-kind"]')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
     (row.querySelector('.entry-body')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
   ]);
 }
@@ -4043,7 +4044,7 @@ describe('PlanView activity rows (PLAN-55 D3)', () => {
     ]);
   });
 
-  it('names the kind icon by the catalogue word instead of a text tag', async () => {
+  it('shows the catalogue word of the kind beside its decorative icon', async () => {
     vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
       task_id: 'TASK-003',
       role: 'implement',
@@ -4062,12 +4063,11 @@ describe('PlanView activity rows (PLAN-55 D3)', () => {
     render(PlanView);
     await screen.findByTestId('activity-feed');
 
-    const icon = screen.getByTestId('activity-kind');
-    expect(icon).toHaveAttribute('role', 'img');
-    expect(icon).toHaveAttribute('aria-label', 'tool');
-    const row = screen.getByTestId('activity-entry');
-    expect(row.querySelector('[data-icon]')).not.toBeNull();
-    expect(row.textContent).not.toMatch(/\btool\b/);
+    const kind = screen.getByTestId('activity-kind');
+    expect(kind).toHaveTextContent(/^tool$/);
+    expect(kind).not.toHaveAttribute('role');
+    expect(kind).not.toHaveAttribute('aria-label');
+    expect(kind.querySelector('[data-icon]')).toHaveAttribute('aria-hidden', 'true');
   });
 });
 
@@ -6307,5 +6307,245 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
       messagesStore.set(loadMessages('en'));
       await setLocale('en');
     }
+  });
+
+  describe('the visible word of a kind (PLAN-35 D2)', () => {
+    it('shows the word of each kind and of an unknown one as text on the screen', async () => {
+      vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({ ...task, entries: allKinds });
+
+      render(PlanView);
+      await screen.findByTestId('activity-feed');
+
+      await waitFor(() => expect(screen.getAllByTestId('activity-kind')).toHaveLength(14));
+      expect(
+        screen.getAllByTestId('activity-kind').map((kind) => kind.textContent?.trim()),
+      ).toEqual(allKindsRows.map((row) => row[1]));
+    });
+
+    it('holds the word once in the accessible text of a row: the icon beside it is decorative', async () => {
+      vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
+        ...task,
+        entries: [
+          journal(1, at(14, 4, 0), 'egress', { egress: { destination: 'registry.example.org:443' } }, 'server'),
+        ],
+      });
+
+      render(PlanView);
+      await screen.findByTestId('activity-feed');
+
+      const row = await screen.findByTestId('activity-entry');
+      expect(row.textContent?.match(/refused/g)).toHaveLength(1);
+      // No element of the row names itself: the visible word is the one a screen reader hears.
+      expect(row.querySelector('[aria-label]')).toBeNull();
+      expect(row.querySelector('[role="img"]')).toBeNull();
+      expect(row.querySelector('.ui-icon')).toHaveAttribute('aria-hidden', 'true');
+    });
+  });
+
+  describe('reads again when the stream lost entries (PLAN-35 D1)', () => {
+    const call = (seq: number, target: string) =>
+      journal(seq, at(14, 2, seq), 'tool_call', { tool: { name: 'read', target } });
+    const result = (seq: number, bytes: number, failed: boolean) =>
+      journal(seq, at(14, 2, seq), 'tool_result', { result: { bytes, failed } });
+    const text = (seq: number, words: string) => journal(seq, at(14, 2, seq), 'text', { text: words });
+
+    /** A read the test answers when it chooses to. */
+    function deferredRead(): {
+      promise: Promise<TaskActivity>;
+      resolve: (value: TaskActivity) => void;
+    } {
+      let resolve: (value: TaskActivity) => void = () => {};
+      const promise = new Promise<TaskActivity>((done) => {
+        resolve = done;
+      });
+      return { promise, resolve };
+    }
+
+    it('reads again on reset after a lost result, so each result stands on its own call', async () => {
+      const whole = [call(1, 'A.java'), call(2, 'B.java'), result(3, 2048, false), result(4, 4096, true)];
+      const getActivity = vi
+        .spyOn(apiClient, 'getTaskActivity')
+        .mockResolvedValueOnce({ ...task, entries: whole.slice(0, 2) })
+        .mockResolvedValue({ ...task, entries: whole });
+
+      render(PlanView);
+      await screen.findByTestId('activity-feed');
+      await waitFor(() => expect(emit).not.toBeNull());
+      // The stream lost the result of the first call, says so, and goes on with the second result.
+      emit!('reset', {});
+      emit!('activity', whole[3]);
+
+      await waitFor(() =>
+        expect(activityRowTexts()).toEqual([
+          ['14:02:01', 'tool', 'read A.java 2 KB'],
+          ['14:02:02', 'tool', 'read B.java failed · 4 KB'],
+        ]),
+      );
+      expect(getActivity).toHaveBeenCalledTimes(2);
+      // The read uses the open stream: it starts no second one beside it.
+      expect(apiClient.subscribeTaskActivity).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads again on an entry whose position jumps past the next one', async () => {
+      const whole = [text(1, 'one'), text(2, 'two'), text(3, 'three')];
+      const getActivity = vi
+        .spyOn(apiClient, 'getTaskActivity')
+        .mockResolvedValueOnce({ ...task, entries: whole.slice(0, 1) })
+        .mockResolvedValue({ ...task, entries: whole });
+
+      render(PlanView);
+      await screen.findByTestId('activity-feed');
+      await waitFor(() => expect(emit).not.toBeNull());
+      emit!('activity', whole[2]);
+
+      await waitFor(() =>
+        expect(activityRowTexts().map((row) => row[2])).toEqual(['one', 'two', 'three']),
+      );
+      expect(getActivity).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not read again on a repeated or an older position, nor on the next one', async () => {
+      const whole = [text(1, 'one'), text(2, 'two'), text(3, 'three')];
+      const getActivity = vi
+        .spyOn(apiClient, 'getTaskActivity')
+        .mockResolvedValue({ ...task, entries: whole });
+
+      render(PlanView);
+      await screen.findByTestId('activity-feed');
+      await waitFor(() => expect(emit).not.toBeNull());
+      emit!('activity', whole[2]);
+      emit!('activity', whole[0]);
+      emit!('activity', text(4, 'four'));
+
+      await waitFor(() =>
+        expect(activityRowTexts().map((row) => row[2])).toEqual(['one', 'two', 'three', 'four']),
+      );
+      expect(getActivity).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not take the first entry on an empty activity for a jump', async () => {
+      const getActivity = vi
+        .spyOn(apiClient, 'getTaskActivity')
+        .mockResolvedValue({ ...task, entries: [] });
+
+      render(PlanView);
+      await screen.findByTestId('activity-feed');
+      await waitFor(() => expect(emit).not.toBeNull());
+      emit!('activity', text(5, 'five'));
+
+      await waitFor(() => expect(activityRowTexts().map((row) => row[2])).toEqual(['five']));
+      expect(getActivity).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the rows during the read and shows an entry that arrives meanwhile once', async () => {
+      const second = deferredRead();
+      const getActivity = vi
+        .spyOn(apiClient, 'getTaskActivity')
+        .mockResolvedValueOnce({ ...task, entries: [text(1, 'one')] })
+        .mockReturnValueOnce(second.promise);
+
+      render(PlanView);
+      await screen.findByTestId('activity-feed');
+      await waitFor(() => expect(emit).not.toBeNull());
+      emit!('reset', {});
+      await waitFor(() => expect(getActivity).toHaveBeenCalledTimes(2));
+      // The answer of the read holds the third entry, the fourth is newer than it; a second reset
+      // while the read runs starts no read beside it.
+      emit!('activity', text(3, 'three'));
+      emit!('activity', text(4, 'four'));
+      emit!('activity', text(4, 'four'));
+
+      // The rows stay on screen while the read runs: no spinner replaces them.
+      expect(activityRowTexts().map((row) => row[2])).toEqual(['one']);
+      second.resolve({ ...task, entries: [text(1, 'one'), text(2, 'two'), text(3, 'three')] });
+
+      await waitFor(() =>
+        expect(activityRowTexts().map((row) => row[2])).toEqual(['one', 'two', 'three', 'four']),
+      );
+      expect(getActivity).toHaveBeenCalledTimes(2);
+    });
+
+    it('reads once more when the stream says reset again while a read runs', async () => {
+      const second = deferredRead();
+      const getActivity = vi
+        .spyOn(apiClient, 'getTaskActivity')
+        .mockResolvedValueOnce({ ...task, entries: [text(1, 'one')] })
+        .mockReturnValueOnce(second.promise)
+        .mockResolvedValue({ ...task, entries: [text(1, 'one'), text(2, 'two'), text(3, 'three')] });
+
+      render(PlanView);
+      await screen.findByTestId('activity-feed');
+      await waitFor(() => expect(emit).not.toBeNull());
+      emit!('reset', {});
+      await waitFor(() => expect(getActivity).toHaveBeenCalledTimes(2));
+      emit!('reset', {});
+      expect(getActivity).toHaveBeenCalledTimes(2);
+      second.resolve({ ...task, entries: [text(1, 'one'), text(2, 'two')] });
+
+      await waitFor(() =>
+        expect(activityRowTexts().map((row) => row[2])).toEqual(['one', 'two', 'three']),
+      );
+      expect(getActivity).toHaveBeenCalledTimes(3);
+    });
+
+    it('starts nothing when the task is left during the read', async () => {
+      const second = deferredRead();
+      const unsubscribe = vi.fn();
+      const subscribe = vi
+        .spyOn(apiClient, 'subscribeTaskActivity')
+        .mockImplementation((_planId, _taskId, handler) => {
+          emit = handler;
+          return unsubscribe;
+        });
+      const getActivity = vi
+        .spyOn(apiClient, 'getTaskActivity')
+        .mockResolvedValueOnce({ ...task, entries: [text(1, 'one')] })
+        .mockReturnValueOnce(second.promise);
+
+      render(PlanView);
+      await screen.findByTestId('activity-feed');
+      await waitFor(() => expect(emit).not.toBeNull());
+      emit!('reset', {});
+      emit!('reset', {});
+      await waitFor(() => expect(getActivity).toHaveBeenCalledTimes(2));
+      window.history.replaceState({}, '', '/plans/fix-relay');
+      runtimeStore.update((state) => ({ ...state, currentRoute: 'plan', selectedTaskId: null }));
+      await waitFor(() => expect(unsubscribe).toHaveBeenCalledTimes(1));
+      second.resolve({ ...task, entries: [text(1, 'one'), text(2, 'two')] });
+      await second.promise;
+      // What the closed stream still delivers reads nothing either.
+      emit!('reset', {});
+
+      await waitFor(() => expect(screen.queryByTestId('activity-feed')).toBeNull());
+      expect(getActivity).toHaveBeenCalledTimes(2);
+      expect(subscribe).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the rows when the read fails and reads again on the next accepted refresh', async () => {
+      let onRuntimeEvent: ((event: string, data: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
+        onRuntimeEvent = handler;
+        return () => {};
+      });
+      const getActivity = vi
+        .spyOn(apiClient, 'getTaskActivity')
+        .mockResolvedValueOnce({ ...task, entries: [text(1, 'one')] })
+        .mockRejectedValueOnce(new Error('boom'))
+        .mockResolvedValue({ ...task, entries: [text(1, 'one'), text(2, 'two')] });
+
+      render(PlanView);
+      await screen.findByTestId('activity-feed');
+      await waitFor(() => expect(emit).not.toBeNull());
+      emit!('reset', {});
+      await waitFor(() => expect(getActivity).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(onRuntimeEvent).toBeDefined());
+      expect(activityRowTexts().map((row) => row[2])).toEqual(['one']);
+      onRuntimeEvent?.('phase.changed', {});
+
+      await waitFor(() => expect(activityRowTexts().map((row) => row[2])).toEqual(['one', 'two']));
+      expect(getActivity).toHaveBeenCalledTimes(3);
+      // The retry is a read: the stream that is open stays the one stream.
+      expect(apiClient.subscribeTaskActivity).toHaveBeenCalledTimes(1);
+    });
   });
 });

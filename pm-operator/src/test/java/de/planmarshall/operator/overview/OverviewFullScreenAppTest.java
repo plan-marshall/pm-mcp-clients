@@ -27,7 +27,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.event.EventKind;
@@ -39,19 +46,26 @@ import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.resource.ErrorTexts;
+import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.mock.MockRuntime;
+import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.operator.ClientEnvironment;
 import de.planmarshall.operator.ConsoleNoticeBuffer;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OverviewSavedState;
 import de.planmarshall.operator.OverviewStateStore;
+import de.planmarshall.operator.planview.ActivityKindsFixture;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiLevel;
+import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiScreenDriver;
 import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -172,6 +186,8 @@ class OverviewFullScreenAppTest {
     private final Map<String, Integer> requestCounts = new ConcurrentHashMap<>();
     /** The list of what waits the fixture serves, or {@code null} to leave it unserved. */
     private volatile @Nullable String needsJson;
+    /** The routes of the plan whose task is live, or {@code null} to leave them unserved. */
+    private volatile FakeRuntimeServer.@Nullable Handler liveRoutes;
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
 
     @BeforeEach
@@ -182,7 +198,10 @@ class OverviewFullScreenAppTest {
         fixture.start((request, response) -> {
             var path = request.target();
             requestCounts.merge(path, 1, Integer::sum);
-            if ("/api/v1/status".equals(path)) {
+            var live = liveRoutes;
+            if (live != null && path.startsWith("/api/v1/plans/pln-live/")) {
+                live.handle(request, response);
+            } else if ("/api/v1/status".equals(path)) {
                 response.json(200, STATUS_JSON);
             } else if ("/api/v1/projects".equals(path)) {
                 response.json(200, PROJECTS_JSON);
@@ -863,5 +882,292 @@ class OverviewFullScreenAppTest {
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
         assertEquals("pm-mcp-clients", app.stack().level().id());
         assertFalse(app.stack().rows().isEmpty(), "restored PROJECT_BY_PLAN must carry project rows");
+    }
+
+    @Nested
+    @DisplayName("the activity of a worker is live while its level is shown")
+    class LiveActivity {
+
+        private static final String ACTIVITY_PATH = "/api/v1/plans/pln-live/tasks/TASK-003/activity";
+        private static final String PROCESS_JSON = """
+                            {"plan_id":"pln-live","title":"Live plan",
+                             "project":{"project_id":"pm-mcp-clients","display_name":"pm-mcp-clients"},
+                             "current_phase":"execute","phase_state":"running","duration_seconds":60,
+                             "nodes":[
+                               {"node_id":"execute","title":"phase execute","kind":"phase","state":"running",
+                                "sub_nodes":[
+                                  {"node_id":"execute.work","title":"execute.work","kind":"tasks","state":"running",
+                                   "leaf_tasks":[
+                                     {"task_id":"TASK-003","role":"implement","harness":"claude","model":"sonnet",
+                                      "attempt":1,"status":"running","duration_seconds":60,"tokens_so_far":100}]}]}],
+                             "current_position_path":["execute","execute.work","TASK-003"]}
+                            """;
+        /** The frame that makes the fixture end the stream it is sent on. */
+        private static final String END_OF_STREAM = "end-of-stream";
+
+        /** The frames the fixture sends on the open activity stream: the event and its data. */
+        private final BlockingQueue<String[]> frames = new LinkedBlockingQueue<>();
+        private final AtomicInteger streamsOpened = new AtomicInteger();
+        /** Counted down when a write to the stream fails, which is what a closed stream answers. */
+        private final CountDownLatch streamClosed = new CountDownLatch(1);
+        private volatile String activityJson = "";
+
+        private String first;
+        private String second;
+        private String third;
+        private OverviewFullScreenApp app;
+
+        @BeforeEach
+        void serveTheLivePlan() {
+            first = "first " + Generators.letterStrings(6, 12).next();
+            second = "second " + Generators.letterStrings(6, 12).next();
+            third = "third " + Generators.letterStrings(6, 12).next();
+            activityJson = ActivityKindsFixture.activity("", text(1, first));
+            liveRoutes = this::serve;
+        }
+
+        @AfterEach
+        void stopTheApp() {
+            if (app != null) {
+                app.stop();
+            }
+        }
+
+        private void serve(FakeRuntimeServer.Request request, FakeRuntimeServer.Response response) throws IOException {
+            var path = request.target();
+            if ("/api/v1/plans/pln-live/process".equals(path)) {
+                response.json(200, PROCESS_JSON);
+            } else if (ACTIVITY_PATH.equals(path)) {
+                response.json(200, activityJson);
+            } else if ((ACTIVITY_PATH + "/events").equals(path)) {
+                streamFrames(response);
+            } else {
+                response.send(404, null, "{\"error\":\"not_found\"}");
+            }
+        }
+
+        private void streamFrames(FakeRuntimeServer.Response response) throws IOException {
+            try (var stream = response.events(200)) {
+                streamsOpened.incrementAndGet();
+                var frame = frames.take();
+                while (!END_OF_STREAM.equals(frame[0])) {
+                    stream.send(frame[0], frame[1]);
+                    frame = frames.take();
+                }
+            } catch (IOException _) {
+                streamClosed.countDown();
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        private static String text(int seq, String words) {
+            return ActivityKindsFixture.entry(seq, "14:0" + seq + ":00", "harness", "text",
+                                "\"text\":\"" + words + "\"");
+        }
+
+        private void send(String event, String data) {
+            frames.add(new String[]{event, data});
+        }
+
+        /** Opens the plan's view on the task's activity, as {@code Enter} on the task's row does. */
+        private TuiScreenDriver.KeyHandler openTheActivity() throws IOException {
+            var virtual = VirtualScreenTerminal.create(120, 30);
+            app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+            var runtime = createContext(virtual).runtime(false);
+            app.loadInitialData(runtime);
+            assertTrue(app.openPlan(runtime, "pln-live", null));
+            var keys = app.keyHandler();
+            assertTrue(app.stack().select("task:TASK-003"), () -> String.valueOf(app.stack().rows()));
+            assertTrue(keys.handle(TuiKeyAction.OPEN));
+            assertEquals(TuiLevel.Kind.PLAN_ACTIVITY, app.stack().level().kind());
+            return keys;
+        }
+
+        private List<String> entryTexts() {
+            return app.stack().rows().stream().map(TuiRow::line).filter(line -> line.contains("wrote"))
+                                .map(line -> line.substring(line.indexOf("wrote") + "wrote".length()).strip()).toList();
+        }
+
+        private void await(String what, BooleanSupplier condition) {
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(10));
+            }
+            assertTrue(condition.getAsBoolean(), () -> "timed out waiting for " + what + ": "
+                                + app.stack().rows().stream().map(TuiRow::line).toList());
+        }
+
+        @Test
+        @DisplayName("an entry the stream sends after the level opened is drawn without a key press")
+        void drawsAnEntryOfTheStream() throws Exception {
+            openTheActivity();
+            assertEquals(List.of(first), entryTexts());
+
+            send("activity", text(2, second));
+
+            await("the entry of the stream", () -> entryTexts().equals(List.of(first, second)));
+            assertAll(
+                                () -> assertEquals(1, requestCounts.get(ACTIVITY_PATH), "the entry is added, not read"),
+                                () -> assertEquals(1, streamsOpened.get()));
+        }
+
+        @Test
+        @DisplayName("an entry the list holds, and an event that is no entry, draw nothing")
+        void dropsAKnownEntryAndWhatIsNoEntry() throws Exception {
+            openTheActivity();
+
+            send("activity", text(1, first));
+            send("activity", "no entry");
+            send("ping", "{}");
+            send("activity", text(2, second));
+
+            await("the next entry", () -> entryTexts().equals(List.of(first, second)));
+            assertEquals(1, requestCounts.get(ACTIVITY_PATH));
+        }
+
+        @Test
+        @DisplayName("leaving the level closes the stream")
+        void leavingClosesTheStream() throws Exception {
+            var keys = openTheActivity();
+            send("activity", text(2, second));
+            await("the entry of the stream", () -> entryTexts().contains(second));
+
+            assertTrue(keys.handle(TuiKeyAction.BACK));
+            assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind());
+            send("activity", text(3, third));
+
+            assertTrue(streamClosed.await(5, TimeUnit.SECONDS), "the stream stayed open after the level was left");
+            assertEquals(1, streamsOpened.get());
+        }
+
+        @Test
+        @DisplayName("reset leads to one new read of the activity")
+        void resetReadsOnce() throws Exception {
+            openTheActivity();
+            activityJson = ActivityKindsFixture.activity("", text(1, first), text(2, second));
+
+            send("reset", "{\"event\":\"reset\"}");
+
+            await("the read after reset", () -> entryTexts().equals(List.of(first, second)));
+            send("activity", text(3, third));
+            await("the entry after the read", () -> entryTexts().equals(List.of(first, second, third)));
+            assertAll(
+                                () -> assertEquals(2, requestCounts.get(ACTIVITY_PATH)),
+                                () -> assertEquals(1, streamsOpened.get(), "the read opens no second stream"));
+        }
+
+        @Test
+        @DisplayName("an entry whose position jumps past the next one leads to one new read")
+        void aJumpOfThePositionReadsOnce() throws Exception {
+            openTheActivity();
+            activityJson = ActivityKindsFixture.activity("", text(1, first), text(2, second), text(3, third));
+
+            send("activity", text(3, third));
+
+            await("the read after the jump", () -> entryTexts().equals(List.of(first, second, third)));
+            assertEquals(2, requestCounts.get(ACTIVITY_PATH));
+        }
+
+        @Test
+        @DisplayName("the entry that showed the jump is kept once when the read does not hold it yet")
+        void keepsTheEntryOfTheJump() throws Exception {
+            openTheActivity();
+            activityJson = ActivityKindsFixture.activity("", text(1, first), text(2, second));
+
+            send("activity", text(3, third));
+
+            await("the read after the jump", () -> entryTexts().equals(List.of(first, second, third)));
+            assertEquals(2, requestCounts.get(ACTIVITY_PATH));
+        }
+
+        @Test
+        @DisplayName("an entry of the stream leaves the selection where the operator put it")
+        void keepsTheSelection() throws Exception {
+            var keys = openTheActivity();
+            assertTrue(keys.handle(TuiKeyAction.FIRST));
+            var chosen = app.stack().selected().id();
+
+            send("activity", text(2, second));
+
+            await("the entry of the stream", () -> entryTexts().equals(List.of(first, second)));
+            assertEquals(chosen, app.stack().selected().id());
+        }
+
+        @Test
+        @DisplayName("an entry of the stream is followed while the last row is selected")
+        void followsAtTheTail() throws Exception {
+            openTheActivity();
+            var tail = app.stack().selected().id();
+
+            send("activity", text(2, second));
+
+            await("the entry of the stream", () -> entryTexts().equals(List.of(first, second)));
+            assertAll(
+                                () -> assertFalse(tail.equals(app.stack().selected().id())),
+                                () -> assertEquals(app.stack().rows().getLast().id(), app.stack().selected().id()));
+        }
+
+        @Test
+        @DisplayName("a stream the runtime ended is opened again, and the activity is read again")
+        void reconnectsAndReadsAgain() throws Exception {
+            openTheActivity();
+            activityJson = ActivityKindsFixture.activity("", text(1, first), text(2, second));
+
+            send(END_OF_STREAM, "");
+
+            await("the second stream", () -> streamsOpened.get() == 2);
+            await("the read after the reconnect", () -> entryTexts().equals(List.of(first, second)));
+            assertEquals(2, requestCounts.get(ACTIVITY_PATH));
+        }
+    }
+
+    @Nested
+    @DisplayName("the activity of a worker of the mock runtime")
+    class LiveActivityOfTheMock {
+
+        @Test
+        @DisplayName("the entry the mock sends when the stream opens is drawn without a key press")
+        void drawsTheEntryOfTheMock() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.PLAN_VIEW);
+                    var virtual = VirtualScreenTerminal.create(120, 30)) {
+                var env = new HashMap<>(runtime.environment());
+                env.put("LANG", "en_US.UTF-8");
+                var context = new OperatorContext(env, runtime.base().getParent(), true, ClientEnvironment.capture(env),
+                                    virtual::terminal, null);
+                var app = new OverviewFullScreenApp(context, virtual.terminal(),
+                                    OverviewFullScreenApp.InitialSelection.DEFAULT, clock,
+                                    new OverviewStateStore(context.stateDirectory()), context.noticeBuffer());
+                try {
+                    var client = context.runtime(false);
+                    app.loadInitialData(client);
+                    assertTrue(app.openPlan(client, "fix-relay", null));
+                    var keys = app.keyHandler();
+                    assertTrue(app.stack().select("task:TASK-003"), () -> String.valueOf(app.stack().rows()));
+                    assertTrue(keys.handle(TuiKeyAction.OPEN));
+                    var read = app.stack().rows().size();
+
+                    awaitRows(app, "Analyzing module dependencies...");
+                    assertEquals(read + 1, app.stack().rows().size(), "one entry of the stream, no second read");
+
+                    assertTrue(keys.handle(TuiKeyAction.BACK));
+                    assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind());
+                } finally {
+                    app.stop();
+                }
+            }
+        }
+
+        private void awaitRows(OverviewFullScreenApp app, String text) {
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (rowsOf(app).stream().noneMatch(line -> line.contains(text)) && System.nanoTime() < deadline) {
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(10));
+            }
+            assertTrue(rowsOf(app).stream().anyMatch(line -> line.contains(text)), () -> String.valueOf(rowsOf(app)));
+        }
+
+        private static List<String> rowsOf(OverviewFullScreenApp app) {
+            return app.stack().rows().stream().map(TuiRow::line).toList();
+        }
     }
 }
