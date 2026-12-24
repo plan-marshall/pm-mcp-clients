@@ -1223,7 +1223,7 @@ class OverviewFullScreenAppTest {
                     // stand already.
                     awaitRows(app, "Analyzing module dependencies...");
                     assertEquals(1, rowsOf(app).stream()
-                                        .filter(line -> line.contains("Analyzing module dependencies...")).count(),
+                                                            .filter(line -> line.contains("Analyzing module dependencies...")).count(),
                                         "the entry of the stream stands once");
 
                     assertTrue(keys.handle(TuiKeyAction.BACK));
