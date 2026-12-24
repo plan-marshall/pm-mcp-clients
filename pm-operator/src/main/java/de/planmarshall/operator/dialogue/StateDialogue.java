@@ -66,6 +66,7 @@ public final class StateDialogue {
     private static final long MAX_POLL_NANOS = 500_000_000L;
     private static final String SPLIT = "[\\s,]+";
     private static final String SECRET = "secret";
+    private static final String TOKEN = "token";
     private static final String ENUM = "enum";
     private static final String NOT_OFFERED = "operator.dialogue.not_offered";
     private static final String INPUT = "input";
@@ -796,7 +797,7 @@ public final class StateDialogue {
 
     private static boolean isSecret(String name) {
         var lower = name.toLowerCase(Locale.ROOT);
-        if (lower.contains("token") || lower.contains("secret") || lower.contains("password")
+        if (lower.contains(TOKEN) || lower.contains("secret") || lower.contains("password")
                             || lower.contains("passphrase") || lower.contains("credential")
                             || lower.contains("api_key") || lower.contains("apikey")) {
             return true;
@@ -806,9 +807,10 @@ public final class StateDialogue {
 
     /** The label of a secret says that the value is not shown; the catalogue's own label of a token does so already. */
     private String secretLabel(String name, String label) {
-        return "token".equals(name)
+        return TOKEN.equals(name)
                             ? label
-                            : MessageCatalogue.format(locale, "operator.dialogue.secret_field", Map.of("field", TerminalSanitizer.sanitizeLine(label)));
+                            : MessageCatalogue.format(locale, "operator.dialogue.secret_field",
+                                                Map.of("field", TerminalSanitizer.sanitizeLine(label)));
     }
 
     private String fieldLabel(String name) {
@@ -1090,7 +1092,7 @@ public final class StateDialogue {
     int min, int max) {
 
         private static final Pattern RANGED = Pattern.compile("(text|secret|int)(?:\\[(\\d{1,9})\\.\\.(\\d{1,9})])?");
-        private static final Pattern ENUMERATED = Pattern.compile("enum\\[([\\w-]+(?:\\|[\\w-]+)*)]");
+        private static final Pattern ENUMERATED = Pattern.compile("enum\\[([\\w|-]+)]");
         private static final Pattern SCHEMA = Pattern.compile("schema\\[[a-z][a-z0-9-]*]");
         private static final String LIST_START = "list<";
 
@@ -1113,8 +1115,10 @@ public final class StateDialogue {
             }
             var enumerated = ENUMERATED.matcher(text);
             if (enumerated.matches()) {
-                return new ParamType(ENUM, list, List.of(enumerated.group(1).split("\\|")), optional, 0,
-                                    Integer.MAX_VALUE);
+                // The pattern repeats no group: matching one recurses once per value of the runtime's text.
+                var values = List.of(enumerated.group(1).split("\\|", -1));
+                return values.contains("") ? null
+                                    : new ParamType(ENUM, list, values, optional, 0, Integer.MAX_VALUE);
             }
             if (SCHEMA.matcher(text).matches()) {
                 return new ParamType("schema", list, null, optional, 0, Integer.MAX_VALUE);

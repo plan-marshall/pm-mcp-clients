@@ -2272,26 +2272,6 @@ class WorkChatDialogueTest {
             return JsonTree.write(map);
         }
 
-        private static String screenText(VirtualScreenTerminal term) {
-            return String.join("\n", term.screen().lines());
-        }
-
-        private static void awaitScreenContains(VirtualScreenTerminal term, String... expected)
-                            throws InterruptedException {
-            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            while (System.nanoTime() < deadline) {
-                var screen = screenText(term);
-                if (Arrays.stream(expected).allMatch(screen::contains)) {
-                    return;
-                }
-                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
-                if (Thread.interrupted()) {
-                    throw new InterruptedException();
-                }
-            }
-            assertTrue(Arrays.stream(expected).allMatch(screenText(term)::contains), screenText(term));
-        }
-
         @Test
         @DisplayName("an accepted plan revision shows the queued revision and o opens the plan view")
         void queuedRevisionStatusLineAndOpen() throws Exception {

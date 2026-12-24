@@ -229,6 +229,29 @@ class StateDialogueSecretTest {
                             () -> assertFalse(trace.screen().contains("Name:"), "no value of the link is asked"));
     }
 
+    @ParameterizedTest(name = "values: {0}")
+    @ValueSource(strings = {"a||b", "a|", "|a"})
+    @DisplayName("an enum with an empty value refuses the link")
+    void enumWithAnEmptyValueRefusesTheLink(String values) throws Exception {
+        var trace = run("en", "\"value\":\"enum[" + values + "]\"", "\n");
+
+        assertAll(
+                            () -> assertTrue(trace.bodies().isEmpty(), "nothing is sent"),
+                            () -> assertTrue(trace.screen().contains("value cannot be entered here"), trace.screen()));
+    }
+
+    @Test
+    @DisplayName("an enum of very many values that is malformed at its end is refused, and does not end the client")
+    void aVeryLongMalformedEnumIsRefused() throws Exception {
+        var value = Generators.letterStrings(1, 3).next();
+
+        var trace = run("en", "\"value\":\"enum[" + (value + "|").repeat(20_000) + "]\"", "\n");
+
+        assertAll(
+                            () -> assertTrue(trace.bodies().isEmpty(), "nothing is sent"),
+                            () -> assertTrue(trace.screen().contains("value cannot be entered here"), "the link is refused"));
+    }
+
     @Test
     @DisplayName("a parameter that names no type at all refuses the link too")
     void parameterWithoutATypeRefusesTheLink() throws Exception {
