@@ -62,6 +62,7 @@ public record WorkActionsClient(OperatorContext context) {
 
     private static final String PLANS = "/api/v1/plans/";
     private static final String EPICS = "/api/v1/epics/";
+    private static final String REVIEW_ITEMS = "/review/items/";
     private static final String ENTRIES = "/api/v1/entries/";
     private static final String PROJECTS = "/api/v1/projects/";
     private static final String DECISIONS = "/api/v1/decisions";
@@ -298,6 +299,92 @@ public record WorkActionsClient(OperatorContext context) {
                             JsonTree.write(payload)));
         if (response.status() != 200) {
             throw new OperatorRefusedException("review disposition", response);
+        }
+        return ReviewResource.fromJson(response.bodyText());
+    }
+
+    /**
+     * Asks the planning role to draft the plan a review item is promoted to, or to draft it again.
+     *
+     * @param epicId      the epic
+     * @param register    {@code findings} or {@code watches}
+     * @param itemId      the item
+     * @param instruction what the planning role should change in the draft, or {@code null} for the
+     *                    first draft
+     * @return the review with the drafted plan, and with the read-back of a redraft
+     * @throws IOException when the runtime refuses or cannot be reached
+     */
+    public ReviewResource promoteItem(String epicId, String register, String itemId,
+                        @Nullable String instruction) throws IOException {
+        return reviewAct("review promote", EPICS + path(epicId) + REVIEW_ITEMS + path(itemId) + "/promote",
+                            register, instruction);
+    }
+
+    /**
+     * Asks the planning role to rewrite a review item's statement and rules.
+     *
+     * @param epicId      the epic
+     * @param register    {@code findings} or {@code watches}
+     * @param itemId      the item
+     * @param instruction what to adapt or add, in the operator's words
+     * @return the review with the read-back
+     * @throws IOException when the runtime refuses or cannot be reached
+     */
+    public ReviewResource editItem(String epicId, String register, String itemId, String instruction)
+                        throws IOException {
+        return reviewAct("review edit", EPICS + path(epicId) + REVIEW_ITEMS + path(itemId) + "/edit",
+                            register, instruction);
+    }
+
+    /**
+     * Applies the read-back the planning role proposed.
+     *
+     * @param epicId   the epic
+     * @param register {@code findings} or {@code watches}
+     * @return the review after the change
+     * @throws IOException when the runtime refuses or cannot be reached
+     */
+    public ReviewResource acceptReadBack(String epicId, String register) throws IOException {
+        return reviewAct("review read-back accept", EPICS + path(epicId) + "/review/read-back/accept",
+                            register, null);
+    }
+
+    /**
+     * Discards the read-back and keeps what was there before.
+     *
+     * @param epicId   the epic
+     * @param register {@code findings} or {@code watches}
+     * @return the review before the change
+     * @throws IOException when the runtime refuses or cannot be reached
+     */
+    public ReviewResource discardReadBack(String epicId, String register) throws IOException {
+        return reviewAct("review read-back discard", EPICS + path(epicId) + "/review/read-back/discard",
+                            register, null);
+    }
+
+    /**
+     * Stages the plan the planning role drafted for a promoted item.
+     *
+     * @param epicId   the epic
+     * @param register {@code findings} or {@code watches}
+     * @return the review after the plan was staged
+     * @throws IOException when the runtime refuses or cannot be reached
+     */
+    public ReviewResource stagePlan(String epicId, String register) throws IOException {
+        return reviewAct("review plan stage", EPICS + path(epicId) + "/review/plan/stage", register, null);
+    }
+
+    private ReviewResource reviewAct(String what, String target, String register,
+                        @Nullable String instruction) throws IOException {
+        context.gate().verifyAct();
+        var payload = new LinkedHashMap<String, Object>();
+        payload.put("register", register);
+        if (instruction != null && !instruction.isBlank()) {
+            payload.put("instruction", instruction);
+        }
+        var response = context.runtime(true).send(HttpRequest.json("POST", target, JsonTree.write(payload)));
+        if (response.status() != 200) {
+            throw new OperatorRefusedException(what, response);
         }
         return ReviewResource.fromJson(response.bodyText());
     }

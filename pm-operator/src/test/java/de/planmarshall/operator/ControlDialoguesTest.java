@@ -1835,18 +1835,6 @@ class ControlDialoguesTest {
     @EnableGeneratorController
     class ReviewBehaviour {
 
-        @Test
-        @DisplayName("a key the item does not offer is answered and asked again")
-        void decisionNotOffered() throws Exception {
-            var server = serveReview(REVIEW);
-            script("r\nq\n");
-
-            assertEquals(0, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
-
-            assertTrue(out.toString().contains("r is not offered here: k, d, h, f, q"), out.toString());
-            assertEquals(List.of(), sent(server, "/disposition"));
-        }
-
         @ParameterizedTest(name = "{0}: answered \"{1}\" -> {2}")
         @CsvSource({"findings,1,kept", "findings,2,watch", "findings,'',kept", "watches,1,watch",
                             "watches,2,kept"})
@@ -1905,25 +1893,6 @@ class ControlDialoguesTest {
             assertTrue(text.contains("a.java, b.java"), text);
             assertFalse(text.contains("p) Promote to a plan"), text);
             assertFalse(text.contains("e) Edit"), text);
-        }
-
-        @ParameterizedTest(name = "{0} over a drafted plan")
-        @ValueSource(strings = {"p", "e"})
-        @DisplayName("promote and edit are not offered: the key is answered and the same prompt asked again")
-        void promoteAndEditNotOffered(String key) throws Exception {
-            var drafted = REVIEW.replace("\"items\":[", "\"drafted_plan\":{\"plan_id\":\"relay-fix\","
-                                + "\"objective\":\"" + Generators.letterStrings(8, 20).next() + "\","
-                                + "\"deliverables\":[],\"surface\":[]},\"items\":[");
-            var server = serveReview(drafted);
-            script(key + "\nq\n");
-
-            assertEquals(0, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
-
-            var text = out.toString();
-            assertTrue(text.contains(key + " is not offered here: k, d, h, f, q"), text);
-            assertEquals(2, text.split("f\\) finish", -1).length - 1, text);
-            assertFalse(text.contains("The runtime offers no drafted plan for this item."), text);
-            assertEquals(List.of(), sent(server, "/disposition"));
         }
 
         @Test

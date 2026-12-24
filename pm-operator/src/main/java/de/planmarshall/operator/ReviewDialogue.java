@@ -25,6 +25,7 @@ import de.planmarshall.api.control.ReviewResource;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.PromptWrap;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
@@ -35,7 +36,8 @@ import de.planmarshall.operator.tui.Style;
  * <p>It goes through the register's items one at a time, open ones first, and shows each item's
  * statement, rules, origin, and proposal. An item from outside the machine is printed as text
  * between quotes and never rendered. Keep, drop, the remaining proposals, and the finish write the
- * decisions to the epic's ledger.
+ * decisions to the epic's ledger; promote drafts a plan and stages it, and edit rewrites the item,
+ * each after its read-back.
  */
 final class ReviewDialogue {
 
@@ -44,6 +46,10 @@ final class ReviewDialogue {
     static final String REGISTER_FINDINGS = "findings";
     static final String REGISTER_WATCHES = "watches";
     private static final String REGISTER_FIELD = "register";
+    private static final String KEY_HELP = "?";
+    private static final String KEY_ENTER = "Enter";
+    private static final String GAP = "   ";
+    private static final String TAIL = GAP + KEY_HELP + GAP + Glyphs.CHEVRON + " ";
 
     private final OperatorContext context;
     private final PrintWriter out;
@@ -106,6 +112,8 @@ final class ReviewDialogue {
             review = switch (decision) {
                 case KEEP -> keep(item);
                 case DROP -> drop(item);
+                case PROMOTE -> promote(review, item);
+                case EDIT -> edit(review, item);
                 case CHAT -> {
                     WorkChatDialogue.run(context, out, "epic", epicId, false, !prompt.asks());
                     yield client.review(epicId, register);
@@ -120,7 +128,7 @@ final class ReviewDialogue {
     }
 
     private enum Decision {
-        KEEP, DROP, CHAT, REMAINING, FINISH
+        KEEP, DROP, PROMOTE, EDIT, CHAT, REMAINING, FINISH
     }
 
     private void show(ReviewResource review, ReviewItemResource item) {
@@ -130,10 +138,11 @@ final class ReviewDialogue {
                                                 REGISTER_FIELD, register)));
         prompt.raw(Style.Role.MUTED, MessageCatalogue.format(prompt.locale(), "operator.actions.review.progress",
                             Map.of("done", review.decided(), "total", review.total())));
-        var disposition = item.disposition().value();
+        // The statement stands in its own field below: the item line names the item and its
+        // disposition, in the catalogue's word.
+        var disposition = dispositionWord(item.disposition().value());
         var itemLine = MessageCatalogue.format(prompt.locale(), "operator.actions.review.item",
                             Map.of("item", OutputSafety.stripControlSequences(item.itemId()),
-                                                "title", firstLine(item.statement()),
                                                 "state", disposition));
         prompt.raw(OperatorStyle.highlight(itemLine, disposition, OperatorStyle.stateRole(disposition), style,
                             itemLine.lastIndexOf(disposition)));
@@ -171,43 +180,242 @@ final class ReviewDialogue {
                                                 "text", value));
     }
 
+    private String dispositionWord(String disposition) {
+        var key = "control.review.state." + disposition;
+        return MessageCatalogue.hasKey(prompt.locale(), key) ? text(key)
+                            : OutputSafety.stripControlSequences(disposition);
+    }
+
     /**
-     * Asks the decision by its key. Only the keys the prompt draws are taken; an empty line or the
-     * leave key leaves, and any other input is answered with one line and the same prompt
-     * ({@code 03-dialogues.adoc#keys}).
-     * <p>
-     * Promoting an item to a plan and editing it are not offered: the client has no call that stages
-     * the drafted plan or edits the item, so the keys would lead nowhere. The drafted plan is shown
-     * with the item all the same.
+     * Asks the decision by its key. Only the keys the prompt draws are taken: the leave key leaves,
+     * {@code ?} explains, {@code Enter} alone decides nothing, and any other input is answered with
+     * one line and the same prompt ({@code 03-dialogues.adoc#keys}). The prompt wraps between its
+     * keys where the terminal is narrower than the row.
      */
     private @Nullable Decision askDecision(ReviewResource review) {
         var offered = new LinkedHashMap<String, Decision>();
         var options = new StringBuilder();
-        offer(offered, options, key("keep"), Decision.KEEP, text("control.review.keep_finding"));
-        offer(offered, options, key("drop"), Decision.DROP, text("control.review.drop"));
-        offer(offered, options, key("chat"), Decision.CHAT, text("control.review.chat"));
-        if (review.openItems().size() > 1) {
-            offer(offered, options, key("accept_remaining"), Decision.REMAINING,
-                                MessageCatalogue.format(prompt.locale(), "operator.actions.review.remaining",
-                                                    Map.of(COUNT_PARAM, review.openItems().size())));
-        }
-        options.append(key("finish")).append(") ").append(text("operator.actions.review.finish"))
-                            .append(StartPrompt.SUFFIX);
-        offered.put(key("finish"), Decision.FINISH);
+        offer(offered, options, key("keep"), Decision.KEEP, text("operator.actions.review.act.keep"));
+        offer(offered, options, key("drop"), Decision.DROP, text("operator.actions.review.act.drop"));
+        offer(offered, options, key("promote"), Decision.PROMOTE, text("operator.actions.review.act.promote"));
+        offer(offered, options, editKey(), Decision.EDIT, text("operator.actions.review.act.edit"));
+        offer(offered, options, key("chat"), Decision.CHAT, text("operator.actions.review.act.chat"));
+        offer(offered, options, key("accept_remaining"), Decision.REMAINING,
+                            MessageCatalogue.format(prompt.locale(), "operator.actions.review.act.accept_remaining",
+                                                Map.of(COUNT_PARAM, review.openItems().size())));
+        offer(offered, options, key("finish"), Decision.FINISH, text("operator.actions.review.finish"));
+        options.append(leaveKey()).append(") ").append(text("operator.dialogue.leave")).append(TAIL);
+        var keys = String.join(", ", offered.keySet()) + ", " + KEY_HELP + ", " + leaveKey();
+        var rendered = wrapped(options.toString());
         while (true) {
-            var answer = prompt.askInline(options.toString(), STATE_ID,
+            var answer = prompt.askInline(rendered, STATE_ID,
                                 MessageCatalogue.format(prompt.locale(), "control.review.title",
                                                     Map.of("epic", epicId, REGISTER_FIELD, register)), epicId);
-            if (answer.isEmpty() || ChoicePrompt.isLeave(prompt.locale(), answer)) {
+            if (ChoicePrompt.isLeave(prompt.locale(), answer)) {
                 return null;
+            }
+            if (answer.isEmpty()) {
+                prompt.line(Style.Role.ATTENTION, "operator.dialogue.enter_no_default", Map.of());
+                continue;
+            }
+            if (KEY_HELP.equals(answer)) {
+                prompt.line("operator.actions.review.explain", Map.of("leave", leaveKey()));
+                continue;
             }
             for (var entry : offered.entrySet()) {
                 if (entry.getKey().equalsIgnoreCase(answer)) {
                     return entry.getValue();
                 }
             }
-            notOffered(answer, String.join(", ", offered.keySet()) + ", " + leaveKey());
+            notOffered(answer, keys);
         }
+    }
+
+    /** Wraps a prompt between its keys at the terminal's width; a run that asks nothing opens no terminal. */
+    private String wrapped(String row) {
+        return prompt.asks() ? PromptWrap.betweenKeys(row, prompt.reader().getTerminal().getColumns()) : row;
+    }
+
+    private String editKey() {
+        return MessageCatalogue.format(prompt.locale(), "operator.key.edit", Map.of());
+    }
+
+    /**
+     * Promotes the item to a plan ({@code review.draft-plan}, {@code review.confirm-plan}): the
+     * planning role drafts the plan, the draft is shown, and {@code Enter} stages it. {@code e} asks
+     * what to change and reads the new draft back; {@code b} returns to the item and stages nothing.
+     */
+    private ReviewResource promote(ReviewResource review, ReviewItemResource item) throws IOException {
+        try {
+            var current = review;
+            if (current.draftedPlan() == null) {
+                working(text("control.review.drafting"));
+                current = client.promoteItem(epicId, register, item.itemId(), null);
+                showDraftOf(current);
+            }
+            return confirmPlan(current, item);
+        } catch (OperatorRefusedException refused) {
+            return failed(review, refused);
+        }
+    }
+
+    private ReviewResource confirmPlan(ReviewResource drafted, ReviewItemResource item) throws IOException {
+        var current = drafted;
+        var back = MessageCatalogue.format(prompt.locale(), "operator.key.back", Map.of());
+        var question = text("operator.actions.review.stage_prompt") + GAP + editKey() + ") "
+                            + text("operator.actions.review.act.edit") + GAP + back + ") "
+                            + text("operator.actions.review.act.back") + TAIL;
+        while (true) {
+            var draft = current.draftedPlan();
+            if (draft == null) {
+                return current;
+            }
+            var answer = prompt.askRaw(question, STATE_ID, text("control.review.stage"), epicId);
+            leaveIf(answer);
+            if (answer.isEmpty()) {
+                var staged = client.stagePlan(epicId, register);
+                prompt.line(Style.Role.DONE, "operator.actions.review.promoted",
+                                    Map.of("item", OutputSafety.stripControlSequences(item.itemId()),
+                                                        "plan", OutputSafety.stripControlSequences(draft.planId())));
+                return staged;
+            }
+            if (back.equalsIgnoreCase(answer)) {
+                return current;
+            }
+            if (editKey().equalsIgnoreCase(answer)) {
+                current = redraft(current, item);
+            } else if (KEY_HELP.equals(answer)) {
+                prompt.line("operator.actions.review.explain_stage", Map.of());
+            } else {
+                notOffered(answer, KEY_ENTER + ", " + editKey() + ", " + back + ", " + KEY_HELP + ", " + leaveKey());
+            }
+        }
+    }
+
+    /** Asks what to change in the drafted plan and reads the new draft back; the draft is shown again after. */
+    private ReviewResource redraft(ReviewResource drafted, ReviewItemResource item) throws IOException {
+        Instruction instruct = () -> {
+            var words = askWords("control.review.instruct_plan");
+            if (words.isBlank()) {
+                return null;
+            }
+            working(text("control.review.redrafting"));
+            return client.promoteItem(epicId, register, item.itemId(), words);
+        };
+        var proposed = instruct.send();
+        if (proposed == null) {
+            return drafted;
+        }
+        var decided = readBack(proposed, instruct);
+        showDraftOf(decided);
+        return decided;
+    }
+
+    /**
+     * Edits the item's statement and rules ({@code review.instruct}, {@code review.rewrite},
+     * {@code review.read-back}): the operator's words go to the planning role as they are, and only
+     * what it proposes is read back before it applies.
+     */
+    private ReviewResource edit(ReviewResource review, ReviewItemResource item) throws IOException {
+        Instruction instruct = () -> {
+            var words = askWords("operator.actions.review.instruct");
+            if (words.isBlank()) {
+                return null;
+            }
+            working(MessageCatalogue.format(prompt.locale(), "operator.actions.review.rewriting",
+                                Map.of("item", OutputSafety.stripControlSequences(item.itemId()))));
+            return client.editItem(epicId, register, item.itemId(), words);
+        };
+        try {
+            var proposed = instruct.send();
+            return proposed == null ? review : readBack(proposed, instruct);
+        } catch (OperatorRefusedException refused) {
+            return failed(review, refused);
+        }
+    }
+
+    /** Asks the operator's words and sends them; {@code null} when the words were left empty. */
+    @FunctionalInterface
+    private interface Instruction {
+        @Nullable ReviewResource send() throws IOException;
+    }
+
+    /**
+     * Shows a read-back old against new and asks for it: {@code Enter} applies it, the discard key
+     * keeps what was there before, and instruct again asks for other words. Nothing applies without
+     * {@code Enter}.
+     *
+     * @return the review after the read-back was accepted or discarded
+     */
+    private ReviewResource readBack(ReviewResource proposed, Instruction again) throws IOException {
+        var current = proposed;
+        var instructAgain = key("instruct_again");
+        var discard = key("discard");
+        var question = text("operator.actions.review.accept_prompt") + GAP + instructAgain + ") "
+                            + text("operator.actions.review.act.instruct_again") + GAP + discard + ") "
+                            + text("operator.actions.review.act.discard") + TAIL;
+        boolean show = true;
+        while (true) {
+            var readBack = current.readBack();
+            if (readBack == null) {
+                return current;
+            }
+            if (show) {
+                showChange(readBack.before(), readBack.after());
+            }
+            show = false;
+            var answer = prompt.askRaw(question, STATE_ID, text("control.review.accept"), epicId);
+            leaveIf(answer);
+            if (answer.isEmpty()) {
+                return client.acceptReadBack(epicId, register);
+            }
+            if (discard.equalsIgnoreCase(answer)) {
+                return client.discardReadBack(epicId, register);
+            }
+            if (instructAgain.equalsIgnoreCase(answer)) {
+                var next = again.send();
+                if (next != null) {
+                    current = next;
+                    show = true;
+                }
+            } else if (KEY_HELP.equals(answer)) {
+                prompt.line("operator.actions.review.explain_read_back", Map.of());
+            } else {
+                notOffered(answer, KEY_ENTER + ", " + instructAgain + ", " + discard + ", " + KEY_HELP + ", "
+                                    + leaveKey());
+            }
+        }
+    }
+
+    private void showChange(@Nullable String before, @Nullable String after) {
+        if (before != null && !before.isBlank()) {
+            prompt.raw(Style.Role.MUTED, "  - " + OutputSafety.stripControlSequences(before).replace('\n', ' '));
+        }
+        if (after != null && !after.isBlank()) {
+            prompt.raw("  + " + OutputSafety.stripControlSequences(after).replace('\n', ' '));
+        }
+    }
+
+    private void showDraftOf(ReviewResource review) {
+        var draft = review.draftedPlan();
+        if (draft != null) {
+            showDraft(draft);
+        }
+    }
+
+    private void working(String what) {
+        prompt.raw(Style.Role.MUTED, "    " + Glyphs.RUNNING + "  " + what);
+    }
+
+    private String askWords(String key) {
+        return prompt.askRaw("  " + text(key) + StartPrompt.SUFFIX, STATE_ID, text(key), epicId);
+    }
+
+    /** Names an act the runtime refused and leaves the review as it was. */
+    private ReviewResource failed(ReviewResource review, OperatorRefusedException refused) {
+        prompt.line(Style.Role.DANGER, "control.review.failed", Map.of("reason",
+                            OutputSafety.stripControlSequences(refused.message(prompt.locale()))));
+        return review;
     }
 
     private static void offer(Map<String, Decision> offered, StringBuilder options, String key, Decision decision,

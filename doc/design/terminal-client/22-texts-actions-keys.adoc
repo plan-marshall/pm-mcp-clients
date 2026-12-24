@@ -145,6 +145,14 @@ The mnemonics of the action menu, of the acts of a hold, and of the review, one 
 |p
 |p
 
+|`operator.actions.key.instruct_again`
+|i
+|w
+
+|`operator.actions.key.discard`
+|x
+|x
+
 |`operator.actions.key.chat`
 |h
 |t
