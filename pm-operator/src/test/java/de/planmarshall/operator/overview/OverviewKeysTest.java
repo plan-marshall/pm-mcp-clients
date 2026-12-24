@@ -17,6 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -50,6 +52,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * The keys of the agreed overview: {@code Enter} acts, {@code o} opens the object, digits act or
@@ -153,9 +157,13 @@ class OverviewKeysTest {
     }
 
     private void open(int columns, int rows) throws IOException {
+        open(columns, rows, "en_US.UTF-8");
+    }
+
+    private void open(int columns, int rows, String lang) throws IOException {
         virtual = VirtualScreenTerminal.create(columns, rows);
         var env = new HashMap<>(fixture.environment());
-        env.put("LANG", "en_US.UTF-8");
+        env.put("LANG", lang);
         var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
                             virtual::terminal, null);
         app = new OverviewFullScreenApp(context, virtual.terminal(), OverviewFullScreenApp.InitialSelection.DEFAULT,
@@ -226,6 +234,47 @@ class OverviewKeysTest {
                                                 "the act's level is popped back to the overview"),
                             () -> assertEquals(1, app.stack().depth())
         );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "en_US.UTF-8 | Needs you › Decide › Q-1 · the answer returns you to the overview",
+            "de_DE.UTF-8 | Braucht dich › Entscheiden › Q-1 · die Antwort führt dich zur Übersicht zurück"})
+    @DisplayName("Enter on a Decide row runs the dialogue below the origin line, and the answered row is gone on return")
+    void enterOnADecideRowNamesWhereItWasOpenedFrom(String lang, String origin) throws Exception {
+        open(120, 30, lang);
+        var written = new StringWriter();
+        app.dialogueOutput(new PrintWriter(written, true));
+        var aboveTheDialogue = new ArrayList<String>();
+        app.verbRunner(args -> {
+            aboveTheDialogue.add(written.toString());
+            bodyOf.put("/api/v1/machine/needs-operator", needs());
+            return 0;
+        });
+        var decideRow = rowOf("Plan One");
+        app.stack().select(decideRow);
+
+        assertTrue(keys.handle(TuiKeyAction.OPEN));
+
+        assertAll(
+                () -> assertEquals(List.of(origin + System.lineSeparator()), aboveTheDialogue),
+                () -> assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind()),
+                () -> assertFalse(rowIds().contains(decideRow), rowIds().toString()));
+    }
+
+    @Test
+    @DisplayName("a need that is no decision opens with no origin line")
+    void anotherNeedHasNoOriginLine() throws Exception {
+        bodyOf.put("/api/v1/machine/needs-operator", needs(setupItem()));
+        open(120, 30);
+        var written = new StringWriter();
+        app.dialogueOutput(new PrintWriter(written, true));
+        captureVerbs();
+        app.stack().select(rowOf("Project One"));
+
+        assertTrue(keys.handle(TuiKeyAction.OPEN));
+
+        assertEquals("", written.toString());
     }
 
     @Test

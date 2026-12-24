@@ -1235,6 +1235,16 @@ public final class OverviewFullScreenApp {
                             context.clientEnvironment().buildEnvironment());
     }
 
+    /**
+     * Sets where the dialogues the view hands off write, as {@code run} does with the console's
+     * writer.
+     *
+     * @param out the writer of the dialogues
+     */
+    void dialogueOutput(PrintWriter out) {
+        this.consoleOut = Objects.requireNonNull(out, "out");
+    }
+
     private int viewColumns() {
         if ("dumb".equalsIgnoreCase(terminal.getType())) {
             return 120;
@@ -1568,10 +1578,41 @@ public final class OverviewFullScreenApp {
      */
     public void openNeedsItemAct(NeedsOperatorItem item) {
         var depth = stack.depth();
-        runVerb(OverviewFormatting.needsItemCommand(item).toArray(String[]::new));
+        var command = OverviewFormatting.needsItemCommand(item);
+        var origin = decisionOrigin(item, command);
+        if (origin == null) {
+            runVerb(command.toArray(String[]::new));
+        } else {
+            // The decision is a line dialogue on the scrollback: it runs below the line that names
+            // where it was opened from (14-transcripts-decisions.adoc#t-decision-overview).
+            runDialogue(() -> {
+                var out = dialogueOut();
+                out.println(origin);
+                out.flush();
+                return verbRunner.run(command.toArray(String[]::new));
+            });
+        }
         while (stack.depth() > depth) {
             stack.back();
         }
+        // The answered row is gone when the overview is drawn again, also where no event says so.
+        refreshActiveLevels();
+    }
+
+    /**
+     * @return the line naming where a decision or a waiver request was opened from, or {@code null}
+     *         for a need that opens no answer dialogue
+     */
+    private @Nullable String decisionOrigin(NeedsOperatorItem item, List<String> command) {
+        if (OverviewGroup.of(item.kind()) != OverviewGroup.DECIDE || command.size() != 2
+                            || !VERB_ANSWER.equals(command.getFirst())) {
+            return null;
+        }
+        var path = String.join(" " + Glyphs.CHEVRON + " ",
+                            MessageCatalogue.format(locale, "operator.overview.band.needs", Map.of()),
+                            MessageCatalogue.format(locale, OverviewGroup.DECIDE.labelKey(), Map.of()),
+                            OutputSafety.stripControlSequences(command.getLast()));
+        return MessageCatalogue.format(locale, "operator.decision.opened_from", Map.of("path", path));
     }
 
     private Thread startEventListener() {
