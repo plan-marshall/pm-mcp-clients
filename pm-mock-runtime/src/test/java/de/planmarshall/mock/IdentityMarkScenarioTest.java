@@ -402,6 +402,39 @@ class IdentityMarkScenarioTest {
         }
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"Relay Hardening", "Storage Migration", "Platform Setup"})
+    @DisplayName("an epic started under a title the scenario's detail may list already is counted as often as it is a new row")
+    void countAndRowsAgreeForATitleOfTheScenario(String title) throws Exception {
+        try (var mock = Mock.start()) {
+            var countedBefore = activeEpicsOf(mock, "pm-mcp-clients");
+            var listedBefore = JsonTree.asArray(body(mock.get("/api/v1/projects/pm-mcp-clients")).get("epics")).size();
+
+            var started = mock.send("POST", "/api/v1/projects/pm-mcp-clients/epics/start",
+                    epicRequest(title, epicLetters(), tone()));
+
+            assertEquals(201, started.status(), started.bodyText());
+            var listedAfter = JsonTree.asArray(body(mock.get("/api/v1/projects/pm-mcp-clients")).get("epics")).size();
+            assertEquals(listedAfter - listedBefore, activeEpicsOf(mock, "pm-mcp-clients") - countedBefore);
+        }
+    }
+
+    @Test
+    @DisplayName("an entry opens in a ready project enrolled by the enrol verb")
+    void entryOpensInAProjectOfTheEnrolVerb() throws Exception {
+        try (var mock = Mock.start()) {
+            var checkout = "rate-" + Generators.letterStrings(4, 10).next().toLowerCase();
+            var enrolled = mock.send("POST", "/api/v1/enrol", Map.of("path", "~/git/" + checkout));
+
+            var entry = mock.send("POST", "/api/v1/projects/" + checkout + "/entries",
+                    Map.of("kind", "epic", "objective", Generators.letterStrings(8, 20).next()));
+
+            assertAll(
+                    () -> assertTrue(enrolled.status() == 200 || enrolled.status() == 201, enrolled.bodyText()),
+                    () -> assertEquals(201, entry.status(), entry.bodyText()));
+        }
+    }
+
     @Test
     @DisplayName("an epic starts in a project added in the run, and stands in its detail with its mark")
     void epicStartsInAProjectAddedInTheRun() throws Exception {

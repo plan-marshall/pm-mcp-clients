@@ -5830,7 +5830,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         null);
                 beingAddedProjects.remove(being);
                 enrolledProjects.add(enrolled);
-                startRegistry.projectEnrolled(checkoutName);
                 broadcastEvent(ProjectChangedEvent.EVENT_NAME,
                         Map.of(KEY_EVENT, EVENT_PROJECT_CHANGED, KEY_PROJECT_ID, enrolled.projectId(),
                                 "enrolled", enrolled.projectId()));
@@ -6002,6 +6001,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             response.json(404, Map.of(KEY_ERROR, ERR_PROJECT_NOT_ENROLLED, KEY_MESSAGE, "Unknown project: " + projectId));
             return false;
         }
+        // Every project the gate lets through is one the start dialogue opens an entry in, however
+        // it came to be enrolled: by the scenario, by an onboarding or by the enrol verb.
+        startRegistry.projectEnrolled(projectId);
         return true;
     }
 
@@ -8313,21 +8315,34 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
+     * @param projectId a project
+     * @return the epics the scenario's detail of the project lists, empty where it serves none
+     */
+    private List<?> listedEpics(String projectId) {
+        var detail = Optional.ofNullable(activeRoute("GET", PREFIX_PROJECTS + projectId))
+                .map(RouteDefinition::representation)
+                .map(JsonTree::asObject)
+                .orElse(null);
+        return rowsOf(detail, KEY_EPICS);
+    }
+
+    /**
      * @param projects the projects of the overview as the scenario serves them
      * @return the projects, each counting the epics started in it during the run among its active
      *         ones
      */
     private List<Object> withStartedEpicsCounted(List<?> projects) {
-        var counts = startedEpicCounts();
         var counted = new ArrayList<Object>();
         for (var row : projects) {
-            if (!(row instanceof Map<?, ?> map) || !(map.get(KEY_PROJECT_ID) instanceof String id)
-                    || counts.getOrDefault(id, 0) == 0) {
+            // Counted is what the project's detail adds as a row, so the two always agree: an epic
+            // the detail of the scenario lists already is neither a new row nor counted again.
+            int started = row instanceof Map<?, ?> map && map.get(KEY_PROJECT_ID) instanceof String id
+                    ? startedEpicRows(id, listedEpics(id)).size() : 0;
+            if (started == 0) {
                 counted.add(row);
                 continue;
             }
-            int started = counts.get(id);
-            var copy = orderedMap(map);
+            var copy = orderedMap((Map<?, ?>) row);
             var before = JsonTree.number(copy, EnrolledProject.FIELD_ACTIVE_EPICS_COUNT);
             copy.put(EnrolledProject.FIELD_ACTIVE_EPICS_COUNT, (before == null ? 0 : before.intValue()) + started);
             counted.add(copy);
