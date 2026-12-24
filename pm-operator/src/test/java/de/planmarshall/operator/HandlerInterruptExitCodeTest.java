@@ -175,6 +175,7 @@ class HandlerInterruptExitCodeTest {
                                                 "credentials", "set", "sonar", "--kind", "classic"));
 
         assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString());
+        assertTrue(out.toString().contains("Left the credential entry. Nothing was sent."), out.toString());
         assertNoAct(server);
     }
 
@@ -201,6 +202,7 @@ class HandlerInterruptExitCodeTest {
                                                 "roles", "qualify", "implementer"));
 
         assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString());
+        assertTrue(out.toString().contains("Left the qualification. Nothing was sent."), out.toString());
         assertNoAct(server);
     }
 
@@ -215,6 +217,7 @@ class HandlerInterruptExitCodeTest {
                                                 "enrol-harness", client));
 
         assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString());
+        assertTrue(out.toString().contains("Left the enrolment of the harness. Nothing was sent."), out.toString());
         assertNoAct(server);
     }
 
@@ -251,6 +254,7 @@ class HandlerInterruptExitCodeTest {
                                                 "credentials", "set", "sonar", "--kind", "classic"));
 
         assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString());
+        assertTrue(out.toString().contains("Left the credential entry. Nothing was sent."), out.toString());
         assertNoAct(server);
     }
 
