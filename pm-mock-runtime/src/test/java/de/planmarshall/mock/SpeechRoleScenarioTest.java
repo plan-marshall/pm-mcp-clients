@@ -260,6 +260,12 @@ class SpeechRoleScenarioTest {
         return new ArrayList<>(((Map<String, Object>) state.get("links")).keySet());
     }
 
+    private static void assertRefused(Session session, HttpResponse response, int status, String code)
+            throws IOException {
+        assertEquals(status, response.status(), response.bodyText());
+        assertEquals(code, session.json(response).get("error"));
+    }
+
     @Nested
     @DisplayName("the walk of the roles step")
     class Walk {
@@ -664,12 +670,6 @@ class SpeechRoleScenarioTest {
     @Nested
     @DisplayName("the transcription")
     class Transcription {
-
-        private static void assertRefused(Session session, HttpResponse response, int status, String code)
-                throws IOException {
-            assertEquals(status, response.status(), response.bodyText());
-            assertEquals(code, session.json(response).get("error"));
-        }
 
         /** The refusal names the check that failed, so the order of the checks is what a test reads. */
         private static void assertNotAllowed(Session session, HttpResponse response, String message)
