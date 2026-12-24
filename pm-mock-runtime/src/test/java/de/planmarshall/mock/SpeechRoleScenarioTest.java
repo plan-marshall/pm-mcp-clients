@@ -431,7 +431,7 @@ class SpeechRoleScenarioTest {
             try (var session = Session.onboarding()) {
                 session.choose("\"browser\"", "", "");
 
-                var refused = session.stepResponse("{\"link\":\"yes\"}");
+                var refused = session.stepResponse("{\"link\":\"yes\",\"kind\":\"transcribe_browser\"}");
 
                 assertEquals(409, refused.status());
                 assertEquals("act_not_available", session.json(refused).get("error"));
