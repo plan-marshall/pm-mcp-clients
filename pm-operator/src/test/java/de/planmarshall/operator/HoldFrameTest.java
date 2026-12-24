@@ -97,6 +97,24 @@ class HoldFrameTest {
         return HoldDialogue.run(context(lang), new PrintWriter(out), PLAN, null, false);
     }
 
+    @Test
+    @DisplayName("at 80 columns the German acts wrap between their keys, and no row passes the width")
+    void actsWrapBetweenKeysAtTheWidth() throws Exception {
+        virtual.close();
+        virtual = VirtualScreenTerminal.create(80, 24);
+        serve(integrity("references.json", digest(), digest()), true);
+
+        run("de_DE.UTF-8", "v\n");
+
+        var acts = lines().stream().filter(line -> line.contains(") ")).toList();
+        assertAll(
+                            () -> assertTrue(acts.size() > 1, "the acts stand on more than one row: " + lines()),
+                            () -> assertTrue(acts.stream().allMatch(line -> line.length() <= 80), acts.toString()),
+                            () -> assertTrue(acts.stream().allMatch(line -> line.startsWith("  ")
+                                                && line.strip().matches("^(\\S\\) |\\?).*")), acts.toString()),
+                            () -> assertTrue(acts.getLast().endsWith("?   › "), acts.toString()));
+    }
+
     private List<String> lines() {
         return out.toString().lines().toList();
     }

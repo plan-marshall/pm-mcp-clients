@@ -30,6 +30,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.actions.HoldActs;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.PromptWrap;
 
 /**
  * What holds a plan, and its acts ({@code hold.show}, {@code hold.resolve}, {@code hold.apply},
@@ -294,8 +295,21 @@ final class HoldDialogue {
      * {@code ?} explains and asks again; any other input the hold does not offer is answered with one
      * line and the same prompt, and nothing is sent ({@code 03-dialogues.adoc#keys}).
      */
+    /**
+     * Wraps the acts between their keys at the terminal's width, each row indented like the frame;
+     * a run that asks nothing opens no terminal and keeps the one row.
+     */
+    private String wrapped(String row) {
+        if (!prompt.asks()) {
+            return INDENT + row;
+        }
+        var columns = prompt.reader().getTerminal().getColumns();
+        var rows = PromptWrap.betweenKeys(row, columns < 1 ? columns : Math.max(1, columns - INDENT.length()));
+        return INDENT + rows.replace(System.lineSeparator(), System.lineSeparator() + INDENT);
+    }
+
     private @Nullable String askAct(HoldRecord hold) {
-        var options = new StringBuilder(INDENT);
+        var options = new StringBuilder();
         var keys = new ArrayList<String>();
         for (var act : hold.acts()) {
             var key = actKey(act);
@@ -304,12 +318,13 @@ final class HoldDialogue {
         }
         // The catalogue's prompt mark is the mark the line ends with; the shared suffix would draw it twice.
         options.append(KEY_HELP).append(GAP)
-                            .append(text("operator.actions.hold.prompt", Map.of())).append(' ');
+                            .append(text("operator.actions.hold.prompt", Map.of()));
+        var row = wrapped(options.toString()) + ' ';
         var leave = prompt.locale().toLowerCase(Locale.ROOT).startsWith("de") ? "v" : "q";
         keys.add(KEY_HELP);
         keys.add(leave);
         while (true) {
-            var answer = prompt.askInline(options.toString(), STATE_ID,
+            var answer = prompt.askInline(row, STATE_ID,
                                 text("control.hold.resolve", Map.of()), planId);
             if (answer.isEmpty() || ChoicePrompt.isLeave(prompt.locale(), answer)) {
                 return null;
