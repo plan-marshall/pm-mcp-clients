@@ -230,7 +230,7 @@ class OnboardingCatalogueTest {
                         "{method, select, browser {browser} local {local model} other {provider}}",
                         "{method, select, browser {Browser} local {lokales Modell} other {Provider}}"),
                 Arguments.of("common.transcribe.never",
-                        "keeps a recording on this machine or in this browser, or uses the models that work your plans; what the chosen service keeps is that service's",
+                        "keeps a recording on this machine or in this browser, or uses the models that work your plans; what the chosen service keeps is that service's decision",
                         "eine Aufnahme auf dieser Maschine oder in diesem Browser behalten oder die Modelle nutzen, die deine Pl\u00e4ne bearbeiten; was der gew\u00e4hlte Dienst beh\u00e4lt, ist Sache dieses Dienstes"));
     }
 
@@ -254,7 +254,8 @@ class OnboardingCatalogueTest {
     @Test
     @DisplayName("formats the allowed methods, the action and where the audio goes")
     void shouldFormatSpeechTexts() {
-        var provider = Generators.letterStrings(3, 12).next();
+        // Prefixed, so the name is never `none`, the select key for a provider not named.
+        var provider = "speech-" + Generators.letterStrings(3, 12).next();
         var model = Generators.letterStrings(3, 12).next();
         assertAll(
                 () -> assertEquals("Off", MessageCatalogue.format("en", "onboard.roles.speech.allowed",

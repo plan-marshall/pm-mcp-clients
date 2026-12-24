@@ -659,7 +659,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String ERR_LOOPBACK_ONLY = "loopback_only";
     private static final String FIELD_SCOPE_KIND = "kind";
     private static final String CONSENT_PREFIX = "consent:";
-    /** The value a settings change carries for a consent that was remembered. */
+    /** The word for a consent that was remembered, in a summary and in a settings change. */
     private static final String VALUE_REMEMBERED = "remembered";
     private static final String CREDENTIAL_PREFIX = "credential:";
     private static final String CONST_CLAUDE = "claude";
@@ -3502,19 +3502,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
             recordHarnessChoice(answerBody);
         }
-        // The speech role takes the step here as on the step route, so a caller that follows a
-        // link's own address allows and remembers what the other route would.
-        var target = speechTarget(activeStateId, linkName, answerBody, linkDef.next(), isWeb, response);
-        if (target == null) {
-            return true;
-        }
         synchronized (this) {
-            if (!Objects.equals(this.currentStateId.get(), activeStateId)) {
-                var stale = new LinkedHashMap<String, Object>();
-                stale.put(KEY_ERROR, "act_not_available");
-                stale.put(KEY_MESSAGE, "The state '" + activeStateId + "' was left meanwhile");
-                stale.put(KEY_STATE, this.currentStateId.get());
-                response.json(409, stale);
+            if (refusedAsLeft(activeStateId, response)) {
+                return true;
+            }
+            // The speech role takes the step here as on the step route, so a caller that follows a
+            // link's own address allows and remembers what the other route would. It does so under the
+            // state lock, after the check: a refused step changes nothing.
+            var target = speechTarget(activeStateId, linkName, answerBody, linkDef.next(), isWeb, response);
+            if (target == null) {
                 return true;
             }
             recordAspectAnswer(activeStateId, linkName, answerBody);
@@ -10286,7 +10282,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static Map<String, Object> rememberedConsent(String kind, String channel, String grantedAt) {
         var map = new LinkedHashMap<String, Object>();
         map.put("kind", kind);
-        map.put(KEY_STATUS, "remembered");
+        map.put(KEY_STATUS, VALUE_REMEMBERED);
         map.put("remember", true);
         map.put("granted_at", grantedAt);
         map.put(KEY_CHANNEL, channel);
@@ -10479,6 +10475,27 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
+     * Refuses a step whose state was left since it was read. The caller holds the engine's monitor.
+     *
+     * @param stateId  the state the step was read against
+     * @param response the response a refusal is written to
+     * @return whether the step was refused
+     * @throws IOException on write failure
+     */
+    private boolean refusedAsLeft(@Nullable String stateId, MockHttpResponse response) throws IOException {
+        var current = currentStateId.get();
+        if (Objects.equals(current, stateId)) {
+            return false;
+        }
+        var stale = new LinkedHashMap<String, Object>();
+        stale.put(KEY_ERROR, ApiErrorCode.ACT_NOT_AVAILABLE.wire());
+        stale.put(KEY_MESSAGE, "The state '" + stateId + "' was left meanwhile");
+        stale.put(KEY_STATE, current);
+        response.json(409, stale);
+        return true;
+    }
+
+    /**
      * Lets the speech role take a step of the onboarding, whichever address the step came to: the
      * step route or the link's own.
      *
@@ -10529,10 +10546,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     Objects.requireNonNullElse(link.error(), "rejected"), KEY_STATE, previousState));
             return;
         }
-        var scenarioNext = speechTarget(previousState, chosen.getKey(), body, link.next(), isWeb, response);
-        if (scenarioNext == null) {
-            return;
-        }
         if (previousState != null && (previousState.startsWith("language.")
                 || previousState.startsWith("language.reconfigure"))) {
             recordInterfaceLanguage(body, previousState, linkName);
@@ -10540,6 +10553,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         recordStepAnswer(previousState, linkName, body);
         String newState;
         synchronized (this) {
+            // The check, the speech role's change and the transition are one step: a step another client
+            // overtook is refused and changes nothing.
+            if (refusedAsLeft(previousState, response)) {
+                return;
+            }
+            var scenarioNext = speechTarget(previousState, chosen.getKey(), body, link.next(), isWeb, response);
+            if (scenarioNext == null) {
+                return;
+            }
             transitionTo(onboardingTarget(previousState, linkName, scenarioNext));
             newState = currentStateId.get();
             state = currentScenario.get().state(newState);

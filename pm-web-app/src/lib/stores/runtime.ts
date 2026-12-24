@@ -1830,6 +1830,9 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
     handleProjectViewEvent(event);
   } else if (event === 'onboarding.step_completed') {
     void loadOnboardingState();
+    // The roles step records the methods of the speech role, also where no consent changed: a
+    // settings view that holds the role reads it again.
+    if (get(runtimeStore).machineSpeech) void loadMachineSpeech();
   } else if (event === 'machine.settings_changed') {
     void loadMachineSettings();
   } else if (event === 'needs_operator.changed') {

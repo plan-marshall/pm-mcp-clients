@@ -141,6 +141,7 @@ Roles · Allow these methods for dictation?
   maker's cloud service, Safari Apple's service or this device.
   Never: keeps a recording on this machine or in this browser, or uses the
   models that work your plans; what the chosen service keeps is that service's
+  decision
 r) Yes, and don't ask again   n) Not now   q) leave   ?  › r
 Roles · Allow these methods for dictation?
   2/2 look for a local speech model

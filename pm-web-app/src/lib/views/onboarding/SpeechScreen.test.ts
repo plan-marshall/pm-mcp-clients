@@ -332,7 +332,7 @@ describe('the consents of the speech role', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "keeps a recording on this machine or in this browser, or uses the models that work your plans; what the chosen service keeps is that service's",
+        "keeps a recording on this machine or in this browser, or uses the models that work your plans; what the chosen service keeps is that service's decision",
       ),
     ).toBeInTheDocument();
   });

@@ -288,7 +288,7 @@ The consent texts both clients show are keys of the area `common` (link:texts-an
 |{method, select, browser {Browser} local {lokales Modell} other {Provider}}
 
 |`common.transcribe.never`
-|keeps a recording on this machine or in this browser, or uses the models that work your plans; what the chosen service keeps is that service's
+|keeps a recording on this machine or in this browser, or uses the models that work your plans; what the chosen service keeps is that service's decision
 |eine Aufnahme auf dieser Maschine oder in diesem Browser behalten oder die Modelle nutzen, die deine Pläne bearbeiten; was der gewählte Dienst behält, ist Sache dieses Dienstes
 
 |`common.consent.withdraw.title`

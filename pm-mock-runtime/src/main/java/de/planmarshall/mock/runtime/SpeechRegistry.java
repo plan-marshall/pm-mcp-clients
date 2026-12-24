@@ -649,9 +649,12 @@ final class SpeechRegistry {
             return Step.to(cameFrom(scenarioNext));
         }
         var kind = method.consentKind();
-        // An answer that names its consent is one to the frame the operator saw: a second client that
-        // still shows an earlier frame never answers the one asked now.
-        if (answeredKind != null && !answeredKind.equals(kind.wireValue())) {
+        // An answer names the consent of the frame the operator saw: the state asks several under one id,
+        // and a client that still shows an earlier frame never answers the one asked now.
+        if (answeredKind == null) {
+            return Step.refused(ApiErrorCode.INVALID_ARGUMENTS, "the answer names no consent: kind");
+        }
+        if (!answeredKind.equals(kind.wireValue())) {
             return Step.refused(ApiErrorCode.ACT_NOT_AVAILABLE,
                     "the consent " + answeredKind + " is no longer asked");
         }

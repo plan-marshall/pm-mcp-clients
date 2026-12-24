@@ -1365,6 +1365,22 @@ describe('the runtime events the store follows', () => {
     // Assert
     await vi.waitFor(() => expect(reread).toHaveBeenCalledTimes(1));
   });
+
+  it('reads the speech role again after an onboarding step where the settings hold it', async () => {
+    // Arrange: a role recorded without a new consent announces no settings change
+    localStorage.setItem('pm_device_secret', 'pmw_valid');
+    const before = { methods: [{ method: 'browser', allowed: false, available: false }] };
+    const after = { methods: [{ method: 'browser', allowed: true, available: true }] };
+    runtimeStore.update((s) => ({ ...s, machineSpeech: before as never }));
+    vi.spyOn(apiClient, 'getOnboardingState').mockRejectedValue(new Error('not needed'));
+    vi.spyOn(apiClient, 'getMachineSpeech').mockResolvedValue(after as never);
+
+    // Act
+    handleRuntimeEvent('onboarding.step_completed', {});
+
+    // Assert
+    await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual(after));
+  });
 });
 
 /** The pairing, the revocation and the stream's Try again, as the shell sees them in the store. */

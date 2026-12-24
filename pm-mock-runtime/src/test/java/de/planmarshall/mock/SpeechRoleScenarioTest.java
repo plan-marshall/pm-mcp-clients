@@ -45,6 +45,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -159,6 +160,11 @@ class SpeechRoleScenarioTest {
             return step("{\"link\":\"" + link + "\"}");
         }
 
+        /** Answers the consent the state asks now, by its kind, as a client does that shows it. */
+        Map<String, Object> answer(String link) throws Exception {
+            return step("{\"link\":\"" + link + "\",\"kind\":\"" + state().get("kind") + "\"}");
+        }
+
         Map<String, Object> state() throws Exception {
             scheduler.settle();
             return json(send(HttpRequest.get("/api/v1/onboarding/state")));
@@ -174,7 +180,7 @@ class SpeechRoleScenarioTest {
         /** Walks the role with one method and one answer to its consent, back to the overview. */
         void allow(SpeechMethod method, String modelPath, String providerId, String answer) throws Exception {
             assertEquals(CONSENT, choose('"' + method.wireValue() + '"', modelPath, providerId).get("state"));
-            link(answer);
+            answer(answer);
             assertEquals(REVIEW, state().get("state"));
         }
 
@@ -283,7 +289,7 @@ class SpeechRoleScenarioTest {
                         () -> assertEquals(1, JsonTree.integer(consent, "position")),
                         () -> assertEquals(1, JsonTree.integer(consent, "count")),
                         () -> assertEquals(List.of(YES_REMEMBER, "no"), linkIds(consent)));
-                assertEquals(WRITE, session.link(YES_REMEMBER).get("state"));
+                assertEquals(WRITE, session.answer(YES_REMEMBER).get("state"));
                 var overview = session.state();
                 var browser = session.role().method(SpeechMethod.BROWSER);
                 assertAll(
@@ -313,7 +319,7 @@ class SpeechRoleScenarioTest {
                         () -> assertEquals(CONSENT, consent.get("state")),
                         () -> assertEquals("scan_speech_model", consent.get("kind")),
                         () -> assertEquals(List.of("yes", YES_REMEMBER, "no"), linkIds(consent)));
-                var check = session.link("yes");
+                var check = session.answer("yes");
                 assertEquals(CHECK, check.get("state"));
                 var checked = Objects.requireNonNull(JsonTree.asObject(check.get("check")));
                 assertAll(
@@ -347,7 +353,7 @@ class SpeechRoleScenarioTest {
                         () -> assertEquals("transcribe_provider", consent.get("kind")),
                         () -> assertEquals(providerName, consent.get("provider")),
                         () -> assertEquals(List.of(YES_REMEMBER, "no"), linkIds(consent)));
-                assertEquals(WRITE, session.link(YES_REMEMBER).get("state"));
+                assertEquals(WRITE, session.answer(YES_REMEMBER).get("state"));
                 assertEquals(REVIEW, session.state().get("state"));
                 var provider = session.role().method(SpeechMethod.PROVIDER);
                 assertAll(
@@ -364,9 +370,9 @@ class SpeechRoleScenarioTest {
         void shouldAskOneConsentPerMethodInTurn() throws Exception {
             try (var session = Session.onboarding()) {
                 var first = session.choose("\"browser\",\"local\",\"provider\"", MODEL, PROVIDER_WITH_TOKEN);
-                var second = session.link(YES_REMEMBER);
-                var third = session.link("no");
-                var written = session.link(YES_REMEMBER);
+                var second = session.answer(YES_REMEMBER);
+                var third = session.answer("no");
+                var written = session.answer(YES_REMEMBER);
 
                 assertAll(
                         () -> assertEquals("transcribe_browser", first.get("kind")),
@@ -393,7 +399,7 @@ class SpeechRoleScenarioTest {
                 assertAll(
                         () -> assertEquals("transcribe_provider", consent.get("kind")),
                         () -> assertEquals(1, JsonTree.integer(consent, "count")));
-                session.link(YES_REMEMBER);
+                session.answer(YES_REMEMBER);
                 assertEquals(REVIEW, session.state().get("state"));
                 assertEquals(List.of(SpeechMethod.BROWSER, SpeechMethod.PROVIDER), session.role().allowed());
 
@@ -465,7 +471,7 @@ class SpeechRoleScenarioTest {
                 var events = exchange.events();
                 session.choose("\"browser\"", "", "");
 
-                session.link(YES_REMEMBER);
+                session.answer(YES_REMEMBER);
 
                 var remembered = events.next();
                 assertNotNull(remembered);
@@ -503,6 +509,21 @@ class SpeechRoleScenarioTest {
             }
         }
 
+        @ParameterizedTest(name = "{0}")
+        @DisplayName("refuses an answer that does not name the consent it is given to")
+        @ValueSource(strings = {"{\"link\":\"yes_remember\"}", "{\"link\":\"yes_remember\",\"kind\":7}"})
+        void shouldRefuseAnAnswerWithoutItsConsent(String unnamed) throws Exception {
+            try (var session = Session.onboarding()) {
+                session.choose("\"browser\"", "", "");
+
+                var response = session.stepResponse(unnamed);
+
+                assertRefused(session, response, 400, "invalid_arguments");
+                assertEquals("transcribe_browser", session.state().get("kind"));
+                assertEquals(NOTHING_ALLOWED, session.role());
+            }
+        }
+
         @Test
         @DisplayName("allows and remembers through the links' own addresses as through the step route")
         void shouldWalkThroughTheLinksOwnAddresses() throws Exception {
@@ -512,7 +533,7 @@ class SpeechRoleScenarioTest {
                 var consent = session.send(HttpRequest.json("POST", "/api/v1/onboarding/roles/speech-allow",
                         "{\"methods\":[\"browser\"]}"));
                 var recorded = session.send(HttpRequest.json("POST",
-                        "/api/v1/onboarding/roles/speech-remember", "{}"));
+                        "/api/v1/onboarding/roles/speech-remember", "{\"kind\":\"transcribe_browser\"}"));
 
                 assertAll(
                         () -> assertEquals(200, consent.status(), consent.bodyText()),
@@ -532,7 +553,7 @@ class SpeechRoleScenarioTest {
                  var allow = new Session(StandardScenarios.FULLY_ONBOARDED, CHOOSE)) {
                 var left = back.link("back");
                 allow.step("{\"link\":\"allow\",\"methods\":[\"browser\"]}");
-                allow.link(YES_REMEMBER);
+                allow.answer(YES_REMEMBER);
 
                 assertEquals(RECONFIGURE, left.get("state"));
                 assertEquals(RECONFIGURE, allow.state().get("state"));
@@ -561,7 +582,7 @@ class SpeechRoleScenarioTest {
         void shouldReturnToWhereTheWalkCameFrom() throws Exception {
             try (var session = new Session(StandardScenarios.FULLY_ONBOARDED, RECONFIGURE)) {
                 assertEquals(CONSENT, session.choose("\"browser\"", "", "").get("state"));
-                session.link(YES_REMEMBER);
+                session.answer(YES_REMEMBER);
 
                 assertEquals(RECONFIGURE, session.state().get("state"));
                 assertEquals(List.of(SpeechMethod.BROWSER), session.role().allowed());
@@ -858,7 +879,7 @@ class SpeechRoleScenarioTest {
         void shouldRefuseAWavWhoseChunkIsCutOff() throws Exception {
             try (var session = Session.onboarding()) {
                 session.allow(SpeechMethod.LOCAL, MODEL, "", YES_REMEMBER);
-                var whole = wav(16_000, 1, new byte[]{1, 2});
+                var whole = wav(16_000, 1, Generators.letterStrings(2, 2).next().getBytes(StandardCharsets.US_ASCII));
                 var cutOff = Arrays.copyOf(whole, whole.length - 2);
 
                 var response = session.send(new HttpRequest("POST", "/api/v1/transcriptions?method=local",
