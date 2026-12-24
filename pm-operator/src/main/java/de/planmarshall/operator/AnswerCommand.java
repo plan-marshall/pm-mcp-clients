@@ -346,13 +346,13 @@ public final class AnswerCommand implements Callable<Integer> {
     private void printHeader(PrintWriter out, DecisionEnvelope envelope, String header, String locale) {
         var style = OperatorStyle.of(context);
         var clean = TerminalSanitizer.sanitizeLine(header);
-        var words = getMessage(locale, "decision.reversibility." + Reversibility.IRREVERSIBLE.value());
-        if (envelope.reversibility() != Reversibility.IRREVERSIBLE || !clean.endsWith(words)) {
+        var irreversible = getMessage(locale, "decision.reversibility." + Reversibility.IRREVERSIBLE.value());
+        if (envelope.reversibility() != Reversibility.IRREVERSIBLE || !clean.endsWith(irreversible)) {
             painted(out, style.paint(Style.Role.PLACE, clean));
             return;
         }
-        painted(out, style.paint(Style.Role.PLACE, clean.substring(0, clean.length() - words.length()))
-                            + style.paint(Style.Role.DANGER, Glyphs.WARN + " " + words));
+        painted(out, style.paint(Style.Role.PLACE, clean.substring(0, clean.length() - irreversible.length()))
+                            + style.paint(Style.Role.DANGER, Glyphs.WARN + " " + irreversible));
     }
 
     private void printWaiverDetail(PrintWriter out, DecisionEnvelope envelope, String locale) {
@@ -1217,8 +1217,9 @@ public final class AnswerCommand implements Callable<Integer> {
         var parts = effectiveParts(envelope);
         if (parts.size() > 1 || envelope.reversibility() != Reversibility.REVERSIBLE) {
             var confirm = confirmAnswers(session, envelope, parts, walk.answers);
-            if (confirm.reopenIndex() != null) {
-                walk.reopen(confirm.reopenIndex());
+            var reopened = confirm.reopenIndex();
+            if (reopened != null) {
+                walk.reopen(reopened);
                 return OptionalInt.empty();
             }
             if (!confirm.submit()) {
@@ -1523,8 +1524,8 @@ public final class AnswerCommand implements Callable<Integer> {
                 return done(part.currentNote());
             }
             chatAnswersHeld = heldChatReason(target) != null;
-            var words = outcome.proposedAnswer();
-            var answer = words == null ? null : readOwnWords(session, envelope, locale, words);
+            var proposed = outcome.proposedAnswer();
+            var answer = proposed == null ? null : readOwnWords(session, envelope, locale, proposed);
             return answer == null
                                 ? new PartOutcome(PartSignal.REFRESH, null, part.currentNote(), 0)
                                 : new PartOutcome(PartSignal.ANSWER, answer.proposedInChat(), part.currentNote(), 0);
@@ -1740,7 +1741,8 @@ public final class AnswerCommand implements Callable<Integer> {
         if (parts.size() > 1) {
             var head = "[" + MessageCatalogue.format(locale, "decision.part.position",
                                 Map.of("n", index + 1, "total", parts.size())) + "] " + question;
-            var dependency = notBlank(part.dependency()) ? DecisionText.dependency(locale, part.dependency()) : "";
+            var wire = part.dependency();
+            var dependency = wire == null || wire.isBlank() ? "" : DecisionText.dependency(locale, wire);
             var style = OperatorStyle.of(context);
             if (dependency.isEmpty()) {
                 painted(out, style.paint(Style.Role.PLACE, head));
@@ -2222,10 +2224,10 @@ public final class AnswerCommand implements Callable<Integer> {
                                     ANSWER_PARAM, answerLabel(parts.get(i), answers.get(i)))));
                 var answer = answers.get(i);
                 if (!answer.ownWords()) {
-                    var option = pickOption(parts.get(i), answer.value());
-                    if (option != null && option.consequences() != null) {
+                    var picked = pickOption(parts.get(i), answer.value());
+                    if (picked != null && picked.consequences() != null) {
                         out.println("  " + MessageCatalogue.format(locale, "operator.decision.follows",
-                                            Map.of("consequence", TerminalSanitizer.sanitizeLine(option.consequences()))));
+                                            Map.of("consequence", TerminalSanitizer.sanitizeLine(picked.consequences()))));
                     }
                 }
             }
@@ -2301,7 +2303,8 @@ public final class AnswerCommand implements Callable<Integer> {
         var response = session.runtime().send(HttpRequest.json("POST", answerPath, JsonTree.write(payload)));
         if (isAccepted(response.status())) {
             answeredHere(envelope);
-            var reading = answer.reading() != null ? answer.reading() : answer.value();
+            var read = answer.reading();
+            var reading = read == null ? answer.value() : read;
             var line = answer.ownOption()
                                 ? MessageCatalogue.format(session.locale(), "operator.decision.answered_own_words",
                                 Map.of(ID_KEY, envelope.id()))
@@ -2455,7 +2458,7 @@ public final class AnswerCommand implements Callable<Integer> {
     private @Nullable ReadBack interpretAndConfirm(DialogueSession session, DecisionEnvelope envelope,
                         String words, String locale) throws IOException {
         var interp = interpret(session, envelope, words);
-        var spoken = words;
+        var spoken = new StringBuilder(words);
         for (int asked = 0; interp.interpretationType() == InterpretationType.UNCLEAR; asked++) {
             var question = interp.clarificationQuestion();
             if (question == null || asked == CLARIFY_MAX) {
@@ -2463,10 +2466,10 @@ public final class AnswerCommand implements Callable<Integer> {
                 printUnclear(session, locale);
                 return null;
             }
-            spoken = spoken + ". " + clarified(session, question, locale);
-            interp = interpret(session, envelope, spoken);
+            spoken.append(". ").append(clarified(session, question, locale));
+            interp = interpret(session, envelope, spoken.toString());
         }
-        return readBack(session, interp, spoken, locale);
+        return readBack(session, interp, spoken.toString(), locale);
     }
 
     private ReadBack readBack(DialogueSession session, DecisionInterpretation interp, String wordsInput,

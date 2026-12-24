@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
@@ -60,7 +61,7 @@ record DecisionAddress(String scopeId, String id, String scopePath) {
      * @param listed the document of the open decisions
      * @return the address of every entry that names its id and its scope
      */
-    static List<DecisionAddress> of(Object listed) {
+    static List<DecisionAddress> of(@Nullable Object listed) {
         var addresses = new ArrayList<DecisionAddress>();
         for (var entry : Objects.requireNonNullElse(JsonTree.asArray(listed), List.of())) {
             var decision = JsonTree.asObject(entry);

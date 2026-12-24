@@ -2039,9 +2039,10 @@ public final class PlanCommand implements Callable<Integer> {
             out.println(OperatorStyle.of(context).paint(Style.Role.PLACE,
                                 MessageCatalogue.format(locale, "control.settings.title", Map.of("plan", planId))));
             for (var entry : settings.values()) {
+                var value = entry.value();
                 out.printf("  %-18s %-28s %s%n",
                                     SettingNames.aspect(locale, entry.aspect()),
-                                    entry.value() != null ? SettingNames.value(locale, entry.value()) : Glyphs.EM_DASH,
+                                    value == null ? Glyphs.EM_DASH : SettingNames.value(locale, value),
                                     MessageCatalogue.format(locale, "control.settings.origin", Map.of("origin", entry.origin())));
             }
             for (var command : changeCommands(settings)) {

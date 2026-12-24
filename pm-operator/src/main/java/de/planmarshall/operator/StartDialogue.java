@@ -364,8 +364,9 @@ final class StartDialogue {
             return;
         }
         if (!preview.eligible()) {
+            var landing = preview.landing();
             prompt.line(Style.Role.ATTENTION, "start.sources.local_changes_landing", Map.of("landing",
-                                SettingNames.value(prompt.locale(), Objects.requireNonNullElse(preview.landing(), ""))));
+                                landing == null ? "" : SettingNames.value(prompt.locale(), landing)));
             return;
         }
         printPreview(preview);

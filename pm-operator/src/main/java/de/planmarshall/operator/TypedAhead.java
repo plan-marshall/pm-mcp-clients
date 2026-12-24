@@ -40,8 +40,9 @@ class TypedAhead {
         var attributes = terminal.enterRawMode();
         try {
             var reader = terminal.reader();
-            while (reader.peek(WAIT_MILLIS) >= 0) {
-                reader.read();
+            var more = true;
+            while (more) {
+                more = reader.peek(WAIT_MILLIS) >= 0 && reader.read() >= 0;
             }
         } catch (IOException _) {
             // An input that cannot be read holds nothing to discard; the read that follows reports it.

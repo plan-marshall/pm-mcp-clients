@@ -4840,7 +4840,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         synchronized (lessonSourceLock) {
             lessonSourceSeeds.clear();
             lessonSourceSeeds.put(CONST_PM_MCP_CLIENTS, new ArrayList<>(List.of(
-                    new LessonSeed("les-0007", "Retire lessons when a plan lands",
+                    new LessonSeed(UPSTREAM_LESSON, "Retire lessons when a plan lands",
                             "A landed plan retires the lessons it claimed; any other ending releases them.",
                             Instant.parse("2026-10-14T15:36:00Z"), CONST_FIX_RELAY,
                             List.of("src/main/java/de/planmarshall/Lesson.java",
@@ -4925,7 +4925,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 handleRetireLesson(request, response, projectId, lessonId);
                 yield true;
             }
-            case "release" -> {
+            case FIELD_RELEASE -> {
                 handleReleaseLesson(response, projectId, lessonId);
                 yield true;
             }

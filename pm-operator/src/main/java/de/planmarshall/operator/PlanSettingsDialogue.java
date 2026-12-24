@@ -134,9 +134,10 @@ final class PlanSettingsDialogue {
         prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), "operator.actions.settings.header",
                             Map.of(ASPECT_FIELD, groupLabel(group), "plan", planId)));
         for (var value : values) {
-            var renderedValue = value.value() != null
-                                ? SettingNames.value(prompt.locale(), value.value())
-                                : MessageCatalogue.format(prompt.locale(), "common.none", Map.of());
+            var set = value.value();
+            var renderedValue = set == null
+                                ? MessageCatalogue.format(prompt.locale(), "common.none", Map.of())
+                                : SettingNames.value(prompt.locale(), set);
             prompt.raw("  " + SettingNames.aspect(prompt.locale(), value.aspect()) + "  "
                                 + renderedValue
                                 + "   " + MessageCatalogue.format(prompt.locale(), "control.settings.origin",
@@ -214,8 +215,9 @@ final class PlanSettingsDialogue {
 
     private @Nullable PlanSettingsRecord conflict(String aspect, PlanSettingsRecord settings, ChosenValue chosen,
                         PlanSettingsUpdateResult result) throws IOException {
-        var current = result.currentValue() != null ? result.currentValue() : "";
-        prompt.line("common.conflict.changed", Map.of("value", SettingNames.value(prompt.locale(), current)));
+        var current = result.currentValue();
+        prompt.line("common.conflict.changed", Map.of("value",
+                            current == null ? "" : SettingNames.value(prompt.locale(), current)));
         if (!applyAgain()) {
             return null;
         }
@@ -235,9 +237,10 @@ final class PlanSettingsDialogue {
     private void refused(ChosenValue chosen, String aspect, WorkActionsClient.SettingsAnswer answer) {
         // Only an asking dialogue reaches a change it may repeat: the group, the aspect and the value
         // are asked first, so a refused value is asked again.
+        var value = chosen.value();
         prompt.line("control.settings.refused",
-                            Map.of("value", chosen.value() != null ? SettingNames.value(prompt.locale(), chosen.value())
-                                                                    : SettingNames.aspect(prompt.locale(), aspect),
+                            Map.of("value", value == null ? SettingNames.aspect(prompt.locale(), aspect)
+                                                                    : SettingNames.value(prompt.locale(), value),
                                                 "reason", refusalReason(answer)));
     }
 
