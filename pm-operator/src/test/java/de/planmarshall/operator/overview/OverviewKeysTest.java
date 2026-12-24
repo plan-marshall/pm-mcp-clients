@@ -238,8 +238,8 @@ class OverviewKeysTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {
-            "en_US.UTF-8 | Needs you › Decide › Q-1 · the answer returns you to the overview",
-            "de_DE.UTF-8 | Braucht dich › Entscheiden › Q-1 · die Antwort führt dich zur Übersicht zurück"})
+                        "en_US.UTF-8 | Needs you › Decide › Q-1 · the answer returns you to the overview",
+                        "de_DE.UTF-8 | Braucht dich › Entscheiden › Q-1 · die Antwort führt dich zur Übersicht zurück"})
     @DisplayName("Enter on a Decide row runs the dialogue below the origin line, and the answered row is gone on return")
     void enterOnADecideRowNamesWhereItWasOpenedFrom(String lang, String origin) throws Exception {
         open(120, 30, lang);
@@ -257,9 +257,9 @@ class OverviewKeysTest {
         assertTrue(keys.handle(TuiKeyAction.OPEN));
 
         assertAll(
-                () -> assertEquals(List.of(origin + System.lineSeparator()), aboveTheDialogue),
-                () -> assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind()),
-                () -> assertFalse(rowIds().contains(decideRow), rowIds().toString()));
+                            () -> assertEquals(List.of(origin + System.lineSeparator()), aboveTheDialogue),
+                            () -> assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind()),
+                            () -> assertFalse(rowIds().contains(decideRow), rowIds().toString()));
     }
 
     @Test

@@ -98,6 +98,8 @@ public class Glyphs {
     public static final String SQUARE = "\u25aa";
     /** A progress mark, half a circle ({@code ◐}). */
     public static final String PROGRESS = "\u25d0";
+    /** The mark of a value the operator can still change ({@code ✎}). */
+    public static final String EDITABLE = "\u270e";
     /** A minus sign ({@code −}). */
     public static final String MINUS = "\u2212";
     /** The progress spinner ({@code ⠹}). */

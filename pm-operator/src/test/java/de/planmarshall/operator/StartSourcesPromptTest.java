@@ -1,3 +1,12 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
 package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
@@ -77,7 +86,7 @@ class StartSourcesPromptTest {
 
             assertAll(
                                 () -> assertTrue(unwrapped(rendered).contains("  b) Beschreibung   d) Dokumente   i) Issue"
-                                                    + "   l) Lesson   a) Lokale Änderungen   p) Pull Request   ?  › "),
+                                                                        + "   l) Lesson   a) Lokale Änderungen   p) Pull Request   ?  › "),
                                                     rendered),
                                 () -> assertTrue(rendered.contains(description), rendered),
                                 () -> assertTrue(unwrapped(rendered).contains(

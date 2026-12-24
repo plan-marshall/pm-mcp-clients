@@ -36,12 +36,12 @@ class PromptWrapTest {
     @DisplayName("a row that is too long breaks at a separator, never inside a key")
     void breaksBetweenSegments() {
         var prompt = "Rebase onto main? [Enter]   other: 1-3   w) in my own words   m) add a note   h) chat"
-                + "   x) none fits   l) later   ?   › ";
+                            + "   x) none fits   l) later   ?   › ";
 
         var wrapped = PromptWrap.betweenKeys(prompt, 80);
 
         assertEquals("Rebase onto main? [Enter]   other: 1-3   w) in my own words   m) add a note" + NL
-                + "h) chat   x) none fits   l) later   ?   › ", wrapped);
+                            + "h) chat   x) none fits   l) later   ?   › ", wrapped);
     }
 
     @Test

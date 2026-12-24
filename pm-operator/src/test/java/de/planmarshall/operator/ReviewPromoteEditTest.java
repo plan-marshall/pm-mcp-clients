@@ -1,3 +1,12 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
 package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
@@ -157,7 +166,7 @@ class ReviewPromoteEditTest {
             assertEquals(0, run("de_DE.UTF-8", "v\n"));
 
             assertTrue(out.toString().contains("h) behalte   l) verwirf   p) mach einen Plan daraus   i) bearbeite   "
-                                + "t) chatte   r) nimm den übrigen an   f) schließe ab   v) verlassen   ?   › "),
+                                                    + "t) chatte   r) nimm den übrigen an   f) schließe ab   v) verlassen   ?   › "),
                                 out.toString());
         }
 
@@ -172,7 +181,7 @@ class ReviewPromoteEditTest {
             assertAll(
                                 () -> assertTrue(lines.contains("F-1   offen"), lines.toString()),
                                 () -> assertEquals(1, lines.stream()
-                                                    .filter(line -> line.contains("Reconnect loses the last event")).count(),
+                                                                        .filter(line -> line.contains("Reconnect loses the last event")).count(),
                                                     lines.toString()));
         }
 
@@ -198,7 +207,7 @@ class ReviewPromoteEditTest {
 
             assertAll(
                                 () -> assertTrue(out.toString().contains("Each key decides this item; nothing is written to "
-                                                    + "the ledger before you finish. q leaves, and what you decided stays."),
+                                                                        + "the ledger before you finish. q leaves, and what you decided stays."),
                                                     out.toString()),
                                 () -> assertFalse(out.toString().contains("is not offered here"), out.toString()),
                                 () -> assertEquals(List.of(), acts(server)));

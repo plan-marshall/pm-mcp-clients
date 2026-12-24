@@ -31,6 +31,7 @@ import de.planmarshall.operator.actions.HoldActs;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.PromptWrap;
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * What holds a plan, and its acts ({@code hold.show}, {@code hold.resolve}, {@code hold.apply},
@@ -244,7 +245,7 @@ final class HoldDialogue {
             parts.add(text("operator.actions.hold.awaits.expected",
                                 Map.of(SPAN, Display.duration(prompt.locale(), expected.toSeconds()))));
         }
-        return String.join(" \u00b7 ", parts);
+        return String.join(Glyphs.SEP, parts);
     }
 
     private String awaitedObject(HoldRecord hold, AwaitedRecord awaited) {
@@ -274,7 +275,7 @@ final class HoldDialogue {
     private static String digest(@Nullable String digest) {
         var value = clean(digest);
         return value.length() > 2 * DIGEST_END + 1
-                            ? value.substring(0, DIGEST_END) + "\u2026" + value.substring(value.length() - DIGEST_END)
+                            ? value.substring(0, DIGEST_END) + Glyphs.ELLIPSIS + value.substring(value.length() - DIGEST_END)
                             : value;
     }
 

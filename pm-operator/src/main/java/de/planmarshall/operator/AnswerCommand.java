@@ -101,7 +101,7 @@ public final class AnswerCommand implements Callable<Integer> {
     private static final String KEY_RECOMMENDATION = "?r";
     private static final String KEY_ENTER = "Enter";
     /** The mark of an answer or a note the operator can still change. */
-    private static final String EDIT_MARK = "\u270e";
+    private static final String EDIT_MARK = Glyphs.EDITABLE;
     /** The acts a waiver request offers ({@code doc/design/shared/decisions.adoc#waiver}). */
     private static final List<String> WAIVER_ACTIONS = List.of(ACTION_WAIVE, ACTION_DECLINE, ACTION_LATER);
     /** The acts a decision offers besides its options: later and none fits. */

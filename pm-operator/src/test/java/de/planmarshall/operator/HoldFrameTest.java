@@ -1,3 +1,12 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
 package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
@@ -172,13 +181,13 @@ class HoldFrameTest {
             assertEquals(0, run("en_US.UTF-8", "q\n"));
 
             assertEquals(List.of(
-                                "fix-relay holds: an integrity hold since 10:31",
-                                "  cause   the plan's store file changed outside the runtime",
-                                "  file    " + file,
-                                "  recorded  4,812 bytes   sha256 " + shortened(recorded),
-                                "  current   5,034 bytes   sha256 " + shortened(current),
-                                "  The earlier content is not kept: accept the change as it is, or abort.",
-                                "  r) Retry now   i) Accept the change…   x) Abort the plan…   ?   › "),
+                                                    "fix-relay holds: an integrity hold since 10:31",
+                                                    "  cause   the plan's store file changed outside the runtime",
+                                                    "  file    " + file,
+                                                    "  recorded  4,812 bytes   sha256 " + shortened(recorded),
+                                                    "  current   5,034 bytes   sha256 " + shortened(current),
+                                                    "  The earlier content is not kept: accept the change as it is, or abort.",
+                                                    "  r) Retry now   i) Accept the change…   x) Abort the plan…   ?   › "),
                                 lines());
         }
 
@@ -226,7 +235,7 @@ class HoldFrameTest {
             assertAll(
                                 () -> assertFalse(text.contains("? is not offered here"), text),
                                 () -> assertTrue(text.contains(
-                                                    "An act that cannot be undone asks before it is sent; q leaves and sends nothing."),
+                                                                        "An act that cannot be undone asks before it is sent; q leaves and sends nothing."),
                                                     text),
                                 () -> assertEquals(List.of(), resolveBodies(server)));
         }
@@ -255,10 +264,10 @@ class HoldFrameTest {
             assertEquals(0, run("en_US.UTF-8", "q\n"));
 
             assertEquals(List.of(
-                                "fix-relay holds: its CI wait is overdue since 14:49",
-                                "  cause   the checks of #214 have not changed for 47 min",
-                                "  awaits  the checks of #214 · no change for 47 min · expected 15 min",
-                                "  c) Check again now   i) Cancel the CI run…   x) End the plan…   ?   › "),
+                                                    "fix-relay holds: its CI wait is overdue since 14:49",
+                                                    "  cause   the checks of #214 have not changed for 47 min",
+                                                    "  awaits  the checks of #214 · no change for 47 min · expected 15 min",
+                                                    "  c) Check again now   i) Cancel the CI run…   x) End the plan…   ?   › "),
                                 lines());
         }
 
@@ -270,20 +279,20 @@ class HoldFrameTest {
             assertEquals(0, run("de_DE.UTF-8", "v\n"));
 
             assertEquals(List.of(
-                                "fix-relay wird aufgehalten: das Warten auf die CI ist überfällig seit 14:49",
-                                "  Ursache    the checks of #214 have not changed for 47 min",
-                                "  erwartet   die Prüfungen von #214 · keine Änderung seit 47 min · erwartet 15 min",
-                                "  p) Prüfe jetzt erneut   l) Brich den CI-Lauf ab…   x) Beende den Plan…   ?   › "),
+                                                    "fix-relay wird aufgehalten: das Warten auf die CI ist überfällig seit 14:49",
+                                                    "  Ursache    the checks of #214 have not changed for 47 min",
+                                                    "  erwartet   die Prüfungen von #214 · keine Änderung seit 47 min · erwartet 15 min",
+                                                    "  p) Prüfe jetzt erneut   l) Brich den CI-Lauf ab…   x) Beende den Plan…   ?   › "),
                                 lines());
         }
 
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', value = {
-                "wait    | fix-relay holds: its CI wait is overdue since 14:49 | awaits  wait w-7 · waiting for 1 h 19 min",
-                "job     | fix-relay holds: its job is overdue since 14:49     | awaits  job w-7 · waiting for 1 h 19 min",
-                "task    | fix-relay holds: its task is overdue since 14:49    | awaits  task w-7 · waiting for 1 h 19 min",
-                "lease   | fix-relay holds: its lease is overdue since 14:49   | awaits  lease w-7 · waiting for 1 h 19 min",
-                "beacon  | fix-relay holds: a wait is overdue since 14:49      | awaits  beacon w-7 · waiting for 1 h 19 min"})
+                            "wait    | fix-relay holds: its CI wait is overdue since 14:49 | awaits  wait w-7 · waiting for 1 h 19 min",
+                            "job     | fix-relay holds: its job is overdue since 14:49     | awaits  job w-7 · waiting for 1 h 19 min",
+                            "task    | fix-relay holds: its task is overdue since 14:49    | awaits  task w-7 · waiting for 1 h 19 min",
+                            "lease   | fix-relay holds: its lease is overdue since 14:49   | awaits  lease w-7 · waiting for 1 h 19 min",
+                            "beacon  | fix-relay holds: a wait is overdue since 14:49      | awaits  beacon w-7 · waiting for 1 h 19 min"})
         @DisplayName("the title's words follow the kind of what is awaited, and a wait without a change or a bound says so")
         void titleFollowsTheAwaitedKind(String kind, String title, String awaits) throws Exception {
             serve(overdue("{\"kind\":\"" + kind + "\",\"id\":\"w-7\",\"since\":\"2026-10-16T13:30:00Z\"}", ""), true);
@@ -319,7 +328,7 @@ class HoldFrameTest {
             var text = out.toString();
             assertAll(
                                 () -> assertTrue(text.contains("  The runs of the head are cancelled on the provider, and the "
-                                                    + "plan takes the cancelled run as a failed one. This cannot be undone."),
+                                                                        + "plan takes the cancelled run as a failed one. This cannot be undone."),
                                                     text),
                                 () -> assertTrue(text.contains("Cancel the CI run…?   y) yes   n) no"), text),
                                 () -> assertEquals(1, resolveBodies(server).size()),

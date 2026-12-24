@@ -337,7 +337,8 @@ final class ReviewDialogue {
     /** Asks the operator's words and sends them; {@code null} when the words were left empty. */
     @FunctionalInterface
     private interface Instruction {
-        @Nullable ReviewResource send() throws IOException;
+        @Nullable
+        ReviewResource send() throws IOException;
     }
 
     /**

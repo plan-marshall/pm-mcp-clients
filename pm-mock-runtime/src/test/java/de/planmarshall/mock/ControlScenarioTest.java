@@ -20,9 +20,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 
 import org.junit.jupiter.api.DisplayName;
@@ -36,9 +36,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
-import de.planmarshall.api.overview.NeedsOperatorItem;
-import de.planmarshall.api.overview.NeedsOperatorKind;
-import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.chat.ChatResource;
 import de.planmarshall.api.chat.ChatScopeKind;
 import de.planmarshall.api.chat.ChatStatus;
@@ -67,6 +64,9 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.SseEvent;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorKind;
+import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.PlanActivity;
 import de.planmarshall.api.process.EpicProcess;
 import de.planmarshall.api.process.ProcessTree;

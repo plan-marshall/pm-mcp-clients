@@ -25,9 +25,9 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.display.Display;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
-import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.api.start.EntryOpenRequest;
@@ -546,9 +546,9 @@ final class StartDialogue {
         } else if (remove.equals(key)) {
             state = act("remove:" + source.sourceId(), Map.of());
         } else {
-                var reason = prompt.askReason(KEY_STATE_SOURCES, text("start.source.reason", Map.of()),
-                                    entry().entryId());
-                state = act("accept:" + source.sourceId(), Map.of(KEY_REASON, reason));
+            var reason = prompt.askReason(KEY_STATE_SOURCES, text("start.source.reason", Map.of()),
+                                entry().entryId());
+            state = act("accept:" + source.sourceId(), Map.of(KEY_REASON, reason));
         }
     }
 
