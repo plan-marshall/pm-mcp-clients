@@ -45,7 +45,6 @@ import org.junit.jupiter.api.condition.OS;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
-import de.planmarshall.mock.scenario.ScenarioLoader;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
@@ -63,6 +62,7 @@ import de.planmarshall.api.process.ProcessTokens;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.process.PruneReason;
 import de.planmarshall.api.process.TaskActivity;
+import de.planmarshall.mock.scenario.ScenarioLoader;
 
 @DisplayName("PlanViewScenarioTest")
 @EnabledOnOs({OS.MAC, OS.LINUX})
