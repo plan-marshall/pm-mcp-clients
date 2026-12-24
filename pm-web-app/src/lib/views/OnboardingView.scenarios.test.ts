@@ -155,7 +155,10 @@ describe('roles review minors (D3)', () => {
     const first = onboardingState({
       state: 'roles.review',
       roles: [
-        roleRow({ role: 'plan', departure: { harness_id: 'claude', model_id: 'sonnet-5', effort: 'medium' } }),
+        roleRow({
+          role: 'plan',
+          departure: { harness_id: 'claude', model_id: 'sonnet-5', effort: 'medium' },
+        }),
         roleRow({ role: 'implement' }),
       ],
       links: { accept: { href: '/api/v1/onboarding/roles/record', next: 'onboard.summary' } },
@@ -205,7 +208,9 @@ describe('roles review minors (D3)', () => {
     arrange(
       onboardingState({
         state: 'roles.review',
-        roles: [roleRow({ role: 'plan', departure: { harness_id: 'claude', model_id: 'sonnet-5' } })],
+        roles: [
+          roleRow({ role: 'plan', departure: { harness_id: 'claude', model_id: 'sonnet-5' } }),
+        ],
         links: { accept: { href: '/api/v1/onboarding/roles/record', next: 'onboard.summary' } },
       }),
     );
@@ -401,7 +406,10 @@ describe('OnboardingView against the mock runtime states', () => {
     const primary = screen.getByRole('button', { name: "Yes, and don't ask again" });
     await fireEvent.click(primary);
     await waitFor(() =>
-      expect(stepSpy).toHaveBeenCalledWith('yes_remember', { remember: true }),
+      expect(stepSpy).toHaveBeenCalledWith('yes_remember', {
+        remember: true,
+        kind: 'transcribe_browser',
+      }),
     );
   });
 
@@ -627,7 +635,9 @@ describe('OnboardingView against the mock runtime states', () => {
         landing: 'landing.pull-request',
         method: 'method.test-first',
         asking: 'ask.key-points',
-        links: { accept: { href: '/api/v1/onboarding/defaults/accept', next: 'onboard.completed' } },
+        links: {
+          accept: { href: '/api/v1/onboarding/defaults/accept', next: 'onboard.completed' },
+        },
       }),
     );
 
@@ -676,7 +686,9 @@ describe('OnboardingView against the mock runtime states', () => {
             reason: 'needs a protected base branch: none is known at machine level',
           },
         ],
-        links: { accept: { href: '/api/v1/onboarding/defaults/accept', next: 'onboard.completed' } },
+        links: {
+          accept: { href: '/api/v1/onboarding/defaults/accept', next: 'onboard.completed' },
+        },
       } as Partial<OnboardingState>),
     );
     const stepSpy = vi
@@ -698,7 +710,9 @@ describe('OnboardingView against the mock runtime states', () => {
     expect(screen.getByTestId('defaults-record')).toHaveTextContent('Save these choices');
     await fireEvent.click(screen.getByTestId('defaults-record'));
 
-    await waitFor(() => expect(stepSpy).toHaveBeenCalledWith('accept', { landing: 'landing.files' }));
+    await waitFor(() =>
+      expect(stepSpy).toHaveBeenCalledWith('accept', { landing: 'landing.files' }),
+    );
   });
 
   it('offers the posture on a later run only, preselected at Not set while it is unset', async () => {
@@ -741,7 +755,9 @@ describe('OnboardingView against the mock runtime states', () => {
         unavailable: [
           { axis: 'landing', value: 'landing.main', reason: 'needs a protected base branch' },
         ],
-        links: { accept: { href: '/api/v1/onboarding/defaults/accept', next: 'onboard.completed' } },
+        links: {
+          accept: { href: '/api/v1/onboarding/defaults/accept', next: 'onboard.completed' },
+        },
       } as Partial<OnboardingState>),
     );
 
@@ -987,7 +1003,10 @@ describe('OnboardingView against the mock runtime states', () => {
         cause: '401 "Invalid token"',
         fix: 'enter the token again',
         links: {
-          check_again: { href: '/api/v1/onboarding/providers/check-again', next: 'providers.verify' },
+          check_again: {
+            href: '/api/v1/onboarding/providers/check-again',
+            next: 'providers.verify',
+          },
           continue_without: {
             href: '/api/v1/onboarding/providers/continue-without',
             next: 'providers.record',
@@ -1023,7 +1042,10 @@ describe('OnboardingView against the mock runtime states', () => {
         provider: 'SonarCloud',
         cause: '401 "Invalid token"',
         links: {
-          check_again: { href: '/api/v1/onboarding/providers/check-again', next: 'providers.verify' },
+          check_again: {
+            href: '/api/v1/onboarding/providers/check-again',
+            next: 'providers.verify',
+          },
         },
       } as Partial<OnboardingState>),
     );
@@ -1291,9 +1313,7 @@ describe('OnboardingView against the mock runtime states', () => {
     try {
       render(OnboardingView);
 
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-        'Kein Harness gefunden',
-      );
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Kein Harness gefunden');
       expect(screen.getByTestId('harness-none-install')).toHaveTextContent(
         'docs.anthropic.com/en/docs/claude-code/setup',
       );
@@ -1312,7 +1332,9 @@ describe('OnboardingView against the mock runtime states', () => {
       onboardingState({
         state: 'harness.none',
         summary: 'No harness found',
-        known: [{ harness_id: 'claude', install_hint: 'docs.anthropic.com/en/docs/claude-code/setup' }],
+        known: [
+          { harness_id: 'claude', install_hint: 'docs.anthropic.com/en/docs/claude-code/setup' },
+        ],
       }),
     );
 
@@ -1381,9 +1403,7 @@ describe('OnboardingView against the mock runtime states', () => {
 
     // The older answer must not overwrite the newer state.
     answer?.(onboardingState({ state: 'language.choose', summary: 'Choose your languages' }));
-    await waitFor(() =>
-      expect(get(runtimeStore).onboarding?.summary).toBe('Checking 2 harnesses'),
-    );
+    await waitFor(() => expect(get(runtimeStore).onboarding?.summary).toBe('Checking 2 harnesses'));
   });
 
   it('shows the automatic run result per aspect and continues', async () => {
@@ -1522,9 +1542,7 @@ describe('OnboardingView against the mock runtime states', () => {
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:harness')))
-        .mockResolvedValueOnce(
-          scenarioState(scenarioNext('harness.reconfigure-consent', 'yes')),
-        )
+        .mockResolvedValueOnce(scenarioState(scenarioNext('harness.reconfigure-consent', 'yes')))
         .mockResolvedValueOnce(result);
 
       render(OnboardingView);
@@ -1558,9 +1576,7 @@ describe('OnboardingView against the mock runtime states', () => {
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:harness')))
-        .mockResolvedValueOnce(
-          scenarioState(scenarioNext('harness.reconfigure-consent', 'no')),
-        );
+        .mockResolvedValueOnce(scenarioState(scenarioNext('harness.reconfigure-consent', 'no')));
 
       render(OnboardingView);
       await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
@@ -1570,12 +1586,8 @@ describe('OnboardingView against the mock runtime states', () => {
       );
       await fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
 
-      await waitFor(() =>
-        expect(stepSpy).toHaveBeenNthCalledWith(2, 'no', { remember: false }),
-      );
-      await waitFor(() =>
-        expect(screen.getByTestId('harness-choose-screen')).toBeInTheDocument(),
-      );
+      await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'no', { remember: false }));
+      await waitFor(() => expect(screen.getByTestId('harness-choose-screen')).toBeInTheDocument());
     });
 
     it('leaves a harness Change by Back to the settings state the scenario names', async () => {
@@ -1586,9 +1598,7 @@ describe('OnboardingView against the mock runtime states', () => {
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:harness')))
-        .mockResolvedValueOnce(
-          scenarioState(scenarioNext('harness.reconfigure-consent', 'yes')),
-        )
+        .mockResolvedValueOnce(scenarioState(scenarioNext('harness.reconfigure-consent', 'yes')))
         .mockResolvedValueOnce(scenarioState(scenarioNext('harness.reconfigure', 'back')));
 
       render(OnboardingView);
@@ -1603,9 +1613,7 @@ describe('OnboardingView against the mock runtime states', () => {
       // entry — a push would let Back replay the navigation — so no push may be issued.
       const pushed = vi.spyOn(window.history, 'pushState');
       const replaced = vi.spyOn(window.history, 'replaceState');
-      await fireEvent.click(
-        await screen.findByRole('button', { name: 'Back to the settings' }),
-      );
+      await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
 
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(3, 'back', {}));
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
@@ -1674,9 +1682,7 @@ describe('OnboardingView against the mock runtime states', () => {
       await fireEvent.click(
         within(screen.getByTestId('auto-result')).getByTestId('auto-result-change-language'),
       );
-      await fireEvent.click(
-        await screen.findByRole('button', { name: 'Back to the settings' }),
-      );
+      await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
 
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'back', {}));
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
@@ -1901,7 +1907,10 @@ describe('OnboardingView against the mock runtime states', () => {
         cause: '401 "Invalid token"',
         fix: 'enter the token again',
         links: {
-          check_again: { href: '/api/v1/onboarding/providers/check-again', next: 'providers.verify' },
+          check_again: {
+            href: '/api/v1/onboarding/providers/check-again',
+            next: 'providers.verify',
+          },
           continue_without: {
             href: '/api/v1/onboarding/providers/continue-without',
             next: 'providers.record',
@@ -2393,7 +2402,9 @@ describe('catalogue.select recommendation and manual model entry (D8)', () => {
         state: 'catalogue.select',
         summary: 'Choose the models plans may use',
         no_advice_reason: 'steward timed out',
-        harnesses: [{ harness_id: 'opencode', name: 'OpenCode', cannot_list: false, models_listed: true }],
+        harnesses: [
+          { harness_id: 'opencode', name: 'OpenCode', cannot_list: false, models_listed: true },
+        ],
         models: [{ harness_id: 'opencode', model_id: 'qwen-coder-32b', source: 'operator' }],
         links: { set: { href: '/api/v1/onboarding/catalogue/record', next: 'catalogue.record' } },
       }),
@@ -2414,7 +2425,12 @@ describe('catalogue.select recommendation and manual model entry (D8)', () => {
         summary: 'Choose the models plans may use',
         recommendation: 'All listed models fit standard coding tasks.',
         models: [
-          { harness_id: 'claude', model_id: 'opus-5.5', source: 'probe', reason: 'strongest planner' },
+          {
+            harness_id: 'claude',
+            model_id: 'opus-5.5',
+            source: 'probe',
+            reason: 'strongest planner',
+          },
           { harness_id: 'claude', model_id: 'sonnet-5.5', source: 'probe' },
         ],
         links: { set: { href: '/api/v1/onboarding/catalogue/record', next: 'catalogue.record' } },
@@ -2683,7 +2699,9 @@ describe('harness.choose monogram and token usage wording (D10)', () => {
             token_usage: 'not_reported',
           },
         ],
-        links: { choose: { href: '/api/v1/onboarding/harness/choose', next: 'harness.probe-consent' } },
+        links: {
+          choose: { href: '/api/v1/onboarding/harness/choose', next: 'harness.probe-consent' },
+        },
       }),
     );
 
@@ -2694,12 +2712,18 @@ describe('harness.choose monogram and token usage wording (D10)', () => {
     expect(screen.getByTestId('harness-monogram-codex')).toHaveTextContent('C');
 
     expect(container.querySelector('[data-harness="claude"]')).toHaveTextContent('usage complete');
-    expect(container.querySelector('[data-harness="claude"]')?.textContent).not.toContain('complete:');
+    expect(container.querySelector('[data-harness="claude"]')?.textContent).not.toContain(
+      'complete:',
+    );
     expect(container.querySelector('[data-harness="opencode"]')).toHaveTextContent(
       'usage partly reported (not reported: cache read, cache write)',
     );
-    expect(container.querySelector('[data-harness="aider"]')).toHaveTextContent('usage partly reported');
-    expect(container.querySelector('[data-harness="codex"]')).toHaveTextContent('usage not reported');
+    expect(container.querySelector('[data-harness="aider"]')).toHaveTextContent(
+      'usage partly reported',
+    );
+    expect(container.querySelector('[data-harness="codex"]')).toHaveTextContent(
+      'usage not reported',
+    );
   });
 
   it('localises partial missing figures in German on harness.choose', () => {
@@ -2730,7 +2754,9 @@ describe('harness.choose monogram and token usage wording (D10)', () => {
               missing_figures: ['cache_read', 'cache_write'],
             },
           ],
-          links: { choose: { href: '/api/v1/onboarding/harness/choose', next: 'harness.probe-consent' } },
+          links: {
+            choose: { href: '/api/v1/onboarding/harness/choose', next: 'harness.probe-consent' },
+          },
         }),
       );
 
@@ -2808,7 +2834,9 @@ describe('harness.choose monogram and token usage wording (D10)', () => {
             default: true,
           },
         ],
-        links: { choose: { href: '/api/v1/onboarding/harness/choose', next: 'harness.probe-consent' } },
+        links: {
+          choose: { href: '/api/v1/onboarding/harness/choose', next: 'harness.probe-consent' },
+        },
       }),
     );
 
@@ -2990,7 +3018,11 @@ describe('one heading order for both clients (D2)', () => {
       title: 'Auf dieser Maschine nach Harnesses suchen?',
       level: 2,
     },
-    { state: 'harness.choose', summary: 'English summary', title: 'Wähle die Harnesses zum Eintragen' },
+    {
+      state: 'harness.choose',
+      summary: 'English summary',
+      title: 'Wähle die Harnesses zum Eintragen',
+    },
     // `harness.blocked` needs `name` and `harness.confirm` needs `count`; the state reports neither
     // in the mock (re-grounding 2026-11-30), so the runtime's summary is the heading, as it is in
     // the terminal, and the untitled line would stand only if the summary were unusable too.
@@ -3002,16 +3034,52 @@ describe('one heading order for both clients (D2)', () => {
       summary: 'English summary',
       title: 'Die Harnesses konnten nicht geprüft werden',
     },
-    { state: 'harness.tokens-complete', summary: 'English summary', title: 'Wie Claude Code den Tokenverbrauch meldet' },
-    { state: 'catalogue.select', summary: 'English summary', title: 'Wähle die Modelle, die Pläne nutzen dürfen' },
-    { state: 'roles.review', summary: 'English summary', title: 'Gib jeder Rolle ein Harness und ein Modell' },
-    { state: 'store.choose', summary: 'English summary', title: 'Wo diese Maschine ihre Tokens aufbewahrt' },
-    { state: 'providers.select', summary: 'English summary', title: 'Wähle, womit diese Maschine arbeitet' },
-    { state: 'providers.failed', summary: 'English summary', title: 'Der Provider konnte nicht geprüft werden' },
-    { state: 'defaults.review', summary: 'English summary', title: 'Wie Pläne auf dieser Maschine laufen' },
+    {
+      state: 'harness.tokens-complete',
+      summary: 'English summary',
+      title: 'Wie Claude Code den Tokenverbrauch meldet',
+    },
+    {
+      state: 'catalogue.select',
+      summary: 'English summary',
+      title: 'Wähle die Modelle, die Pläne nutzen dürfen',
+    },
+    {
+      state: 'roles.review',
+      summary: 'English summary',
+      title: 'Gib jeder Rolle ein Harness und ein Modell',
+    },
+    {
+      state: 'store.choose',
+      summary: 'English summary',
+      title: 'Wo diese Maschine ihre Tokens aufbewahrt',
+    },
+    {
+      state: 'providers.select',
+      summary: 'English summary',
+      title: 'Wähle, womit diese Maschine arbeitet',
+    },
+    {
+      state: 'providers.failed',
+      summary: 'English summary',
+      title: 'Der Provider konnte nicht geprüft werden',
+    },
+    {
+      state: 'defaults.review',
+      summary: 'English summary',
+      title: 'Wie Pläne auf dieser Maschine laufen',
+    },
     { state: 'auto.result', summary: 'English summary', title: 'Alles ist entschieden.' },
-    { state: 'onboard.summary', summary: 'English summary', title: 'Prüfe die Einrichtung dieser Maschine' },
-    { state: 'providers.verified', summary: 'English summary', title: 'Die Prüfung der Provider ist fertig' },
+    {
+      state: 'onboard.summary',
+      summary: 'English summary',
+      title: 'Prüfe die Einrichtung dieser Maschine',
+    },
+    {
+      state: 'providers.verified',
+      summary: 'English summary',
+      title: 'Die Prüfung der Provider ist fertig',
+    },
     { state: 'catalogue.advise', summary: 'English summary', title: 'Der steward berät' },
   ];
 
@@ -3048,9 +3116,7 @@ describe('one heading order for both clients (D2)', () => {
   it('prints a summary equal to the title once, and falls back when a placeholder is unfilled', () => {
     messagesStore.set(loadMessages('de'));
     currentLocale.set('de');
-    arrange(
-      onboardingState({ state: 'language.choose', summary: 'Wähle deine Sprachen' }),
-    );
+    arrange(onboardingState({ state: 'language.choose', summary: 'Wähle deine Sprachen' }));
 
     try {
       render(OnboardingView);

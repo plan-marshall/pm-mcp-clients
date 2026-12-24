@@ -316,8 +316,10 @@
       const key = `onboard.consent.action.${kind}`;
       if (hasMessage(key)) return $t(key);
     }
+    // A speech consent can only be remembered: its act is never the one-run answer.
+    const onlyRemembered = kind === 'transcribe_browser' || kind === 'transcribe_provider';
     const primary =
-      offeredLinks.find((l) => l.id === 'yes') ??
+      (onlyRemembered ? undefined : offeredLinks.find((l) => l.id === 'yes')) ??
       offeredLinks.find((l) => l.id === 'remember' || l.id === 'yes_remember') ??
       offeredLinks[offeredLinks.length - 1];
     return primary ? linkLabel(primary.id) : $t('common.consent.yes');

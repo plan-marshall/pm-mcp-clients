@@ -42,6 +42,7 @@
     openOnboardingStep,
   } from '../stores/runtime';
   import { SETTINGS_TABS, designerLevelOfWireLevel, type SettingsTab } from '../routes';
+  import { methodsInUse } from './onboarding/speech';
 
   /**
    * The one settings view (UX-S-12): a tab per part of what the machine holds.
@@ -636,6 +637,19 @@
     CREDENTIAL_ASPECTS.includes(aspect.aspect),
   );
 
+  /**
+   * The methods of the speech role in use, by their short names (machine-settings.adoc, The Speech
+   * Role). The store reads the role with every read of the settings, so a withdrawn speech consent
+   * takes its method out of this line without a reload.
+   */
+  $: speechInUse = methodsInUse($runtimeStore.machineSpeech?.methods ?? []);
+  $: speechSummary = $t('onboard.roles.speech.allowed', {
+    count: speechInUse.length,
+    methods: speechInUse
+      .map((method) => $t('common.transcribe.method_short', { method: method.method }))
+      .join(', '),
+  });
+
   /** Loads the machine's settings for the panels that show them. */
   async function loadSettings(): Promise<void> {
     isLoadingSettings = true;
@@ -1218,6 +1232,11 @@
                     >{$t('web.settings.aspects.runtime_label')}</span
                   >{' '}
                   <span class="aspect-row__summary">{aspect.summary}</span>
+                  {#if aspect.aspect === 'roles' && $runtimeStore.machineSpeech}
+                    <span class="aspect-row__speech" data-testid="settings-speech-line">
+                      {$t('onboard.roles.speech.title')}: {speechSummary}
+                    </span>
+                  {/if}
                 </span>
                 <Button
                   variant="ghost"
@@ -1964,6 +1983,11 @@
     flex: 1 1 14rem;
     color: var(--color-text-secondary);
     font-size: var(--text-sm);
+  }
+
+  .aspect-row__speech {
+    display: block;
+    color: var(--color-text-secondary);
   }
 
   .aspect-row__runtime {

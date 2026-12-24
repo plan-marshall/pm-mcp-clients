@@ -1780,6 +1780,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 case SCAN_HARNESSES, FETCH_ICONS, PROBE_HARNESS_LOGIN, VERIFY_HARNESS_PROFILE -> OnboardingAspect.HARNESSES;
                 case PROBE_HARNESS_MODELS, MODEL_ADVICE -> OnboardingAspect.MODELS;
                 case CHECK_CREDENTIAL_STORE -> OnboardingAspect.CREDENTIALS;
+                case SCAN_SPEECH_MODEL, TRANSCRIBE_BROWSER, TRANSCRIBE_PROVIDER -> OnboardingAspect.ROLES;
                 case SCAN_PROVIDERS, VERIFY_PROVIDERS -> OnboardingAspect.PROVIDERS;
                 default -> null;
             };

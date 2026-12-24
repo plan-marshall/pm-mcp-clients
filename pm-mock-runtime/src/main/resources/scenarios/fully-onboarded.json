@@ -4277,6 +4277,12 @@
             "href": "/api/v1/onboarding/settings"
           },
           {
+            "id": "dictation",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/speech"
+          },
+          {
             "id": "set",
             "rel": "submit",
             "method": "POST",
@@ -4291,11 +4297,209 @@
           "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
         },
+        "dictation": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/speech",
+          "next": "roles.speech"
+        },
         "set": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/set",
           "next": "settings.choose"
         }
+      }
+    },
+    "roles.speech": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "roles.speech",
+          "kind": "operator_wait",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "Which methods of transcription may be used?",
+          "runtime": {
+            "speech": {
+              "models": [
+                {
+                  "path": "~/models/ggml-small.bin",
+                  "name": "whisper.cpp small",
+                  "english_only": false,
+                  "sample": "passes"
+                },
+                {
+                  "path": "~/models/ggml-small.en.bin",
+                  "name": "whisper.cpp small.en",
+                  "english_only": true,
+                  "sample": "passes"
+                },
+                {
+                  "path": "~/models/ggml-broken.bin",
+                  "name": "whisper.cpp broken",
+                  "english_only": false,
+                  "sample": "fails"
+                }
+              ],
+              "providers": [
+                {
+                  "id": "openai",
+                  "name": "OpenAI",
+                  "token": true
+                },
+                {
+                  "id": "groq",
+                  "name": "Groq",
+                  "token": false
+                }
+              ],
+              "projects": {
+                "docs": [
+                  "browser"
+                ]
+              },
+              "allowed": [],
+              "transcription": {
+                "outcome": "text",
+                "text": "Add a retry to the upload step.",
+                "delay_ms": 400
+              }
+            }
+          }
+        },
+        "links": [
+          {
+            "id": "allow",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/speech-allow",
+            "preselected": true,
+            "params": {
+              "methods": "list<text>",
+              "model_path": "text",
+              "provider_id": "text"
+            }
+          },
+          {
+            "id": "back",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/speech-back"
+          }
+        ]
+      },
+      "links": {
+        "allow": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/speech-allow",
+          "next": "roles.speech-consent"
+        },
+        "back": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/speech-back",
+          "next": "roles.reconfigure"
+        }
+      }
+    },
+    "roles.speech-consent": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "roles.speech-consent",
+          "kind": "operator_wait",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "Allow this method for dictation?",
+          "kind": "transcribe_browser",
+          "method": "browser",
+          "position": 1,
+          "count": 1
+        },
+        "links": [
+          {
+            "id": "yes",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/speech-once"
+          },
+          {
+            "id": "yes_remember",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/speech-remember",
+            "preselected": true
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/roles/speech-decline"
+          }
+        ]
+      },
+      "links": {
+        "yes": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/speech-once",
+          "next": "roles.speech-write"
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/speech-remember",
+          "next": "roles.speech-write"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/roles/speech-decline",
+          "next": "roles.speech-write"
+        }
+      }
+    },
+    "roles.speech-check": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "roles.speech-check",
+          "kind": "job",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "Looking for the local speech model and checking it with a sample"
+        },
+        "links": []
+      },
+      "links": {},
+      "auto": {
+        "after_ms": 600,
+        "next": "roles.speech-write"
+      }
+    },
+    "roles.speech-write": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "roles.speech-write",
+          "kind": "job",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "Recording the methods allowed for dictation"
+        },
+        "links": []
+      },
+      "links": {},
+      "auto": {
+        "after_ms": 300,
+        "next": "roles.reconfigure"
       }
     },
     "store.reconfigure": {

@@ -26,6 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -64,7 +65,7 @@ class OnboardingRecordsTest {
         @Test
         @DisplayName("is a closed list whose titles all reside in the common area")
         void shouldBeClosedList() {
-            assertEquals(14, ConsentKind.values().length);
+            assertEquals(17, ConsentKind.values().length);
             for (var kind : ConsentKind.values()) {
                 assertTrue(kind.titleKey().startsWith("common.consent.kind.")
                         || kind.titleKey().startsWith("onboard.auto."));
@@ -79,6 +80,67 @@ class OnboardingRecordsTest {
             assertFalse(ConsentKind.AUTO_RUN.rememberable());
             assertFalse(ConsentKind.VERIFY_HARNESS_PROFILE.rememberable());
             assertTrue(ConsentKind.SCAN_HARNESSES.rememberable());
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                "scan_harnesses, yes|yes_remember|no",
+                "fetch_icons, yes|yes_remember|no",
+                "probe_harness_login, yes|yes_remember|no",
+                "verify_harness_profile, yes|no",
+                "probe_harness_models, yes|yes_remember|no",
+                "model_advice, yes|yes_remember|no",
+                "check_credential_store, yes|yes_remember|no",
+                "scan_providers, yes|yes_remember|no",
+                "verify_providers, yes|yes_remember|no",
+                "inspect_checkout, yes|yes_remember|no",
+                "run_checkout_scripts, yes|yes_remember|no",
+                "model_cost, yes|yes_remember|no",
+                "check_updates, yes|yes_remember|no",
+                "scan_speech_model, yes|yes_remember|no",
+                "transcribe_browser, yes_remember|no",
+                "transcribe_provider, yes_remember|no",
+                "auto_run, yes|no"})
+        @DisplayName("offers exactly the answers the design gives the kind")
+        void shouldOfferTheAnswersOfTheDesign(String kind, String answers) {
+            var offered = ConsentKind.parse(kind).answers().stream().map(ConsentAnswer::wireValue).toList();
+
+            assertEquals(List.of(answers.split("\\|")), offered);
+        }
+
+        @Test
+        @DisplayName("names every kind of the design, so no kind is left without its answers")
+        void shouldCoverEveryKindWithAnswers() {
+            for (var kind : ConsentKind.values()) {
+                assertEquals(kind.rememberable(), kind.answers().contains(ConsentAnswer.YES_REMEMBER),
+                        kind.wireValue());
+                assertEquals(!kind.onlyRemembered(), kind.answers().contains(ConsentAnswer.YES), kind.wireValue());
+                assertEquals(ConsentAnswer.NO, kind.answers().getLast(), kind.wireValue());
+            }
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                "SCAN_SPEECH_MODEL, scan_speech_model, GOES_ON, false",
+                "TRANSCRIBE_BROWSER, transcribe_browser, GOES_ON, true",
+                "TRANSCRIBE_PROVIDER, transcribe_provider, GOES_ON, true"})
+        @DisplayName("carries the three kinds of the speech role")
+        void shouldCarryTheSpeechKinds(ConsentKind kind, String wire, ConsentKind.NoBehavior no,
+                                       boolean onlyRemembered) {
+            assertEquals(wire, kind.wireValue());
+            assertEquals(no, kind.noBehavior());
+            assertEquals(onlyRemembered, kind.onlyRemembered());
+            assertTrue(kind.rememberable());
+            assertEquals("common.consent.kind." + wire, kind.titleKey());
+        }
+
+        @ParameterizedTest
+        @CsvSource({"YES, yes", "YES_REMEMBER, yes_remember", "NO, no"})
+        @DisplayName("names each answer as the link of the consent state")
+        void shouldNameAnswers(ConsentAnswer answer, String wire) {
+            assertEquals(wire, answer.wireValue());
+            assertEquals(answer, ConsentAnswer.fromWire(wire));
+            assertNull(ConsentAnswer.fromWire(wire + "x"));
         }
     }
 

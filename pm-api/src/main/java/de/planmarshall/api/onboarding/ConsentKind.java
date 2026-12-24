@@ -9,6 +9,7 @@
  */
 package de.planmarshall.api.onboarding;
 
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -21,46 +22,55 @@ import org.jspecify.annotations.Nullable;
 public enum ConsentKind {
 
     /** Look for the executables of the harnesses the profiles know, and run their version probe. */
-    SCAN_HARNESSES("scan_harnesses", true, NoBehavior.STAYS),
+    SCAN_HARNESSES("scan_harnesses", Remembering.OFFERED, NoBehavior.STAYS),
 
     /** Download the makers' icons of the found harnesses once, through the runtime. */
-    FETCH_ICONS("fetch_icons", true, NoBehavior.GOES_ON),
+    FETCH_ICONS("fetch_icons", Remembering.OFFERED, NoBehavior.GOES_ON),
 
     /** Run the login probe of each chosen harness. */
-    PROBE_HARNESS_LOGIN("probe_harness_login", true, NoBehavior.STAYS),
+    PROBE_HARNESS_LOGIN("probe_harness_login", Remembering.OFFERED, NoBehavior.STAYS),
 
     /** Run an unknown harness to verify its draft profile. */
-    VERIFY_HARNESS_PROFILE("verify_harness_profile", false, NoBehavior.STAYS),
+    VERIFY_HARNESS_PROFILE("verify_harness_profile", Remembering.NEVER, NoBehavior.STAYS),
 
     /** Run the model probe of each enrolled harness. */
-    PROBE_HARNESS_MODELS("probe_harness_models", true, NoBehavior.STAYS),
+    PROBE_HARNESS_MODELS("probe_harness_models", Remembering.OFFERED, NoBehavior.STAYS),
 
     /** A task of the steward on the default harness, with its expected tokens. */
-    MODEL_ADVICE("model_advice", true, NoBehavior.GOES_ON),
+    MODEL_ADVICE("model_advice", Remembering.OFFERED, NoBehavior.GOES_ON),
 
     /** Write, read, and delete one test entry in the chosen OS credential store. */
-    CHECK_CREDENTIAL_STORE("check_credential_store", true, NoBehavior.STAYS),
+    CHECK_CREDENTIAL_STORE("check_credential_store", Remembering.OFFERED, NoBehavior.STAYS),
 
     /** Look for the CLI tools of the providers and the credentials already stored. */
-    SCAN_PROVIDERS("scan_providers", true, NoBehavior.STAYS),
+    SCAN_PROVIDERS("scan_providers", Remembering.OFFERED, NoBehavior.STAYS),
 
     /** Call each chosen provider with its credential, and run its CLI tool. */
-    VERIFY_PROVIDERS("verify_providers", true, NoBehavior.STAYS),
+    VERIFY_PROVIDERS("verify_providers", Remembering.OFFERED, NoBehavior.STAYS),
 
     /** Read a project's checkout and run its host tools' version probes. */
-    INSPECT_CHECKOUT("inspect_checkout", true, NoBehavior.STAYS),
+    INSPECT_CHECKOUT("inspect_checkout", Remembering.OFFERED, NoBehavior.STAYS),
 
     /** Run the named scripts of a project's checkout, each with its arguments. */
-    RUN_CHECKOUT_SCRIPTS("run_checkout_scripts", true, NoBehavior.GOES_ON),
+    RUN_CHECKOUT_SCRIPTS("run_checkout_scripts", Remembering.OFFERED, NoBehavior.GOES_ON),
 
     /** A role task whose expected tokens are shown first. */
-    MODEL_COST("model_cost", true, NoBehavior.GOES_ON),
+    MODEL_COST("model_cost", Remembering.OFFERED, NoBehavior.GOES_ON),
 
     /** Ask the organisation's registry for a newer release of this machine's platform. */
-    CHECK_UPDATES("check_updates", true, NoBehavior.GOES_ON),
+    CHECK_UPDATES("check_updates", Remembering.OFFERED, NoBehavior.GOES_ON),
+
+    /** Look for a local speech model of the speech role and run its check. */
+    SCAN_SPEECH_MODEL("scan_speech_model", Remembering.OFFERED, NoBehavior.GOES_ON),
+
+    /** Let the browser's own recognition turn what the operator dictates into text. */
+    TRANSCRIBE_BROWSER("transcribe_browser", Remembering.ONLY, NoBehavior.GOES_ON),
+
+    /** Send what the operator dictates to the chosen speech provider, with its credential. */
+    TRANSCRIBE_PROVIDER("transcribe_provider", Remembering.ONLY, NoBehavior.GOES_ON),
 
     /** The automatic run: every consent of the steps it needs, listed in full, for this run only. */
-    AUTO_RUN("auto_run", false, NoBehavior.BACK_TO_MODE);
+    AUTO_RUN("auto_run", Remembering.NEVER, NoBehavior.BACK_TO_MODE);
 
     /** What <em>no</em> does with a consent of the kind. */
     public enum NoBehavior {
@@ -88,13 +98,35 @@ public enum ConsentKind {
         }
     }
 
+    /** Whether a consent of a kind is remembered, and whether it is given for one run at all. */
+    private enum Remembering {
+
+        /** The consent is for one run only. */
+        NEVER(List.of(ConsentAnswer.YES, ConsentAnswer.NO)),
+
+        /** The consent is given for one run or remembered. */
+        OFFERED(List.of(ConsentAnswer.YES, ConsentAnswer.YES_REMEMBER, ConsentAnswer.NO)),
+
+        /**
+         * The consent allows what the clients use later, not an action of its state, so it is
+         * remembered or not given.
+         */
+        ONLY(List.of(ConsentAnswer.YES_REMEMBER, ConsentAnswer.NO));
+
+        private final List<ConsentAnswer> answers;
+
+        Remembering(List<ConsentAnswer> answers) {
+            this.answers = answers;
+        }
+    }
+
     private final String wireValue;
-    private final boolean rememberable;
+    private final Remembering remembering;
     private final NoBehavior noBehavior;
 
-    ConsentKind(String wireValue, boolean rememberable, NoBehavior noBehavior) {
+    ConsentKind(String wireValue, Remembering remembering, NoBehavior noBehavior) {
         this.wireValue = wireValue;
-        this.rememberable = rememberable;
+        this.remembering = remembering;
         this.noBehavior = noBehavior;
     }
 
@@ -109,7 +141,22 @@ public enum ConsentKind {
      * @return {@code true} if the consent can be remembered ({@code yes, and don't ask again})
      */
     public boolean rememberable() {
-        return rememberable;
+        return remembering != Remembering.NEVER;
+    }
+
+    /**
+     * @return {@code true} if the consent is only remembered: {@code yes} for one run is not
+     *         offered
+     */
+    public boolean onlyRemembered() {
+        return remembering == Remembering.ONLY;
+    }
+
+    /**
+     * @return the answers the consent state of the kind offers, in the order it shows them
+     */
+    public List<ConsentAnswer> answers() {
+        return remembering.answers;
     }
 
     /**

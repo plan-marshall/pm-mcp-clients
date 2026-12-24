@@ -1744,6 +1744,32 @@ export interface OnboardingState {
   [key: string]: unknown;
 }
 
+/** A local speech model as the machine's answer names it. */
+export interface LocalSpeechModel {
+  name?: string;
+  model_path?: string;
+  english_only?: boolean;
+}
+
+/**
+ * One method of the speech role (PM-WF-24): whether the operator allowed it, whether it is
+ * available now, and the reason where it is not (`consent_missing`, `model_not_found`,
+ * `model_check_failed`, `credential_missing`).
+ */
+export interface SpeechMethodState {
+  method: string;
+  allowed: boolean;
+  available: boolean;
+  reason?: string;
+  model?: LocalSpeechModel;
+  provider_id?: string;
+}
+
+/** The speech role of the machine's answer (`GET /api/v1/machine`, member `speech`). */
+export interface SpeechRole {
+  methods: SpeechMethodState[];
+}
+
 export interface MachineSettingsAspectSummary {
   aspect: string;
   step: number;
@@ -3542,6 +3568,18 @@ export class ApiClient {
 
   public async getMachineSettings(): Promise<MachineSettingsRecord> {
     return this.request<MachineSettingsRecord>('GET', '/api/v1/machine/settings');
+  }
+
+  /**
+   * Reads the speech role of the machine's answer: every method with whether it is allowed and
+   * available now. A runtime whose answer names no speech role has none: no method.
+   *
+   * @returns the speech role
+   */
+  public async getMachineSpeech(): Promise<SpeechRole> {
+    const machine = await this.request<{ speech?: { methods?: unknown } }>('GET', '/api/v1/machine');
+    const methods = machine?.speech?.methods;
+    return { methods: Array.isArray(methods) ? (methods as SpeechMethodState[]) : [] };
   }
 
   public async updateMachineSetting(

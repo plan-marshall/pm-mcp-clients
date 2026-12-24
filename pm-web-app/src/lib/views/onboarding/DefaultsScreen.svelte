@@ -183,7 +183,9 @@
   /** @param axis the axis @returns its variants as the radio group's options, the impossible ones greyed */
   function optionsOf(axis: Axis): RadioOption[] {
     return axis.variants.map((variant) => {
-      const blocked = unavailable.find((entry) => entry.axis === axis.key && entry.value === variant.value);
+      const blocked = unavailable.find(
+        (entry) => entry.axis === axis.key && entry.value === variant.value,
+      );
       return {
         value: variant.value,
         label: $t(variant.label),
