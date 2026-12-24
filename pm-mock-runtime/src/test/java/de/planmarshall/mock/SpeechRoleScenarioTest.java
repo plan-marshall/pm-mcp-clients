@@ -858,7 +858,7 @@ class SpeechRoleScenarioTest {
         void shouldRefuseAWavWhoseChunkIsCutOff() throws Exception {
             try (var session = Session.onboarding()) {
                 session.allow(SpeechMethod.LOCAL, MODEL, "", YES_REMEMBER);
-                var whole = wav(16_000, 1, new byte[] {1, 2});
+                var whole = wav(16_000, 1, new byte[]{1, 2});
                 var cutOff = Arrays.copyOf(whole, whole.length - 2);
 
                 var response = session.send(new HttpRequest("POST", "/api/v1/transcriptions?method=local",

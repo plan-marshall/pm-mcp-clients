@@ -185,7 +185,7 @@ final class SpeechDialogue {
         for (var provider : providers) {
             var shared = providers.stream().filter(other -> other.name().equals(provider.name())).count() > 1;
             labels.add(shared ? provider.name() + " (" + TerminalSanitizer.sanitizeLine(provider.id()) + ")"
-                    : provider.name());
+                                : provider.name());
         }
         return labels;
     }
@@ -197,8 +197,8 @@ final class SpeechDialogue {
      */
     static Map<String, Object> consentBody(StateDialogue.Frame frame) {
         return inWalk(frame.stateId()) && frame.facts().get(FACT_KIND) instanceof String kind
-                ? Map.of(FACT_KIND, kind)
-                : Map.of();
+                            ? Map.of(FACT_KIND, kind)
+                            : Map.of();
     }
 
     /**

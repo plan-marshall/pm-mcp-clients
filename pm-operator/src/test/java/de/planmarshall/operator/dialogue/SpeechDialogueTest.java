@@ -11,14 +11,13 @@ package de.planmarshall.operator.dialogue;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import de.cuioss.test.generator.Generators;
-import de.cuioss.test.generator.junit.EnableGeneratorController;
 
 @EnableGeneratorController
 @DisplayName("the speech role's parts of the dialogue")
@@ -36,9 +35,9 @@ class SpeechDialogueTest {
         var with = frame(SpeechDialogue.STATE_CHOOSE, Map.of("providers", List.of(Map.of("id", id))));
 
         assertEquals(List.of("The browser's recognition", "A local model on this machine"),
-                SpeechDialogue.offeredNames("en", without));
+                            SpeechDialogue.offeredNames("en", without));
         assertEquals(List.of("The browser's recognition", "A local model on this machine", "A speech provider"),
-                SpeechDialogue.offeredNames("en", with));
+                            SpeechDialogue.offeredNames("en", with));
     }
 
     @Test
@@ -49,7 +48,7 @@ class SpeechDialogueTest {
         var first = Generators.letterStrings(4, 10).next();
         var second = first + Generators.letterStrings(1, 4).next();
         var providers = List.of(new SpeechDialogue.Provider(first, shared),
-                new SpeechDialogue.Provider(second, shared), new SpeechDialogue.Provider(shared, other));
+                            new SpeechDialogue.Provider(second, shared), new SpeechDialogue.Provider(shared, other));
 
         var labels = SpeechDialogue.providerLabels(providers);
 
