@@ -1,7 +1,8 @@
 # REQ-2: Request to `pm-mcp-core` — a secret marker in the link grammar's free-parameter descriptor
 
 epic: ui-improvements-2
-status: FILED 2026-12-23 on the operator's word ("merge, file, cleanup"), as `ui-improvements-orchestrator-007` (kind finding) in core's epic `pm-mcp-core-closure`, landed in core as PR #1193 (`84c20734e`). Re-read first at core `2ef7b2a7c`: the grammar still has no marker.
+status: ANSWERED 2026-12-24 by core #1207 (`86d246ef0`, PLAN-CL-104 Deliverable 4): the scalar type `secret`; see "Answer" at the end.
+earlier status: FILED 2026-12-23 on the operator's word ("merge, file, cleanup"), as `ui-improvements-orchestrator-007` (kind finding) in core's epic `pm-mcp-core-closure`, landed in core as PR #1193 (`84c20734e`). Re-read first at core `2ef7b2a7c`: the grammar still has no marker.
 earlier status: DRAFTED 2026-12-19, NOT FILED. Decided in `handle-open` item 6 (the operator, "1", proposal 1, recommended at 62): the ask goes to core. Filing (a message in core's epic inbox, landed there by a pull request, as REQ-1 was) waits for the operator's word; nothing has left this machine.
 origin: PLAN-19's landing analysis (`landings/PLAN-19.md`, L1-1 major, L3-1 major), decision of 2026-12-17 "the missing secret marker is core's, to be put to core".
 
@@ -32,3 +33,10 @@ Nothing blocks. The terminal client keeps its name heuristic until the marker ex
 - The hypothesis above is settled: the web app does not read the descriptor to decide on masking. It masks in dedicated components (`CredentialEntry.svelte:82`, `SecretField.svelte`, used by `SettingsView.svelte` and `ProvidersFailedScreen.svelte`).
 - The name heuristic of the terminal client now stands at `StateDialogue.java:769` (read at `074448ca`).
 - Waiting for core: the grammar form and the marked parameters. A client deliverable then replaces the heuristic; none is staged.
+
+## Answer 2026-12-24
+
+- **The form:** a scalar type, `secret` with the optional length range of `text`, for example `token: secret[8..200]`; `list<secret>` is refused. A type and not a flag, so that a client that does not know it refuses the link (core's ADR `workflow-dsl/019`).
+- **What a client does:** `pm-mcp-core/doc/specification/hypermedia-format/02-link-grammar.adoc#secret-parameters`: masked, no history, no log, no draft on disk, sent in the one request only.
+- **Which parameters:** none today. The operator acts enter their secret through the credential form or `pm-operator credentials set`, not through a link (table `secret-operator-acts`).
+- **What it leaves here:** one terminal deliverable, Open Defects G24. The web app builds no field from a link's parameters.

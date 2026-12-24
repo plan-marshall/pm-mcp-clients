@@ -20,7 +20,7 @@ Opened 2026-12-24 on the operator's word ("take the voice input"). It builds the
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| PLAN-36-speech-role-contract-and-roles-step | staged | Tasks 1 and 2 of the package: four deliverables |
+| PLAN-36-speech-role-contract-and-roles-step | launched | Tasks 1 and 2 of the package: four deliverables |
 | PLAN-37-web-microphone | staged | Tasks 3 to 5 of the package: five deliverables; after PLAN-36 |
 
 ## Sequencing and Surface Notes
