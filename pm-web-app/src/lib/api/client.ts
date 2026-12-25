@@ -3600,6 +3600,22 @@ export class ApiClient {
   }
 
   /**
+   * Reads the methods of the speech role a project allows, from its effective configuration.
+   *
+   * @param project the project
+   * @returns the methods, or `null` where the configuration names none
+   */
+  public async getProjectSpeechMethods(project: string): Promise<string[] | null> {
+    const entries = await this.request<{ key: string; value: unknown }[]>(
+      'GET',
+      `/api/v1/config?project=${encodeURIComponent(project)}`,
+    );
+    const methods = entries.find((entry) => entry.key === 'transcribe.methods')?.value ?? null;
+    if (methods !== null && !Array.isArray(methods)) throw new Error('invalid_answer');
+    return methods;
+  }
+
+  /**
    * Has a recording turned into text (PM-WF-24). The recording goes to the runtime only, which
    * hands it to the method; neither side keeps it.
    *

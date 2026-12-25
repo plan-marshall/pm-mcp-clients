@@ -199,6 +199,7 @@ import de.planmarshall.api.source.lesson.LessonReleaseResult;
 import de.planmarshall.api.source.lesson.LessonRetirementNotice;
 import de.planmarshall.api.source.lesson.PremiseEvidenceKind;
 import de.planmarshall.api.source.lesson.UnclaimedLessonSummary;
+import de.planmarshall.api.speech.SpeechMethod;
 import de.planmarshall.api.speech.SpeechRole;
 import de.planmarshall.api.start.ConfinedRoot;
 import de.planmarshall.api.start.EntryKind;
@@ -1124,7 +1125,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             public void remember(ConsentKind kind, @Nullable String provider, String channel) {
                 rememberConsent(kind, provider, channel);
             }
-        }, timing);
+        }, project -> configRoutes.projectValue(project, SpeechRole.CONFIG_KEY_METHODS), timing);
         setScenario(scenario);
     }
 
@@ -1856,7 +1857,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         initDefaultLessonSource();
         designer.init(currentScenario.get(), fixtureStateId.get());
         var speechFixture = runtimeFixtureOf(currentScenario.get(), SpeechRegistry.STATE_CHOOSE);
-        speechRegistry.init(speechFixture != null ? JsonTree.asObject(speechFixture.get(SpeechRole.MEMBER)) : null);
+        var speech = speechFixture != null ? JsonTree.asObject(speechFixture.get(SpeechRole.MEMBER)) : null;
+        speechRegistry.init(speech);
+        var narrowed = speech != null ? JsonTree.asObject(speech.get("projects")) : null;
+        if (narrowed != null) {
+            narrowed.forEach((project, methods) -> configRoutes.seedProjectValue(project,
+                    SpeechRole.CONFIG_KEY_METHODS, methods));
+        }
         seedSpeechConsents();
     }
 
@@ -10953,6 +10960,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private Map<String, Object> machineConfigValues() {
         var values = new LinkedHashMap<String, Object>();
+        values.put(SpeechRole.CONFIG_KEY_METHODS,
+                speechRegistry.role().allowed().stream().map(SpeechMethod::wireValue).toList());
         synchronized (onboardingLock) {
             values.put("language.interface", machineLanguageInterface);
             values.put("language.model", machineLanguageModel);

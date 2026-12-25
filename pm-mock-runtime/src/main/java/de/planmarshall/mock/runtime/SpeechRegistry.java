@@ -28,6 +28,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
@@ -191,11 +192,11 @@ final class SpeechRegistry {
     }
 
     private final ConsentLedger ledger;
+    private final Function<String, @Nullable Object> projectMethods;
     private final MockTiming timing;
 
     private final Map<String, ModelFile> modelFiles = new LinkedHashMap<>();
     private final Set<String> tokens = new HashSet<>();
-    private final Map<String, Set<SpeechMethod>> projectNarrowing = new LinkedHashMap<>();
     private final Deque<Script> injected = new ArrayDeque<>();
     private Script scripted = new Script(Outcome.TEXT, DEFAULT_TEXT, DEFAULT_FAILURE_REASON);
     private long delayMs = DEFAULT_DELAY_MS;
@@ -220,11 +221,14 @@ final class SpeechRegistry {
     private @Nullable CheckedModel walkCheck;
 
     /**
-     * @param ledger the engine's remembered consents
-     * @param timing the timing; only the realistic one delays a transcription's answer
+     * @param ledger         the engine's remembered consents
+     * @param projectMethods the project's own value of {@link SpeechRole#CONFIG_KEY_METHODS} in the
+     *                       configuration the mock serves, or {@code null} where it has none
+     * @param timing         the timing; only the realistic one delays a transcription's answer
      */
-    SpeechRegistry(ConsentLedger ledger, MockTiming timing) {
+    SpeechRegistry(ConsentLedger ledger, Function<String, @Nullable Object> projectMethods, MockTiming timing) {
         this.ledger = Objects.requireNonNull(ledger, "ledger");
+        this.projectMethods = Objects.requireNonNull(projectMethods, "projectMethods");
         this.timing = Objects.requireNonNull(timing, "timing");
     }
 
@@ -238,7 +242,6 @@ final class SpeechRegistry {
         modelFiles.clear();
         tokens.clear();
         consentedAddresses.clear();
-        projectNarrowing.clear();
         injected.clear();
         allowed.clear();
         scripted = new Script(Outcome.TEXT, DEFAULT_TEXT, DEFAULT_FAILURE_REASON);
@@ -252,7 +255,6 @@ final class SpeechRegistry {
         }
         seedModels(JsonTree.asArray(fixture.get("models")));
         seedTokens(JsonTree.asArray(fixture.get("tokens")));
-        seedNarrowing(JsonTree.asObject(fixture.get("projects")));
         var transcription = JsonTree.asObject(fixture.get(KEY_TRANSCRIPTION));
         if (transcription != null) {
             scripted = scriptOf(transcription, scripted);
@@ -298,13 +300,6 @@ final class SpeechRegistry {
                 tokens.add(text);
             }
         }
-    }
-
-    private void seedNarrowing(@Nullable Map<String, @Nullable Object> projects) {
-        if (projects == null) {
-            return;
-        }
-        projects.forEach((project, methods) -> projectNarrowing.put(project, methodsOf(JsonTree.asArray(methods))));
     }
 
     private void seedAllowed(Map<String, Object> fixture) {
@@ -908,8 +903,8 @@ final class SpeechRegistry {
         if (!allowed.contains(method)) {
             return "The machine does not allow the method " + method.wireValue();
         }
-        var narrowed = project != null ? projectNarrowing.get(project) : null;
-        if (narrowed != null && !narrowed.contains(method)) {
+        var narrowed = project != null ? JsonTree.asArray(projectMethods.apply(project)) : null;
+        if (narrowed != null && !methodsOf(narrowed).contains(method)) {
             return "The project does not allow the method " + method.wireValue();
         }
         var state = method == SpeechMethod.LOCAL ? localState() : providerState();

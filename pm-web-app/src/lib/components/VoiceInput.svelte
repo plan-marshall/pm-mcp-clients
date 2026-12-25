@@ -18,10 +18,11 @@
   import { errorCodeOf } from '../api/errors';
   import { displayError } from '../display';
   import { currentLocale, hasMessage, t } from '../i18n';
+  import { ensureProjectMethods, projectMethodsStore } from '../stores/projectSpeech';
   import { ensureMachineSpeech, runtimeStore } from '../stores/runtime';
   import { createDictation } from '../voice/dictation';
   import { insertText } from '../voice/insertText';
-  import { chosenMethod, knowsLanguage, usableMethods } from '../voice/methods';
+  import { allowedByProject, chosenMethod, knowsLanguage, usableMethods } from '../voice/methods';
   import { voiceLanguageStore, voiceMethodStore } from '../voice/preferences';
   import Button from './Button.svelte';
   import IconButton from './IconButton.svelte';
@@ -34,7 +35,8 @@
    *
    * It draws the microphone's button and, from the press on, a row of its own with the level, the
    * time and the acts; the frame lays both out, so this component has no box. It is there only
-   * where a method is allowed, available and chosen for this browser. The text goes into the field
+   * where a method is allowed, available and chosen for this browser, and off with its reason where
+   * the project of the field leaves that method out. The text goes into the field
    * as if it was typed and is never sent.
    *
    * The level and the time change many times a second and are outside the status region; the region
@@ -50,8 +52,17 @@
   let { target, disabled = false, project, subject }: Props = $props();
 
   const role = fromStore(runtimeStore);
-  const usable = $derived(usableMethods(role.current.machineSpeech));
+  const onMachine = $derived(usableMethods(role.current.machineSpeech));
+  const allowed = $derived(project ? $projectMethodsStore[project] : 'machine');
+  const usable = $derived(allowedByProject(onMachine, allowed));
   const method = $derived(chosenMethod(usable, $voiceMethodStore));
+
+  /** Why the project of the field leaves the microphone off, where this browser could dictate. */
+  const offReason = $derived.by(() => {
+    if (method || allowed === undefined || !chosenMethod(onMachine, $voiceMethodStore)) return '';
+    if (allowed === 'unread') return $t('web.voice.project_unread');
+    return $t(usable.length === 0 ? 'web.voice.project_none' : 'web.voice.project_method');
+  });
 
   const dictation = createDictation({
     project: () => project,
@@ -131,6 +142,10 @@
 
   onMount(() => void ensureMachineSpeech());
 
+  $effect(() => {
+    if (project) void ensureProjectMethods(project);
+  });
+
   // A dictation belongs to what the field is about and ends with it, also when the field leaves.
   // It is compared by its value: the page passes it anew whenever it draws again.
   const about = $derived(subject);
@@ -178,13 +193,14 @@
 
 <svelte:window onkeydowncapture={dictation.dismiss} onpointerdowncapture={dictation.dismiss} />
 
-{#if method && now.phase === 'idle'}
+{#if (method || offReason) && now.phase === 'idle'}
   <IconButton
     icon="act.dictate"
     label={$t('web.voice.start')}
-    {disabled}
+    disabled={disabled || offReason !== ''}
+    disabledReason={offReason}
     data-testid="voice-start"
-    on:click={() => void start(method)}
+    on:click={() => method && void start(method)}
   />
 {/if}
 

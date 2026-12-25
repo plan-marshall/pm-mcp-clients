@@ -218,7 +218,7 @@ The keyboard microphone of a phone, macOS dictation (`Fn` twice) and Windows voi
 [#microphone]
 === The App's Microphone
 
-* *Where*: a microphone `IconButton` (`web.voice.start`) in the composer and in every prose text area (a reason, a description, a note, own words, an instruction to a review). The exclusions: a text that is pasted or edited as code (the designer's paste field and its editor), a description inside a table's cell (the decomposition's and the epic's), and every one-line field have no microphone. It is shown only when a method of the speech role is allowed for the machine, available in this browser, and chosen for it (<<methods>>). The app does not read yet what a project narrows (`transcribe.methods` of its effective configuration): the runtime refuses a recording a project does not allow, and the field says why, while the browser's own recognition asks the runtime nothing, so what link:../../specification/cli-and-security/03-web-app.adoc#web-voice[Voice Input] requires of it there is open.
+* *Where*: a microphone `IconButton` (`web.voice.start`) in the composer and in every prose text area (a reason, a description, a note, own words, an instruction to a review). The exclusions: a text that is pasted or edited as code (the designer's paste field and its editor), a description inside a table's cell (the decomposition's and the epic's), and every one-line field have no microphone. It is shown only when a method of the speech role is allowed for the machine, available in this browser, and chosen for it (<<methods>>). In a field of a project, the methods are those the project allows too (`transcribe.methods` of its effective configuration); where they leave out the method this browser dictates with, the microphone is off with its reason (<<project-methods>>).
 * *Press to talk*: from the press until _Stop and insert_ (`web.voice.stop`) or _Cancel_ (`common.action.cancel`), the field shows a level meter and the time so far (`web.voice.recording`); `Escape` cancels. The level and the time stand beside each other for the eye and are not read out as they change; the focus moves to _Stop and insert_, and back to the field at the end, unless the operator has moved it to another control meanwhile. A second field that starts ends the first as its _Stop_ would. A recording ends by itself after two minutes. Planned with link:../../plans/voice-local-limit.adoc[`voice-local-limit`]: with the local model it ends earlier, at the longest recording in time its check derived, where that is shorter than two minutes, and the time shows it from the start (`0:12 of 0:48`, `web.voice.recording_limit`), so a recording the model cannot finish in time is never made. Then `Turning it into text…` (`web.voice.transcribing`).
 * *No sound arrives*: while the microphone delivers nothing, the meter's place says `No sound from the microphone` (`web.voice.no_audio`); the recording ends by itself when it stays so (link:../../specification/cli-and-security/03-web-app.adoc#web-voice-no-audio[Voice Input, a microphone that delivers nothing]).
 * *The text* is inserted at the cursor, or in place of the selection, as ordinary text the operator can change and undo, with one space where it would touch a word; it is never sent by itself and is not marked untrusted.
@@ -242,6 +242,7 @@ What turns speech into text is the speech role `transcribe`, chosen in the machi
 |===
 
 * *Which setting wins*: the machine allows methods; a project may narrow them in its configuration, never widen them (a screen of its own for it is not designed yet); each browser chooses among the allowed ones in its own settings (_This browser_), and the browser's recognition is offered there only where the machine allows it.
+* [[project-methods]]*In a field of a project*, a method the project leaves out is offered nowhere: the microphone stays in its place, off, with the reason `This project does not allow the method this browser dictates with. Choose another in the settings of this browser.` (`web.voice.project_method`), or, where the project allows none that this browser can use, `This project allows no dictation that this browser can use.` (`web.voice.project_none`); it never takes another method by itself, and _Try again_ and _Try again on this machine_ follow the project too. A recording that runs while the project leaves its method out ends. Until the project's methods are read, only the methods the runtime checks itself are offered (the local model, the provider); the browser's recognition asks the runtime nothing, so it waits for the answer, and stays off with `web.voice.project_unread` where the read failed. The app reads them again with every change the runtime announces of the project or the machine's settings. A field without a project follows the machine alone.
 * *The language* stands beside the browser's choice of method (_This browser_, `web.voice.language`): `Detected` (`web.voice.language_detect`, the default) or one language by its own name, the interface languages first. Under the browser's recognition, which detects none, the line says that the app's language is used while none is chosen (`web.voice.language_browser`). Under a local model that knows English only, every other choice shows `The local model knows English only. Choose English to dictate with it.` (`web.voice.english_only`), here and in place of a recording when the microphone is pressed.
 * *Both clients*: the role and its consents are shared states; the terminal client chooses them in its roles step, lists and withdraws the speech consents, and records no audio (link:../terminal-client/07-transcripts-steps-4-7.adoc#t-roles-speech[Terminal Client, Roles, The Speech Role]).
 * *Not the planning models*: no harness or model of a planning role transcribes, so a choice for speech never changes how plans are worked.
@@ -340,6 +341,18 @@ The chat's shared keys, both clients', are `control.chat.*` (link:../shared/work
 |`web.voice.english_only`
 |The local model knows English only. Choose English to dictate with it.
 |Das lokale Modell kann nur Englisch. Wähle Englisch, um damit zu diktieren.
+
+|`web.voice.project_none`
+|This project allows no dictation that this browser can use.
+|Dieses Projekt erlaubt kein Diktat, das dieser Browser nutzen kann.
+
+|`web.voice.project_method`
+|This project does not allow the method this browser dictates with. Choose another in the settings of this browser.
+|Dieses Projekt erlaubt die Methode nicht, mit der dieser Browser diktiert. Wähle eine andere in den Einstellungen dieses Browsers.
+
+|`web.voice.project_unread`
+|What this project allows could not be read. Until it is, this browser's recognition stays off.
+|Was dieses Projekt erlaubt, ließ sich nicht lesen. Bis dahin bleibt die Erkennung dieses Browsers aus.
 
 |`web.voice.no_audio`
 |No sound from the microphone

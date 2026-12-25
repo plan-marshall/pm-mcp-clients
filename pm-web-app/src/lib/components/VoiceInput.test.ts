@@ -2,7 +2,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { tick, type ComponentProps } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient, type SpeechMethodState } from '../api/client';
-import { currentLocale } from '../i18n';
+import { currentLocale, messagesStore } from '../i18n';
+import { loadMessages } from '../../test/catalogue-fixture';
+import { ensureProjectMethods, forgetProjectMethods } from '../stores/projectSpeech';
 import { runtimeStore } from '../stores/runtime';
 import { FakeMicrophone } from '../test/voice';
 import type { OpenSource } from '../voice/recorder';
@@ -91,6 +93,7 @@ describe('VoiceInput (PM-WF-24)', () => {
     chooseVoiceMethod('local');
     chooseVoiceLanguage('');
     currentLocale.set('en');
+    messagesStore.set(loadMessages('en'));
     allow(LOCAL);
   });
 
@@ -98,6 +101,8 @@ describe('VoiceInput (PM-WF-24)', () => {
     cleanup();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    forgetProjectMethods();
     runtimeStore.update((state) => ({ ...state, machineSpeech: undefined }));
   });
 
@@ -596,10 +601,12 @@ describe('VoiceInput (PM-WF-24)', () => {
       }
     }
 
-    beforeEach(() => {
+    beforeEach(async () => {
       vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
       allow(BROWSER);
       chooseVoiceMethod('browser');
+      configured({});
+      await Promise.all(['alpha', 'beta'].map(ensureProjectMethods));
     });
 
     it.each([
@@ -719,6 +726,7 @@ describe('VoiceInput (PM-WF-24)', () => {
       ['de', 'Dieses Projekt erlaubt kein Diktat, das dieser Browser nutzen kann.'],
     ])('is off with its reason where the project allows none, in %s', async (locale, reason) => {
       currentLocale.set(locale as 'en' | 'de');
+      messagesStore.set(loadMessages(locale));
       configured({ beta: [] });
       renderFields();
       expect(await reasonOff()).toBe(reason);
