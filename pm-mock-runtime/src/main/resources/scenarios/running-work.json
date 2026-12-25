@@ -6222,6 +6222,48 @@
                   }
                 ]
               },
+              "GET /api/v1/epics/relay-hardening/process": {
+                "epic_id": "relay-hardening",
+                "project": "pm-mcp-clients",
+                "title": "Relay Hardening",
+                "state": "running",
+                "running_plans": [
+                  {
+                    "plan_id": "fix-relay",
+                    "title": "Fix Relay Transport",
+                    "current_phase": "sanity-check",
+                    "phase_state": "running",
+                    "tasks_done": 3,
+                    "tasks_total": 3,
+                    "running": true
+                  }
+                ],
+                "staged_plans": [
+                  {
+                    "plan_id": "relay-auth-v2",
+                    "title": "relay-auth-v2",
+                    "current_phase": "init",
+                    "phase_state": "staged",
+                    "tasks_done": 0,
+                    "tasks_total": 4,
+                    "running": false
+                  }
+                ],
+                "alongside_landings": [
+                  "remediation.ci-failure · done"
+                ],
+                "tokens_so_far": {
+                  "total": 520000,
+                  "input": 480000,
+                  "output": 40000,
+                  "floor": true,
+                  "tasks_total": 20,
+                  "tasks_measured": 18,
+                  "none_yet": false,
+                  "not_measured": false
+                },
+                "review_ready": false
+              },
               "GET /api/v1/plans/fix-relay/process": {
                 "plan_id": "fix-relay",
                 "title": "Fix Relay Transport",

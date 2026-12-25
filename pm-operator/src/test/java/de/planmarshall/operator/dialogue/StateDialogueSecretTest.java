@@ -121,7 +121,7 @@ class StateDialogueSecretTest {
     }
 
     @ParameterizedTest(name = "value: {0}")
-    @ValueSource(strings = {"secret[8..200]", "secret", "secret[8..200]?"})
+    @ValueSource(strings = {"secret[8..99999999999]", "secret[8..200]", "secret", "secret[8..200]?"})
     @DisplayName("is sent in the request and stands neither on the screen nor in the history")
     void secretIsSentAndNeverShown(String type) throws Exception {
         var secret = Generators.letterStrings(8, 40).next();

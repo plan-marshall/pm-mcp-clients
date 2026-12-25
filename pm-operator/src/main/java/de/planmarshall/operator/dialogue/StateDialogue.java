@@ -11,6 +11,7 @@ package de.planmarshall.operator.dialogue;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -1163,7 +1164,7 @@ public final class StateDialogue {
     private record ParamType(String scalar, boolean list, @Nullable List<String> enumValues, boolean optional,
     int min, int max) {
 
-        private static final Pattern RANGED = Pattern.compile("(text|secret|int)(?:\\[(\\d{1,9})\\.\\.(\\d{1,9})])?");
+        private static final Pattern RANGED = Pattern.compile("(text|secret|int)(?:\\[(\\d+)\\.\\.(\\d+)])?");
         private static final Pattern ENUMERATED = Pattern.compile("enum\\[([\\w|-]+)]");
         private static final Pattern SCHEMA = Pattern.compile("schema\\[[a-z][a-z0-9-]*]");
         private static final String LIST_START = "list<";
@@ -1199,9 +1200,14 @@ public final class StateDialogue {
             if (!ranged.matches() || (list && SECRET.equals(ranged.group(1)))) {
                 return null;
             }
-            var min = ranged.group(2) == null ? 0 : Integer.parseInt(ranged.group(2));
-            var max = ranged.group(3) == null ? Integer.MAX_VALUE : Integer.parseInt(ranged.group(3));
+            var min = ranged.group(2) == null ? 0 : bound(ranged.group(2));
+            var max = ranged.group(3) == null ? Integer.MAX_VALUE : bound(ranged.group(3));
             return min > max ? null : new ParamType(ranged.group(1), list, null, optional, min, max);
+        }
+
+        /** The grammar sets no limit to the digits of a bound: one beyond an {@code int} is its maximum. */
+        private static int bound(String digits) {
+            return new BigInteger(digits).min(BigInteger.valueOf(Integer.MAX_VALUE)).intValue();
         }
 
         /** Counts as the runtime does: a character outside the basic plane is one character. */

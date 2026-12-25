@@ -12,7 +12,6 @@ package de.planmarshall.operator;
 import java.io.IOError;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -434,25 +433,34 @@ final class ChatStreamFollower implements AutoCloseable {
 
     private void readWritingInput(FollowSession session) {
         var widgets = session.reader.getWidgets();
-        var before = new HashMap<>(widgets);
         // Ctrl+C reaches the line editor as a signal, or as a key where the terminal sends none.
-        runFirst(widgets, LineReader.CALLBACK_INIT, () -> markInterruptSignals(session));
-        runFirst(widgets, LineReader.INTERRUPT, session::giveUpUnlessFinished);
+        var restoreInit = runFirst(widgets, LineReader.CALLBACK_INIT, () -> markInterruptSignals(session));
+        var restoreInterrupt = runFirst(widgets, LineReader.INTERRUPT, session::giveUpUnlessFinished);
         try {
             readWritingLines(session);
         } finally {
-            for (var name : List.of(LineReader.CALLBACK_INIT, LineReader.INTERRUPT)) {
-                // A null value removes the name.
-                widgets.compute(name, (_, _) -> before.get(name));
-            }
+            restoreInit.run();
+            restoreInterrupt.run();
         }
     }
 
-    private static void runFirst(Map<String, Widget> widgets, String name, Runnable first) {
-        widgets.compute(name, (_, widget) -> () -> {
+    /**
+     * Puts an action before a widget of the line editor.
+     *
+     * @param widgets the widgets of the editor
+     * @param name    the name of the widget
+     * @param first   what runs before it
+     * @return puts the widget back, unless something else has taken the name since
+     */
+    private static Runnable runFirst(Map<String, Widget> widgets, String name, Runnable first) {
+        var before = widgets.get(name);
+        Widget installed = () -> {
             first.run();
-            return widget == null || widget.apply();
-        });
+            return before == null || before.apply();
+        };
+        widgets.put(name, installed);
+        // A null value removes the name.
+        return () -> widgets.computeIfPresent(name, (_, current) -> current == installed ? before : current);
     }
 
     /**

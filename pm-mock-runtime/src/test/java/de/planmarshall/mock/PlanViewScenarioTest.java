@@ -50,6 +50,7 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.process.ActivityEntry;
 import de.planmarshall.api.process.ActivityEntryKind;
 import de.planmarshall.api.process.ActivityEvent;
@@ -131,7 +132,9 @@ class PlanViewScenarioTest {
             var prefix = "process.phase.";
             var phases = ScenarioLoader.load(StandardScenarios.RUNNING_WORK).states().keySet().stream()
                     .filter(state -> state.startsWith(prefix)).map(state -> state.substring(prefix.length())).toList();
-            assertTrue(phases.contains("sanity-check"), phases.toString());
+            var named = MessageCatalogue.getMessages("en", "common").keySet().stream()
+                    .filter(key -> key.startsWith("phase.name.")).map(key -> key.substring("phase.name.".length()));
+            assertEquals(named.collect(Collectors.toSet()), Set.copyOf(phases), "a state for each phase the clients name");
             for (var phase : phases) {
                 try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#process.phase." + phase)) {
                     var tree = ProcessTree.fromJson(
@@ -159,6 +162,22 @@ class PlanViewScenarioTest {
                 }
 
                 assertEquals(expected, plans(runtime));
+            }
+        }
+
+        @Test
+        @DisplayName("names the sanity check in the process of the epic too, and leaves the rest of the epic as it is")
+        void sanityCheckInTheEpic() throws Exception {
+            var route = "/api/v1/epics/relay-hardening/process";
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#process.phase.sanity-check");
+                 var start = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var epic = new LinkedHashMap<>(JsonTree.asObject(JsonTree.parse(get(start, route).bodyText())));
+                var plan = new LinkedHashMap<>(JsonTree.asObject(JsonTree.asArray(epic.get("running_plans")).getFirst()));
+                plan.put("current_phase", "sanity-check");
+                plan.put("tasks_done", plan.get("tasks_total"));
+                epic.put("running_plans", List.of(plan));
+
+                assertEquals(epic, JsonTree.parse(get(runtime, route).bodyText()));
             }
         }
 

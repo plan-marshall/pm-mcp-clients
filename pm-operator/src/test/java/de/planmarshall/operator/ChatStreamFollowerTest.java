@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -40,6 +41,7 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.UnaryOperator;
 import org.jline.reader.LineReader;
 import org.jline.reader.UserInterruptException;
+import org.jline.reader.Widget;
 import org.jline.terminal.Terminal;
 
 import de.planmarshall.api.chat.ChatEndedEvent;
@@ -415,6 +417,30 @@ class ChatStreamFollowerTest {
                                     () -> assertEquals(List.of(), outcome.get().heldLines()));
             } finally {
                 typed.countDown();
+            }
+        }
+
+        @Test
+        @DisplayName("leaves the line editor as it was, and what another reply installed since then in place")
+        void restoresOnlyItsOwnWidgets() throws Exception {
+            serveAReply();
+            var editor = new AtomicReference<LineReader>();
+            try (var follower = open()) {
+                var following = follow(follower, reader -> {
+                    editor.set(reader);
+                    return reader;
+                });
+                assertTrue(virtual.awaitOutput(WRITING, 1, 5000), virtual.rawOutput());
+                var widgets = editor.get().getWidgets();
+                Widget newer = () -> true;
+                widgets.put(LineReader.INTERRUPT, newer);
+
+                typed.countDown();
+                following.join(5000);
+
+                assertAll(
+                                    () -> assertSame(newer, widgets.get(LineReader.INTERRUPT)),
+                                    () -> assertNull(widgets.get(LineReader.CALLBACK_INIT)));
             }
         }
 

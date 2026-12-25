@@ -378,13 +378,14 @@ class AnswerDirectFormTest {
     @DisplayName("a decision asked in the sanity check names that phase in both languages")
     void sanityCheckIsNamed(String locale, String head) throws Exception {
         var plan = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var words = Generators.letterStrings(4, 12);
         serve("Q-31", """
                             {"id": "Q-31", "title": "%s", "subject": "plan %s", "scope": "plan",
                              "asking_phase": "sanity-check", "blocks": "plan", "reversibility": "reversible",
                              "plan": "%s",
-                             "parts": [{"part_id": "1", "question": "Which?",
-                               "options": [{"key": "1", "label": "Rebase"}, {"key": "2", "label": "Keep"}]}]}
-                            """.formatted(Generators.letterStrings(4, 12).next(), plan, plan));
+                             "parts": [{"part_id": "1", "question": "%s",
+                               "options": [{"key": "1", "label": "%s"}, {"key": "2", "label": "%s"}]}]}
+                            """.formatted(words.next(), plan, plan, words.next(), words.next(), words.next()));
 
         var code = run(locale, "1\n", "answer", "Q-31", "-i");
 
