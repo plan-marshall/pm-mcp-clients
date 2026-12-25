@@ -212,6 +212,19 @@ class SpeechRoleScenarioTest {
             return send(new TranscriptionRequest(method, project, language, recording).toHttpRequest());
         }
 
+        /** The entry of the speech methods in the effective configuration, of a project where one is named. */
+        Map<String, Object> methods(String project) throws IOException {
+            var body = send(HttpRequest.get("/api/v1/config" + (project == null ? "" : "?project=" + project)))
+                    .bodyText();
+            for (var entry : Objects.requireNonNull(JsonTree.asArray(JsonTree.parse(body)))) {
+                var value = JsonTree.asObject(entry);
+                if (value != null && "transcribe.methods".equals(value.get("key"))) {
+                    return value;
+                }
+            }
+            return Map.of();
+        }
+
         void inject(String body) throws IOException {
             assertEquals(200, client.send(HttpRequest.json("POST", "/mock/inject", body)).status());
         }
@@ -953,6 +966,43 @@ class SpeechRoleScenarioTest {
 
                 assertNotAllowed(session, narrowed, "The project does not allow the method local");
                 assertEquals(200, other.status(), other.bodyText());
+            }
+        }
+
+        @Test
+        @DisplayName("serves the methods in the effective configuration: the project's own, else the machine's")
+        void shouldServeTheMethodsInTheConfiguration() throws Exception {
+            try (var session = Session.onboarding()) {
+                assertEquals(List.of(), session.methods(null).get("value"));
+                session.allow(SpeechMethod.LOCAL, MODEL, "", YES_REMEMBER);
+
+                var machine = session.methods(null);
+                var project = session.methods("docs");
+                var other = session.methods(Generators.letterStrings(5, 9).next());
+
+                assertAll(
+                        () -> assertEquals(List.of("local"), machine.get("value")),
+                        () -> assertEquals("machine", machine.get("origin")),
+                        () -> assertEquals(List.of("browser"), project.get("value")),
+                        () -> assertEquals("project", project.get("origin")),
+                        () -> assertEquals(List.of("local"), other.get("value")),
+                        () -> assertEquals("machine", other.get("origin")));
+            }
+        }
+
+        @Test
+        @DisplayName("refuses by the value the configuration serves, also one written after the start")
+        void shouldRefuseByTheServedValue() throws Exception {
+            var project = Generators.letterStrings(5, 9).next();
+            var path = "/api/v1/config/project/transcribe.methods?project=" + project;
+            try (var session = Session.onboarding()) {
+                session.allow(SpeechMethod.LOCAL, MODEL, "", YES_REMEMBER);
+
+                var written = session.send(HttpRequest.json("PUT", path, "{\"value\":[\"provider\"],\"revision\":0}"));
+                assertEquals(200, written.status(), written.bodyText());
+                assertEquals(List.of("provider"), session.methods(project).get("value"));
+                assertNotAllowed(session, session.transcribe(SpeechMethod.LOCAL, project, null, speech()),
+                        "The project does not allow the method local");
             }
         }
 

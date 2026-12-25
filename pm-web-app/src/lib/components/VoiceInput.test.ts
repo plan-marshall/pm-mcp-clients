@@ -45,6 +45,21 @@ function failure(reason?: string): Error {
   });
 }
 
+/** The runtime's answer to a read of the effective configuration, by project. */
+function configured(narrowing: Record<string, readonly string[] | Error | undefined>) {
+  vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+  vi.spyOn(apiClient, 'getMachineSpeech').mockRejectedValue(new Error('network_offline'));
+  return vi.spyOn(apiClient, 'request').mockImplementation(async (_method, path) => {
+    const query = new URLSearchParams(path.slice(path.indexOf('?')));
+    const methods = narrowing[query.get('project') ?? ''];
+    if (methods instanceof Error || !path.startsWith('/api/v1/config?')) throw methods;
+    const entries = methods
+      ? [{ key: 'transcribe.methods', value: methods, origin: 'project', revision: 0 }]
+      : [];
+    return entries as never;
+  });
+}
+
 function renderFields(props: Partial<ComponentProps<typeof VoiceFields>> = {}) {
   const names = { panel: 'Panel', composer: 'Composer', send: 'Send', prose: 'Prose' };
   return render(VoiceFields, { names, ...props });
@@ -662,6 +677,123 @@ describe('VoiceInput (PM-WF-24)', () => {
       FakeRecognition.last.onerror?.({ error });
       FakeRecognition.last.onend?.();
       await waitFor(() => expect(message()).toBe(expected));
+    });
+  });
+
+  describe('in a field of a project that narrows the methods', () => {
+    const NONE = 'This project allows no dictation that this browser can use.';
+    const OTHER =
+      'This project does not allow the method this browser dictates with. Choose another in the settings of this browser.';
+    const UNREAD =
+      "What this project allows could not be read. Until it is, this browser's recognition stays off.";
+
+    /** The microphone of the prose field once it is off, and the reason it gives. */
+    async function reasonOff(): Promise<string | null> {
+      const microphone = await prose().findByTestId('voice-start');
+      await waitFor(() => expect(microphone).toHaveAttribute('aria-disabled', 'true'));
+      return document.getElementById(microphone.getAttribute('aria-describedby')!)!.textContent;
+    }
+
+    beforeEach(() => allow(LOCAL, PROVIDER));
+
+    it('stands there with the one method the project allows', async () => {
+      const read = configured({ beta: ['local'] });
+      renderFields();
+      await waitFor(() => expect(read).toHaveBeenCalledWith('GET', '/api/v1/config?project=beta'));
+      await tick();
+      expect(prose().getByTestId('voice-start')).not.toHaveAttribute('aria-disabled');
+      await dictate();
+      expect(device.current.isOpen).toBe(true);
+    });
+
+    it('is off with its reason where the project leaves out the chosen method, and takes no other', async () => {
+      configured({ beta: ['provider'] });
+      renderFields();
+      expect(await reasonOff()).toBe(OTHER);
+      await press('voice-start');
+      expect(device.current.opened).toBe(0);
+    });
+
+    it.each([
+      ['en', NONE],
+      ['de', 'Dieses Projekt erlaubt kein Diktat, das dieser Browser nutzen kann.'],
+    ])('is off with its reason where the project allows none, in %s', async (locale, reason) => {
+      currentLocale.set(locale as 'en' | 'de');
+      configured({ beta: [] });
+      renderFields();
+      expect(await reasonOff()).toBe(reason);
+      await press('voice-start');
+      expect(device.current.opened).toBe(0);
+    });
+
+    it('leaves the field of another project as the machine has it', async () => {
+      configured({ beta: [] });
+      renderFields();
+      await reasonOff();
+      const composer = screen
+        .getAllByTestId('voice-start')
+        .find((one) => !prose().queryAllByTestId('voice-start').includes(one));
+      expect(composer).not.toHaveAttribute('aria-disabled');
+    });
+
+    it('asks nothing for a field without a project', async () => {
+      const read = configured({});
+      render(VoiceInput, { props: { target: document.createElement('textarea') } });
+      expect(await screen.findByTestId('voice-start')).not.toHaveAttribute('aria-disabled');
+      expect(read).not.toHaveBeenCalled();
+    });
+
+    it('never offers the local model a project leaves out after a failed provider', async () => {
+      configured({ beta: ['provider'] });
+      const { waiting } = answers();
+      chooseVoiceMethod('provider');
+      renderFields();
+      await dictateAndStop();
+      waiting[0].reject(failure());
+      await prose().findByTestId('voice-retry');
+      expect(prose().queryByTestId('voice-retry-local')).toBeNull();
+    });
+
+    describe("with the browser's recognition", () => {
+      const start = vi.fn();
+
+      beforeEach(() => {
+        start.mockClear();
+        vi.stubGlobal(
+          'webkitSpeechRecognition',
+          class {
+            start = start;
+            abort = () => {};
+          },
+        );
+        allow(BROWSER);
+        chooseVoiceMethod('browser');
+      });
+
+      it('offers it only once the project is known to allow it', async () => {
+        let answer: (entries: unknown) => void = () => {};
+        configured({}).mockReturnValue(new Promise((resolve) => (answer = resolve)) as never);
+        renderFields();
+        expect(prose().queryByTestId('voice-start')).toBeNull();
+
+        answer([{ key: 'transcribe.methods', value: ['browser'], origin: 'machine', revision: 0 }]);
+
+        expect(await prose().findByTestId('voice-start')).not.toHaveAttribute('aria-disabled');
+      });
+
+      it('never starts it where the project leaves it out', async () => {
+        configured({ beta: ['local'] });
+        renderFields();
+        expect(await reasonOff()).toBe(NONE);
+        await press('voice-start');
+        expect(start).not.toHaveBeenCalled();
+      });
+
+      it('says so where the project could not be read', async () => {
+        configured({ beta: new Error('network_offline'), alpha: new Error('network_offline') });
+        renderFields();
+        expect(await reasonOff()).toBe(UNREAD);
+      });
     });
   });
 
