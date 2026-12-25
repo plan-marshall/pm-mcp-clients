@@ -3530,7 +3530,7 @@ export class ApiClient {
     }
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
+      const err = await this.readRefusal(res, undefined, deadline);
       throw new Error(err.error || 'invalid_code');
     }
 
@@ -5417,7 +5417,7 @@ export class ApiClient {
       this.onOnlineCallback?.();
       return this.readBody<T>(res, undefined, deadline);
     }
-    const err = await res.json().catch(() => ({}));
+    const err = await this.readRefusal(res, undefined, deadline);
     throw new Error(err.error || `HTTP ${res.status}`);
   }
 

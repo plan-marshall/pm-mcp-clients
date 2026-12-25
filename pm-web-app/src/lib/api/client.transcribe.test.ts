@@ -67,7 +67,11 @@ describe('transcribing a recording (PM-WF-24)', () => {
     });
   });
 
-  it('tells a refusal whose reason never arrives as a wait that ended', async () => {
+  it.each<[string, () => Promise<unknown>]>([
+    ['a transcription', () => client.transcribe('provider', RECORDING, {})],
+    ['a pairing', () => client.pair('KXQB-MRTN')],
+    ['a change of the settings', () => client.updatePlanSettings('fix-relay', 'lane', null, 1)],
+  ])('tells a refusal of %s whose reason never arrives as a wait that ended', async (_, send) => {
     const limit = new AbortController();
     vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
     const refusal = new Response(null, { status: 502 });
@@ -77,7 +81,7 @@ describe('transcribing a recording (PM-WF-24)', () => {
     });
     request.mockResolvedValue(refusal);
 
-    await expect(client.transcribe('provider', RECORDING, {})).rejects.toThrow('timeout');
+    await expect(send()).rejects.toThrow('timeout');
   });
 
   it('hands on that the field no longer waits, also while a refusal arrives', async () => {
