@@ -28,6 +28,7 @@ import java.util.function.Consumer;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.UserInterruptException;
+import org.jline.reader.Widget;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
@@ -57,7 +58,8 @@ import de.planmarshall.operator.tui.Glyphs;
  * Follows a chat subject's SSE stream from before the chat is opened so live reply steps,
  * completed lines, worker replacements, and failures print above JLine's writing prompt via
  * {@link LineReader#printAbove(String)} while input stays line-based ({@code s} + Enter stops,
- * {@code q} + Enter leaves, any other line is held for the next first line).
+ * {@code q} + Enter leaves, any other line is held for the next first line). A line not yet entered
+ * when the reply ends is held the same way.
  */
 final class ChatStreamFollower implements AutoCloseable {
 
@@ -430,6 +432,51 @@ final class ChatStreamFollower implements AutoCloseable {
     }
 
     private void readWritingInput(FollowSession session) {
+        var widgets = session.reader.getWidgets();
+        // Ctrl+C reaches the line editor as a signal, or as a key where the terminal sends none.
+        var restoreInit = runFirst(widgets, LineReader.CALLBACK_INIT, () -> markInterruptSignals(session));
+        var restoreInterrupt = runFirst(widgets, LineReader.INTERRUPT, session::giveUpUnlessFinished);
+        try {
+            readWritingLines(session);
+        } finally {
+            restoreInit.run();
+            restoreInterrupt.run();
+        }
+    }
+
+    /**
+     * Puts an action before a widget of the line editor.
+     *
+     * @param widgets the widgets of the editor
+     * @param name    the name of the widget
+     * @param first   what runs before it
+     * @return puts the widget back, unless something else has taken the name since
+     */
+    private static Runnable runFirst(Map<String, Widget> widgets, String name, Runnable first) {
+        var before = widgets.get(name);
+        Widget installed = () -> {
+            first.run();
+            return before == null || before.apply();
+        };
+        widgets.put(name, installed);
+        // A null value removes the name.
+        return () -> widgets.computeIfPresent(name, (_, current) -> current == installed ? before : current);
+    }
+
+    /**
+     * Marks the interrupt signals of the operator and passes them on to the line editor. It runs
+     * once per line, when the editor has set its own handler.
+     */
+    private static void markInterruptSignals(FollowSession session) {
+        var terminal = session.reader.getTerminal();
+        var editor = terminal.handle(Terminal.Signal.INT, Terminal.SignalHandler.SIG_IGN);
+        terminal.handle(Terminal.Signal.INT, signal -> {
+            session.giveUpUnlessFinished();
+            editor.handle(signal);
+        });
+    }
+
+    private void readWritingLines(FollowSession session) {
         while (!session.finished.get()) {
             var line = readWritingLine(session);
             if (line == null) {
@@ -444,13 +491,28 @@ final class ChatStreamFollower implements AutoCloseable {
         }
     }
 
+    /**
+     * Reads one line at the writing prompt.
+     *
+     * <p>The interrupt has two senders: the operator's {@code Ctrl+C} while the role writes, which
+     * interrupts the chat and gives up what was typed, and the end of the reply, which closes the
+     * prompt ({@link #joinInputThread}). At the end of the reply nobody gave the line up, so its
+     * part typed so far is held behind the entered lines, its spaces included. The exception does
+     * not name its sender, and the reply can end while a {@code Ctrl+C} is handled: the
+     * interrupt is marked when it arrives, and one that arrives before the end is the operator's.
+     *
+     * @param session the followed reply
+     * @return the entered line, or {@code null} when the prompt was closed without one
+     */
     private @Nullable String readWritingLine(FollowSession session) {
         try {
             return session.reader.readLine(session.writingPrompt);
-        } catch (UserInterruptException _) {
+        } catch (UserInterruptException e) {
             if (session.finished.compareAndSet(false, true)) {
                 session.interruptedByUser.set(true);
                 enqueue(StreamItem.WAKEUP);
+            } else if (!session.givenUp.get()) {
+                session.hold(e.getPartialLine());
             }
             return null;
         } catch (EndOfFileException | IOError _) {
@@ -474,7 +536,7 @@ final class ChatStreamFollower implements AutoCloseable {
             session.finished.set(true);
             enqueue(StreamItem.WAKEUP);
             return false;
-        } else if (!line.isBlank()) {
+        } else {
             session.hold(line);
         }
         return true;
@@ -757,6 +819,8 @@ final class ChatStreamFollower implements AutoCloseable {
         private final AtomicBoolean finished = new AtomicBoolean(false);
         private final AtomicBoolean leftDuringReply = new AtomicBoolean(false);
         private final AtomicBoolean interruptedByUser = new AtomicBoolean(false);
+        /** Whether a {@code Ctrl+C} arrived before the reply ended, which gives up what is typed. */
+        private final AtomicBoolean givenUp = new AtomicBoolean(false);
         private final List<String> heldLines = new ArrayList<>();
         private boolean stopRequested;
         private @Nullable String activeReplyTurnId;
@@ -791,8 +855,18 @@ final class ChatStreamFollower implements AutoCloseable {
             return activeReplyTurnId;
         }
 
-        private synchronized void hold(String line) {
-            heldLines.add(line);
+        /** Marks the interrupt that just arrived as the operator's, unless the reply ended before it. */
+        private void giveUpUnlessFinished() {
+            if (!finished.get()) {
+                givenUp.set(true);
+            }
+        }
+
+        /** Keeps what was typed for the next first line; a blank text is nothing to keep. */
+        private synchronized void hold(@Nullable String text) {
+            if (text != null && !text.isBlank()) {
+                heldLines.add(text);
+            }
         }
 
         private synchronized List<String> heldLinesSnapshot() {

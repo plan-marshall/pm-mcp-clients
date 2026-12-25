@@ -1130,8 +1130,10 @@ final class WorkChatDialogue {
 
     /**
      * @param chat the chat
-     * @return whether the role may still propose a revision: a running plan's chat, in a phase before
-     *         the revision window; execute and finalize propose, everything else says nothing
+     * @return whether the role may still propose a revision: a running plan's chat in a phase outside
+     *         the revision window. The window is {@code execute} and {@code finalize} before the merge
+     *         ({@code 08-dynamic-re-planning.adoc} of the engine), so {@code sanity-check}, the phase
+     *         between them, lies outside it
      */
     private boolean proposalMayCome(ChatResource chat) {
         if (ended || !"plan".equals(kind) || chat.scope() != ChatScopeKind.PLAN) {

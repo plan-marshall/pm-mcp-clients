@@ -767,7 +767,7 @@ class StateDialogueTest {
                               "links":[{"id":"submit","rel":"submit","method":"POST","preselected":true,
                                 "params":{"count":"int?","choice":"enum[alpha|beta]",
                                   "toggles":"list<enum[alpha|beta]>","payload":"schema[payload]",
-                                  "blank":"list<enum[alpha|beta]>","roles":"list<text?>",
+                                  "blank":"list<enum[alpha|beta]>","roles":"list<text>?",
                                   "harnesses":"list<text>"}}]}}
                             """, 7, false);
         var source = new RecordingSource(frame, completed());

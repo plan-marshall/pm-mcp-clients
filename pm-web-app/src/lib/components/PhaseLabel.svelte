@@ -10,10 +10,11 @@
     outline: 'phase.name.outline',
     plan: 'phase.name.plan',
     execute: 'phase.name.execute',
+    'sanity-check': 'phase.name.sanity-check',
     finalize: 'phase.name.finalize',
   } as const;
 
-  /** The six phases of a plan (shared/texts-and-languages.adoc, Phases and Roles). */
+  /** The seven phases of a plan (shared/texts-and-languages.adoc, Phases and Roles). */
   export type Phase = keyof typeof PHASE_WORDS;
 
   /** The phases in the workflow's order. */

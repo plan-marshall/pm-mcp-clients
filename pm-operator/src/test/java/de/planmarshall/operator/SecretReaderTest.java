@@ -17,10 +17,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import org.jline.reader.UserInterruptException;
@@ -31,6 +34,7 @@ import org.jline.utils.NonBlockingReader;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+@EnableGeneratorController
 @DisplayName("SecretReader")
 class SecretReaderTest {
 
@@ -54,6 +58,29 @@ class SecretReaderTest {
             } finally {
                 SecretReader.dispose(secret);
             }
+        }
+    }
+
+    @Test
+    @DisplayName("the echo is off before the prompt asks for the secret, so nothing typed at once is shown")
+    void echoIsOffBeforeThePrompt() throws Exception {
+        try (var terminal = terminal(Generators.letterStrings(8, 20).next() + "\n")) {
+            var tty = terminal.getAttributes();
+            tty.setLocalFlag(Attributes.LocalFlag.ECHO, true);
+            terminal.setAttributes(tty);
+            // The state of the echo at each write of the reader.
+            var echoes = new ArrayList<Boolean>();
+            var writer = new PrintWriter(new StringWriter() {
+                @Override
+                public void write(String text, int offset, int length) {
+                    echoes.add(terminal.getAttributes().getLocalFlag(Attributes.LocalFlag.ECHO));
+                    super.write(text, offset, length);
+                }
+            }, true);
+
+            SecretReader.dispose(SecretReader.read(terminal, writer, "en"));
+
+            assertFalse(echoes.getFirst(), "the prompt is written with the echo off");
         }
     }
 

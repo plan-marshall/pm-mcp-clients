@@ -911,6 +911,7 @@ class StartDialogueTest {
                                 writer, args)));
             script.accept(virtual);
             runner.join(10_000);
+            assertFalse(runner.isAlive(), "the chat ended before its runtime does");
             var rendered = virtual.rawOutput();
             assertEquals(0, code.get(), rendered);
             return rendered;

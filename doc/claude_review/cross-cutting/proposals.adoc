@@ -10,7 +10,7 @@ Paths are relative to `pm-web-app/src/` unless stated.
 [#CC-P-01]
 == CC-P-01: A Display Layer for Server Values
 
-Status:: `done` — `CC-V-02` `pass`: every phase value the six scenarios carry has a key in `de` and `en`, so the display layer covers the enumeration; the design's seventh phase, `sanity-check`, appears in no scenario and is the separate `UC-V-06` defect (`../verification-results/verify-web-texts.adoc`). The display layer itself is in `pm-web-app/src/lib/display/` (`PLAN-06`, `PLAN-09`).
+Status:: `done` — `CC-V-02` `pass`: every phase value the six scenarios carry has a key in `de` and `en`, so the display layer covers the enumeration; the design's seventh phase, `sanity-check`, appeared in no scenario then and was the separate `UC-V-06` defect; since `PLAN-38` it has its key and a scenario state (`../verification-results/verify-web-texts.adoc`). The display layer itself is in `pm-web-app/src/lib/display/` (`PLAN-06`, `PLAN-09`).
 
 Resolves: CC-F-01, CC-F-02.
 

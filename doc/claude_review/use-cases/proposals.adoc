@@ -107,7 +107,7 @@ and "Apply mine again".
 [#UC-P-04]
 === UC-P-04: The plan shows its phase workflows and its intent
 
-Status:: `open` — `UC-V-06` `fail`: six phases are drawn where `doc/design/shared/plan-view.adoc:45` names seven; the expanders, the phase narrative and the Intent tab pass (`../verification-results/verify-web-work-views.adoc`).
+Status:: `open` — `UC-V-06` was `fail`: six phases were drawn where `doc/design/shared/plan-view.adoc:45` names seven. Since `PLAN-38` the seventh, `sanity-check`, has its name in both clients and is in the scenario `running-work`; not verified again. The expanders, the phase narrative and the Intent tab pass (`../verification-results/verify-web-work-views.adoc`).
 
 Resolves: UC-F-15 to UC-F-18.
 

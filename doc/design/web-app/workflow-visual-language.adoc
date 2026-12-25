@@ -502,6 +502,11 @@ Resolution rules:
 |`phaseIconId`
 |`PhaseLabel` beside the phase word of the catalogue (`phase.name.<phase>`), never the bare runtime token (link:components-tags.adoc#phase-label[Tags and Kinds, PhaseLabel])
 
+|`sanity-check`
+|`workflow.default`
+|`phaseIconId`
+|`PhaseLabel` beside the phase word of the catalogue (`phase.name.sanity-check`): the phase has no drawing of its own and keeps the neutral workflow icon (link:components-tags.adoc#phase-label[Tags and Kinds, PhaseLabel])
+
 |`finalize`
 |`phase.finalize`
 |`phaseIconId`

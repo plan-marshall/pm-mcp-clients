@@ -9,8 +9,11 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -18,6 +21,8 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.time.Clock;
 import java.time.Instant;
@@ -27,9 +32,17 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.UnaryOperator;
+import org.jline.reader.LineReader;
+import org.jline.reader.UserInterruptException;
+import org.jline.reader.Widget;
+import org.jline.terminal.Terminal;
 
 import de.planmarshall.api.chat.ChatEndedEvent;
 import de.planmarshall.api.json.JsonTree;
@@ -40,10 +53,13 @@ import de.planmarshall.operator.tui.VirtualScreenTerminal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * What the follower does with the stream outside a followed reply: it keeps the subject's notices
@@ -57,6 +73,9 @@ import org.junit.jupiter.api.condition.OS;
 class ChatStreamFollowerTest {
 
     private static final String SUBJECT = "fix-relay";
+
+    /** A part of the prompt the operator types at while the role writes. */
+    private static final String WRITING = "the reply goes on";
 
     private RuntimeFixture fixture;
     private VirtualScreenTerminal virtual;
@@ -264,6 +283,183 @@ class ChatStreamFollowerTest {
             var pending = follower.drainNotices();
             assertEquals(1, pending.notices().size(), pending.toString());
             assertTrue(pending.ends().isEmpty(), pending.toString());
+        }
+    }
+
+    @Nested
+    @DisplayName("what is typed while the role writes")
+    class TypedWhileTheRoleWrites {
+
+        private static final String CTRL_C = "\u0003";
+
+        private final CountDownLatch typed = new CountDownLatch(1);
+        private final AtomicBoolean closedByTheReply = new AtomicBoolean();
+        private final AtomicReference<ChatStreamFollower.Outcome> outcome = new AtomicReference<>();
+        private final AtomicReference<StartPrompt.InterruptException> interrupt = new AtomicReference<>();
+
+        /** Serves a reply that starts at once and ends when {@link #typed} is counted down. */
+        private void serveAReply() throws IOException {
+            var reply = Generators.letterStrings(6, 12).next();
+            fixture.start((request, response) -> {
+                if (request.target().endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        stream.send("chat.turn.started", eventData("chat.turn.started", started()));
+                        if (typed.await(10, TimeUnit.SECONDS)) {
+                            stream.send("chat.turn.completed",
+                                                eventData("chat.turn.completed", message("C-1", "T-2", reply)));
+                        }
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+        }
+
+        private Thread follow(ChatStreamFollower follower) {
+            return follow(follower, UnaryOperator.identity());
+        }
+
+        private Thread follow(ChatStreamFollower follower, UnaryOperator<LineReader> wrapped) {
+            var reader = wrapped.apply(new StartPrompt(context, new PrintWriter(new StringWriter()), "en_US.UTF-8", false)
+                                .reader());
+            return Thread.ofPlatform().start(() -> {
+                try {
+                    outcome.set(follower.followReply(reader, "C-1", "T-1", "replan", new HashSet<>()));
+                } catch (StartPrompt.InterruptException e) {
+                    interrupt.set(e);
+                }
+            });
+        }
+
+        /** Types the text and waits until the line editor drew it, which proves that it took it. */
+        private void typeHalf(String text) throws InterruptedException {
+            virtual.type(text);
+            assertTrue(virtual.awaitOutput(text, 1, 5000), virtual.rawOutput());
+        }
+
+        @Test
+        @DisplayName("and not entered when the reply ends is kept as it stands, its last space included")
+        void keepsAHalfTypedLine() throws Exception {
+            var half = Generators.letterStrings(6, 12).next() + " " + Generators.letterStrings(6, 12).next() + " ";
+            serveAReply();
+            try (var follower = open()) {
+                var following = follow(follower);
+                assertTrue(virtual.awaitOutput(WRITING, 1, 5000), virtual.rawOutput());
+                typeHalf(half);
+
+                typed.countDown();
+                following.join(5000);
+
+                assertEquals(List.of(half), outcome.get().heldLines());
+            }
+        }
+
+        @Test
+        @DisplayName("stands behind the lines entered before it, in order")
+        void keepsAHalfTypedLineBehindTheEnteredOnes() throws Exception {
+            var entered = Generators.letterStrings(6, 12).next();
+            var half = Generators.letterStrings(13, 20).next();
+            serveAReply();
+            try (var follower = open()) {
+                var following = follow(follower);
+                assertTrue(virtual.awaitOutput(WRITING, 1, 5000), virtual.rawOutput());
+                virtual.type(entered + "\n");
+                typeHalf(half);
+
+                typed.countDown();
+                following.join(5000);
+
+                assertEquals(List.of(entered, half), outcome.get().heldLines());
+            }
+        }
+
+        @Test
+        @DisplayName("is given up by Ctrl+C, which interrupts the chat as it did")
+        void ctrlCStillInterrupts() throws Exception {
+            serveAReply();
+            try (var follower = open()) {
+                var following = follow(follower);
+                assertTrue(virtual.awaitOutput(WRITING, 1, 5000), virtual.rawOutput());
+                typeHalf(Generators.letterStrings(6, 12).next());
+
+                virtual.type(CTRL_C);
+                following.join(5000);
+
+                assertAll(
+                                    () -> assertNotNull(interrupt.get(), "Ctrl+C interrupts the chat"),
+                                    () -> assertNull(outcome.get(), "no outcome, so nothing is held or sent"));
+            } finally {
+                typed.countDown();
+            }
+        }
+
+        @ParameterizedTest(name = "as a signal: {0}")
+        @ValueSource(booleans = {false, true})
+        @DisplayName("and given up by Ctrl+C is not kept when the reply ends before the interrupt is handled")
+        void ctrlCAtTheEndOfTheReplyKeepsNothing(boolean signal) throws Exception {
+            serveAReply();
+            try (var follower = open()) {
+                var following = follow(follower, this::endTheReplyBeforeTheInterruptIsHandled);
+                assertTrue(virtual.awaitOutput(WRITING, 1, 5000), virtual.rawOutput());
+                typeHalf(Generators.letterStrings(6, 12).next());
+
+                if (signal) {
+                    virtual.terminal().raise(Terminal.Signal.INT);
+                } else {
+                    virtual.type(CTRL_C);
+                }
+                following.join(5000);
+
+                assertAll(
+                                    () -> assertTrue(closedByTheReply.get(), "the reply ended before the interrupt was handled"),
+                                    () -> assertEquals(List.of(), outcome.get().heldLines()));
+            } finally {
+                typed.countDown();
+            }
+        }
+
+        @Test
+        @DisplayName("leaves the line editor as it was, and what another reply installed since then in place")
+        void restoresOnlyItsOwnWidgets() throws Exception {
+            serveAReply();
+            var editor = new AtomicReference<LineReader>();
+            try (var follower = open()) {
+                var following = follow(follower, reader -> {
+                    editor.set(reader);
+                    return reader;
+                });
+                assertTrue(virtual.awaitOutput(WRITING, 1, 5000), virtual.rawOutput());
+                var widgets = editor.get().getWidgets();
+                Widget newer = () -> true;
+                widgets.put(LineReader.INTERRUPT, newer);
+
+                typed.countDown();
+                following.join(5000);
+
+                assertAll(
+                                    () -> assertSame(newer, widgets.get(LineReader.INTERRUPT)),
+                                    () -> assertNull(widgets.get(LineReader.CALLBACK_INIT)));
+            }
+        }
+
+        /** The reader, which passes an interrupt on only after the reply ended and closes the prompt. */
+        private LineReader endTheReplyBeforeTheInterruptIsHandled(LineReader reader) {
+            return (LineReader) Proxy.newProxyInstance(LineReader.class.getClassLoader(), new Class<?>[]{LineReader.class},
+                                (_, method, arguments) -> {
+                                    try {
+                                        return method.invoke(reader, arguments);
+                                    } catch (InvocationTargetException e) {
+                                        if (e.getCause() instanceof UserInterruptException) {
+                                            var closing = new CountDownLatch(1);
+                                            reader.getTerminal().handle(Terminal.Signal.INT, _ -> closing.countDown());
+                                            typed.countDown();
+                                            closedByTheReply.set(closing.await(5, TimeUnit.SECONDS));
+                                        }
+                                        throw e.getCause();
+                                    }
+                                });
         }
     }
 
