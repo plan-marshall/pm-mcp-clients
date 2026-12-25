@@ -274,27 +274,27 @@ class RowLayoutTest {
     }
 
     @Test
-    @DisplayName("leading fact segments within the reserve stay whole while later segments are cut")
+    @DisplayName("a leading fact as wide as the reserve stays whole where a plain cut would end it")
     void reservedLeadingFactsStayWholeWhileTailIsCut() {
-        var lead = Generators.letterStrings(4, 6).next().toLowerCase(Locale.ROOT);
-        var separator = " · ";
+        int reserve = 12;
+        var lead = Generators.letterStrings(reserve, reserve).next().toLowerCase(Locale.ROOT);
         var tail = Generators.letterStrings(40, 50).next();
         var segments = RowLayout.builder()
-                            .title(word())
+                            .title(Generators.letterStrings(60, 70).next())
                             .facts(List.of(
                                                 TuiSegment.styled(lead, Style.Role.ATTENTION),
-                                                TuiSegment.plain(separator),
+                                                TuiSegment.plain(" · "),
                                                 TuiSegment.plain(tail)))
-                            .factsReserve(12)
+                            .factsReserve(reserve)
                             .build()
                             .compose(50, true);
         var drawn = text(segments);
+        // The title leaves the facts exactly the reserve, the width of the lead: a cut of the whole
+        // facts would take the lead's last column for its suffix.
         assertAll(
                             () -> assertTrue(TuiLayout.displayWidth(drawn) <= 50, drawn),
-                            () -> assertTrue(drawn.contains(lead + separator), drawn),
-                            () -> assertTrue(segments.contains(TuiSegment.styled(lead, Style.Role.ATTENTION)), drawn),
-                            () -> assertTrue(drawn.contains("\u2026"), drawn),
-                            () -> assertFalse(drawn.contains(tail), drawn));
+                            () -> assertTrue(drawn.stripTrailing().endsWith(" " + lead), drawn),
+                            () -> assertTrue(segments.contains(TuiSegment.styled(lead, Style.Role.ATTENTION)), drawn));
     }
 
     @Test

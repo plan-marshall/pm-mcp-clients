@@ -1,0 +1,115 @@
+package de.planmarshall.operator;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Properties;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import de.planmarshall.api.onboarding.DocumentsMode;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/**
+ * Every key of the terminal's own families of texts is used by production code: a text nothing shows
+ * reads in the catalogue and the design as if it were built (TE-248).
+ */
+@DisplayName("no key of the terminal's texts is without a use")
+class CatalogueReferenceTest {
+
+    private static final Pattern FAMILIES = Pattern.compile(
+                        "(?:operator\\.(?:projects|devices|consents|reports|actions\\.settings)|onboard\\.settings)\\..+");
+    private static final List<Path> SOURCES = List.of(Path.of("src/main/java"), Path.of("../pm-api/src/main/java"),
+                        Path.of("../pm-web-app/src"));
+
+    /** The states whose title both clients compose as {@code onboard.<state>.title}. */
+    private static final List<String> TITLED_STATES = List.of("choose", "conflict", "withdraw", "documents-mode",
+                        "plan-defaults", "cleanup-durations", "record", "store-credential", "verify-providers",
+                        "credential");
+    /** The aspects {@code PlanSettingsDialogue} names by their id. */
+    private static final List<String> SETTINGS_ASPECTS = List.of("integrations", "plan-defaults", "providers", "roles");
+
+    @ParameterizedTest
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("each key is named by production code or composed by it")
+    void everyKeyIsUsed(String locale) throws IOException {
+        var used = composedKeys();
+        used.addAll(literals());
+
+        var unused = new TreeSet<>(keys(locale));
+        unused.removeAll(used);
+
+        assertEquals(Set.of(), unused);
+    }
+
+    @Test
+    @DisplayName("the test reads the packs and the sources it is about")
+    void readsPacksAndSources() throws IOException {
+        assertFalse(keys("en").isEmpty());
+        assertEquals(keys("en"), keys("de"));
+        assertFalse(literals().isEmpty());
+    }
+
+    private static Set<String> composedKeys() {
+        var keys = new TreeSet<String>();
+        TITLED_STATES.forEach(state -> keys.add("onboard.settings." + state + ".title"));
+        SETTINGS_ASPECTS.forEach(aspect -> keys.add("operator.actions.settings.aspect." + aspect));
+        for (var mode : DocumentsMode.values()) {
+            keys.add("onboard.settings.documents." + mode.wireValue());
+            keys.add("onboard.settings.documents." + mode.wireValue() + "_text");
+        }
+        return keys;
+    }
+
+    private static Set<String> keys(String locale) throws IOException {
+        var keys = new TreeSet<String>();
+        try (Stream<Path> packs = Files.list(Path.of("../pm-api/src/main/resources/messages"))) {
+            for (var pack : packs.filter(path -> path.toString().endsWith("." + locale + ".properties")).toList()) {
+                var properties = new Properties();
+                try (var reader = Files.newBufferedReader(pack, StandardCharsets.UTF_8)) {
+                    properties.load(reader);
+                }
+                keys.addAll(properties.stringPropertyNames());
+            }
+        }
+        keys.removeIf(key -> !FAMILIES.matcher(key).matches());
+        return keys;
+    }
+
+    /** @return every quoted text of the production sources that is a key of the families */
+    private static Set<String> literals() throws IOException {
+        var quoted = Pattern.compile("[\"'`](" + FAMILIES.pattern().replace("..+", ".[\\w.-]+") + ")[\"'`]");
+        var found = new TreeSet<String>();
+        for (var source : productionFiles()) {
+            var matcher = quoted.matcher(Files.readString(source));
+            while (matcher.find()) {
+                found.add(matcher.group(1));
+            }
+        }
+        return found;
+    }
+
+    private static List<Path> productionFiles() throws IOException {
+        var files = new ArrayList<Path>();
+        for (var root : SOURCES) {
+            try (Stream<Path> paths = Files.walk(root)) {
+                paths.filter(path -> path.toString().matches(".*\\.(?:java|ts|js|svelte)"))
+                                    .filter(path -> !path.toString().contains(".test."))
+                                    .forEach(files::add);
+            }
+        }
+        return files;
+    }
+}

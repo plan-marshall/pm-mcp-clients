@@ -196,7 +196,7 @@ class OperatorGateScopeTest {
                             new String[]{"runtime", "uninstall"},
                             new String[]{"client", "update", "claude"},
                             new String[]{"credentials", "rotate", "github"},
-                            new String[]{"credentials", "remove", "github"},
+                            new String[]{"credentials", "remove", "github", "--yes"},
                             new String[]{"credentials", "set", "github", "--kind", "fine-grained"},
                             new String[]{"config", "set", key, "on"},
                             new String[]{"config", "unset", key},

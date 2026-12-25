@@ -53,7 +53,8 @@ import picocli.CommandLine;
  * non-comment line of {@code src/test/resources/screen-captures/{set}.txt} is one capture, and the
  * test writes the screen text, the cell attributes and the raw output below
  * {@code target/screens/{set}/} or, with {@code -Dpm.screens.out}, below that directory. A capture
- * that names keys to type before its read also writes the screen those keys opened.
+ * that names keys to type before it shows the state those keys opened, and also writes the screen as it
+ * was before them.
  *
  * <p>It is selected by {@code -Dpm.screens={set}} and skipped without it, so the ordinary
  * integration-test lane pays nothing for it. The command line is documented in
@@ -68,6 +69,8 @@ class ScreenCaptureIT {
     private static final String OUTPUT_PROPERTY = "pm.screens.out";
     private static final String RESOURCE_DIR = "screen-captures";
     private static final String OUTPUT_DIR = "screens";
+    /** Names the screen as it was before the keys a line types before its capture. */
+    private static final String BEFORE = ".before";
     private static final Duration SETTLE = Duration.ofMillis(600);
     private static final Duration EXIT_PAUSE = Duration.ofMillis(500);
     private static final Duration MIN_WAIT = Duration.ofSeconds(2);
@@ -89,9 +92,8 @@ class ScreenCaptureIT {
      * One capture line of the set.
      *
      * @param keys       the keys typed after the capture, usually {@code q} to leave the view
-     * @param beforeKeys the keys typed after the capture screen is written, so that the
-     *                   {@code .after} screen shows their state; empty when the capture is the
-     *                   screen the verb opens
+     * @param beforeKeys the keys typed before the capture is written, so that it shows the state they
+     *                   opened; empty when the capture is the screen the verb opens
      * @param broadcast  the body {@code POST /mock/broadcast} is sent once the screen settled, so
      *                   that the capture shows what the pushed event drew; empty for none
      * @param expectedExit the exit code the capture expects, {@code 0} when the line names none
@@ -173,27 +175,18 @@ class ScreenCaptureIT {
                     assertTrue(session.awaitReader(READY_TIMEOUT),
                                         capture.name() + "'s output reader did not finish");
                 }
-                var screen = session.screen();
-                var raw = session.rawOutput();
-                assertFalse(raw.isEmpty(), capture.name() + " wrote nothing to the terminal");
-                Files.writeString(output.resolve(capture.name() + ".txt"),
-                                    String.join("\n", screen.lines()) + "\n", StandardCharsets.UTF_8);
-                Files.writeString(output.resolve(capture.name() + ".attrs.txt"),
-                                    attributes(screen), StandardCharsets.UTF_8);
+                assertFalse(session.rawOutput().isEmpty(), capture.name() + " wrote nothing to the terminal");
                 if (!capture.beforeKeys().isEmpty()) {
+                    writeScreen(session, output, capture.name() + BEFORE);
                     var drawn = session.rawOutput().length();
                     DialogueHarness.type(session, capture.beforeKeys());
                     assertTrue(awaitRedraw(session, drawn, capture.beforeKeys()),
                                         capture.name() + " did not redraw after its keys within " + READY_TIMEOUT);
-                    var after = session.screen();
-                    Files.writeString(output.resolve(capture.name() + ".after.txt"),
-                                        String.join("\n", after.lines()) + "\n", StandardCharsets.UTF_8);
-                    Files.writeString(output.resolve(capture.name() + ".after.attrs.txt"),
-                                        attributes(after), StandardCharsets.UTF_8);
                     // The exit keys follow the capture: a short pause keeps a lone Esc in the keys
                     // that opened this state from being read together with the exit key.
                     LockSupport.parkNanos(EXIT_PAUSE.toNanos());
                 }
+                writeScreen(session, output, capture.name());
                 if (session.exitCode() != null) {
                     // A keys-empty capture never consults `settled`, so an unexpected exit has to
                     // be rejected here; only the exit the line declares is a capture.
@@ -217,6 +210,14 @@ class ScreenCaptureIT {
                 }
             }
         }
+    }
+
+    /** Writes the visible screen and its cell attributes as they are now. */
+    private static void writeScreen(PtySession session, Path output, String name) throws IOException {
+        var screen = session.screen();
+        Files.writeString(output.resolve(name + ".txt"), String.join("\n", screen.lines()) + "\n",
+                            StandardCharsets.UTF_8);
+        Files.writeString(output.resolve(name + ".attrs.txt"), attributes(screen), StandardCharsets.UTF_8);
     }
 
     /**
@@ -436,7 +437,11 @@ class ScreenCaptureIT {
         }
     }
 
-    private static Capture parse(String line) {
+    /**
+     * @param line one line of a capture set
+     * @return the capture it describes
+     */
+    static Capture parse(String line) {
         var fields = line.split("\\|", -1);
         if (fields.length < 8 || fields.length > 14) {
             throw new IllegalArgumentException(
