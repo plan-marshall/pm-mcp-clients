@@ -182,7 +182,7 @@ class AnswerDirectFormTest {
 
             assertEquals(0, code, err.toString());
             assertEquals(1, acts.size(), acts.toString());
-            assertTrue(acts.get(0).startsWith("/api/v1/decisions/Q-32/answer"), acts.toString());
+            assertTrue(acts.get(0).startsWith("/api/v1/plans/fix-relay/decisions/Q-32/answer"), acts.toString());
             var body = body(0);
             assertEquals(key, body.get("option"), acts.toString());
             assertFalse(body.containsKey("action"), acts.toString());
@@ -198,7 +198,7 @@ class AnswerDirectFormTest {
 
             assertEquals(0, code, err.toString());
             assertEquals(1, acts.size(), acts.toString());
-            assertTrue(acts.get(0).startsWith("/api/v1/decisions/Q-33/answer"), acts.toString());
+            assertTrue(acts.get(0).startsWith("/api/v1/plans/fix-relay/decisions/Q-33/answer"), acts.toString());
             assertEquals(key, body(0).get("option"), acts.toString());
             assertFalse(out.toString().contains("bleibt offen"), out.toString());
         }
@@ -413,9 +413,9 @@ class AnswerDirectFormTest {
     }
 
     private void serve(String id, String envelope) throws IOException {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            var decision = "/api/v1/decisions/" + id;
+            var decision = "/api/v1/plans/fix-relay/decisions/" + id;
             if (decision.equals(target) && "GET".equals(request.method())) {
                 response.json(200, envelope);
             } else if (target.startsWith(decision + "/") && "POST".equals(request.method())) {
@@ -424,7 +424,7 @@ class AnswerDirectFormTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/" + id));
     }
 
     @Test
@@ -478,9 +478,9 @@ class AnswerDirectFormTest {
     }
 
     private void serveRefusal(String id, String envelope, int status, String body) throws IOException {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            var decision = "/api/v1/decisions/" + id;
+            var decision = "/api/v1/plans/fix-relay/decisions/" + id;
             if (decision.equals(target) && "GET".equals(request.method())) {
                 response.json(200, envelope);
             } else if (target.startsWith(decision + "/") && "POST".equals(request.method())) {
@@ -489,7 +489,7 @@ class AnswerDirectFormTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/" + id));
     }
 
     private Map<String, Object> body(int index) {

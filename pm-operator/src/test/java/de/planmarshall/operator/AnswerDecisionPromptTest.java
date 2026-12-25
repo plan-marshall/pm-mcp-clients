@@ -222,7 +222,7 @@ class AnswerDecisionPromptTest {
                                 () -> assertEquals(0, code, err.toString()),
                                 () -> assertTrue(terminalText.toString().contains("x) none fits"), terminalText.toString()),
                                 () -> assertEquals(1, acts.size(), acts.toString()),
-                                () -> assertTrue(acts.get(0).startsWith("/api/v1/decisions/Q-032/withdraw"), acts.toString()));
+                                () -> assertTrue(acts.get(0).startsWith("/api/v1/plans/fix-relay/decisions/Q-032/withdraw"), acts.toString()));
         }
     }
 
@@ -363,9 +363,9 @@ class AnswerDecisionPromptTest {
     }
 
     private void serve(String id, String envelope) throws IOException {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            var decision = "/api/v1/decisions/" + id;
+            var decision = "/api/v1/plans/fix-relay/decisions/" + id;
             if (decision.equals(target) && "GET".equals(request.method())) {
                 response.json(200, envelope);
             } else if (target.startsWith(decision + "/") && "POST".equals(request.method())) {
@@ -374,7 +374,7 @@ class AnswerDecisionPromptTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/" + id));
     }
 
     private Map<String, Object> body(int index) {

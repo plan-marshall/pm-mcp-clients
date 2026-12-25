@@ -944,7 +944,7 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
 
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-101',
+        expect.objectContaining({ id: 'dec-101' }),
         answerPayload({ option: 'rebase', note: undefined }),
       );
     });
@@ -956,7 +956,7 @@ describe('DecisionView component', () => {
       await fireEvent.keyDown(within(detail).getByText('Select merge strategy'), { key: 'Enter' });
 
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-101',
+        expect.objectContaining({ id: 'dec-101' }),
         answerPayload({ option: 'rebase', note: undefined }),
       );
     });
@@ -1036,7 +1036,7 @@ describe('DecisionView component', () => {
 
       expect(apiClient.answerDecision).toHaveBeenCalledTimes(1);
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-101',
+        expect.objectContaining({ id: 'dec-101' }),
         answerPayload({ option: 'rebase', note: undefined }),
       );
     });
@@ -1361,9 +1361,82 @@ describe('DecisionView component', () => {
       await fireEvent.click(waive);
 
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'WR-001',
+        expect.objectContaining({ id: 'WR-001' }),
         answerPayload({ action: 'waive', reason: 'The gate is wrong for generated code' }),
       );
+    });
+
+    it('sends the revision that was shown, and shows the decision anew when it changed meanwhile', async () => {
+      // The runtime of this test records an answer to the current revision only.
+      const shown = { ...mockDecision, revision: 3 };
+      const current = {
+        ...shown,
+        revision: 4,
+        parts: [{ ...shown.parts[0], question: 'Which strategy, now that main moved?' }],
+      };
+      const recorded: unknown[] = [];
+      vi.mocked(apiClient.answerDecision).mockRestore();
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValueOnce([shown]).mockResolvedValue([current]);
+      const request = vi
+        .spyOn(apiClient, 'request')
+        .mockImplementation(async (_method, _path, body) => {
+          const answered = (body as { revision?: number } | undefined)?.revision;
+          if (answered !== current.revision) throw new Error('conflict');
+          recorded.push(body);
+          return {} as never;
+        });
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByDisplayValue('merge'));
+
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      expect(await screen.findByTestId('decision-revised-dec-101')).toHaveTextContent(
+        'The decision changed: the decision was revised. Please answer again.',
+      );
+      expect(screen.getByTestId('decision-detail')).toHaveTextContent(
+        'Which strategy, now that main moved?',
+      );
+      expect(request.mock.calls.filter(([method]) => method === 'POST')).toEqual([
+        [
+          'POST',
+          '/api/v1/plans/fix-relay/decisions/dec-101/answer',
+          expect.objectContaining({ option: 'merge', revision: 3 }),
+        ],
+      ]);
+      expect(recorded).toEqual([]);
+      expect(screen.getByDisplayValue('merge')).not.toBeChecked();
+    });
+
+    it('drops the answers to an older revision when a reload brings the newer one', async () => {
+      const emit = captureEvents();
+      vi.spyOn(apiClient, 'getDecisions')
+        .mockResolvedValueOnce([mockDecision])
+        .mockResolvedValue([{ ...mockDecision, revision: 2 }]);
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByDisplayValue('merge'));
+
+      await emit('decision.changed', {});
+
+      expect(await screen.findByTestId('decision-revised-dec-101')).toBeInTheDocument();
+      expect(screen.getByDisplayValue('merge')).not.toBeChecked();
+    });
+
+    it('refuses a decision of an unknown scope with a line and sends nothing', async () => {
+      vi.mocked(apiClient.answerDecision).mockRestore();
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        { ...mockDecision, scope: 'galaxy', plan: undefined },
+      ]);
+      const request = vi.spyOn(apiClient, 'request').mockResolvedValue({} as never);
+      const detail = await renderOpen();
+
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      expect(
+        await screen.findByText(
+          'Nothing was sent: this version does not know the scope of the decision. Reload the web app.',
+        ),
+      ).toBeInTheDocument();
+      expect(request.mock.calls.filter(([method]) => method === 'POST')).toEqual([]);
     });
 
     it('says why a waiver answer failed and keeps the request', async () => {
@@ -1388,7 +1461,7 @@ describe('DecisionView component', () => {
 
       await fireEvent.click(within(detail).getByText(/None fits: let the plan think again/));
 
-      expect(apiClient.withdrawDecision).toHaveBeenCalledWith('dec-101');
+      expect(apiClient.withdrawDecision).toHaveBeenCalledWith(expect.objectContaining({ id: 'dec-101' }));
     });
 
     it('says why none fits failed and keeps the decision', async () => {
@@ -1594,7 +1667,7 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
 
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-multipart',
+        expect.objectContaining({ id: 'dec-multipart' }),
         answerPayload({ part_answers: { '1': '1', '2': '2' } }),
       );
     });
@@ -1610,7 +1683,7 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
 
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-several',
+        expect.objectContaining({ id: 'dec-several' }),
         answerPayload({ option: 'lint,test', note: undefined }),
       );
     });
@@ -1632,7 +1705,7 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
 
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-multipart',
+        expect.objectContaining({ id: 'dec-multipart' }),
         answerPayload({ part_answers: { '1': '1', '2': '2' }, note: 'Keep the store local' }),
       );
     });
@@ -1647,7 +1720,7 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
 
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-101',
+        expect.objectContaining({ id: 'dec-101' }),
         answerPayload({ option: 'rebase', note: undefined }),
       );
     });
@@ -1724,9 +1797,9 @@ describe('DecisionView component', () => {
 
       await fireEvent.click(within(detail).getByRole('button', { name: 'Correct' }));
 
-      expect(apiClient.interpretDecision).toHaveBeenCalledWith('dec-101', 'Use rebase please');
+      expect(apiClient.interpretDecision).toHaveBeenCalledWith(expect.objectContaining({ id: 'dec-101' }), 'Use rebase please');
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-101',
+        expect.objectContaining({ id: 'dec-101' }),
         answerPayload({ words: 'Use rebase please', option: 'rebase', note: undefined }),
       );
     });
@@ -1948,6 +2021,37 @@ describe('DecisionView component', () => {
       );
     });
 
+    it.each([
+      ['epic', 'relay-hardening/dec-1', '/api/v1/epics/relay-hardening/decisions/dec-1/chat'],
+      ['entry', 'ent-41/dec-1', '/api/v1/entries/ent-41/decisions/dec-1/chat'],
+    ])('addresses the chat of a decision of scope %s below it', async (scope, address, path) => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        { ...mockDecision, id: 'dec-1', plan: undefined, scope, address },
+      ]);
+      const request = arrangeChat();
+
+      await openTheChat('dec-1');
+
+      expect(request).toHaveBeenCalledWith('GET', path);
+    });
+
+    it('offers the chat of a decision of the machine disabled, with its reason', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        { ...mockDecision, id: 'dec-1', plan: undefined, scope: 'machine', address: 'machine/dec-1' },
+      ]);
+      const request = arrangeChat();
+      const detail = await renderOpen('dec-1');
+
+      const chat = within(detail).getByRole('button', { name: /Chat about it first/ });
+      await fireEvent.click(chat);
+
+      expect(chat).toHaveAttribute('aria-disabled', 'true');
+      expect(detail).toHaveTextContent(
+        'A decision about this machine has no chat: no plan, epic or project asked it.',
+      );
+      expect(request.mock.calls.filter(([, path]) => String(path).includes('/chat'))).toEqual([]);
+    });
+
     it('keeps the answers enabled while the chat is open and idle', async () => {
       arrangeChat();
 
@@ -2080,7 +2184,7 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(card).getByRole('button', { name: 'Answer in these words' }));
 
       await waitFor(() =>
-        expect(apiClient.interpretDecision).toHaveBeenCalledWith('dec-101', 'Rebase onto main'),
+        expect(apiClient.interpretDecision).toHaveBeenCalledWith(expect.objectContaining({ id: 'dec-101' }), 'Rebase onto main'),
       );
       await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
       expect(await screen.findByText('I understood: Rebase onto main')).toBeInTheDocument();
@@ -2097,7 +2201,7 @@ describe('DecisionView component', () => {
 
       await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-101',
+        expect.objectContaining({ id: 'dec-101' }),
         answerPayload({ option: 'rebase', note: undefined }),
       );
       await waitFor(() => expect(rowOf('dec-101')).toBeNull());
@@ -2498,7 +2602,7 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
 
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-multipart',
+        expect.objectContaining({ id: 'dec-multipart' }),
         answerPayload({
           part_answers: { '1': 'Use a file per plan, and say why', '2': '1' },
         }),

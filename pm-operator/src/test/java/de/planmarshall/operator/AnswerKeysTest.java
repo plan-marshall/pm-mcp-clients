@@ -289,7 +289,7 @@ class AnswerKeysTest {
             assertTrue(out.toString().contains(NOT_OFFERED), out.toString());
             assertTrue(out.toString().contains("you asked the plan to think again"), out.toString());
             assertEquals(1, acts.size(), acts.toString());
-            assertTrue(acts.get(0).startsWith("/api/v1/decisions/Q-22/withdraw"), acts.toString());
+            assertTrue(acts.get(0).startsWith("/api/v1/plans/fix-relay/decisions/Q-22/withdraw"), acts.toString());
         }
 
         @Test
@@ -358,9 +358,9 @@ class AnswerKeysTest {
     }
 
     private void serve(String id, String envelope) throws IOException {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            var decision = "/api/v1/decisions/" + id;
+            var decision = "/api/v1/plans/fix-relay/decisions/" + id;
             if (decision.equals(target) && "GET".equals(request.method())) {
                 response.json(200, envelope);
             } else if ((decision + "/interpret").equals(target)) {
@@ -372,7 +372,7 @@ class AnswerKeysTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/" + id));
     }
 
     private Map<String, Object> body(int index) {

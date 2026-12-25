@@ -165,7 +165,7 @@ class NeedsItemCommandsTest {
         var epic = new WorkLocation(epicId, null, null);
         var project = new WorkLocation(projectId, null, null);
         var items = List.of(
-                            item(kind, "/api/v1/decisions/" + decisionId, project, epic, plan, "plan"),
+                            item(kind, "/api/v1/plans/fix-relay/decisions/" + decisionId, project, epic, plan, "plan"),
                             item(kind, "/api/v1/plans/" + planId, null, null, plan, "plan"),
                             item(kind, "/api/v1/epics/" + epicId, null, epic, null, "epic"),
                             item(kind, null, project, null, null, "nothing"),
@@ -199,7 +199,7 @@ class NeedsItemCommandsTest {
     @DisplayName("a decision takes its id from the item's own link, never from a store of its own")
     void decisionTakesItsIdFromTheLink() {
         var decisionId = Generators.letterStrings(4, 12).next();
-        var item = item(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + decisionId,
+        var item = item(NeedsOperatorKind.DECISION, "/api/v1/plans/fix-relay/decisions/" + decisionId,
                             new WorkLocation(Generators.letterStrings(4, 12).next(), null, null), null,
                             new WorkLocation(Generators.letterStrings(4, 12).next(), null, null), "plan");
 
@@ -211,7 +211,7 @@ class NeedsItemCommandsTest {
     void subjectNamesTheTitle() {
         var planId = Generators.letterStrings(4, 12).next();
         var title = Generators.letterStrings(4, 12).next();
-        var titled = item(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + planId, null, null,
+        var titled = item(NeedsOperatorKind.DECISION, "/api/v1/plans/fix-relay/decisions/" + planId, null, null,
                             new WorkLocation(planId, title, null), "plan");
         var untitled = item(NeedsOperatorKind.CONDITION, "/api/v1/plans/" + planId, null, null,
                             new WorkLocation(planId, null, null), "plan");
@@ -296,7 +296,7 @@ class NeedsItemCommandsTest {
 
     private static @Nullable String linkOf(Case testCase, String planId, String epicId, String decisionId) {
         if (testCase.decision()) {
-            return "/api/v1/decisions/" + decisionId;
+            return "/api/v1/plans/fix-relay/decisions/" + decisionId;
         }
         // A decision whose link names its place, not the decision: the command is the list of the
         // open questions, never a bare answer the verb refuses.

@@ -165,13 +165,14 @@ class LessonSourceCommandTest {
                             () -> assertFalse(output.contains("\u001b[31m"), output),
                             () -> assertTrue(output.contains("Nothing was sent. File this text yourself on the tracker of "
                                                 + "plan-marshall; the lesson stays here and waits for its release."), output),
-                            () -> assertEquals(List.of("/api/v1/projects/" + PROJECT + "/sources/lessons/" + id + "/release"),
+                            () -> assertEquals(List.of("/api/v1/projects/" + PROJECT
+                                                + "/actions/lesson_release {\"lesson_id\":\"" + id + "\"}"),
                                                 releases(server)));
     }
 
     private static List<String> releases(FakeRuntimeServer server) {
         return server.requests().stream().filter(request -> "POST".equals(request.method()))
-                            .map(FakeRuntimeServer.Request::target).toList();
+                            .map(request -> request.target() + " " + request.bodyText()).toList();
     }
 
     @Test
@@ -186,7 +187,8 @@ class LessonSourceCommandTest {
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertEquals(List.of("/api/v1/projects/" + PROJECT + "/sources/lessons/" + id + "/release"),
+                            () -> assertEquals(List.of("/api/v1/projects/" + PROJECT
+                                                + "/actions/lesson_release {\"lesson_id\":\"" + id + "\"}"),
                                                 releases(server)));
     }
 

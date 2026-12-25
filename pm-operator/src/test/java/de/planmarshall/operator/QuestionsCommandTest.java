@@ -109,13 +109,13 @@ class QuestionsCommandTest {
 
     /** Serves the waiver request {@code id}; the direct form reads it before it sends anything. */
     private void serveWaiver(String id) throws IOException {
-        fixture.start((request, response) -> {
-            if (isGet(request, "/api/v1/decisions/" + id)) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if (isGet(request, "/api/v1/plans/fix-relay/decisions/" + id)) {
                 response.json(200, "{\"id\":\"" + id + "\"}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/" + id));
     }
 
     @Test
@@ -371,25 +371,6 @@ class QuestionsCommandTest {
     }
 
     @Test
-    @DisplayName("questions falls back to /api/v1/questions on 404")
-    void questionsFallback() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions".equals(request.target())) {
-                response.send(404, null, "");
-            } else if ("/api/v1/questions".equals(request.target())) {
-                response.json(200, "[{\"id\":\"Q-001\",\"scope\":\"proj-1\",\"question\":\"Merge now?\"}]");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-
-        int code = execute("questions");
-        assertEquals(0, code);
-        assertTrue(out.toString().contains("Q-001"));
-        assertTrue(out.toString().contains("Merge now?"));
-    }
-
-    @Test
     @DisplayName("questions reports error on 500")
     void questionsError() throws Exception {
         fixture.start((request, response) -> response.json(500, "{\"code\":\"error\"}"));
@@ -401,15 +382,15 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("answer <id> <option> answers a decision")
     void answerWithOption() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-007/answer".equals(request.target()) && "POST".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-007/answer".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
-            } else if (isGet(request, "/api/v1/decisions/Q-007")) {
+            } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/Q-007")) {
                 response.json(200, "{\"id\":\"Q-007\"}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-007"));
 
         int code = execute("answer", "Q-007", "2");
         assertAll(
@@ -421,15 +402,15 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("answer <id> --words answers in own words")
     void answerWithWords() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-007/answer".equals(request.target()) && "POST".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-007/answer".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
-            } else if (isGet(request, "/api/v1/decisions/Q-007")) {
+            } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/Q-007")) {
                 response.json(200, "{\"id\":\"Q-007\"}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-007"));
 
         int code = execute("answer", "Q-007", "--words", "rebase onto origin/main");
         assertAll(
@@ -441,13 +422,13 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("answer <id> without option displays question details")
     void answerShowDetails() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-007".equals(request.target()) && "GET".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-007".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, "{\"id\":\"Q-007\",\"title\":\"Choose strategy\",\"options\":[\"rebase\",\"merge\"]}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-007"));
 
         int code = execute("answer", "Q-007");
         assertEquals(0, code);
@@ -457,24 +438,24 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("answer <id> without option reports not found when 404")
     void answerNotFound() throws Exception {
-        fixture.start((request, response) -> response.send(404, null, ""));
+        fixture.start(OpenDecisions.listing((request, response) -> response.send(404, null, "")));
 
         int code = execute("answer", "Q-999");
         assertEquals(1, code);
-        assertTrue(err.toString().contains("Question Q-999 not found."));
-        assertFalse(out.toString().contains("Question Q-999 not found."));
+        assertTrue(err.toString().contains("No decision or waiver request called Q-999"));
+        assertFalse(out.toString().contains("No decision or waiver request called Q-999"));
     }
 
     @Test
     @DisplayName("answer <id> with --no-input and no option returns code 3")
     void answerNoInputWithoutOption() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-007".equals(request.target())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-007".equals(request.target())) {
                 response.json(200, "{\"id\":\"Q-007\",\"title\":\"Question\"}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-007"));
 
         int code = execute("answer", "Q-007", "--no-input");
         assertEquals(3, code);
@@ -485,13 +466,13 @@ class QuestionsCommandTest {
     @DisplayName("answer <id> reads a daemon answer that carries no decision id as unreadable and shows nothing")
     void answerRefusesADecisionWithoutId() throws Exception {
         var title = "Question " + Generators.letterStrings(4, 12).next();
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-007".equals(request.target()) && "GET".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-007".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, JsonTree.write(Map.of("title", title)));
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-007"));
 
         int code = execute("answer", "Q-007");
 
@@ -504,27 +485,7 @@ class QuestionsCommandTest {
     }
 
     @Test
-    @DisplayName("answer falls back to /api/v1/questions/<id>/answers on 404")
-    void answerFallbackEndpoint() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-008/answer".equals(request.target())) {
-                response.send(404, null, "");
-            } else if ("/api/v1/questions/Q-008/answers".equals(request.target()) && "POST".equals(request.method())) {
-                response.json(200, "{\"ok\":true}");
-            } else if (isGet(request, "/api/v1/decisions/Q-008")) {
-                response.json(200, "{\"id\":\"Q-008\"}");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-
-        int code = execute("answer", "Q-008", "yes", "--note", "proceeding");
-        assertEquals(0, code);
-        assertTrue(out.toString().contains("✓ Q-008 answered: yes."));
-    }
-
-    @Test
-    @DisplayName("answer reports refusal when both endpoints fail")
+    @DisplayName("answer reports the refusal of the runtime")
     void answerRefused() throws Exception {
         fixture.start((request, response) -> response.send(500, null, ""));
 
@@ -544,15 +505,15 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("answer waiver with reason succeeds")
     void answerWaiverWithReason() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/WR-2/answer".equals(request.target()) && "POST".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/WR-2/answer".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
-            } else if (isGet(request, "/api/v1/decisions/WR-2")) {
+            } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/WR-2")) {
                 response.json(200, "{\"id\":\"WR-2\"}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/WR-2"));
 
         int code = execute("answer", "WR-2", "waive", "--reason", "hotfix on prod");
         assertEquals(0, code);
@@ -562,9 +523,9 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("answer later checks the decision and leaves it open")
     void answerLater() throws Exception {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-007".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-007".equals(target) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "Q-007", "revision": 1, "title": "Resolve",
@@ -573,12 +534,12 @@ class QuestionsCommandTest {
                                       "project": "pm-mcp-clients", "parts": []
                                     }
                                     """);
-            } else if ("/api/v1/decisions/Q-007/answer".equals(target) && "POST".equals(request.method())) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-007/answer".equals(target) && "POST".equals(request.method())) {
                 response.json(200, "{\"status\":\"open\"}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-007"));
 
         int code = execute("answer", "Q-007", "later");
         assertEquals(0, code);
@@ -588,15 +549,15 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("answer withdraw invokes think-again endpoint")
     void answerWithdraw() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-007/withdraw".equals(request.target()) && "POST".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-007/withdraw".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
-            } else if (isGet(request, "/api/v1/decisions/Q-007")) {
+            } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/Q-007")) {
                 response.json(200, "{\"id\":\"Q-007\"}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-007"));
 
         int code = execute("answer", "Q-007", "withdraw");
         assertEquals(0, code);
@@ -606,9 +567,9 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("interactive decision answering takes recommended option on Enter")
     void answerInteractiveTakeRecommended() throws Exception {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "Q-001",
@@ -661,12 +622,12 @@ class QuestionsCommandTest {
                                       ]
                                     }
                                     """);
-            } else if ("/api/v1/decisions/Q-001/answer".equals(target) && "POST".equals(request.method())) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(target) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         int code = executeInteractive("\n", "answer", "Q-001", "-i");
         assertEquals(0, code);
@@ -681,8 +642,8 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("an interactive answer whose terminal cannot be opened reports it on stderr and leaves with 1")
     void answerInteractiveTerminalFailure() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "Q-001",
@@ -700,7 +661,7 @@ class QuestionsCommandTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
         OperatorContext.TerminalProvider failingTerminal = () -> {
             throw new IOException("terminal is gone");
         };
@@ -720,8 +681,8 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("an unchecked exception from opening the terminal is not treated as an input I/O error")
     void answerInteractiveUncheckedTerminalFailure() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "Q-001",
@@ -739,7 +700,7 @@ class QuestionsCommandTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
         OperatorContext.TerminalProvider failingTerminal = () -> {
             throw new IllegalStateException("terminal cannot be created");
         };
@@ -757,9 +718,9 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("interactive decision answering with note and other option")
     void answerInteractiveWithNoteAndChoice() throws Exception {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "Q-001",
@@ -784,12 +745,12 @@ class QuestionsCommandTest {
                                       ]
                                     }
                                     """);
-            } else if ("/api/v1/decisions/Q-001/answer".equals(target) && "POST".equals(request.method())) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(target) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         // m -> enter note -> merge -> confirm Enter
         int code = executeInteractive("m\nmy note text\nmerge\n\n", "answer", "Q-001", "-i");
@@ -802,9 +763,9 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("interactive decision with none-fits and later")
     void answerInteractiveNoneFitsAndLater() throws Exception {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "Q-001",
@@ -818,12 +779,12 @@ class QuestionsCommandTest {
                                       "parts": []
                                     }
                                     """);
-            } else if ("/api/v1/decisions/Q-001/withdraw".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/withdraw".equals(target)) {
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         int codeLater = executeInteractive("l\n", "answer", "Q-001", "-i");
         assertEquals(0, codeLater);
@@ -838,9 +799,9 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("interactive decision with own words interpretation and read-back")
     void answerInteractiveOwnWordsFlow() throws Exception {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "Q-001",
@@ -861,7 +822,7 @@ class QuestionsCommandTest {
                                       ]
                                     }
                                     """);
-            } else if ("/api/v1/decisions/Q-001/interpret".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/interpret".equals(target)) {
                 response.json(200, """
                                     {
                                       "words": "Use rebase please",
@@ -871,12 +832,12 @@ class QuestionsCommandTest {
                                       "understood": true
                                     }
                                     """);
-            } else if ("/api/v1/decisions/Q-001/answer".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(target)) {
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         // w -> words -> confirm Enter
         int code = executeInteractive("w\nUse rebase please\n\n", "answer", "Q-001", "-i");
@@ -890,9 +851,9 @@ class QuestionsCommandTest {
     @DisplayName("interactive own words with clarification question")
     void answerInteractiveOwnWordsClarification() throws Exception {
         var count = new int[]{0};
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "Q-001",
@@ -905,7 +866,7 @@ class QuestionsCommandTest {
                                       "parts": []
                                     }
                                     """);
-            } else if ("/api/v1/decisions/Q-001/interpret".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/interpret".equals(target)) {
                 count[0]++;
                 if (count[0] == 1) {
                     response.json(200, """
@@ -926,12 +887,12 @@ class QuestionsCommandTest {
                                         }
                                         """);
                 }
-            } else if ("/api/v1/decisions/Q-001/answer".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(target)) {
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         // w -> unclear words -> reply to question -> confirm
         int code = executeInteractive("w\nunclear words\nmain branch\n\n", "answer", "Q-001", "-i");
@@ -944,9 +905,9 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("interactive waiver answering: waive, decline, and later")
     void answerInteractiveWaiver() throws Exception {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/WR-1".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/WR-1".equals(target) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "WR-1",
@@ -961,12 +922,12 @@ class QuestionsCommandTest {
                                       "evidence": {"coverage": "76%"}
                                     }
                                     """);
-            } else if ("/api/v1/decisions/WR-1/answer".equals(target) && "POST".equals(request.method())) {
+            } else if ("/api/v1/plans/fix-relay/decisions/WR-1/answer".equals(target) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/WR-1"));
 
         // 1. Later
         int codeLater = executeInteractive("l\n", "answer", "WR-1", "-i");
@@ -991,9 +952,9 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("interactive decision options, note, rationale and quit")
     void answerInteractiveDecisionOptionsAndNote() throws Exception {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "Q-001",
@@ -1042,13 +1003,13 @@ class QuestionsCommandTest {
                                       ]
                                     }
                                     """);
-            } else if ("/api/v1/decisions/Q-001/answer".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(target)) {
                 answerBodies.add(request.bodyText());
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         // 1. ? then ?r then m (note) then pick 2
         int code = executeInteractive("?\n?r\nm\nurgent\n2\n", "answer", "Q-001", "-i");
@@ -1073,9 +1034,9 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("interactive decision non-reversible confirmation")
     void answerInteractiveDecisionNonReversible() throws Exception {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-002".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-002".equals(target) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "Q-002",
@@ -1095,12 +1056,12 @@ class QuestionsCommandTest {
                                       ]
                                     }
                                     """);
-            } else if ("/api/v1/decisions/Q-002/answer".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-002/answer".equals(target)) {
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-002"));
 
         // Pick 1 -> confirm Enter
         int code = executeInteractive("1\n\n", "answer", "Q-002", "-i");
@@ -1142,8 +1103,8 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("answer command with --no-input returns exit code 3")
     void answerNoInputChoiceRequired() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-001".equals(request.target())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target())) {
                 response.json(200, """
                                     {
                                       "id": "Q-001",
@@ -1155,7 +1116,7 @@ class QuestionsCommandTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         int code = execute("answer", "Q-001", "--no-input");
         assertEquals(3, code);
@@ -1166,12 +1127,12 @@ class QuestionsCommandTest {
     @DisplayName("interactive decision cancel and rejection flows")
     void answerInteractiveDecisionCancellationFlows() throws Exception {
         var answerPosts = new ArrayList<String>();
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("POST".equals(request.method()) && "/api/v1/decisions/Q-001/answer".equals(target)) {
+            if ("POST".equals(request.method()) && "/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(target)) {
                 answerPosts.add(target);
             }
-            if ("/api/v1/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "Q-001",
@@ -1192,14 +1153,14 @@ class QuestionsCommandTest {
                                       ]
                                     }
                                     """);
-            } else if ("/api/v1/decisions/Q-001/interpret".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/interpret".equals(target)) {
                 response.json(200, "{\"words\": \"my words\", \"read_back_text\": \"my words\", \"understood\": true}");
-            } else if ("/api/v1/decisions/Q-001/answer".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(target)) {
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         // 1. Own words with blank input -> cancels (exits 0)
         int codeOwnWordsBlank = executeInteractive("w\n\n", "answer", "Q-001", "-i");
@@ -1274,9 +1235,9 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("non-interactive answer command displays waiver details")
     void answerNonInteractiveWaiverDetails() throws Exception {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/WR-1".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/WR-1".equals(target) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "WR-1",
@@ -1293,7 +1254,7 @@ class QuestionsCommandTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/WR-1"));
 
         int code = execute("answer", "WR-1");
         assertEquals(0, code);
@@ -1306,9 +1267,9 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("interactive decision prompt handles evidence query and invalid option")
     void answerInteractivePromptEvidenceAndInvalid() throws Exception {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "Q-001",
@@ -1330,12 +1291,12 @@ class QuestionsCommandTest {
                                       ]
                                     }
                                     """);
-            } else if ("/api/v1/decisions/Q-001/answer".equals(target) && "POST".equals(request.method())) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(target) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         // ? -> invalid -> rebase
         int code = executeInteractive("?\ninvalid\nrebase\n", "answer", "Q-001", "-i");
@@ -1349,18 +1310,18 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("cli action flags decline and withdraw")
     void answerCliActionDeclineAndWithdraw() throws Exception {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/WR-1/answer".equals(target) && "POST".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/WR-1/answer".equals(target) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
-            } else if ("/api/v1/decisions/Q-001/withdraw".equals(target) && "POST".equals(request.method())) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/withdraw".equals(target) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
-            } else if (isGet(request, "/api/v1/decisions/WR-1") || isGet(request, "/api/v1/decisions/Q-001")) {
+            } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/WR-1") || isGet(request, "/api/v1/plans/fix-relay/decisions/Q-001")) {
                 response.json(200, "{\"id\":\"" + target.substring(target.lastIndexOf('/') + 1) + "\"}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/WR-1", "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         int codeDecline = execute("answer", "WR-1", "--action", "decline", "--reason", "Not approved");
         assertEquals(0, codeDecline);
@@ -1375,9 +1336,9 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("interactive decision renders quorum support and dissent")
     void answerInteractiveQuorumSupportAndDissent() throws Exception {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-003".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-003".equals(target) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "Q-003",
@@ -1424,12 +1385,12 @@ class QuestionsCommandTest {
                                       ]
                                     }
                                     """);
-            } else if ("/api/v1/decisions/Q-003/answer".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-003/answer".equals(target)) {
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-003"));
 
         // 1. ?r shows rationale and dissent, then pick 1: a reversible decision is sent at once
         int code = executeInteractive("?r\n1\n", "answer", "Q-003", "-i");
@@ -1444,9 +1405,9 @@ class QuestionsCommandTest {
     @DisplayName("interactive own words with clarification question flow")
     void answerInteractiveOwnWordsClarificationFlow() throws Exception {
         var callCount = new int[]{0};
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-004".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-004".equals(target) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "Q-004",
@@ -1460,7 +1421,7 @@ class QuestionsCommandTest {
                                       ]
                                     }
                                     """);
-            } else if ("/api/v1/decisions/Q-004/interpret".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-004/interpret".equals(target)) {
                 callCount[0]++;
                 if (callCount[0] == 1) {
                     response.json(200, """
@@ -1481,13 +1442,13 @@ class QuestionsCommandTest {
                                         }
                                         """);
                 }
-            } else if ("/api/v1/decisions/Q-004/answer".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-004/answer".equals(target)) {
                 answerBodies.add(request.bodyText());
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-004"));
 
         int code = executeInteractive("w\nvague idea\npostgresql\n\n", "answer", "Q-004", "-i");
         assertEquals(0, code);

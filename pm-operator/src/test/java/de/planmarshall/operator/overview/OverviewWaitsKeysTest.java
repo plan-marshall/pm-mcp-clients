@@ -158,8 +158,8 @@ class OverviewWaitsKeysTest {
 
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', value = {
-                            "decision with its link | decision | \"link\":\"/api/v1/decisions/Q-71\",\"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/decisions/Q-71",
-                            "waiver with its link | waiver | \"link\":\"/api/v1/decisions/W-72\",\"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/decisions/W-72",
+                            "decision with its link | decision | \"link\":\"/api/v1/plans/fix-relay/decisions/Q-71\",\"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/plans/fix-relay/decisions/Q-71",
+                            "waiver with its link | waiver | \"link\":\"/api/v1/plans/fix-relay/decisions/W-72\",\"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/plans/fix-relay/decisions/W-72",
                             "decision of a plan | decision | \"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/decisions",
                             "hold of a plan | held | \"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/plans/PLAN/process",
                             "failed landing of a plan | landing_failed | \"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/plans/PLAN/process",
@@ -198,7 +198,7 @@ class OverviewWaitsKeysTest {
     @Test
     @DisplayName("! on a row that waits for nothing moves to the next row that does, and reads nothing")
     void jumpsToTheNextWaitingRow() throws Exception {
-        needs(item("decision", "\"link\":\"/api/v1/decisions/Q-80\",\"plan\":{\"id\":\"" + plan
+        needs(item("decision", "\"link\":\"/api/v1/plans/fix-relay/decisions/Q-80\",\"plan\":{\"id\":\"" + plan
                             + "\",\"title\":\"Waiting plan\"}"));
         open();
         var waiting = rowNaming("Waiting");
@@ -305,7 +305,7 @@ class OverviewWaitsKeysTest {
 
             keys.handle(TuiKeyAction.WAITS);
 
-            assertFalse(readsContaining("/api/v1/decisions/Q-31").isEmpty(), reads.toString());
+            assertFalse(readsContaining("/api/v1/plans/fix-relay/decisions/Q-31").isEmpty(), reads.toString());
         }
 
         @Test

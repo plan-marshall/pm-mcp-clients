@@ -207,14 +207,14 @@ class AnswerMultipartTest {
     @DisplayName("a direct key on a decision that could not be read is refused and nothing is sent")
     void directAnswerOnUnreadableDecisionRefuses() throws Exception {
         var failure = Generators.letterStrings(4, 20).next();
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             if ("GET".equals(request.method())) {
                 response.json(500, "{\"error\":\"%s\"}".formatted(failure));
             } else {
                 postedBodies.add(request.bodyText());
                 response.json(200, "{\"ok\":true}");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-012"));
 
         var code = run(new byte[0], "answer", "Q-012", "2");
 
@@ -322,29 +322,29 @@ class AnswerMultipartTest {
 
     private void serveOwnWords(List<String> interpreted, UnaryOperator<String> interpretation)
                         throws IOException {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
                 response.json(200, plainEnvelope(true, false));
-            } else if ("/api/v1/decisions/Q-001/interpret".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/interpret".equals(target)) {
                 var words = String.valueOf(JsonTree.asObject(JsonTree.parse(request.bodyText())).get("words"));
                 interpreted.add(words);
                 response.json(200, interpretation.apply(words));
-            } else if ("/api/v1/decisions/Q-001/answer".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(target)) {
                 postedBodies.add(request.bodyText());
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
     }
 
     private void serve(String id, String envelope, boolean recordAnswer) throws IOException {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if (("/api/v1/decisions/" + id).equals(target) && "GET".equals(request.method())) {
+            if (("/api/v1/plans/fix-relay/decisions/" + id).equals(target) && "GET".equals(request.method())) {
                 response.json(200, envelope);
-            } else if (("/api/v1/decisions/" + id + "/answer").equals(target)) {
+            } else if (("/api/v1/plans/fix-relay/decisions/" + id + "/answer").equals(target)) {
                 if (recordAnswer) {
                     postedBodies.add(request.bodyText());
                 }
@@ -352,7 +352,7 @@ class AnswerMultipartTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/" + id));
     }
 
     private static String threePartEnvelope() {

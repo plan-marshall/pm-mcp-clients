@@ -253,15 +253,15 @@ class StatusCommandTest {
                             null, null, 214, url, null, "decision", 1, null, null, null);
         var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of(), null);
         var pageOne = "{\"page\":1,\"total_pages\":2,\"has_newer\":false,\"has_older\":true,\"total\":3,\"items\":["
-                            + "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-1\","
+                            + "{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/Q-1\","
                             + "\"project\":{\"id\":\"prj-1\",\"title\":\"Project One\"},"
                             + "\"plan\":{\"id\":\"plan-1\",\"title\":\"Plan One\"},"
                             + "\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"},"
-                            + "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-2\","
+                            + "{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/Q-2\","
                             + "\"project\":{\"id\":\"prj-2\",\"title\":\"Project Two\"},"
                             + "\"since\":\"2026-10-20T10:00:00Z\",\"blocks\":\"nothing\"}]}";
         var pageTwo = "{\"page\":2,\"total_pages\":2,\"has_newer\":true,\"has_older\":false,\"total\":3,\"items\":["
-                            + "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-3\","
+                            + "{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/Q-3\","
                             + "\"project\":{\"id\":\"prj-1\",\"title\":\"Project One\"},"
                             + "\"since\":\"2026-10-20T09:00:00Z\",\"blocks\":\"plan\"}]}";
         fixture.start((request, response) -> {
@@ -306,7 +306,7 @@ class StatusCommandTest {
         var project = new ProjectSummary("prj-1", "Project One", 1, 0, 1, "decision", false, Instant.now(), null);
         var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(), List.of(), List.of(), null);
         var pageOne = "{\"page\":1,\"total_pages\":2,\"has_newer\":false,\"has_older\":true,\"total\":2,\"items\":["
-                            + "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-1\","
+                            + "{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/Q-1\","
                             + "\"project\":{\"id\":\"prj-1\",\"title\":\"Project One\"},"
                             + "\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"}]}";
         fixture.start((request, response) -> {
@@ -346,7 +346,7 @@ class StatusCommandTest {
                             null, null, null, null, null, "decision", 1, null, null, null);
         var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of(), null);
         var needs = "{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,\"total\":4,\"items\":["
-                            + "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-7\","
+                            + "{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/Q-7\","
                             + "\"project\":{\"id\":\"prj-1\",\"title\":\"Project One\"},"
                             + "\"plan\":{\"id\":\"plan-1\",\"title\":\"A plan with a very long title that would overflow a wide row\"},"
                             + "\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"},"

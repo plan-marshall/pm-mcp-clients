@@ -113,7 +113,7 @@ class PrintedColumnsTest {
                                                 "/api/v1/plans/" + planIds.get(1), project, null,
                                                 planLocations.get(1), since.minusSeconds(60), "plan"),
                             new NeedsOperatorItem(NeedsOperatorKind.DECISION,
-                                                "/api/v1/decisions/" + decisionId, project,
+                                                "/api/v1/plans/fix-relay/decisions/" + decisionId, project,
                                                 null, planLocations.get(2), since.minusSeconds(120), "plan"),
                             new NeedsOperatorItem(NeedsOperatorKind.HELD, null, project, epic,
                                                 planLocations.get(0), since.minusSeconds(180), "plan"));

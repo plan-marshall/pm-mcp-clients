@@ -29,6 +29,7 @@ const DECISION = {
   title: 'Resolve rebase conflict',
   subject: 'plan fix-relay',
   scope: 'plan',
+  plan: 'fix-relay',
   asking_phase: 'execute',
   asking_role: 'implement',
   blocks: 'plan',

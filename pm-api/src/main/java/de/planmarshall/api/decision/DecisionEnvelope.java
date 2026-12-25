@@ -32,7 +32,7 @@ import de.planmarshall.api.overview.NeedsOperatorItem;
  * @param title         concise title
  * @param header        optional category or context header
  * @param subject       subject identifier or path (e.g. {@code "plan fix-relay"} or {@code "setup of pm-mcp-clients"})
- * @param scope         scope category ({@code PLAN}, {@code EPIC}, {@code PROJECT_SETUP}, {@code MACHINE})
+ * @param scope         scope category ({@code PLAN}, {@code EPIC}, {@code ENTRY}, {@code PROJECT_SETUP}, {@code MACHINE})
  * @param askingPhase   phase or setup step that asked the decision
  * @param askingRole    role asking the question
  * @param blocks        what this decision blocks ({@code "plan"}, {@code "epic"}, {@code "setup"}, {@code "entry"}, {@code "task"}, {@code "nothing"}); an absent or blank value reads as {@link NeedsOperatorItem#BLOCKS_OTHER}, and a value outside the vocabulary is stored as the wire carries it and worded as the unknown word where it is shown
@@ -48,6 +48,8 @@ import de.planmarshall.api.overview.NeedsOperatorItem;
  * @param project       the project the decision belongs to, if the runtime names one
  * @param plan          the plan the decision belongs to, if the runtime names one
  * @param projectMark   the project's identity mark, or {@code null} when the runtime sends none
+ * @param address       the decision's address {@code <scope_id>/<question_id>}: its id is unique within its
+ *                      scope only; {@code null} when the runtime sends none
  */
 public record DecisionEnvelope(
         String id,
@@ -70,11 +72,13 @@ public record DecisionEnvelope(
         @Nullable String waiverReason,
         @Nullable String project,
         @Nullable String plan,
-        @Nullable IdentityMark projectMark
+        @Nullable IdentityMark projectMark,
+        @Nullable String address
 ) {
     private static final String TITLE_KEY = "title";
     private static final String SUBJECT_KEY = "subject";
     private static final String SCOPE_KEY = "scope";
+    private static final String ADDRESS_KEY = "address";
     private static final String BLOCKS_KEY = "blocks";
     private static final String REVERSIBILITY_KEY = "reversibility";
 
@@ -101,6 +105,7 @@ public record DecisionEnvelope(
         if (header != null) map.put("header", header);
         map.put(SUBJECT_KEY, subject);
         map.put(SCOPE_KEY, scope.value());
+        if (address != null) map.put(ADDRESS_KEY, address);
         if (askingPhase != null) map.put("asking_phase", askingPhase);
         if (askingRole != null) map.put("asking_role", askingRole);
         map.put(BLOCKS_KEY, blocks);
@@ -156,7 +161,8 @@ public record DecisionEnvelope(
      *
      * @param map tree map
      * @return parsed DecisionEnvelope
-     * @throws IOException if the message carries no id: a decision without an id cannot be answered
+     * @throws IOException if the message carries no id, or names a scope this version does not know: such a
+     *                     decision cannot be answered
      */
     public static DecisionEnvelope fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
@@ -173,7 +179,7 @@ public record DecisionEnvelope(
         }
 
         var scopeStr = JsonTree.string(map, SCOPE_KEY);
-        var scope = scopeStr != null ? DecisionScope.fromValue(scopeStr) : DecisionScope.PLAN;
+        var scope = scopeStr != null ? knownScope(scopeStr) : DecisionScope.PLAN;
         var revStr = JsonTree.string(map, REVERSIBILITY_KEY);
         var reversibility = revStr != null ? Reversibility.fromValue(revStr) : Reversibility.REVERSIBLE;
         var isWaiver = Boolean.TRUE.equals(JsonTree.bool(map, "is_waiver")) || id.startsWith("WR-")
@@ -188,8 +194,18 @@ public record DecisionEnvelope(
                 isWaiver, firstString(map, "waiver_gate", "gate"), firstString(map, "waiver_result", "result"),
                 firstString(map, "waiver_reason", "reason"),
                 JsonTree.string(map, "project"), JsonTree.string(map, "plan"),
-                IdentityMark.fromValue(map.get(IdentityMark.PROJECT_MEMBER))
+                IdentityMark.fromValue(map.get(IdentityMark.PROJECT_MEMBER)),
+                JsonTree.string(map, ADDRESS_KEY)
         );
+    }
+
+    /** The scope as the wire names it; an unknown one is refused, never read as a plan's. */
+    private static DecisionScope knownScope(String wire) throws JsonFormatException {
+        try {
+            return DecisionScope.fromValue(wire);
+        } catch (IllegalArgumentException _) {
+            throw new JsonFormatException("Unknown scope in DecisionEnvelope: " + wire);
+        }
     }
 
     /**

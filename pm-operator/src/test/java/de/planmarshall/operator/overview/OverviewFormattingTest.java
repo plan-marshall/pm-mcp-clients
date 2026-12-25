@@ -422,7 +422,7 @@ class OverviewFormattingTest {
         var plan = new WorkLocation("plan-1", "Plan", null);
         return Stream.of(
                             Arguments.of(NeedsOperatorKind.DECISION, new NeedsOperatorItem(NeedsOperatorKind.DECISION,
-                                                "/api/v1/decisions/Q-001", project, null, plan, recent, "plan"), "answer Q-001"),
+                                                "/api/v1/plans/fix-relay/decisions/Q-001", project, null, plan, recent, "plan"), "answer Q-001"),
                             // A link with no decision id opens the list of the open questions.
                             Arguments.of(NeedsOperatorKind.DECISION, new NeedsOperatorItem(NeedsOperatorKind.DECISION,
                                                 null, project, null, null, recent, "nothing"), "questions"),
@@ -458,7 +458,7 @@ class OverviewFormattingTest {
         var project = new WorkLocation("proj-1", "Project", null);
 
         assertEquals(List.of("answer", "Q-7"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
-                            NeedsOperatorKind.WAIVER, "/api/v1/decisions/Q-7", null, null, plan, null, "nothing")));
+                            NeedsOperatorKind.WAIVER, "/api/v1/plans/fix-relay/decisions/Q-7", null, null, plan, null, "nothing")));
         assertEquals(List.of("questions"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
                             NeedsOperatorKind.WAIVER, "/api/v1/plans/plan-1", null, null, plan, null, "nothing")));
         assertEquals(List.of("plan", "plan-1"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(

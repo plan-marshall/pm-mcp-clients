@@ -450,6 +450,10 @@ The prompts and result lines only the terminal has; what both clients show is `d
 |{id} could not be read; nothing was sent. Try again.
 |{id} ließ sich nicht lesen; nichts wurde gesendet. Versuche es noch einmal.
 
+|`operator.decision.unknown_scope`
+|{id} belongs to a scope this version does not know; nothing was sent. Update the client.
+|{id} gehört zu einem Bereich, den diese Version nicht kennt; nichts wurde gesendet. Aktualisiere den Client.
+
 |`operator.questions.recommended`
 |recommended: {option}
 |empfohlen: {option}

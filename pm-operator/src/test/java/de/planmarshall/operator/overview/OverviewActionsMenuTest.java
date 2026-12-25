@@ -376,7 +376,7 @@ class OverviewActionsMenuTest {
 
             assertEquals("decide", menu.entries().getFirst().action(), menu.entries().toString());
             run(entryFor(menu, "decide"));
-            assertFalse(callsContaining("/api/v1/decisions/Q-17").isEmpty(), calls.toString());
+            assertFalse(callsContaining("/api/v1/plans/fix-relay/decisions/Q-17").isEmpty(), calls.toString());
         }
     }
 

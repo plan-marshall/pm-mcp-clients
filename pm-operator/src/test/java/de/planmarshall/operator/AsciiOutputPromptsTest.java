@@ -267,8 +267,8 @@ class AsciiOutputPromptsTest {
     @Test
     @DisplayName("AnswerCommand readLineSafe converts prompt chevron under LANG=C")
     void answerCommandPromptConvertsUnderLangC() throws Exception {
-        fixture.start((request, response) -> {
-            if ("GET".equals(request.method()) && request.target().startsWith("/api/v1/decisions/WR-7")) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("GET".equals(request.method()) && request.target().startsWith("/api/v1/plans/fix-relay/decisions/WR-7")) {
                 response.json(200, """
                                     {"id":"WR-7","is_waiver":true,"subject":"plan fix-relay","plan":"fix-relay",
                                      "waiver_gate":"coverage","waiver_reason":"generated"}
@@ -276,7 +276,7 @@ class AsciiOutputPromptsTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/WR-7"));
         var termOut = new ByteArrayOutputStream();
         var context = langCContext("q\n", termOut);
 

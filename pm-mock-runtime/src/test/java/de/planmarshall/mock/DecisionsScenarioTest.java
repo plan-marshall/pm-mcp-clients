@@ -20,8 +20,10 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 
 import org.junit.jupiter.api.DisplayName;
@@ -31,6 +33,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -97,7 +100,7 @@ class DecisionsScenarioTest {
         @DisplayName("serves a blocking decision with its quorum support and reversibility")
         void detail() throws Exception {
             try (var runtime = MockRuntime.start(STATE)) {
-                var response = get(runtime, "/api/v1/decisions/Q-007");
+                var response = get(runtime, "/api/v1/plans/fix-relay/decisions/Q-007");
                 assertEquals(200, response.status());
                 var decision = DecisionEnvelope.fromJson(response.bodyText());
 
@@ -123,19 +126,45 @@ class DecisionsScenarioTest {
         }
 
         @ParameterizedTest(name = "{0}")
-        @CsvSource({"/api/v1/epics/relay-hardening/decisions/, Q-015",
-                "/api/v1/projects/pm-mcp-clients/workspace/decisions/, Q-031"})
-        @DisplayName("serves and answers a decision below the scope that asked it, as the short form does")
-        void belowItsScope(String path, String id) throws Exception {
+        @CsvSource({"/api/v1/plans/fix-relay/decisions/, Q-007, fix-relay/Q-007",
+                "/api/v1/epics/relay-hardening/decisions/, Q-015, relay-hardening/Q-015",
+                "/api/v1/entries/ent-41/decisions/, Q-041, ent-41/Q-041",
+                "/api/v1/projects/pm-mcp-clients/workspace/decisions/, Q-031, pm-mcp-clients/Q-031",
+                "/api/v1/machine/decisions/, Q-016, machine/Q-016"})
+        @DisplayName("reads, interprets and answers a decision below the scope that asked it, with its address")
+        void belowItsScope(String path, String id, String address) throws Exception {
             try (var runtime = MockRuntime.start(STATE)) {
+                runtime.engine().addDecisionAndBroadcast(ofAnEntry("ent-41", "Q-041"));
+                var listed = get(runtime, "/api/v1/decisions");
                 var read = get(runtime, path + id);
-                var answered = post(runtime, path + id + "/answer", "{\"option\":\"1\"}");
+                var interpreted = post(runtime, path + id + "/interpret", "{\"words\":\"rebase\"}");
+                var answered = post(runtime, path + id + "/answer", "{\"revision\":1,\"option\":\"1\"}");
                 var afterwards = get(runtime, "/api/v1/decisions");
 
                 assertAll(
-                        () -> assertEquals(id, DecisionEnvelope.fromJson(read.bodyText()).id()),
+                        () -> assertTrue(listed.bodyText().contains("\"address\":\"" + address + "\""),
+                                listed.bodyText()),
+                        () -> assertEquals(address, DecisionEnvelope.fromJson(read.bodyText()).address()),
+                        () -> assertEquals(200, interpreted.status(), interpreted.bodyText()),
                         () -> assertEquals(200, answered.status(), answered.bodyText()),
                         () -> assertFalse(afterwards.bodyText().contains("\"" + id + "\""), afterwards.bodyText()));
+            }
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"/api/v1/decisions/Q-007", "/api/v1/questions/Q-007", "/api/v1/questions",
+                "/api/v1/plans/storage-v2/decisions/Q-007", "/api/v1/epics/fix-relay/decisions/Q-007",
+                "/api/v1/machine/decisions/Q-007"})
+        @DisplayName("serves no decision without its scope or below another one")
+        void onlyBelowItsScope(String path) throws Exception {
+            try (var runtime = MockRuntime.start(STATE)) {
+                var answer = "{\"revision\":1,\"option\":\"1\"}";
+
+                assertAll(
+                        () -> assertEquals(404, get(runtime, path).status()),
+                        () -> assertEquals(404, post(runtime, path + "/answer", answer).status()),
+                        () -> assertEquals(404, post(runtime, path + "/withdraw", answer).status()),
+                        () -> assertEquals(200, get(runtime, "/api/v1/plans/fix-relay/decisions/Q-007").status()));
             }
         }
 
@@ -144,35 +173,35 @@ class DecisionsScenarioTest {
         void coversTheClosedLists() throws Exception {
             try (var runtime = MockRuntime.start(STATE)) {
                 assertEquals(Reversibility.IRREVERSIBLE,
-                        DecisionEnvelope.fromJson(get(runtime, "/api/v1/decisions/Q-009").bodyText())
+                        DecisionEnvelope.fromJson(get(runtime, "/api/v1/plans/drop-legacy-api/decisions/Q-009").bodyText())
                                 .reversibility());
                 assertEquals(Reversibility.COSTLY,
-                        DecisionEnvelope.fromJson(get(runtime, "/api/v1/decisions/WR-2").bodyText())
+                        DecisionEnvelope.fromJson(get(runtime, "/api/v1/plans/fix-relay/decisions/WR-2").bodyText())
                                 .reversibility());
                 assertEquals(DecisionScope.PROJECT_SETUP,
-                        DecisionEnvelope.fromJson(get(runtime, "/api/v1/decisions/Q-031").bodyText())
+                        DecisionEnvelope.fromJson(get(runtime, "/api/v1/projects/pm-mcp-clients/workspace/decisions/Q-031").bodyText())
                                 .scope());
                 assertEquals(DecisionScope.EPIC,
-                        DecisionEnvelope.fromJson(get(runtime, "/api/v1/decisions/Q-015").bodyText())
+                        DecisionEnvelope.fromJson(get(runtime, "/api/v1/epics/relay-hardening/decisions/Q-015").bodyText())
                                 .scope());
                 assertEquals(DecisionScope.MACHINE,
-                        DecisionEnvelope.fromJson(get(runtime, "/api/v1/decisions/Q-016").bodyText())
+                        DecisionEnvelope.fromJson(get(runtime, "/api/v1/machine/decisions/Q-016").bodyText())
                                 .scope());
                 assertEquals("setup",
-                        DecisionEnvelope.fromJson(get(runtime, "/api/v1/decisions/Q-031").bodyText())
+                        DecisionEnvelope.fromJson(get(runtime, "/api/v1/projects/pm-mcp-clients/workspace/decisions/Q-031").bodyText())
                                 .blocks());
 
                 // A non-blocking question names no scope it holds.
                 assertEquals("nothing",
-                        DecisionEnvelope.fromJson(get(runtime, "/api/v1/decisions/Q-016").bodyText())
+                        DecisionEnvelope.fromJson(get(runtime, "/api/v1/machine/decisions/Q-016").bodyText())
                                 .blocks());
-                assertNull(DecisionEnvelope.fromJson(get(runtime, "/api/v1/decisions/Q-016").bodyText())
+                assertNull(DecisionEnvelope.fromJson(get(runtime, "/api/v1/machine/decisions/Q-016").bodyText())
                         .parts().getFirst().recommendation());
                 assertEquals("epic",
-                        DecisionEnvelope.fromJson(get(runtime, "/api/v1/decisions/Q-015").bodyText())
+                        DecisionEnvelope.fromJson(get(runtime, "/api/v1/epics/relay-hardening/decisions/Q-015").bodyText())
                                 .blocks());
 
-                var multi = DecisionEnvelope.fromJson(get(runtime, "/api/v1/decisions/Q-012").bodyText());
+                var multi = DecisionEnvelope.fromJson(get(runtime, "/api/v1/plans/storage-v2/decisions/Q-012").bodyText());
                 assertEquals(3, multi.parts().size());
                 assertEquals("1", multi.parts().getFirst().recommendation());
                 assertNotNull(multi.parts().get(1).dependency());
@@ -183,13 +212,13 @@ class DecisionsScenarioTest {
         @DisplayName("a waiver requires its reason and records the waiver")
         void waiver() throws Exception {
             try (var runtime = MockRuntime.start(STATE)) {
-                var noReason = new DecisionAnswerRequest(Map.of(), null, null, null, "waive", "",
+                var noReason = new DecisionAnswerRequest(1, Map.of(), null, null, null, "waive", "",
                         "cli", null, null);
-                assertEquals(400, post(runtime, "/api/v1/decisions/WR-2/answer", noReason.toJson()).status());
+                assertEquals(400, post(runtime, "/api/v1/plans/fix-relay/decisions/WR-2/answer", noReason.toJson()).status());
 
-                var withReason = new DecisionAnswerRequest(Map.of(), null, null, null, "waive",
+                var withReason = new DecisionAnswerRequest(1, Map.of(), null, null, null, "waive",
                         Generators.letterStrings(4, 12).next(), "cli", null, null);
-                var response = post(runtime, "/api/v1/decisions/WR-2/answer", withReason.toJson());
+                var response = post(runtime, "/api/v1/plans/fix-relay/decisions/WR-2/answer", withReason.toJson());
                 assertEquals(200, response.status());
                 assertEquals("waived", JsonTree.string(JsonTree.asObject(JsonTree.parse(response.body())),
                         "status"));
@@ -251,11 +280,11 @@ class DecisionsScenarioTest {
         @DisplayName("answers a decision and removes it from the open list")
         void answers() throws Exception {
             try (var runtime = MockRuntime.start(STATE)) {
-                var request = new DecisionAnswerRequest(Map.of("1", "2"), "2", null,
+                var request = new DecisionAnswerRequest(1, Map.of("1", "2"), "2", null,
                         Generators.letterStrings(4, 12).next(), "answer", null, "cli",
                         "terminal-" + Generators.integers(1, 99).next(), null);
-                assertEquals(200, post(runtime, "/api/v1/decisions/Q-007/answer", request.toJson()).status());
-                assertEquals(404, get(runtime, "/api/v1/decisions/Q-007").status());
+                assertEquals(200, post(runtime, "/api/v1/plans/fix-relay/decisions/Q-007/answer", request.toJson()).status());
+                assertEquals(404, get(runtime, "/api/v1/plans/fix-relay/decisions/Q-007").status());
             }
         }
 
@@ -263,9 +292,9 @@ class DecisionsScenarioTest {
         @DisplayName("later leaves the decision open")
         void later() throws Exception {
             try (var runtime = MockRuntime.start(STATE)) {
-                assertEquals(200, post(runtime, "/api/v1/decisions/Q-012/answer",
-                        "{\"action\":\"later\"}").status());
-                assertEquals(200, get(runtime, "/api/v1/decisions/Q-012").status());
+                assertEquals(200, post(runtime, "/api/v1/plans/storage-v2/decisions/Q-012/answer",
+                        "{\"revision\":1,\"action\":\"later\"}").status());
+                assertEquals(200, get(runtime, "/api/v1/plans/storage-v2/decisions/Q-012").status());
             }
         }
 
@@ -273,9 +302,10 @@ class DecisionsScenarioTest {
         @DisplayName("withdraws a decision and asks it anew naming the one it replaces")
         void withdraws() throws Exception {
             try (var runtime = MockRuntime.start(STATE)) {
-                assertEquals(200, post(runtime, "/api/v1/decisions/Q-007/withdraw", "{}").status());
-                assertEquals(404, get(runtime, "/api/v1/decisions/Q-007").status());
-                assertEquals(200, get(runtime, "/api/v1/decisions/Q-009").status());
+                assertEquals(200, post(runtime, "/api/v1/plans/fix-relay/decisions/Q-007/withdraw", "{\"revision\":1}").status());
+                assertEquals(404, get(runtime, "/api/v1/plans/fix-relay/decisions/Q-007").status());
+                assertEquals(200, get(runtime, "/api/v1/plans/fix-relay/decisions/Q-009").status(),
+                        "it is asked anew where it was asked before");
             }
         }
 
@@ -284,13 +314,13 @@ class DecisionsScenarioTest {
         void partsAndUnknown() throws Exception {
             try (var runtime = MockRuntime.start(STATE)) {
                 var unknownDecision = "Q-" + Generators.integers(500, 999).next();
-                assertEquals(200, post(runtime, "/api/v1/decisions/Q-012/answer",
-                        "{\"words\":\"" + Generators.letterStrings(4, 12).next() + "\"}").status());
-                assertEquals(200, post(runtime, "/api/v1/decisions/Q-031/answer",
-                        "{\"part_answers\":{\"1\":\"2\"}}").status());
-                assertEquals(404, post(runtime, "/api/v1/decisions/" + unknownDecision + "/answer", "{}").status());
-                assertEquals(404, post(runtime, "/api/v1/decisions/" + unknownDecision + "/withdraw", "{}").status());
-                assertEquals(400, post(runtime, "/api/v1/decisions/WR-3/answer", "{invalid").status());
+                assertEquals(200, post(runtime, "/api/v1/plans/storage-v2/decisions/Q-012/answer",
+                        "{\"revision\":1,\"words\":\"" + Generators.letterStrings(4, 12).next() + "\"}").status());
+                assertEquals(200, post(runtime, "/api/v1/projects/pm-mcp-clients/workspace/decisions/Q-031/answer",
+                        "{\"revision\":1,\"part_answers\":{\"1\":\"2\"}}").status());
+                assertEquals(404, post(runtime, "/api/v1/plans/fix-relay/decisions/" + unknownDecision + "/answer", "{}").status());
+                assertEquals(404, post(runtime, "/api/v1/plans/fix-relay/decisions/" + unknownDecision + "/withdraw", "{\"revision\":1}").status());
+                assertEquals(400, post(runtime, "/api/v1/plans/session-log/decisions/WR-3/answer", "{invalid").status());
             }
         }
     }
@@ -304,7 +334,7 @@ class DecisionsScenarioTest {
         void answeredElsewhere() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK
                          + "#decisions.answered-elsewhere")) {
-                assertEquals(404, get(runtime, "/api/v1/decisions/Q-007").status());
+                assertEquals(404, get(runtime, "/api/v1/plans/fix-relay/decisions/Q-007").status());
                 var list = (List<?>) JsonTree.parse(get(runtime, "/api/v1/decisions").body());
                 assertEquals(7, list.size());
             }
@@ -327,7 +357,7 @@ class DecisionsScenarioTest {
         @Test
         @DisplayName("an answer on the Unix socket is the terminal's, and names no device whatever the body says")
         void answerWithoutDevice() throws Exception {
-            var data = answeredData("{\"option\":\"2\",\"channel\":\"web\"}");
+            var data = answeredData("{\"revision\":1,\"option\":\"2\",\"channel\":\"web\"}");
 
             assertAll(
                     () -> assertEquals("Q-007", data.get("id")),
@@ -340,7 +370,7 @@ class DecisionsScenarioTest {
         void answerWithDevice() throws Exception {
             var device = Generators.letterStrings(3, 12).next();
 
-            var data = answeredData("{\"option\":\"2\",\"channel\":\"web\",\"device\":\"" + device + "\"}");
+            var data = answeredData("{\"revision\":1,\"option\":\"2\",\"channel\":\"web\",\"device\":\"" + device + "\"}");
 
             assertAll(
                     () -> assertEquals("cli", data.get("channel"), "the channel is the listener's"),
@@ -355,7 +385,7 @@ class DecisionsScenarioTest {
                     assertTrue(exchange.isEventStream());
                     var sse = exchange.events();
 
-                    assertEquals(200, post(runtime, "/api/v1/decisions/Q-007/answer", answer).status());
+                    assertEquals(200, post(runtime, "/api/v1/plans/fix-relay/decisions/Q-007/answer", answer).status());
 
                     // The stream stays open, so a missing event would block the read: the wait is bounded, and
                     // leaving the try closes the exchange, which ends a read still waiting.
@@ -382,8 +412,8 @@ class DecisionsScenarioTest {
         @DisplayName("leaves the decision out and keeps the replacement")
         void withdrawn() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#decisions.withdrawn")) {
-                assertEquals(404, get(runtime, "/api/v1/decisions/Q-007").status());
-                assertEquals(200, get(runtime, "/api/v1/decisions/Q-009").status());
+                assertEquals(404, get(runtime, "/api/v1/plans/fix-relay/decisions/Q-007").status());
+                assertEquals(200, get(runtime, "/api/v1/plans/drop-legacy-api/decisions/Q-009").status());
             }
         }
 
@@ -406,11 +436,11 @@ class DecisionsScenarioTest {
         @DisplayName("an unknown decision is scope_not_found when read, answered, withdrawn, or interpreted")
         void unknownDecision() throws Exception {
             try (var runtime = MockRuntime.start(STATE)) {
-                var unknown = "/api/v1/decisions/Q-" + Generators.integers(500, 999).next();
+                var unknown = "/api/v1/plans/fix-relay/decisions/Q-" + Generators.integers(500, 999).next();
                 var refusals = List.of(
                         get(runtime, unknown),
-                        post(runtime, unknown + "/answer", JsonTree.write(Map.of("option", "1"))),
-                        post(runtime, unknown + "/withdraw", "{}"),
+                        post(runtime, unknown + "/answer", JsonTree.write(Map.of("revision", 1, "option", "1"))),
+                        post(runtime, unknown + "/withdraw", "{\"revision\":1}"),
                         post(runtime, unknown + "/interpret", JsonTree.write(Map.of("words", "rebase"))));
                 for (var refusal : refusals) {
                     assertEquals(404, refusal.status());
@@ -420,15 +450,57 @@ class DecisionsScenarioTest {
             }
         }
 
+        @ParameterizedTest(name = "{0}")
+        @CsvSource({"Q-007/answer, option, 1", "Q-007/answer, action, later", "Q-007/withdraw, note, n",
+                "WR-2/answer, action, waive"})
+        @DisplayName("an act against an older revision is refused conflict with the current one and records nothing")
+        void olderRevision(String act, String member, String value) throws Exception {
+            try (var runtime = MockRuntime.start(STATE)) {
+                var id = act.substring(0, act.indexOf('/'));
+                var path = "/api/v1/plans/fix-relay/decisions/";
+                var shown = JsonTree.asObject(JsonTree.parse(get(runtime, path + id).body()));
+                var changed = new LinkedHashMap<>(Objects.requireNonNull(shown));
+                changed.put("revision", 2);
+                runtime.engine().addDecisionAndBroadcast(DecisionEnvelope.fromMap(changed));
+
+                var refused = post(runtime, path + act, JsonTree.write(Map.of("revision", 1, member, value,
+                        "reason", Generators.letterStrings(4, 12).next())));
+
+                var body = JsonTree.asObject(JsonTree.parse(refused.body()));
+                assertAll(
+                        () -> assertEquals(409, refused.status()),
+                        () -> assertEquals("conflict", JsonTree.string(body, "error")),
+                        () -> assertEquals(2, JsonTree.integer(body, "revision")),
+                        () -> assertEquals(200, get(runtime, path + id).status(), "it stays open"));
+            }
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"answer", "withdraw"})
+        @DisplayName("an act that names no revision is refused and records nothing")
+        void withoutRevision(String act) throws Exception {
+            try (var runtime = MockRuntime.start(STATE)) {
+                var path = "/api/v1/plans/fix-relay/decisions/Q-007";
+
+                var refused = post(runtime, path + "/" + act, JsonTree.write(Map.of("option", "1")));
+
+                assertAll(
+                        () -> assertEquals(400, refused.status()),
+                        () -> assertEquals(ApiErrorCode.INVALID_ARGUMENTS,
+                                ApiErrorCode.fromWireOrNull(errorOf(refused))),
+                        () -> assertEquals(200, get(runtime, path).status(), "it stays open"));
+            }
+        }
+
         @Test
         @DisplayName("a body that is no answer object is refused and chooses nothing for the operator")
         void unreadableAnswer() throws Exception {
             try (var runtime = MockRuntime.start(STATE)) {
-                var unreadable = post(runtime, "/api/v1/decisions/Q-007/answer",
+                var unreadable = post(runtime, "/api/v1/plans/fix-relay/decisions/Q-007/answer",
                         "{" + Generators.letterStrings(4, 12).next());
                 assertEquals(400, unreadable.status());
                 assertEquals(ApiErrorCode.INVALID_ARGUMENTS, ApiErrorCode.fromWireOrNull(errorOf(unreadable)));
-                assertEquals(200, get(runtime, "/api/v1/decisions/Q-007").status(),
+                assertEquals(200, get(runtime, "/api/v1/plans/fix-relay/decisions/Q-007").status(),
                         "the decision stays open");
             }
         }
@@ -437,13 +509,13 @@ class DecisionsScenarioTest {
         @DisplayName("an answer that names no choice is refused and the decision stays open")
         void answerWithoutChoice() throws Exception {
             try (var runtime = MockRuntime.start(STATE)) {
-                var noChoice = post(runtime, "/api/v1/decisions/Q-007/answer",
-                        JsonTree.write(Map.of("channel", "cli",
+                var noChoice = post(runtime, "/api/v1/plans/fix-relay/decisions/Q-007/answer",
+                        JsonTree.write(Map.of("revision", 1, "channel", "cli",
                                 "note", Generators.letterStrings(4, 12).next())));
 
                 assertEquals(400, noChoice.status());
                 assertEquals(ApiErrorCode.INVALID_ARGUMENTS, ApiErrorCode.fromWireOrNull(errorOf(noChoice)));
-                assertEquals(200, get(runtime, "/api/v1/decisions/Q-007").status(),
+                assertEquals(200, get(runtime, "/api/v1/plans/fix-relay/decisions/Q-007").status(),
                         "an answer that chooses nothing leaves the decision open");
             }
         }
@@ -452,12 +524,12 @@ class DecisionsScenarioTest {
         @DisplayName("words that are no object are refused, words under own_words are read")
         void interpretBody() throws Exception {
             try (var runtime = MockRuntime.start(STATE)) {
-                var unreadable = post(runtime, "/api/v1/decisions/Q-007/interpret",
+                var unreadable = post(runtime, "/api/v1/plans/fix-relay/decisions/Q-007/interpret",
                         "[\"" + Generators.letterStrings(4, 12).next() + "\"]");
                 assertEquals(400, unreadable.status());
                 assertEquals(ApiErrorCode.INVALID_ARGUMENTS, ApiErrorCode.fromWireOrNull(errorOf(unreadable)));
 
-                var ownWords = post(runtime, "/api/v1/decisions/Q-007/interpret",
+                var ownWords = post(runtime, "/api/v1/plans/fix-relay/decisions/Q-007/interpret",
                         JsonTree.write(Map.of("own_words", "neither, squash it")));
                 assertEquals(200, ownWords.status());
                 assertEquals(InterpretationType.OWN_OPTION,
@@ -467,31 +539,8 @@ class DecisionsScenarioTest {
     }
 
     @Nested
-    @DisplayName("The question and plan forms of a decision")
+    @DisplayName("The plan form of a decision, and a waiver put off")
     class OtherForms {
-
-        @Test
-        @DisplayName("a question is read at its own path and only its answers act answers it")
-        void questionPath() throws Exception {
-            try (var runtime = MockRuntime.start(STATE)) {
-                var read = DecisionEnvelope.fromJson(get(runtime, "/api/v1/questions/Q-007").bodyText());
-                assertEquals("Q-007", read.id());
-
-                var noAct = "/api/v1/questions/Q-007/" + Generators.letterStrings(4, 10).next().toLowerCase();
-                assertEquals(404, post(runtime, noAct, JsonTree.write(Map.of("option", "2"))).status());
-                assertEquals(200, get(runtime, "/api/v1/decisions/Q-007").status(),
-                        "a request that names no answer leaves the question open");
-
-                var option = String.valueOf(Generators.integers(1, 3).next());
-                var answered = post(runtime, "/api/v1/questions/Q-007/answers",
-                        JsonTree.write(Map.of("option", option, "channel", "cli")));
-                assertEquals(200, answered.status());
-                var body = JsonTree.asObject(JsonTree.parse(answered.body()));
-                assertEquals("answered", JsonTree.string(body, "status"));
-                assertEquals(option, JsonTree.string(body, "answer"));
-                assertEquals(404, get(runtime, "/api/v1/questions/Q-007").status());
-            }
-        }
 
         @Test
         @DisplayName("serves a plan's decisions at the plan's path and answers one there in own words")
@@ -507,7 +556,7 @@ class DecisionsScenarioTest {
                         get(runtime, "/api/v1/plans/fix-relay/decisions/Q-007").bodyText()).id());
                 var words = "words " + Generators.letterStrings(4, 12).next();
                 var answered = post(runtime, "/api/v1/plans/fix-relay/decisions/Q-007/answer",
-                        JsonTree.write(Map.of("words", words, "channel", "cli")));
+                        JsonTree.write(Map.of("revision", 1, "words", words, "channel", "cli")));
                 assertEquals(200, answered.status());
                 assertEquals(words, JsonTree.string(JsonTree.asObject(JsonTree.parse(answered.body())), "answer"));
                 assertEquals(404, get(runtime, "/api/v1/plans/fix-relay/decisions/Q-007").status());
@@ -518,20 +567,20 @@ class DecisionsScenarioTest {
         @DisplayName("a waiver put off for later stays open and is then declined with its reason")
         void waiverLaterThenDeclined() throws Exception {
             try (var runtime = MockRuntime.start(STATE)) {
-                var later = post(runtime, "/api/v1/decisions/WR-2/answer",
-                        JsonTree.write(Map.of("option", "later")));
+                var later = post(runtime, "/api/v1/plans/fix-relay/decisions/WR-2/answer",
+                        JsonTree.write(Map.of("revision", 1, "option", "later")));
                 assertEquals(200, later.status());
                 assertEquals("open", JsonTree.string(JsonTree.asObject(JsonTree.parse(later.body())), "status"));
-                assertEquals(200, get(runtime, "/api/v1/decisions/WR-2").status());
+                assertEquals(200, get(runtime, "/api/v1/plans/fix-relay/decisions/WR-2").status());
 
                 var reason = Generators.letterStrings(4, 12).next();
-                var declined = post(runtime, "/api/v1/decisions/WR-2/answer",
-                        JsonTree.write(Map.of("action", "decline", "reason", reason)));
+                var declined = post(runtime, "/api/v1/plans/fix-relay/decisions/WR-2/answer",
+                        JsonTree.write(Map.of("revision", 1, "action", "decline", "reason", reason)));
                 assertEquals(200, declined.status());
                 var body = JsonTree.asObject(JsonTree.parse(declined.body()));
                 assertEquals("declined", JsonTree.string(body, "status"));
                 assertEquals(reason, JsonTree.string(body, "reason"));
-                assertEquals(404, get(runtime, "/api/v1/decisions/WR-2").status());
+                assertEquals(404, get(runtime, "/api/v1/plans/fix-relay/decisions/WR-2").status());
             }
         }
     }
@@ -543,13 +592,13 @@ class DecisionsScenarioTest {
             var unknown = Generators.letterStrings(1, 8).next().toLowerCase();
             var action = MockRuntimeEngine.WAIVER_ACTIONS.contains(unknown) ? unknown + "x" : unknown;
 
-            var refused = post(runtime, "/api/v1/decisions/WR-2/answer",
-                    JsonTree.write(Map.of("action", action, "reason", Generators.letterStrings(4, 12).next())));
+            var refused = post(runtime, "/api/v1/plans/fix-relay/decisions/WR-2/answer",
+                    JsonTree.write(Map.of("revision", 1, "action", action, "reason", Generators.letterStrings(4, 12).next())));
 
             assertEquals(400, refused.status());
             assertEquals("invalid_arguments",
                     JsonTree.string(JsonTree.asObject(JsonTree.parse(refused.body())), "error"));
-            assertEquals(200, get(runtime, "/api/v1/decisions/WR-2").status(), "the request stays open");
+            assertEquals(200, get(runtime, "/api/v1/plans/fix-relay/decisions/WR-2").status(), "the request stays open");
         }
     }
 
@@ -557,13 +606,13 @@ class DecisionsScenarioTest {
     @DisplayName("refuses a waiver answer that names no action, and grants nothing")
     void waiverWithoutAnActionIsRefused() throws Exception {
         try (var runtime = MockRuntime.start(STATE)) {
-            var refused = post(runtime, "/api/v1/decisions/WR-2/answer",
-                    JsonTree.write(Map.of("reason", Generators.letterStrings(4, 12).next())));
+            var refused = post(runtime, "/api/v1/plans/fix-relay/decisions/WR-2/answer",
+                    JsonTree.write(Map.of("revision", 1, "reason", Generators.letterStrings(4, 12).next())));
 
             assertEquals(400, refused.status());
             assertEquals("invalid_arguments",
                     JsonTree.string(JsonTree.asObject(JsonTree.parse(refused.body())), "error"));
-            assertEquals(200, get(runtime, "/api/v1/decisions/WR-2").status(), "the request stays open");
+            assertEquals(200, get(runtime, "/api/v1/plans/fix-relay/decisions/WR-2").status(), "the request stays open");
         }
     }
 
@@ -572,17 +621,24 @@ class DecisionsScenarioTest {
     void addedDecision() throws Exception {
         try (var runtime = MockRuntime.start(STATE)) {
             var decisionId = "Q-" + Generators.integers(500, 999).next();
+            var plan = Generators.letterStrings(4, 10).next();
             var custom = new DecisionEnvelope(decisionId, 1, Generators.letterStrings(4, 10).next(), null,
-                    "plan " + Generators.letterStrings(4, 10).next(),
+                    "plan " + plan,
                     DecisionScope.PLAN, "refine", "planner", "plan", Reversibility.REVERSIBLE,
-                    null, null, List.of(), Instant.now(), false, null, null, null, null, null, null);
+                    null, null, List.of(), Instant.now(), false, null, null, null, null, null, null, null);
             runtime.engine().addDecisionAndBroadcast(custom);
-            assertEquals(200, get(runtime, "/api/v1/decisions/" + decisionId).status());
+            assertEquals(200, get(runtime, "/api/v1/plans/" + plan + "/decisions/" + decisionId).status());
         }
     }
 
+    /** A decision of a start's entry; no scenario state holds one. */
+    private static DecisionEnvelope ofAnEntry(String entryId, String id) throws Exception {
+        return DecisionEnvelope.fromMap(Map.of("id", id, "title", Generators.letterStrings(4, 10).next(),
+                "scope", "entry", "subject", "start in pm-mcp-clients", "address", entryId + "/" + id));
+    }
+
     private static DecisionInterpretation interpret(MockRuntime runtime, String words) throws Exception {
-        var response = post(runtime, "/api/v1/decisions/Q-007/interpret",
+        var response = post(runtime, "/api/v1/plans/fix-relay/decisions/Q-007/interpret",
                 JsonTree.write(Map.of("words", words)));
         assertEquals(200, response.status());
         return DecisionInterpretation.fromJson(response.bodyText());

@@ -13678,7 +13678,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         // The channel is the listener's, never a request's own default (PLAN-132 D5), and so is the
         // device an answer on the web listener came from.
-        answerReq = new DecisionAnswerRequest(answerReq.partAnswers(), answerReq.option(), answerReq.ownWords(),
+        answerReq = new DecisionAnswerRequest(answerReq.revision(), answerReq.partAnswers(), answerReq.option(), answerReq.ownWords(),
                 answerReq.note(), answerReq.action(), answerReq.reason(), isWeb ? CHANNEL_WEB : CHANNEL_CLI,
                 isWeb ? webListenerDevice() : null, answerReq.requestId());
 
@@ -13876,7 +13876,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 removed.scope(), removed.askingPhase(), removed.askingRole(), removed.blocks(),
                 removed.reversibility(), "The role implement asked anew after " + decisionId,
                 removed.evidence(), removed.parts(), Instant.now(), false, null, null, null,
-                removed.project(), removed.plan(), null
+                removed.project(), removed.plan(), null, null
         );
         synchronized (decisionsLock) {
             openDecisions.put(DECISION_ASKED_ANEW, replacement);

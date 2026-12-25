@@ -1466,7 +1466,6 @@ describe('chat store and follow lifecycle', () => {
     expect(chatRoutesFor({ kind: 'entry', id: 'ent-1' }).chatPath).toBe(
       '/api/v1/entries/ent-1/chat',
     );
-    expect(chatRoutesFor({ kind: 'decision', id: 'Q-1' }).streamPath).toBe('/api/v1/events');
     expect(
       chatRoutesFor({ kind: 'decision', id: 'Q-1', scope: { kind: 'plan', id: 'p1' } }).chatPath,
     ).toBe('/api/v1/plans/p1/decisions/Q-1/chat');
@@ -1484,13 +1483,6 @@ describe('chat store and follow lifecycle', () => {
         scope: { kind: 'workspace', projectId: 'proj-a' },
       }).streamPath,
     ).toBe('/api/v1/projects/proj-a/workspace/events');
-    expect(
-      chatRoutesFor({ kind: 'decision', id: 'Q-1', scope: { kind: 'machine' } }).streamPath,
-    ).toBe('/api/v1/machine/events');
-
-    expect(storageKeyForDraft({ kind: 'decision', id: 'Q-1', scope: { kind: 'machine' } })).toBe(
-      'pm_chat_draft:decision:machine:Q-1',
-    );
     expect(
       storageKeyForDraft({
         kind: 'decision',

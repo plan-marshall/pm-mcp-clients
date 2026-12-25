@@ -2160,7 +2160,7 @@ class WorkChatDialogueTest {
         @DisplayName("a decision named by a reply gets its status line, no act, and o opens it")
         void decisionStatusLineAndOpen() throws Exception {
             var outcome = runWithReply("{\"kind\":\"decision\",\"id\":\"Q-007\"}", ENVELOPE,
-                                "/api/v1/decisions/Q-007", "o\n");
+                                "/api/v1/plans/fix-relay/decisions/Q-007", "o\n");
             assertAll(
                                 () -> assertTrue(outcome.text().contains(
                                                     "\u25c6 Q-007 \u00b7 open \u00b7 blocks the plan"), outcome.text()),
@@ -2233,7 +2233,7 @@ class WorkChatDialogueTest {
         @DisplayName("a message that only begins with o is a message, never o <id>")
         void openIdDoesNotSwallowAMessage() throws Exception {
             var outcome = runWithReply("{\"kind\":\"decision\",\"id\":\"Q-007\"}", ENVELOPE,
-                                "/api/v1/decisions/Q-007", "o well, what about it\n\nq\n");
+                                "/api/v1/plans/fix-relay/decisions/Q-007", "o well, what about it\n\nq\n");
             assertAll(
                                 () -> assertNull(outcome.target(), outcome.text()),
                                 () -> assertFalse(outcome.text().contains("No status line to open."),
@@ -2281,7 +2281,7 @@ class WorkChatDialogueTest {
                                 + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
                                 + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
                                 + "\"turns\":[]}";
-            fixture.start((request, response) -> {
+            fixture.start(OpenDecisions.listing((request, response) -> {
                 var path = request.target();
                 if (path.equals("/api/v1/plans/" + subject + "/events")) {
                     try (var stream = response.events(200)) {
@@ -2306,12 +2306,12 @@ class WorkChatDialogueTest {
                     turnPosted.countDown();
                 } else if (path.endsWith("/chat")) {
                     response.json(200, chat);
-                } else if ("/api/v1/decisions/Q-007".equals(path)) {
+                } else if ("/api/v1/plans/fix-relay/decisions/Q-007".equals(path)) {
                     response.json(200, ENVELOPE);
                 } else {
                     response.send(404, null, "");
                 }
-            });
+            }, "/api/v1/plans/fix-relay/decisions/Q-007"));
             var out = new StringWriter();
             var exitRef = new AtomicInteger(-1);
             try (var term = VirtualScreenTerminal.create(160, 40)) {
@@ -2404,7 +2404,7 @@ class WorkChatDialogueTest {
         @DisplayName("o with an id opens that target, and a decision's line offers none of its acts")
         void openByIdAndNoTargetActs() throws Exception {
             var outcome = runWithReply("{\"kind\":\"decision\",\"id\":\"Q-007\"}", ENVELOPE,
-                                "/api/v1/decisions/Q-007", "o Q-007\n");
+                                "/api/v1/plans/fix-relay/decisions/Q-007", "o Q-007\n");
             assertAll(
                                 () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", "Q-007", null),
                                                     outcome.target()),
@@ -2446,7 +2446,7 @@ class WorkChatDialogueTest {
                                 + "\"status\":\"complete\",\"format\":\"plain\",\"untrusted\":false,"
                                 + "\"text\":\"answer\",\"steps\":[],\"refs\":[" + ref + "],"
                                 + "\"at\":\"2026-10-16T10:00:01Z\"}]}";
-            fixture.start((request, response) -> {
+            fixture.start(OpenDecisions.listing((request, response) -> {
                 var target = request.target();
                 if (target.endsWith("/chat/turns")) {
                     path.incrementAndGet();
@@ -2464,7 +2464,7 @@ class WorkChatDialogueTest {
                 } else {
                     response.send(404, null, "");
                 }
-            });
+            }, "/api/v1/plans/fix-relay/decisions/Q-007"));
             var out = new StringWriter();
             WorkChatDialogue.Outcome outcome;
             try (var term = VirtualScreenTerminal.create(160, 40)) {

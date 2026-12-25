@@ -610,7 +610,6 @@ class MockRuntimeEngineTest {
                 "/api/v1/machine/needs-operator",
                 "/api/v1/workflows",
                 "/api/v1/decisions",
-                "/api/v1/questions",
                 "/api/v1/system",
                 "/api/v1/operator/runtime/stop",
                 "/api/v1/runtime/stop",
@@ -3176,9 +3175,9 @@ class MockRuntimeEngineTest {
             // credential exclusion of the guard keeps its secret body out of the act log.
             send(recordingEngine, "PUT", CREDENTIAL_PATH_WITH_DECISION_SEGMENT, auth,
                     "{\"token\":\"secret\"}".getBytes(StandardCharsets.UTF_8), false);
-            send(recordingEngine, "POST", "/api/v1/decisions/d-1/chat", auth,
+            send(recordingEngine, "POST", "/api/v1/plans/p-1/decisions/d-1/chat", auth,
                     "{\"message\":\"hello\"}".getBytes(StandardCharsets.UTF_8), false);
-            send(recordingEngine, "POST", "/api/v1/questions/q-1/answer", auth,
+            send(recordingEngine, "POST", "/api/v1/plans/p-1/decisions/q-1/answer", auth,
                     "{\"answer\":\"yes\"}".getBytes(StandardCharsets.UTF_8), false);
 
             var actsResponse = send(recordingEngine, "GET", "/mock/acts", Map.of(), new byte[0], false);
@@ -3194,12 +3193,12 @@ class MockRuntimeEngineTest {
 
             var chatAct = JsonTree.asObject(acts.get(1));
             assertNotNull(chatAct);
-            assertEquals("/api/v1/decisions/d-1/chat", chatAct.get("path"));
+            assertEquals("/api/v1/plans/p-1/decisions/d-1/chat", chatAct.get("path"));
             assertFalse(chatAct.containsKey("body"), "decision chat body must not be recorded in acts");
 
             var answerAct = JsonTree.asObject(acts.get(2));
             assertNotNull(answerAct);
-            assertEquals("/api/v1/questions/q-1/answer", answerAct.get("path"));
+            assertEquals("/api/v1/plans/p-1/decisions/q-1/answer", answerAct.get("path"));
             assertTrue(answerAct.containsKey("body"), "decision answer body must be recorded in acts");
         }
     }

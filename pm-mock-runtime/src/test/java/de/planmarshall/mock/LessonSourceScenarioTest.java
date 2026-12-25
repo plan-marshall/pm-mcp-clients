@@ -115,12 +115,18 @@ class LessonSourceScenarioTest {
             assertEquals("audience_mismatch", release(client, auth, "les-0009", 409).reason());
             assertEquals("unavailable", release(client, auth, "les-0012", 409).reason());
             assertEquals(404, client.send(releaseRequest(auth, "les-9999")).status());
+            assertEquals(400, client.send(HttpRequest.json("POST", "/api/v1/projects/" + PROJECT
+                    + "/actions/lesson_release", "{}").withHeader("Authorization", auth)).status(),
+                    "an act that names no lesson");
+            assertEquals(404, client.send(HttpRequest.json("POST", "/api/v1/projects/" + PROJECT
+                    + "/sources/lessons/les-0007/release", "{}").withHeader("Authorization", auth)).status(),
+                    "no route of its own");
         }
     }
 
     private static HttpRequest releaseRequest(String auth, String lessonId) {
-        return HttpRequest.json("POST", "/api/v1/projects/" + PROJECT + "/sources/lessons/" + lessonId + "/release",
-                "{}").withHeader("Authorization", auth);
+        return HttpRequest.json("POST", "/api/v1/projects/" + PROJECT + "/actions/lesson_release",
+                JsonTree.write(Map.of("lesson_id", lessonId))).withHeader("Authorization", auth);
     }
 
     private static LessonReleaseResult release(UnixSocketHttpClient client, String auth, String lessonId, int status)
