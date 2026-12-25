@@ -80,6 +80,8 @@ although every step succeeded, and the command after it is then not run: read th
 3. `plan-marshall:runbook-lane:runbook_lane resolve --spec <spec>`. Take every value from it: plan id, worktree, body
    slot, progress file, landing file, reviewers and trigger comments, commit trailer, inbox commands, Sonar project key
    and wait budget. Its build timeout is not passed on (_Builds_). Stop if it does not report `sonar: configured`.
+   Use its names unchanged: the inbox commands take the `sender_id` (`rb-<plan>`), not the plan id, and `review-gate`
+   takes the `bot` value of `required_bots` (`coderabbit`), not the login of the account (`coderabbitai`).
    `spec_differ: true` says that the copy you were given and the one `spec_source` names differ: compare them, and
    name in the landing a difference that is more than wording.
 4. The main checkout must be clean. `git fetch origin main`, then
@@ -106,9 +108,10 @@ although every step succeeded, and the command after it is then not run: read th
 - A terminal `timeout` means the build ran past its bound. That happens for a command the project has not measured (the
   default is 300 s), for a measured one the plan has made longer, as a new module does, and for any command while other
   builds load the machine, as a second session does: the bound comes from a measured duration, which a loaded machine
-  exceeds. Run it once more with an explicit higher `--timeout`; the end of the log says whether a test had failed by
-  then: a failed test is a failure to fix before the retry, never one a green retry passes over. Never blindly retry a
-  `killed` one.
+  exceeds (`verify -Ppre-commit` was ended at 597 s that way). When you know before the start that other builds are
+  running, give `verify -Ppre-commit` `--timeout 1800` at once. After a `timeout`, run it once more with an explicit
+  higher `--timeout`; the end of the log says whether a test had failed by then: a failed test is a failure to fix
+  before the retry, never one a green retry passes over. Never blindly retry a `killed` one.
 - A run of the tests of one module is the one build that takes a `--timeout` from the start:
   `"test -pl <module> -am -Dsurefire.failIfNoSpecifiedTests=false -Dtest=<pattern>" --timeout 900`. Without `-am` the
   modules below come from `~/.m2`, stale or missing, and the build does not compile; with it, the surefire flag lets
@@ -170,6 +173,13 @@ although every step succeeded, and the command after it is then not run: read th
    never stop it and never take another port. All green at the head. Before every run of this gate,
    `git fetch origin main` and merge it when it moved as gate 6 says, so that one run of the builds covers your change
    and the merge.
+   - `verify` runs no integration test (`*IT`), with or without `pre-commit`; the checks of the pull request do. When
+     the change touches what an `*IT` covers (a text, prompt, key or exit code of a packaged client, a scenario or
+     route of the mock), run those of the module before the push: `"verify -Pintegration-tests -pl <module> -am
+     -Dsurefire.failIfNoSpecifiedTests=false -Dtest=NoSuchTest -Dfailsafe.failIfNoSpecifiedTests=false
+     -Dit.test=<pattern>" --timeout 1800`. The `-Dtest` that matches nothing leaves out the unit tests, which this gate
+     has run. Read the count at the end of the log. An `*IT` that still typed an old key and expected an old text
+     failed only in the checks, which cost another round of them.
 2. Have one fresh agent, with `plan-marshall:persona-code-reviewer` loaded, check the diff against every "Done when" and
    against the Sonar rules gate 5 lists as shown by no local build. When the change adds state that is kept from one
    call to the next, ask it also for every place that state is dropped or rebuilt, and for what each leaves behind when
@@ -197,6 +207,10 @@ although every step succeeded, and the command after it is then not run: read th
    comment is the record. The `unresolved` of `ci pr comments` is no count of threads: it counts the review bodies and
    the comments on the pull request too, and has read 6 with every thread resolved. The open threads are
    `unresolved_review_threads` of `review-gate`.
+   - Before you follow a comment that asks for another wording or behaviour, look for the place in the sources the plan
+     implements: the spec, the design documents and the finding itself in the assessment or report the spec cites, not
+     the spec alone. Where they ask for what the change does, keep it and answer with the place. A comment followed
+     without that look undid a finding of the plan, in the design documents too, and cost a pull request of its own.
    - Post the replies one after the other, never in parallel: parallel ones ended in a pending review, which nobody else
      sees. The error names its id; `ci pr submit-review --review-id <id>` publishes it.
    - Resolve a thread only after the reviewer has answered your reply, and read that answer: three fixes in threads
@@ -254,6 +268,14 @@ although every step succeeded, and the command after it is then not run: read th
        - `java:S1192`, a string literal repeated in one file: give it a constant.
        - `java:S4144`, two methods with the same body, also two parameterized tests that differ in their values only:
          make them one test, or give each the shape its case needs.
+       - `java:S1117`, a local variable with the name of a field: rename the variable.
+       - `java:S4449`, a value that can be null passed to a parameter that is not `@Nullable`, and `java:S2637`, null
+         where the type says never null: check the value before, or declare `@Nullable` where null is meant.
+       - `java:S127`, a loop counter changed in the body of its `for`: use a `while` loop.
+       - `java:S1643`, a string put together with `+=` in a loop: use a `StringBuilder` or a joining collector.
+       - `java:S2677`, a `read` whose result is not used: use the result.
+       - `java:S2692`, `indexOf(…) > 0`, which leaves out a match at the start: compare with `>= 0` or `== -1`, or say
+         with another method that the start is meant to be left out.
 6. If `origin/main` moved in a path outside `.plan/orchestrator/`, or the pull request reports a conflict, merge it into
    the branch and pass gates 1 and 3 to 5 again, and gate 2 as well when the merge needed a conflict resolved. A move
    confined to the orchestrator ledger needs no merge: it brings no source, and the merge queue builds the merge. Read
