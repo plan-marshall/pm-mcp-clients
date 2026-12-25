@@ -1,3 +1,7 @@
+import { vi } from 'vitest';
+import { apiClient } from '../api/client';
+import { runtimeStore } from '../stores/runtime';
+import { chooseVoiceMethod } from '../voice/preferences';
 import type { OpenSource, SampleSource } from '../voice/recorder';
 
 /**
@@ -55,4 +59,78 @@ export class FakeMicrophone {
       this.deliver(Array.from({ length: channels }, () => samples.slice()));
     }
   }
+}
+
+/** @param field a text area @returns its microphone button, or `null` where the field has none. */
+export function microphoneOf(field: HTMLElement): HTMLElement | null {
+  const frame = field.closest('.compose, .field') ?? field.parentElement;
+  return frame?.querySelector<HTMLElement>('[data-testid="voice-start"]') ?? null;
+}
+
+/**
+ * Lets this machine and this browser dictate with the local model, over a device that delivers what
+ * the test says into it. The test takes the globals back with `vi.unstubAllGlobals()`.
+ *
+ * @returns what a field sends when it is dictated into
+ */
+export function allowDictation(): {
+  sentFrom: (field: HTMLElement) => Promise<{ project?: string; language?: string }>;
+} {
+  const port: { onmessage: ((event: unknown) => void) | null } = { onmessage: null };
+  const track = { readyState: 'live', muted: false, stop: () => {} };
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      state = 'running';
+      sampleRate = 48_000;
+      destination = {};
+      audioWorklet = { addModule: async () => {} };
+      close = async () => {};
+      createMediaStreamSource = () => ({ connect: (next: unknown) => next });
+    },
+  );
+  vi.stubGlobal(
+    'AudioWorkletNode',
+    class {
+      port = port;
+      connect(next: unknown): unknown {
+        return next;
+      }
+    },
+  );
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: {
+      getUserMedia: async () => ({ getTracks: () => [track], getAudioTracks: () => [track] }),
+    },
+  });
+  const transcribe = vi.spyOn(apiClient, 'transcribe').mockResolvedValue('');
+  runtimeStore.update((state) => ({
+    ...state,
+    machineSpeech: { methods: [{ method: 'local', allowed: true, available: true }] },
+  }));
+  chooseVoiceMethod('local');
+  return {
+    async sentFrom(field) {
+      const before = transcribe.mock.calls.length;
+      const microphone = await vi.waitFor(() => {
+        const found = microphoneOf(field);
+        if (!found) throw new Error('The field has no microphone');
+        return found;
+      });
+      const frame = microphone.closest('.compose, .field') as HTMLElement;
+      const press = (testid: string) =>
+        frame.querySelector<HTMLElement>(`[data-testid="${testid}"]`)?.click();
+      microphone.click();
+      await vi.waitFor(() => {
+        if (!frame.querySelector('[data-testid="voice-time"]')) throw new Error('Not recording');
+      });
+      port.onmessage?.({ data: [new Float32Array(FakeMicrophone.BLOCK_FRAMES)] });
+      press('voice-stop');
+      await vi.waitFor(() => {
+        if (transcribe.mock.calls.length === before) throw new Error('Nothing was sent');
+      });
+      return transcribe.mock.calls[before][2];
+    },
+  };
 }

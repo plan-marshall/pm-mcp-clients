@@ -4,6 +4,7 @@ import path from 'node:path';
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import FindingsReviewModal from './FindingsReviewModal.svelte';
 import type { ReviewResource } from '../api/client';
+import { allowDictation } from '../test/voice';
 
 describe('FindingsReviewModal component', () => {
   const review: ReviewResource = {
@@ -106,7 +107,9 @@ describe('FindingsReviewModal component', () => {
       screen.getByTestId('review-item-F-0004').querySelector('.status-label--attention'),
     ).not.toBeNull();
     // In a list the state takes the fixed slot, so the dots stand one under the other.
-    expect(screen.getByTestId('review-item-F-0004').querySelector('.status-label--fixed')).not.toBeNull();
+    expect(
+      screen.getByTestId('review-item-F-0004').querySelector('.status-label--fixed'),
+    ).not.toBeNull();
     expect(document.querySelectorAll('.btn--secondary').length).toBeGreaterThanOrEqual(5);
     // One primary act: Finish.
     const primaries = document.querySelectorAll('.btn--primary');
@@ -224,7 +227,10 @@ describe('FindingsReviewModal component', () => {
   });
 
   it('draws the selected row of the register in the brand colours', () => {
-    const content = fs.readFileSync(path.resolve(__dirname, './FindingsReviewModal.svelte'), 'utf-8');
+    const content = fs.readFileSync(
+      path.resolve(__dirname, './FindingsReviewModal.svelte'),
+      'utf-8',
+    );
 
     expect(content).toMatch(
       /\.review-modal__row :global\(\.btn\[aria-current='true'\]\)\s*\{[^}]*border-color:\s*var\(--color-brand\)/,
@@ -279,6 +285,47 @@ describe('FindingsReviewModal component', () => {
     await fireEvent.click(screen.getByTestId('review-instruct'));
     expect(onEdit).toHaveBeenCalledWith('F-0004', 'name the transport');
   });
+
+  it.each([
+    ['an item', 'review-instruction', review],
+    [
+      'a drafted plan',
+      'review-plan-instruction',
+      {
+        ...review,
+        drafted_plan: {
+          plan_id: 'relay-cursor-fix',
+          objective: 'fix the cursor order',
+          deliverables: [],
+          surface: [],
+          dependencies: [],
+        },
+      },
+    ],
+  ])(
+    'takes a dictation into the instruction of %s, for its project',
+    async (_what, field, shown) => {
+      const { sentFrom } = allowDictation();
+      const onEdit = vi.fn();
+      render(FindingsReviewModal, {
+        props: {
+          epicId: 'relay-hardening',
+          project: 'pm-relay',
+          review: shown,
+          open: true,
+          onEdit,
+        },
+      });
+      await fireEvent.click(screen.getByTestId('review-item-F-0004'));
+      const act = field === 'review-instruction' ? 'review-edit' : 'review-promote';
+      await fireEvent.click(screen.getByTestId(act));
+
+      expect(await sentFrom(await screen.findByTestId(field))).toMatchObject({
+        project: 'pm-relay',
+      });
+      expect(onEdit).not.toHaveBeenCalled();
+    },
+  );
 
   it('drops a typed instruction when the review replaces the item it belonged to', async () => {
     const { rerender } = render(FindingsReviewModal, {

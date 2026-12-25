@@ -47,6 +47,7 @@ import {
   setChatTurn,
   startOnboardingAuto,
   stopRuntimeRecovery,
+  ensureMachineSpeech,
   loadMachineSettings,
   storeCredential,
   loadOnboardingState,
@@ -1741,9 +1742,11 @@ describe('the machine settings the store writes', () => {
   });
 
   it('answers the machine settings without waiting for the speech role', async () => {
-    // Arrange: a read of the role that never answers
+    // Arrange: a read of the role that does not answer before the settings do
+    let answerRole: (role: { methods: [] }) => void = () => {};
     vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({ revision: 6 } as never);
-    vi.spyOn(apiClient, 'getMachineSpeech').mockReturnValue(new Promise(() => {}));
+    const role = new Promise<{ methods: [] }>((resolve) => (answerRole = resolve));
+    vi.spyOn(apiClient, 'getMachineSpeech').mockReturnValue(role);
 
     // Act
     const settings = await loadMachineSettings();
@@ -1751,6 +1754,48 @@ describe('the machine settings the store writes', () => {
     // Assert
     expect(settings?.revision).toBe(6);
     expect(get(runtimeStore).machineSettings?.revision).toBe(6);
+    answerRole({ methods: [] });
+    await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual({ methods: [] }));
+  });
+
+  describe('the speech role for a page with a field to dictate into', () => {
+    const role = { methods: [{ method: 'local', allowed: true, available: true }] };
+
+    beforeEach(() => {
+      vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+      runtimeStore.update((s) => ({ ...s, machineSpeech: undefined }));
+    });
+
+    it('is read once, however many fields ask', async () => {
+      const speech = vi.spyOn(apiClient, 'getMachineSpeech').mockResolvedValue(role);
+      await Promise.all([ensureMachineSpeech(), ensureMachineSpeech()]);
+      await ensureMachineSpeech();
+      expect(speech).toHaveBeenCalledOnce();
+      expect(get(runtimeStore).machineSpeech).toEqual(role);
+    });
+
+    it('is read again by the next page after a read that failed', async () => {
+      const speech = vi
+        .spyOn(apiClient, 'getMachineSpeech')
+        .mockRejectedValueOnce(new Error('network_offline'))
+        .mockResolvedValue(role);
+      await ensureMachineSpeech();
+      await ensureMachineSpeech();
+      expect(speech).toHaveBeenCalledTimes(2);
+      expect(get(runtimeStore).machineSpeech).toEqual(role);
+    });
+
+    it.each(['machine.settings_changed', 'reset'])(
+      'is read again on %s, also where the settings cannot be read',
+      async (event) => {
+        const none = { methods: [] };
+        runtimeStore.update((s) => ({ ...s, machineSpeech: role }));
+        vi.spyOn(apiClient, 'getMachineSettings').mockRejectedValue(new Error('network_offline'));
+        vi.spyOn(apiClient, 'getMachineSpeech').mockResolvedValue(none);
+        handleRuntimeEvent(event, {});
+        await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual(none));
+      },
+    );
   });
 
   it('drops the answer of a read of the speech role that a later read overtook', async () => {

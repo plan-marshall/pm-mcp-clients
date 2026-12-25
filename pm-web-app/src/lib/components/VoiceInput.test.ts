@@ -1,0 +1,557 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import type { ComponentProps } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiClient, type SpeechMethodState } from '../api/client';
+import { currentLocale } from '../i18n';
+import { runtimeStore } from '../stores/runtime';
+import { FakeMicrophone } from '../test/voice';
+import VoiceFields from '../../test/fixtures/VoiceFieldsFixture.svelte';
+import { chooseVoiceLanguage, chooseVoiceMethod } from '../voice/preferences';
+
+const device = vi.hoisted(() => ({ current: null as unknown as FakeMicrophone }));
+
+vi.mock('../voice/microphone', () => ({
+  canRecord: () => true,
+  openMicrophone: (onsamples: (channels: readonly Float32Array[]) => void) =>
+    device.current.open(onsamples),
+}));
+
+const LOCAL: SpeechMethodState = { method: 'local', allowed: true, available: true };
+const LOCAL_ENGLISH: SpeechMethodState = { ...LOCAL, model: { english_only: true } };
+const PROVIDER: SpeechMethodState = { method: 'provider', allowed: true, available: true };
+const BROWSER: SpeechMethodState = { method: 'browser', allowed: true, available: true };
+
+function allow(...methods: SpeechMethodState[]): void {
+  runtimeStore.update((state) => ({ ...state, machineSpeech: { methods } }));
+}
+
+/** An answer of the runtime the test gives when it wants to. */
+function answers() {
+  const waiting: { resolve: (text: string) => void; reject: (error: unknown) => void }[] = [];
+  const transcribe = vi
+    .spyOn(apiClient, 'transcribe')
+    .mockImplementation(() => new Promise((resolve, reject) => waiting.push({ resolve, reject })));
+  return { transcribe, waiting };
+}
+
+function failure(reason?: string): Error {
+  return Object.assign(new Error('transcription_failed'), {
+    body: { error: 'transcription_failed', reason },
+  });
+}
+
+function renderFields(props: Partial<ComponentProps<typeof VoiceFields>> = {}) {
+  const names = { panel: 'Panel', composer: 'Composer', send: 'Send', prose: 'Prose' };
+  return render(VoiceFields, { names, ...props });
+}
+
+const prose = () => within(screen.getByTestId('prose-field'));
+const proseField = () => screen.getByTestId<HTMLTextAreaElement>('prose');
+const message = () => prose().getByTestId('voice-message').textContent;
+
+async function press(testid: string): Promise<void> {
+  await fireEvent.click(prose().getByTestId(testid));
+}
+
+/** Presses the microphone of the prose field and speaks one block into it. */
+async function dictate(): Promise<void> {
+  await press('voice-start');
+  await prose().findByTestId('voice-time');
+  device.current.block();
+}
+
+async function dictateAndStop(): Promise<void> {
+  await dictate();
+  await press('voice-stop');
+}
+
+describe('VoiceInput (PM-WF-24)', () => {
+  beforeEach(() => {
+    device.current = new FakeMicrophone();
+    chooseVoiceMethod('local');
+    chooseVoiceLanguage('');
+    currentLocale.set('en');
+    allow(LOCAL);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    runtimeStore.update((state) => ({ ...state, machineSpeech: undefined }));
+  });
+
+  describe('where it stands', () => {
+    it('offers the microphone by its name', () => {
+      renderFields();
+      expect(prose().getByRole('button', { name: 'Dictate' })).toBeVisible();
+    });
+
+    it.each([
+      ['not allowed', () => allow({ ...LOCAL, allowed: false })],
+      ['not available', () => allow({ ...LOCAL, available: false, reason: 'model_not_found' })],
+      ['not chosen for this browser', () => chooseVoiceMethod('off')],
+      ['another one than the chosen', () => allow(PROVIDER)],
+    ])('draws nothing where the method is %s', (_why, arrange) => {
+      arrange();
+      renderFields();
+      expect(screen.queryAllByTestId('voice-start')).toEqual([]);
+      expect(screen.queryAllByTestId('voice')).toEqual([]);
+    });
+
+    it('offers no recognition in a browser that has none', () => {
+      allow(BROWSER);
+      chooseVoiceMethod('browser');
+      renderFields();
+      expect(screen.queryAllByTestId('voice-start')).toEqual([]);
+    });
+
+    it('opens no microphone until it is pressed', () => {
+      renderFields();
+      expect(device.current.opened).toBe(0);
+    });
+  });
+
+  describe('a dictation', () => {
+    it('records, turns the recording into text and inserts it without sending', async () => {
+      const { transcribe, waiting } = answers();
+      const onsend = vi.fn();
+      const oninput = vi.fn();
+      renderFields({ onsend, oninput });
+
+      await dictate();
+      expect(prose().getByTestId('voice-time').textContent?.trim()).toBe('Recording · 0:00');
+      expect(prose().getByTestId('voice-level')).toHaveAttribute('aria-hidden', 'true');
+      await press('voice-stop');
+      expect(device.current.isOpen).toBe(false);
+      expect(prose().getByText('Turning it into text…')).toBeVisible();
+
+      waiting[0].resolve('Add a retry.');
+      await waitFor(() => expect(proseField()).toHaveValue('Add a retry.'));
+
+      const [method, recording, field] = transcribe.mock.calls[0];
+      expect(method).toBe('local');
+      expect(String.fromCharCode(...recording.subarray(0, 4))).toBe('RIFF');
+      expect(field).toEqual({ project: 'beta', language: '' });
+      expect(oninput).toHaveBeenCalledExactlyOnceWith('Add a retry.');
+      expect(onsend).not.toHaveBeenCalled();
+      expect(prose().getByTestId('voice-start')).toBeVisible();
+    });
+
+    it.each([
+      ['at the cursor', 'Fix the relay', 4, 4, 'Fix in the relay', 7],
+      ['over a selection', 'Fix a the relay', 4, 5, 'Fix in the relay', 6],
+      ['at the end', 'Done.', 5, 5, 'Done. in', 8],
+    ])('puts the text %s', async (_where, text, from, to, expected, cursor) => {
+      const { waiting } = answers();
+      renderFields({ text });
+      proseField().setSelectionRange(from, to);
+
+      await dictateAndStop();
+      waiting[0].resolve(' in ');
+
+      await waitFor(() => expect(proseField()).toHaveValue(expected));
+      expect(proseField().selectionStart).toBe(cursor);
+    });
+
+    it('inserts markup as the text it is', async () => {
+      const { waiting } = answers();
+      renderFields();
+      await dictateAndStop();
+      waiting[0].resolve('<img src=x onerror=alert(1)>');
+      await waitFor(() => expect(proseField()).toHaveValue('<img src=x onerror=alert(1)>'));
+      expect(document.querySelector('img')).toBeNull();
+    });
+
+    it('does not send from the composer either', async () => {
+      const { waiting } = answers();
+      const onsend = vi.fn();
+      renderFields({ onsend });
+      const [composer] = screen.getAllByTestId('voice-start');
+      await fireEvent.click(composer);
+      await screen.findByTestId('voice-time');
+      device.current.block();
+      await fireEvent.click(screen.getByTestId('voice-stop'));
+      waiting[0].resolve('Go on.');
+      await waitFor(() => expect(screen.getByTestId('composer')).toHaveValue('Go on.'));
+      expect(onsend).not.toHaveBeenCalled();
+    });
+
+    it('tells the changing level and time outside every live region', async () => {
+      renderFields();
+      await dictate();
+      for (const part of ['voice-time', 'voice-level']) {
+        expect(prose().getByTestId(part).closest('[role="status"], [aria-live]')).toBeNull();
+      }
+      expect(message()).toBe('');
+    });
+
+    it('moves the focus to the act that ends the recording and back to the field', async () => {
+      answers();
+      renderFields();
+      await press('voice-start');
+      await waitFor(() => expect(prose().getByTestId('voice-stop')).toHaveFocus());
+      await press('voice-cancel');
+      expect(proseField()).toHaveFocus();
+    });
+  });
+
+  describe('cancelling', () => {
+    it('drops the recording by the button', async () => {
+      const { transcribe } = answers();
+      renderFields();
+      await dictate();
+      await press('voice-cancel');
+      expect(device.current.isOpen).toBe(false);
+      expect(transcribe).not.toHaveBeenCalled();
+      expect(prose().getByTestId('voice-start')).toBeVisible();
+    });
+
+    it('drops it by Escape and leaves the panel around the field open', async () => {
+      const { transcribe } = answers();
+      const onclose = vi.fn();
+      renderFields({ onclose });
+      await dictate();
+
+      await fireEvent.keyDown(proseField(), { key: 'Escape' });
+      expect(device.current.isOpen).toBe(false);
+      expect(transcribe).not.toHaveBeenCalled();
+      expect(onclose).not.toHaveBeenCalled();
+
+      await fireEvent.keyDown(proseField(), { key: 'Escape' });
+      expect(onclose).toHaveBeenCalledOnce();
+    });
+
+    it('closes the microphone when the field leaves the page', async () => {
+      const view = renderFields();
+      await dictate();
+      view.unmount();
+      expect(device.current.isOpen).toBe(false);
+    });
+
+    it('drops a text that arrives once the field is about something else', async () => {
+      const { waiting } = answers();
+      const oninput = vi.fn();
+      const view = renderFields({ oninput });
+      await dictateAndStop();
+      await view.rerender({ subject: 'two' });
+      waiting[0].resolve('For the first.');
+      await waitFor(() => expect(prose().getByTestId('voice-start')).toBeVisible());
+      expect(oninput).not.toHaveBeenCalled();
+      expect(proseField()).toHaveValue('');
+    });
+
+    it('ends the recording of one field as its stop act when another begins', async () => {
+      const { transcribe } = answers();
+      renderFields();
+      const composer = screen.getAllByTestId('voice-start')[0];
+      await dictate();
+      await fireEvent.click(composer);
+      await waitFor(() => expect(device.current.opened).toBe(2));
+      expect(transcribe).toHaveBeenCalledOnce();
+      expect(transcribe.mock.calls[0][2]).toMatchObject({ project: 'beta' });
+      expect(screen.getAllByTestId('voice-time')).toHaveLength(1);
+    });
+  });
+
+  describe('what goes wrong', () => {
+    it('says how to allow a refused microphone, until the next start', async () => {
+      device.current.failure = new DOMException('no', 'NotAllowedError');
+      renderFields();
+      await press('voice-start');
+      await waitFor(() =>
+        expect(message()).toBe(
+          'This browser blocks the microphone. Allow it in the site settings of this browser.',
+        ),
+      );
+      await fireEvent.keyDown(proseField(), { key: 'a' });
+      expect(message()).not.toBe('');
+      expect(prose().getByTestId('voice-start')).toBeVisible();
+    });
+
+    it('says so where there is no microphone', async () => {
+      device.current.failure = new DOMException('no', 'NotFoundError');
+      renderFields();
+      await press('voice-start');
+      await waitFor(() => expect(message()).toBe('No sound from the microphone'));
+    });
+
+    it('keeps the recording of a failure for a second try with the same bytes', async () => {
+      const { transcribe, waiting } = answers();
+      renderFields();
+      await dictateAndStop();
+      waiting[0].reject(failure('error.local_transcription_unavailable.cause'));
+      await prose().findByTestId('voice-retry');
+      expect(message()).toMatch(/^Not turned into text: ./);
+      expect(message()).not.toContain('error.');
+
+      await press('voice-retry');
+      waiting[1].resolve('Second try.');
+      await waitFor(() => expect(proseField()).toHaveValue('Second try.'));
+      expect(transcribe.mock.calls[1][1]).toBe(transcribe.mock.calls[0][1]);
+    });
+
+    it.each([
+      [
+        'the reason the method gave',
+        failure('error.transcription_not_allowed.cause'),
+        'The machine or the project does not allow this method, its consent is not given, or the local model knows English only.',
+      ],
+      [
+        'the cause of the error where the reason is no text',
+        failure('no.such.key'),
+        'The local speech model or the speech provider failed; nothing of the recording was kept.',
+      ],
+    ])('names %s', async (_what, error, reason) => {
+      const { waiting } = answers();
+      renderFields();
+      await dictateAndStop();
+      waiting[0].reject(error);
+      await waitFor(() => expect(message()).toBe(`Not turned into text: ${reason}`));
+    });
+
+    it('drops the recording of a failure when it is discarded', async () => {
+      const { transcribe, waiting } = answers();
+      renderFields();
+      await dictateAndStop();
+      waiting[0].reject(failure());
+      await prose().findByTestId('voice-discard');
+      await press('voice-discard');
+      expect(message()).toBe('');
+      expect(prose().getByTestId('voice-start')).toBeVisible();
+      expect(transcribe).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ['a key', () => fireEvent.keyDown(proseField(), { key: 'a' })],
+      ['a press', () => fireEvent.pointerDown(proseField())],
+    ])('says that nothing was heard until %s', async (_what, act) => {
+      const { waiting } = answers();
+      const oninput = vi.fn();
+      renderFields({ oninput });
+      await dictateAndStop();
+      waiting[0].resolve(' ');
+      await waitFor(() => expect(message()).toBe('Nothing heard'));
+      expect(oninput).not.toHaveBeenCalled();
+      await act();
+      expect(message()).toBe('');
+    });
+
+    it('says that no sound arrives, takes it back, and ends with it', async () => {
+      vi.useFakeTimers();
+      const { transcribe } = answers();
+      renderFields();
+      await press('voice-start');
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(message()).toBe('No sound from the microphone');
+      expect(prose().queryByTestId('voice-level')).toBeNull();
+
+      device.current.block(0);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(message()).toBe('');
+      await press('voice-cancel');
+
+      await press('voice-start');
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(message()).toBe('No sound from the microphone');
+      expect(prose().getByTestId('voice-start')).toBeVisible();
+      expect(transcribe).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('after a failed provider', () => {
+    async function failProvider(...methods: SpeechMethodState[]) {
+      const answered = answers();
+      allow(...methods);
+      chooseVoiceMethod('provider');
+      renderFields();
+      await dictateAndStop();
+      answered.waiting[0].reject(failure());
+      await prose().findByTestId('voice-retry');
+      return answered;
+    }
+
+    it('offers the local model, which takes the same recording and stays with it', async () => {
+      const { transcribe, waiting } = await failProvider(PROVIDER, LOCAL);
+      expect(transcribe).toHaveBeenCalledOnce();
+
+      await fireEvent.click(prose().getByRole('button', { name: 'Try again on this machine' }));
+      waiting[1].reject(failure());
+      await prose().findByTestId('voice-retry');
+      expect(prose().queryByTestId('voice-retry-local')).toBeNull();
+      await press('voice-retry');
+
+      expect(transcribe.mock.calls.map(([method]) => method)).toEqual([
+        'provider',
+        'local',
+        'local',
+      ]);
+      expect(new Set(transcribe.mock.calls.map(([, recording]) => recording)).size).toBe(1);
+    });
+
+    it.each([
+      ['is not allowed', { ...LOCAL, allowed: false }, ''],
+      ['is not available', { ...LOCAL, available: false }, ''],
+      ['knows English only and the language is detected', LOCAL_ENGLISH, ''],
+      ['knows English only and German is chosen', LOCAL_ENGLISH, 'de'],
+    ])('does not offer a local model that %s', async (_why, local, language) => {
+      chooseVoiceLanguage(language);
+      await failProvider(PROVIDER, local);
+      expect(prose().queryByTestId('voice-retry-local')).toBeNull();
+    });
+
+    it('offers a model that knows English only for English', async () => {
+      chooseVoiceLanguage('en');
+      await failProvider(PROVIDER, LOCAL_ENGLISH);
+      expect(prose().getByTestId('voice-retry-local')).toBeVisible();
+    });
+
+    it('never offers the provider after a failed local model', async () => {
+      const { waiting } = answers();
+      allow(PROVIDER, LOCAL);
+      renderFields();
+      await dictateAndStop();
+      waiting[0].reject(failure());
+      await prose().findByTestId('voice-retry');
+      expect(
+        prose()
+          .getAllByRole('button')
+          .map((button) => button.textContent?.trim()),
+      ).toEqual(['Try again', 'Discard the recording']);
+    });
+  });
+
+  describe('the method and the language', () => {
+    it.each(['', 'de'])(
+      'starts no recording with an English-only model for "%s"',
+      async (language) => {
+        allow(LOCAL_ENGLISH);
+        chooseVoiceLanguage(language);
+        renderFields();
+        await press('voice-start');
+        expect(message()).toBe(
+          'The local model knows English only. Choose English to dictate with it.',
+        );
+        expect(device.current.opened).toBe(0);
+      },
+    );
+
+    it('starts it for English and sends the language', async () => {
+      const { transcribe } = answers();
+      allow(LOCAL_ENGLISH);
+      chooseVoiceLanguage('en');
+      renderFields();
+      await dictateAndStop();
+      expect(transcribe.mock.calls[0][2]).toEqual({ project: 'beta', language: 'en' });
+    });
+
+    it('takes the button away when the method is withdrawn, and takes no other', async () => {
+      allow(LOCAL, PROVIDER);
+      renderFields();
+      expect(screen.getAllByTestId('voice-start')).toHaveLength(2);
+      allow({ ...LOCAL, available: false, reason: 'consent_missing' }, PROVIDER);
+      await waitFor(() => expect(screen.queryAllByTestId('voice-start')).toEqual([]));
+    });
+
+    it('ends the recording of a method that is withdrawn', async () => {
+      const { transcribe } = answers();
+      renderFields();
+      await dictate();
+      allow(PROVIDER);
+      await waitFor(() => expect(device.current.isOpen).toBe(false));
+      expect(transcribe).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the browser's recognition", () => {
+    class FakeRecognition {
+      static last: FakeRecognition;
+      lang = '';
+      continuous = false;
+      interimResults = true;
+      onstart: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: ((event: { error: string }) => void) | null = null;
+      onresult: ((event: { results: unknown[] }) => void) | null = null;
+      start = vi.fn(() => this.onstart?.());
+      stop = vi.fn(() => this.onend?.());
+      abort = vi.fn(() => this.onend?.());
+      constructor() {
+        FakeRecognition.last = this;
+      }
+      hears(...texts: string[]): void {
+        this.onresult?.({
+          results: texts.map((transcript) => ({ isFinal: true, 0: { transcript } })),
+        });
+      }
+    }
+
+    beforeEach(() => {
+      vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
+      allow(BROWSER);
+      chooseVoiceMethod('browser');
+    });
+
+    it.each([
+      ['the chosen language', 'fr', 'fr'],
+      ["the app's while none is chosen", '', 'de'],
+    ])('is given %s', async (_which, chosen, expected) => {
+      currentLocale.set('de');
+      chooseVoiceLanguage(chosen);
+      renderFields();
+      await press('voice-start');
+      expect(FakeRecognition.last.lang).toBe(expected);
+    });
+
+    it('inserts what it heard, without a recording or a request', async () => {
+      const { transcribe } = answers();
+      renderFields();
+      await press('voice-start');
+      expect(prose().getByTestId('voice-time')).toBeVisible();
+      expect(prose().queryByTestId('voice-level')).toBeNull();
+      FakeRecognition.last.hears('Add a', ' retry.');
+      await press('voice-stop');
+      expect(proseField()).toHaveValue('Add a retry.');
+      expect(transcribe).not.toHaveBeenCalled();
+      expect(device.current.opened).toBe(0);
+    });
+
+    it('drops what it heard when it is cancelled', async () => {
+      renderFields();
+      await press('voice-start');
+      FakeRecognition.last.hears('Never mind');
+      await press('voice-cancel');
+      expect(FakeRecognition.last.abort).toHaveBeenCalledOnce();
+      expect(proseField()).toHaveValue('');
+    });
+
+    it('ends at 120 seconds', async () => {
+      vi.useFakeTimers();
+      renderFields();
+      await press('voice-start');
+      await vi.advanceTimersByTimeAsync(119_750);
+      expect(FakeRecognition.last.stop).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(250);
+      expect(FakeRecognition.last.stop).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ['no-speech', 'Nothing heard'],
+      [
+        'not-allowed',
+        'This browser blocks the microphone. Allow it in the site settings of this browser.',
+      ],
+      ['audio-capture', 'No sound from the microphone'],
+      [
+        'network',
+        "This browser's recognition failed. Try again, or choose another method in the settings of this browser.",
+      ],
+    ])('says what its error %s means', async (error, expected) => {
+      renderFields();
+      await press('voice-start');
+      FakeRecognition.last.onerror?.({ error });
+      FakeRecognition.last.onend?.();
+      await waitFor(() => expect(message()).toBe(expected));
+    });
+  });
+});

@@ -21,6 +21,7 @@ import {
   source,
   sources,
 } from './startFixtures';
+import { allowDictation } from '../test/voice';
 
 /**
  * The start view's two patterns: the error block of a failed read with its act, the skeletons of a
@@ -159,7 +160,9 @@ describe('StartView', () => {
     expect(pattern.querySelector('.error-state')).toBeNull();
     const card = pattern.querySelector<HTMLElement>('.empty-state');
     expect(card).not.toBeNull();
-    await fireEvent.click(within(card as HTMLElement).getByRole('button', { name: 'Choose a project' }));
+    await fireEvent.click(
+      within(card as HTMLElement).getByRole('button', { name: 'Choose a project' }),
+    );
 
     expect(get(runtimeStore).currentRoute).toBe('projects');
   });
@@ -235,6 +238,19 @@ describe('StartView', () => {
       await screen.findByTestId('documents-mode');
       return act;
     }
+
+    it('takes a dictation into the description, for the project of the start', async () => {
+      const { sentFrom } = allowDictation();
+      arrangeOpen();
+      const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(sources());
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+
+      const sent = await sentFrom(screen.getByTestId('description-input'));
+
+      expect(sent).toMatchObject({ project: PROJECT });
+      expect(act).not.toHaveBeenCalled();
+    });
 
     it('adds the description by Ctrl+Enter, and not by Enter', async () => {
       arrangeOpen();
@@ -1379,7 +1395,9 @@ describe('StartView Back follows the offered link', () => {
   });
 
   it('offers Back at the recipe choice and sends back rather than sources', async () => {
-    const repr = withBack(representation({ entry: entry({ state: 'start.recipe' }), recipes: RECIPES }));
+    const repr = withBack(
+      representation({ entry: entry({ state: 'start.recipe' }), recipes: RECIPES }),
+    );
     arrangeOpen(repr);
     const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(repr);
 

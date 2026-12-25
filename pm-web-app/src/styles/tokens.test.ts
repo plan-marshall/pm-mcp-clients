@@ -3,7 +3,14 @@ import { LAYER_TOKENS as SHARED_LAYER_TOKENS } from './layers';
 import fs from 'fs';
 import path from 'path';
 import { contrastRatio, deltaE00, hueDistance, toOklch } from '../test/colourMetrics';
-import { blockOf, declarations, parseThemes, ruleOf, stylesheetOf, withoutComments } from '../lib/test/stylesheet';
+import {
+  blockOf,
+  declarations,
+  parseThemes,
+  ruleOf,
+  stylesheetOf,
+  withoutComments,
+} from '../lib/test/stylesheet';
 import { styleRulesOf } from '../test/templateStyle';
 import { DEPRECATED_TOKEN_NAMES } from './deprecatedTokenNames.js';
 import { REMOVED_OUTLINE, TRANSPARENT_OUTLINE } from '../test/fieldContract';
@@ -28,6 +35,7 @@ const ALLOWLISTED_LOCAL_TOKENS = new Set([
   '--workflow-icon-size', // Component-local size bound inline on WorkflowIcon
   '--workflow-icon-url', // Component-local mask-image URL bound inline on WorkflowIcon
   '--compose-lines', // Component-local line count Compose sets from script on its text area
+  '--voice-level', // Component-local loudness VoiceInput binds on its level meter
   '--triage-inset', // Component-local page inset the column engine measures and binds
   '--wizard-inset', // Component-local page inset the wizard measures and binds
   '--side-width', // Component-local width the side column template computes and binds
@@ -393,9 +401,9 @@ describe('tokens.css: the design system v2 contract', () => {
 
       const rootNames = declaredNames(blockOf(stylesheet, ':root'));
       const rootThemed = [...rootNames].filter(isThemedName);
-      expect(
-        rootThemed.filter((name) => !themed.has(name) && !(name in MASCOT_TOKENS)),
-      ).toEqual([]);
+      expect(rootThemed.filter((name) => !themed.has(name) && !(name in MASCOT_TOKENS))).toEqual(
+        [],
+      );
       expect([...themed].filter((name) => !rootNames.has(name))).toEqual([]);
 
       for (const [label, block] of [
@@ -616,13 +624,15 @@ describe('tokens.css: the design system v2 contract', () => {
       'keeps --control-border at or above WCAG 1.4.11 3:1 against --control-bg and control surfaces in the %s palette',
       (label) => {
         const block =
-          label === 'light'
-            ? themes.light
-            : label === 'dark'
-              ? themes.dark
-              : themes.mediaDark;
+          label === 'light' ? themes.light : label === 'dark' ? themes.dark : themes.mediaDark;
         const palette = resolveAliases({ ...themes.root, ...block });
-        const grounds = ['--control-bg', '--color-bg-app', '--color-bg-surface', '--color-bg-raised', '--color-bg-subtle'];
+        const grounds = [
+          '--control-bg',
+          '--color-bg-app',
+          '--color-bg-surface',
+          '--color-bg-raised',
+          '--color-bg-subtle',
+        ];
         const failures = belowMinimum(
           grounds.map((ground) => ({
             foreground: '--control-border',
@@ -1117,7 +1127,9 @@ describe('tokens.css: static scans over the source tree', () => {
     expect(REMOVED_OUTLINE.test('outline: none !important;')).toBe(true);
     expect(REMOVED_OUTLINE.test('outline: 0 !important;')).toBe(true);
     expect(
-      styleRulesOf('@container (max-width: 30rem) { .foo:focus-visible { outline: none !important; } }'),
+      styleRulesOf(
+        '@container (max-width: 30rem) { .foo:focus-visible { outline: none !important; } }',
+      ),
     ).toHaveLength(1);
 
     const componentEntries = styleBlocksUnderSrc().filter((entry) =>
@@ -1471,9 +1483,9 @@ describe('tokens.css: static scans over the source tree', () => {
   });
 
   it('collects a logical border side as a declaration', () => {
-    expect(
-      collectBorderDeclarations('border-inline-start: 1px solid var(--color-border)'),
-    ).toEqual(['border-inline-start: 1px solid var(--color-border)']);
+    expect(collectBorderDeclarations('border-inline-start: 1px solid var(--color-border)')).toEqual(
+      ['border-inline-start: 1px solid var(--color-border)'],
+    );
   });
 
   it('declares no CSS rule reader of its own', () => {
@@ -1514,10 +1526,14 @@ describe('tokens.css: static scans over the source tree', () => {
 });
 
 describe('forced colours: the focus mark survives', () => {
-  const component = (relPath: string): string => stylesheetOf(path.resolve(__dirname, '..', relPath));
+  const component = (relPath: string): string =>
+    stylesheetOf(path.resolve(__dirname, '..', relPath));
 
   it.each([
-    ['lib/components/RadioGroup.svelte', '.radio-option__input:focus-visible + .radio-option__label'],
+    [
+      'lib/components/RadioGroup.svelte',
+      '.radio-option__input:focus-visible + .radio-option__label',
+    ],
   ])('rings %s’s theme choice on its label, with the transparent outline', (file, selector) => {
     // The radio itself is clipped to a pixel, so the mark is drawn on its visible label; the
     // transparent outline is what a forced-colours user sees in place of the dropped ring.
@@ -1542,7 +1558,10 @@ describe('forced colours: the focus mark survives', () => {
   });
 
   it('keeps the icon’s mask in the host’s forced system colour', () => {
-    const forced = blockOf(component('lib/components/Icon.svelte'), '@media (forced-colors: active)');
+    const forced = blockOf(
+      component('lib/components/Icon.svelte'),
+      '@media (forced-colors: active)',
+    );
 
     // The mask paints `currentColor`, which forced colours replace on the background; the opt-out
     // keeps that colour, so an icon-only control draws its glyph.

@@ -58,14 +58,7 @@ export const VOCABULARY = Object.freeze({
     'FieldError',
     'FormStatus',
   ],
-  Containers: [
-    'Card',
-    'KeyValueList',
-    'Toast',
-    'AttentionStrip',
-    'FlowRail',
-    'OutlineTree',
-  ],
+  Containers: ['Card', 'KeyValueList', 'Toast', 'AttentionStrip', 'FlowRail', 'OutlineTree'],
   Data: ['DataTable', 'EmptyState', 'ErrorState', 'EvidenceView', 'Skeleton'],
   Supporting: ['Icon', 'Spinner', 'StepBar', 'BrandMark', 'MascotFigure', 'WaitingMark'],
   Chat: ['Chat', 'ChatTurn', 'ProposalCard', 'ChatStatusCard', 'ChatMarkdown', 'VoiceInput'],
@@ -82,7 +75,7 @@ const DEV_DIR = path.resolve(__dirname, 'dev');
  * Chat, ChatTurn, ChatMarkdown, ProposalCard, ChatStatusCard, MascotFigure, and TriagePage have landed
  * and are active components.
  */
-export const PENDING_LIST = new Set(['VoiceInput']);
+export const PENDING_LIST = new Set<string>([]);
 
 /**
  * Validates that PENDING_LIST names only components that do NOT exist yet.
@@ -202,7 +195,6 @@ describe('vocabulary completeness', () => {
     expect(Object.keys(VOCABULARY)).toHaveLength(9);
     expect(vocabulary).toHaveLength(64);
 
-    // 1 component pending landing (VoiceInput)
     const activeComponents = vocabulary.filter((c) => !PENDING_LIST.has(c.name));
     expect(activeComponents).toHaveLength(64 - PENDING_LIST.size);
 

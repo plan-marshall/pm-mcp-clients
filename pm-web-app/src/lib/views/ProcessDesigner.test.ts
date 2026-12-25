@@ -14,6 +14,7 @@ import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { rulesOf, styleOf } from '../../test/templateStyle';
 import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
+import { allowDictation, microphoneOf } from '../test/voice';
 
 const finalizeText = [
   'workflow phase-6-finalize version 5 format 1',
@@ -246,9 +247,7 @@ describe('ProcessDesigner view', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('designer-unit')).toHaveTextContent('Finalize');
-      expect(screen.getByTestId('unit-row-landing.pull-request')).toHaveTextContent(
-        'Pull request',
-      );
+      expect(screen.getByTestId('unit-row-landing.pull-request')).toHaveTextContent('Pull request');
     });
   });
 
@@ -376,7 +375,9 @@ describe('ProcessDesigner view', () => {
     const dialog = await screen.findByRole('dialog', { name: /Remove/ });
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Remove/ })).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: /Remove/ })).not.toBeInTheDocument(),
+    );
     expect(document.activeElement).toBe(opener);
   });
 
@@ -856,7 +857,9 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
 
     const node = await screen.findByTestId('rail-node-finalize.review');
     expect(within(node).getAllByRole('button', { name: 'Open' })).toHaveLength(2);
-    await fireEvent.click(within(screen.getByTestId('designer-view-switch')).getByRole('radio', { name: 'Outline' }));
+    await fireEvent.click(
+      within(screen.getByTestId('designer-view-switch')).getByRole('radio', { name: 'Outline' }),
+    );
     expect(screen.getByTestId('outline-call-finalize.review-epic')).toBeInTheDocument();
     expect(screen.getByTestId('outline-call-finalize.review-epic-1')).toBeInTheDocument();
   });
@@ -1128,7 +1131,9 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
     await fireEvent.click(screen.getByTestId('validate-button'));
-    await waitFor(() => expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'));
+    await waitFor(() =>
+      expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'),
+    );
     await fireEvent.click(screen.getByTestId('place-button'));
 
     await fireEvent.input(screen.getByTestId('workflow-text'), {
@@ -1153,7 +1158,9 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
       target: { value: `${finalizeText}state placed\n` },
     });
     await fireEvent.click(screen.getByTestId('validate-button'));
-    await waitFor(() => expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'));
+    await waitFor(() =>
+      expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'),
+    );
 
     await fireEvent.click(screen.getByTestId('place-button'));
     expect(screen.getByTestId('place-dialog')).toBeInTheDocument();
@@ -1181,7 +1188,9 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
       target: { value: `${finalizeText}state placed\n` },
     });
     await fireEvent.click(screen.getByTestId('validate-button'));
-    await waitFor(() => expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'));
+    await waitFor(() =>
+      expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'),
+    );
     await fireEvent.click(screen.getByTestId('place-button'));
     await fireEvent.click(screen.getByTestId('place-compare'));
     await fireEvent.click(screen.getByTestId('place-confirm'));
@@ -1201,7 +1210,9 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
       target: { value: `${finalizeText}state placed\n` },
     });
     await fireEvent.click(screen.getByTestId('validate-button'));
-    await waitFor(() => expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'));
+    await waitFor(() =>
+      expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'),
+    );
     await fireEvent.click(screen.getByTestId('place-button'));
     await fireEvent.click(screen.getByTestId('place-compare'));
     await fireEvent.click(screen.getByTestId('place-confirm'));
@@ -1224,7 +1235,9 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
       target: { value: `${finalizeText}state placed\n` },
     });
     await fireEvent.click(screen.getByTestId('validate-button'));
-    await waitFor(() => expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'));
+    await waitFor(() =>
+      expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'),
+    );
     await fireEvent.click(screen.getByTestId('place-button'));
     await fireEvent.click(screen.getByTestId('place-compare'));
     await fireEvent.click(screen.getByTestId('place-confirm'));
@@ -1241,7 +1254,9 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
   /** Validates the open text and opens the placement's target choice. */
   async function openPlacement(): Promise<void> {
     await fireEvent.click(screen.getByTestId('validate-button'));
-    await waitFor(() => expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'));
+    await waitFor(() =>
+      expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'),
+    );
     await fireEvent.click(screen.getByTestId('place-button'));
   }
 
@@ -1625,13 +1640,8 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
       'Actions for Pull request',
     );
 
-    expect(screen.getByTestId('unit-row-phase-6-finalize')).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
-    expect(screen.getByTestId('unit-row-landing.pull-request')).not.toHaveAttribute(
-      'aria-current',
-    );
+    expect(screen.getByTestId('unit-row-phase-6-finalize')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('unit-row-landing.pull-request')).not.toHaveAttribute('aria-current');
   });
 
   it('keeps the author prompt while the name is typed and writes the remembered name', async () => {
@@ -1918,7 +1928,9 @@ describe('ProcessDesigner route reconciliation', () => {
     await waitFor(() =>
       expect((screen.getByTestId('project-select') as HTMLSelectElement).value).toBe('project-b'),
     );
-    expect(window.location.pathname + window.location.search).toBe('/designer?project=project-b&unit=phase-6-finalize&level=project');
+    expect(window.location.pathname + window.location.search).toBe(
+      '/designer?project=project-b&unit=phase-6-finalize&level=project',
+    );
     expect(get(runtimeStore).designerProjectId).toBe('project-b');
   });
 
@@ -1949,9 +1961,7 @@ describe('ProcessDesigner route reconciliation', () => {
       name: 'project-b-unit',
       group: 'project_owned',
       level_in_force: 'project',
-      levels: [
-        { level: 'project', text: projectBText, revision: 1, digest: 'sha256:pb' },
-      ],
+      levels: [{ level: 'project', text: projectBText, revision: 1, digest: 'sha256:pb' }],
     };
     vi.spyOn(apiClient, 'getWorkflows').mockImplementation(async (project) =>
       project === 'project-b' ? [projectBUnit] : units,
@@ -1990,9 +2000,7 @@ describe('ProcessDesigner route reconciliation', () => {
       name: 'project-b-unit',
       group: 'project_owned',
       level_in_force: 'project',
-      levels: [
-        { level: 'project', text: projectBText, revision: 1, digest: 'sha256:pb' },
-      ],
+      levels: [{ level: 'project', text: projectBText, revision: 1, digest: 'sha256:pb' }],
     };
     const projectBResolvers: Array<(units: WorkflowUnit[]) => void> = [];
     const workflows = vi.mocked(apiClient.getWorkflows);
@@ -2016,7 +2024,11 @@ describe('ProcessDesigner route reconciliation', () => {
       designerUnitId: 'project-b-unit',
       designerLevel: 'project',
     }));
-    window.history.replaceState(null, '', '/designer?project=project-b&unit=project-b-unit&level=project');
+    window.history.replaceState(
+      null,
+      '',
+      '/designer?project=project-b&unit=project-b-unit&level=project',
+    );
     await rerender({
       projectId: 'project-b',
       unitId: 'project-b-unit',
@@ -2063,18 +2075,14 @@ describe('ProcessDesigner route reconciliation', () => {
   });
 
   it('resolves the latest route selection only from the project whose units loaded', async () => {
-    const unitOneText =
-      'workflow project-b-one version 1 format 1\n---\nname: B one\n---\n';
-    const unitTwoText =
-      'workflow project-b-two version 1 format 1\n---\nname: B two\n---\n';
+    const unitOneText = 'workflow project-b-one version 1 format 1\n---\nname: B one\n---\n';
+    const unitTwoText = 'workflow project-b-two version 1 format 1\n---\nname: B two\n---\n';
     const unitsForB: WorkflowUnit[] = [
       {
         name: 'project-b-one',
         group: 'project_owned',
         level_in_force: 'project',
-        levels: [
-          { level: 'project', text: unitOneText, revision: 1, digest: 'sha256:b1' },
-        ],
+        levels: [{ level: 'project', text: unitOneText, revision: 1, digest: 'sha256:b1' }],
       },
       {
         name: 'project-b-two',
@@ -2390,12 +2398,16 @@ describe('ProcessDesigner route reconciliation', () => {
 
     await waitFor(() => expect(workflows).toHaveBeenCalledWith('project-b'));
     await waitFor(() => expect(select.value).toBe('project-b'));
-    expect(window.location.pathname + window.location.search).toBe('/designer?project=project-b&unit=phase-6-finalize&level=project');
+    expect(window.location.pathname + window.location.search).toBe(
+      '/designer?project=project-b&unit=phase-6-finalize&level=project',
+    );
 
     // The store follows the selection, so the same prop comes back on a rerender with no reload.
     await rerender({ projectId: 'project-b' });
     expect(screen.queryByRole('button', { name: 'Stay' })).not.toBeInTheDocument();
-    expect(window.location.pathname + window.location.search).toBe('/designer?project=project-b&unit=phase-6-finalize&level=project');
+    expect(window.location.pathname + window.location.search).toBe(
+      '/designer?project=project-b&unit=phase-6-finalize&level=project',
+    );
 
     // A reload remounts the designer with the project the address bar now names.
     unmount();
@@ -2420,7 +2432,9 @@ describe('ProcessDesigner route reconciliation', () => {
 
     await waitFor(() => expect(workflows).toHaveBeenCalledWith('project-a'));
     await waitFor(() =>
-      expect(window.location.pathname + window.location.search).toBe('/designer?project=project-a&unit=phase-6-finalize&level=project'),
+      expect(window.location.pathname + window.location.search).toBe(
+        '/designer?project=project-a&unit=phase-6-finalize&level=project',
+      ),
     );
     expect(get(runtimeStore).designerProjectId).toBe('project-a');
     await waitFor(() =>
@@ -2446,7 +2460,9 @@ describe('ProcessDesigner route reconciliation', () => {
     );
     expect(workflows).toHaveBeenCalledWith('project-b');
     await waitFor(() => expect(select.value).toBe('project-a'));
-    expect(window.location.pathname + window.location.search).toBe('/designer?project=project-a&unit=phase-6-finalize&level=project');
+    expect(window.location.pathname + window.location.search).toBe(
+      '/designer?project=project-a&unit=phase-6-finalize&level=project',
+    );
     expect(get(runtimeStore).designerProjectId).toBe('project-a');
   });
 });
@@ -2502,14 +2518,14 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
   /** Validates the open text and opens the placement's target choice. */
   async function openPlacement(): Promise<void> {
     await fireEvent.click(screen.getByTestId('validate-button'));
-    await waitFor(() => expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'));
+    await waitFor(() =>
+      expect(screen.getByTestId('place-button')).not.toHaveAttribute('aria-disabled', 'true'),
+    );
     await fireEvent.click(screen.getByTestId('place-button'));
   }
 
   it('keeps the place dialog closed when it is dismissed with Escape during the comparison', async () => {
-    const workflows = vi
-      .spyOn(apiClient, 'getWorkflows')
-      .mockResolvedValueOnce(units);
+    const workflows = vi.spyOn(apiClient, 'getWorkflows').mockResolvedValueOnce(units);
     let resolveUnits: (value: WorkflowUnit[]) => void = () => {};
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
@@ -2554,9 +2570,7 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
       );
       expect(failed).not.toHaveTextContent(locale === 'en' ? 'The landing failed' : 'Landung');
       expect(failed).toHaveTextContent(
-        locale === 'en'
-          ? 'Nothing was placed.'
-          : 'Es wurde nichts platziert.',
+        locale === 'en' ? 'Nothing was placed.' : 'Es wurde nichts platziert.',
       );
     },
   );
@@ -2635,9 +2649,7 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
       name: 'landing.pull-request',
       group: 'axis_variant',
       level_in_force: 'machine',
-      levels: [
-        { level: 'machine', text: successorText, revision: 2, digest: 'sha256:lp2' },
-      ],
+      levels: [{ level: 'machine', text: successorText, revision: 2, digest: 'sha256:lp2' }],
     };
     vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([units[0], successorUnit]);
     let resolvePlace: (value: unknown) => void = () => {};
@@ -3030,9 +3042,7 @@ describe('ProcessDesigner workspace: the panes switch on its own width (PLAN-210
   it('stands the panel, the text and the flow side by side only from 64rem', () => {
     const workspace = ruleOf(blockOf(stylesheet, threePanes), '.designer__workspace');
 
-    expect(workspace).toMatch(
-      /grid-template-columns:\s*17rem minmax\(20rem, 1fr\) 26\.25rem;/,
-    );
+    expect(workspace).toMatch(/grid-template-columns:\s*17rem minmax\(20rem, 1fr\) 26\.25rem;/);
     expect(workspace).toMatch(/'units text structure'/);
   });
 
@@ -3059,7 +3069,12 @@ describe('ProcessDesigner: the route, the ways in and call addresses (PLAN-14 D1
     ...units[0],
     levels: [
       { level: 'project', text: finalizeText, revision: 4, digest: 'sha256:pf6-p4' },
-      { level: 'machine', text: 'workflow phase-6-finalize version 3 format 1\n', revision: 2, digest: 'sha256:pf6-m2' },
+      {
+        level: 'machine',
+        text: 'workflow phase-6-finalize version 3 format 1\n',
+        revision: 2,
+        digest: 'sha256:pf6-m2',
+      },
       { level: 'default', text: compiledText, revision: 1, digest: 'sha256:pf6-d1' },
     ],
   };
@@ -3079,8 +3094,18 @@ describe('ProcessDesigner: the route, the ways in and call addresses (PLAN-14 D1
       signed: false,
     },
     levels: [
-      { level: 'project', text: 'workflow git.commit_and_push version 9 format 1\n', revision: 9, digest: 'sha256:gcp-p9' },
-      { level: 'default', text: 'workflow git.commit_and_push version 0 format 1\n', revision: 0, digest: 'sha256:gcp-d0' },
+      {
+        level: 'project',
+        text: 'workflow git.commit_and_push version 9 format 1\n',
+        revision: 9,
+        digest: 'sha256:gcp-p9',
+      },
+      {
+        level: 'default',
+        text: 'workflow git.commit_and_push version 0 format 1\n',
+        revision: 0,
+        digest: 'sha256:gcp-d0',
+      },
       { level: 'machine', text: machineText, revision: 1, digest: 'sha256:gcp-m1' },
     ],
   };
@@ -3128,12 +3153,14 @@ describe('ProcessDesigner: the route, the ways in and call addresses (PLAN-14 D1
 
   it('opens a unit at the compiled level read-only and offers no save or remove', async () => {
     render(ProcessDesigner, {
-      props: { projectId: 'pm-mcp-clients', unitId: 'phase-6-finalize', level: 'compiled' } as never,
+      props: {
+        projectId: 'pm-mcp-clients',
+        unitId: 'phase-6-finalize',
+        level: 'compiled',
+      } as never,
     });
 
-    await waitFor(() =>
-      expect(screen.getByTestId('workflow-text')).toHaveValue(compiledText),
-    );
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(compiledText));
     const editor = screen.getByTestId('workflow-text');
     expect(editor).toHaveAttribute('readonly');
     expect(screen.queryByTestId('place-button')).toBeNull();
@@ -3187,7 +3214,9 @@ describe('ProcessDesigner: the route, the ways in and call addresses (PLAN-14 D1
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
     await fireEvent.click(screen.getByTestId('validate-button'));
 
-    await fireEvent.click(await screen.findByTestId('rail-open-finalize.review-git.commit_and_push'));
+    await fireEvent.click(
+      await screen.findByTestId('rail-open-finalize.review-git.commit_and_push'),
+    );
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(machineText));
     let params = new URLSearchParams(window.location.search);
     expect(params.get('unit')).toBe('git.commit_and_push');
@@ -3199,7 +3228,9 @@ describe('ProcessDesigner: the route, the ways in and call addresses (PLAN-14 D1
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
     await fireEvent.click(screen.getByTestId('validate-button'));
     await fireEvent.click(
-      within(await screen.findByTestId('designer-view-switch')).getByRole('radio', { name: 'Outline' }),
+      within(await screen.findByTestId('designer-view-switch')).getByRole('radio', {
+        name: 'Outline',
+      }),
     );
 
     const call = await screen.findByTestId('outline-call-finalize.review-git.commit_and_push');
@@ -3257,7 +3288,9 @@ describe('ProcessDesigner: the left panel and the drawer (PLAN-14 D2)', () => {
     expect(screen.getByTestId('structure-pane')).not.toContainElement(
       screen.getByTestId('frontmatter-name'),
     );
-    expect(screen.getByRole('complementary', { name: 'Units, building blocks and about' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('complementary', { name: 'Units, building blocks and about' }),
+    ).toBeInTheDocument();
     const complementary = screen.getAllByRole('complementary');
     expect(complementary.every((element) => element.getAttribute('aria-label'))).toBe(true);
     const names = complementary.map((element) => element.getAttribute('aria-label'));
@@ -3372,7 +3405,12 @@ describe('ProcessDesigner: the units tab and the head (PLAN-14 D3)', () => {
       level_in_force: 'project',
       levels: [
         { level: 'project', text: finalizeText, revision: 4, digest: 'sha256:pf6-p4' },
-        { level: 'default', text: 'workflow phase-6-finalize version 1 format 1\n', revision: 1, digest: 'sha256:pf6-d1' },
+        {
+          level: 'default',
+          text: 'workflow phase-6-finalize version 1 format 1\n',
+          revision: 1,
+          digest: 'sha256:pf6-d1',
+        },
       ],
     },
     {
@@ -3391,7 +3429,12 @@ describe('ProcessDesigner: the units tab and the head (PLAN-14 D3)', () => {
         signed: false,
       },
       levels: [
-        { level: 'machine', text: 'workflow landing.pull-request version 1 format 1\n', revision: 1, digest: 'sha256:lp-m1' },
+        {
+          level: 'machine',
+          text: 'workflow landing.pull-request version 1 format 1\n',
+          revision: 1,
+          digest: 'sha256:lp-m1',
+        },
       ],
     },
     {
@@ -3410,7 +3453,12 @@ describe('ProcessDesigner: the units tab and the head (PLAN-14 D3)', () => {
         signed: false,
       },
       levels: [
-        { level: 'machine', text: 'workflow git.commit_and_push version 1 format 1\n', revision: 1, digest: 'sha256:gcp-m1' },
+        {
+          level: 'machine',
+          text: 'workflow git.commit_and_push version 1 format 1\n',
+          revision: 1,
+          digest: 'sha256:gcp-m1',
+        },
       ],
     },
     units[1],
@@ -3457,12 +3505,10 @@ describe('ProcessDesigner: the units tab and the head (PLAN-14 D3)', () => {
     const row = screen.getByTestId('unit-row-phase-6-finalize');
     expect(row).toHaveClass('list-row');
     expect(row).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByTestId('unit-row-landing.pull-request')).not.toHaveAttribute(
-      'aria-current',
-    );
-    expect(screen.getByTestId('unit-icon-epic').querySelector('.workflow-icon')?.getAttribute('style')).toContain(
-      workflowIconUrl('unit.epic'),
-    );
+    expect(screen.getByTestId('unit-row-landing.pull-request')).not.toHaveAttribute('aria-current');
+    expect(
+      screen.getByTestId('unit-icon-epic').querySelector('.workflow-icon')?.getAttribute('style'),
+    ).toContain(workflowIconUrl('unit.epic'));
     expect(screen.getByTestId('unit-level-phase-6-finalize')).toHaveTextContent(
       "the project's copy",
     );
@@ -3490,9 +3536,7 @@ describe('ProcessDesigner: the units tab and the head (PLAN-14 D3)', () => {
     const newRecipe = within(recipes).getByTestId('unit-new-recipe');
     const recipeList = recipes.querySelector('ul');
     expect(recipeList).not.toBeNull();
-    expect(newRecipe.compareDocumentPosition(recipeList!)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
+    expect(newRecipe.compareDocumentPosition(recipeList!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
     const sheet = stylesheetOf(path.resolve(__dirname, 'ProcessDesigner.svelte'));
     const selected = ruleOf(sheet, '.designer__unit-row--active');
@@ -3624,9 +3668,13 @@ describe('ProcessDesigner: the units tab and the head (PLAN-14 D3)', () => {
     expect(screen.getByTestId('workflow-text')).toHaveAttribute('readonly');
 
     await chooseUnitAct('phase-6-finalize', 'copy');
-    await waitFor(() => expect(screen.getByTestId('workflow-text')).not.toHaveAttribute('readonly'));
     await waitFor(() =>
-      expect(JSON.parse(window.localStorage.getItem('pm_designer_draft') ?? '{}').copied).toBe(true),
+      expect(screen.getByTestId('workflow-text')).not.toHaveAttribute('readonly'),
+    );
+    await waitFor(() =>
+      expect(JSON.parse(window.localStorage.getItem('pm_designer_draft') ?? '{}').copied).toBe(
+        true,
+      ),
     );
 
     unmount();
@@ -3699,6 +3747,26 @@ describe('ProcessDesigner: the about tab (PLAN-14 D5)', () => {
     });
   });
 
+  it.each([
+    'designer-paste',
+    'workflow-text',
+    'frontmatter-entry-description-start',
+    'frontmatter-exit-description-merged',
+  ])('offers no microphone at %s, which holds no prose of the operator', async (testid) => {
+    allowDictation();
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(describedText));
+    await fireEvent.click(screen.getByRole('radio', { name: 'Paste text' }));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await screen.findByTestId('validation-summary');
+    if (testid.startsWith('frontmatter')) {
+      await fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    }
+
+    expect(microphoneOf(await screen.findByTestId(testid))).toBeNull();
+    expect(screen.queryAllByTestId('voice-start')).toEqual([]);
+  });
+
   it('puts the frontmatter in the About tab, marks a field with a finding and lists entries and exits with their descriptions', async () => {
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(describedText));
@@ -3715,7 +3783,8 @@ describe('ProcessDesigner: the about tab (PLAN-14 D5)', () => {
     expect(entry).toHaveTextContent('start');
     expect(within(entry).getByTestId('frontmatter-entry-description-start')).toBeInTheDocument();
     expect(
-      (within(entry).getByTestId('frontmatter-entry-description-start') as HTMLTextAreaElement).value,
+      (within(entry).getByTestId('frontmatter-entry-description-start') as HTMLTextAreaElement)
+        .value,
     ).toBe('The plan starts.');
     expect(within(entry).getByTestId('frontmatter-entry-description-start')).toHaveAccessibleName(
       'start',
@@ -3723,7 +3792,8 @@ describe('ProcessDesigner: the about tab (PLAN-14 D5)', () => {
     const exit = screen.getByTestId('frontmatter-exit-merged');
     expect(exit).toHaveTextContent('merged');
     expect(
-      (within(exit).getByTestId('frontmatter-exit-description-merged') as HTMLTextAreaElement).value,
+      (within(exit).getByTestId('frontmatter-exit-description-merged') as HTMLTextAreaElement)
+        .value,
     ).toBe('The change merged.');
     expect(within(exit).getByTestId('frontmatter-exit-description-merged')).toHaveAccessibleName(
       'merged',
@@ -3751,8 +3821,12 @@ describe('ProcessDesigner: the about tab (PLAN-14 D5)', () => {
     expect(document.getElementById('frontmatter-entry-id-1')).not.toBeNull();
     expect(screen.getByTestId('frontmatter-entry-start-0')).toBeInTheDocument();
     expect(screen.getByTestId('frontmatter-entry-start-1')).toBeInTheDocument();
-    const first = screen.getByTestId('frontmatter-entry-description-start-0') as HTMLTextAreaElement;
-    const second = screen.getByTestId('frontmatter-entry-description-start-1') as HTMLTextAreaElement;
+    const first = screen.getByTestId(
+      'frontmatter-entry-description-start-0',
+    ) as HTMLTextAreaElement;
+    const second = screen.getByTestId(
+      'frontmatter-entry-description-start-1',
+    ) as HTMLTextAreaElement;
     await fireEvent.input(second, { target: { value: 'The second start.' } });
     await waitFor(() =>
       expect(
@@ -3802,9 +3876,9 @@ describe('ProcessDesigner: the about tab (PLAN-14 D5)', () => {
     expect((screen.getByTestId('workflow-text') as HTMLTextAreaElement).value).toContain(
       '  First line\n  Second line\n  Third line',
     );
-    expect((screen.getByTestId('frontmatter-exit-description-merged') as HTMLTextAreaElement).value).toBe(
-      'Le premier\nLe second',
-    );
+    expect(
+      (screen.getByTestId('frontmatter-exit-description-merged') as HTMLTextAreaElement).value,
+    ).toBe('Le premier\nLe second');
   });
 
   it('hides the Add the frontmatter action on a read-only compiled unit', async () => {
@@ -3899,9 +3973,7 @@ describe('ProcessDesigner texts (PLAN-14 D6)', () => {
     expect(de['project.process.open']).toBe('Im Designer öffnen');
     expect(en['project.process.design']).toBe('Design a unit');
     expect(de['project.process.design']).toBe('Entwirf eine Einheit');
-    expect(en['project.process.empty']).toBe(
-      'No workflow units are installed for this project.',
-    );
+    expect(en['project.process.empty']).toBe('No workflow units are installed for this project.');
     expect(de['project.process.empty']).toBe(
       'Für dieses Projekt sind keine Workflow-Einheiten installiert.',
     );
@@ -4016,13 +4088,11 @@ describe('ProcessDesigner: the rail and outline through the designer (PLAN-14 D8
     await fireEvent.click(
       within(screen.getByTestId('designer-view-switch')).getByRole('radio', { name: 'Outline' }),
     );
-    expect(screen.getAllByTestId(/^outline-state-/).map((el) => el.getAttribute('data-testid'))).toEqual([
-      'outline-state-second.state',
-      'outline-state-first.state',
-    ]);
+    expect(
+      screen.getAllByTestId(/^outline-state-/).map((el) => el.getAttribute('data-testid')),
+    ).toEqual(['outline-state-second.state', 'outline-state-first.state']);
   });
 });
-
 
 describe('ProcessDesigner: quiet validation, the band, the gutter, placing and the phone (PLAN-15)', () => {
   const stylesheet = stylesheetOf(path.resolve(__dirname, 'ProcessDesigner.svelte'));
@@ -4097,14 +4167,12 @@ describe('ProcessDesigner: quiet validation, the band, the gutter, placing and t
 
   it('drops an answer older than the latest request and shows the newer one', async () => {
     const resolvers: Array<(value: WorkflowValidationResult) => void> = [];
-    const validateSpy = vi
-      .spyOn(apiClient, 'validateWorkflow')
-      .mockImplementation(
-        () =>
-          new Promise<WorkflowValidationResult>((resolve) => {
-            resolvers.push(resolve);
-          }),
-      );
+    const validateSpy = vi.spyOn(apiClient, 'validateWorkflow').mockImplementation(
+      () =>
+        new Promise<WorkflowValidationResult>((resolve) => {
+          resolvers.push(resolve);
+        }),
+    );
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
     vi.useFakeTimers();
@@ -4362,9 +4430,7 @@ describe('ProcessDesigner: quiet validation, the band, the gutter, placing and t
       }),
     );
     expect(screen.getByTestId('validation-summary')).toHaveTextContent('1 finding');
-    expect(screen.getByTestId('rail-node-finalize.review')).toHaveClass(
-      'flow-rail__node--finding',
-    );
+    expect(screen.getByTestId('rail-node-finalize.review')).toHaveClass('flow-rail__node--finding');
   });
 
   it('places under the header name with its note, names the replaced level and sends the header-named digest', async () => {
@@ -4399,9 +4465,11 @@ describe('ProcessDesigner: quiet validation, the band, the gutter, placing and t
         ],
       },
     ];
-    const workflows = vi.spyOn(apiClient, 'getWorkflows').mockImplementation((project) =>
-      Promise.resolve(project === 'pm-mcp-clients' ? targetUnits : units),
-    );
+    const workflows = vi
+      .spyOn(apiClient, 'getWorkflows')
+      .mockImplementation((project) =>
+        Promise.resolve(project === 'pm-mcp-clients' ? targetUnits : units),
+      );
     const placeSpy = vi.spyOn(apiClient, 'placeWorkflowUnit');
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));

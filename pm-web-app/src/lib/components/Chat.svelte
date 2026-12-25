@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { readPlanSnapshot } from '../chat/client';
   import { subjectKeyFor } from '../chat/routes';
   import { translateChatMessage } from '../chat/messages';
@@ -15,6 +15,7 @@
   import Button from './Button.svelte';
   import ChatTranscript from './ChatTranscript.svelte';
   import Compose from './Compose.svelte';
+  import VoiceInput from './VoiceInput.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import KindMark, { type Kind } from './KindMark.svelte';
 
@@ -37,7 +38,8 @@
     onfollowupopened?: () => void;
     onhide?: () => void;
     onnew?: () => void;
-    microphone?: Snippet;
+    /** The project of the subject, which a dictation into the composer names. */
+    project?: string | null;
     /** Optional externally managed store (used by stories and tests). */
     store?: ChatStore;
     /** Whether the chat draws its own _Hide the chat_ act; the side column's template owns it. */
@@ -58,7 +60,7 @@
     onfollowupopened,
     onhide,
     onnew,
-    microphone,
+    project = null,
     store: injectedStore,
     hideAct = true,
   }: ChatProps = $props();
@@ -719,9 +721,7 @@
         proposalVersion={appliedVersion}
         plan={revisionPlan}
         {endedNotice}
-        scrollKey={
-          chatState.chat?.id ? `${subjectKeyFor(subject)}:${chatState.chat.id}` : ''
-        }
+        scrollKey={chatState.chat?.id ? `${subjectKeyFor(subject)}:${chatState.chat.id}` : ''}
         onloadolder={() => activeStore.loadOlder()}
         onretry={(clientTurnId) => activeStore.retryTurn(clientTurnId)}
         onedit={(clientTurnId) => {
@@ -733,7 +733,7 @@
         onrejectproposal={(proposalTurnId) => void activeStore.rejectProposal(proposalTurnId)}
         acceptLabel={proposalAcceptLabel}
         rejectLabel={proposalRejectLabel}
-        followUpProject={followUpProject}
+        {followUpProject}
       />
     {/if}
   </div>
@@ -779,6 +779,10 @@
           </span>
         {/if}
       </div>
+    {/snippet}
+
+    {#snippet microphone(field: HTMLTextAreaElement | undefined)}
+      <VoiceInput target={field} project={project ?? undefined} subject={storeKey} />
     {/snippet}
 
     <Compose

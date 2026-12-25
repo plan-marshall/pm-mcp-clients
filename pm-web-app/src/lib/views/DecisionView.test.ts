@@ -10,6 +10,7 @@ import { apiClient, type DecisionEnvelope } from '../api/client';
 import { ClientError } from '../api/errors';
 import { ruleOf, stylesheetOf, withoutComments } from '../test/stylesheet';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
+import { allowDictation } from '../test/voice';
 
 /**
  * `DecisionView` as the decisions lens (`decisions.adoc`): the open decisions in the list column and
@@ -376,7 +377,9 @@ describe('DecisionView component', () => {
    */
   async function openDecision(id = 'dec-101'): Promise<HTMLElement> {
     const row = await waitFor(() => {
-      const found = document.querySelector<HTMLElement>(`.decisions-tree [data-decision-id="${id}"]`);
+      const found = document.querySelector<HTMLElement>(
+        `.decisions-tree [data-decision-id="${id}"]`,
+      );
       if (found === null) throw new Error(`the list does not hold ${id}`);
       return found;
     });
@@ -490,12 +493,22 @@ describe('DecisionView component', () => {
 
     it('words every block value with the decision words, nothing through blocks nothing', async () => {
       vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
-        { ...mockDecision, id: 'v-nothing', blocks: 'nothing', delivered_at: '2026-10-01T08:00:00Z' },
+        {
+          ...mockDecision,
+          id: 'v-nothing',
+          blocks: 'nothing',
+          delivered_at: '2026-10-01T08:00:00Z',
+        },
         { ...mockDecision, id: 'v-setup', blocks: 'setup', delivered_at: '2026-10-02T08:00:00Z' },
         { ...mockDecision, id: 'v-entry', blocks: 'entry', delivered_at: '2026-10-03T08:00:00Z' },
         { ...mockDecision, id: 'v-task', blocks: 'task', delivered_at: '2026-10-04T08:00:00Z' },
         { ...mockDecision, id: 'v-epic', blocks: 'epic', delivered_at: '2026-10-05T08:00:00Z' },
-        { ...mockDecision, id: 'v-unknown', blocks: 'landing-train', delivered_at: '2026-10-06T08:00:00Z' },
+        {
+          ...mockDecision,
+          id: 'v-unknown',
+          blocks: 'landing-train',
+          delivered_at: '2026-10-06T08:00:00Z',
+        },
       ]);
       render(DecisionView);
       await screen.findByText('Decisions');
@@ -803,9 +816,7 @@ describe('DecisionView component', () => {
     it('pins the German texts of the decision-not-found block', async () => {
       const { loadMessages } = await import('../../test/catalogue-fixture');
       const de = loadMessages('de');
-      expect(de['common.error.decision_not_found.title']).toBe(
-        'Es gibt keine solche Entscheidung',
-      );
+      expect(de['common.error.decision_not_found.title']).toBe('Es gibt keine solche Entscheidung');
       expect(de['common.error.decision_not_found.cause']).toBe(
         'Die Adresse nennt eine Entscheidung, die diese Maschine nicht führt.',
       );
@@ -982,6 +993,30 @@ describe('DecisionView component', () => {
       expect(apiClient.answerDecision).not.toHaveBeenCalled();
     });
 
+    it('takes a dictation into the own words, the note and the reason of a waiver, for its project', async () => {
+      const { sentFrom } = allowDictation();
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        {
+          ...mockDecision,
+          project: 'pm-relay',
+          parts: mockDecision.parts.map((part) => ({ ...part, allow_note: true })),
+        },
+        { ...mockWaiver, project: 'pm-relay' },
+      ]);
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByText('In my own words'));
+      expect(await sentFrom(screen.getByTestId('own-words-dec-101-0'))).toMatchObject({
+        project: 'pm-relay',
+      });
+      expect(await sentFrom(screen.getByTestId('note-dec-101-0'))).toMatchObject({
+        project: 'pm-relay',
+      });
+      await openDecision('WR-001');
+      expect(await sentFrom(screen.getByTestId('waiver-reason'))).toMatchObject({
+        project: 'pm-relay',
+      });
+    });
+
     it('decides on Enter fired on the chosen radio option', async () => {
       const detail = await renderOpen();
       const radio = within(detail).getByRole('radio', { name: /Rebase onto main/ });
@@ -1106,7 +1141,6 @@ describe('DecisionView component', () => {
       await switchTo('WR-001');
       expect(window.location.pathname).toBe('/decisions/WR-001');
     });
-
 
     it('keeps the own answer’s line when a late event for the dropped decision arrives', async () => {
       const emit = captureEvents();
@@ -1262,7 +1296,11 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
       const sent = vi.mocked(apiClient.answerDecision).mock.calls[0][1];
 
-      await emit('decision.answered', { id: 'dec-101', answer: 'rebase', request_id: sent.request_id });
+      await emit('decision.answered', {
+        id: 'dec-101',
+        answer: 'rebase',
+        request_id: sent.request_id,
+      });
 
       expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(
         'Decided: Rebase onto main',
@@ -1275,7 +1313,8 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(detail).getByDisplayValue('rebase'));
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
 
-      const sentence = 'Try again; if it keeps taking this long, check that the runtime is running.';
+      const sentence =
+        'Try again; if it keeps taking this long, check that the runtime is running.';
       expect(await screen.findByText(sentence)).toBeInTheDocument();
       expect(screen.queryByText('timeout')).not.toBeInTheDocument();
 
@@ -1293,7 +1332,8 @@ describe('DecisionView component', () => {
       });
       await fireEvent.click(screen.getByRole('button', { name: 'Read back' }));
 
-      const sentence = 'Try again; if it keeps taking this long, check that the runtime is running.';
+      const sentence =
+        'Try again; if it keeps taking this long, check that the runtime is running.';
       expect(await screen.findByText(sentence)).toBeInTheDocument();
 
       await fireEvent.click(within(detail).getByDisplayValue('rebase'));
@@ -1454,7 +1494,9 @@ describe('DecisionView component', () => {
         expect(within(detail).getAllByTestId(/^options-dec-multipart-/)).toHaveLength(2),
       );
       await fireEvent.click(
-        within(detail).getAllByTestId(/^options-dec-multipart-/)[1].querySelector('input[value="1"]')!,
+        within(detail)
+          .getAllByTestId(/^options-dec-multipart-/)[1]
+          .querySelector('input[value="1"]')!,
       );
 
       // Replacing the answer with own words changes it: the dependent part is reopened.
@@ -1466,9 +1508,7 @@ describe('DecisionView component', () => {
 
       // Answering part 1 again brings the dependent part back unanswered, and says it reopened.
       await fireEvent.click(
-        within(detail)
-          .getByTestId('options-dec-multipart-0')
-          .querySelector('input[value="2"]')!,
+        within(detail).getByTestId('options-dec-multipart-0').querySelector('input[value="2"]')!,
       );
 
       expect(within(detail).getByTestId('part-reopened-dec-multipart')).toHaveTextContent(
@@ -1543,7 +1583,9 @@ describe('DecisionView component', () => {
 
       const groups = within(detail).getAllByTestId(/^options-dec-multipart-/);
       await fireEvent.click(groups[0].querySelector('input[value="1"]')!);
-      await waitFor(() => expect(within(detail).getAllByTestId(/^options-dec-multipart-/)).toHaveLength(2));
+      await waitFor(() =>
+        expect(within(detail).getAllByTestId(/^options-dec-multipart-/)).toHaveLength(2),
+      );
       const parts = within(detail).getAllByTestId(/^options-dec-multipart-/);
       await fireEvent.click(parts[1].querySelector('input[value="2"]')!);
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
@@ -1578,9 +1620,19 @@ describe('DecisionView component', () => {
         },
       ]);
       const detail = await renderOpen('dec-multipart');
-      await fireEvent.click(within(detail).getAllByTestId(/^options-dec-multipart-/)[0].querySelector('input[value="1"]')!);
-      await waitFor(() => expect(within(detail).getAllByTestId(/^options-dec-multipart-/)).toHaveLength(2));
-      await fireEvent.click(within(detail).getAllByTestId(/^options-dec-multipart-/)[1].querySelector('input[value="2"]')!);
+      await fireEvent.click(
+        within(detail)
+          .getAllByTestId(/^options-dec-multipart-/)[0]
+          .querySelector('input[value="1"]')!,
+      );
+      await waitFor(() =>
+        expect(within(detail).getAllByTestId(/^options-dec-multipart-/)).toHaveLength(2),
+      );
+      await fireEvent.click(
+        within(detail)
+          .getAllByTestId(/^options-dec-multipart-/)[1]
+          .querySelector('input[value="2"]')!,
+      );
       const notes = within(detail).getAllByTestId(/^note-dec-multipart-/);
       await fireEvent.input(notes[0], { target: { value: 'Keep the store local' } });
 
@@ -1627,10 +1679,9 @@ describe('DecisionView component', () => {
       const detail = await renderOpen('dec-costly');
 
       expect(within(detail).getByRole('radio', { name: /Deprecate them/ })).not.toBeChecked();
-      await fireEvent.keyDown(
-        within(detail).getByText('Delete published v1 endpoints?'),
-        { key: 'Enter' },
-      );
+      await fireEvent.keyDown(within(detail).getByText('Delete published v1 endpoints?'), {
+        key: 'Enter',
+      });
       expect(apiClient.answerDecision).not.toHaveBeenCalled();
     });
 
@@ -1642,9 +1693,7 @@ describe('DecisionView component', () => {
       const detail = await renderOpen();
       expect(within(detail).getByRole('radio', { name: /Rebase onto main/ })).toBeChecked();
 
-      await fireEvent.click(
-        within(detail).getByRole('radio', { name: /Merge main into branch/ }),
-      );
+      await fireEvent.click(within(detail).getByRole('radio', { name: /Merge main into branch/ }));
       expect(within(detail).getByRole('radio', { name: /Merge main into branch/ })).toBeChecked();
 
       // A decision arrives without a payload, so the view reads the list again.
@@ -1849,16 +1898,23 @@ describe('DecisionView component', () => {
       return emit;
     }
 
+    it("takes a dictation into the decision's chat, for the decision's project", async () => {
+      const { sentFrom } = allowDictation();
+      arrangeChat();
+      await openTheChat();
+      const field = screen.getByRole('textbox', { name: 'Your message' });
+
+      expect((await sentFrom(field)).project).toBe(mockDecision.project);
+      expect(mockDecision.project).toBeTruthy();
+    });
+
     it('opens the decision’s chat at its own scoped address and hides it by replacing the address', async () => {
       const request = arrangeChat();
       window.history.replaceState(null, '', '/decisions/dec-101?chat=open');
 
       await openTheChat();
 
-      expect(request).toHaveBeenCalledWith(
-        'GET',
-        '/api/v1/plans/fix-relay/decisions/dec-101/chat',
-      );
+      expect(request).toHaveBeenCalledWith('GET', '/api/v1/plans/fix-relay/decisions/dec-101/chat');
       expect(screen.getByTestId('side-column')).toBeInTheDocument();
       expect(screen.getByTestId('chat')).toHaveTextContent('with implement');
 
@@ -1933,9 +1989,7 @@ describe('DecisionView component', () => {
         }),
       );
 
-      await waitFor(() =>
-        expect(within(detail).getByTestId('count-badge')).toHaveTextContent('1'),
-      );
+      await waitFor(() => expect(within(detail).getByTestId('count-badge')).toHaveTextContent('1'));
     });
 
     it('holds the answers with the line while the role writes a reply', async () => {
@@ -1951,7 +2005,9 @@ describe('DecisionView component', () => {
       // The line is the act: it opens the chat, or takes the focus where it is already docked.
       expect(hold.tagName).toBe('BUTTON');
       // The act that opens the chat stays available while the answers are held.
-      expect(within(detail).getByRole('button', { name: 'Chat about it first' })).not.toBeDisabled();
+      expect(
+        within(detail).getByRole('button', { name: 'Chat about it first' }),
+      ).not.toBeDisabled();
     });
 
     it('opens the chat from its own act at the decision’s address', async () => {
@@ -1965,10 +2021,7 @@ describe('DecisionView component', () => {
       await screen.findByTestId('chat');
       expect(get(runtimeStore).chatOpen).toBe(true);
       expect(window.location.search).toContain('chat=open');
-      expect(request).toHaveBeenCalledWith(
-        'GET',
-        '/api/v1/plans/fix-relay/decisions/dec-101/chat',
-      );
+      expect(request).toHaveBeenCalledWith('GET', '/api/v1/plans/fix-relay/decisions/dec-101/chat');
     });
 
     it('holds the answers while a proposal waits and gives them back after the reject', async () => {
@@ -2211,13 +2264,22 @@ describe('DecisionView component', () => {
     });
 
     it.each([
-      [mockWaiver, 'A waiver request offers no chat: the waiver is your override, not an answer to its content.'],
+      [
+        mockWaiver,
+        'A waiver request offers no chat: the waiver is your override, not an answer to its content.',
+      ],
       [
         { ...mockDecision, id: 'dec-epic', plan: undefined, project: undefined, scope: 'epic' },
         'This question comes from the setup itself: no planning role can chat about it.',
       ],
       [
-        { ...mockDecision, id: 'dec-machine', plan: undefined, project: undefined, scope: 'machine' },
+        {
+          ...mockDecision,
+          id: 'dec-machine',
+          plan: undefined,
+          project: undefined,
+          scope: 'machine',
+        },
         'This question comes from the setup itself: no planning role can chat about it.',
       ],
     ])('offers no chat for a decision it cannot address %#', async (decision, line) => {
@@ -2404,9 +2466,11 @@ describe('DecisionView component', () => {
       expect(apiClient.answerDecision).not.toHaveBeenCalled();
       // The part keeps the answer the read-back mapped it to, and the decision does not close.
       expect(
-        (within(detail)
-          .getByTestId('options-dec-multipart-0')
-          .querySelector('input:checked') as HTMLInputElement).value,
+        (
+          within(detail)
+            .getByTestId('options-dec-multipart-0')
+            .querySelector('input:checked') as HTMLInputElement
+        ).value,
       ).toBe('1');
       expect(screen.getAllByText('How is it migrated?').length).toBeGreaterThan(0);
       expect(screen.getByRole('button', { name: 'Decide' })).toBeDisabled();
@@ -2438,7 +2502,9 @@ describe('DecisionView component', () => {
         expect(within(detail).getAllByTestId(/^options-dec-multipart-/)).toHaveLength(2),
       );
       await fireEvent.click(
-        within(detail).getAllByTestId(/^options-dec-multipart-/)[1].querySelector('input[value="1"]')!,
+        within(detail)
+          .getAllByTestId(/^options-dec-multipart-/)[1]
+          .querySelector('input[value="1"]')!,
       );
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
 
@@ -2501,9 +2567,26 @@ describe('DecisionView component', () => {
     });
 
     it('selects the next decision the list shows, across the project groups', async () => {
-      const alphaOne = { ...mockDecision, id: 'A-1', project: 'alpha', delivered_at: '2026-10-14T10:00:00Z' };
-      const betaOne = { ...mockDecision, id: 'B-1', project: 'beta', title: 'B one', delivered_at: '2026-10-14T11:00:00Z' };
-      const alphaTwo = { ...mockDecision, id: 'A-2', project: 'alpha', title: 'A two', delivered_at: '2026-10-14T12:00:00Z' };
+      const alphaOne = {
+        ...mockDecision,
+        id: 'A-1',
+        project: 'alpha',
+        delivered_at: '2026-10-14T10:00:00Z',
+      };
+      const betaOne = {
+        ...mockDecision,
+        id: 'B-1',
+        project: 'beta',
+        title: 'B one',
+        delivered_at: '2026-10-14T11:00:00Z',
+      };
+      const alphaTwo = {
+        ...mockDecision,
+        id: 'A-2',
+        project: 'alpha',
+        title: 'A two',
+        delivered_at: '2026-10-14T12:00:00Z',
+      };
       vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([alphaOne, betaOne, alphaTwo]);
       const emit = captureEvents();
       await renderOpen('A-1');
@@ -2625,9 +2708,7 @@ describe('DecisionView component', () => {
   describe('the decision in place beside its plan', () => {
     it('stays open when its envelope names no plan', async () => {
       const onClose = vi.fn();
-      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
-        { ...mockDecision, plan: undefined },
-      ]);
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([{ ...mockDecision, plan: undefined }]);
 
       render(DecisionView, { props: { inPlace: { id: 'dec-101', planId: 'fix-relay', onClose } } });
 

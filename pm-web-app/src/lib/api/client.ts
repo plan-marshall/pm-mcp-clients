@@ -3299,6 +3299,14 @@ export class ApiClient {
   private static readonly REQUEST_TIMEOUT_MS = 15_000;
 
   /**
+   * How long a transcription may take before the client gives up.
+   *
+   * The runtime ends a method that takes longer than 60 s itself and says why, so the client waits
+   * longer than that: its own limit is for a runtime that stopped answering.
+   */
+  private static readonly TRANSCRIPTION_TIMEOUT_MS = 75_000;
+
+  /**
    * How long a check may wait for the runtime.
    *
    * A check reads more than a plain request — a decomposition, a premise, an upgrade or an archive
@@ -3577,9 +3585,44 @@ export class ApiClient {
    * @returns the speech role
    */
   public async getMachineSpeech(): Promise<SpeechRole> {
-    const machine = await this.request<{ speech?: { methods?: unknown } }>('GET', '/api/v1/machine');
+    const machine = await this.request<{ speech?: { methods?: unknown } }>(
+      'GET',
+      '/api/v1/machine',
+    );
     const methods = machine?.speech?.methods;
     return { methods: Array.isArray(methods) ? (methods as SpeechMethodState[]) : [] };
+  }
+
+  /**
+   * Has a recording turned into text (PM-WF-24). The recording goes to the runtime only, which
+   * hands it to the method; neither side keeps it.
+   *
+   * @param method the method: the local model or the provider
+   * @param recording the recording, a WAV of 16 kHz with one channel
+   * @param field the project of the field it was dictated into, and the language where one is chosen
+   * @param signal ends the request when the field no longer waits for it
+   * @returns the text; empty where nothing was heard
+   */
+  public async transcribe(
+    method: 'local' | 'provider',
+    recording: Uint8Array<ArrayBuffer>,
+    field: { project?: string; language?: string },
+    signal?: AbortSignal,
+  ): Promise<string> {
+    const query = new URLSearchParams({ method });
+    if (field.project) query.set('project', field.project);
+    if (field.language) query.set('language', field.language);
+    const answer = await this.exchange<{ text?: unknown }>(
+      'POST',
+      `/api/v1/transcriptions?${query.toString()}`,
+      { type: 'audio/wav', body: recording },
+      signal,
+      ApiClient.TRANSCRIPTION_TIMEOUT_MS,
+    );
+    if (typeof answer?.text !== 'string') {
+      throw malformedRecord('transcription', 'text');
+    }
+    return answer.text;
   }
 
   public async updateMachineSetting(
@@ -4668,6 +4711,28 @@ export class ApiClient {
     signal?: AbortSignal,
     timeoutMs: number = ApiClient.REQUEST_TIMEOUT_MS,
   ): Promise<T> {
+    const content =
+      body === undefined ? undefined : { type: 'application/json', body: JSON.stringify(body) };
+    return this.exchange<T>(method, path, content, signal, timeoutMs);
+  }
+
+  /**
+   * Sends one request and reads its answer.
+   *
+   * @param method the HTTP method
+   * @param path the request path
+   * @param content the body with its content type, where the request has one
+   * @param signal the caller's bound, where it brought one
+   * @param timeoutMs the client's own bound
+   * @returns the parsed answer
+   */
+  private async exchange<T>(
+    method: string,
+    path: string,
+    content: { type: string; body: BodyInit } | undefined,
+    signal: AbortSignal | undefined,
+    timeoutMs: number,
+  ): Promise<T> {
     this.assertRequestPath(path);
 
     const secret = this.getSecret();
@@ -4677,8 +4742,8 @@ export class ApiClient {
       headers['Authorization'] = `Bearer ${secret}`;
     }
 
-    if (body !== undefined) {
-      headers['Content-Type'] = 'application/json';
+    if (content) {
+      headers['Content-Type'] = content.type;
     }
 
     // Every request carries the client's own deadline. The caller may bring a signal of its own
@@ -4692,7 +4757,7 @@ export class ApiClient {
       res = await fetch(`${this.baseUrl}${path}`, {
         method,
         headers,
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        body: content?.body,
         signal: bounded,
       });
     } catch (error) {
@@ -5681,7 +5746,8 @@ function splitSseFrames(buffer: string): { frames: string[]; rest: string } {
     const next = buffer[afterFirst];
     if (next === '\n' || next === '\r') {
       // A second ending follows at once: this is the blank line that ends a message.
-      const end = next === '\r' && buffer[afterFirst + 1] === '\n' ? afterFirst + 2 : afterFirst + 1;
+      const end =
+        next === '\r' && buffer[afterFirst + 1] === '\n' ? afterFirst + 2 : afterFirst + 1;
       frames.push(buffer.slice(start, index));
       start = end;
       index = end;

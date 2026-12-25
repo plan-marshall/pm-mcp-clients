@@ -383,9 +383,7 @@
       Array.isArray(links) &&
       links.some(
         (link) =>
-          typeof link === 'object' &&
-          link !== null &&
-          (link as { id?: unknown }).id === 'back',
+          typeof link === 'object' && link !== null && (link as { id?: unknown }).id === 'back',
       )
     );
   }
@@ -1164,6 +1162,7 @@
           id: entry?.entry_id ?? '',
           title: entry?.title || entry?.entry_id || '',
         }}
+        project={currentProject || null}
         scope="entry"
         archive={false}
         store={chatStore}
@@ -1212,8 +1211,7 @@
               >
               <span
                 class="start-view__step"
-                data-testid={trailStep.current ? 'start-step' : undefined}
-                >{$t(trailStep.key)}</span
+                data-testid={trailStep.current ? 'start-step' : undefined}>{$t(trailStep.key)}</span
               >
             </span>
           {/each}
@@ -1439,6 +1437,7 @@
       {:else if decomposition}
         <DecompositionReviewView
           {decomposition}
+          project={currentProject || undefined}
           readBack={decompositionReadBack}
           {busy}
           onInstruct={instructDecomposition}
@@ -1521,6 +1520,7 @@
               disabled={busy}
               rows={4}
               testid="description-input"
+              dictation={{ project: currentProject || undefined }}
               onkeydown={(event) => handleTextAreaKeyDown(event, () => void addDescription())}
             />
             <div class="start-view__actions">

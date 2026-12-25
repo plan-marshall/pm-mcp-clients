@@ -463,7 +463,7 @@
    * @returns the id the run is addressed by: its entry id, or its checkout where it names none
    */
   function onboardingRunId(being: BeingAddedProject): string {
-    return (/\/entries\/([^/]+)\//.exec(being.continue_link ?? '')?.[1]) ?? being.checkout_path;
+    return /\/entries\/([^/]+)\//.exec(being.continue_link ?? '')?.[1] ?? being.checkout_path;
   }
 
   /**
@@ -629,11 +629,7 @@
    */
   async function saveSetting(value: ProjectSettingsValue): Promise<void> {
     if (!settings || !requestedProjectId) return;
-    await applyProjectSetting(
-      value.aspect,
-      settingsDrafts[value.aspect] ?? '',
-      settings.revision,
-    );
+    await applyProjectSetting(value.aspect, settingsDrafts[value.aspect] ?? '', settings.revision);
   }
 
   /**
@@ -1040,8 +1036,9 @@
           })}
         </span>
         {#if project.last_active}
-          <span class="project-last-active text-xs text-muted" title={formatMoment(project.last_active)}
-            >{formatRelative(project.last_active)}</span
+          <span
+            class="project-last-active text-xs text-muted"
+            title={formatMoment(project.last_active)}>{formatRelative(project.last_active)}</span
           >
         {/if}
         {#if project.needs_operator_count > 0}
@@ -1108,148 +1105,148 @@
 {/snippet}
 
 {#snippet listPane()}
-    <section
-      class="projects-list"
-      class:projects-list--bounded={requestedProjectId !== null}
-      aria-labelledby="projects-list-title"
-    >
-      <header class="explorer-header">
-        <div class="explorer-header__title-row">
-          <h1 class="explorer-title" id="projects-list-title">{$t('project.explorer.title')}</h1>
-          {#if !isEmptyList}
-            <Button
-              variant="primary"
-              shortcut="lens.create"
-              on:click={handleStartOnboarding}
-              data-testid="add-project-btn"
-            >
-              + {$t('project.explorer.add')}
-            </Button>
-          {/if}
-        </div>
-
+  <section
+    class="projects-list"
+    class:projects-list--bounded={requestedProjectId !== null}
+    aria-labelledby="projects-list-title"
+  >
+    <header class="explorer-header">
+      <div class="explorer-header__title-row">
+        <h1 class="explorer-title" id="projects-list-title">{$t('project.explorer.title')}</h1>
         {#if !isEmptyList}
-          <div class="explorer-controls">
-            <FilterInput
-              value={filter}
-              label={$t('common.filter.label', { what: $t('project.explorer.title') })}
-              placeholder={$t('project.explorer.filter')}
-              testid="project-filter-input"
-              onchange={(value) => (filter = value)}
-            />
-
-            <div class="explorer-sort">
-              <label for="sort-select" class="sort-label">{$t('project.explorer.sort_label')}</label>
-              <SelectField
-                id="sort-select"
-                ariaLabel={$t('project.explorer.sort_label')}
-                options={[
-                  { value: 'name', label: $t('project.explorer.by_name') },
-                  { value: 'most_used', label: $t('project.explorer.most_used') },
-                ]}
-                value={sortBy}
-                onchange={(value) => (sortBy = value as 'name' | 'most_used')}
-                testid="project-sort-select"
-              />
-            </div>
-          </div>
+          <Button
+            variant="primary"
+            shortcut="lens.create"
+            on:click={handleStartOnboarding}
+            data-testid="add-project-btn"
+          >
+            + {$t('project.explorer.add')}
+          </Button>
         {/if}
-      </header>
+      </div>
 
-      {#if isLoading && !explorer}
-        <div class="explorer-loading" role="status">
-          <Skeleton shape="card" rows={3} label={$t('project.explorer.loading')} />
+      {#if !isEmptyList}
+        <div class="explorer-controls">
+          <FilterInput
+            value={filter}
+            label={$t('common.filter.label', { what: $t('project.explorer.title') })}
+            placeholder={$t('project.explorer.filter')}
+            testid="project-filter-input"
+            onchange={(value) => (filter = value)}
+          />
+
+          <div class="explorer-sort">
+            <label for="sort-select" class="sort-label">{$t('project.explorer.sort_label')}</label>
+            <SelectField
+              id="sort-select"
+              ariaLabel={$t('project.explorer.sort_label')}
+              options={[
+                { value: 'name', label: $t('project.explorer.by_name') },
+                { value: 'most_used', label: $t('project.explorer.most_used') },
+              ]}
+              value={sortBy}
+              onchange={(value) => (sortBy = value as 'name' | 'most_used')}
+              testid="project-sort-select"
+            />
+          </div>
         </div>
-      {:else if errorMessage !== null && !explorer}
-        <div class="alert alert--danger" data-testid="explorer-error">
+      {/if}
+    </header>
+
+    {#if isLoading && !explorer}
+      <div class="explorer-loading" role="status">
+        <Skeleton shape="card" rows={3} label={$t('project.explorer.loading')} />
+      </div>
+    {:else if errorMessage !== null && !explorer}
+      <div class="alert alert--danger" data-testid="explorer-error">
+        <ErrorState
+          code={errorMessage}
+          actionLabel={$t('common.action.retry')}
+          onAct={loadExplorer}
+          titleLevel={2}
+          announce={explorer !== null}
+        />
+      </div>
+    {:else if explorer}
+      {#if errorMessage !== null}
+        <!-- A refresh that failed leaves the rows the operator already has; the error stands beside
+               them with its retry, never in place of the list. -->
+        <div class="alert alert--danger" role="alert" data-testid="explorer-refresh-error">
           <ErrorState
             code={errorMessage}
             actionLabel={$t('common.action.retry')}
             onAct={loadExplorer}
             titleLevel={2}
-            announce={explorer !== null}
+            announce={true}
           />
         </div>
-      {:else if explorer}
-        {#if errorMessage !== null}
-          <!-- A refresh that failed leaves the rows the operator already has; the error stands beside
-               them with its retry, never in place of the list. -->
-          <div class="alert alert--danger" role="alert" data-testid="explorer-refresh-error">
-            <ErrorState
-              code={errorMessage}
-              actionLabel={$t('common.action.retry')}
-              onAct={loadExplorer}
-              titleLevel={2}
-              announce={true}
-            />
-          </div>
-        {/if}
-        {#if actionError}
-          <div class="alert alert--danger" role="alert" data-testid="explorer-action-error">
-            {actionError}
-          </div>
-        {/if}
-        {#if reorderError}
-          <div class="alert alert--danger" role="alert" data-testid="reorder-error">
-            {reorderError}
-          </div>
-        {/if}
+      {/if}
+      {#if actionError}
+        <div class="alert alert--danger" role="alert" data-testid="explorer-action-error">
+          {actionError}
+        </div>
+      {/if}
+      {#if reorderError}
+        <div class="alert alert--danger" role="alert" data-testid="reorder-error">
+          {reorderError}
+        </div>
+      {/if}
 
-        {#if explorer.all_projects.length === 0 && explorer.being_added.length === 0}
-          <div class="empty-state" data-testid="empty-projects-state">
-            <p class="empty-state__text">{$t('project.explorer.empty')}</p>
-            <Button variant="primary" shortcut="lens.create" on:click={handleStartOnboarding}>
-              + {$t('project.explorer.add')}
-            </Button>
-          </div>
-        {:else if filter.trim().length > 0}
-          <section class="explorer-section" data-testid="section-filtered-matches">
-            <h2 class="section-title">
-              {$t('project.explorer.matches', {
-                filter: filter.trim(),
-                count: filteredProjects.length,
-              })}
-            </h2>
-            {#if filteredProjects.length === 0}
-              <p class="text-muted">
-                {$t('project.explorer.no_matches', { filter: filter.trim() })}
-              </p>
-            {:else}
-              <ul class="project-rows">
-                {#each filteredProjects as project (project.project_id)}
-                  <li>{@render projectRow(project, -1, false)}</li>
-                {/each}
-              </ul>
-            {/if}
-          </section>
-        {:else}
-          {#if explorer.being_added.length > 0}
-            <section class="explorer-section" data-testid="section-being-added">
-              <h2 class="section-title">{$t('project.adding.title')}</h2>
-              <ul class="project-rows">
-                {#each explorer.being_added as being (being.checkout_path)}
-                  <li class="being-added-row" data-testid="being-added-row">
-                    <!-- The row's keyboard route is the RowLink anchor; this wrapper only carries the
+      {#if explorer.all_projects.length === 0 && explorer.being_added.length === 0}
+        <div class="empty-state" data-testid="empty-projects-state">
+          <p class="empty-state__text">{$t('project.explorer.empty')}</p>
+          <Button variant="primary" shortcut="lens.create" on:click={handleStartOnboarding}>
+            + {$t('project.explorer.add')}
+          </Button>
+        </div>
+      {:else if filter.trim().length > 0}
+        <section class="explorer-section" data-testid="section-filtered-matches">
+          <h2 class="section-title">
+            {$t('project.explorer.matches', {
+              filter: filter.trim(),
+              count: filteredProjects.length,
+            })}
+          </h2>
+          {#if filteredProjects.length === 0}
+            <p class="text-muted">
+              {$t('project.explorer.no_matches', { filter: filter.trim() })}
+            </p>
+          {:else}
+            <ul class="project-rows">
+              {#each filteredProjects as project (project.project_id)}
+                <li>{@render projectRow(project, -1, false)}</li>
+              {/each}
+            </ul>
+          {/if}
+        </section>
+      {:else}
+        {#if explorer.being_added.length > 0}
+          <section class="explorer-section" data-testid="section-being-added">
+            <h2 class="section-title">{$t('project.adding.title')}</h2>
+            <ul class="project-rows">
+              {#each explorer.being_added as being (being.checkout_path)}
+                <li class="being-added-row" data-testid="being-added-row">
+                  <!-- The row's keyboard route is the RowLink anchor; this wrapper only carries the
                          pointer target, so it is a presentation box, never a control. -->
-                    <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-                    <div
-                      class="being-added-row__inner"
-                      role="presentation"
-                      onclick={(event) => {
-                        const target = event.target as HTMLElement | null;
-                        if (target?.closest('button') !== null) return;
-                        const anchor = target?.closest('a');
-                        if (anchor !== null && !anchor.classList.contains('row-link__title')) return;
-                        event.preventDefault();
-                        handleContinueOnboarding(being);
-                      }}
+                  <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+                  <div
+                    class="being-added-row__inner"
+                    role="presentation"
+                    onclick={(event) => {
+                      const target = event.target as HTMLElement | null;
+                      if (target?.closest('button') !== null) return;
+                      const anchor = target?.closest('a');
+                      if (anchor !== null && !anchor.classList.contains('row-link__title')) return;
+                      event.preventDefault();
+                      handleContinueOnboarding(being);
+                    }}
+                  >
+                    <RowLink
+                      href={pathForRoute('project-onboarding', {
+                        onboardingId: onboardingRunId(being),
+                      }) ?? '/projects/onboarding'}
+                      title={being.checkout_path}
                     >
-                      <RowLink
-                        href={pathForRoute('project-onboarding', {
-                          onboardingId: onboardingRunId(being),
-                        }) ?? '/projects/onboarding'}
-                        title={being.checkout_path}
-                      >
                       {#snippet tags()}
                         <span class="being-added-step text-sm">
                           {$t('project.adding.step', {
@@ -1281,551 +1278,551 @@
                         </Button>
                       {/snippet}
                     </RowLink>
-                    </div>
-                  </li>
-                {/each}
-              </ul>
-            </section>
-          {/if}
+                  </div>
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
 
-          {#if explorer.favourites.length > 0}
-            <section class="explorer-section" data-testid="section-favourites">
-              <h2 class="section-title">
-                <Icon name="act.favourite-on" size={16} />
-                {$t('project.explorer.favourites')}
-                <span class="section-hint">{$t('project.explorer.reorder_hint')}</span>
-              </h2>
-              <ul class="project-rows" data-testid="favourite-rows">
-                {#each explorer.favourites as project, index (project.project_id)}
-                  <li data-favourite-index={index}>
-                    {@render projectRow(project, index, true)}
-                  </li>
-                {/each}
-              </ul>
-            </section>
-          {/if}
+        {#if explorer.favourites.length > 0}
+          <section class="explorer-section" data-testid="section-favourites">
+            <h2 class="section-title">
+              <Icon name="act.favourite-on" size={16} />
+              {$t('project.explorer.favourites')}
+              <span class="section-hint">{$t('project.explorer.reorder_hint')}</span>
+            </h2>
+            <ul class="project-rows" data-testid="favourite-rows">
+              {#each explorer.favourites as project, index (project.project_id)}
+                <li data-favourite-index={index}>
+                  {@render projectRow(project, index, true)}
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
 
-          {#if explorer.recent.length > 0}
-            <section class="explorer-section" data-testid="section-recent">
-              <h2 class="section-title">{$t('project.explorer.recent')}</h2>
-              <ul class="project-rows">
-                {#each explorer.recent as project (project.project_id)}
-                  <li>{@render projectRow(project, -1, false)}</li>
-                {/each}
-              </ul>
-            </section>
-          {/if}
+        {#if explorer.recent.length > 0}
+          <section class="explorer-section" data-testid="section-recent">
+            <h2 class="section-title">{$t('project.explorer.recent')}</h2>
+            <ul class="project-rows">
+              {#each explorer.recent as project (project.project_id)}
+                <li>{@render projectRow(project, -1, false)}</li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
 
-          {#if explorer.all_projects.length > 0}
-            <section class="explorer-section" data-testid="section-all-projects">
-              <h2 class="section-title">
-                {$t('project.explorer.all')}{sortBy === 'name'
-                  ? ` (${$t('project.explorer.by_name')})`
-                  : ''}
-              </h2>
-              <ul class="project-rows">
-                {#each sortedAllProjects as project (project.project_id)}
-                  <li>{@render projectRow(project, -1, false)}</li>
-                {/each}
-              </ul>
-            </section>
-          {/if}
+        {#if explorer.all_projects.length > 0}
+          <section class="explorer-section" data-testid="section-all-projects">
+            <h2 class="section-title">
+              {$t('project.explorer.all')}{sortBy === 'name'
+                ? ` (${$t('project.explorer.by_name')})`
+                : ''}
+            </h2>
+            <ul class="project-rows">
+              {#each sortedAllProjects as project (project.project_id)}
+                <li>{@render projectRow(project, -1, false)}</li>
+              {/each}
+            </ul>
+          </section>
         {/if}
       {/if}
-    </section>
+    {/if}
+  </section>
 {/snippet}
 
 {#snippet detailPane()}
-    {#if requestedProjectId && !selectedProject}
-      <section class="project-page" data-testid="project-page-pending">
-        {#if isLoading && !explorer}
-          <Skeleton shape="card" rows={3} label={$t('project.page.loading')} />
-        {:else if errorMessage !== null}
-          <div class="alert alert--danger">
-            <ErrorState
-              code={errorMessage}
-              actionLabel={$t('common.action.retry')}
-              onAct={loadExplorer}
-              titleLevel={2}
-            />
-          </div>
-        {:else}
-          <!-- The list loaded and does not hold the id: the address is mistyped or stale, which is
+  {#if requestedProjectId && !selectedProject}
+    <section class="project-page" data-testid="project-page-pending">
+      {#if isLoading && !explorer}
+        <Skeleton shape="card" rows={3} label={$t('project.page.loading')} />
+      {:else if errorMessage !== null}
+        <div class="alert alert--danger">
+          <ErrorState
+            code={errorMessage}
+            actionLabel={$t('common.action.retry')}
+            onAct={loadExplorer}
+            titleLevel={2}
+          />
+        </div>
+      {:else}
+        <!-- The list loaded and does not hold the id: the address is mistyped or stale, which is
                the error pattern's own state — the code is the client's, folded under Details. -->
-          <div data-testid="project-page-not-found">
-            <ErrorState
-              code="project_not_found"
-              actionLabel={$t('project.page.back')}
-              onAct={() => navigateTo('projects')}
-              titleLevel={2}
-            />
-          </div>
-        {/if}
-      </section>
-    {:else if selectedProject}
-      <section class="project-page" aria-labelledby="project-page-title" data-testid="project-page">
-        <header class="project-page__head">
-          <div class="project-page__back">
-            <Button
-              variant="ghost"
-              size="sm"
-              on:click={() => navigateTo('projects')}
-              data-testid="project-page-back"
-            >
-              ← {$t('project.page.back')}
-            </Button>
-          </div>
-          <div class="project-page__identity">
-            <SubjectMark
-              kind="project"
-              mark={selectedProjectMark}
-              size={24}
-              decorative
-              wordHidden={false}
-            />
-            <div class="project-page__names">
-              <h1 class="project-page__title" id="project-page-title">
-                {selectedProject.display_name}
-              </h1>
-              {#if selectedProject.display_name !== selectedProject.project_id}
-                <span class="mono project-id">{selectedProject.project_id}</span>
-              {/if}
-            </div>
-            <StatusLabel
-              tone={readinessTone(selectedProject)}
-              label={readinessWord(selectedProject)}
-            />
-            {#if selectedProject.needs_operator_count > 0}
-              <ReasonBadge
-                reason={projectNeedsReason(selectedProject)}
-                count={selectedProject.needs_operator_count}
-              />
+        <div data-testid="project-page-not-found">
+          <ErrorState
+            code="project_not_found"
+            actionLabel={$t('project.page.back')}
+            onAct={() => navigateTo('projects')}
+            titleLevel={2}
+          />
+        </div>
+      {/if}
+    </section>
+  {:else if selectedProject}
+    <section class="project-page" aria-labelledby="project-page-title" data-testid="project-page">
+      <header class="project-page__head">
+        <div class="project-page__back">
+          <Button
+            variant="ghost"
+            size="sm"
+            on:click={() => navigateTo('projects')}
+            data-testid="project-page-back"
+          >
+            ← {$t('project.page.back')}
+          </Button>
+        </div>
+        <div class="project-page__identity">
+          <SubjectMark
+            kind="project"
+            mark={selectedProjectMark}
+            size={24}
+            decorative
+            wordHidden={false}
+          />
+          <div class="project-page__names">
+            <h1 class="project-page__title" id="project-page-title">
+              {selectedProject.display_name}
+            </h1>
+            {#if selectedProject.display_name !== selectedProject.project_id}
+              <span class="mono project-id">{selectedProject.project_id}</span>
             {/if}
-            <Toggle
-              pressed={selectedProject.is_favourite}
-              label={selectedProject.is_favourite
-                ? $t('project.action.unfavourite')
-                : $t('project.action.favourite')}
-              icon="act.favourite"
-              pressedIcon="act.favourite-on"
-              onToggle={() => handleToggleFavourite(selectedProject)}
-              data-testid="project-page-favourite"
-            />
           </div>
-          <div class="project-page__acts" data-testid="project-page-acts">
-            <ActionBar
-              acts={pageActs(selectedProject)}
-              onAct={(id) => runProjectAct(selectedProject, id)}
+          <StatusLabel
+            tone={readinessTone(selectedProject)}
+            label={readinessWord(selectedProject)}
+          />
+          {#if selectedProject.needs_operator_count > 0}
+            <ReasonBadge
+              reason={projectNeedsReason(selectedProject)}
+              count={selectedProject.needs_operator_count}
             />
-          </div>
-        </header>
+          {/if}
+          <Toggle
+            pressed={selectedProject.is_favourite}
+            label={selectedProject.is_favourite
+              ? $t('project.action.unfavourite')
+              : $t('project.action.favourite')}
+            icon="act.favourite"
+            pressedIcon="act.favourite-on"
+            onToggle={() => handleToggleFavourite(selectedProject)}
+            data-testid="project-page-favourite"
+          />
+        </div>
+        <div class="project-page__acts" data-testid="project-page-acts">
+          <ActionBar
+            acts={pageActs(selectedProject)}
+            onAct={(id) => runProjectAct(selectedProject, id)}
+          />
+        </div>
+      </header>
 
-        <Tabs
-          tabs={[
-            { id: 'work', label: $t('project.page.work') },
-            { id: 'setup', label: $t('project.page.setup') },
-          ]}
-          active={activeTab}
-          label={$t('project.page.work')}
-          onSelect={selectTab}
-        />
+      <Tabs
+        tabs={[
+          { id: 'work', label: $t('project.page.work') },
+          { id: 'setup', label: $t('project.page.setup') },
+        ]}
+        active={activeTab}
+        label={$t('project.page.work')}
+        onSelect={selectTab}
+      />
 
-        {#if activeTab === 'work'}
-          <section class="project-page__panel" data-testid="project-page-work">
-            {#if isLoadingDetail}
-              <Skeleton shape="card" rows={3} label={$t('project.page.loading')} />
-            {:else if detailError !== null}
-              <div class="alert alert--danger">
-                <ErrorState
-                  code={detailError}
-                  actionLabel={$t('common.action.retry')}
-                  onAct={() => requestedProjectId && loadProjectPage(requestedProjectId)}
-                  titleLevel={2}
-                />
-              </div>
-            {:else if detail}
-              <h2 class="section-title">{$t('project.action.running_work')}</h2>
-              {#if detail.epics.length === 0 && detail.plans.length === 0}
-                <p class="text-muted" data-testid="project-page-no-work">
-                  {$t('project.page.no_work')}
-                </p>
-              {:else}
-                <ul class="project-rows">
-                  {#each detail.epics as epic (epic.epic_id)}
-                    <li>
-                      <RowLink href={`/epics/${epic.epic_id}`} title={epic.title}>
-                        {#snippet kind()}<SubjectMark
-                            kind="epic"
-                            mark={epic.mark}
-                            projectMark={selectedProjectMark}
-                            decorative
-                          />{/snippet}
-                        {#snippet tags()}
-                          {#if (epic.needs_operator_count ?? 0) > 0}
-                            <ReasonBadge
-                              reason={epic.needs_operator_kind || 'decision'}
-                              count={epic.needs_operator_count ?? 1}
-                            />
-                          {/if}
-                          <span class="text-xs text-secondary"
-                            >{$t('project.explorer.plans_count', {
-                              count: runningPlanCount(epicPlans(epic, detail?.plans, detail?.epics)),
-                            })}</span
-                          >
-                        {/snippet}
-                      </RowLink>
-                    </li>
-                  {/each}
-                  {#each detail.plans as plan (plan.plan_id)}
-                    <li>
-                      <RowLink href={`/plans/${plan.plan_id}`} title={plan.title}>
-                        {#snippet kind()}<KindMark kind="plan" wordHidden />{/snippet}
-                        {#snippet tags()}
-                          {#if (plan.needs_operator_count ?? 0) > 0}
-                            <ReasonBadge
-                              reason={plan.needs_operator_kind || 'decision'}
-                              count={plan.needs_operator_count ?? 1}
-                            />
-                          {/if}
-                          <StatusLabel
-                            tone="running"
-                            label={displayState('plan', plan.phase_state, $t)}
-                            fixed
+      {#if activeTab === 'work'}
+        <section class="project-page__panel" data-testid="project-page-work">
+          {#if isLoadingDetail}
+            <Skeleton shape="card" rows={3} label={$t('project.page.loading')} />
+          {:else if detailError !== null}
+            <div class="alert alert--danger">
+              <ErrorState
+                code={detailError}
+                actionLabel={$t('common.action.retry')}
+                onAct={() => requestedProjectId && loadProjectPage(requestedProjectId)}
+                titleLevel={2}
+              />
+            </div>
+          {:else if detail}
+            <h2 class="section-title">{$t('project.action.running_work')}</h2>
+            {#if detail.epics.length === 0 && detail.plans.length === 0}
+              <p class="text-muted" data-testid="project-page-no-work">
+                {$t('project.page.no_work')}
+              </p>
+            {:else}
+              <ul class="project-rows">
+                {#each detail.epics as epic (epic.epic_id)}
+                  <li>
+                    <RowLink href={`/epics/${epic.epic_id}`} title={epic.title}>
+                      {#snippet kind()}<SubjectMark
+                          kind="epic"
+                          mark={epic.mark}
+                          projectMark={selectedProjectMark}
+                          decorative
+                        />{/snippet}
+                      {#snippet tags()}
+                        {#if (epic.needs_operator_count ?? 0) > 0}
+                          <ReasonBadge
+                            reason={epic.needs_operator_kind || 'decision'}
+                            count={epic.needs_operator_count ?? 1}
                           />
-                        {/snippet}
-                      </RowLink>
-                    </li>
-                  {/each}
-                </ul>
-              {/if}
-
-              <div class="project-page__ended-toggle">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  on:click={() => {
-                    showEnded = !showEnded;
-                    if (showEnded && requestedProjectId && endedWork === null) {
-                      void loadEndedWork(requestedProjectId);
-                    }
-                  }}
-                  data-testid="project-ended-toggle"
-                >
-                  {$t('project.action.ended_work')}
-                </Button>
-              </div>
-
-              {#if showEnded}
-                {#if isLoadingEnded}
-                  <Skeleton shape="card" rows={2} label={$t('project.page.loading')} />
-                {:else if endedError !== null}
-                  <div class="alert alert--danger">
-                    <ErrorState
-                      code={endedError}
-                      actionLabel={$t('common.action.retry')}
-                      onAct={() => requestedProjectId && loadEndedWork(requestedProjectId)}
-                      titleLevel={2}
-                    />
-                  </div>
-                {:else if endedWork}
-                  {#if endedWork.items.length === 0}
-                    <p class="text-muted" data-testid="project-page-no-ended">
-                      {$t('project.page.no_ended')}
-                    </p>
-                  {:else}
-                    <ul class="project-rows" data-testid="project-ended-rows">
-                      {#each endedWork.items as item (item.id ?? item.item_id)}
-                        <li>
-                          <Button
-                            look="bare"
-                            class="ended-row"
-                            onclick={() => openEndedItem(item)}
-                            data-testid="project-ended-{item.id ?? item.item_id}"
-                          >
-                            <span class="ended-row__title">{item.title}</span>
-                            <span class="ended-row__meta">
-                              {#if item.outcome}
-                                <StatusLabel
-                                  tone={outcomeTone(item.outcome)}
-                                  label={$t('overview.ended.outcome', { outcome: item.outcome })}
-                                  fixed
-                                />
-                              {:else if item.terminal_reason}
-                                <StatusLabel
-                                  tone={outcomeTone(item.terminal_reason)}
-                                  label={$t('overview.ended.epic_end', { end: item.terminal_reason })}
-                                  fixed
-                                />
-                              {/if}
-                              <span class="text-xs text-muted">{formatRelative(item.ended_at)}</span>
-                            </span>
-                          </Button>
-                        </li>
-                      {/each}
-                    </ul>
-                    {#if endedWork.has_older}
-                      <div class="project-page__ended-toggle">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          on:click={() =>
-                            requestedProjectId && loadEndedWork(requestedProjectId, endedPage + 1)}
-                          data-testid="project-ended-older"
+                        {/if}
+                        <span class="text-xs text-secondary"
+                          >{$t('project.explorer.plans_count', {
+                            count: runningPlanCount(epicPlans(epic, detail?.plans, detail?.epics)),
+                          })}</span
                         >
-                          {$t('project.page.ended_older')}
+                      {/snippet}
+                    </RowLink>
+                  </li>
+                {/each}
+                {#each detail.plans as plan (plan.plan_id)}
+                  <li>
+                    <RowLink href={`/plans/${plan.plan_id}`} title={plan.title}>
+                      {#snippet kind()}<KindMark kind="plan" wordHidden />{/snippet}
+                      {#snippet tags()}
+                        {#if (plan.needs_operator_count ?? 0) > 0}
+                          <ReasonBadge
+                            reason={plan.needs_operator_kind || 'decision'}
+                            count={plan.needs_operator_count ?? 1}
+                          />
+                        {/if}
+                        <StatusLabel
+                          tone="running"
+                          label={displayState('plan', plan.phase_state, $t)}
+                          fixed
+                        />
+                      {/snippet}
+                    </RowLink>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+
+            <div class="project-page__ended-toggle">
+              <Button
+                variant="secondary"
+                size="sm"
+                on:click={() => {
+                  showEnded = !showEnded;
+                  if (showEnded && requestedProjectId && endedWork === null) {
+                    void loadEndedWork(requestedProjectId);
+                  }
+                }}
+                data-testid="project-ended-toggle"
+              >
+                {$t('project.action.ended_work')}
+              </Button>
+            </div>
+
+            {#if showEnded}
+              {#if isLoadingEnded}
+                <Skeleton shape="card" rows={2} label={$t('project.page.loading')} />
+              {:else if endedError !== null}
+                <div class="alert alert--danger">
+                  <ErrorState
+                    code={endedError}
+                    actionLabel={$t('common.action.retry')}
+                    onAct={() => requestedProjectId && loadEndedWork(requestedProjectId)}
+                    titleLevel={2}
+                  />
+                </div>
+              {:else if endedWork}
+                {#if endedWork.items.length === 0}
+                  <p class="text-muted" data-testid="project-page-no-ended">
+                    {$t('project.page.no_ended')}
+                  </p>
+                {:else}
+                  <ul class="project-rows" data-testid="project-ended-rows">
+                    {#each endedWork.items as item (item.id ?? item.item_id)}
+                      <li>
+                        <Button
+                          look="bare"
+                          class="ended-row"
+                          onclick={() => openEndedItem(item)}
+                          data-testid="project-ended-{item.id ?? item.item_id}"
+                        >
+                          <span class="ended-row__title">{item.title}</span>
+                          <span class="ended-row__meta">
+                            {#if item.outcome}
+                              <StatusLabel
+                                tone={outcomeTone(item.outcome)}
+                                label={$t('overview.ended.outcome', { outcome: item.outcome })}
+                                fixed
+                              />
+                            {:else if item.terminal_reason}
+                              <StatusLabel
+                                tone={outcomeTone(item.terminal_reason)}
+                                label={$t('overview.ended.epic_end', { end: item.terminal_reason })}
+                                fixed
+                              />
+                            {/if}
+                            <span class="text-xs text-muted">{formatRelative(item.ended_at)}</span>
+                          </span>
                         </Button>
-                      </div>
-                    {/if}
+                      </li>
+                    {/each}
+                  </ul>
+                  {#if endedWork.has_older}
+                    <div class="project-page__ended-toggle">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        on:click={() =>
+                          requestedProjectId && loadEndedWork(requestedProjectId, endedPage + 1)}
+                        data-testid="project-ended-older"
+                      >
+                        {$t('project.page.ended_older')}
+                      </Button>
+                    </div>
                   {/if}
                 {/if}
               {/if}
             {/if}
-          </section>
-        {:else}
-          <section class="project-page__panel" data-testid="project-page-setup">
-            {#if settingsLoading}
-              <Skeleton shape="card" rows={3} label={$t('project.settings.loading')} />
-            {:else if settingsLoadError !== null}
-              <div class="alert alert--danger">
-                <ErrorState
-                  code={settingsLoadError}
-                  actionLabel={$t('common.action.retry')}
-                  onAct={() => requestedProjectId && loadSetup(requestedProjectId)}
-                  titleLevel={2}
-                />
-              </div>
-            {:else if settings}
-              {#if settingsError}
-                <p class="error-text" role="alert" data-testid="setup-update-error">
-                  {settingsError}
-                </p>
-              {/if}
-              {#if settingsNotice}
-                <p class="notice-text" data-testid="setup-notice">{settingsNotice}</p>
-              {/if}
-              {#if settingsRefreshError}
-                <div class="alert alert--danger" role="alert" data-testid="setup-refresh-error">
-                  <span>{settingsRefreshError}</span>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    on:click={() => requestedProjectId && loadSetup(requestedProjectId)}
-                    data-testid="setup-refresh-retry"
-                  >
-                    {$t('common.action.retry')}
-                  </Button>
-                </div>
-              {/if}
-
-              {#if settingsConflict}
-                <div class="alert alert--warning" role="alert" data-testid="project-conflict">
-                  <p class="conflict-line">
-                    {$t('common.conflict.changed', { value: settingsConflict.currentValue })}
-                  </p>
-                  <p class="conflict-line">
-                    {$t('common.conflict.yours')}: {settingsConflict.wantedValue}
-                  </p>
-                  <div class="conflict-actions">
-                    <Button
-                      variant="ghost"
-                      on:click={keepCurrentValue}
-                      data-testid="project-conflict-keep"
-                    >
-                      {$t('common.conflict.keep')}
-                    </Button>
-                    <Button
-                      variant="primary"
-                      on:click={applyConflictAgain}
-                      data-testid="project-conflict-apply"
-                    >
-                      {$t('common.conflict.apply_again')}
-                    </Button>
-                  </div>
-                </div>
-              {/if}
-
-              <h2 class="section-title">{$t('project.settings.values')}</h2>
-              {#if settings.values.length === 0}
-                <p class="text-muted">{$t('project.settings.empty')}</p>
-              {:else}
-                <ul class="setting-list list-rows">
-                  {#each settings.values as value (value.aspect)}
-                    {@const choices = value.choices}
-                    <li class="setting-row list-row" data-aspect={value.aspect}>
-                      <label class="setting-row__label" for="setting-{value.aspect}">
-                        {value.aspect}
-                        <span class="setting-row__origin">
-                          {$t('project.settings.origin', { origin: value.origin })}
-                        </span>
-                      </label>
-                      {#if choices && choices.length > 0}
-                        <SelectField
-                          id="setting-{value.aspect}"
-                          options={choices.map((option) => ({ value: option, label: option }))}
-                          value={settingsDrafts[value.aspect] ?? ''}
-                          onchange={(next) =>
-                            (settingsDrafts = { ...settingsDrafts, [value.aspect]: next })}
-                          testid="setting-input-{value.aspect}"
-                        />
-                      {:else}
-                        <TextField
-                          inline
-                          look="bare"
-                          class="field-input"
-                          id="setting-{value.aspect}"
-                          value={settingsDrafts[value.aspect] ?? ''}
-                          oninput={(event) =>
-                            (settingsDrafts = {
-                              ...settingsDrafts,
-                              [value.aspect]: (event.currentTarget as HTMLInputElement).value,
-                            })}
-                          testid="setting-input-{value.aspect}"
-                        />
-                      {/if}
-                      <Button
-                        variant="secondary"
-                        loading={savingAspects.includes(value.aspect)}
-                        on:click={() => saveSetting(value)}
-                        data-testid="save-setting-{value.aspect}"
-                      >
-                        {$t('project.settings.save')}
-                      </Button>
-                    </li>
-                  {/each}
-                </ul>
-              {/if}
+          {/if}
+        </section>
+      {:else}
+        <section class="project-page__panel" data-testid="project-page-setup">
+          {#if settingsLoading}
+            <Skeleton shape="card" rows={3} label={$t('project.settings.loading')} />
+          {:else if settingsLoadError !== null}
+            <div class="alert alert--danger">
+              <ErrorState
+                code={settingsLoadError}
+                actionLabel={$t('common.action.retry')}
+                onAct={() => requestedProjectId && loadSetup(requestedProjectId)}
+                titleLevel={2}
+              />
+            </div>
+          {:else if settings}
+            {#if settingsError}
+              <p class="error-text" role="alert" data-testid="setup-update-error">
+                {settingsError}
+              </p>
             {/if}
-
-            {#if !selectedProject.is_released && detail?.project_id === selectedProject.project_id}
-              <section class="settings-section" data-testid="project-mark-section">
-                <h2 class="section-title">{$t('common.mark.title')}</h2>
-                {#if detailError !== null}
-                  <!-- The fields stay on the mark of the last read: the failure of the read again
-                       is said beside them, with the act that reads once more. -->
-                  <div class="alert alert--danger" data-testid="project-mark-unread">
-                    <ErrorState
-                      code={detailError}
-                      actionLabel={$t('common.action.retry')}
-                      onAct={() => requestedProjectId && loadProjectPage(requestedProjectId)}
-                      titleLevel={3}
-                    />
-                  </div>
-                {/if}
-                {#key selectedProject.project_id}
-                  <IdentityMarkEditor
-                    subject="project"
-                    projectId={selectedProject.project_id}
-                    current={detail.mark ?? null}
-                    testid="project-mark-editor"
-                  />
-                {/key}
-              </section>
+            {#if settingsNotice}
+              <p class="notice-text" data-testid="setup-notice">{settingsNotice}</p>
             {/if}
-
-            <section class="settings-section" data-testid="project-process-section">
-              <h2 class="section-title">{$t('project.process.title')}</h2>
-              {#if processLoading}
-                <Skeleton shape="card" rows={1} label={$t('project.settings.loading')} />
-              {:else if processError !== null}
-                <p class="text-muted">{$t('project.process.error')}</p>
-              {:else if processUnits.length === 0}
-                <p class="text-muted">{$t('project.process.empty')}</p>
-              {:else}
-                <ul class="setting-list list-rows" data-testid="project-process-units">
-                  {#each processUnits as unit (unit.name)}
-                    <li
-                      class="setting-row list-row"
-                      data-testid={`project-process-unit-${unit.name}`}
-                    >
-                      <span>{unit.frontmatter?.display_name || unit.name}</span>
-                      <code class="text-xs text-muted">{unit.name}</code>
-                      <span class="text-xs text-muted">
-                        {$t(`designer.level.${unit.level_in_force}`)}
-                      </span>
-                      <Button
-                        variant="ghost"
-                        on:click={() =>
-                          navigateTo('designer', {
-                            projectId: requestedProjectId ?? undefined,
-                            unit: unit.name,
-                            level: designerLevelOfWireLevel(unit.level_in_force),
-                          })}
-                        data-testid={`project-process-open-${unit.name}`}
-                      >
-                        {$t('project.process.open')}
-                      </Button>
-                    </li>
-                  {/each}
-                </ul>
-              {/if}
-              <div class="project-page__acts">
+            {#if settingsRefreshError}
+              <div class="alert alert--danger" role="alert" data-testid="setup-refresh-error">
+                <span>{settingsRefreshError}</span>
                 <Button
                   variant="secondary"
-                  on:click={() =>
-                    navigateTo('designer', { projectId: requestedProjectId ?? undefined })}
-                  data-testid="project-design-unit"
+                  size="sm"
+                  on:click={() => requestedProjectId && loadSetup(requestedProjectId)}
+                  data-testid="setup-refresh-retry"
                 >
-                  {$t('project.process.design')}
+                  {$t('common.action.retry')}
                 </Button>
               </div>
-            </section>
+            {/if}
 
-            <h2 class="section-title">{$t('project.onboarding.steps')}</h2>
-            {#if isLoadingOnboarding}
-              <Skeleton shape="card" rows={2} label={$t('project.onboarding.loading')} />
-            {:else if onboardingError !== null}
-              <div class="alert alert--danger">
-                <ErrorState
-                  code={onboardingError}
-                  actionLabel={$t('common.action.retry')}
-                  onAct={() => requestedProjectId && loadSetup(requestedProjectId)}
-                  titleLevel={2}
-                />
+            {#if settingsConflict}
+              <div class="alert alert--warning" role="alert" data-testid="project-conflict">
+                <p class="conflict-line">
+                  {$t('common.conflict.changed', { value: settingsConflict.currentValue })}
+                </p>
+                <p class="conflict-line">
+                  {$t('common.conflict.yours')}: {settingsConflict.wantedValue}
+                </p>
+                <div class="conflict-actions">
+                  <Button
+                    variant="ghost"
+                    on:click={keepCurrentValue}
+                    data-testid="project-conflict-keep"
+                  >
+                    {$t('common.conflict.keep')}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    on:click={applyConflictAgain}
+                    data-testid="project-conflict-apply"
+                  >
+                    {$t('common.conflict.apply_again')}
+                  </Button>
+                </div>
               </div>
-            {:else if onboarding?.steps && onboarding.steps.length > 0}
-              <ul class="setup-steps list-rows" data-testid="project-setup-steps">
-                {#each onboarding.steps as step (step.step)}
-                  <li class="setup-step list-row" data-step={step.step}>
-                    <span class="setup-step__number">{step.step}</span>
-                    {#if step.summary}
-                      <span class="setup-step__name">{step.summary}</span>
+            {/if}
+
+            <h2 class="section-title">{$t('project.settings.values')}</h2>
+            {#if settings.values.length === 0}
+              <p class="text-muted">{$t('project.settings.empty')}</p>
+            {:else}
+              <ul class="setting-list list-rows">
+                {#each settings.values as value (value.aspect)}
+                  {@const choices = value.choices}
+                  <li class="setting-row list-row" data-aspect={value.aspect}>
+                    <label class="setting-row__label" for="setting-{value.aspect}">
+                      {value.aspect}
+                      <span class="setting-row__origin">
+                        {$t('project.settings.origin', { origin: value.origin })}
+                      </span>
+                    </label>
+                    {#if choices && choices.length > 0}
+                      <SelectField
+                        id="setting-{value.aspect}"
+                        options={choices.map((option) => ({ value: option, label: option }))}
+                        value={settingsDrafts[value.aspect] ?? ''}
+                        onchange={(next) =>
+                          (settingsDrafts = { ...settingsDrafts, [value.aspect]: next })}
+                        testid="setting-input-{value.aspect}"
+                      />
+                    {:else}
+                      <TextField
+                        inline
+                        look="bare"
+                        class="field-input"
+                        id="setting-{value.aspect}"
+                        value={settingsDrafts[value.aspect] ?? ''}
+                        oninput={(event) =>
+                          (settingsDrafts = {
+                            ...settingsDrafts,
+                            [value.aspect]: (event.currentTarget as HTMLInputElement).value,
+                          })}
+                        testid="setting-input-{value.aspect}"
+                      />
                     {/if}
-                    <span class="setup-step__status text-xs text-muted">{stepStatus(step)}</span>
+                    <Button
+                      variant="secondary"
+                      loading={savingAspects.includes(value.aspect)}
+                      on:click={() => saveSetting(value)}
+                      data-testid="save-setting-{value.aspect}"
+                    >
+                      {$t('project.settings.save')}
+                    </Button>
                   </li>
                 {/each}
               </ul>
             {/if}
+          {/if}
 
-            <h2 class="section-title">{$t('project.page.end_of_setup')}</h2>
-            <div class="project-page__destructive">
-              {#if !selectedProject.is_released}
-                <Button
-                  variant="secondary"
-                  on:click={() => {
-                    releaseTarget = selectedProject;
-                    releaseReason = '';
-                    releaseError = null;
-                  }}
-                  data-testid="setup-release-btn"
-                >
-                  {$t('project.release.offer_release')}
-                </Button>
+          {#if !selectedProject.is_released && detail?.project_id === selectedProject.project_id}
+            <section class="settings-section" data-testid="project-mark-section">
+              <h2 class="section-title">{$t('common.mark.title')}</h2>
+              {#if detailError !== null}
+                <!-- The fields stay on the mark of the last read: the failure of the read again
+                       is said beside them, with the act that reads once more. -->
+                <div class="alert alert--danger" data-testid="project-mark-unread">
+                  <ErrorState
+                    code={detailError}
+                    actionLabel={$t('common.action.retry')}
+                    onAct={() => requestedProjectId && loadProjectPage(requestedProjectId)}
+                    titleLevel={3}
+                  />
+                </div>
               {/if}
+              {#key selectedProject.project_id}
+                <IdentityMarkEditor
+                  subject="project"
+                  projectId={selectedProject.project_id}
+                  current={detail.mark ?? null}
+                  testid="project-mark-editor"
+                />
+              {/key}
+            </section>
+          {/if}
+
+          <section class="settings-section" data-testid="project-process-section">
+            <h2 class="section-title">{$t('project.process.title')}</h2>
+            {#if processLoading}
+              <Skeleton shape="card" rows={1} label={$t('project.settings.loading')} />
+            {:else if processError !== null}
+              <p class="text-muted">{$t('project.process.error')}</p>
+            {:else if processUnits.length === 0}
+              <p class="text-muted">{$t('project.process.empty')}</p>
+            {:else}
+              <ul class="setting-list list-rows" data-testid="project-process-units">
+                {#each processUnits as unit (unit.name)}
+                  <li
+                    class="setting-row list-row"
+                    data-testid={`project-process-unit-${unit.name}`}
+                  >
+                    <span>{unit.frontmatter?.display_name || unit.name}</span>
+                    <code class="text-xs text-muted">{unit.name}</code>
+                    <span class="text-xs text-muted">
+                      {$t(`designer.level.${unit.level_in_force}`)}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      on:click={() =>
+                        navigateTo('designer', {
+                          projectId: requestedProjectId ?? undefined,
+                          unit: unit.name,
+                          level: designerLevelOfWireLevel(unit.level_in_force),
+                        })}
+                      data-testid={`project-process-open-${unit.name}`}
+                    >
+                      {$t('project.process.open')}
+                    </Button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+            <div class="project-page__acts">
               <Button
                 variant="secondary"
-                on:click={() => {
-                  unenrolTarget = selectedProject;
-                  unenrolError = null;
-                }}
-                data-testid="setup-unenrol-btn"
+                on:click={() =>
+                  navigateTo('designer', { projectId: requestedProjectId ?? undefined })}
+                data-testid="project-design-unit"
               >
-                {$t('project.release.offer_unenrol')}
+                {$t('project.process.design')}
               </Button>
             </div>
           </section>
-        {/if}
-      </section>
-    {/if}
+
+          <h2 class="section-title">{$t('project.onboarding.steps')}</h2>
+          {#if isLoadingOnboarding}
+            <Skeleton shape="card" rows={2} label={$t('project.onboarding.loading')} />
+          {:else if onboardingError !== null}
+            <div class="alert alert--danger">
+              <ErrorState
+                code={onboardingError}
+                actionLabel={$t('common.action.retry')}
+                onAct={() => requestedProjectId && loadSetup(requestedProjectId)}
+                titleLevel={2}
+              />
+            </div>
+          {:else if onboarding?.steps && onboarding.steps.length > 0}
+            <ul class="setup-steps list-rows" data-testid="project-setup-steps">
+              {#each onboarding.steps as step (step.step)}
+                <li class="setup-step list-row" data-step={step.step}>
+                  <span class="setup-step__number">{step.step}</span>
+                  {#if step.summary}
+                    <span class="setup-step__name">{step.summary}</span>
+                  {/if}
+                  <span class="setup-step__status text-xs text-muted">{stepStatus(step)}</span>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+
+          <h2 class="section-title">{$t('project.page.end_of_setup')}</h2>
+          <div class="project-page__destructive">
+            {#if !selectedProject.is_released}
+              <Button
+                variant="secondary"
+                on:click={() => {
+                  releaseTarget = selectedProject;
+                  releaseReason = '';
+                  releaseError = null;
+                }}
+                data-testid="setup-release-btn"
+              >
+                {$t('project.release.offer_release')}
+              </Button>
+            {/if}
+            <Button
+              variant="secondary"
+              on:click={() => {
+                unenrolTarget = selectedProject;
+                unenrolError = null;
+              }}
+              data-testid="setup-unenrol-btn"
+            >
+              {$t('project.release.offer_unenrol')}
+            </Button>
+          </div>
+        </section>
+      {/if}
+    </section>
+  {/if}
 {/snippet}
 
 {#if releaseTarget}
@@ -1857,6 +1854,7 @@
       placeholder={$t('project.release.reason_placeholder')}
       value={releaseReason}
       testid="release-reason-input"
+      dictation={{ project: releaseTarget.project_id }}
       oninput={(event) => (releaseReason = (event.currentTarget as HTMLTextAreaElement).value)}
     />
     {#if releaseError}

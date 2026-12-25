@@ -6,6 +6,7 @@ import { apiClient } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import type { ChatResource, ChatTarget, LocalChatTurn } from '../chat/types';
+import { allowDictation } from '../test/voice';
 
 function makeChat(overrides: Partial<ChatResource> = {}): ChatResource {
   return {
@@ -99,6 +100,17 @@ describe('Chat', () => {
     expect(onhide).toHaveBeenCalledTimes(1);
     expect(opener).toHaveFocus();
     opener.remove();
+  });
+
+  it('takes a dictation into the draft, for the project of the subject, and sends no message', async () => {
+    const { sentFrom } = allowDictation();
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    const request = vi.spyOn(apiClient, 'request').mockResolvedValue(makeChat());
+    render(Chat, { props: { subject, scope: 'plan', project: 'pm-relay' } });
+    const field = await screen.findByRole('textbox', { name: 'Your message' });
+
+    expect(await sentFrom(field)).toMatchObject({ project: 'pm-relay' });
+    expect(request.mock.calls.filter(([method]) => method !== 'GET')).toEqual([]);
   });
 
   it('renders empty chat line and starter chips that fill the draft without sending', async () => {
@@ -278,7 +290,8 @@ describe('Chat', () => {
   });
 
   it('offers the stream retry on the archive chat, whose replies arrive over that stream too', async () => {
-    let emitState: ((state: 'connecting' | 'connected' | 'reconnecting' | 'offline') => void) | undefined;
+    let emitState:
+      ((state: 'connecting' | 'connected' | 'reconnecting' | 'offline') => void) | undefined;
     vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(
       (_path, _onEvent, _signal, onState) => {
         emitState = onState;
@@ -295,7 +308,8 @@ describe('Chat', () => {
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('asks for confirmation before New chat when a proposal is open on a live chat', async () => {    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+  it('asks for confirmation before New chat when a proposal is open on a live chat', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
     const req = vi.spyOn(apiClient, 'request').mockImplementation(async (method) => {
       if (method === 'GET') {
         return makeChat({
@@ -671,7 +685,9 @@ describe('Chat', () => {
       },
     });
 
-    await vi.waitFor(() => expect(screen.getByText(/planner knows:/)).toHaveTextContent('version 8'));
+    await vi.waitFor(() =>
+      expect(screen.getByText(/planner knows:/)).toHaveTextContent('version 8'),
+    );
   });
 
   it.each([

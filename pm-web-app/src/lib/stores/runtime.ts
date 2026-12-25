@@ -510,6 +510,8 @@ function readAfterTheStreamCameBack(): void {
   void refreshDecisionsCount();
   void handleNeedsOperatorChanged();
   void primeDecisionAnnouncer();
+  // A method of the speech role may have been withdrawn while the stream was away.
+  if (get(runtimeStore).machineSpeech) void loadMachineSpeech();
 }
 
 /**
@@ -1835,7 +1837,7 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
     // A first read still under way counts too: its answer may be from before the step.
     if (get(runtimeStore).machineSpeech || speechReads > 0) void loadMachineSpeech();
   } else if (event === 'machine.settings_changed') {
-    void loadMachineSettings();
+    void readChangedMachineSettings();
   } else if (event === 'needs_operator.changed') {
     // The list of what waits is the shell's count and the start page's rows: it follows every
     // change the runtime announces, whoever resolved the item.
@@ -2431,8 +2433,21 @@ export async function loadMachineSettings(): Promise<MachineSettingsRecord | nul
   }
 }
 
+/**
+ * Reads the settings another device changed. The change may have withdrawn a method of the speech
+ * role, so the role is read again also where the read of the settings fails.
+ */
+async function readChangedMachineSettings(): Promise<void> {
+  if ((await loadMachineSettings()) === null && get(runtimeStore).machineSpeech) {
+    await loadMachineSpeech();
+  }
+}
+
 /** The count of the speech role's reads, so that an answer a later read overtook is dropped. */
 let speechReads = 0;
+
+/** The reads of the speech role that have no answer yet. */
+let speechReadsUnderWay = 0;
 
 /**
  * Reads the speech role of the machine's answer into the store. A read that fails leaves the role
@@ -2441,13 +2456,25 @@ let speechReads = 0;
  */
 async function loadMachineSpeech(): Promise<void> {
   const read = ++speechReads;
+  speechReadsUnderWay += 1;
   try {
     const speech = await apiClient.getMachineSpeech();
     if (read !== speechReads) return;
     runtimeStore.update((s) => ({ ...s, machineSpeech: speech }));
   } catch {
     // The role stays as it was read last.
+  } finally {
+    speechReadsUnderWay -= 1;
   }
+}
+
+/**
+ * Reads the speech role for a page with a field that can be dictated into, unless the store holds
+ * it or a read is under way. The events keep it up to date from then on.
+ */
+export async function ensureMachineSpeech(): Promise<void> {
+  if (get(runtimeStore).machineSpeech || speechReadsUnderWay > 0 || !apiClient.isPaired()) return;
+  await loadMachineSpeech();
 }
 
 /** The method each consent of the speech role lets send what is dictated. */

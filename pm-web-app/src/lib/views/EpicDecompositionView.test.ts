@@ -10,6 +10,7 @@ import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
+import { allowDictation } from '../test/voice';
 
 function cut(overrides: Partial<EpicDecomposition> = {}): EpicDecomposition {
   return {
@@ -547,7 +548,9 @@ describe('EpicDecompositionView', () => {
     runtimeStore.update((s) => ({ ...s, selectedEpicId: 'platform-setup' }));
     await vi.waitFor(() => expect(get).toHaveBeenCalledWith(expect.anything(), 'platform-setup'));
     runtimeStore.update((s) => ({ ...s, selectedEpicId: 'relay-hardening' }));
-    await vi.waitFor(() => expect(get).toHaveBeenLastCalledWith(expect.anything(), 'relay-hardening'));
+    await vi.waitFor(() =>
+      expect(get).toHaveBeenLastCalledWith(expect.anything(), 'relay-hardening'),
+    );
 
     // The first visit's answer lands late: the same epic id names another visit, so it installs no
     // read-back into the second one.
@@ -1103,6 +1106,18 @@ describe('EpicDecompositionView', () => {
     const describedBy = send.getAttribute('aria-describedby');
     expect(describedBy).toBeTruthy();
     expect(document.getElementById(describedBy!)).toHaveTextContent('Type what should change');
+  });
+
+  it("takes a dictation into the instruction, for the epic's project", async () => {
+    const { sentFrom } = allowDictation();
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(epicResource('plan-marshall'));
+    vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+    render(EpicDecompositionView);
+    await fireEvent.click(await screen.findByTestId('plan-edit-relay-auth-v2'));
+
+    const sent = await sentFrom(screen.getByTestId('instruct-input'));
+
+    expect(sent).toMatchObject({ project: 'plan-marshall' });
   });
 
   it('holds the focus in the dialog on open and through Tab, and gives it back on Escape', async () => {

@@ -14,6 +14,7 @@ import actCancelUrl from './ui/act-cancel.svg?url';
 import actChatUrl from './ui/act-chat.svg?url';
 import actCleanUrl from './ui/act-clean.svg?url';
 import actCopyUrl from './ui/act-copy.svg?url';
+import actDictateUrl from './ui/act-dictate.svg?url';
 import actEditUrl from './ui/act-edit.svg?url';
 import actExternalUrl from './ui/act-external.svg?url';
 import actFavouriteOnUrl from './ui/act-favourite-on.svg?url';
@@ -90,6 +91,7 @@ const ICON_URLS = Object.freeze({
   'act.clean': actCleanUrl,
   'act.send': actSendUrl,
   'act.stop': actStopUrl,
+  'act.dictate': actDictateUrl,
   'state.check': stateCheckUrl,
   'state.dot': stateDotUrl,
   'state.alert': stateAlertUrl,

@@ -13,6 +13,7 @@ import { loadMessages } from '../../test/catalogue-fixture';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
+import { allowDictation } from '../test/voice';
 
 /** The container query that draws the compact workstream row, as the style source writes it. */
 const COMPACT_ROW = '@container epic-plans (max-width: 480px)';
@@ -629,7 +630,9 @@ describe('EpicView component', () => {
     expect(screen.getByTestId('epic-tokens')).toHaveTextContent('3.52 M in');
     expect(screen.getByTestId('epic-tokens')).toHaveTextContent('0.34 M out');
     expect(screen.getByTestId('epic-tokens-unmeasured')).toHaveTextContent('1 task not measured');
-    expect(screen.queryByTestId('epic-plan-tokens-relay-reconnect-backoff')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('epic-plan-tokens-relay-reconnect-backoff'),
+    ).not.toBeInTheDocument();
 
     await fireEvent.click(screen.getByTestId('epic-tokens-disclosure'));
 
@@ -1062,7 +1065,9 @@ describe('EpicView component', () => {
     deliver!('epic.row_changed');
 
     const stale = await screen.findByTestId('epic-resource-stale');
-    expect(stale).toHaveTextContent('The epic could not be read; what stands below is the last read.');
+    expect(stale).toHaveTextContent(
+      'The epic could not be read; what stands below is the last read.',
+    );
     // The last read stays on screen rather than being replaced by a blank page.
     expect(screen.getByTestId('epic-workstreams')).toBeInTheDocument();
     expect(screen.getByTestId('epic-resource-retry')).toBeInTheDocument();
@@ -1714,14 +1719,15 @@ describe('EpicView component', () => {
     await screen.findByTestId('chat');
 
     expect(screen.getByTestId('side-column')).toBeInTheDocument();
+    const { sentFrom } = allowDictation();
+    const field = screen.getByRole('textbox', { name: 'Your message' });
+    expect((await sentFrom(field)).project).toBe(mockResource.project_id);
 
     // A draft typed here stays with the chat across a hide.
     await fireEvent.input(screen.getByRole('textbox', { name: 'Your message' }), {
       target: { value: 'half a thought' },
     });
-    await fireEvent.click(
-      screen.getByTestId('side-column').querySelector('button') as HTMLElement,
-    );
+    await fireEvent.click(screen.getByTestId('side-column').querySelector('button') as HTMLElement);
 
     await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
     expect(get(runtimeStore).chatOpen).toBe(false);
@@ -1973,9 +1979,7 @@ describe('EpicView component', () => {
       id === 'relay-v2' ? endedResource : mockResource,
     );
     const released = vi.fn();
-    const pathEvents = vi
-      .spyOn(apiClient, 'subscribePathEvents')
-      .mockReturnValue(released);
+    const pathEvents = vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(released);
     vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
       const target = String(path);
       if (target === '/api/v1/epics/relay-v2/chat') {
@@ -2022,9 +2026,7 @@ describe('EpicView component', () => {
     expect(screen.queryByTestId('side-column')).toBeNull();
     // The ended chat's own store follows B's stream, exactly once: the view opened no live one.
     expect(
-      pathEvents.mock.calls.filter(([path]) =>
-        String(path).includes('/epics/relay-v2/events'),
-      ),
+      pathEvents.mock.calls.filter(([path]) => String(path).includes('/epics/relay-v2/events')),
     ).toHaveLength(1);
   });
 

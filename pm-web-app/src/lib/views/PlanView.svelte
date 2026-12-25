@@ -16,9 +16,7 @@
   import PlanIntentPanel from '../components/PlanIntentPanel.svelte';
   import BuilderCheckList from '../components/BuilderCheckList.svelte';
   import OutlinePanel from '../components/OutlinePanel.svelte';
-  import FlowRail, {
-    type FlowRailNode,
-  } from '../components/FlowRail.svelte';
+  import FlowRail, { type FlowRailNode } from '../components/FlowRail.svelte';
   import OutlineTree, { type OutlineTreeRow } from '../components/OutlineTree.svelte';
   import SegmentedControl, {
     type SegmentedControlOption,
@@ -145,9 +143,7 @@
   let plan = $state<ProcessTree | null>(null);
   const shownPlan = $derived(plan?.plan_id === planId ? plan : null);
   const storedPlan = $derived(
-    $runtimeStore.currentProcessTree?.plan_id === planId
-      ? $runtimeStore.currentProcessTree
-      : null,
+    $runtimeStore.currentProcessTree?.plan_id === planId ? $runtimeStore.currentProcessTree : null,
   );
   /**
    * The project whose work list the column shows. It comes from the plan that loaded and is held
@@ -1993,9 +1989,7 @@
         selectNode(targetNode.node_id);
       }
     }
-    const ancestorIds = targetNode
-      ? (ancestorIdsOf(current.nodes, targetNode.node_id) ?? [])
-      : [];
+    const ancestorIds = targetNode ? (ancestorIdsOf(current.nodes, targetNode.node_id) ?? []) : [];
     let targetTestId: string | null = null;
     if (processView === 'flow') {
       // The rail shows one level: open the ancestors so the target node is drawn.
@@ -2018,9 +2012,7 @@
     // opened — the running task's row or the selected part's — is the row scrolled to; without one
     // a row not drawn, the first running or waiting row the page draws is.
     const el =
-      (targetTestId === null
-        ? null
-        : document.querySelector(`[data-testid="${targetTestId}"]`)) ??
+      (targetTestId === null ? null : document.querySelector(`[data-testid="${targetTestId}"]`)) ??
       document.querySelector(
         '.flow-rail__node--running, .flow-rail__node--attention, .outline-tree__row--selected',
       ) ??
@@ -2664,6 +2656,7 @@
   {#if chatStore}
     <Chat
       subject={{ kind: 'plan' as const, id: planId, title: plan?.title ?? planId }}
+      project={plan?.project?.project_id}
       scope="plan"
       store={chatStore}
       turnId={$runtimeStore.chatTurn}
@@ -2743,8 +2736,8 @@
           <span slot="kind" data-testid="plan-kind"><KindMark kind="plan" /></span>
           <span slot="title" data-testid="plan-title">{stripControlSequences(plan.title)}</span>
           <span slot="id" class="plan-id-chip" data-testid="plan-id-chip"
-          ><Chip value={plan.plan_id} /></span
-        >
+            ><Chip value={plan.plan_id} /></span
+          >
 
           <span slot="state" class="plan-state-line" data-testid="plan-state-line">
             {#if plan.pull_request_number}
@@ -2916,7 +2909,11 @@
               </div>
 
               {#if showTokenBreakdown}
-                <div class="token-breakdown" id="plan-token-breakdown" data-testid="token-breakdown">
+                <div
+                  class="token-breakdown"
+                  id="plan-token-breakdown"
+                  data-testid="token-breakdown"
+                >
                   {#if isLoadingBreakdown}
                     <div class="token-breakdown__empty">
                       <Spinner size="1rem" label={$t('plan.view.tokens_detail')} />
