@@ -174,19 +174,19 @@ although every step succeeded, and the command after it is then not run: read th
    against the Sonar rules gate 5 lists as shown by no local build. When the change adds state that is kept from one
    call to the next, ask it also for every place that state is dropped or rebuilt, and for what each leaves behind when
    a call ends early. It reports and does not edit. Fix what holds.
-3. Open the pull request (`ci pr create`). The body lists each "Done when" with its evidence. Wait for the checks
-   (`ci checks wait --timeout 540`; an answer of `deadline_exceeded` with `last_status: pending` is no failure, the
-   checks take longer than one wait: call it again). A check that failed for a reason outside the change, as a download
-   from Maven Central did on an HTTP 429, is run again once (`ci checks rerun --run-id <id>`) and named in the landing;
-   a second failure has a cause to find. When that cause is an outside service that is down (the JDK download of
-   Adoptium was) and the check is required, do not run it again and do not change the build to get around it: finish what does
-   not need the check, then pause and tell the user which check, which service and what the service says about it. A
-   required reviewer may start on its own when the pull request opens: post its
-   trigger comment (`ci pr reply`) only when neither `ci pr reviews` nor its status comment shows a review by the time
-   the checks are done and the fixes of the first Sonar read (below) are pushed. A trigger on top of a review that had
-   already started was answered with the rate limit. Make the first Sonar read of gate 5 as soon as the checks are done
-   and fix what it lists before you trigger a reviewer: the first analysis has listed findings on a head whose local
-   builds were clean, and a review of a head that then changes is spent.
+3. Open the pull request (`ci pr create`). The body lists each "Done when" with its evidence. Wait for the checks (`ci
+   checks wait --timeout 540`; an answer of `deadline_exceeded` with `last_status: pending` is no failure, the checks
+   take longer than one wait: call it again). A check that failed for a reason outside the change, as a download from
+   Maven Central did on an HTTP 429, is run again once (`ci checks rerun --run-id <id>`) and named in the landing; a
+   second failure has a cause to find. When that cause is an outside service that is down (the JDK download of
+   Adoptium was) and the check is required, do not run it again and do not change the build to get around it: finish
+   what does not need the check, then pause and tell the user which check, which service and what the service says
+   about it. A required reviewer may start on its own when the pull request opens: post its trigger comment (`ci pr
+   reply`) only when neither `ci pr reviews` nor its status comment shows a review by the time the checks are done and
+   the fixes of the first Sonar read (below) are pushed. A trigger on top of a review that had already started was
+   answered with the rate limit. Make the first Sonar read of gate 5 as soon as the checks are done and fix what it
+   lists before you trigger a reviewer: the first analysis has listed findings on a head whose local builds were
+   clean, and a review of a head that then changes is spent.
 4. Reviews: read `ci pr comments` and `ci pr reviews` after every push. Fix or answer, then resolve, every comment
    (`ci pr thread-reply` before `ci pr resolve-thread`). **Read every review body yourself**: `review-gate` counts
    inline threads and some findings, not every kind; it has reported 0 for review bodies that held findings. A body is
