@@ -1,0 +1,297 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.io.UncheckedIOException;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
+
+import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.operator.tui.VirtualScreenTerminal;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+/**
+ * The read-back of a proposal takes an answer only from an operator who has seen it
+ * ({@code 19-actions.adoc}, <em>A proposed change</em>): what was typed before it was printed is kept
+ * for the next message and accepts nothing.
+ */
+@EnableGeneratorController
+@Timeout(30)
+@DisplayName("what is typed before a proposal is read back never answers it")
+class ChatReadBackTypeAheadTest {
+
+    private static final String SUBJECT = "fix-relay";
+    private static final String ACCEPT = "accept";
+    private static final String REJECT = "reject";
+    private static final String KEPT_EN =
+            "Nothing accepted: what you typed before the proposal is kept for your next message.";
+    private static final String KEPT_DE =
+            "Nichts angenommen: Was du vor dem Vorschlag getippt hast, bleibt f\u00fcr deine n\u00e4chste Nachricht.";
+    private static final String PROPOSAL = """
+            ,"proposal":{"turn_id":"T-3","reply_turn_id":"T-2","kind":"revision","summary":"Add a test",
+             "before":"one test","after":"two tests","state":"open"}""";
+
+    private final CountDownLatch replyMayEnd = new CountDownLatch(1);
+    private final CopyOnWriteArrayList<String> posted = new CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<String> acts = new CopyOnWriteArrayList<>();
+    private final AtomicBoolean typedInGap = new AtomicBoolean();
+    private final StringWriter printed = new StringWriter();
+    private RuntimeFixture fixture;
+    private VirtualScreenTerminal term;
+    private Thread runner;
+
+    @BeforeEach
+    void open() throws Exception {
+        fixture = RuntimeFixture.create();
+        term = VirtualScreenTerminal.create(160, 40);
+    }
+
+    @AfterEach
+    void close() throws Exception {
+        replyMayEnd.countDown();
+        term.endOfInput();
+        if (runner != null) {
+            runner.join(TimeUnit.SECONDS.toMillis(10));
+        }
+        term.close();
+        fixture.close();
+    }
+
+    @ParameterizedTest(name = "{0}, {1}")
+    @CsvSource({"a part of a line,en,0", "a part of a line,de,0", "an entered line,en,1",
+            "an entered line and the empty line that sends it,en,2"})
+    @DisplayName("Enter at the read-back accepts nothing while something typed before it is held, and names the keys")
+    void enterAcceptsNothingWhileALineIsHeld(String what, String locale, int enters) throws Exception {
+        var german = "de".equals(locale);
+        var before = Generators.letterStrings(6, 12).next();
+        start(locale, "");
+        term.type(before + "\n".repeat(enters));
+        assertTrue(term.awaitOutput(before, 1, 5000), term.rawOutput());
+        awaitWritingPrompt(locale, 1 + enters);
+        replyMayEnd.countDown();
+        awaitReadBack(locale);
+
+        term.type("\n");
+        var said = awaitPrinted(german ? KEPT_DE : KEPT_EN);
+        var keys = awaitPrinted(german ? "j) ja   l) lehne ab" : "y) yes   r) reject");
+        var actsAfterEnter = List.copyOf(acts);
+        term.type((german ? "l" : "r") + "\n");
+        var kept = awaitRow(german ? "du" : "you", before);
+
+        assertAll(what,
+                () -> assertTrue(said, "one line says that nothing was accepted: " + printed),
+                () -> assertTrue(keys, "the keys are named: " + printed),
+                () -> assertEquals(List.of(), actsAfterEnter, "nothing is accepted"),
+                () -> assertTrue(kept, "the next first line shows what was typed: " + term.rawOutput()),
+                () -> assertEquals(List.of(REJECT), acts),
+                () -> assertEquals(1, posted.size(), posted.toString()));
+    }
+
+    @ParameterizedTest(name = "{0}: {1}")
+    @CsvSource({"en,y", "de,j"})
+    @DisplayName("the key of yes accepts, also while a typed line is held, and the line is kept")
+    void yesAcceptsAlways(String locale, String yes) throws Exception {
+        var before = Generators.letterStrings(6, 12).next();
+        start(locale, "");
+        term.type(before);
+        assertTrue(term.awaitOutput(before, 1, 5000), term.rawOutput());
+        replyMayEnd.countDown();
+        awaitReadBack(locale);
+
+        term.type(yes + "\n");
+        var kept = awaitRow("de".equals(locale) ? "du" : "you", before);
+
+        assertAll(
+                () -> assertTrue(kept, term.rawOutput()),
+                () -> assertEquals(List.of(ACCEPT), acts));
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @CsvSource({"''", "y"})
+    @DisplayName("without typed input Enter accepts as before, and so does y")
+    void enterAcceptsWithoutTypedInput(String answer) throws Exception {
+        start("en", "");
+        replyMayEnd.countDown();
+        awaitReadBack("en");
+
+        term.type(answer + "\n");
+        awaitFirstAct();
+
+        assertEquals(List.of(ACCEPT), acts);
+    }
+
+    @Test
+    @DisplayName("an empty line typed between the end of the reply and the read-back accepts nothing")
+    void emptyLineTypedBeforeTheReadBackAcceptsNothing() throws Exception {
+        start("en", "\n");
+        replyMayEnd.countDown();
+        awaitReadBack("en");
+
+        term.type("r\n");
+        awaitFirstAct();
+
+        assertEquals(List.of(REJECT), acts);
+    }
+
+    @Test
+    @DisplayName("a line begun while the role writes and finished before the read-back is kept as one line")
+    void lineFinishedBeforeTheReadBackIsOneLine() throws Exception {
+        var begun = Generators.letterStrings(6, 12).next();
+        var rest = Generators.letterStrings(6, 12).next();
+        var second = Generators.letterStrings(6, 12).next();
+        start("en", rest + "\n" + second);
+        term.type(begun);
+        assertTrue(term.awaitOutput(begun, 1, 5000), term.rawOutput());
+        replyMayEnd.countDown();
+        awaitReadBack("en");
+
+        term.type("\nr\n");
+        var first = awaitRow("you", begun + rest);
+        term.type("\n\n");
+        var next = awaitRow("you", second);
+
+        assertAll(
+                () -> assertTrue(first, "the finished line: " + term.rawOutput()),
+                () -> assertTrue(next, "the line after it: " + term.rawOutput()),
+                () -> assertEquals(List.of(REJECT), acts),
+                () -> assertEquals(2, posted.size(), posted.toString()),
+                () -> assertTrue(posted.getLast().contains(begun + rest), posted.getLast()));
+    }
+
+    /**
+     * Opens the chat, sends one message and waits until the role writes. The reply ends with an open
+     * proposal once {@link #replyMayEnd} opens.
+     *
+     * @param locale   the interface locale
+     * @param inTheGap what the operator types after the reply has ended and before its proposal is
+     *                 printed: the read of the chat is the request that lies between the two
+     */
+    private void start(String locale, String inTheGap) throws Exception {
+        fixture.start((request, response) -> {
+            var path = request.target();
+            if (path.endsWith("/events")) {
+                try (var stream = response.events(200)) {
+                    assertTrue(replyMayEnd.await(10, TimeUnit.SECONDS));
+                    stream.send("chat.turn.completed", completed());
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                }
+            } else if (path.endsWith("/chat/turns")) {
+                posted.add(request.bodyText());
+                response.json(202, "{\"turn_id\":\"T-1\"}");
+            } else if (path.endsWith("/proposal/accept") || path.endsWith("/proposal/reject")) {
+                acts.add(path.substring(path.lastIndexOf('/') + 1));
+                response.json(200, chat(""));
+            } else if (path.endsWith("/chat")) {
+                var proposed = posted.size() == 1 && replyMayEnd.getCount() == 0 && acts.isEmpty();
+                if (proposed && typedInGap.compareAndSet(false, true)) {
+                    term.type(inTheGap);
+                }
+                response.json(200, chat(proposed ? PROPOSAL : ""));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("LANG", "de".equals(locale) ? "de_DE.UTF-8" : "en_US.UTF-8");
+        environment.put("TERM", "dumb");
+        var context = new OperatorContext(environment, fixture.base().getParent(), true,
+                ClientEnvironment.capture(environment), term::terminal, null);
+        runner = Thread.ofPlatform().start(() -> {
+            try (var writer = new PrintWriter(printed)) {
+                WorkChatDialogue.run(context, writer, "plan", SUBJECT, false, false);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        term.type(Generators.letterStrings(6, 12).next() + "\n\n");
+        awaitWritingPrompt(locale, 1);
+    }
+
+    private static String chat(String proposal) {
+        return """
+                {"id":"C-1","subject":{"kind":"plan","id":"%s"},"role":{"name":"replan","model":"sonnet"},
+                 "scope":"plan","state":"chat.turn","context":{"knows":[{"key":"chat.knows.phase",
+                 "args":{"phase":"execute"}}],"as_of":"2026-10-16T10:00:00Z"},"turns":[]%s}"""
+                .formatted(SUBJECT, proposal);
+    }
+
+    /** The end of the reply as the stream carries it: the envelope's members beside those of the turn. */
+    private static String completed() {
+        var event = new LinkedHashMap<String, Object>(Map.of("chat_id", "C-1", "turn_id", "T-2", "kind", "message",
+                "status", "complete", "untrusted", false, "text", "Answer", "refs", List.of(), "lines", List.of()));
+        event.put("event", "chat.turn.completed");
+        event.put("at", "2026-10-16T10:00:20Z");
+        event.put("scope", Map.of("kind", "plan", "id", SUBJECT));
+        return JsonTree.write(event);
+    }
+
+    private void awaitWritingPrompt(String locale, int expected) throws InterruptedException {
+        assertTrue(term.awaitOutput("de".equals(locale) ? "die Antwort l\u00e4uft weiter" : "the reply goes on",
+                expected, 5000), term.rawOutput());
+    }
+
+    /** The question below the read-back: from here on the operator has seen the proposal. */
+    private void awaitReadBack(String locale) throws InterruptedException {
+        assertTrue(awaitPrinted("de".equals(locale) ? "Annehmen?" : "Accept?"), printed.toString());
+    }
+
+    private boolean awaitPrinted(String text) throws InterruptedException {
+        return await(() -> printed.toString().contains(text));
+    }
+
+    private void awaitFirstAct() throws InterruptedException {
+        assertTrue(await(() -> !acts.isEmpty()), term.rawOutput());
+    }
+
+    private boolean awaitRow(String word, String text) throws InterruptedException {
+        return await(() -> term.screen().lines().stream().map(String::strip)
+                .anyMatch(row -> row.startsWith(word) && row.endsWith(text)));
+    }
+
+    private static boolean await(BooleanSupplier condition) throws InterruptedException {
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (!condition.getAsBoolean()) {
+            if (System.nanoTime() > deadline) {
+                return false;
+            }
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+            if (Thread.interrupted()) {
+                throw new InterruptedException();
+            }
+        }
+        return true;
+    }
+}
