@@ -5,6 +5,7 @@
  */
 
 import { writable, type Readable } from 'svelte/store';
+import type { Locale } from '../i18n';
 import { SPEECH_METHODS, type SpeechMethodName } from '../views/onboarding/speech';
 
 /** The storage key of the chosen method. */
@@ -22,8 +23,11 @@ export type VoiceChoice = SpeechMethodName | typeof VOICE_OFF;
 /** The language choice that names none: the method detects it. The default. */
 export const LANGUAGE_DETECTED = '';
 
-/** The languages of the interface; the choice lists them first. ISO 639-1 codes, like the others. */
-const INTERFACE_LANGUAGES = ['en', 'de'];
+/**
+ * The languages of the interface; the choice lists them first. ISO 639-1 codes, like the others. A
+ * locale the app gains does not compile until it stands here.
+ */
+const INTERFACE_LANGUAGES = Object.keys({ en: true, de: true } satisfies Record<Locale, true>);
 
 const OTHER_LANGUAGES = [
   'ar',

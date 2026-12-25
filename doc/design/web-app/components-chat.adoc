@@ -90,7 +90,7 @@ The app's microphone for one text field (link:chat.adoc#microphone[Chat and Voic
 
 * *Shown* only when a method of the speech role is allowed, available in this browser and chosen for it; otherwise it draws nothing and keeps no space.
 * *Idle*: an `IconButton` with the microphone icon and its name, _Dictate_.
-* *Recording*: from the press until _Stop and insert_ or _Cancel_: a level meter, the time so far; `Escape` cancels and leaves the panel around the field open. The meter is decorative, and the time is plain text: neither is a live region, so nothing is read out at every change. The focus is on _Stop and insert_ and returns to the field.
+* *Recording*: from the press until _Stop and insert_ or _Cancel_: a level meter, the time so far; `Escape` cancels and leaves the panel around the field open. The meter is decorative, and the time is plain text: neither is a live region, so nothing is read out at every change. The focus is on _Stop and insert_ and returns to the field, unless the operator has moved it to another control meanwhile.
 * *Transcribing*: the `Spinner` with its label; then the text is inserted at the field's cursor as an input event, so the field's own rules (the draft, the counter) apply. It never submits.
 * *Failed*: the reason, _Try again_ and _Discard the recording_; the recording stays in memory only.
 * *The status*: one polite live region that stays in the page while it is empty: no sound, nothing heard, the refused permission, English only, a failure.

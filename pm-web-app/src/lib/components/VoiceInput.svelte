@@ -291,7 +291,7 @@
   .voice__level {
     display: block;
     block-size: 100%;
-    background-color: var(--color-brand);
+    background-color: var(--color-text-secondary);
     transform: scaleX(var(--voice-level, 0));
     transform-origin: left;
   }

@@ -97,6 +97,8 @@
     })),
   );
 
+  /** How often this subject's chat became another one: a dictation belongs to the one it was for. */
+  let replacedChats = $state(0);
   /** The store the subscription effect follows, so a swap re-subscribes. */
   let subscribedStore: ChatStore | null = null;
   /** The owned store that is connected, so a subject change connects the new one. */
@@ -124,7 +126,11 @@
     // A store swap is another subject: the follow-up guard belongs to the chat, not the component.
     followUpSeeded = false;
     toldFollowUp = '';
+    let chatId: string | null = null;
     return store.subscribe((value) => {
+      const nextId = value.chat?.id ?? null;
+      if (chatId !== null && nextId !== null && nextId !== chatId) replacedChats += 1;
+      chatId = nextId ?? chatId;
       chatState = value;
     });
   });
@@ -537,12 +543,9 @@
     void confirmNewChat();
   }
 
-  /** The new chats opened here: a dictation belongs to the chat it was spoken for. */
-  let newChats = $state(0);
-
   async function confirmNewChat(): Promise<void> {
     confirmNewOpen = false;
-    if (await activeStore.openNew()) newChats += 1;
+    await activeStore.openNew();
     onnew?.();
     focusComposer();
   }
@@ -787,7 +790,11 @@
     {/snippet}
 
     {#snippet microphone(field: HTMLTextAreaElement | undefined)}
-      <VoiceInput target={field} project={project ?? undefined} subject={`${storeKey}#${newChats}`} />
+      <VoiceInput
+        target={field}
+        project={project ?? undefined}
+        subject={`${storeKey}#${replacedChats}`}
+      />
     {/snippet}
 
     <Compose
