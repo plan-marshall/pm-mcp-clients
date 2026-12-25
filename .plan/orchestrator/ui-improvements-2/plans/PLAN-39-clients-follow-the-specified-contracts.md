@@ -5,7 +5,7 @@ workstream: WS-06
 
 > Staged plan spec, one shippable unit. Staged 2026-12-25 at the `analyze` of PLAN-24, PLAN-36 and PLAN-38. It is the ONE shared leftover plan of the leftover rule for what no staged plan could take: PLAN-27 is at its cap of eight, PLAN-37 is the web microphone, PLAN-3 is parked. The findings are in `landings/PLAN-24.md`, `landings/PLAN-36.md` and `landings/PLAN-38.md`.
 >
-> What is NOT here, and why: the routes of the findings review's acts, which no specification names (asked with `requests/REQ-8-review-routes-and-speech-narrowing.md`); the names of files changed between the preview and the creation of a plan, which no contract carries; the minors that stay in the three landing records.
+> What is NOT here, and why: the routes of the findings review's acts, which no specification names (asked as R-1 at the hub, `requests/REQ-8-review-routes-and-speech-narrowing.md`); the names of files changed between the preview and the creation of a plan, which no contract carries; the minors that stay in the three landing records.
 
 ## Objective
 
@@ -43,6 +43,11 @@ Both clients were built against the mock, and in several places the mock and the
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-documents:ref-asciidoc
    - Persona: plan-marshall:persona-implementer
    - Done when: a test types a part of a line, lets the reply end with a proposal, presses `Enter` and finds nothing accepted, the keys named and the part kept, and fails at fce67e32; the same with an entered line and with the empty line that sends a message; `y` accepts; without typed input `Enter` accepts as before (evidence order: `test-first`).
+7. **Two names the documents already state**
+   - What: Added 2026-12-25, found while `REQ-8` was checked against the owners' documents. (a) The detail of a report is `detail`, the local-API path of the view it opens, absent or `null` where there is none (`plan-marshall-documentation`, `01-processes-and-transport.adoc#reports`, _Record_ and _Representation_; core's `report-event.schema.json`). The mock and `pm-api` write `detail_link`, and `detail` is read as a command text of older fixtures. One name is left, `detail`, in `pm-api`, the mock's scenarios and both clients, always a path; `doc/design/shared/reports.adoc#wire-detail` states it and no longer calls it a candidate, and `24-reports.adoc` follows. (b) A project's narrowing of the speech methods is in its effective configuration, `GET /api/v1/config?project=`, as `transcribe.methods` (the same file, `#transcriptions`, _Shown to the clients_; core's `08-project-configuration-local.adoc#project-levels`). The web app offers the microphone in a field of a project only with a method the project allows, and names the reason where none is left, as it does for the machine; a field without a project follows the machine alone. The mock serves the value, and its transcription route refuses by it.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript, pm-dev-frontend:jest-testing, pm-documents:ref-asciidoc
+   - Persona: plan-marshall:persona-implementer
+   - Done when: `detail_link` occurs in no source, scenario or design document; a report with `detail` opens its view in both clients, in tests that read the mock's answer and fail at fce67e32; a component test with a project that allows one of two methods finds the microphone with that one, and with none allowed finds it off with its reason; both fail before this deliverable (evidence order: `test-first`).
 
 ## Standing Constraints
 
@@ -53,11 +58,11 @@ Both clients were built against the mock, and in several places the mock and the
 - **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`pm-web-app/doc/developer/modern-web-guidance.adoc`); use only its `search` and `retrieve`, with `DISABLE_TELEMETRY=1`. Never let a guide add a dependency. Name the guides applied in the landing report.
 - **A reviewer's request is checked against this spec and the design before it is followed.** PLAN-24 needed a third pull request because an agreed text was changed back on a reviewer's word.
 - **German.** A new `de` string follows the German rule set of the catalogue (du-imperative, the glossary).
-- Order: 1 and 2 first; 3, 4 and 6 are independent; 5 after 2, because both change `AnswerCommand`.
+- Order: 1 and 2 first; 3, 4, 6 and 7 (a) are independent; 7 (b) after 3; 5 after 2, because both change `AnswerCommand`.
 - Build goals, run as the land-spec skill says (_Builds_, never `./mvnw`): the module builds, `verify -Pe2e -pl pm-web-e2e -am -Dpm.mock.webPort=20390 -Dpm.web.port=20391`, `verify -Ppre-commit` and then `verify` at the head. Ports: mock web `20390`, app `20391` (`AGENTS.md`: `20000 + 10 × NN`). A server on the default ports is no reason to pause; a taken assigned port is.
 - **No new dependency or plugin.** Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only, input test data from `Generators` with `@EnableGeneratorController`, contract values literal. No timer wait in a test. Pre-1.0: no shim, no second route kept beside the specified one.
 - ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
-- Reviews and merge follow the land-spec skill. Above 100 files or 20 000 lines, split it (_Setup_ 1): Deliverables 1 to 3 first, then 4 to 6.
+- Reviews and merge follow the land-spec skill. Above 100 files or 20 000 lines, split it (_Setup_ 1): Deliverables 1 to 3 first, then 4 to 7.
 - Write-set discipline: the main checkouts are never edited; work only in the session's own worktree and branch. Other plans run at the same time: never stop or reuse a process this worktree did not start.
 
 ## Claim Labels
@@ -117,6 +122,18 @@ Both clients were built against the mock, and in several places the mock and the
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/LessonSourceCommandTest.java`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/WorkChatDialogueTest.java`
 - OBSERVED: `pm-web-app/src/lib/api/client.ts`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/report/ReportFrom.java` (Deliverable 7)
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/report/ReportItem.java` (Deliverable 7)
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/report/ReportRecordsTest.java` (Deliverable 7)
+- OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/http/MockConfigRoutes.java` (Deliverable 7)
+- OBSERVED: `pm-mock-runtime/src/main/resources/scenarios/reports-and-system.json` (Deliverable 7)
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/FullyOnboardedScenarioTest.java` (Deliverable 7)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/ReportsCommandTest.java` (Deliverable 7)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/ReportsPrintedWidthTest.java` (Deliverable 7)
+- OBSERVED: `pm-web-app/src/lib/views/ReportsView.svelte` (Deliverable 7)
+- OBSERVED: `pm-web-app/src/lib/views/ReportsView.test.ts` (Deliverable 7)
+- OBSERVED: `doc/design/shared/reports.adoc` (Deliverable 7)
+- OBSERVED: `doc/design/terminal-client/24-reports.adoc` (Deliverable 7)
 - OBSERVED: `pm-web-app/src/lib/views/StartView.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/StartView.test.ts`
 - OBSERVED: `pm-web-app/src/lib/views/DecisionView.svelte`
