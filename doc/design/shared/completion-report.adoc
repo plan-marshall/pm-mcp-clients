@@ -139,7 +139,7 @@ Keys of the area `report`, shared by both clients; the outcome is `overview.ende
 
 |`report.completion.deliverables`
 |Deliverables
-|Deliverables
+|Liefergegenstände
 
 |`report.completion.deliverables_done`
 |{done} of {total} done
@@ -147,7 +147,7 @@ Keys of the area `report`, shared by both clients; the outcome is `overview.ende
 
 |`report.completion.deliverables_none`
 |no deliverables yet: it ended in {phase}
-|noch keine Deliverables: er endete in {phase}
+|noch keine Liefergegenstände: er endete in {phase}
 
 |`report.completion.replanning`
 |Re-planning
@@ -239,7 +239,7 @@ Keys of the area `report`, shared by both clients; the outcome is `overview.ende
 
 |`report.tokens.all_measured`
 |{total} of {total} tasks measured
-|{total} von {total} Tasks gemessen
+|{total} von {total} Aufgaben gemessen
 
 |`report.tokens.by_phase`
 |By phase
@@ -283,7 +283,7 @@ Keys of the area `report`, shared by both clients; the outcome is `overview.ende
 
 |`report.tokens.waste_tasks`
 |{count, plural, one {# task} other {# tasks}}
-|{count, plural, one {# Task} other {# Tasks}}
+|{count, plural, one {# Aufgabe} other {# Aufgaben}}
 
 |`report.tokens.waste_cause`
 |{cause} {count}
@@ -318,4 +318,4 @@ Keys of the area `report`, shared by both clients; the outcome is `overview.ende
 |—
 |===
 
-The reasons a task was not measured and the cause classes are texts of their closed lists, keys `report.tokens.unmeasured_reason.<reason>` and `report.tokens.cause.<cause_class>`, added with the contract (`report-contract`); the figures use `common.tokens.*` (link:texts-and-languages.adoc#numbers[Texts and Languages, Numbers]).
+The reasons a task was not measured and the cause classes are texts of their closed lists, keys `report.tokens.unmeasured_reason.<reason>` and `report.tokens.cause.<cause_class>`; the figures use `common.tokens.*` (link:texts-and-languages.adoc#numbers[Texts and Languages, Numbers]).

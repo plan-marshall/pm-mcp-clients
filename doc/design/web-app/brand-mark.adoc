@@ -36,12 +36,12 @@ plan-marshall has a mascot: the marshal bear, a bear in a brown cowboy hat with 
 |Shows that the operator waits on the system during a long wait, always beside a text that says what runs.
 |===
 
-The icon *replaces* the earlier abstract mark (three ascending plan sheets, a baton and a node), so the app has one brand sign. `--color-brand` (violet, `#5B4BDB`, lifted in dark) stays the accent of the interface — the one primary act, the focus ring and the selected item (link:components.adoc#rules[Components, Rules Every Component Keeps]) — and no longer colours the brand sign. The mascot's warm palette and the violet accent are near-complementary, so the two work together as long as the mascot stays a drawing and violet stays the interface's.
+The app has one brand sign, the icon. `--color-brand` (violet, `#5B4BDB`, lifted in dark) stays the accent of the interface — the one primary act, the focus ring and the selected item (link:components.adoc#rules[Components, Rules Every Component Keeps]) — and does not colour the brand sign. The mascot's warm palette and the violet accent are near-complementary, so the two work together as long as the mascot stays a drawing and violet stays the interface's.
 
 [#palette]
 == The Mascot Palette
 
-The mascot palette is five tokens, `--color-mascot-*`. The colour rendering of the brand icon and the browser-tab copies draw the fur, the gold and the outline; the hat and the cream are the bear's colours for any vector drawing of the bear itself. They are the same in both themes: the brand is one drawing, not a themed glyph. They are design tokens of this document; the package that delivers the icon adds them to `pm-web-app/src/styles/tokens.css`, where the token lint covers them.
+The mascot palette is five tokens, `--color-mascot-*`. The colour rendering of the brand icon and the browser-tab copies draw the fur, the gold and the outline; the hat and the cream are the bear's colours for any vector drawing of the bear itself. They are the same in both themes: the brand is one drawing, not a themed glyph. They are declared in `pm-web-app/src/styles/tokens.css`.
 
 [cols="2,1,3",options="header"]
 |===
@@ -68,21 +68,21 @@ The mascot palette is five tokens, `--color-mascot-*`. The colour rendering of t
 |The outline.
 |===
 
-The fur and the gold were sampled from the source figure, and they are the values the kind tints are measured against (link:components-tags.adoc#kind-tints[Tags and Kinds, The Three Kind Tints]); once the tokens exist, that check reads them. The raster illustration keeps its own pixels: the palette governs the vector drawings only.
+The fur and the gold are sampled from the source figure, and they are the values the kind tints are measured against (link:components-tags.adoc#kind-tints[Tags and Kinds, The Three Kind Tints]); that check reads the two tokens. The raster illustration keeps its own pixels: the palette governs the vector drawings only.
 
 [#icon]
 == The Brand Icon: the Marshal Star Badge
 
 image::../../resources/diagrams/brand-icon.svg[The brand icon, the marshal star badge, in colour and in monochrome at its sizes, and beside the wordmark in the rail head, light and dark,720,align=center]
 
-*Choice:* the marshal star badge, the operator's decision of 2026-11-08 from a throw-away review sheet that showed it beside a bear-head candidate in the real rail head on the mock runtime. The sheet is not part of the product; its findings are this document.
+*Choice:* the marshal star badge, the operator's decision.
 
 [#icon-rules]
 === Drawing Rules
 
 * *Grid*: a `24 × 24` view box; the drawing stays inside `1..23` on both axes. No part relies on the rendered size.
 * *Hand-drawn, not traced*: a few simple shapes taken from the mascot, never an auto-vectorised or resampled copy of the source image.
-* *Colour rendering*: the mascot palette (<<palette>>), solid fills with a dark outline. It is the brand's own drawing and a documented exception to the monochrome icon contract (link:workflow-visual-language.adoc#exceptions[Workflow Visual Language, Exceptions]). It stands in the rail head *without* the violet plate of the earlier mark, on the pairing page, and in the browser tab.
+* *Colour rendering*: the mascot palette (<<palette>>), solid fills with a dark outline. It is the brand's own drawing and a documented exception to the monochrome icon contract (link:workflow-visual-language.adoc#exceptions[Workflow Visual Language, Exceptions]). It stands in the rail head *without* a plate, on the pairing page, and in the browser tab.
 * *Monochrome rendering*: one colour, `currentColor` in every fill, no literal colour, the inner details cut out of the silhouette. It follows the SVG contract of link:workflow-visual-language.adoc#grammar[Workflow Visual Language, Visual Grammar] apart from its solid silhouette, and serves every one-colour use: a muted glyph, forced colours (`@media (forced-colors: active)`, where it takes the system's text colour), and print.
 * *No text in the drawing*: the badge carries no `MARSHALL`.
 * *One sign*: the icon is always the same drawing, at every size and in the browser tab; the one addition there is the attention dot (<<favicon>>). The icon never marks a state, a kind or a count.
@@ -126,7 +126,7 @@ The brand icon sits near the kind marks (in the rail, in a list beside a mascot 
 [#icon-files]
 === Files
 
-The design's drawings of the icon are the reference the brand assets package builds from (<<implementation>>):
+The drawings of the icon are the reference the app's files follow (<<implementation>>):
 
 [cols="1,3",options="header"]
 |===
@@ -150,7 +150,7 @@ The design's drawings of the icon are the reference the brand assets package bui
 
 * *The colour rendering* is the brand: the mascot palette, the same in both themes, never recoloured by a filter or a theme. It is the one place where an icon of the app carries literal colour (link:workflow-visual-language.adoc#exceptions[Workflow Visual Language, Exceptions]).
 * *The monochrome rendering* inherits `currentColor`: the surface sets the colour its use needs (`--color-text-muted` for a muted glyph, the system text colour in forced colours).
-* *No plate*: the icon stands on the rail's own ground. `--color-brand` and `--color-on-brand` no longer frame it.
+* *No plate*: the icon stands on the rail's own ground. Neither `--color-brand` nor `--color-on-brand` frames it.
 
 [#uses]
 == Where the Icon Is Used
@@ -173,7 +173,7 @@ The design's drawings of the icon are the reference the brand assets package bui
 
 |Browser tab
 |`16` px, colour, the same drawing; with the attention dot while the attention count is above zero
-|The favicon of `app.html`, applied by `src/lib/favicon.ts` (<<favicon>>).
+|The favicon of `app.html`, applied by `src/lib/favicon.ts`; on the route of a project or an epic its identity mark stands there instead (<<favicon>>).
 
 |One-colour uses
 |Monochrome, at `16`, `20`, `24`, `28` or `64` px
@@ -186,10 +186,11 @@ The design's drawings of the icon are the reference the brand assets package bui
 [#favicon]
 == The Browser Tab
 
-`src/app.html` links `brand-mark.svg`; `pm-web-app/src/lib/favicon.ts` keeps that link in step with the attention count, as today:
+`src/app.html` links `brand-mark.svg`; `pm-web-app/src/lib/favicon.ts` keeps that link in step with the route and the attention count:
 
-* `faviconHref(count)` answers `brand-mark-attention.svg` while the count is above zero and `brand-mark.svg` otherwise; `applyFavicon(count)` writes it onto the document's icon link.
-* The two files keep their names and are redrawn as the badge (<<icon-files>>), so `favicon.ts` does not change.
+* `faviconHref(count)` answers `brand-mark-attention.svg` while the count is above zero and `brand-mark.svg` otherwise; `applyFavicon(count, subject)` writes it onto the document's icon link.
+* On the route of a project or an epic that has an identity mark, the tab shows that mark instead of the brand icon, with the same attention dot (link:components-identity.adoc#sizes[Identity Marks, Sizes and Forced Colours]).
+* The two files draw the badge (<<icon-files>>).
 * A standalone SVG has no page context for a token, so the two copies bake the mascot palette (<<palette>>).
 * The attention dot is drawn in the upper right corner, `#B86E00` (the light-theme `--color-attention`) inside a white ring of `1.4` units. The dot is close in hue to the fur and the gold (`1.3:1` against the fur), so the white ring is what sets it apart from the drawing, on a light and a dark tab strip alike.
 
@@ -198,7 +199,7 @@ The design's drawings of the icon are the reference the brand assets package bui
 
 image::../../resources/diagrams/brand-waiting-mark.svg[The clipboard waiting mark in its cycle of ticks, still with reduced motion, and beside its text in the chat's working line,720,align=center]
 
-The waiting mark is the mascot's clipboard: it shows that the operator waits on the system. It is a sign of its own, apart from the icon (the operator's decision of 2026-11-08).
+The waiting mark is the mascot's clipboard: it shows that the operator waits on the system. It is a sign of its own, apart from the icon (the operator's decision).
 
 [#waiting-drawing]
 === Drawing
@@ -271,7 +272,7 @@ So the badge's outer shape keeps `3:1` as a graphical object in both themes: on 
 
 * *The mascot* is the operator's own work, and the operator holds the right to use it in the product and to modify it — new poses, the icon (the operator's decision of 2026-11-06). The source is `plan-marshall/doc/resources/planmarshall.png` in the repository `plan-marshall` (`1122 × 1402` px, RGBA with a transparent background). It was made with an AI image tool from the operator's own prompt and direction, then selected and edited by the operator (the operator's statement of 2026-11-08).
 * *The source stays where it is.* Only derived files are copied into `pm-web-app` (link:brand-mark-mascot.adoc#assets[The Mascot, Asset Rules]); the `1.4 MB` source PNG is never shipped.
-* *The icon* is new vector artwork drawn by hand for this project from the mascot, by the D3 design session (2026-11-08): a few shapes taken from the figure, not traced, auto-vectorised or resampled. It is the project's own, under the repository's licence.
+* *The icon* is new vector artwork drawn by hand for this project from the mascot: a few shapes taken from the figure, not traced, auto-vectorised or resampled. It is the project's own, under the repository's licence.
 * *The waiting mark* is original line art in the style of the UI icon set, drawn for this project; it shares the provenance row of link:workflow-visual-language.adoc#provenance[Workflow Visual Language, Provenance Table].
 * *The poses* each get a row in link:brand-mark-mascot.adoc#pose-provenance[The Mascot, Provenance of the Poses] — who or which tool made it, and the operator's acceptance — before the pose ships.
 * *No third-party mark*: no vendor logo, icon-font glyph, stock icon, or remote asset is copied or referenced.
@@ -279,12 +280,12 @@ So the badge's outer shape keeps `3:1` as a graphical object in both themes: on 
 [#implementation]
 == Implementation
 
-The D3 brand assets package delivers this design after it is agreed; the component specifications are in link:components-brand.adoc[Components, Brand Pieces].
+The component specifications are in link:components-brand.adoc[Components, Brand Pieces].
 
-* `BrandMark` is redrawn as the badge, in colour from the `--color-mascot-*` tokens and in monochrome, without the plate (link:components-brand.adoc#brand-mark[Brand Pieces, BrandMark]).
-* `static/brand-mark.svg` and `static/brand-mark-attention.svg` are redrawn as the badge (<<favicon>>).
+* `BrandMark` draws the badge, in colour from the `--color-mascot-*` tokens and in monochrome, without the plate (link:components-brand.adoc#brand-mark[Brand Pieces, BrandMark]).
+* `static/brand-mark.svg` and `static/brand-mark-attention.svg` draw the badge (<<favicon>>).
 * `WaitingMark` draws the waiting mark with its text, the cycle of <<waiting-motion>> and its still state under reduced motion (link:components-brand.adoc#waiting-mark[Brand Pieces, WaitingMark]).
-* The `--color-mascot-*` tokens join `tokens.css`; `tokens.test.ts` allows their literals there only, and the kind-tint check reads the fur and the gold from them.
+* The `--color-mascot-*` tokens stand in `tokens.css`; `tokens.test.ts` allows their literals there only, and the kind-tint check reads the fur and the gold from them.
 * The mascot figure and its uses are link:brand-mark-mascot.adoc#implementation[The Mascot, Implementation].
 
 [#accessibility]

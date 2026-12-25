@@ -108,7 +108,7 @@ The tests skip with an assumption when `/usr/bin/script` is missing. No native P
 |Case |What it asserts
 
 |`plans` at 120×30 and at 80×24
-|Alternate screen entered once, `Running work` drawn, `q` restores the cursor and exits `0`
+|Alternate screen entered once, `What needs you` drawn, `q` restores the cursor and exits `0`
 
 |`--tui`
 |The same view opens directly
@@ -120,7 +120,7 @@ The tests skip with an assumption when `/usr/bin/script` is missing. No native P
 |The explorer opens on `All projects`, `q` restores
 
 |Console `plans`, console `tui`
-|The prompt, the alternate screen with `Running work`, then the prompt again and `exit` with `0`
+|The prompt, the alternate screen with `What needs you`, then the prompt again and `exit` with `0`
 
 |Console `system`
 |The system view opens from the prompt and returns to it
@@ -145,9 +145,8 @@ The tests skip with an assumption when `/usr/bin/script` is missing. No native P
  `target/pm-operator` exists
 |===
 
-The console cases are the regression for the hand-off: before the fix, `PlansCommand` opened a
-second JLine terminal, JLine fell back to a dumb `0 × 0` terminal, the view refused, and the console
-printed the status tree instead.
+The console cases guard the hand-off: a second JLine terminal opened beside the console's falls back to
+a dumb `0 × 0` terminal, on which the view refuses and the status tree is printed instead.
 
 [#screen-captures]
 == Screen Captures for Review
@@ -204,7 +203,7 @@ are then typed after the capture, and they end the process.
 |broadcast body (optional)
 |A JSON body sent as `POST /mock/broadcast` over the runtime's socket once the screen has settled,
 so that the capture shows what the pushed event drew — a notice the console prints above the
-prompt, a badge that changed. The keys before the capture are typed after it (`-` for none).
+prompt, a count that changed. The keys before the capture are typed after it (`-` for none).
 
 |expected exit code (optional)
 |The exit code the capture expects, `0` when the field is absent. A capture that names it waits for
@@ -259,12 +258,12 @@ set runs before the change into `.plan/temp/terminal/{plan}/before/` and after i
 [#stalled-read]
 === A Read That Is Still Running
 
-The mock runtime answers every read at once, so a capture set cannot show the console's badge line
-while a read does not answer. `ConsoleBadgeStallIT` covers that case: it copies the machine root of
+The mock runtime answers every read at once, so a capture set cannot show the badges of the console's
+window title while a read does not answer. `ConsoleBadgeStallIT` covers that case: it copies the machine root of
 the mock runtime, points the console at a `StallingSocketProxy` on the copy's socket, and holds
 `/api/v1/project-onboardings` until the test releases it. The console's read reaches its bound, so
-its prompt carries no project badge; after the release the next refresh adds it. Both screens come
-from the same runtime scenario and the same session, and the test asserts both badge lines and that
+its title carries no project badge; after the release the next refresh adds it. Both screens come
+from the same runtime scenario and the same session, and the test asserts both titles and that
 they differ. It writes
 `stalled.txt` and `recovered.txt` below `target/screens/104-cli-console-third-residue/`, or below
 `-Dpm.screens.out` when a plan's terminal check collects them. It runs in

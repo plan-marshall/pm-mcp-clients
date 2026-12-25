@@ -12,9 +12,9 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.
 
 _Relies on: link:README.adoc#visual-language[Web App, Visual Language] (the tokens, the grid and the type scale every component draws from), link:theme-readability.adoc[Theme Readability] (the contrast every colour pair owes), link:interaction-affordances.adoc[Interaction Affordances] (the advisory of a control, the acts of a state), link:brand-mark.adoc[Brand Mark and Mascot] (the brand icon, the mascot figure an empty state carries, and the waiting mark), link:workflow-visual-language.adoc[Workflow Visual Language] (the icon contract), link:../shared/texts-and-languages.adoc[Texts and Languages] (the words of every label)_
 
-Status: `AGREED`. This document is the authority for the components of the web app: the closed vocabulary every view is built from, the specification of each component with its picture, the rules for using them, and the surface the implementation delivers. Every component it names lives in `pm-web-app/src/lib/components/` with a test beside it and a fixture on the development page `/dev/components` (built only in development); a component marked _new_ is specified here and is built by the package that implements this design. It has five parts: link:components-tags.adoc[Tags and Kinds] (state, reason, count, id, pull request, kind with its tints, phase, markers), link:components-identity.adoc[Identity Marks] (the project and epic marks, letters, glyph set, ten colours and six tones), link:components-fields.adoc[Fields and Forms], link:components-brand.adoc[Brand Pieces] (`BrandMark`, `MascotFigure`, `WaitingMark`), and link:components-chat.adoc[Chat Pieces] (`Chat`, `ChatTurn`, `ProposalCard`, `ChatStatusCard`, `ChatMarkdown`, `VoiceInput`). Its rules speak of _the object shown_ and _the selected row_; which columns show them is the navigation design's (link:navigation.adoc[Navigation]): the object shown is the object column, and the selected row is the row of a list column that opened the column to its right.
+Status: `AGREED`. This document is the authority for the components of the web app: the closed vocabulary every view is built from, the specification of each component with its picture, the rules for using them, and the surface the implementation delivers. The source of a component is `pm-web-app/src/lib/components/<Name>.svelte`, with a test beside it and a fixture on the development page `/dev/components` (built only in development). It has five parts: link:components-tags.adoc[Tags and Kinds] (state, reason, count, id, pull request, kind with its tints, phase, markers), link:components-identity.adoc[Identity Marks] (the project and epic marks, letters, glyph set, ten colours and six tones), link:components-fields.adoc[Fields and Forms], link:components-brand.adoc[Brand Pieces] (`BrandMark`, `MascotFigure`, `WaitingMark`), and link:components-chat.adoc[Chat Pieces] (`Chat`, `ChatTurn`, `ProposalCard`, `ChatStatusCard`, `ChatMarkdown`, `VoiceInput`). Its rules speak of _the object shown_ and _the selected row_; which columns show them is the navigation design's (link:navigation.adoc[Navigation]): the object shown is the object column, and the selected row is the row of a list column that opened the column to its right.
 
-The proposal (`doc/claude_review/visual-design/proposals.adoc#VD-P-05`) states what the first components were; this document has since become the authority, and a component it adds is specified here.
+The proposal (`doc/claude_review/visual-design/proposals.adoc#VD-P-05`) is the proposal behind the first components; this document is the authority, and every component is specified here.
 
 [#rules]
 == Rules Every Component Keeps
@@ -23,7 +23,7 @@ The proposal (`doc/claude_review/visual-design/proposals.adoc#VD-P-05`) states w
 * *Text through a text sink.* A component draws text as a text node, a `{expression}` or `textContent`. No `innerHTML`, `outerHTML`, `insertAdjacentHTML` and no `{@html}`: what the runtime or a model writes reaches the DOM as text or not at all.
 * *Words through the catalogue.* Every visible word comes from the message catalogue in English and in German, passed in as a prop or read through `$t(...)`. `src/lib/i18n/catalogue.test.ts` fails on a literal in a screen and on a key the catalogue does not carry.
 * *A state carries its word.* A colour never carries a meaning alone: a dot stands beside its state word, an attention count starts with `!`, a failure says what failed.
-* *The vocabulary is closed.* A view is built from the components of <<vocabulary>> only. No raw `<button>`, `<a>`, `<input>`, `<textarea>` or `<select>`, no button, link, tag or field class of its own, and no `outline: none` outside `lib/components`. The package that builds this vocabulary adds a lint to the build that reports each, as a warning until every view has moved.
+* *The vocabulary is closed.* A view is built from the components of <<vocabulary>> only. No raw `<button>`, `<a>`, `<input>`, `<textarea>` or `<select>`, no button, link, tag or field class of its own, and no `outline: none` outside `lib/components`. The build's `lint` script runs `pm-web-app/scripts/vocabulary-lint.mjs`, which reports each as a warning.
 * *Navigation is a link, an act is a button.* What goes somewhere is an `<a href>`; what does something is a `<button>`. No button drawn as a link, no link that acts, and no clickable `div`, `span`, `li` or `tr`.
 * *One primary act.* `--color-brand` marks the one primary act of a screen, the focus ring and the selected item, and nothing else: never an id, a count, a marker, a tag or a kind (<<hierarchy>>).
 * *Motion is optional.* An animation is turned off where the person asked for reduced motion, and `--duration-fast` and `--duration-base` fall to `0ms` in that case.
@@ -74,7 +74,7 @@ The proposal (`doc/claude_review/visual-design/proposals.adoc#VD-P-05`) states w
 |<<templates>>
 |===
 
-A component that no view uses is removed from this document in the package that leaves it unused; a component a view needs and this table lacks is added first (<<new-component>>). The vocabulary-completeness test carries its own copy of this table as the expectation and reads no document; a component added here is added there in the same change.
+A component that no view uses is removed from this document in the change that leaves it unused; a component a view needs and this table lacks is added first (<<new-component>>). The vocabulary-completeness test carries its own copy of this table as the expectation and reads no document; a component added here is added there in the same change.
 
 [#controls]
 == Interaction Elements
@@ -155,7 +155,7 @@ image::../../resources/diagrams/web-component-button.svg[The four Button variant
 
 Four variants — `primary` (brand fill), `secondary` (border-strong outline), `ghost` (text with a hover surface) and `danger` (filled) — and three sizes: `sm` 28 px, `md` 34 px, `lg` 40 px, with `44 px` on a phone. Which variant an act takes is <<hierarchy>>. An optional icon stands left of the label; an act that shows only its icon (the chat's send) is a `Button` with `icon` and a visually hidden label, not an `IconButton`. A disabled button says why: the reason becomes its advisory and its `aria-describedby` (link:interaction-affordances.adoc[Interaction Affordances]), and a button disabled with a reason stays in the tab order (`aria-disabled`, not the native `disabled`), so the keyboard reaches it and its reason; activating it does nothing. A disabled act of an `ActionBar` — an epic's _Next plan_ that cannot start — is reached the same way. While its act runs it shows `loading` — a spinner in place of the icon, the label kept, a second click ignored — never a changed label.
 
-Source and surface: `pm-web-app/src/lib/components/Button.svelte`, tests in `Button.test.ts`; the props are `variant`, `type` (`button` by default, `submit` or `reset`), `size` (`sm`, `md` or `lg`), `icon`, `disabled`, `disabledReason`, `loading`, `shortcut` (<<shortcut-hint>>), `look` (`boxed` by default, `bare` for a control the view draws, <<bare-look>>) and the bindable `buttonElement` for a caller that must focus the button, plus the native button attributes the view passes through. The legacy size `small` goes.
+Source and surface: `pm-web-app/src/lib/components/Button.svelte`, tests in `Button.test.ts`; the props are `variant`, `type` (`button` by default, `submit` or `reset`), `size` (`sm`, `md` or `lg`), `icon`, `disabled`, `disabledReason`, `loading`, `shortcut` (<<shortcut-hint>>), `look` (`boxed` by default, `bare` for a control the view draws, <<bare-look>>) and the bindable `buttonElement` for a caller that must focus the button, plus the native button attributes the view passes through.
 
 [#icon-button]
 === IconButton
@@ -164,7 +164,7 @@ image::../../resources/diagrams/web-component-icon-button.svg[IconButton in its 
 
 Square and ghost: one icon and no visible label, at every width; the hover advisory from the view's `X.title` key. Used for a row menu (`⋯`), copy and clear. The accessible name is always a label of its own, because an icon does not name an act. A button that shows a word beside its icon is a `Button` with `icon`; `IconButton` never shows its label — the component draws its icon alone at every width and names the control with `aria-label` (`IconButton.svelte`).
 
-Source and surface: `pm-web-app/src/lib/components/IconButton.svelte`, tests in `IconButton.test.ts`; the props are `icon`, `label`, `advisory`, `size` (`sm` 28 px, `md` 34 px, `lg` 40 px), `disabled`, `disabledReason` and `look` (`boxed` by default, `bare` for a control the view draws, <<bare-look>>).
+Source and surface: `pm-web-app/src/lib/components/IconButton.svelte`, tests in `IconButton.test.ts`; the props are `icon`, `label`, `advisory`, `size` (`sm` 28 px, `md` 34 px, `lg` 40 px), `type` (`button` by default), `disabled`, `disabledReason`, `look` (`boxed` by default, `bare` for a control the view draws, <<bare-look>>) and the bindable `buttonElement`.
 
 [#action-bar]
 === ActionBar
@@ -175,7 +175,7 @@ The acts of the object shown, at the right of its head: its primary act first, t
 
 A destructive act (end, abandon, release, unenrol, revoke, delete) is never primary and never red at rest: it is an entry of the overflow, in the danger text colour and with `…`, and asks through `ConfirmDialog`.
 
-Source and surface: `pm-web-app/src/lib/components/ActionBar.svelte`, tests in `ActionBar.test.ts`; the props are `acts` (`id`, `label`, `role` (`primary`, `secondary`, `overflow`), `destructive`, `disabled`, `disabledReason`, `advisory`), with `onAct(id)` reporting the chosen one.
+Source and surface: `pm-web-app/src/lib/components/ActionBar.svelte`, tests in `ActionBar.test.ts`; the props are `acts` (`id`, `label`, `role` (`primary`, `secondary`, `overflow`), `destructive`, `disabled`, `disabledReason`, `advisory`), `busy` and `compact` (the main act alone, as a secondary `Button`, for the compact head of a list column), with `onAct(id)` reporting the chosen one.
 
 [#row-menu]
 === RowMenu
@@ -195,19 +195,19 @@ The WAI-ARIA menu button pattern, one implementation for `RowMenu` and the `Acti
 * Activating an entry closes the menu, returns the focus to the trigger and runs the act; a destructive entry opens its `ConfirmDialog`.
 * Every entry has a visible focus ring with at least 3:1 against its surface in both themes, and the 44 px target on a phone.
 
-So a `RowMenu` entry is `id`, `label`, `destructive`, `disabled`, `disabledReason` and `advisory`: `RowMenu` hands its items unchanged to the same `ActMenu` the `ActionBar`'s overflow opens (`RowMenu.svelte`, `ActMenu.svelte`), so a disabled entry stays in the menu and its reason is drawn beside it, and a view passes a reason with every disabled entry it offers. One place does not yet: `StartView.svelte` disables _Abandon_ whenever any act is busy (`disabled: busy`, true for a Sources request and for every other busy act) with no `disabledReason`, so the entry shows no reason — open.
+So a `RowMenu` entry is `id`, `label`, `destructive`, `disabled`, `disabledReason` and `advisory`: `RowMenu` hands its items unchanged to the same `ActMenu` the `ActionBar`'s overflow opens (`RowMenu.svelte`, `ActMenu.svelte`), so a disabled entry stays in the menu and its reason is drawn beside it, and a view passes a reason with every disabled entry it offers. Open: `StartView.svelte` disables _Abandon_ whenever any act is busy (`disabled: busy`, true for a Sources request and for every other busy act) with no `disabledReason`, so the entry shows no reason.
 
 [#row-menu-placement]
 ==== Where the Menu Opens
 
 The menu opens at its trigger — at the row, never in a panel elsewhere on the page — below it, aligned to the trigger's inline end. It opens above the trigger instead when it would pass the bottom of the viewport below the trigger and the viewport has more room above the trigger than below it. It is placed again while it is open, whenever the page scrolls or the viewport changes its size, and opens below again as soon as there is room. A menu taller than the room on its side is capped to that room and scrolls, so none of its entries lies beyond the viewport. The open menu lies on the menu layer (<<layers>>), above the bottom bar of a phone and below a dialog: a row at the bottom of a phone screen therefore opens its menu where the bar does not cover it — upwards into the page, or, where the menu still fits in the viewport, over the bar until it closes. `pm-web-e2e/tests/row-menu.spec.js` measures this at 390 px. The menu is placed by its own script, not as a popover with anchor positioning, until both are widely available (link:README.adoc#browser-support[Web App, Baseline Widely Available]).
 
-Source and surface: `pm-web-app/src/lib/components/RowMenu.svelte`, tests in `RowMenu.test.ts`; the props are `items` (`id`, `label`, `destructive`, `disabled`, `disabledReason`, `advisory`, `title`, `onclick`), `label`, `advisory`, `size`, `disabled`, and forwarded button attributes. The menu itself is shared with `ActionBar.svelte`. A menu a view opens from its own act, without a click on the trigger, finds its trigger itself and hands the focus back to it when it closes.
+Source and surface: `pm-web-app/src/lib/components/RowMenu.svelte`, tests in `RowMenu.test.ts`; the props are `items` (`id`, `label`, `destructive`, `disabled`, `disabledReason`, `advisory`, `title`, `onclick`), `label`, `advisory`, `icon` (`act.more` by default), `size`, `disabled`, `confirmDestructive` (whether the menu asks before a destructive entry runs), `onopen`, and forwarded button attributes. The menu itself is shared with `ActionBar.svelte`. A menu a view opens from its own act, without a click on the trigger, finds its trigger itself and hands the focus back to it when it closes.
 
 [#layers]
 ==== Layers
 
-What lies above what is stated once, as tokens of `tokens.css`, and no component outside the legacy allowlist writes a number of its own:
+What lies above what is stated once, as tokens of `tokens.css`, and no component writes a number of its own:
 
 [cols="2,1,3",options="header"]
 |===
@@ -231,10 +231,10 @@ What lies above what is stated once, as tokens of `tokens.css`, and no component
 
 |Modals
 |`--layer-dialog` (`100`)
-|`Dialog`, `ConfirmDialog`, the command palette; as native `<dialog>` elements opened with `showModal()` they lie in the browser's top layer, above every layer of this table, so the token holds only for a modal still drawn by hand
+|`Dialog`, `ConfirmDialog`, the command palette; a `Dialog` and a `ConfirmDialog` are native `<dialog>` elements opened with `showModal()` and lie in the browser's top layer, above every layer of this table, so the token holds only for the command palette, a modal drawn by hand
 |===
 
-The plan settings and the git-source intake are the design `Dialog`; the lesson source's modal, which opened from nothing, is gone. The command palette is the one modal still built by hand rather than on `Dialog`, and it too stands behind `--layer-dialog`. `SideColumn` on a phone stands on the menu layer (`--layer-menu`, above the bottom bar, below a toast and a dialog) and needs no modal of its own.
+The plan settings and the git-source intake are the design `Dialog`. The command palette is the one modal built by hand rather than on `Dialog`, and it stands on `--layer-dialog`. `SideColumn` on a phone stands on the menu layer (`--layer-menu`, above the bottom bar, below a toast and a dialog) and needs no modal of its own.
 
 [#link]
 === Link
@@ -250,16 +250,16 @@ Source and surface: `pm-web-app/src/lib/components/Link.svelte`, tests beside it
 
 A `Link` to a place outside the app — a pull request, an issue, the documentation — that opens in a new tab (`target="_blank"`, `rel="noopener noreferrer"`), with the external-link glyph after its label and the words _opens in a new tab_ in its accessible name. The chip look of a pull request is link:components-tags.adoc#pr-chip[`PrChip`].
 
-Source and surface: `pm-web-app/src/lib/components/ExternalLink.svelte` (new), tests beside it; the props are `href`, `label` and `chip`.
+Source and surface: `pm-web-app/src/lib/components/ExternalLink.svelte`, tests beside it; the props are `href`, `label`, `chip` and `testid`.
 
 [#row-link]
 === RowLink
 
 image::../../resources/diagrams/web-component-row-link.svg[A row whose title link covers the whole row, with the row menu and a favourite toggle above it as separate targets,360,align=center]
 
-A row or a card that opens the object it stands for: its title is the link, and the link's target is stretched over the whole row, so the whole row takes the hover, the pointer and the focus ring, and a click anywhere on it opens the object. The controls inside the row — its `RowMenu`, a favourite `Toggle`, a copy `Chip` — lie above the link as separate targets and never open it. The selected row of a list carries `aria-current="true"` and the brand-subtle ground.
+A row or a card that opens the object it stands for: its title is the link, and the link's target is stretched over the whole row, so the whole row takes the hover, the pointer and the focus ring, and a click anywhere on it opens the object. The controls inside the row — its `RowMenu`, a favourite `Toggle`, a copy `Chip` — lie above the link as separate targets and never open it. The selected row of a list has the brand-subtle ground, and its title link carries `aria-current="page"`: the link takes the focus, so assistive technology reads the state there.
 
-Source and surface: `pm-web-app/src/lib/components/RowLink.svelte` (new), tests beside it; the props are `href`, `title`, `current`, `compact` and the slots of the row (`kind`, `tags`, `acts`).
+Source and surface: `pm-web-app/src/lib/components/RowLink.svelte`, tests beside it; the props are `href`, `title`, `current`, `compact` and the snippets of the row (`kind`, `tags`, `acts`, and `detail` for a second line).
 
 [#bare-look]
 === A Control the View Draws: the Bare Look
@@ -268,7 +268,7 @@ A frame or a list sometimes draws a control whose whole look belongs to its plac
 
 A `Link` also takes composite content: its `children` snippet replaces the label with the row's own nodes (an id, a role, a state badge), in the anchor and in the text form a link without a known address becomes. The destination still names itself in `label`, which is the accessible name when no visible destination word is drawn.
 
-The same opt-in shape carries the fields: `TextField` and `TextArea` take `inline` (no `Field` chrome, for a control whose label the view draws elsewhere), `look="bare"`, a bindable `element` for a caller that must focus or scroll it, and pass `role`, `aria-*` and `data-*` through to the control; `TextField` takes `accept` for its file form, which reports the chosen file through `onchange` and binds no value. `TextArea` takes `onclick` and `onscroll` for an editor's cursor and gutter sync. `RadioGroup` takes `legendHidden` where the view asks the question itself. Each default leaves every existing caller unchanged (link:components-fields.adoc[Fields and Forms]).
+The same opt-in shape carries the fields: `TextField` and `TextArea` take `inline` (no `Field` chrome, for a control whose label the view draws elsewhere), `look="bare"`, a bindable `element` for a caller that must focus or scroll it, and pass `role`, `aria-*` and `data-*` through to the control; `TextField` takes `accept` for its file form, which reports the chosen file through `onchange` and binds no value. `TextArea` takes `onclick`, `onkeyup` and `onscroll` for an editor's cursor and gutter sync. `RadioGroup` takes `legendHidden` where the view asks the question itself. Each default leaves every existing caller unchanged (link:components-fields.adoc[Fields and Forms]).
 
 [#shortcut-hint]
 === The Key of a Control: `shortcut`
@@ -301,7 +301,7 @@ image::../../resources/diagrams/web-component-segmented-control.svg[A segmented 
 
 Two to five options that switch how the same data is shown: by plan or by epic, running or ended, a window of time, an intake mode. It is a `role="radiogroup"` whose options carry `aria-checked`; the chosen one sits on `--color-brand-subtle` with the text in `--color-text-primary`, never a solid brand fill. The arrow keys move the choice within the group. A setting is never a segmented control (link:components-fields.adoc#choice[Fields and Forms, Choice Controls]).
 
-Source and surface: `pm-web-app/src/lib/components/SegmentedControl.svelte` (new), tests beside it; the props are `options` (`id`, `label`), `value`, `label` and `onChange(id)`. `ViewLayoutToggle` and the hand-written switches go.
+Source and surface: `pm-web-app/src/lib/components/SegmentedControl.svelte`, tests beside it; the props are `options` (`id`, `label`), `value`, `label` and `onChange(id)`.
 
 [#toggle]
 === Toggle
@@ -310,7 +310,7 @@ image::../../resources/diagrams/web-component-toggle.svg[A favourite toggle off 
 
 One thing on or off: a favourite, the follow mode, revealing a secret. A `<button>` with `aria-pressed`, its label naming the thing, not the state; the pressed state is drawn by the icon (a filled star) and by the pressed ground, never by colour alone.
 
-Source and surface: `pm-web-app/src/lib/components/Toggle.svelte` (new), tests beside it; the props are `pressed`, `label`, `icon`, `pressedIcon`, `disabled`, `disabledReason` and `onToggle(pressed)` — a toggle disabled with a reason stays in the tab order, carries the reason as its advisory and its description, and does nothing on a click (link:interaction-affordances.adoc[Interaction Affordances]).
+Source and surface: `pm-web-app/src/lib/components/Toggle.svelte`, tests beside it; the props are `pressed`, `label`, `icon`, `pressedIcon`, `disabled`, `disabledReason` and `onToggle(pressed)` — a toggle disabled with a reason stays in the tab order, carries the reason as its advisory and its description, and does nothing on a click (link:interaction-affordances.adoc[Interaction Affordances]).
 
 [#tabs]
 === Tabs
@@ -335,18 +335,18 @@ Source and surface: `pm-web-app/src/lib/components/Breadcrumb.svelte`, tests in 
 
 image::../../resources/diagrams/web-component-dialog.svg[A danger dialogue over the dimmed page,360,align=center]
 
-Every modal of the app: a native `<dialog>` opened with `showModal()` behind the props of this component, radius 12 px, `--shadow-overlay`, in the top layer (<<layers>>), the title at `--text-xl` as its accessible name, the focus held inside and the page behind it inert while it is open. The find panel of the top bar is the same native `<dialog>` behind its own surface (link:needs-and-find.adoc#search[What Waits and Find, The Search Button of the Top Bar]). The footer is right-aligned: the cancel act (ghost) on the left, the confirming act (primary, or danger) on the right; a stage that offers no act draws no footer at all. `Escape` closes it, as cancel does, and a click outside it never does, so a stray click never takes what was typed; the focus returns to the act that opened it — or to the `returnFocusElement` the caller names, which is what a dialog does whose opener is unmounted while it is open (the system view's upgrade consent hands it the page heading). Its width is the dialog's own: `default` for a confirmation, `wide` — up to 1000 px, `min(1000px, 100%)` — for a side-by-side difference, and a caller never overrides it from outside.
+Every modal of the app: a native `<dialog>` opened with `showModal()` behind the props of this component, radius 12 px, `--shadow-overlay`, in the top layer (<<layers>>), the title at `--text-xl` as its accessible name, the focus held inside and the page behind it inert while it is open. The find panel of the top bar is no `Dialog`: it draws its own surface on `--layer-dialog` (<<layers>>, link:needs-and-find.adoc#search[What Waits and Find, The Search Button of the Top Bar]). The footer is right-aligned: the cancel act (ghost) on the left, the confirming act (primary, or danger) on the right; a stage that offers no act draws no footer at all. `Escape` closes it, as cancel does, and a click outside it never does, so a stray click never takes what was typed; the focus returns to the act that opened it — or to the `returnFocusElement` the caller names, which is what a dialog does whose opener is unmounted while it is open (the system view's upgrade consent hands it the page heading). Its width is the dialog's own: `default` for a confirmation, `wide` — up to 1000 px, `min(1000px, 100%)` — for a side-by-side difference, and a caller never overrides it from outside.
 
 The dialog is drawn under the page's body, or under the nearest section that carries a theme of its own (`data-theme`), so a dialog opened inside a themed section keeps that section's palette and every dialog at the page level takes the document theme. Two dialogs may be open at once, one opened from the other: the one on top owns the keyboard, so `Tab` walks it alone and `Escape` closes it first. `Escape` yields to an open menu only when the menu holds the focus — that menu closes itself on the press — and closes the dialog otherwise. A field that takes the focus as it mounts keeps it; the dialog box takes the focus only where nothing inside the dialog holds it.
 
-Source and surface: `pm-web-app/src/lib/components/Dialog.svelte`, tests in `Dialog.test.ts`; the props are `open`, `title`, `danger`, `consequences`, `onClose`, `testid`, `returnFocusElement`, `size` and `footer`, plus the `footer` slot. The portal that draws every dialog under its theme scope is `pm-web-app/src/lib/utils/portal.ts`, with its test beside it.
+Source and surface: `pm-web-app/src/lib/components/Dialog.svelte`, tests in `Dialog.test.ts`; the props are `open`, `title`, `danger`, `plainTitle` (the title of a danger dialog keeps the plain text colour), `consequences`, `onClose`, `testid`, `returnFocusElement`, `size` and `footer`, plus the `footer` slot. The portal that draws every dialog under its theme scope is `pm-web-app/src/lib/utils/portal.ts`, with its test beside it.
 
 [#confirm-dialog]
 === ConfirmDialog
 
 The confirmation of an act: the `Dialog` with the act's question as its title, its consequences in a list, and the act's own label on its confirming button. A destructive act's confirmation names the consequences in the danger colour, and its confirming button is the one filled danger control of the screen. Where the act is as wide as a pairing or an enrolment, the operator types the resource's name first. While the act runs, a second confirm is ignored and `Escape` and cancel are held.
 
-Source and surface: `pm-web-app/src/lib/components/ConfirmDialog.svelte`, tests in `ConfirmDialog.test.ts`; the props are `open`, `title`, `consequences`, `actionLabel`, `cancelLabel`, an optional `typedName`, `busy`, `confirmDisabled`, an optional `confirmDisabledReason` — the reason its confirming `Button` names while `confirmDisabled` holds — `testid`, `returnFocusElement`, `onConfirm` and `onClose`.
+Source and surface: `pm-web-app/src/lib/components/ConfirmDialog.svelte`, tests in `ConfirmDialog.test.ts`; the props are `open`, `title`, `consequences`, `actionLabel`, `cancelLabel`, an optional `typedName`, `busy`, `confirmDisabled`, an optional `confirmDisabledReason` — the reason its confirming `Button` names while `confirmDisabled` holds — `testid`, `plainTitle`, `returnFocusElement`, `onConfirm` and `onClose`.
 
 [#hierarchy]
 == Hierarchy
@@ -384,7 +384,7 @@ Every component draws these itself, so every use has them:
 * *Focus*: the `--focus-ring` on everything that takes the focus, menu entries, a `RowLink`'s row and the options of a `SegmentedControl` included.
 * *Disabled*: always with its reason (`disabledReason`), never only greyed out.
 * *Busy*: `Button` `loading`, never a changed label.
-* *Pressed, chosen, current, selected*: `aria-pressed` for a `Toggle`, `aria-checked` for an option of a `SegmentedControl`, `aria-current="true"` for the selected row of a list, `aria-selected` for a tab. *Selection (OP-7a)*: the selected row carries the brand-subtle ground and a 3 px `--color-brand` bar at its inline start; the selected node of the `FlowRail` carries the focus ring (`--focus-ring`), never the ground alone.
+* *Pressed, chosen, current, selected*: `aria-pressed` for a `Toggle`, `aria-checked` for an option of a `SegmentedControl`, `aria-current="page"` on the title link of a selected `RowLink`, `aria-current="true"` on the selected row of any other list, `aria-selected` for a tab. *Selection (OP-7a)*: the selected row carries the brand-subtle ground and a 3 px `--color-brand` bar at its inline start; the selected node of the `FlowRail` carries the focus ring (`--focus-ring`), never the ground alone.
 * *Targets*: at least `24 × 24 px`, and `44 × 44 px` below `768 px`, for every control — icon buttons, a favourite star and the row menu included. Every look of a `Link` and of an `ExternalLink` is such a control; the one exception is the text look in running text (directly inside a paragraph, a list item, a definition, a table cell, a figure caption or a block quote), which takes the size of its line and is exempt from the target size (the inline-link exception of WCAG 2.5.8).
 
 [#clickable]
@@ -404,7 +404,7 @@ A view sits on one of the four templates of `pm-web-app/src/lib/templates/` and 
 
 The template of every lens: it draws the chain of levels as columns and owns the column window (link:navigation.adoc#window[Navigation, The Column Window]).
 
-* *The window*: it measures its own container, not the viewport, and shows the rightmost columns that fit by the rule and the width table of the navigation design, again on every change of the container's width. Its viewport query at `1099 px` and its fixed `40 / 60` split go.
+* *The window*: it measures its own container, not the viewport, and shows the rightmost columns that fit by the rule and the width table of the navigation design, again on every change of the container's width.
 * *The strips*: the gap strip of the hidden levels on the left, with names or with marks only, and during a peek the strip at the right edge — no right strip for a peek that ends at the object, which is the object's own window (link:navigation.adoc#gap-strip[Navigation, The Gap Strip]).
 * *The side column*: a column docked right of the object column, which takes the space where both do not fit (link:navigation.adoc#side-columns[Navigation, Side Columns]).
 * *The focus*: after a shift of the window it moves the focus to the heading of the column now in view and announces it in the frame's live region; a column out of the window is not rendered.
@@ -417,7 +417,7 @@ Source and surface: `pm-web-app/src/lib/templates/TriagePage.svelte`, tests in `
 
 The regions of an object — the head (`KindMark`, title, id, state sentence, and the `ActionBar`), the attention strip, the tabs and the body — are the regions of the object column (link:navigation.adoc#column-types[Navigation, Two Column Types]). Inside the column engine it draws no path (the top bar's breadcrumb is the only one) and no page cap; outside it, on a page of its own, it keeps its cap of `1440 px`. Standing on its own it docks the chat's side column, as `TriagePage` and `WizardPage` do; inside the engine that column stays the engine's. The same object as a list column shows only the compact head: `KindMark`, title, state word, and its main act as a secondary `Button`.
 
-Source and surface: `pm-web-app/src/lib/templates/ObjectPage.svelte`, tests in `ObjectPage.test.ts`; the snippets are `kind`, `title`, `id`, `state`, `primary`, `secondary`, `overflow`, `attention`, `tabs` and the body, and the props are `compact` (the head of a list column), `inColumn` (the engine's object column) and — standing on its own — `side` (the side column's snippet, the chat), `sideOpen` (whether it is shown, from `chat=open`) and `onHideSide` (called by _Hide the chat_ and `Escape`, which replace the address). The template computes the side column's width from its container, and the page behind it is `inert` while the phone chat takes the screen. The region `path` goes.
+Source and surface: `pm-web-app/src/lib/templates/ObjectPage.svelte`, tests in `ObjectPage.test.ts`; the snippets are `kind`, `title`, `id`, `state`, `primary`, `secondary`, `overflow`, `attention`, `tabs` and the body, and the props are `compact` (the head of a list column), `inColumn` (the engine's object column) and — standing on its own — `side` (the side column's snippet, the chat), `sideOpen` (whether it is shown, from `chat=open`) and `onHideSide` (called by _Hide the chat_ and `Escape`, which replace the address). The template computes the side column's width from its container, and the page behind it is `inert` while the phone chat takes the screen.
 
 [#containers]
 == Containers
@@ -447,7 +447,7 @@ image::../../resources/diagrams/web-component-toast.svg[A toast at the bottom ri
 
 Bottom right (bottom on a phone), four seconds, on the toast layer (<<layers>>), with an optional act. The four seconds pause while the focus or the pointer is inside the toast, and an act a toast offers is also reachable in the view, so a toast that is gone takes no act with it. It is announced in the polite live region of the frame, never as a browser notification and never as a sound.
 
-Source and surface: `pm-web-app/src/lib/components/Toast.svelte`, tests in `Toast.test.ts`; the props are `open`, `message`, `actionLabel`, `onAction` and `onDismiss`.
+Source and surface: `pm-web-app/src/lib/components/Toast.svelte`, tests in `Toast.test.ts`; the props are `open`, `message`, `actionLabel`, `onAction`, `onDismiss` and `durationMs` (4000 by default).
 
 [#attention-strip]
 === AttentionStrip
@@ -493,7 +493,7 @@ image::../../resources/diagrams/web-component-empty-state.svg[An empty state wit
 
 An icon, or the mascot's bust in a pose (`mascot`, drawn by link:components-brand.adoc#mascot-figure[`MascotFigure`]), a title, one sentence and one act. The bust is for the five calm empty states only — nothing waits, no running work, no open decisions, no unread reports, no projects yet (link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]); an empty filter result keeps an icon. The sentence says what is missing and what the person can do about it; the act is that step. An empty state is not an error, so it carries neither a danger colour nor a retry of its own.
 
-Source and surface: `pm-web-app/src/lib/components/EmptyState.svelte`, tests in `EmptyState.test.ts`; the props are `title`, `message`, `icon`, `mascot` (a pose id, `all-clear` or `start-here`), `actionLabel`, `onAct` and `titleLevel`.
+Source and surface: `pm-web-app/src/lib/components/EmptyState.svelte`, tests in `EmptyState.test.ts`; the props are `title`, `message`, `icon`, `mascot` (a pose id, `all-clear` or `start-here`), `actionLabel`, `onAct`, `titleLevel` and `testid`.
 
 [#error-state]
 === ErrorState
@@ -502,7 +502,7 @@ image::../../resources/diagrams/web-component-error-state.svg[A failed state wit
 
 The same block as an empty state, in the danger role. Its words are not the view's: the block reads the error's code through the display layer (`displayError`), which resolves the title, the cause and the fix from the shared catalogue — the daemon's `error.<code>.*` texts or the client's own `common.error.<code>.*` area. The title says what happened, the one sentence is the fix, and the cause and the technical code fold under `Details` (the shared `common.action.details`); the code is there for a report and never leads, so it stays closed until someone opens it. A code the catalogue does not know reads as the shared unknown fallback, and the code itself still stands under `Details`, so a raw wire value never leads. A view that read no code passes none: the block then draws the unknown texts with no code line at all, where a placeholder would read as a code. An act's failure reaches the same one sentence through `actFailureText` (`errors.ts`), which resolves the code's fix text and never prints the failure's own message.
 
-Source and surface: `pm-web-app/src/lib/components/ErrorState.svelte`, tests in `ErrorState.test.ts`; the props are `code` (optional), `actionLabel`, `onAct`, `titleLevel` and `announce`.
+Source and surface: `pm-web-app/src/lib/components/ErrorState.svelte`, tests in `ErrorState.test.ts`; the props are `code` (optional), `actionLabel`, `onAct`, `busy` (the act's own read runs), `titleLevel`, `announce` and `compact` (one line, for a notice above the content).
 
 [#evidence-view]
 === EvidenceView
@@ -529,7 +529,7 @@ The loading pattern has two forms, and the shapes are the first: a *first read* 
 
 Every list in the app separates its elements by structure, never by space alone and never by a new colour. The motivation is the operator's reference, the Audit Notary web app: its list reads as separate elements by a 1px rule under every row, one title at a common left edge and one fixed row rhythm (a title, then an act row) — not by a strong colour. The same structure is the rule here, in both themes, at every width and in both languages.
 
-The rule uses only the tokens link:theme-readability.adoc[Theme Readability] already declares: the `--color-border` rule (a 1px separator), `--color-bg-surface` as the card ground, `--color-bg-subtle` for a hover and `--color-brand-subtle` for the selected row. It adds no colour and no token: there is no `--color-divider`, and `--color-border` is not changed. **No separator contrast is required:** `theme-readability.adoc` sets none for `--color-border` (only `--control-border` owes 3:1), and the separation is **structural only**, not a contrast claim. A hover or selected tint never erases or replaces the separating rule.
+The rule uses only the tokens link:theme-readability.adoc[Theme Readability] declares: the `--color-border` rule (a 1px separator), `--color-bg-surface` as the card ground, `--color-bg-subtle` for a hover and `--color-brand-subtle` for the selected row. It adds no colour and no token: there is no `--color-divider`. **No separator contrast is required:** `theme-readability.adoc` sets none for `--color-border` (only `--control-border` owes 3:1), and the separation is **structural only**, not a contrast claim. A hover or selected tint never erases or replaces the separating rule.
 
 [cols="1,3",options="header"]
 |===
@@ -554,7 +554,7 @@ The rule uses only the tokens link:theme-readability.adoc[Theme Readability] alr
 |Each turn and each palette result is a flat-list element with a 1px rule in `--color-border` under it, including the last (`ChatTranscript` / `ChatTurn`, `CommandPalette`); the hover and selected ground sits above the rule and never erases it.
 
 |Tree and outline
-|The process designer's units and palette and the plan view's process rail and outline are out of scope here (PLAN-13 and PLAN-14 apply this rule); the child-task list and outline rows in `NodeNarrative` and the plan's child-task list follow the flat-list rule.
+|The nodes of the `FlowRail`, the rows of the `OutlineTree`, the process designer's units and palette, and the child-task list and outline rows in `NodeNarrative` follow the flat-list rule.
 |===
 
 A component that draws a list takes its separation from this section through the shared pieces (`DataTable`, `KeyValueList`, `WorkListColumn`, `RowLink`, `SourceList`, `Card`) or, for a plain list row, from `.list-row` in `pm-web-app/src/styles/lists.css`; a view never hand-draws a gap-only list. A test that guards a separator reads the separator's class or element in the markup and its rule from the component's `<style>` through `stylesheetOf` (`pm-web-app/src/lib/test/stylesheet.ts`); a computed style is read only in Playwright, never by a jsdom test and never by a screenshot alone.

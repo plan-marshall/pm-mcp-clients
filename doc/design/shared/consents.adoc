@@ -43,7 +43,7 @@ The automatic run (link:../../../../plan-marshall-documentation/doc/use-cases/01
 [#kinds]
 == The Kinds
 
-Every kind of consent of the use cases (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#consents[Consents]), the state that asks it, whether it can be remembered and for what, and what _no_ does. The title of a kind is the name of the action in lists and remembered lines (<<texts>>); the state's own title is the action as a question, defined with the step's texts.
+Every kind of consent of the use cases (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#consents[Consents]), the state that asks it, whether it can be remembered and for what, and what _no_ does; `scan_toolchains`, asked in `ecosystems.consent`, is described with link:kit.adoc#ecosystems[The Kit, The Ecosystems]. The title of a kind is the name of the action in lists and remembered lines (<<texts>>); the state's own title is the action as a question, defined with the step's texts.
 
 [cols="2,3,3,2,2,3",options="header"]
 |===
@@ -257,7 +257,7 @@ The consent texts both clients show are keys of the area `common` (link:texts-an
 
 |`common.consent.kind.model_cost`
 |approve the tokens of a role task
-|die Tokens einer Aufgabe einer Role freigeben
+|die Tokens einer Aufgabe einer Rolle freigeben
 
 |`common.consent.kind.check_updates`
 |check for a newer version

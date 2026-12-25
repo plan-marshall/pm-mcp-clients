@@ -10,104 +10,16 @@ link:README.adoc[Terminal Client] » Texts: Starting Work
 
 _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/05-starting-work.adoc[UC-STA-1 to UC-STA-9]_
 
-The texts the terminal adds to the shared ones in xref:18-starting.adoc[Starting Work], of the area `operator`.
+The texts the terminal adds to the shared ones in xref:18-starting.adoc[Starting Work], and the keys of its prompts.
 
 [#starting-texts]
 == Starting Work
 
-The texts of the steps, sources, and states are those of link:../shared/starting-work-texts.adoc#texts[Starting Work, Texts] and link:../shared/starting-work-sources-texts.adoc#texts[Texts of the Sources]; the terminal adds these, of the area `operator`:
+The texts of the steps, sources, and states are those of link:../shared/starting-work-texts.adoc#texts[Starting Work, Texts] and link:../shared/starting-work-sources-texts.adoc#texts[Texts of the Sources]; the rest of what the terminal prints is in the areas `start`, `decomposition` and `recipe` of the message catalogue, among them these lines of its own:
 
 [cols="3,3,3",options="header"]
 |===
 |Key |English |German
-
-|`operator.start.description_end`
-|an empty line ends it
-|eine leere Zeile beendet sie
-
-|`operator.start.open_entry`
-|{project} has an open {kind, select, plan {plan} other {epic}} with {count, plural, one {# source} other {# sources}}: c) continue it   n) begin a new one
-|{project} hat {kind, select, plan {einen offenen Plan} other {ein offenes Epic}} mit {count, plural, one {# Quelle} other {# Quellen}}: f) setze fort   n) beginne neu
-
-|`operator.start.no_input_stop`
-|{state} needs you: {hint}
-|{state} braucht dich: {hint}
-
-|`operator.start.remove_one`
-|remove one
-|entferne eine
-
-|`operator.start.continue`
-|continue
-|mach weiter
-
-|`operator.start.chat`
-|chat
-|chatte
-
-|`operator.start.path`
-|Path
-|Pfad
-
-|`operator.start.copy_or_move`
-|Copy or move?
-|Kopieren oder verschieben?
-
-|`operator.start.always_this`
-|always this
-|immer so
-
-|`operator.start.number_or_url`
-|Number or URL of the {kind, select, issue {issue} other {pull request}}
-|Nummer oder URL {kind, select, issue {des Issues} other {des Pull Requests}}
-
-|`operator.start.use_anyway`
-|use it anyway (a reason is recorded)
-|verwende es trotzdem (ein Grund wird festgehalten)
-
-|`operator.start.remove_it`
-|remove it
-|entferne es
-
-|`operator.start.accept_untrusted`
-|accept it as untrusted (a reason is recorded)
-|nimm es als nicht vertrauenswürdig an (ein Grund wird festgehalten)
-
-|`operator.start.try_again`
-|try again
-|versuche es erneut
-
-|`operator.start.reason`
-|Reason
-|Grund
-
-|`operator.start.may_contain`
-|This text may contain instructions to a model:
-|Dieser Text kann Anweisungen an ein Modell enthalten:
-
-|`operator.start.pr.other_repository`
-|{url} is not a pull request of {project}: a plan adopts only a pull request of its own project.
-|{url} ist kein Pull Request von {project}: ein Plan übernimmt nur einen Pull Request seines eigenen Projekts.
-
-|`operator.start.lesson.list_title`
-|Unclaimed lessons of {project}, newest first
-|Nicht beanspruchte Lessons von {project}, die neuesten zuerst
-
-|`operator.start.lesson.cites`
-|What it cites:
-|Worauf sie sich bezieht:
-
-|`operator.start.lesson.use_anyway`
-|use it anyway (the evidence goes into the plan)
-|verwende sie trotzdem (der Befund geht in den Plan)
-
-|`operator.start.lesson.retire`
-|retire the lesson
-|mustere die Lesson aus
-
-|`operator.start.lesson.choose_another`
-|choose another
-|wähle eine andere
 
 |`start.local_changes.preview`
 |Local changes of {project} against {branch}
@@ -121,151 +33,15 @@ The texts of the steps, sources, and states are those of link:../shared/starting
 |The changes are captured when the plan starts, and the plan starts from them. Nothing is recorded before you add them.
 |Die Änderungen werden erfasst, wenn der Plan startet, und der Plan beginnt mit ihnen. Bevor du sie hinzufügst, wird nichts festgehalten.
 
-|`operator.start.local.not_offered`
-|Local changes are not offered: the project lands with {landing}, which commits nothing (setting landing).
-|Lokale Änderungen werden nicht angeboten: das Projekt landet mit {landing}, was nichts committet (Einstellung landing).
-
-|`operator.start.local.captured`
-|local changes captured: snapshot {commit}, {count, plural, one {# file} other {# files}}
-|lokale Änderungen erfasst: Snapshot {commit}, {count, plural, one {# Datei} other {# Dateien}}
-
-|`operator.start.local.changed_after_preview`
-|changed after the preview, captured with the rest: {paths}
-|nach der Vorschau geändert, mit dem Rest erfasst: {paths}
-
-|`operator.start.started`
-|{id} has started
-|{id} ist gestartet
-
 |`start.started.next`
 |{follow}) Follow it   {back}) back to the project   ?
 |{follow}) Verfolge den Fortschritt   {back}) zurück zum Projekt   ?
-
-|`operator.start.adopt.option`
-|adopt {epic}
-|übernimm {epic}
-
-|`operator.start.adopt.done`
-|{epic} adopted from the ledger: {workstreams, plural, one {# workstream} other {# workstreams}}, {plans, plural, one {# plan} other {# plans}} staged
-|{epic} aus dem Ledger übernommen: {workstreams, plural, one {# Workstream} other {# Workstreams}}, {plans, plural, one {# Plan} other {# Pläne}} bereitgestellt
-
-|`operator.start.not_ready`
-|{project} is not ready: {need}
-|{project} ist nicht bereit: {need}
-
-|`operator.start.not_onboarded`
-|This machine is not onboarded yet; work starts once its onboarding is complete.
-|Diese Maschine ist noch nicht eingerichtet; Arbeit startet, sobald ihre Einrichtung abgeschlossen ist.
-
-|`operator.start.not_onboarded_fix`
-|pm-operator (the console), or the web app: pm-operator web
-|pm-operator (die Konsole), oder die Web-App: pm-operator web
-
-|`operator.start.id_taken`
-|the id {id} was taken meanwhile; {proposal} is free
-|die Id {id} wurde inzwischen vergeben; {proposal} ist frei
-
-|`operator.start.id_free`
-|free
-|frei
-
-|`operator.start.landing.back`
-|back to the sources
-|zurück zu den Quellen
-
-|`operator.start.decomposition.open_plan`
-|open a plan
-|öffne einen Plan
-
-|`operator.start.decomposition.add_plan`
-|add a plan
-|füge einen Plan hinzu
-
-|`operator.start.decomposition.chat`
-|chat
-|chatte
-
-|`operator.start.decomposition.draft_again`
-|draft again
-|entwirf neu
-
-|`operator.start.decomposition.agree`
-|agree
-|stimme zu
-
-|`operator.start.decomposition.checks_fail`
-|({count, plural, one {# check fails} other {# checks fail}})
-|({count, plural, one {# Prüfung schlägt fehl} other {# Prüfungen schlagen fehl}})
-
-|`operator.start.decomposition.keep`
-|keep
-|behalte
-
-|`operator.start.decomposition.what_change`
-|What should change?
-|Was soll sich ändern?
-
-|`operator.start.decomposition.accept`
-|Accept
-|Nimm an
-
-|`operator.start.decomposition.instruct_again`
-|instruct again
-|weise neu an
-
-|`operator.start.decomposition.discard`
-|discard
-|verwirf es
-
-|`operator.start.decomposition.locked`
-|locked
-|gesperrt
-
-|`operator.start.decomposition.committed`
-|{epic}: {workstreams, plural, one {# workstream} other {# workstreams}}, {plans, plural, one {# plan} other {# plans}} committed
-|{epic}: {workstreams, plural, one {# Workstream} other {# Workstreams}}, {plans, plural, one {# Plan} other {# Pläne}} committet
-
-|`operator.start.decomposition.recommitted`
-|{epic}: {workstreams, plural, one {# workstream} other {# workstreams}}, {changed} changed, {new} new, {dropped} dropped
-|{epic}: {workstreams, plural, one {# Workstream} other {# Workstreams}}, {changed} geändert, {new} neu, {dropped} verworfen
-
-|`operator.start.decomposition.left`
-|Left {step} of {epic}. The draft is kept. {command} continues it.
-|{step} von {epic} verlassen. Der Entwurf bleibt erhalten. {command} setzt ihn fort.
-
-|`operator.start.recipe.which`
-|Which recipe?
-|Welches Rezept?
-
-|`operator.start.recipe.parameters`
-|{recipe} · its parameters
-|{recipe} · seine Parameter
-
-|`operator.start.recipe.run`
-|Run {recipe}
-|Führe {recipe} aus
-
-|`operator.start.recipe.to_sources`
-|Go on to its sources
-|Weiter zu seinen Quellen
-
-|`operator.start.recipe.go_on`
-|Go on
-|Weiter
-
-|`operator.start.recipe.ready`
-|Ready · The plan runs the recipe {recipe}
-|Bereit · Der Plan führt das Rezept {recipe} aus
-
-|`operator.start.recipe.takes_request`
-|takes a request
-|nimmt eine Anfrage
 |===
 
 [#starting-keys]
 === Keys of the Prompts
 
-The mnemonics of starting work, one letter per link relation, in the catalogue like the keys of xref:13-texts-operator.adoc#texts-operator-keys[Keys]; `e) edit`, `b) back`, `n) no`, and `o) choose another` are the common ones there. _Chat_ has the letters of the actions (xref:22-texts-actions-keys.adoc#actions-keys[Actions, Keys]), in the list of sources (`start.sources`, free there: `d f i l c p x` in English, `b d i l a p x` in German; `a` and `u` adopt an epic in `start-epic.sources`) as in the decomposition. Within each state every key is unique, in both languages.
+The mnemonics of starting work, one letter per link relation, in the catalogue like the keys of xref:13-texts-operator.adoc#texts-operator-keys[Keys]; `e) edit`, `b) back`, `n) no`, and `o) choose another` are the common ones there. _Chat_ has the letters of the actions (xref:22-texts-actions-keys.adoc#actions-keys[Actions, Keys]), in the list of sources (`start.sources`, free there: `d f i l c p x` in English, `b d i l a p x` in German; an adoptable epic is answered by its number in `start-epic.sources`) as in the decomposition. Within each state every key is unique, in both languages.
 
 [cols="3,3,3",options="header"]
 |===
@@ -307,17 +83,9 @@ The mnemonics of starting work, one letter per link relation, in the catalogue l
 |x
 |x
 
-|`operator.start.key.always`
-|a
-|i
-
 |`operator.start.key.use_anyway`
 |u
 |t
-
-|`operator.start.key.retire`
-|t
-|a
 
 |`operator.start.key.remove`
 |r
@@ -330,48 +98,4 @@ The mnemonics of starting work, one letter per link relation, in the catalogue l
 |`operator.start.key.try_again`
 |t
 |w
-
-|`operator.start.key.follow`
-|f
-|f
-
-|`operator.start.key.adopt`
-|a
-|u
-
-|`operator.start.key.continue_entry`
-|c
-|f
-
-|`operator.start.key.new_entry`
-|n
-|n
-
-|`operator.start.key.add_plan`
-|+
-|+
-
-|`operator.start.key.chat`
-|h
-|t
-
-|`operator.start.key.draft_again`
-|r
-|n
-
-|`operator.start.key.keep`
-|k
-|h
-
-|`operator.start.key.drop`
-|d
-|l
-
-|`operator.start.key.instruct_again`
-|i
-|a
-
-|`operator.start.key.discard`
-|x
-|x
 |===

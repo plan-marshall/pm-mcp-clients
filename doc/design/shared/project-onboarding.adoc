@@ -9,7 +9,7 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/04-projec
 
 _Relies on: link:../../../../pm-mcp-core/doc/specification/credentials-and-enrolment/02-enrolment-and-project-lifecycle.adoc#project-onboarding[Onboarding a Project as One Process], link:../../../../pm-mcp-core/doc/specification/store-schemas/08-project-configuration-local.adoc#project-levels[Project Values over Machine Values], link:../../../../pm-mcp-core/doc/specification/domain-extensions/04-setup-state-machine.adoc#project-setup-state-machine[Setup State Machine], link:../../../../pm-mcp-core/doc/specification/state-catalogue/15-project-onboarding.adoc#state-catalogue-project-onboarding[State Catalogue, Project Onboarding], link:../../../../pm-mcp-core/doc/specification/state-catalogue/06-setup-epic-other.adoc#state-catalogue-setup[State Catalogue, Project Setup], link:../../../../pm-mcp-core/doc/specification/credentials-and-enrolment/02-enrolment-and-project-lifecycle.adoc#enrolment-lifecycle-release[Enrolment, Lifecycle Gate & Release]_
 
-Status: `FINAL`. Shared by both clients: link:../terminal-client/17-projects.adoc[Terminal Client, Projects]; the web app: designed by its package `web-projects`.
+Status: `FINAL`. Shared by both clients: link:../terminal-client/17-projects.adoc[Terminal Client, Projects], link:../web-app/README.adoc#structure[Web App].
 
 Onboarding a project is one guided run: the checkout, a look at it on consent, the project's identity, its enrolment, the operator's own values of the project, the team's settings, its architecture, how its work lands, its roles, the descriptions of its modules, and the commit of the team's configuration. Its order is the setup's (link:../../../../pm-mcp-core/doc/specification/domain-extensions/04-setup-state-machine.adoc[Setup State Machine]). It follows the onboarding of the machine in everything shared: the frame, consent, check lines, preselection, own values against the machine's (link:../web-app/onboarding.adoc[Web App, Onboarding]; link:../terminal-client/03-dialogues.adoc[Terminal Client, Dialogues]).
 
@@ -104,7 +104,7 @@ Each project's onboarding runs in a scope of its own (an entry until its enrolme
 
 * *Before its enrolment* a run has no project id: the explorer lists it under _Being added_ by the path of its checkout, with the step it waits at, _Continue_, and _Abandon_ (link:project-explorer.adoc#being-added[Being Added]). _Abandon_ deletes the entry; nothing was enrolled.
 * *After its enrolment* it is listed by its project id like every project, not ready, with _Continue the setup_.
-* *The terminal client* shows one badge per open run at its prompt (`pm [setup pm-mcp-clients 4/10]`); `Enter` on the empty prompt continues the most recent, `project setup <id>` a specific one and `project setup --entry <entry_id>` a run that has no project id yet (link:../terminal-client/17-projects.adoc#several[Terminal Client, Several at Once]).
+* *The terminal client* shows one badge per open run in its window title (`setup pm-mcp-clients 4/10`); `Enter` on the empty prompt continues the first open run in the order the runtime serves, `project setup <id>` a specific one and `project setup --entry <entry_id>` a run that has no project id yet (link:../terminal-client/17-projects.adoc#several[Terminal Client, Several at Once]).
 * *The web app* gives each run a route of its own, so that each can be open in its own tab and continued from its address.
 
 [#texts]
@@ -146,7 +146,7 @@ Keys of the area `project`, shared by both clients; the check lines and the setu
 
 |`project.step.roles`
 |Roles
-|Roles
+|Rollen
 
 |`project.step.descriptions`
 |Descriptions
@@ -166,11 +166,11 @@ Keys of the area `project`, shared by both clients; the check lines and the setu
 
 |`project.repair.retry`
 |Try again
-|Versuche es erneut
+|Erneut versuchen
 
 |`project.checkout.title`
-|Which checkout is the project?
-|Welcher Checkout ist das Projekt?
+|The project's checkout
+|Der Checkout des Projekts
 
 |`project.checkout.path`
 |Path of the checkout
@@ -197,8 +197,8 @@ Keys of the area `project`, shared by both clients; the check lines and the setu
 |unbekannt: {script} wurde nicht ausgeführt
 
 |`project.identity.title`
-|How should the project be named?
-|Wie soll das Projekt heißen?
+|The project's name
+|Der Name des Projekts
 
 |`project.identity.id`
 |Id (used in commands, never changes)
@@ -209,8 +209,8 @@ Keys of the area `project`, shared by both clients; the check lines and the setu
 |Name
 
 |`project.identity.pilot`
-|Pilot: this version of PM-MCP runs plans only in pilot projects
-|Pilot: diese Version von PM-MCP führt Pläne nur in Pilot-Projekten aus
+|Run plans in this project (this version runs plans only in pilot projects)
+|Pläne in diesem Projekt ausführen (diese Version führt Pläne nur in Pilot-Projekten aus)
 
 |`project.enrolment.title`
 |Enrol {project} with these settings?
@@ -290,7 +290,7 @@ Keys of the area `project`, shared by both clients; the check lines and the setu
 
 |`project.setup.operator_files`
 |the operator file and the role set are valid
-|die Operator-Datei und das Role-Set sind gültig
+|die Operator-Datei und das Rollen-Set sind gültig
 
 |`project.landing.title`
 |How the work of {project} lands
@@ -338,23 +338,23 @@ Keys of the area `project`, shared by both clients; the check lines and the setu
 
 |`project.qualify.consent.title`
 |Qualify the roles for {project}?
-|Die Roles für {project} qualifizieren?
+|Die Rollen für {project} qualifizieren?
 
 |`project.qualify.consent.runs`
 |one qualification task per role on its assigned model: {count, plural, one {# task} other {# tasks}}
-|ein Qualifizierungs-Task pro Role auf ihrem zugewiesenen Modell: {count, plural, one {# Task} other {# Tasks}}
+|eine Qualifizierungsaufgabe pro Rolle auf ihrem zugewiesenen Modell: {count, plural, one {# Aufgabe} other {# Aufgaben}}
 
 |`project.qualify.consent.never`
 |changes the role assignment
-|ändert die Zuweisung der Roles
+|ändert die Zuweisung der Rollen
 
 |`project.qualify.consent.if_not`
 |the roles stay unqualified and their tasks take their conservative fallback; a later run of the setup offers it again
-|die Roles bleiben unqualifiziert und ihre Tasks nehmen ihren vorsichtigen Fallback; ein späterer Lauf der Einrichtung bietet es wieder an
+|die Rollen bleiben unqualifiziert und ihre Aufgaben nehmen ihren vorsichtigen Fallback; ein späterer Lauf der Einrichtung bietet es wieder an
 
 |`project.qualify.progress`
 |Qualifying the roles: {done} of {total} done
-|Die Roles werden qualifiziert: {done} von {total} fertig
+|Die Rollen werden qualifiziert: {done} von {total} fertig
 
 |`project.enrich.consent.title`
 |Describe the modules of {project}?
@@ -362,7 +362,7 @@ Keys of the area `project`, shared by both clients; the check lines and the setu
 
 |`project.enrich.consent.runs`
 |one task of the role enrich per module: {count, plural, one {# task} other {# tasks}}
-|ein Task der Role enrich pro Modul: {count, plural, one {# Task} other {# Tasks}}
+|eine Aufgabe der Rolle enrich pro Modul: {count, plural, one {# Aufgabe} other {# Aufgaben}}
 
 |`project.enrich.consent.writes`
 |.marshall/project-architecture/, committed in the next step

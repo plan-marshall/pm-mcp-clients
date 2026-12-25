@@ -25,7 +25,7 @@ What the plan view shows, level by level, is link:../shared/plan-view.adoc[Plan 
 === A Tree to Open and Close
 
 ----
- pm-mcp-clients › relay-hardening › fix-relay › execute                ● connected
+ plan-marshall  pm-mcp-clients › Relay Hardening › Fix Relay Transport › execute
  fix-relay · execute · running · 2 h 10 min · #214
  tokens so far   412 k (380 k in · 32 k out)
  ─────────────────────────────────────────────────────────────────────────────
@@ -59,7 +59,7 @@ columns it is `↑↓ move   Enter open   Esc back   a actions   q leave   e epi
 === Sub-Workflows
 
 ----
- pm-mcp-clients › relay-hardening › fix-relay › finalize › remediation.ci-failure  ● connected
+ plan-marshall  … › Fix Relay Transport › finalize › remediation.ci-failure
  ─────────────────────────────────────────────────────────────────────────────
   ▶ running   ▾ phase finalize                    40 min
   ✓ done        create-pr
@@ -197,29 +197,29 @@ pm › plan fix-relay
 fix-relay · execute · running · 2 h 10 min · pull request #214 https://github.com/plan-marshall/pm-mcp-clients/pull/214
   in pm-mcp-clients · epic relay-hardening     status --project pm-mcp-clients · epic relay-hardening
   tokens so far   412 k (380 k in · 32 k out)       plan fix-relay --tokens
-  done      phase init                       2 min
-  done      phase refine                     14 min
-  done      phase outline                    31 min
-  done      phase plan                       9 min
-  running   phase execute                    25 min
-    done ×2   envelope-ready
-    running   envelope-ready                 run 3 · tasks: 4 of 7 done
-    planned   envelope-close
-  planned   phase finalize
+  ✓ done      phase init                       2 min
+  ✓ done      phase refine                     14 min
+  ✓ done      phase outline                    31 min
+  ✓ done      phase plan                       9 min
+  ▶ running   phase execute                    25 min
+    ✓ done ×2   envelope-ready
+    ▶ running   envelope-ready                 run 3 · tasks: 4 of 7 done
+    ○ planned   envelope-close
+  ○ planned   phase finalize
 pm ›
 
 pm › plan docs-typo
 docs-typo · execute · running · 3 min
   in pm-mcp-clients                            status --project pm-mcp-clients
-  done      phase init                       1 min
-  running   phase execute                    2 min
-    running   sub-workflow land
-  planned   phase finalize
+  ✓ done      phase init                       1 min
+  ▶ running   phase execute                    2 min
+    ▶ running   sub-workflow land
+  ○ planned   phase finalize
   not in this plan: refine, outline, plan (the land lane)
 pm ›
 ----
 
-* The tree uses words for the states, so that it reads the same without glyphs and colour; sub-workflows carry the word `sub-workflow`. A plan of the land lane shows its `land.*` states as the sub-workflow `land` within `execute`, and the phases the lane does not call as not in this plan; `land` is never a phase.
+* The tree prints a state as its glyph and its word, so that it reads the same without glyphs and colour; sub-workflows carry the word `sub-workflow`. A plan of the land lane shows its `land.*` states as the sub-workflow `land` within `execute`, and the phases the lane does not call as not in this plan; `land` is never a phase.
 * `plan fix-relay` opens the view in a terminal; `--print` prints the same tree into the scrollback instead (the way in a pipe or a capture), as `--all`, `--depth <n>`, `--tokens`, `--watch` and `--changes [--file <path>]` also run without it. `--all` opens every level; `--depth 2` opens two; `--tokens` prints the tokens so far by phase and by role after the tree, and `--components` adds their raw components. An ended plan's line shows its final figure.
 * The third line is the plan's tokens so far (link:../shared/plan-view.adoc#tokens[Plan View, Tokens So Far]); `none yet` before the first model call.
 * The second line names the plan's project and its epic, where it has one, each with the command that opens it (`status --project <project_id>`, `epic <epic_id>`), so that each is one command away.

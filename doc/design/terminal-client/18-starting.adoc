@@ -65,25 +65,25 @@ $
 [source,text]
 ----
 pm › plan add
-[1/2] Sources · What does the plan start from?   project pm-mcp-clients ← the working directory
-  d) description   f) documents   i) issue   l) lesson (2)   c) local changes (4 files)
-  p) pull request   ?   › d
+[1/2] Sources · What the plan starts from   project pm-mcp-clients ← the working directory
+  d) Description   f) Documents   i) Issue   l) Lesson (2)   c) Local changes (4 files)
+  p) Pull request   ?   › d
   Description  (an empty line ends it)
   │ Add a Codeberg provider for issues, so that a plan can start from an
   │ issue on codeberg.org.
   │
     ✓  description   "Add a Codeberg provider for issues, so that …"   stored
 
-[1/2] Sources · What does the plan start from?
+[1/2] Sources · What the plan starts from
     ✓  description   "Add a Codeberg provider for issues, so that …"
-  d) description   f) documents   i) issue   l) lesson (2)   c) local changes (4 files)
-  p) pull request   h) chat   Enter) continue   x) remove one   ?   › f
+  d) Description   f) Documents   i) Issue   l) Lesson (2)   c) Local changes (4 files)
+  p) Pull request   h) Chat   Enter) Continue   x) remove one   ?   › f
   Path   › doc/concepts/forgejo.adoc
     ✓  doc/concepts/forgejo.adoc   18 KB
   Copy or move?   1) copy ← preselected   2) move   a) always this   › ⏎
     ✓  documents     doc/concepts/forgejo.adoc   copied
 
-[1/2] Sources · What does the plan start from?
+[1/2] Sources · What the plan starts from
   … i
   Number or URL of the issue   › https://codeberg.org/forgejo/forgejo/issues/4711
     Codeberg · forgejo/forgejo
@@ -91,7 +91,7 @@ pm › plan add
     ▶  issue   https://codeberg.org/forgejo/forgejo/issues/4711   fetching
     ▶  issue   https://codeberg.org/forgejo/forgejo/issues/4711   screening   untrusted
     ✓  issue   https://codeberg.org/forgejo/forgejo/issues/4711   Issue comments API · open
-  d) description   f) documents   i) issue   l) lesson (2)   h) chat   Enter) continue   x) remove one   ?   › ⏎
+  d) Description   f) Documents   i) Issue   l) Lesson (2)   h) Chat   Enter) Continue   x) remove one   ?   › ⏎
 
 [2/2] Ready · The plan starts from
   Description   "Add a Codeberg provider for issues, so that …"
@@ -100,7 +100,7 @@ pm › plan add
   Title  [Codeberg provider for issues] ← from the description
   Id     [codeberg-provider-issues] ← from the title
 Start the plan? [Enter]   e) edit   ?   › ⏎
-✓ codeberg-provider-issues has started
+codeberg-provider-issues has started
     f) Follow it   b) back to the project   ?   › ⏎
 pm ›
 ----
@@ -130,7 +130,7 @@ Start the plan? [Enter]   e) edit   ?   › ⏎
   …
   Id     [codeberg-provider-issues-2] ← free
 Start the plan? [Enter]   e) edit   ?   › ⏎
-✓ codeberg-provider-issues-2 has started
+codeberg-provider-issues-2 has started
 ----
 
 The same holds for the other checks of creation (the project released meanwhile, a lesson claimed meanwhile): the cause, and the state that resolves it.
@@ -167,15 +167,15 @@ With `--no-input` an unscreened source stops the run like a flagged one.
 
 [source,text]
 ----
-[1/2] Sources · What does the plan start from?
-  d) description   f) documents   i) issue   l) lesson (2)   c) local changes (4 files)
-  p) pull request   ?   › p
+[1/2] Sources · What the plan starts from
+  d) Description   f) Documents   i) Issue   l) Lesson (2)   c) Local changes (4 files)
+  p) Pull request   ?   › p
   Number or URL of the pull request   › 231
     ▶  pull request   https://github.com/plan-marshall/pm-mcp-clients/pull/231   checking
     ✗  pull request   https://github.com/plan-marshall/pm-mcp-clients/pull/231   not open: merged 3 d ago
   t) try again   r) remove it   ?   › r
 
-[1/2] Sources · What does the plan start from?
+[1/2] Sources · What the plan starts from
   … p
   Number or URL of the pull request   › 236
     ▶  pull request   https://github.com/plan-marshall/pm-mcp-clients/pull/236   checking
@@ -188,11 +188,11 @@ With `--no-input` an unscreened source stops the run like a flagged one.
     ✓  pull request   https://github.com/plan-marshall/pm-mcp-clients/pull/236   Retry the relay handshake
                       3 changed files · untrusted
 
-[1/2] Sources · What does the plan start from?
+[1/2] Sources · What the plan starts from
     ✓  pull request   https://github.com/plan-marshall/pm-mcp-clients/pull/236   Retry the relay handshake
                       3 changed files · untrusted
   A plan that adopts a pull request starts from it alone, with descriptions and documents at most.
-  d) description   f) documents   h) chat   Enter) continue   x) remove one   ?   › ⏎
+  d) Description   f) Documents   h) Chat   Enter) Continue   x) remove one   ?   › ⏎
 ----
 
 * A number is shown at once as the URL of the pull request in the project's repository; the URL is what is stored and shown from then on. A URL of another repository is refused: a plan adopts only a pull request of its own project.
@@ -206,7 +206,7 @@ With `--no-input` an unscreened source stops the run like a flagged one.
 
 [source,text]
 ----
-[1/2] Sources · What does the plan start from?
+[1/2] Sources · What the plan starts from
   … l
   Unclaimed lessons of pm-mcp-clients, newest first
     1) ConfigLoader keeps a stale cache after reload           2 d ago
@@ -220,12 +220,12 @@ With `--no-input` an unscreened source stops the run like a flagged one.
   u) use it anyway (the evidence goes into the plan)   t) retire the lesson   r) remove it   ?   › u
     ✓  lesson   ConfigLoader keeps a stale cache after reload   stored · with the evidence
 
-[1/2] Sources · What does the plan start from?
+[1/2] Sources · What the plan starts from
   … l
   › 2
     ✗  lesson   The relay retries without a backoff   claimed by plan relay-backoff meanwhile
   o) choose another   b) back   ?   › b
-  d) description   f) documents   i) issue   l) lesson (1)   h) chat   Enter) continue   x) remove one   ?   › ⏎
+  d) Description   f) Documents   i) Issue   l) Lesson (1)   h) Chat   Enter) Continue   x) remove one   ?   › ⏎
 ----
 
 * `source-lesson.resolve` checks the premise against the current checkout: whether the files and symbols the lesson cites still exist.
@@ -238,7 +238,7 @@ With `--no-input` an unscreened source stops the run like a flagged one.
 
 [source,text]
 ----
-[1/2] Sources · What does the plan start from?
+[1/2] Sources · What the plan starts from
   … c
   Local changes of pm-mcp-clients against main
     pm-relay/src/main/java/…/Reconnect.java           +42      −7
@@ -248,7 +248,7 @@ With `--no-input` an unscreened source stops the run like a flagged one.
   Add the local changes? [Enter]   n) not now   ?   › ⏎
     ✓  local changes   4 files, +161 −61   stored · captured when the plan starts
   A plan that lands local changes starts from them alone, with descriptions and documents at most.
-  d) description   f) documents   h) chat   Enter) continue   x) remove one   ?   › ⏎
+  d) Description   f) Documents   h) Chat   Enter) Continue   x) remove one   ?   › ⏎
 
 [2/2] Ready · The plan starts from
   Local changes   4 files, +161 −61 against main
@@ -257,7 +257,7 @@ With `--no-input` an unscreened source stops the run like a flagged one.
 Start the plan? [Enter]   e) edit   ?   › ⏎
     ✓  local changes captured: snapshot 9c41e02, 5 files
     !  changed after the preview, captured with the rest: pm-relay/pom.xml
-✓ reconnect-without-old-backoff has started
+reconnect-without-old-backoff has started
 pm ›
 ----
 
@@ -268,8 +268,8 @@ pm ›
 [source,text]
 ----
 pm › plan add
-[1/2] Sources · What does the plan start from?   project pm-mcp-clients ← the working directory
-  d) description   f) documents   i) issue   l) lesson (2)   p) pull request
+[1/2] Sources · What the plan starts from   project pm-mcp-clients ← the working directory
+  d) Description   f) Documents   i) Issue   l) Lesson (2)   p) Pull request
   Local changes are not offered: the project lands with Files only, which commits nothing (setting landing).
   ?   › 
 ----
@@ -283,11 +283,11 @@ Once a source is stored and every source from outside the machine is screened (n
 
 [source,text]
 ----
-[1/2] Sources · What does the plan start from?
+[1/2] Sources · What the plan starts from
     ✓  description   "Add a Codeberg provider for issues, so that …"
     ✓  issue   https://codeberg.org/forgejo/forgejo/issues/4711   Issue comments API · open
-  d) description   f) documents   i) issue   l) lesson (2)
-  h) chat   Enter) continue   x) remove one   ?   › h
+  d) Description   f) Documents   i) Issue   l) Lesson (2)
+  h) Chat   Enter) Continue   x) remove one   ?   › h
 Chat · a new plan in pm-mcp-clients · with refine · the request   an empty line leaves it
   you  › What did you understand, and what is unclear?
     ▶  refine answers
@@ -303,8 +303,8 @@ Accept? [Enter]   r) reject   ?   › ⏎
     ✓  description stored
   you  › ⏎
 Left the chat; it stays with a new plan in pm-mcp-clients.
-  d) description   f) documents   i) issue   l) lesson (2)
-  h) chat   Enter) continue   x) remove one   ?   › ⏎
+  d) Description   f) Documents   i) Issue   l) Lesson (2)
+  h) Chat   Enter) Continue   x) remove one   ?   › ⏎
 ----
 
 * The only proposal of a start chat is the description, a rewrite or an addition, read back old against new; it never touches another source. Accepting stores the description without assigning a plan version.
@@ -322,7 +322,7 @@ $ pm-operator plan add --project . --description - --document doc/concepts/ \
 ✓ documents     doc/concepts/   12 files: 9 adoc, 3 svg   copied
 ✓ issue         https://github.com/plan-marshall/pm-mcp-clients/issues/212
                 Relay drops events on reconnect
-✓ relay-drops-events-reconnect has started
+relay-drops-events-reconnect has started
 $
 ----
 
@@ -336,13 +336,13 @@ With `--no-input` a state that needs the operator and has no answer among the ar
 [source,text]
 ----
 pm › epic add
-[1/3] Sources · What does the epic start from?   project pm-mcp-clients ← the working directory
-  d) description   f) documents   i) issue   ?   › f
+[1/3] Sources · What the epic starts from   project pm-mcp-clients ← the working directory
+  d) Description   f) Documents   i) Issue   ?   › f
   Path   › doc/concepts/relay-hardening/
     ✓  doc/concepts/relay-hardening/   4 files: 3 adoc, 1 svg
   Copy or move?   1) copy ← preselected   2) move   a) always this   › ⏎
     ✓  documents     doc/concepts/relay-hardening/   copied
-  d) description   f) documents   i) issue   h) chat   Enter) continue   x) remove one   ?   › ⏎
+  d) Description   f) Documents   i) Issue   h) Chat   Enter) Continue   x) remove one   ?   › ⏎
 
 [2/3] Ready · The epic starts from
   Documents     doc/concepts/relay-hardening/   4 files
@@ -350,7 +350,7 @@ pm › epic add
   Id     [relay-hardening] ← from the title
   Starts its plans: by itself (from the project); switch it in the epic's actions
 Start the epic? [Enter]   e) edit   ?   › ⏎
-✓ relay-hardening has started
+relay-hardening has started
 ----
 
 The decomposition follows at once, in the same dialogue (<<decomposition>>); after it, _Follow it_ opens the epic's view (link:../shared/epic-view.adoc[Epic View]; xref:19-actions.adoc#epic-view[An Epic's View]).
@@ -363,14 +363,16 @@ What adopting offers and does is link:../shared/starting-work.adoc#adopt[Startin
 [source,text]
 ----
 pm › epic add
-[1/3] Sources · What does the epic start from?   project pm-mcp-clients ← the working directory
+[1/3] Sources · What the epic starts from
   relay-hardening is in the ledger of pm-mcp-clients but does not run on this machine
-  a) adopt relay-hardening   d) description   f) documents   i) issue   ?   › a
-    ✓  relay-hardening adopted from the ledger: 3 workstreams, 5 plans staged
+  1) adopt relay-hardening
+  n) start a new epic
+  ?   › 1
+✓ relay-hardening adopted from the ledger
 Follow it? [Enter]   q) leave   ?   › ⏎
 ----
 
-* `epic add --adopt <epic_id>` adopts as one shell command. The lines are `start.epic.adopt.offer`, `operator.start.adopt.option` with the key `operator.start.key.adopt`, `operator.start.adopt.done`, and `start.adopt.follow`.
+* `epic add --adopt <epic_id>` adopts as one shell command. Several adoptable epics are numbered. The lines are the `start.adopt.*` texts.
 * Where the ledger cannot be adopted (`start-epic.adopt-failed`), the cause is printed (`start.epic.adopt.failed`) with `t) try again`, `b) back` to ①, and `x) abandon`.
 
 [#decomposition]
@@ -470,7 +472,7 @@ Ready · The plan runs the recipe coverage
   Title  [Coverage of all modules] ← from the recipe
   Id      recipe-coverage-2026-10-12-14-05-00   from the recipe and the time
 Run coverage? [Enter]   e) edit   ?   › ⏎
-✓ recipe-coverage-2026-10-12-14-05-00 has started
+recipe-coverage-2026-10-12-14-05-00 has started
 pm ›
 ----
 
@@ -482,15 +484,15 @@ pm › recipe run audit
 audit · its parameters
   1) Modules       all 9 ← proposed
 Go on to its sources? [Enter]   change: 1   ?n explains a line   ?   › ⏎
-[1/2] Sources · What does the recipe start from?
-  d) description   f) documents   i) issue   ?   › i
+[1/2] Sources · What the plan starts from
+  d) Description   f) Documents   i) Issue   ?   › i
   Number or URL of the issue   › 240
     ✓  issue   https://github.com/plan-marshall/pm-mcp-clients/issues/240   Audit the relay's retries
-  d) description   f) documents   i) issue   Enter) continue   x) remove one   ?   › ⏎
+  d) Description   f) Documents   i) Issue   Enter) Continue   x) remove one   ?   › ⏎
 Ready · The plan runs the recipe audit
   …
 Run audit? [Enter]   e) edit   ?   › ⏎
-✓ recipe-audit-2026-10-12-14-20-00 has started
+recipe-audit-2026-10-12-14-20-00 has started
 pm ›
 ----
 

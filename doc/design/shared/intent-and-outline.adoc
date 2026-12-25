@@ -249,7 +249,7 @@ Both clients update the records with the plan's state: a new revision of the int
 [#contract]
 === What the Contract Carries
 
-The records above are the engine's (link:../../../../pm-mcp-core/doc/specification/phase-workflows/01-planning-phases-1-2.adoc#intent-record[Phase Workflows, The Intent Record]). The client contract `pm-api` (`PlanIntentResource`, `BuilderCheckResource`) carries them all: a choice's `adr` and `evidence`, the non-goals as items `{id, text}`, the decider `role`, and the reason of a `not_run` builder check; the contract and the mock carry them, grown in one step before the web app's intent panels. A client shows what the contract carries and leaves a missing field out, never guessing it. Vote support is in neither record and is not shown.
+The records above are the engine's (link:../../../../pm-mcp-core/doc/specification/phase-workflows/01-planning-phases-1-2.adoc#intent-record[Phase Workflows, The Intent Record]). The client contract `pm-api` (`PlanIntentResource`, `BuilderCheckResource`) carries them all: a choice's `adr` and `evidence`, the non-goals as items `{id, text}`, the decider `role`, and the reason of a `not_run` builder check. A client shows what the contract carries and leaves a missing field out, never guessing it. Vote support is in neither record and is not shown.
 
 [#texts]
 === Texts
@@ -267,4 +267,4 @@ The words of this design, both clients', are link:intent-and-outline-texts.adoc[
 [#decisions]
 == Decisions of the Operator
 
-Settled by the operator on 2026-11-10 (D6): the records stand in the tab _Intent_ of the plan and of the epic, the epic's sources at the top of its tab; a verdict is a `StatusLabel` state; the words are a texts document of their own, area `intent`; the design shows what the engine's record carries (the ADR relation, the evidence, `NG-n` by id, the reason of `not_run`, the decider `role`) and the contract grows to carry it; vote support is not shown.
+The records stand in the tab _Intent_ of the plan and of the epic, the epic's sources at the top of its tab; a verdict is a `StatusLabel` state; the words are a texts document of their own, area `intent`; the design shows what the engine's record carries (the ADR relation, the evidence, `NG-n` by id, the reason of `not_run`, the decider `role`), and the contract carries it (<<contract>>); vote support is not shown.

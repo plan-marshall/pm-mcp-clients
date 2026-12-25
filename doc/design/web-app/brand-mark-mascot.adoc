@@ -87,7 +87,7 @@ The results: `mascot-full` `289` × `360` and `577` × `720` px, `mascot-bust` `
 [#rail-foot]
 == The Rail-Foot Bear
 
-A reversible test (the operator's decision of 2026-11-06): the bear peeking up from the bottom edge of the rail, above the rail's foot controls.
+A reversible test, by the operator's decision: the bear peeking up from the bottom edge of the rail, above the rail's foot controls.
 
 * *Drawing*: `mascot-bust`, cropped just below the shoulders so the top of the clipboard shows (<<assets>>), as the background of the rail column, anchored to its bottom edge above the foot controls, as wide as the rail.
 * *Fixed opacity*: `0.18` in the light theme, `0.12` in the dark. The bear lies under no text and no control: its box ends `--space-2` above the foot controls and below the last destination of the rail. It must hold in both themes: the nearest label keeps `4.5:1` with the bear present, and the bear stays faint enough not to draw the eye.
@@ -152,7 +152,7 @@ These keep the mascot from spoiling the design:
 [#pose-briefs]
 === Pose Briefs
 
-The artwork is supplied by the operator or by an image tool the operator names (the operator's decision of 2026-11-06): raster, in the style of the source image, RGBA on a transparent background, at least the source's height (`1402` px) for a full figure, the bear facing the viewer or turned slightly toward the text it stands beside. Each brief says what the pose shows, where it stands and what it must not do; every pose also keeps <<pose-rules>>.
+The artwork is supplied by the operator or by an image tool the operator names: raster, in the style of the source image, RGBA on a transparent background, at least the source's height (`1402` px) for a full figure, the bear facing the viewer or turned slightly toward the text it stands beside. Each brief says what the pose shows, where it stands and what it must not do; every pose also keeps <<pose-rules>>.
 
 [#brief-welcome]
 ==== `welcome`
@@ -205,7 +205,7 @@ The artwork is supplied by the operator or by an image tool the operator names (
 [#pose-sheet]
 === Review of the Poses
 
-The six poses are reviewed as one set on a pose sheet rendered on the real surfaces on the mock runtime (screenshots, as the brand icon was chosen): each pose on its surfaces, in light and dark, at its sizes, beside the source figure. The operator accepts each pose or leaves it out; an accepted pose gets its derived files (<<assets>>) and its provenance row (<<pose-provenance>>), and its surfaces switch from the source figure to it.
+The six poses are reviewed as one set on a pose sheet rendered on the real surfaces on the mock runtime (screenshots): each pose on its surfaces, in light and dark, at its sizes, beside the source figure. The operator accepts each pose or leaves it out; an accepted pose gets its derived files (<<assets>>) and its provenance row (<<pose-provenance>>), and its surfaces switch from the source figure to it.
 
 [#pose-provenance]
 === Provenance of the Poses
@@ -223,10 +223,10 @@ The six poses are reviewed as one set on a pose sheet rendered on the real surfa
 [#implementation]
 == Implementation
 
-The D3 brand assets package delivers the source files and the figure on its surfaces; each pose follows once accepted. The component specifications are in link:components-brand.adoc#mascot-figure[Components, Brand Pieces, MascotFigure] and link:components.adoc#empty-state[Components, EmptyState].
+The app carries the source files and the figure on its surfaces; a pose follows once it is accepted. The component specifications are in link:components-brand.adoc#mascot-figure[Components, Brand Pieces, MascotFigure] and link:components.adoc#empty-state[Components, EmptyState].
 
 * `MascotFigure` draws one figure by pose and crop, from the accepted pose's files or the source's, so a surface never names a file (link:components-brand.adoc#mascot-figure[Brand Pieces, MascotFigure]).
-* `EmptyState` gains `mascot` (a pose id), which draws the bust above the title; it replaces the `brand` option of the earlier mark.
+* `EmptyState` takes `mascot` (a pose id), which draws the bust above the title.
 * The pairing hero, the terminal states and the onboarding figures place a `MascotFigure`; the rail foot is a class of `NavRail` with the hiding rules of <<rail-foot>>.
 * The pages that stand a figure beside text — the pairing page, the revoked device, the network listener turned off and the runtime not reachable — decide "too narrow" by a container query on the page, whose own width never depends on its content, not by a media query on the viewport.
 * A browser check in German and English, light and dark, at `1280` px and on the phone, covers every surface. For the rail foot and the pairing hero it also takes a desktop height below each one's free-height threshold (both hidden) and one with enough height (both shown), with the rail expanded and collapsed. For the pairing hero it also takes a desktop width whose page, beside the expanded rail, is too narrow for it (`900` px: the hero hidden, the command rows whole).
