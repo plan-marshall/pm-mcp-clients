@@ -165,18 +165,66 @@ class CredentialsVerbsTest {
                                                 requests.toString()));
     }
 
+    private boolean deleteSent() {
+        return requests.contains("DELETE /api/v1/credentials/github");
+    }
+
+    @ParameterizedTest(name = "answer ''{0}'' removes nothing")
+    @ValueSource(strings = {"n", "q", "?", ""})
+    @DisplayName("remove asks first and n, q, ? and an empty answer remove nothing")
+    void removeKeepsTheEntryUnlessYes(String answer) throws Exception {
+        present();
+
+        int code = run(answer + "\n", "credentials", "remove", "github");
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err),
+                            () -> assertFalse(deleteSent(), requests.toString()),
+                            () -> assertTrue(terminalOutput.toString(StandardCharsets.UTF_8)
+                                                .contains("Remove the token github?"), terminalOutput.toString(StandardCharsets.UTF_8)),
+                            () -> assertTrue(out.toString().contains("Nothing was changed."), out.toString()),
+                            () -> assertFalse(out.toString().contains("removed"), out.toString()));
+    }
+
     @Test
-    @DisplayName("remove says the token was removed, never stored")
-    void removeSaysRemoved() throws Exception {
+    @DisplayName("the end of input at the question removes nothing and leaves with the missing-input exit")
+    void removeAtEndOfInputRemovesNothing() throws Exception {
         present();
 
         int code = run("", "credentials", "remove", "github");
 
+        assertAll(
+                            () -> assertEquals(ConfigAspectRun.EXIT_MISSING_INPUT, code, out.toString() + err),
+                            () -> assertFalse(deleteSent(), requests.toString()),
+                            () -> assertTrue(out.toString().contains("Nothing was changed."), out.toString()));
+    }
+
+    @Test
+    @DisplayName("remove deletes on y and says the token was removed, never stored")
+    void removeSaysRemoved() throws Exception {
+        present();
+
+        int code = run("y\n", "credentials", "remove", "github");
+
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(deleteSent(), requests.toString()),
                             () -> assertTrue(text.contains("removed"), text),
                             () -> assertFalse(text.contains("stored"), text));
+    }
+
+    @Test
+    @DisplayName("--yes removes without the question")
+    void removeWithYesAsksNothing() throws Exception {
+        present();
+
+        int code = run("", "credentials", "remove", "github", "--yes");
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err),
+                            () -> assertTrue(deleteSent(), requests.toString()),
+                            () -> assertFalse(terminalOutput.toString(StandardCharsets.UTF_8).contains("Remove the token")));
     }
 
     @Test

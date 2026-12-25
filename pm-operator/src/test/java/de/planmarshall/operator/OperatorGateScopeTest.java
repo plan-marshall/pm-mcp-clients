@@ -151,7 +151,7 @@ class OperatorGateScopeTest {
                             new String[]{"accept-edit", "enrolment", "pm-mcp-clients"},
                             new String[]{"accept-edit", "workspace", "grants.jsonl", "--project", "pm-mcp-clients"},
                             new String[]{"credentials", "rotate", "github"},
-                            new String[]{"credentials", "remove", "github"},
+                            new String[]{"credentials", "remove", "github", "--yes"},
                             new String[]{"credentials", "set", "github", "--kind", "fine-grained"},
                             new String[]{"config", "set", "language.ui", "de"},
                             new String[]{"config", "unset", "language.ui"},
@@ -257,7 +257,7 @@ class OperatorGateScopeTest {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"web disable", "reports read --all", "project favourite my-service",
-                        "config unset language.ui", "runtime restart"})
+                        "config unset custom.flag", "runtime restart"})
     @DisplayName("the same verb with a terminal and without a marker sends its request (matched control)")
     void actVerbSendsWhereTheGatePermits(String verb) {
         var result = runWith("UNMARKED", true, verb.split(" "));
@@ -509,7 +509,10 @@ class OperatorGateScopeTest {
     private Result runWith(String marker, boolean interactive, String... args) {
         var environment = markerEnvironment(marker);
         var context = new OperatorContext(environment, fixture.base().getParent(), interactive,
-                            ClientEnvironment.capture(environment));
+                            ClientEnvironment.capture(environment),
+                            // A verb that asks finds the end of input, never the standard input of the test run.
+                            new OperatorContext.Seams(() -> new DumbTerminal(new ByteArrayInputStream(new byte[0]),
+                                                new ByteArrayOutputStream()), null, null));
         var out = new StringWriter();
         var err = new StringWriter();
         var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
