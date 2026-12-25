@@ -345,7 +345,7 @@ class OperatorGateScopeTest {
     @ParameterizedTest
     @MethodSource("actVerbs")
     @DisplayName("the same verb with a terminal and without a marker sends its request (matched control)")
-    void actVerbSendsWhereTheGatePermits(String[] args) throws IOException {
+    void actVerbSendsWhereTheGatePermits(String[] args) throws Exception {
         // enrol-harness asks the harness on the PATH for its version before it sends anything.
         var harness = harnessDirectory(fixture).resolve("claude");
         Files.createDirectories(harness.getParent());
@@ -367,7 +367,7 @@ class OperatorGateScopeTest {
     @ParameterizedTest
     @MethodSource("acceptForms")
     @DisplayName("a confirmed accept-edit without a marker sends its acceptance with the digest it showed")
-    void acceptEditSendsItsAcceptance(String[] args) throws IOException {
+    void acceptEditSendsItsAcceptance(String[] args) throws Exception {
         var stored = new StoreDigestComparison(Generators.letterStrings(5, 10).next() + ".json", 10,
                             "a" + Generators.integers(1_000, 9_999).next(), 12,
                             "b" + Generators.integers(1_000, 9_999).next(), null);
@@ -652,8 +652,8 @@ class OperatorGateScopeTest {
                             new OperatorContext.Seams(() -> new DumbTerminal(
                                                 new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8)),
                                                 new ByteArrayOutputStream()), _ -> {
-                                                    // No browser opens on the machine that runs the test.
-                                                }, null));
+                                // No browser opens on the machine that runs the test.
+                            }, null));
         var out = new StringWriter();
         var err = new StringWriter();
         var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);

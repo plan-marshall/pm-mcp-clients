@@ -9,11 +9,11 @@
  */
 package de.planmarshall.operator;
 
-import java.util.concurrent.atomic.AtomicReference;
-
 import de.cuioss.tools.logging.CuiLogger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.awaitility.Awaitility;
 import org.jspecify.annotations.Nullable;
+
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;

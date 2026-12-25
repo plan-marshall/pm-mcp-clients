@@ -851,7 +851,7 @@ class OverviewFullScreenTest {
             // node that waits for the operator
             virtual.typeUntil("\r",
                                 () -> virtual.screen().lines().stream().anyMatch(l -> l.contains("Console history of answers"))
-                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("your decision")));
+                                                    && virtual.screen().lines().stream().anyMatch(l -> l.contains("your decision")));
 
             // Return with Esc
             virtual.typeUntil("\u001b", () -> virtual.screen().lines().stream().anyMatch(l -> l.contains("\u00b7 by plan")));
@@ -911,7 +911,7 @@ class OverviewFullScreenTest {
             // Return with Esc to the overview root
             virtual.typeUntil("\u001b",
                                 () -> virtual.screen().lines().stream().anyMatch(l -> l.contains("What needs you"))
-                                && virtual.screen().lines().stream().noneMatch(l -> l.contains("Relay drops events on reconnect")));
+                                                    && virtual.screen().lines().stream().noneMatch(l -> l.contains("Relay drops events on reconnect")));
 
             virtual.type("q");
             join(thread);
