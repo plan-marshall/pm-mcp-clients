@@ -253,6 +253,8 @@ public final class OverviewFullScreenApp {
     private final AtomicBoolean running = new AtomicBoolean(true);
     private final AtomicBoolean interrupted = new AtomicBoolean(false);
     private final AtomicBoolean connected = new AtomicBoolean(false);
+    /** Set from the loss of the event stream until its next opening, which reads the snapshot again. */
+    private final AtomicBoolean streamLost = new AtomicBoolean(false);
     private final AtomicInteger unreadReports = new AtomicInteger(0);
     private final NeedsOperatorNotices needsNotices = new NeedsOperatorNotices();
 
@@ -1660,7 +1662,15 @@ public final class OverviewFullScreenApp {
         try {
             var runtime = context.runtime(false);
             try (var exchange = runtime.open(HttpRequest.get("/api/v1/events"))) {
+                if (exchange.status() != 200 || !exchange.isEventStream()) {
+                    throw new IOException("the event stream was refused with " + exchange.status());
+                }
                 connected.set(true);
+                if (streamLost.getAndSet(false)) {
+                    // What happened while the stream was closed sent no event here.
+                    refreshActiveLevels();
+                    refreshReports();
+                }
                 terminal.raise(Terminal.Signal.WINCH);
                 var sseReader = exchange.events();
                 var event = sseReader.next();
@@ -1669,6 +1679,7 @@ public final class OverviewFullScreenApp {
                     event = sseReader.next();
                 }
             }
+            handleSseDisconnect();
         } catch (IOException _) {
             handleSseDisconnect();
         }
@@ -1676,6 +1687,7 @@ public final class OverviewFullScreenApp {
 
     void handleSseDisconnect() {
         connected.set(false);
+        streamLost.set(true);
         terminal.raise(Terminal.Signal.WINCH);
         if (running.get()) {
             try {

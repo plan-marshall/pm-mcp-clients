@@ -1862,6 +1862,7 @@ public final class ConfigCommand implements Callable<Integer> {
                         out.flush();
                         return;
                     }
+                    out.flush();
                     var line = readConsentLine(out, locale, reader, current.consents().size());
                     if (line == null || leaves(locale, line.trim())) {
                         return;

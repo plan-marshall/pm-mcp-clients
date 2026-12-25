@@ -523,6 +523,35 @@ class OverviewFullScreenAppTest {
     }
 
     @Test
+    @DisplayName("a refused event stream leaves the view reconnecting, and the view reads again once it is back")
+    void refusedEventStreamIsNoConnection() throws Exception {
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var view = Thread.ofPlatform().start(() -> {
+            try {
+                app.run(new PrintWriter(new StringWriter()));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        await("a second try", () -> requestsOf("/api/v1/events") >= 2);
+        assertFalse(app.buildScreen().connected(), "a refused stream is no connection");
+        var reads = requestsOf("/api/v1/reports");
+
+        eventsServed = true;
+
+        await("the open stream", () -> app.buildScreen().connected());
+        await("the reports read again", () -> requestsOf("/api/v1/reports") > reads);
+        virtual.type("q");
+        view.join(TimeUnit.SECONDS.toMillis(5));
+        assertFalse(view.isAlive(), "q leaves the view");
+    }
+
+    private int requestsOf(String path) {
+        return requestCounts.getOrDefault(path, 0);
+    }
+
+    @Test
     @DisplayName("fetchTargetDetail and fetchTargetEnded validate kinds and project IDs")
     void fetchTargetDetailAndEnded() throws Exception {
         var virtual = VirtualScreenTerminal.create(120, 30);
