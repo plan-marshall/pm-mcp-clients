@@ -29,8 +29,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -124,7 +124,7 @@ class DecisionsScenarioTest {
 
         @ParameterizedTest(name = "{0}")
         @CsvSource({"/api/v1/epics/relay-hardening/decisions/, Q-015",
-                            "/api/v1/projects/pm-mcp-clients/workspace/decisions/, Q-031"})
+                "/api/v1/projects/pm-mcp-clients/workspace/decisions/, Q-031"})
         @DisplayName("serves and answers a decision below the scope that asked it, as the short form does")
         void belowItsScope(String path, String id) throws Exception {
             try (var runtime = MockRuntime.start(STATE)) {

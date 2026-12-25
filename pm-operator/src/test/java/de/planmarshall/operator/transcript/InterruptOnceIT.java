@@ -93,7 +93,7 @@ class InterruptOnceIT {
                                 () -> assertEquals(1, atThePrompt.split("Left ", -1).length - 1,
                                                     "one line says that a dialogue was left:\n" + atThePrompt),
                                 () -> assertTrue(atThePrompt.contains("Left Set up this machine for plan-marshall. "
-                                                    + "Nothing was sent. Enter continues the setup."),
+                                                                        + "Nothing was sent. Enter continues the setup."),
                                                     "the operator is told what was left:\n" + atThePrompt),
                                 () -> assertFalse(atThePrompt.contains("Type plans or tui"),
                                                     "no hint about the full screen after a dialogue:\n" + atThePrompt),
