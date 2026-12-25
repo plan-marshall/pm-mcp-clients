@@ -128,8 +128,8 @@ describe('start-sources: a plan from a description and from an issue of another 
     expect(add).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', {
       title: 'Add a Codeberg provider for issues',
       plan_slug: 'codeberg-provider',
-      expect(await screen.findByTestId('started-title')).toHaveTextContent('has started');
-  });
+    });
+    expect(await screen.findByTestId('started-title')).toHaveTextContent('has started');
   });
 
   it('asks for the grant of another repository and fails the source when it is refused', async () => {

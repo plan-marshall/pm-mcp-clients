@@ -219,7 +219,7 @@ class StartRegistryTest {
             var adopted = registry.act(entryId, "adopt:" + epicId, Map.of());
 
             assertNotNull(adopted);
-            assertEquals(StartState.READY, adopted.entry().state());
+            assertEquals(StartState.EPIC_COMMITTED, adopted.entry().state());
             assertEquals(epicId, adopted.entry().planId());
             assertEquals(title, adopted.entry().title());
             assertEquals(1, events.size());
