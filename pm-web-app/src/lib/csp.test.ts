@@ -10,7 +10,8 @@ import config from '../../vite.config';
  * otherwise only seen downstream, by `WebAppIT` of `pm-mcp-server`: a `data:` URL that Vite inlines
  * for an asset, and a static `style` attribute in markup. A style bound with `style={...}` or a
  * `style:` directive is applied through the CSSOM, which the policy permits. The inline theme script
- * of `src/app.html` is admitted by its hash, which the daemon adds to `script-src`.
+ * of `src/app.html` is admitted by its hash, which the daemon adds to `script-src`. A worklet is a
+ * script too: one from a `blob:` or `data:` address is refused, so its file is served by the app.
  */
 
 // The suite runs from `pm-web-app` under npm and the repository root under a direct call.
@@ -42,6 +43,22 @@ const SHELL_STYLE_ATTRIBUTE = /\sstyle\s*=/i;
  * the whole predicate, as in Vite's own check.
  */
 const INLINE_ASSET_IMPORT = /['"][^'"\n]*[?&]inline\b/;
+
+/** A call that loads a worklet, with what it loads. */
+const WORKLET_LOAD = /\.addModule\(\s*([^)\s,]*)/g;
+
+/**
+ * @param source the source of an app file
+ * @returns what it loads as a worklet without importing it as a file the app serves
+ */
+function worklets(source: string): string[] {
+  const served = [...source.matchAll(/import (\w+) from '\.[^']*\.js\?url';/g)].map(
+    ([, name]) => name,
+  );
+  return [...source.matchAll(WORKLET_LOAD)]
+    .map(([, loaded]) => loaded)
+    .filter((loaded) => !served.includes(loaded));
+}
 
 /**
  * @param directory the directory to walk
@@ -98,6 +115,22 @@ describe('the app under the daemon CSP', () => {
       .map((file) => relative(projectRoot, file));
 
     expect(offenders).toEqual([]);
+  });
+
+  it('loads a worklet from a file the app serves, never from a blob: or data: address', () => {
+    const files = sourceFiles(isAppCode).map((file) => readFileSync(file, 'utf8'));
+
+    expect(files.filter((source) => source.match(WORKLET_LOAD))).not.toEqual([]);
+    expect(files.flatMap(worklets)).toEqual([]);
+  });
+
+  it.each([
+    ["import url from './a.js?url';\ncontext.audioWorklet.addModule(url);", []],
+    ['context.audioWorklet.addModule(URL.createObjectURL(blob));', ['URL.createObjectURL(blob']],
+    ["context.audioWorklet.addModule('data:text/javascript,1');", ["'data:text/javascript"]],
+    ["import url from './a.js';\ncontext.audioWorklet.addModule(url);", ['url']],
+  ])('recognises a worklet the app does not serve: %s', (source, expected) => {
+    expect(worklets(source)).toEqual(expected);
   });
 
   it('carries no static style attribute in its markup', () => {
