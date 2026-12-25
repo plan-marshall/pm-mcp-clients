@@ -26,15 +26,15 @@ modelled as boards in rounds and decided with the operator; then the plans that 
 | Plan | Status | Notes |
 |------|--------|-------|
 | PLAN-17 | shipped (PR #847, `5d42fb7c`, 2026-12-14; archived) | The terminal client assessed in full with the design skills, and a re-design modelled as boards in rounds and decided with the operator. Claude Code only: a direct session, never emitted as a lane. Six deliverables. Landing: `landings/PLAN-17.md`. |
-| PLAN-18 | staged | TC-1: the native binary runs again, and CI builds and runs it. First and alone (decision 10). Four deliverables. |
-| PLAN-19 | staged | TC-2: the state dialogue takes values (onboarding, project setup, the aspects). Six deliverables. After PLAN-18. |
-| PLAN-20 | staged | TC-3: settings, consents, credentials and devices. Six deliverables. After PLAN-18 and PLAN-19. |
-| PLAN-21 | staged | TC-4: the overview as agreed and the plan view's information. Six deliverables. After PLAN-18, 19, 20 and 26. The band answer (a row budget of at least 3, an `N more` row, a full-screen list level) is stated as decided in its Objective. Its five minor findings (TE-61, 72, 73, 74, 76) moved to PLAN-29. |
-| PLAN-29 | staged | TC-4, the overview's rows: refusals in view, short kinds, German columns, the selection marker, scroll directions (TE-61, TE-72, TE-73, TE-74, TE-76). Five deliverables. Split off PLAN-21 in the fifth grill-run (working name PLAN-21b; the id PLAN-29 assigned by the orchestrator, 2026-12-15); after PLAN-21. Lane `runbook`. |
-| PLAN-22 | staged | TC-5: keys, footers and the help overlay. Six deliverables. After PLAN-18, 21 and 26. |
-| PLAN-23 | staged | TC-6: the console: prompt, numbered needs, completion, refusal texts. Six deliverables. After PLAN-18, 21 and 26; its Deliverable 6 (the hold-notice contract) did not ship and is PLAN-33. |
-| PLAN-24 | staged | TC-7: decisions, holds, reviews, start and chat. Six deliverables. After PLAN-18, 21, 23, 26 and 33. |
-| PLAN-25 | staged | TC-8: reports, system, cleanup and the runtime's acts. Four deliverables. After PLAN-18, 21, 23 and 26. |
-| PLAN-26 | staged | TC-9: colour, degradation and the German texts. Five deliverables. After PLAN-18, 19 and 20; before PLAN-21 and PLAN-25. The edge to the web plan PLAN-11 was lifted on 2026-12-15 (the German rule set is stated in the spec), so the terminal chain no longer waits for the web chain. |
-| PLAN-27 | staged | TC-10: tests, captures and traceability. Five deliverables. After PLAN-18 to PLAN-26 and PLAN-29 and PLAN-33 (all of them). |
-| PLAN-33 | staged | TC-6, the rest: console notices, the overdue hold and the web verbs (the Deliverable 6 that PLAN-23 did not ship). Six deliverables. After PLAN-23 and PLAN-26; owns the hold contract PLAN-24 consumes. |
+| PLAN-18 | shipped (869) | TC-1: the native binary runs again, and CI builds and runs it. First and alone (decision 10). Four deliverables. |
+| PLAN-19 | shipped (876) | TC-2: the state dialogue takes values (onboarding, project setup, the aspects). Six deliverables. After PLAN-18. |
+| PLAN-20 | shipped (885) | TC-3: settings, consents, credentials and devices. Six deliverables. After PLAN-18 and PLAN-19. |
+| PLAN-21 | shipped (897) | TC-4: the overview as agreed and the plan view's information. Six deliverables. After PLAN-18, 19, 20 and 26. The band answer (a row budget of at least 3, an `N more` row, a full-screen list level) is stated as decided in its Objective. Its five minor findings (TE-61, 72, 73, 74, 76) moved to PLAN-29. |
+| PLAN-29 | shipped (905) | TC-4, the overview's rows: refusals in view, short kinds, German columns, the selection marker, scroll directions (TE-61, TE-72, TE-73, TE-74, TE-76). Five deliverables. Split off PLAN-21 in the fifth grill-run (working name PLAN-21b; the id PLAN-29 assigned by the orchestrator, 2026-12-15); after PLAN-21. Lane `runbook`. |
+| PLAN-22 | shipped (902) | TC-5: keys, footers and the help overlay. Six deliverables. After PLAN-18, 21 and 26. |
+| PLAN-23 | shipped (903) | TC-6: the console: prompt, numbered needs, completion, refusal texts. Six deliverables. After PLAN-18, 21 and 26; its Deliverable 6 (the hold-notice contract) did not ship and is PLAN-33. |
+| PLAN-24 | shipped (#952,#958,#959) | TC-7: decisions, holds, reviews, start and chat. Six deliverables. After PLAN-18, 21, 23, 26 and 33. |
+| PLAN-25 | shipped (910) | TC-8: reports, system, cleanup and the runtime's acts. Four deliverables. After PLAN-18, 21, 23 and 26. |
+| PLAN-26 | shipped (893,894) | TC-9: colour, degradation and the German texts. Five deliverables. After PLAN-18, 19 and 20; before PLAN-21 and PLAN-25. The edge to the web plan PLAN-11 was lifted on 2026-12-15 (the German rule set is stated in the spec), so the terminal chain no longer waits for the web chain. |
+| PLAN-27 | launched | TC-10: tests, captures and traceability. Five deliverables. After PLAN-18 to PLAN-26 and PLAN-29 and PLAN-33 (all of them). |
+| PLAN-33 | shipped (940) | TC-6, the rest: console notices, the overdue hold and the web verbs (the Deliverable 6 that PLAN-23 did not ship). Six deliverables. After PLAN-23 and PLAN-26; owns the hold contract PLAN-24 consumes. |

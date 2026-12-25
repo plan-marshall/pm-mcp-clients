@@ -2,10 +2,10 @@
   "id": "PLAN-24",
   "slug": "terminal-decisions-holds-start-chat",
   "workstream": "WS-04",
-  "status": "running",
+  "status": "shipped",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
-  "pr": "",
-  "landing": "",
+  "pr": "#952,#958,#959",
+  "landing": "landings/PLAN-24.md",
   "seq": 24
 }

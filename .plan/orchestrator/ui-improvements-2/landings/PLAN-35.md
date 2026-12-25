@@ -4,7 +4,7 @@ epic: ui-improvements-2
 workstream: WS-06
 pr: #951 (merge commit `c2b1d23e`, 26 files, +2204 −105), merged through the merge queue
 
-> Landing record for one shipped plan, analysed 2026-12-24 (the operator: "analyze landed. cleanup, condense, handle-open. land and emit"), from the pull request, git, CI, the lane's landing text and one read-only three-layer leaf. Points marked CHECKED were re-read by the orchestrator at `c2b1d23e`; everything else is leaf-only or lane-reported.
+> Landing record for one shipped plan, analysed 2026-12-24 (the operator: "analyze landed. cleanup, condense, handle-open. land and emit"), from the pull request, git, CI, the inbox message `rb-35-live-activity-and-mark-leftovers-001` (kind `landing`, `complete: false` for the token count only; drained after the record was written, nothing in it changes a verdict) and one read-only three-layer leaf. Points marked CHECKED were re-read by the orchestrator at `c2b1d23e`; everything else is leaf-only or lane-reported.
 
 ## Deliverable Fidelity vs Spec
 

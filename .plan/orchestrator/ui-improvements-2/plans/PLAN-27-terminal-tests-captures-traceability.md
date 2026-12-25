@@ -11,6 +11,8 @@ workstream: WS-04
 
 > Update 2026-12-23 (the `analyze` of PLAN-32, PLAN-33 and PLAN-34, read at `13ac091b`; where it differs from the text below, this note wins). `colour-rule-allowlist.txt` holds one entry, `decision-80x24-en` (PLAN-24); PLAN-33 removed PLAN-23's two. PLAN-33's set `console-notices.txt` covers the pushed notice, the held notices, the overdue hold, `web copy`, `web pair` and the question of `web enable --lan`; of Deliverable 3's list for PLAN-23 the status block, the numbered `needs`, the stale-list refusal, the completion menu and the too-narrow text remain. `AttributeColourCheckIT` reads the set `colour-rule` only, so the new captures are not checked for colour; Deliverable 1 decides and records whether they are. `ScreenCaptureIT` has the field `before-broadcast`. TE-282: a test that leaves the console uses `PtySession.leaveConsole` or `leaveWith`, eight exits of `TuiCapabilityIT` already do. TE-274: `web qr` is no operator act any more. The terminal's activity lines come from `ActivityLines` (PLAN-34). Line numbers in `01-commands.adoc` and `01-cli-and-installer.adoc` moved (`:81` is `:87`): find the sentences by their text.
 
+> Update 2026-12-25 (the `analyze` of PLAN-24 and PLAN-38, read at `fce67e32`; where it differs from the text around it, this note wins). `colour-rule-allowlist.txt` holds no entry any more: Deliverable 1 asserts that it is empty. PLAN-24's set is `PLAN-24.txt`, PLAN-36's `PLAN-36.txt`; both are lists of capture commands. `InterruptKeyTest.takesOneKey`, `ConsoleWebVerbsTest.anExpiredCodeIsNotShownAsValid` and `WorkChatDialogueTest.heldLinesAreKeptInOrder` wait on a condition since PLAN-38; of TE-283's fixed waits the 120 ms after `s` and the 150 ms of `pump()` in `WorkChatDialogueTest` remain. Deliverable 7 (b): `SecretReaderTest.echoIsOffBeforeThePrompt` records the echo while the prompt is written; what is left is the removal or rewriting of `readsWithoutEchoOrMask`. Deliverable 8 (a) is still open: a Backspace on an empty buffer falls to the printable branch of `SecretReader.fill`, and an arrow key stores its letters. The class's Javadoc also promises that every buffer is cleared, while a secret longer than 64 characters leaves its first one (`Buffer.add`). PLAN-39 is staged and changes the texts and transcripts of the start, the decisions, the findings review and the speech role: of these, this plan captures what stands at its own head.
+
 ## Objective
 
 **Findings (25):** TE-268 (major), TE-269 (major), TE-270 (major), TE-271 (major); minor and polish: TE-248 (moved here from PLAN-26), TE-272, TE-273, TE-274, TE-275, TE-276, TE-277, TE-278, TE-279, TE-280, TE-281, TE-282, TE-283, TE-284, TE-285, TE-286, TE-287, TE-288, TE-289, TE-290, TE-291.
@@ -78,11 +80,11 @@ workstream: WS-04
 ## Claim Labels
 
 - OBSERVED: the findings of this cluster, with their evidence lines, are in `doc/claude_review/ux/terminal-assessment-2026-12.adoc`, walked at `65b6a045` (before PLAN-6 and PLAN-7 landed) and written on `5391324c`; the captures are on the operator's machine and not in the repository
-  - verdict: corroborated | checked_at: e1dd326d64e8caf8f90bbc95af0b169577a29dcf | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment :22; TE-268 to TE-291 at :952-975, TE-248 at :932
+  - verdict: corroborated | checked_at: ca14f249667fbfcc9858949f3d3f95fd961cb273 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: the assessment is unchanged since e1dd326d
 - OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held
-  - verdict: corroborated | checked_at: e1dd326d64e8caf8f90bbc95af0b169577a29dcf | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: recounted: 245 sections :301, 293 findings :652 and :678; the 25 and 22 part not re-verified
+  - verdict: corroborated | checked_at: ca14f249667fbfcc9858949f3d3f95fd961cb273 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: the assessment is unchanged since e1dd326d; the 25 and 22 part not re-verified
 - Verify-first clause: before each deliverable, re-read the findings it names at HEAD (their cited `file:line`); a finding the code no longer shows is recorded, not built.
-  - verdict: unverifiable | checked_at: e1dd326d64e8caf8f90bbc95af0b169577a29dcf | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause, nothing to check at a head
+  - verdict: unverifiable | checked_at: ca14f249667fbfcc9858949f3d3f95fd961cb273 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause, nothing to check at a head
 
 ## Expected Surface
 

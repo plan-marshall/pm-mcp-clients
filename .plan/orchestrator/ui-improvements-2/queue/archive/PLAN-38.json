@@ -2,10 +2,10 @@
   "id": "PLAN-38",
   "slug": "terminal-input-secret-and-sanity-check",
   "workstream": "WS-06",
-  "status": "launched",
+  "status": "shipped",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
-  "pr": "",
-  "landing": "",
+  "pr": "#957",
+  "landing": "landings/PLAN-38.md",
   "seq": 38
 }

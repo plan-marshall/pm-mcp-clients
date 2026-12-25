@@ -1957,3 +1957,30 @@ Moved out of `epic.md` at the `cleanup` of 2026-12-24, verbatim. What is still o
   [trigger fired in part 2026-12-21 (handle-open, the orchestrator, confidence 80 over 69): `git -C pm-mcp-core log` shows PLAN-CL-75 landed (`6ffa6de3e`, #930, the chat engine core) and PLAN-CL-78 landed (`85140a233`, #1067, reply stream and read-back); PLAN-CL-76, 77 and 79 and the `follow_up` outcome of `start.open` (CL-76 deliverable 5) were not re-read and stay watched. No plan consequence: PLAN-3 D3 waits on the operator's word, not on this watch.]
   [trigger fired in part 2026-12-24: PLAN-CL-77 landed (`aa7550861`, #1198) and PLAN-CL-79 landed in part (`7bc7ed3ac`, #1214: the chat origin, the review commit's guard, the relay token; part 2 with the chat worker and the context is open); PLAN-CL-76 is still staged and stays watched. #1214 makes a decision's `after_chat` the object `{chat_id, turn_id}` or `null`: `DecisionRecord.java:91-92` with `ChatTurnPointer` already reads both, no change here.]
   [keep: open_item — carried from the old epic `ui-improvements`: its plan ids belong to that epic and have no row in this ledger, and the item is still open; re-ground it before staging (cleanup 2026-12-15)]
+
+## Open Defects and Watches closed or carried by a plan (relocated 2026-12-25)
+
+**PLAN-36 and PLAN-37 as staged**
+
+- PLAN-36, PLAN-37 (staged 2026-12-24 on the operator's word "take the voice input") — WS-07, lane `runbook`: the work package `doc/plans/web-voice-input.adoc` in two plans. PLAN-36 (tasks 1 and 2, four deliverables, ports 20360/20361): the speech role in `pm-api` and the mock, the roles step of both clients; nothing blocks it, overlap with PLAN-24 four files (one of them a document) and with PLAN-35 three. PLAN-37 (tasks 3 to 5, five deliverables, ports 20370/20371): the web app's microphone, method and language of the browser, the failure cases with `PM-WATCH-CLI-34`; after PLAN-36. Left out: the package `voice-local-limit` (the recording ends at the local model's measured speed), which nobody asked for yet.
+
+**PLAN-38 as staged**
+
+- PLAN-38 (staged 2026-12-24 at the `analyze` of PLAN-35, by the leftover rule) — the fourth shared leftover plan, WS-06, ports 20380/20381, five deliverables: the half-typed line, the parameter type `secret`, the highlight of the activity level, the unstable tests of `pm-operator`, the phase `sanity-check` in both clients. No edge; four shared files each with the running PLAN-24 and PLAN-36.
+
+**PLAN-24 as corrected**
+
+- PLAN-24 (corrected 2026-12-23) — unblocked by PLAN-33's landing; five anchors moved, Deliverable 3 names what PLAN-33 left (the acts of the overdue hold in `WorkActionDialogue` and `HoldActs`, the title by `awaited.kind`, the mock's item), the surface gains two files. Still eight deliverables. PLAN-27 and PLAN-3 carry an update note with what moved.
+
+**G25**
+
+- **G25. Typed text is lost, and tests of `pm-operator` fail now and then (found 2026-12-24 at the `analyze` of PLAN-35).** (1) When a chat's reply ends while the operator types, `ChatStreamFollower.readWritingLine` (`:447-463`) drops the half-typed line; `04-console.adoc:121` says nothing typed is lost: PLAN-38 Deliverable 1. (2) Four tests failed in CI in December, `InterruptKeyTest.takesOneKey` even the first build of `main` at `c2b1d23e`: PLAN-38 Deliverable 4. (3) The highlight of the terminal's activity level (`landings/PLAN-35.md`, L3-2): PLAN-38 Deliverable 3.
+  [keep: open_item — closes with PLAN-38]
+
+**the Java 27 build**
+
+- The Java 27 build waits for `api.adoptium.net` (2026-12-24, 19:39 UTC on: 403, "temporarily offline"). It failed the second build of `main` at `c2b1d23e` and a run of PLAN-36 (#953); every pull request with code waits for it, a ledger pull request does not, its build is skipped. Trigger: the service answers again; then the build of `main` runs once more, because the snapshot of #951 is not deployed.
+  [the operator, 2026-12-24: a failure of Java 27 is ignored when Java 25 succeeds. Read the same day: both jobs are one matrix with GitHub's default `fail-fast`, so the failing 27 job cancels the 25 job, and the required check `build / conclusion` is red; the word settles how a result is judged, it does not free the merge queue]
+  [the operator, 2026-12-24: "adapt the build-matrix, remove Java 27, land it using skip-bot-review. Add a task for saturday": pull request #956 takes Java 27 out of `.github/project.yml`. **Task for Saturday, 2026-12-26:** check whether `api.adoptium.net` answers and offers Temurin 27; if so, set `java-versions` back to `["25","27"]` with its own pull request (label `skip-bot-review`, the Java 27 job green), else tell the operator]
+  [fact 2026-12-24: #956 is on main (`25d1350b`); main's Maven Build is green there with its build and deploy jobs skipped, because no code changed. The snapshot with #951 is therefore deployed by the next merge with code, not by that build]
+  [keep: owed_outside — the service is Adoptium's]

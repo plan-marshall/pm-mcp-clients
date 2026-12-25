@@ -2,10 +2,10 @@
   "id": "PLAN-36",
   "slug": "speech-role-contract-and-roles-step",
   "workstream": "WS-07",
-  "status": "running",
+  "status": "shipped",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
-  "pr": "",
-  "landing": "",
+  "pr": "#953",
+  "landing": "landings/PLAN-36.md",
   "seq": 36
 }
