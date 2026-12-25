@@ -50,6 +50,7 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.process.ActivityEntry;
 import de.planmarshall.api.process.ActivityEntryKind;
 import de.planmarshall.api.process.ActivityEvent;
@@ -62,6 +63,7 @@ import de.planmarshall.api.process.ProcessTokens;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.process.PruneReason;
 import de.planmarshall.api.process.TaskActivity;
+import de.planmarshall.mock.scenario.ScenarioLoader;
 
 @DisplayName("PlanViewScenarioTest")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -126,7 +128,14 @@ class PlanViewScenarioTest {
         @Test
         @DisplayName("serves a plan in each phase")
         void eachPhase() throws Exception {
-            for (var phase : List.of("init", "refine", "outline", "plan", "execute", "finalize")) {
+            // Read from the scenario, so that a phase added there is tested here.
+            var prefix = "process.phase.";
+            var phases = ScenarioLoader.load(StandardScenarios.RUNNING_WORK).states().keySet().stream()
+                    .filter(state -> state.startsWith(prefix)).map(state -> state.substring(prefix.length())).toList();
+            var named = MessageCatalogue.getMessages("en", "common").keySet().stream()
+                    .filter(key -> key.startsWith("phase.name.")).map(key -> key.substring("phase.name.".length()));
+            assertEquals(named.collect(Collectors.toSet()), Set.copyOf(phases), "a state for each phase the clients name");
+            for (var phase : phases) {
                 try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#process.phase." + phase)) {
                     var tree = ProcessTree.fromJson(
                             get(runtime, "/api/v1/plans/fix-relay/process").bodyText());
@@ -137,6 +146,48 @@ class PlanViewScenarioTest {
                     assertEquals(NodeState.RUNNING, NodeState.fromValue(current.state()), phase);
                 }
             }
+        }
+
+        @Test
+        @DisplayName("names the sanity check in the list of the plans too, and leaves the other plans as they are")
+        void sanityCheckInTheListOfPlans() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#process.phase.sanity-check");
+                 var start = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var expected = plans(start);
+                // The whole entries, so that the list of the state cannot drift from the one it stands for.
+                for (var plan : expected) {
+                    if ("fix-relay".equals(plan.get("id"))) {
+                        plan.put("phase", "sanity-check");
+                    }
+                }
+
+                assertEquals(expected, plans(runtime));
+            }
+        }
+
+        @Test
+        @DisplayName("names the sanity check in the process of the epic too, and leaves the rest of the epic as it is")
+        void sanityCheckInTheEpic() throws Exception {
+            var route = "/api/v1/epics/relay-hardening/process";
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#process.phase.sanity-check");
+                 var start = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var epic = new LinkedHashMap<>(JsonTree.asObject(JsonTree.parse(get(start, route).bodyText())));
+                var plan = new LinkedHashMap<>(JsonTree.asObject(JsonTree.asArray(epic.get("running_plans")).getFirst()));
+                plan.put("current_phase", "sanity-check");
+                plan.put("tasks_done", plan.get("tasks_total"));
+                epic.put("running_plans", List.of(plan));
+
+                assertEquals(epic, JsonTree.parse(get(runtime, route).bodyText()));
+            }
+        }
+
+        private static List<Map<String, @Nullable Object>> plans(MockRuntime runtime) throws Exception {
+            var answer = JsonTree.asObject(JsonTree.parse(get(runtime, "/api/v1/plans").bodyText()));
+            var plans = new ArrayList<Map<String, @Nullable Object>>();
+            for (var plan : JsonTree.asArray(answer.get("plans"))) {
+                plans.add(new LinkedHashMap<>(JsonTree.asObject(plan)));
+            }
+            return plans;
         }
 
         @Test

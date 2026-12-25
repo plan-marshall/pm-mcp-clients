@@ -11,6 +11,7 @@ package de.planmarshall.operator.dialogue;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -26,6 +27,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
@@ -65,6 +67,9 @@ public final class StateDialogue {
     private static final long INITIAL_POLL_NANOS = 10_000_000L;
     private static final long MAX_POLL_NANOS = 500_000_000L;
     private static final String SPLIT = "[\\s,]+";
+    private static final String SECRET = "secret";
+    private static final String TOKEN = "token";
+    private static final String ENUM = "enum";
     private static final String NOT_OFFERED = "operator.dialogue.not_offered";
     private static final String INPUT = "input";
     private static final String OFFERED = "offered";
@@ -637,16 +642,37 @@ public final class StateDialogue {
     private Chosen ask(Frame frame) {
         var prompt = promptFor(frame.stateId()).leaveLabel(leaveLabel(frame))
                             .leaveMessageKey("operator.dialogue.left_onboarding");
-        if (isConsent(frame)) {
-            var id = prompt.askStateConsent(title(frame), consentChoices(frame));
-            return new Chosen(linkById(frame, id), SpeechDialogue.consentBody(frame));
+        var consent = isConsent(frame);
+        while (true) {
+            var id = consent ? prompt.askStateConsent(title(frame), consentChoices(frame))
+                                : prompt.askState(title(frame), stateChoices(frame), null);
+            var link = linkById(frame, id);
+            var unknown = parameterOfUnknownType(link);
+            if (unknown == null) {
+                return new Chosen(link, consent ? SpeechDialogue.consentBody(frame) : readValues(prompt, link, frame));
+            }
+            // A client that does not know a type refuses the link instead of asking for a text: the
+            // type may mark a value nothing may show. The state is asked again, so another link or
+            // leaving stays possible.
+            out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.unknown_type",
+                                Map.of("field", TerminalSanitizer.sanitizeLine(fieldLabel(unknown)))));
+            out.flush();
         }
-        var id = prompt.askState(title(frame), stateChoices(frame), null);
-        var link = linkById(frame, id);
-        if (SpeechDialogue.isChoice(frame) && SpeechDialogue.LINK_ALLOW.equals(id)) {
-            return new Chosen(link, readSpeechChoice(prompt, frame));
+    }
+
+    private Map<String, Object> readValues(ChoicePrompt prompt, Link link, Frame frame) {
+        return SpeechDialogue.isChoice(frame) && SpeechDialogue.LINK_ALLOW.equals(link.id())
+                            ? readSpeechChoice(prompt, frame)
+                            : readParams(prompt, link, frame);
+    }
+
+    private static @Nullable String parameterOfUnknownType(Link link) {
+        for (var entry : link.params().entrySet()) {
+            if (ParamType.parse(entry.getValue()) == null) {
+                return entry.getKey();
+            }
         }
-        return new Chosen(link, readParams(prompt, link, frame));
+        return null;
     }
 
     /**
@@ -661,7 +687,7 @@ public final class StateDialogue {
         var names = SpeechDialogue.offeredNames(locale, frame);
         var allowed = SpeechDialogue.allowedNames(locale, frame).stream().filter(names::contains).toList();
         var chosen = readToggle(prompt, stepText("onboard.roles.speech.choose_title"), names, allowed,
-                            ParamType.parse("list<text>"));
+                            new ParamType("text", true, null, false, 0, Integer.MAX_VALUE));
         var methods = SpeechDialogue.methodsOf(locale, chosen instanceof List<?> list ? list : List.of());
         var values = new LinkedHashMap<String, Object>();
         values.put(SpeechDialogue.PARAM_METHODS, methods.stream().map(SpeechMethod::wireValue).toList());
@@ -785,10 +811,12 @@ public final class StateDialogue {
     }
 
     private Object askParam(ChoicePrompt prompt, Frame frame, String name, String rawType) {
-        var type = ParamType.parse(rawType);
+        var type = Objects.requireNonNull(ParamType.parse(rawType), "a link of an unknown type is refused");
         var label = fieldLabel(name);
-        if (isSecret(name)) {
-            return askSecret(prompt, label, type);
+        // The type says what is a secret; the name is the second guard, for a runtime that declares
+        // such a value as a text.
+        if (SECRET.equals(type.scalar()) || isSecret(name)) {
+            return askSecret(prompt, secretLabel(name, label), type);
         }
         if (type.list()) {
             return askToggle(prompt, frame, name, label, type);
@@ -805,13 +833,18 @@ public final class StateDialogue {
         // history would keep it. A list of tokens is read the same way, one secret per line.
         while (true) {
             var secret = prompt.readSecretLine(label);
-            if (!secret.isBlank()) {
+            if (secret.isBlank()) {
+                if (type.optional()) {
+                    return SKIP;
+                }
+                out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.empty_secret", Map.of()));
+            } else if (SECRET.equals(type.scalar()) && !type.allowsLengthOf(secret)) {
+                // The refusal names the range alone, never the value or its length.
+                out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.secret_length",
+                                    Map.of("min", type.min(), "max", type.max())));
+            } else {
                 return type.list() ? List.of(secret.split(SPLIT)) : secret;
             }
-            if (type.optional()) {
-                return SKIP;
-            }
-            out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.empty_secret", Map.of()));
             out.flush();
         }
     }
@@ -837,12 +870,20 @@ public final class StateDialogue {
 
     private static boolean isSecret(String name) {
         var lower = name.toLowerCase(Locale.ROOT);
-        if (lower.contains("token") || lower.contains("secret") || lower.contains("password")
+        if (lower.contains(TOKEN) || lower.contains(SECRET) || lower.contains("password")
                             || lower.contains("passphrase") || lower.contains("credential")
                             || lower.contains("api_key") || lower.contains("apikey")) {
             return true;
         }
         return "pat".equals(lower) || lower.endsWith("_pat") || lower.startsWith("pat_");
+    }
+
+    /** The label of a secret says that the value is not shown; the catalogue's own label of a token does so already. */
+    private String secretLabel(String name, String label) {
+        return TOKEN.equals(name)
+                            ? label
+                            : MessageCatalogue.format(locale, "operator.dialogue.secret_field",
+                            Map.of("field", TerminalSanitizer.sanitizeLine(label)));
     }
 
     private String fieldLabel(String name) {
@@ -1109,31 +1150,70 @@ public final class StateDialogue {
         };
     }
 
-    /** A parsed free-parameter type of the link grammar. */
-    private record ParamType(String scalar, boolean list, @Nullable List<String> enumValues, boolean optional) {
+    /**
+     * A parsed free-parameter type of the link grammar ({@code 02-link-grammar.adoc} of the engine's
+     * hypermedia format).
+     *
+     * @param scalar     the scalar type, of the parameter or of the elements of its list
+     * @param list       whether the parameter is a list
+     * @param enumValues the values of an {@code enum}, otherwise {@code null}
+     * @param optional   whether the parameter may be left out
+     * @param min        the lower bound of the range, {@code 0} without a range
+     * @param max        the upper bound of the range, {@link Integer#MAX_VALUE} without a range
+     */
+    private record ParamType(String scalar, boolean list, @Nullable List<String> enumValues, boolean optional,
+    int min, int max) {
 
-        static ParamType parse(String raw) {
+        private static final Pattern RANGED = Pattern.compile("(text|secret|int)(?:\\[(\\d+)\\.\\.(\\d+)])?");
+        private static final Pattern ENUMERATED = Pattern.compile("enum\\[([\\w|-]+)]");
+        private static final Pattern SCHEMA = Pattern.compile("schema\\[[a-z][a-z0-9-]*]");
+        private static final String LIST_START = "list<";
+
+        /**
+         * Parses a type as the grammar writes it.
+         *
+         * @param raw the type the runtime declares
+         * @return the type, or {@code null} for a type this client does not know, {@code list<secret>}
+         *         among them
+         */
+        static @Nullable ParamType parse(String raw) {
             var text = raw.strip();
-            var optional = false;
-            if (text.endsWith("?")) {
-                optional = true;
+            var optional = text.endsWith("?");
+            if (optional) {
                 text = text.substring(0, text.length() - 1);
             }
-            var list = false;
-            if (text.startsWith("list<") && text.endsWith(">")) {
-                list = true;
-                text = text.substring("list<".length(), text.length() - 1).strip();
+            var list = text.startsWith(LIST_START) && text.endsWith(">");
+            if (list) {
+                text = text.substring(LIST_START.length(), text.length() - 1);
             }
-            var scalar = text;
-            List<String> enumValues = null;
-            var bracket = text.indexOf('[');
-            if (text.startsWith("enum[") && text.endsWith("]")) {
-                scalar = "enum";
-                enumValues = List.of(text.substring("enum[".length(), text.length() - 1).split("\\|"));
-            } else if (bracket > 0) {
-                scalar = text.substring(0, bracket);
+            var enumerated = ENUMERATED.matcher(text);
+            if (enumerated.matches()) {
+                // The pattern repeats no group: matching one recurses once per value of the runtime's text.
+                var values = List.of(enumerated.group(1).split("\\|", -1));
+                return values.contains("") ? null
+                                    : new ParamType(ENUM, list, values, optional, 0, Integer.MAX_VALUE);
             }
-            return new ParamType(scalar, list, enumValues, optional);
+            if (SCHEMA.matcher(text).matches()) {
+                return new ParamType("schema", list, null, optional, 0, Integer.MAX_VALUE);
+            }
+            var ranged = RANGED.matcher(text);
+            if (!ranged.matches() || (list && SECRET.equals(ranged.group(1)))) {
+                return null;
+            }
+            var min = ranged.group(2) == null ? 0 : bound(ranged.group(2));
+            var max = ranged.group(3) == null ? Integer.MAX_VALUE : bound(ranged.group(3));
+            return min > max ? null : new ParamType(ranged.group(1), list, null, optional, min, max);
+        }
+
+        /** The grammar sets no limit to the digits of a bound: one beyond an {@code int} is its maximum. */
+        private static int bound(String digits) {
+            return new BigInteger(digits).min(BigInteger.valueOf(Integer.MAX_VALUE)).intValue();
+        }
+
+        /** Counts as the runtime does: a character outside the basic plane is one character. */
+        boolean allowsLengthOf(String value) {
+            var length = value.codePointCount(0, value.length());
+            return length >= min && length <= max;
         }
     }
 
@@ -1828,9 +1908,9 @@ public final class StateDialogue {
             return parsed;
         }
         for (var entry : params.entrySet()) {
-            if (entry.getValue() instanceof String type) {
-                parsed.put(entry.getKey(), type);
-            }
+            // A value that is no text names no type of the grammar: it is kept, so that the link is
+            // refused instead of being sent without the parameter.
+            parsed.put(entry.getKey(), String.valueOf(entry.getValue()));
         }
         return parsed;
     }

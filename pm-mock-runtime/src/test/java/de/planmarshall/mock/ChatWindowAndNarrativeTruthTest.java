@@ -29,6 +29,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -56,8 +58,8 @@ import de.planmarshall.mock.scenario.StateDefinition;
  * the revision window in {@code planActivities}, {@code plan.paused} in {@code pausing} is narrated
  * without deduplicating the later {@code paused}, {@code planFor} never binds an epic or entry
  * decision to a plan by prefix, and an {@code infeasible} task outcome is never narrated as
- * {@code done}. Note: {@code pm-api} and {@code pm-mock-runtime} declare no {@code sanity-check}
- * phase, so no phase constant is added here.
+ * {@code done}. The window is Phase 5 and finalize before the merge, so {@code sanity-check}, the
+ * phase between them, lies outside it ({@code 08-dynamic-re-planning.adoc} of the engine).
  */
 @DisplayName("Revision window and narrative truth (D3)")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -69,6 +71,15 @@ class ChatWindowAndNarrativeTruthTest {
     private static final String CHAT_STATE = StandardScenarios.RUNNING_WORK + "#control.chat";
     private static final String PLAN = "session-log";
     private static final String BROADCAST = "/mock/broadcast";
+
+    @ParameterizedTest(name = "{0}: {1}")
+    @CsvSource({"plan, false", "execute, true", "sanity-check, false", "finalize, true"})
+    @DisplayName("the revision window is open in execute and in finalize, and in no phase beside them")
+    void revisionWindowOfEachPhase(String phase, boolean open) throws Exception {
+        try (var runtime = ordered(StandardScenarios.RUNNING_WORK + "#process.phase." + phase)) {
+            assertEquals(open, runtime.engine().revisionWindowOpen("fix-relay"), phase);
+        }
+    }
 
     @Test
     @DisplayName("scope.ended closes the revision window so a plan decision's revision lapses (M1)")

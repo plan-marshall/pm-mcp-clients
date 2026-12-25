@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
@@ -36,6 +37,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
+import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.event.EventKind;
@@ -1106,6 +1108,42 @@ class OverviewFullScreenAppTest {
 
             await("the entry of the stream", () -> entryTexts().equals(List.of(first, second)));
             assertEquals(chosen, app.stack().selected().id());
+        }
+
+        /**
+         * Opens the activity with six entries, selects the second and answers the next read without
+         * the entries before the first one left.
+         *
+         * @param firstLeft the position of the first entry the journal still holds
+         * @param expected  what the line of the selected row holds after the read
+         */
+        private void awaitHighlightAfterTheJournalGaveUp(int firstLeft, String expected) throws Exception {
+            var words = Generators.letterStrings(6, 12).next();
+            var entries = IntStream.rangeClosed(1, 6).mapToObj(seq -> text(seq, seq == 2 ? second : "entry " + seq + " " + words))
+                                .toList();
+            activityJson = ActivityKindsFixture.activity("", entries.toArray(String[]::new));
+            openTheActivity();
+            var chosen = app.stack().rows().stream().filter(row -> row.line().contains(second)).findFirst().orElseThrow();
+            assertTrue(app.stack().select(chosen.id()));
+            var left = entries.subList(firstLeft - 1, entries.size());
+            activityJson = ActivityKindsFixture.activity("", left.toArray(String[]::new));
+
+            send("reset", "{\"event\":\"reset\"}");
+
+            await("the read after reset, with the highlight on " + expected, () -> entryTexts().size() == left.size()
+                                && Objects.requireNonNull(app.stack().selected()).line().contains(expected));
+        }
+
+        @Test
+        @DisplayName("the highlight stays on its entry when a read answers without the oldest entries")
+        void keepsTheHighlightOnItsEntry() throws Exception {
+            awaitHighlightAfterTheJournalGaveUp(2, second);
+        }
+
+        @Test
+        @DisplayName("the highlight goes to the nearest entry left when its entry is gone")
+        void movesTheHighlightToTheNearestEntry() throws Exception {
+            awaitHighlightAfterTheJournalGaveUp(4, "entry 4");
         }
 
         @Test

@@ -95,8 +95,6 @@ class ConsoleWebVerbsTest {
         void webCopyPrintsAndCopiesTheOpenUrl() throws Exception {
             var open = start();
             var from = run(open, "web pair", VALID_UNTIL);
-            // The URL stands below the QR code, which is printed after the line with the validity.
-            open.awaitPrompt();
             var url = first(PAIRING_URL, open.virtual().rawOutput().substring(from));
 
             var copied = tail(open, "web copy", COPY_DONE);
@@ -180,7 +178,6 @@ class ConsoleWebVerbsTest {
             clock.advance(Duration.ofMinutes(5));
 
             var from = run(open, "web enable --lan --yes", "Fingerprint SHA-256");
-            open.awaitPrompt();
             var lanUrl = first(LAN_PAIRING_URL, open.virtual().rawOutput().substring(from));
             var shown = tail(open, "web qr", "valid until");
             var copied = tail(open, "web copy", COPY_DONE);
@@ -200,13 +197,11 @@ class ConsoleWebVerbsTest {
         void aSecondConsoleLeavesTheFirstItsCode() throws Exception {
             var open = start();
             run(open, "web pair", VALID_UNTIL);
-            open.awaitPrompt();
             // A bare --tui typed at the prompt of a terminal that cannot open the view starts one.
             var second = new PmConsole(open.context());
             clock.advance(Duration.ofMinutes(5));
 
             run(open, "web enable --lan --yes", "Fingerprint SHA-256");
-            open.awaitPrompt();
             var shown = tail(open, "web qr", "valid until");
 
             assertAll(
@@ -221,7 +216,6 @@ class ConsoleWebVerbsTest {
         void aRedeemedCodeIsNotHeldOn() throws Exception {
             var open = start();
             var from = run(open, "web pair", VALID_UNTIL);
-            open.awaitPrompt();
             var redeemed = first(PAIRING_URL, open.virtual().rawOutput().substring(from));
             open.runtime().close();
 
@@ -262,7 +256,9 @@ class ConsoleWebVerbsTest {
         }
 
         /**
-         * Runs the command and waits for the text in what it wrote.
+         * Runs the command and waits for the text in what it wrote and for the prompt after it: a
+         * command may go on printing below the text, as {@code web pair} prints the QR code with the
+         * URL, and what it prints then would count as the next command's.
          *
          * @return where in the raw output the command began
          */
@@ -270,13 +266,13 @@ class ConsoleWebVerbsTest {
             var from = open.virtual().rawOutput().length();
             open.virtual().type(command + "\n");
             open.awaitRawSince(from, awaited);
+            open.awaitPrompt();
             return from;
         }
 
         /** @return what the console wrote for the command, up to its next prompt */
         private static String tail(ConsoleSession open, String command, String awaited) {
             var from = run(open, command, awaited);
-            open.awaitPrompt();
             return open.virtual().rawOutput().substring(from);
         }
     }

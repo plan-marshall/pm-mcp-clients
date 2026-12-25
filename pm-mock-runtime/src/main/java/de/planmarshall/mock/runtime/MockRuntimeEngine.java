@@ -1431,6 +1431,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (STATE_DONE.equals(state) || STATE_ENDED.equals(state) || STATE_MERGED.equals(state)) {
             return false;
         }
+        // The window is Phase 5 and finalize before the merge; sanity-check, between them, is outside
+        // it (08-dynamic-re-planning.adoc of the engine).
         var phase = planPhase(planId, plan);
         return PHASE_EXECUTE.equals(phase) || "finalize".equals(phase);
     }

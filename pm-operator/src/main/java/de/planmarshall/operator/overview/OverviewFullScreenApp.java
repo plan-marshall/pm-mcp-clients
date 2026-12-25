@@ -2150,8 +2150,9 @@ public final class OverviewFullScreenApp {
     }
 
     /**
-     * Draws the level's rows again. The selection stays on the row the operator chose; only while
-     * it stands on the last row does it follow the newest entry. Called under the monitor.
+     * Draws the level's rows again. The selection stays on the entry the operator chose, and goes to
+     * the nearest one left when that entry is gone; only while it stands on the last row does it
+     * follow the newest entry. Called under the monitor.
      *
      * @param view the activity level
      */
@@ -2159,10 +2160,13 @@ public final class OverviewFullScreenApp {
         var before = stack.rows();
         var selected = stack.selected();
         boolean atTail = selected != null && !before.isEmpty() && before.getLast().id().equals(selected.id());
+        var visibleBefore = stack.visibleRows();
         var rows = view.rows(locale, viewColumns());
         stack.refresh(rows);
         if (atTail && !rows.isEmpty()) {
             stack.select(rows.getLast().id());
+        } else if (selected != null) {
+            stack.select(WorkerActivityLevel.nearestEntryLeft(visibleBefore, selected.id(), stack.visibleRows()));
         }
     }
 
