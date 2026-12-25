@@ -1035,6 +1035,9 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable
         String key;
 
+        @Option(names = "--machine", description = "The effective values without a project or a plan (the default)")
+        boolean machine;
+
         @Option(names = "--project", description = "Project scope")
         @Nullable
         String project;
@@ -1051,6 +1054,9 @@ public final class ConfigCommand implements Callable<Integer> {
         public Integer call() throws IOException {
             var locale = context.clientEnvironment().locale();
             var out = spec.commandLine().getOut();
+            if (!oneLevel(machine, project, plan)) {
+                return refuse(spec.commandLine().getErr(), MessageCatalogue.format(locale, ONE_LEVEL, Map.of()));
+            }
             var path = OperatorUrlUtil.appendScope(CONFIG_PATH, project, plan);
             var response = context.runtime(true).send(HttpRequest.get(path));
             if (response.status() != 200) {
