@@ -73,6 +73,9 @@ class ControlDialoguesTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"),
                         ZoneId.of("Pacific/Auckland"));
 
+    /** The end of the row that names the keys of a proposal read back, after which its answer is typed. */
+    private static final String READ_BACK_KEYS = "r) reject   ?";
+
     private static final String PLAN_ACTIONS = """
                         {"subject_id":"p","subject_kind":"plan","state":"running","epic_id":"e",
                          "actions":[{"action":"pause","available":true},{"action":"cancel","available":true},
@@ -108,7 +111,7 @@ class ControlDialoguesTest {
                          "decided":0,"total":1,"items":[
                            {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
                             "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                            "trust":"trusted","state":"open","proposal":"promote to a plan"}]}
+                            "trust":"trusted","state":"open","proposal":{"kind":"promote","rationale":"two modules"}}]}
                         """;
 
     private static final String REVIEW_KEPT = """
@@ -116,7 +119,7 @@ class ControlDialoguesTest {
                          "decided":1,"total":1,"items":[
                            {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
                             "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                            "trust":"trusted","state":"kept","proposal":"promote to a plan"}]}
+                            "trust":"trusted","state":"kept","proposal":{"kind":"promote","rationale":"two modules"}}]}
                         """;
 
     private static final String REVIEW_COMMITTED = """
@@ -124,7 +127,7 @@ class ControlDialoguesTest {
                          "decided":1,"total":1,"items":[
                            {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
                             "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                            "trust":"trusted","state":"kept","proposal":"promote to a plan"}]}
+                            "trust":"trusted","state":"kept","proposal":{"kind":"promote","rationale":"two modules"}}]}
                         """;
 
     private static final String CHAT = """
@@ -417,7 +420,7 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
-        virtual.type("\n\n");
+        virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n\n");
         assertEquals(0, WorkChatDialogue.run(context, new PrintWriter(out), "plan", "p", false, false));
         var text = out.toString();
         assertTrue(text.contains("Proposed change"), text);
@@ -443,7 +446,7 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
-        virtual.type("\n");
+        virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n");
         assertEquals(0, WorkChatDialogue.run(context, new PrintWriter(out), "plan", "docs-typo", true, false));
         // The accept reaches the runtime, which opens the start without inventing a project name when lookup fails.
         assertTrue(accepted.get(), "the follow-up proposal was not accepted on the runtime");
@@ -465,7 +468,7 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
-        virtual.type("\n\n");
+        virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n\n");
         assertEquals(0, WorkChatDialogue.run(context, new PrintWriter(out), "plan", "p", false, false));
         var text = out.toString();
         // The read-back is drawn once, and the answered proposal is not offered a second time.
@@ -1108,7 +1111,7 @@ class ControlDialoguesTest {
         var two = REVIEW.replace("\"total\":1", "\"total\":2").replace("]}", "," +
                             "{\"item_id\":\"F-2\",\"register\":\"findings\",\"statement\":\"Second\"," +
                             "\"rules\":[],\"origin\":\"landing\",\"trust\":\"trusted\",\"state\":\"open\"," +
-                            "\"proposal\":\"keep\"}]}");
+                            "\"proposal\":{\"kind\":\"keep\",\"rationale\":\"still true\"}}]}");
         serve((request, response) -> {
             var path = request.target();
             if (path.contains("/review?")) {
@@ -1208,7 +1211,7 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
-        virtual.type("r\n\n");
+        virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "r\n\n");
         assertEquals(0, WorkChatDialogue.run(context, new PrintWriter(out), "plan", "p", false, false));
         assertTrue(out.toString().contains("Left the chat; it stays with p."), out.toString());
     }
