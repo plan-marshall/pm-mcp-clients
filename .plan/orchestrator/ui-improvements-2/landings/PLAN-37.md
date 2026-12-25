@@ -83,4 +83,4 @@ The recorder's fake feeds two equal channels, so a test would not notice that on
 ## Follow-Ups
 
 - L1-2, L2-1 to L2-6, L3-1, L3-2: PLAN-40 Deliverable 7. L1-1, L2-7: PLAN-39 Deliverable 7(b), sharpened.
-- `plan-marshall-documentation` links the deleted `doc/plans/web-voice-input.adoc` at `doc/roadmap.adoc:782` and `doc/articles/openai-skydive-freefall-repository.adoc:109,136` (CHECKED): a mechanical edit in that repository, the operator's word is open.
+- The lane's three dead links to `doc/plans/web-voice-input.adoc` in `plan-marshall-documentation` are already corrected at its `origin/main` (they lead to the index of the packages; read 2026-12-25). The first reading here was of an outdated checkout. `doc/roadmap.adoc:782` still counts the web app's microphone among what remains.
