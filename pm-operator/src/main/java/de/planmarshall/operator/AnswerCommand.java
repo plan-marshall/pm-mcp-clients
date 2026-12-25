@@ -1175,9 +1175,15 @@ public final class AnswerCommand implements Callable<Integer> {
             if (showing.exitCode().isPresent()) {
                 return showing.exitCode().getAsInt();
             }
-            final DecisionEnvelope current;
             try {
-                current = readAgain(session.runtime(), envelope);
+                var current = readAgain(session.runtime(), envelope);
+                if (current == null) {
+                    return closedMeanwhile(session, envelope, showing.refused());
+                }
+                if (sayWhatChanged(session, envelope, current, showing.refused())) {
+                    walk.restart();
+                }
+                envelope = current;
             } catch (IOException _) {
                 if (showing.refused()) {
                     // The runtime said that the decision shown is outdated: it is not asked again.
@@ -1186,25 +1192,30 @@ public final class AnswerCommand implements Callable<Integer> {
                     return 1;
                 }
                 // After a chat the decision is asked as it was shown; the runtime checks the answer.
-                continue;
             }
-            if (current == null) {
-                session.out().println(MessageCatalogue.format(session.locale(), showing.refused()
-                                                        ? "operator.decision.closed_meanwhile" : "operator.decision.chat_closed",
-                                    Map.of(ID_KEY, envelope.id())));
-                session.out().flush();
-                return showing.refused() ? 1 : 0;
-            }
-            if (current.revision() != envelope.revision() || !current.parts().equals(envelope.parts())) {
-                session.out().println(MessageCatalogue.format(session.locale(), "decision.outcome.revised",
-                                    Map.of("change", DecisionText.changes(session.locale(), envelope, current))));
-                walk.restart();
-            } else if (showing.refused()) {
-                session.out().println(getMessage(session.locale(), "decision.refused.conflict"));
-                walk.restart();
-            }
-            envelope = current;
         }
+    }
+
+    private static int closedMeanwhile(DialogueSession session, DecisionEnvelope envelope, boolean refused) {
+        session.out().println(MessageCatalogue.format(session.locale(), refused
+                                                ? "operator.decision.closed_meanwhile" : "operator.decision.chat_closed",
+                            Map.of(ID_KEY, envelope.id())));
+        session.out().flush();
+        return refused ? 1 : 0;
+    }
+
+    /** @return whether the decision is asked from its start: it changed, or the answer to it was refused */
+    private static boolean sayWhatChanged(DialogueSession session, DecisionEnvelope shown, DecisionEnvelope current,
+                        boolean refused) {
+        if (current.revision() != shown.revision() || !current.parts().equals(shown.parts())) {
+            session.out().println(MessageCatalogue.format(session.locale(), "decision.outcome.revised",
+                                Map.of("change", DecisionText.changes(session.locale(), shown, current))));
+            return true;
+        }
+        if (refused) {
+            session.out().println(getMessage(session.locale(), "decision.refused.conflict"));
+        }
+        return refused;
     }
 
     /**

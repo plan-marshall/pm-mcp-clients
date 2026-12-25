@@ -54,7 +54,7 @@ class SettingNames {
      */
     static String value(String locale, String aspect, String value) {
         var key = UNIT + value;
-        return !BASE.equals(aspect) && value.indexOf('.') > 0 && MessageCatalogue.hasKey(locale, key)
+        return !BASE.equals(aspect) && value.contains(".") && MessageCatalogue.hasKey(locale, key)
                             ? MessageCatalogue.format(locale, key, Map.of())
                             : OutputSafety.stripControlSequences(value);
     }

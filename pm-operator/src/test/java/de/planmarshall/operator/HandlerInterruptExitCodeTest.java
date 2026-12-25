@@ -170,7 +170,7 @@ class HandlerInterruptExitCodeTest {
     @DisplayName("the decomposition opened from the work view interrupted leaves with 130 and says that the draft is kept")
     void decompositionInterrupt() throws Exception {
         var epic = "e-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
-        var plan = Generators.letterStrings(6, 10).next();
+        var staged = Generators.letterStrings(6, 10).next();
         var server = fixture.start((request, response) -> {
             if (request.target().endsWith("/epics/" + epic + "/actions")) {
                 response.json(200, "{\"subject_kind\":\"epic\",\"subject_id\":\"" + epic + "\",\"state\":\"running\",\"actions\":["
@@ -179,8 +179,8 @@ class HandlerInterruptExitCodeTest {
                 response.json(200, "{\"epic_id\":\"" + epic + "\",\"project_id\":\"pr\",\"workstreams\":[]}");
             } else if (request.target().endsWith("/decomposition")) {
                 response.json(200, "{\"epic_id\":\"" + epic + "\",\"status\":\"review\",\"revision\":1,\"workstreams\":["
-                                    + "{\"id\":\"WS-1\",\"name\":\"" + plan + "\",\"order\":1,\"staged_plans\":[{\"plan_id\":\"" + plan
-                                    + "\",\"title\":\"" + plan + "\",\"expected_surface\":[],\"dependencies\":[],"
+                                    + "{\"id\":\"WS-1\",\"name\":\"" + staged + "\",\"order\":1,\"staged_plans\":[{\"plan_id\":\"" + staged
+                                    + "\",\"title\":\"" + staged + "\",\"expected_surface\":[],\"dependencies\":[],"
                                     + "\"status\":\"staged\"}]}],\"findings\":[]}");
             } else {
                 response.send(404, null, "");
