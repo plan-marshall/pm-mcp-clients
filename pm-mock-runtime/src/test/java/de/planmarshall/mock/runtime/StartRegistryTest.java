@@ -312,7 +312,7 @@ class StartRegistryTest {
             var fresh = registry.act(entryId, "new", Map.of());
 
             assertNotNull(fresh);
-            assertEquals(StartState.SOURCES, fresh.entry().state());
+            assertEquals(StartState.EPIC_SOURCES, fresh.entry().state());
             assertTrue(fresh.entry().adoptableEpics().isEmpty());
         }
     }
@@ -382,7 +382,7 @@ class StartRegistryTest {
             var opened = registry.open(projectId, EntryOpenRequest.of(EntryKind.EPIC));
 
             assertNotNull(opened);
-            assertEquals(StartState.SOURCES, opened.entry().state());
+            assertEquals("start-epic.sources", opened.operator().stateId());
         }
     }
 
@@ -440,9 +440,11 @@ class StartRegistryTest {
         }
 
         @ParameterizedTest(name = "of a {0}")
-        @CsvSource({"plan,plan_slug,start.committed", "epic,epic_slug,start-epic.committed"})
+        @CsvSource({"plan,plan_slug,start.ready,start.committed",
+                "epic,epic_slug,start-epic.ready,start-epic.committed"})
         @DisplayName("refuses a creation once when the state says so, and creates under the free id after it")
-        void refusesACreationTheStateSays(String kind, String argument, String committed) throws Exception {
+        void refusesACreationTheStateSays(String kind, String argument, String ready, String committed)
+                throws Exception {
             var taken = lowerLetters();
             var entryId = seedEntry(Map.of("kind", kind, "state", "start.ready", "title", lowerLetters(),
                     "create_refusal", Map.of("reason", "plan_id_taken")));
@@ -451,7 +453,7 @@ class StartRegistryTest {
             var refused = registry.act(entryId, "create", Map.of(argument, taken));
 
             assertNotNull(refused);
-            assertEquals(StartState.READY, refused.state());
+            assertEquals(ready, refused.operator().stateId());
             assertEquals(CommitRefusal.idTaken(taken, taken + "-2"), refused.commitRefused());
             assertEquals(taken + "-2", refused.ready().planId(), "the ready step proposes the free id");
             assertEquals(before, events.size(), "a refused creation starts nothing");

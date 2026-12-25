@@ -124,7 +124,8 @@ class StartContractTest {
         @DisplayName("the start states are the thirteen the clients meet, verbatim")
         void startStates() {
             assertEquals(Set.of("start.choose", "start.sources", "start.ready", "start.recipe",
-                            "start.recipe-create", "start.refused", "start.committed", "start-epic.adopt",
+                            "start.recipe-create", "start.refused", "start.committed",
+                            "start-epic.sources", "start-epic.ready", "start-epic.refused", "start-epic.adopt",
                             "start-epic.adopt-failed", "start-epic.committed", "recipe.choose", "recipe.parameters", "recipe.create"),
                     new TreeSet<>(StartState.wireValues()));
             assertEquals("start.choose", StartState.CHOOSE.stateId());
@@ -622,21 +623,48 @@ class StartContractTest {
         }
 
         @Test
-        @DisplayName("only the ready state carries a refused creation, and an unknown reason is refused")
+        @DisplayName("only the ready state carries a refused creation, and one without its cause is refused")
         void refusedCreationFailsClosed() {
             var scope = new OperatorScope(OperatorScopeKind.MACHINE, null, null, null);
             var operator = new OperatorStateResource(scope, StartState.SOURCES.wireValue(), null, null, null, null,
                     null, null, null, null, null, null, null);
             var refused = CommitRefusal.of(CommitRefusalReason.CONFIG_DIRTY, Map.of());
-            Map<String, Object> unknown = Map.of("reason", "zq_" + Generators.letterStrings(4, 12).next(),
-                    "detail", Map.of("key", "start.commit_refused.other"));
             Map<String, Object> bare = Map.of("reason", "config_dirty");
             List<RecipeRef> none = List.of();
 
             assertThrows(IllegalArgumentException.class,
                     () -> new StartStateResource(operator, null, null, null, null, none, refused));
-            assertThrows(JsonFormatException.class, () -> CommitRefusal.fromMap(unknown));
             assertThrows(JsonFormatException.class, () -> CommitRefusal.fromMap(bare));
+        }
+
+        @Test
+        @DisplayName("a reason that is not of the closed list is still a refusal, told without its reason")
+        void unknownReasonIsStillARefusal() throws Exception {
+            var refusal = CommitRefusal.fromMap(Map.of("reason", "zq_" + Generators.letterStrings(4, 12).next(),
+                    "detail", Map.of("key", "start.zq.unknown")));
+
+            assertEquals("other", refusal.reason().wireValue());
+            assertFalse(refusal.reason().refusesId());
+        }
+
+        @Test
+        @DisplayName("an epic's ready state carries the refused creation as a plan's does, and offers its links")
+        void epicReadyCarriesTheRefusedCreation() throws Exception {
+            var id = Generators.letterStrings(4, 12).next();
+            var refused = CommitRefusal.idTaken(id, id + "-2");
+            var entry = new EntryResource("ent-5", EntryKind.EPIC, "pm-mcp-clients",
+                    StartState.fromWire("start-epic.ready"), null, id, List.of(), List.of(), true, false,
+                    StartStateResource.CHAT_ROLE_UNQUALIFIED, null, List.of(), null);
+            var ready = StartReadyResource.ofEpic(null, id + "-2", true, ConfigOrigin.PROJECT, 1, 0);
+
+            var state = StartStateResource.fromJson(
+                    StartStateResource.of(entry, ready, null, null, List.of(), refused).toJson());
+
+            assertEquals("start-epic.ready", state.operator().stateId());
+            assertEquals(ready, state.ready());
+            assertEquals(refused, state.commitRefused());
+            assertNotNull(state.link(StartStateResource.LINK_CREATE));
+            assertNotNull(state.link(StartStateResource.LINK_BACK));
         }
 
         @Test

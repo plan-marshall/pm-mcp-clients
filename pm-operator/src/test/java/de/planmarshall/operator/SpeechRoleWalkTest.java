@@ -240,7 +240,7 @@ class SpeechRoleWalkTest {
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertWalk(outcome.rendered(),
-                                                "  Das Token wird nicht hier gefragt: Es liegt bei den Zugangsdaten.",
+                                                "  Nach dem Token wird hier nicht gefragt: Es liegt bei den Zugangsdaten.",
                                                 "Provider: › Open AI",
                                                 "  Bis zu 32 Kleinbuchstaben, Ziffern und Bindestriche, am Anfang ein Buchstabe.",
                                                 "Provider: › openai",

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.StringJoiner;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.config.ConfigOrigin;
@@ -156,7 +157,7 @@ final class StartRenderer {
      * @param step  the step number
      * @param total the number of steps
      */
-    void ready(StartStateResource state, int step, int total) {
+    void ready(StartStateResource state, int step, int total, @Nullable String typedTitle, @Nullable String typedId) {
         var entry = requireEntry(state);
         var ready = state.ready();
         if (ready == null) {
@@ -176,13 +177,13 @@ final class StartRenderer {
             }
             prompt.raw("  " + row);
         }
-        renderReadyValues(ready);
+        renderReadyValues(ready, typedTitle, typedId);
         renderEpicValues(ready);
         prompt.raw("  " + style.paint(Style.Role.PLACE,
                             text("start.ready.prompt", Map.of("kind", entry.kind().wireValue()))));
     }
 
-    private void renderReadyValues(StartReadyResource ready) {
+    private void renderReadyValues(StartReadyResource ready, @Nullable String typedTitle, @Nullable String typedId) {
         if (!ready.parameters().isEmpty()) {
             var params = new StringJoiner(MIDDLE_DOT);
             for (var parameter : ready.parameters()) {
@@ -191,12 +192,15 @@ final class StartRenderer {
             }
             prompt.raw("  " + text("start.ready.recipe_parameters", Map.of("params", params.toString())));
         }
-        if (ready.title() != null) {
+        if (typedTitle != null) {
+            prompt.raw("  " + text("start.ready.title_typed", Map.of("title", sanitize(typedTitle))));
+        } else if (ready.title() != null) {
             prompt.raw("  " + text("start.ready.title_row", Map.of("title", sanitize(ready.title()),
                                 KEY_ORIGIN, text("start.ready.title_origin", Map.of()))));
         }
-        prompt.raw("  " + text("start.ready.id_row", Map.of("id", sanitize(ready.planId()),
-                            KEY_ORIGIN, idOrigin(ready))));
+        prompt.raw("  " + (typedId != null ? text("start.ready.id_typed", Map.of("id", sanitize(typedId)))
+                            : text("start.ready.id_row", Map.of("id", sanitize(ready.planId()),
+                                                KEY_ORIGIN, idOrigin(ready)))));
     }
 
     private String idOrigin(StartReadyResource ready) {
@@ -343,12 +347,16 @@ final class StartRenderer {
 
     /**
      * @param state an entry at its ready step
-     * @return the title of the work, or its id where it has none
+     * @return the title of the work, or its id where it has none; what the entry names, or the entry's
+     *         own id, where the runtime sent no ready step
      */
     String nameOf(StartStateResource state) {
-        var ready = Objects.requireNonNull(state.ready(), "ready");
-        var title = ready.title();
-        return sanitize(title != null && !title.isBlank() ? title : ready.planId());
+        var ready = state.ready();
+        var entry = requireEntry(state);
+        return sanitize(Stream.of(ready != null ? ready.title() : null, ready != null ? ready.planId() : null,
+                                                entry.title(), entry.planId())
+                            .filter(name -> name != null && !name.isBlank())
+                            .findFirst().orElseGet(entry::entryId));
     }
 
     /**
@@ -525,6 +533,7 @@ final class StartRenderer {
      * @return {@code true} if the state is a source-gathering state
      */
     static boolean gathersSources(StartState state) {
-        return state == StartState.SOURCES || state == StartState.CHOOSE || state == StartState.EPIC_ADOPT;
+        return state == StartState.SOURCES || state == StartState.EPIC_SOURCES || state == StartState.CHOOSE
+                            || state == StartState.EPIC_ADOPT;
     }
 }

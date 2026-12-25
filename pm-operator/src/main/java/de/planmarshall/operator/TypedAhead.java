@@ -75,22 +75,33 @@ class TypedAhead {
         if (terminal.getType().startsWith(Terminal.TYPE_DUMB)) {
             return List.of();
         }
+        var lines = new ArrayList<String>();
+        var line = new StringBuilder();
         var attributes = terminal.enterRawMode();
         try {
-            return take(terminal.reader(), attributes);
+            if (take(terminal.reader(), attributes, lines, line)) {
+                lines.add(line.toString());
+            }
         } catch (IOException _) {
-            // An input that cannot be read holds nothing to keep; the read that follows reports it.
-            return List.of();
+            // What was read until then is kept; the read that follows reports the input.
+            if (!line.isEmpty()) {
+                lines.add(line.toString());
+            }
         } finally {
             terminal.setAttributes(attributes);
         }
+        return List.copyOf(lines);
     }
 
-    private static List<String> take(NonBlockingReader input, Attributes attributes) throws IOException {
+    /**
+     * @param lines takes the lines entered
+     * @param line  takes the part behind them
+     * @return whether anything was typed
+     */
+    private static boolean take(NonBlockingReader input, Attributes attributes, List<String> lines,
+                        StringBuilder line) throws IOException {
         var interrupt = attributes.getControlChar(Attributes.ControlChar.VINTR);
         var end = attributes.getControlChar(Attributes.ControlChar.VEOF);
-        var lines = new ArrayList<String>();
-        var line = new StringBuilder();
         var typed = false;
         var afterReturn = false;
         var key = input.peek(WAIT_MILLIS);
@@ -110,10 +121,7 @@ class TypedAhead {
             afterReturn = key == '\r';
             key = input.peek(WAIT_MILLIS);
         }
-        if (typed) {
-            lines.add(line.toString());
-        }
-        return List.copyOf(lines);
+        return typed;
     }
 
     /** Drops the rest of a key that sends a sequence, such as an arrow key: it is no text. */

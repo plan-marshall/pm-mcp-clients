@@ -78,6 +78,10 @@ the area `operator`:
 |Nothing accepted: what you typed before the proposal is kept for your next message.   {yes}) yes   {key}) reject   {leave}) leave
 |Nichts angenommen: Was du vor dem Vorschlag getippt hast, bleibt für deine nächste Nachricht.   {yes}) ja   {key}) lehne ab   {leave}) verlassen
 
+|`operator.actions.chat.held_not_sent`
+|Not sent, because the chat is over: {text}
+|Nicht gesendet, weil der Chat zu Ende ist: {text}
+
 |`operator.actions.chat.reject`
 |reject
 |lehne ab

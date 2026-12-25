@@ -25,6 +25,25 @@ export function committedWork(
 }
 
 /**
+ * @param state the state id of an entry
+ * @returns whether the entry stands at the ready step of a plan or of an epic
+ */
+export function isReady(state: string): boolean {
+  return state === 'start.ready' || state === 'start-epic.ready';
+}
+
+/** The reasons that refuse the id itself, so the same id is refused again. */
+const REFUSES_ID: ReadonlySet<string> = new Set(['plan_id_taken', 'epic_pointer_mismatch']);
+
+/**
+ * @param refusal why the runtime created nothing
+ * @returns whether the id is what was refused
+ */
+export function refusesId(refusal: StartCommitRefusal): boolean {
+  return REFUSES_ID.has(refusal.reason);
+}
+
+/**
  * @param translate the catalogue lookup
  * @param refusal why the runtime created nothing
  * @returns the cause: the runtime's detail, or the reason's own sentence where the detail names no

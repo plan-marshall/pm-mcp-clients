@@ -56,9 +56,11 @@ class ChatReadBackTypeAheadTest {
     private static final String ACCEPT = "accept";
     private static final String REJECT = "reject";
     private static final String KEPT_EN =
-            "Nothing accepted: what you typed before the proposal is kept for your next message.";
+            "Nothing accepted: what you typed before the proposal is kept for your next message."
+                    + "   y) yes   r) reject   q) leave";
     private static final String KEPT_DE =
-            "Nichts angenommen: Was du vor dem Vorschlag getippt hast, bleibt f\u00fcr deine n\u00e4chste Nachricht.";
+            "Nichts angenommen: Was du vor dem Vorschlag getippt hast, bleibt f\u00fcr deine n\u00e4chste Nachricht."
+                    + "   j) ja   l) lehne ab   v) verlassen";
     private static final String PROPOSAL = """
             ,"proposal":{"turn_id":"T-3","reply_turn_id":"T-2","kind":"revision","summary":"Add a test",
              "before":"one test","after":"two tests","state":"open"}""";
@@ -68,6 +70,7 @@ class ChatReadBackTypeAheadTest {
     private final CopyOnWriteArrayList<String> acts = new CopyOnWriteArrayList<>();
     private final AtomicBoolean typedInGap = new AtomicBoolean();
     private final StringWriter printed = new StringWriter();
+    private String proposed = PROPOSAL;
     private RuntimeFixture fixture;
     private VirtualScreenTerminal term;
     private Thread runner;
@@ -105,14 +108,12 @@ class ChatReadBackTypeAheadTest {
 
         term.type("\n");
         var said = awaitPrinted(german ? KEPT_DE : KEPT_EN);
-        var keys = awaitPrinted(german ? "j) ja   l) lehne ab" : "y) yes   r) reject");
         var actsAfterEnter = List.copyOf(acts);
         term.type((german ? "l" : "r") + "\n");
         var kept = awaitRow(german ? "du" : "you", before);
 
         assertAll(what,
-                () -> assertTrue(said, "one line says that nothing was accepted: " + printed),
-                () -> assertTrue(keys, "the keys are named: " + printed),
+                () -> assertTrue(said, "one line says that nothing was accepted, with the keys: " + printed),
                 () -> assertEquals(List.of(), actsAfterEnter, "nothing is accepted"),
                 () -> assertTrue(kept, "the next first line shows what was typed: " + term.rawOutput()),
                 () -> assertEquals(List.of(REJECT), acts),
@@ -136,6 +137,27 @@ class ChatReadBackTypeAheadTest {
         assertAll(
                 () -> assertTrue(kept, term.rawOutput()),
                 () -> assertEquals(List.of(ACCEPT), acts));
+    }
+
+    @ParameterizedTest(name = "{0}: {1}")
+    @CsvSource(delimiter = '|', textBlock = """
+            en | y | Not sent, because the chat is over:
+            en | q | Not sent, because the chat is over:
+            de | j | Nicht gesendet, weil der Chat zu Ende ist:
+            """)
+    @DisplayName("an answer that ends the chat, and leaving it, print the held line that is not sent any more")
+    void heldLineIsPrintedWhenTheChatEnds(String locale, String answer, String notSent) throws Exception {
+        proposed = PROPOSAL.replace("\"revision\"", "\"answer\"");
+        var before = Generators.letterStrings(6, 12).next();
+        start(locale, "");
+        term.type(before);
+        assertTrue(term.awaitOutput(before, 1, 5000), term.rawOutput());
+        replyMayEnd.countDown();
+        assertTrue(awaitPrinted("de".equals(locale) ? "l) lehne ab" : "r) reject"), printed.toString());
+
+        term.type(answer + "\n");
+
+        assertTrue(awaitPrinted(notSent + " " + before), printed.toString());
     }
 
     @ParameterizedTest(name = "\"{0}\"")
@@ -215,11 +237,11 @@ class ChatReadBackTypeAheadTest {
                 acts.add(path.substring(path.lastIndexOf('/') + 1));
                 response.json(200, chat(""));
             } else if (path.endsWith("/chat")) {
-                var proposed = posted.size() == 1 && replyMayEnd.getCount() == 0 && acts.isEmpty();
-                if (proposed && typedInGap.compareAndSet(false, true)) {
+                var open = posted.size() == 1 && replyMayEnd.getCount() == 0 && acts.isEmpty();
+                if (open && typedInGap.compareAndSet(false, true)) {
                     term.type(inTheGap);
                 }
-                response.json(200, posted.size() > 1 ? answered() : chat(proposed ? PROPOSAL : ""));
+                response.json(200, posted.size() > 1 ? answered() : chat(open ? proposed : ""));
             } else {
                 response.send(404, null, "");
             }
