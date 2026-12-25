@@ -45,6 +45,13 @@ public final class StandardScenarios {
     public static final String FULLY_ONBOARDED = "fully-onboarded";
 
     /**
+     * A plan run of the size that work with the product really has: an epic whose plans run side by side, one of
+     * them with 45 tasks, ten runs of {@code finalize} and about 32 hours from its start to its merge, seen at twelve
+     * points of that time (UC-PLN-1, UC-PLN-4, UC-PLN-6, UC-CTL-2).
+     */
+    public static final String TYPICAL_RUN = "typical-run";
+
+    /**
      * The system and reports scenario: the reports inbox, plan completion reports, the runtime
      * lifecycle (drain, stop, restart), and cleanup (UC-PLN-6, UC-SYS-1..3).
      */
@@ -483,7 +490,7 @@ public final class StandardScenarios {
                     START_CHAT, START_FOLLOW_UP,
                     LESSON_SOURCE, GIT_SOURCES, DECOMPOSITION, DESIGNER, ENROLMENT,
                     INTENT_PLAN, INTENT_OUTLINE, INTENT_EPIC,
-                    OPERATOR_INTERACTION, PROJECTS_AND_START, REPORTS_AND_SYSTEM, FULLY_ONBOARDED))
+                    OPERATOR_INTERACTION, PROJECTS_AND_START, REPORTS_AND_SYSTEM, FULLY_ONBOARDED, TYPICAL_RUN))
             .flatMap(List::stream)
             .toList();
 }

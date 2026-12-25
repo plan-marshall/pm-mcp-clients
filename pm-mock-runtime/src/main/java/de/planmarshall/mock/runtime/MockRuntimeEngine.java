@@ -646,6 +646,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String PATH_PLAN_CHANGES_CONTENTS = PATH_PLAN_CHANGES + "." + FIXTURE_CONTENTS;
     private static final String FIXTURE_REPORTS = "reports";
     private static final String FIXTURE_COMPLETION_REPORTS = "completion_reports";
+    private static final String PATH_COMPLETION_REPORTS = PATH_RUNTIME_FACTS + FIXTURE_COMPLETION_REPORTS;
+    /** The member of a completion report that carries the time of its plan and the parts it consists of. */
+    private static final String FIXTURE_TIME = "time";
     private static final String FIXTURE_PROJECTS = "projects";
     private static final String FIXTURE_BEING_ADDED = "being_added";
     private static final String FIXTURE_IDENTITY_MARKS = "identity_marks";
@@ -888,6 +891,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final Object reportsLock = new Object();
     private final List<ReportItem> mockReports = new ArrayList<>();
     private final Map<String, PlanCompletionReport> completionReports = new ConcurrentHashMap<>();
+    /**
+     * The {@code time} object of a fixture's completion report by plan. The clients have asked the engine for it
+     * and {@link PlanCompletionReport} has no such member yet, so it is kept beside the decoded report and served
+     * as the scenario declares it.
+     */
+    private final Map<String, Map<String, Object>> completionReportTimes = new ConcurrentHashMap<>();
     private final Object planChangesLock = new Object();
     /** The answer of a plan's changes, guarded by {@link #planChangesLock}. */
     private final Map<String, PlanChangesAnswer> planChanges = new LinkedHashMap<>();
@@ -4786,7 +4795,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             readFixture(() -> ReportItem.fromMap(report), "facts.runtime.reports");
         }
         for (var report : fixtureObjects(fixture, FIXTURE_COMPLETION_REPORTS)) {
-            readFixture(() -> PlanCompletionReport.fromMap(report), "facts.runtime.completion_reports");
+            readFixture(() -> PlanCompletionReport.fromMap(report), PATH_COMPLETION_REPORTS);
         }
         for (var project : fixtureObjects(fixture, FIXTURE_PROJECTS)) {
             readFixture(() -> EnrolledProject.fromMap(project), "facts.runtime.projects");
@@ -7767,6 +7776,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
 
         completionReports.clear();
+        completionReportTimes.clear();
         if (seedCompletionReportsFromFixture(fixture)) {
             return;
         }
@@ -7881,9 +7891,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return false;
         }
         for (var entry : fixtureObjects(fixture, FIXTURE_COMPLETION_REPORTS)) {
-            var report = readFixture(() -> PlanCompletionReport.fromMap(entry),
-                    "facts.runtime.completion_reports");
+            var report = readFixture(() -> PlanCompletionReport.fromMap(entry), PATH_COMPLETION_REPORTS);
             completionReports.put(report.planId(), report);
+            var time = fixtureObject(entry, FIXTURE_TIME, PATH_COMPLETION_REPORTS + "." + FIXTURE_TIME);
+            if (time != null) {
+                completionReportTimes.put(report.planId(), time);
+            }
         }
         return true;
     }
@@ -8187,7 +8200,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         var report = completionReports.get(planId);
         if (report != null) {
-            response.json(200, report.toMap());
+            var body = new LinkedHashMap<>(report.toMap());
+            var time = completionReportTimes.get(planId);
+            if (time != null) {
+                body.put(FIXTURE_TIME, time);
+            }
+            response.json(200, body);
             return;
         }
         response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, "Completion report not found for plan: " + planId));

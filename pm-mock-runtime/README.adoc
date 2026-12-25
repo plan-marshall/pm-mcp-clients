@@ -411,7 +411,7 @@ To switch scenarios:
 
 === Bundled Scenarios
 
-The module ships with six canonical scenarios, the ones link:src/main/resources/scenarios/primary.txt[`primary.txt`] lists and the interactive launcher offers; the Java catalog (`de.planmarshall.mock.StandardScenarios`) and `start.sh` both read that file:
+The module ships with seven canonical scenarios, the ones link:src/main/resources/scenarios/primary.txt[`primary.txt`] lists and the interactive launcher offers; the Java catalog (`de.planmarshall.mock.StandardScenarios`) and `start.sh` both read that file:
 
 * `StandardScenarios.ONBOARDING` (`"onboarding"`): the guided and automatic machine onboarding, the machine's settings, and the entry with browser pairing, paired devices, the LAN listener, and the shared operator interaction (UC-ONB-1..10, UC-ENT-1..2).
 * `StandardScenarios.RUNNING_WORK` (`"running-work"`): running work across projects, plans, and epics, a plan's process and intent, decisions, and the control of plans and epics (UC-PLN-1..6, UC-CTL-1..5).
@@ -419,12 +419,47 @@ The module ships with six canonical scenarios, the ones link:src/main/resources/
 * `StandardScenarios.REPORTS_AND_SYSTEM` (`"reports-and-system"`): the reports inbox, plan completion reports, the runtime lifecycle (drain, stop, restart), and cleanup and kept items (UC-PLN-6, UC-SYS-1..3).
 * `StandardScenarios.DESIGNER` (`"designer"`): the process designer with installed units at every level, the catalogue of building blocks, validation findings, placing, and removing (UC-PLN-3).
 * `StandardScenarios.FULLY_ONBOARDED` (`"fully-onboarded"`): the showroom. One fully onboarded machine with every operator domain populated at once (projects, running work, decisions, reports, system, settings, start, designer, and the event stream), so both clients can be walked end to end without switching scenarios.
+* `StandardScenarios.TYPICAL_RUN` (`"typical-run"`): a plan run of the size real work has, to see both clients with it (UC-PLN-1, UC-PLN-4, UC-PLN-6, UC-CTL-2). The epic `offline-bookings` has four plans side by side; its plan `offline-queue` has the units and state names of the engine's catalogue at their real depth, 45 tasks of which 30 come from loop-backs, ten runs of `finalize`, and about 32 hours from its start to its merge. See <<typical-run>>.
 
 A state is a jump target where the engine applies the operator facts it carries: `POST /mock/goto/<state>` enters it and re-seeds its control state (plans, epics, holds, settings, chats, reviews), its decisions, reports, projects, start entry, system lifecycle, cleanup job, and its designer registry (units, catalogue blocks, and enrolled projects merged over `designer.ready`, clearing prior in-memory designer edits; reset restores the scenario's start state) — so the views those facts concern show the state, not the scenario's start.
 
 A case is a state of one of these files. `<scenario>#<state>` starts in it, and `ScenarioRegistry` resolves the case names (`status-only`, `onboarding-happy`, `web-pairing`, the onboarding harness cases, and the per-flow cases) to their states.
 
 `StandardScenarios.ALL` provides an unmodifiable list of all delivered standard scenario names.
+
+[#typical-run]
+=== The Typical Run
+
+`typical-run.json` is generated and never edited by hand. The scripts in link:scripts/typical-run[`scripts/typical-run`] play one run of the plan on a clock of their own and cut it at twelve instants, so the process, the timeline, the bounds, the open items and the time of a state all come from the same history and agree with each other:
+
+* `simulation.py`: the units with their states, the clock, the tasks and jobs, the waits with their reasons, and what a cut of the run serves.
+* `story.py`: what happens in the run: the deliverables, the tasks, the loop-backs and the plans beside it.
+* `typical_run.py`: the states of the scenario; it writes the file.
+
+[source,bash]
+----
+python3 -B pm-mock-runtime/scripts/typical-run/typical_run.py
+----
+
+[cols="1m,3"]
+|===
+|State |What the plan does
+
+|execute.early |An early task of `execute` is with a model
+|decision.while-build-runs |A decision has waited for hours while a build still runs
+|execute.build-running |A build on this machine runs
+|finalize.concurrent-wait |CI, the analysis and two review bots are waited for at once
+|plan.paused |The operator paused the plan
+|loop-back.third |The third loop-back is being worked on
+|machine.slept |The machine woke up after a night asleep
+|plan.held |The plan is held until the operator acts
+|merge.mutex |The merge waits behind another plan
+|ended.merged |The plan has landed, with its completion report
+|ended.handed-back |The plan ended with its pull request handed back
+|time.unmeasured |As `ended.merged`, and the time asleep was not measured
+|===
+
+The scenario serves members the contract does not have yet: `time` of a plan and of its completion report, the short `time` of a row, `bounds`, the timeline, and per node its entry and exit times and the origin of its tasks. They follow what the clients have asked the engine for (entry `T-1` of `doc/input_from_clients.adoc` in `plan-marshall/plan-marshall-documentation`); where the engine answers otherwise, the scripts change with it. `TypicalRunScenarioTest` checks for every state that the parts of the time add up, that every open wait has its step and its entry in the timeline, and that every state is one of the engine's catalogue, whose names `src/test/resources/engine-state-catalogue.txt` lists with the commit they were read at.
 
 == Extending the Mock Runtime
 

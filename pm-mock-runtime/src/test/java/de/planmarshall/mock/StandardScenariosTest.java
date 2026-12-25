@@ -68,11 +68,11 @@ class StandardScenariosTest {
     }
 
     @Test
-    @DisplayName("defines exactly the six canonical primary scenarios")
-    void shouldDefineSixPrimaryScenarios() {
-        assertEquals(6, StandardScenarios.PRIMARY_SCENARIOS.size());
+    @DisplayName("defines exactly the seven canonical primary scenarios")
+    void shouldDefineSevenPrimaryScenarios() {
+        assertEquals(7, StandardScenarios.PRIMARY_SCENARIOS.size());
         assertEquals(StandardScenarios.PRIMARY_SCENARIOS, List.of("onboarding", "running-work", "projects-and-start",
-                "reports-and-system", "designer", "fully-onboarded"));
+                "reports-and-system", "designer", "fully-onboarded", "typical-run"));
         assertEquals("projects-and-start", StandardScenarios.PROJECTS_AND_START);
         assertEquals("reports-and-system", StandardScenarios.REPORTS_AND_SYSTEM);
         assertEquals("fully-onboarded", StandardScenarios.FULLY_ONBOARDED);

@@ -6,3 +6,4 @@ projects-and-start
 reports-and-system
 designer
 fully-onboarded
+typical-run
