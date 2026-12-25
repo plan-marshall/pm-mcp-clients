@@ -607,7 +607,7 @@ class StartDialogueTest {
                             () -> assertTrue(rendered.contains(
                                                                     "Chat · a new plan in " + PROJECT + " · with refine · the request"),
                                                 rendered),
-                            () -> assertTrue(rendered.contains("an empty first line leaves it"), rendered),
+                            () -> assertTrue(rendered.contains("an empty line leaves it"), rendered),
                             () -> assertTrue(rendered.contains("What did you understand, and what is unclear?"),
                                                 rendered),
                             () -> assertTrue(rendered.contains("A provider that reads Codeberg issues"), rendered),

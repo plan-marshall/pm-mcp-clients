@@ -20,7 +20,7 @@ Status: `AGREED`. The terminal's part of what a chat knows and shows: what the r
 [source,text]
 ----
 pm › plan chat fix-relay
-Chat · fix-relay · with replan · the whole plan          an empty first line leaves it
+Chat · fix-relay · with replan · the whole plan          an empty line leaves it
   replan knows: the description, 17 tasks, phase execute, version 7 · as of 10:42
   Ask replan about the whole plan.
   1) What is the riskiest open task?   2) Propose an additional test.   3) Why is it in this phase?
