@@ -53,7 +53,7 @@
 
   const role = fromStore(runtimeStore);
   const onMachine = $derived(usableMethods(role.current.machineSpeech));
-  const allowed = $derived(project ? $projectMethodsStore[project] : 'machine');
+  const allowed = $derived(project ? $projectMethodsStore.get(project) : 'machine');
   const usable = $derived(allowedByProject(onMachine, allowed));
   const method = $derived(chosenMethod(usable, $voiceMethodStore));
 

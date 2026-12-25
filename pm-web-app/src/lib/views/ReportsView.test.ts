@@ -549,7 +549,13 @@ describe('ReportsView component', () => {
   });
 
   it.each([
-    ['rep-0142', '/api/v1/plans/fix-relay/completion', 'report', 'selectedReportDetailPlanId', 'fix-relay'],
+    [
+      'rep-0142',
+      '/api/v1/plans/fix-relay/completion',
+      'report',
+      'selectedReportDetailPlanId',
+      'fix-relay',
+    ],
     ['rep-0144', '/api/v1/epics/relay-hardening', 'epic', 'selectedEpicId', 'relay-hardening'],
   ] as const)(
     "opens the view the mock's report %s names as its detail %s",
@@ -569,6 +575,75 @@ describe('ReportsView component', () => {
 
       expect(get(runtimeStore).currentRoute).toBe(route);
       expect(get(runtimeStore)[selected]).toBe(subject);
+    },
+  );
+
+  it.each([
+    [
+      'plan.ended',
+      '/api/v1/plans/relay%20auth/completion',
+      'report',
+      { selectedReportDetailPlanId: 'relay auth' },
+    ],
+    ['task.off_track', '/api/v1/plans/relay-auth', 'plan', { selectedPlanId: 'relay-auth' }],
+    ['plan.ended', '/api/v1/epics/relay-metrics', 'epic', { selectedEpicId: 'relay-metrics' }],
+    ['epic.ended', '/api/v1/projects/pm-mcp-core', 'project', { selectedProjectId: 'pm-mcp-core' }],
+    [
+      'decision.closed_elsewhere',
+      '/api/v1/plans/relay-auth/decisions/Q-009',
+      'plan',
+      { selectedPlanId: 'relay-auth' },
+    ],
+    [
+      'decision.closed_elsewhere',
+      '/api/v1/epics/relay-metrics/decisions/Q-009',
+      'epic',
+      { selectedEpicId: 'relay-metrics' },
+    ],
+    ['decision.closed_elsewhere', '/api/v1/decisions/Q-009', 'decisions', {}],
+    ['source.flagged', '/api/v1/sources/codeberg-issues', 'start', {}],
+  ])(
+    'opens for %s the view its detail %s names, not one of its origin',
+    async (kind, detail, route, selected) => {
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+        items: [
+          {
+            id: 'rep-0300',
+            from: { project: 'pm-mcp-clients', epic: 'relay-hardening', plan: 'fix-relay' },
+            kind,
+            subject: 'a report',
+            created_at: '2026-10-16T09:00:00Z',
+            created: 'today 09:00',
+            detail,
+          },
+        ],
+        unread_count: 1,
+        has_older: false,
+        older_count: 0,
+      });
+
+      render(ReportsView);
+      await fireEvent.click(await screen.findByRole('button', { name: /Show the details/i }));
+
+      expect(get(runtimeStore)).toMatchObject({ currentRoute: route, ...selected });
+    },
+  );
+
+  it.each(['plan report fix-relay', '/api/v1/runtime', '/api/v1/plans/%E0%A4%A/completion'])(
+    'offers no details for the detail %s, which names no view',
+    async (detail) => {
+      const report = mockedReports().find((candidate) => candidate.id === 'rep-0142')!;
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+        items: [normaliseReportItem({ ...report, detail })],
+        unread_count: 1,
+        has_older: false,
+        older_count: 0,
+      });
+
+      render(ReportsView);
+
+      await waitFor(() => expect(document.querySelectorAll('.report-card')).toHaveLength(1));
+      expect(screen.queryByRole('button', { name: /Show the details/i })).not.toBeInTheDocument();
     },
   );
 
@@ -1156,7 +1231,11 @@ describe('ReportsView component', () => {
     // failure; the operator closes the detail meanwhile, so nothing is left to keep the row for.
     eventHandler?.('report.read', { report_id: 'rep-0142' });
     await tick();
-    runtimeStore.update((s) => ({ ...s, selectedReportDetailPlanId: null, selectedReportId: null }));
+    runtimeStore.update((s) => ({
+      ...s,
+      selectedReportDetailPlanId: null,
+      selectedReportId: null,
+    }));
     await tick();
 
     rejectMarkAll(new Error('mark all failed'));
@@ -1276,7 +1355,11 @@ describe('ReportsView component', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('Failed to mark all reports read');
     });
 
-    runtimeStore.update((s) => ({ ...s, selectedReportDetailPlanId: null, selectedReportId: null }));
+    runtimeStore.update((s) => ({
+      ...s,
+      selectedReportDetailPlanId: null,
+      selectedReportId: null,
+    }));
     await tick();
     // The single read is still in flight, so its row stays until that outcome is known.
     expect(document.querySelector('[data-report-id="rep-0142"]')).not.toBeNull();
@@ -1356,7 +1439,11 @@ describe('ReportsView component', () => {
     });
 
     // The operator closes the detail before the read request settles.
-    runtimeStore.update((s) => ({ ...s, selectedReportDetailPlanId: null, selectedReportId: null }));
+    runtimeStore.update((s) => ({
+      ...s,
+      selectedReportDetailPlanId: null,
+      selectedReportId: null,
+    }));
     await tick();
     expect(document.querySelector('.completion-report')).toBeNull();
     expect(screen.getByText('Ended: merged (#214)')).toBeInTheDocument();
@@ -1387,7 +1474,11 @@ describe('ReportsView component', () => {
     await waitFor(() => {
       expect(document.querySelector('.report-title')).not.toBeNull();
     });
-    runtimeStore.update((s) => ({ ...s, selectedReportDetailPlanId: null, selectedReportId: null }));
+    runtimeStore.update((s) => ({
+      ...s,
+      selectedReportDetailPlanId: null,
+      selectedReportId: null,
+    }));
     await tick();
     expect(screen.getByText('Ended: merged (#214)')).toBeInTheDocument();
 
@@ -1734,11 +1825,15 @@ describe('ReportsView component', () => {
     expect(cards).toHaveLength(2);
     const menuNames = cards.map(
       (card) =>
-        within(card).getByRole('button', { name: /Report actions/i }).getAttribute('aria-label') ?? '',
+        within(card)
+          .getByRole('button', { name: /Report actions/i })
+          .getAttribute('aria-label') ?? '',
     );
     const toggleNames = cards.map(
       (card) =>
-        within(card).getByRole('button', { name: /Show the text/i }).getAttribute('aria-label') ?? '',
+        within(card)
+          .getByRole('button', { name: /Show the text/i })
+          .getAttribute('aria-label') ?? '',
     );
 
     expect(menuNames.filter((name) => name.includes('fix-relay'))).toHaveLength(1);
@@ -2352,7 +2447,11 @@ describe('ReportsView component', () => {
     expect(screen.getByText('Ended: merged (#214)')).toBeInTheDocument();
 
     // Close detail
-    runtimeStore.update((s) => ({ ...s, selectedReportDetailPlanId: null, selectedReportId: null }));
+    runtimeStore.update((s) => ({
+      ...s,
+      selectedReportDetailPlanId: null,
+      selectedReportId: null,
+    }));
     await tick();
 
     // Retained row is now flushed from list
@@ -2615,7 +2714,10 @@ describe('ReportsView component', () => {
       vi.spyOn(apiClient, 'getReports').mockResolvedValue({
         ...mockPage,
         items: [
-          { ...mockReports[0]!, from: { ...mockReports[0]!.from, project_mark: CL, epic_mark: RH } },
+          {
+            ...mockReports[0]!,
+            from: { ...mockReports[0]!.from, project_mark: CL, epic_mark: RH },
+          },
           { ...mockReports[1]!, from: { ...mockReports[1]!.from, project_mark: CL } },
           { ...mockReports[2]!, from: { ...mockReports[2]!.from, project_mark: CR } },
         ],
@@ -2678,7 +2780,10 @@ describe('ReportsView component', () => {
       return {
         ...mockPage,
         items: [
-          { ...mockReports[0]!, from: { ...mockReports[0]!.from, project_mark: project, epic_mark: epic } },
+          {
+            ...mockReports[0]!,
+            from: { ...mockReports[0]!.from, project_mark: project, epic_mark: epic },
+          },
           { ...mockReports[1]!, from: { ...mockReports[1]!.from, project_mark: project } },
           mockReports[2]!,
         ],
@@ -2915,10 +3020,18 @@ describe('ReportsView component', () => {
       expect(subject).toHaveClass('report-card__subject--unread');
 
       // Verify fixed slot order in document order: KindMark -> subject -> StatusLabel -> time -> RowMenu
-      expect(kindMark.compareDocumentPosition(subject) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(subject.compareDocumentPosition(statusLabel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(statusLabel.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(time.compareDocumentPosition(menuTrigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(
+        kindMark.compareDocumentPosition(subject) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        subject.compareDocumentPosition(statusLabel) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        statusLabel.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        time.compareDocumentPosition(menuTrigger) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
 
       // Project-level report shows project KindMark
       const projectCard = document.querySelector('[data-report-id="rep-0131"]') as HTMLElement;
@@ -3001,7 +3114,9 @@ describe('ReportsView component', () => {
       await fireEvent.input(filter, { target: { value: 'unmatched-query-xyz' } });
       const filterEmpty = await screen.findByTestId('report-filter-empty');
       expect(within(filterEmpty).getByRole('heading', { level: 2 })).toBeInTheDocument();
-      expect(filterEmpty.querySelector('.empty-state__mark [data-icon="act.search"]')).not.toBeNull();
+      expect(
+        filterEmpty.querySelector('.empty-state__mark [data-icon="act.search"]'),
+      ).not.toBeNull();
       expect(filterEmpty).toHaveTextContent('No loaded report matches the filter.');
       unmount();
 

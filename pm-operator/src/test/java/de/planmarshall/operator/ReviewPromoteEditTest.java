@@ -404,6 +404,7 @@ class ReviewPromoteEditTest {
         private final Map<String, String> states = new LinkedHashMap<>();
         private final Map<String, String> kinds = new LinkedHashMap<>();
         private final Set<String> refused = new HashSet<>();
+        private final AtomicInteger refusedFinishes = new AtomicInteger();
 
         /** Puts an open item with its proposal into the review; {@code null} is an item without one. */
         private void open(String id, String kind) {
@@ -446,6 +447,10 @@ class ReviewPromoteEditTest {
                         return;
                     }
                     states.put(id, "kept");
+                }
+                if (path.endsWith("/review/commit") && refusedFinishes.getAndDecrement() > 0) {
+                    response.json(409, "{\"error\":{\"code\":\"conflict\",\"message\":\"the ledger moved\"}}");
+                    return;
                 }
                 response.json(200, remaining(register));
             });
@@ -527,6 +532,42 @@ class ReviewPromoteEditTest {
                                 () -> assertEquals(List.of(), acts(server)));
         }
 
+        @ParameterizedTest(name = "with the proposal {0}")
+        @CsvSource({"keep, f", "'', y"})
+        @DisplayName("a refused Finish is said and leaves the review open, also where every item is decided")
+        void refusedFinishDoesNotEndTheReview(String kind, String first) throws Exception {
+            open("F-1", "keep");
+            if (kind.isEmpty()) {
+                states.put("F-1", "kept");
+            }
+            refusedFinishes.set(1);
+            var server = serveItems("findings");
+            var again = "f".equals(first) ? "f\ny\n" : "y\n";
+
+            assertEquals(0, run("en_US.UTF-8", again + again));
+
+            var text = out.toString();
+            assertAll(
+                                () -> assertEquals(2, server.requests().stream()
+                                                    .filter(request -> request.target().endsWith("/review/commit")).count(), text),
+                                () -> assertTrue(text.contains("The review act did not go through: "), text),
+                                () -> assertEquals(1, text.lines().filter(line -> line.contains("written to the ledger")).count(),
+                                                    text));
+        }
+
+        @Test
+        @DisplayName("a no after a refused Finish leaves the review")
+        void noAfterARefusedFinishLeaves() throws Exception {
+            open("F-1", "keep");
+            states.put("F-1", "kept");
+            refusedFinishes.set(1);
+            serveItems("findings");
+
+            assertEquals(0, run("en_US.UTF-8", "y\nn\n"));
+
+            assertFalse(out.toString().contains("written to the ledger"), out.toString());
+        }
+
         @Test
         @DisplayName("prints why an act was refused, goes on with the next item, and asks the refused one again")
         void refusedActDoesNotEndTheReview() throws Exception {
@@ -540,7 +581,7 @@ class ReviewPromoteEditTest {
             var text = out.toString();
             assertAll(
                                 () -> assertEquals(2, acts(server).size(), text),
-                                () -> assertTrue(text.contains("The review act did not go through: "), text),
+                                () -> assertTrue(text.contains("F-1: the review act did not go through: "), text),
                                 () -> assertFalse(text.contains("F-1 kept"), text),
                                 () -> assertTrue(text.contains("F-2 kept as a finding"), text),
                                 () -> assertTrue(text.contains("1 of 2 decided"), text));
@@ -560,7 +601,7 @@ class ReviewPromoteEditTest {
             var act = "/review/F-1/disposition {\"disposition\":\"dropped\",\"reason\":\"" + reason + "\"}";
             assertAll(
                                 () -> assertEquals(List.of(act, act), acts(server), text),
-                                () -> assertTrue(text.contains("The review act did not go through: "), text),
+                                () -> assertTrue(text.contains("F-1: the review act did not go through: "), text),
                                 () -> assertTrue(text.contains("Why do you drop it? [" + reason + "]"), text),
                                 () -> assertTrue(text.contains("F-1 dropped"), text));
         }

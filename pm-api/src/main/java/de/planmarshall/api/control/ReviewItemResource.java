@@ -69,14 +69,15 @@ public record ReviewItemResource(
      * has none, since its draft is read before it is staged; neither has one without a proposal, with
      * one this client does not know, or a watch proposed for the watches.
      *
+     * @param reviewed the register under review, {@code findings} or {@code watches}
      * @return the disposition, or {@code null} where the item stays open
      */
-    public @Nullable ReviewDisposition acceptedDisposition() {
+    public @Nullable ReviewDisposition acceptedDisposition(String reviewed) {
         var kind = proposal != null ? proposal.knownKind() : null;
         if (kind == null) {
             return null;
         }
-        var findings = DEFAULT_REGISTER.equals(register);
+        var findings = DEFAULT_REGISTER.equals(reviewed);
         return switch (kind) {
             case KEEP -> findings ? ReviewDisposition.KEPT : ReviewDisposition.WATCH;
             case DROP -> ReviewDisposition.DROPPED;

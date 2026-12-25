@@ -194,6 +194,14 @@ class SpeechRoleScenarioTest {
             assertEquals(REVIEW, state().get("state"));
         }
 
+        /** Walks the role with two methods, so that a project has one to narrow away. */
+        void allowBrowserAndLocal() throws Exception {
+            assertEquals(CONSENT, choose("\"browser\",\"local\"", MODEL, "").get("state"));
+            answer(YES_REMEMBER);
+            answer(YES_REMEMBER);
+            assertEquals(REVIEW, state().get("state"));
+        }
+
         SpeechRole role() throws IOException {
             var machine = json(send(HttpRequest.get("/api/v1/machine")));
             return SpeechRole.fromMap(Objects.requireNonNull(JsonTree.asObject(machine.get("speech"))));
@@ -980,7 +988,7 @@ class SpeechRoleScenarioTest {
         @DisplayName("refuses a method the project narrows away, and takes it for another project")
         void shouldRefuseAMethodTheProjectNarrowsAway() throws Exception {
             try (var session = Session.onboarding()) {
-                session.allow(SpeechMethod.LOCAL, MODEL, "", YES_REMEMBER);
+                session.allowBrowserAndLocal();
 
                 var narrowed = session.transcribe(SpeechMethod.LOCAL, "docs", null, speech());
                 var other = session.transcribe(SpeechMethod.LOCAL, Generators.letterStrings(5, 9).next(), null,
@@ -996,18 +1004,18 @@ class SpeechRoleScenarioTest {
         void shouldServeTheMethodsInTheConfiguration() throws Exception {
             try (var session = Session.onboarding()) {
                 assertEquals(List.of(), session.methods(null).get("value"));
-                session.allow(SpeechMethod.LOCAL, MODEL, "", YES_REMEMBER);
+                session.allowBrowserAndLocal();
 
                 var machine = session.methods(null);
                 var project = session.methods("docs");
                 var other = session.methods(Generators.letterStrings(5, 9).next());
 
                 assertAll(
-                        () -> assertEquals(List.of("local"), machine.get("value")),
+                        () -> assertEquals(List.of("browser", "local"), machine.get("value")),
                         () -> assertEquals("machine", machine.get("origin")),
                         () -> assertEquals(List.of("browser"), project.get("value")),
                         () -> assertEquals("project", project.get("origin")),
-                        () -> assertEquals(List.of("local"), other.get("value")),
+                        () -> assertEquals(List.of("browser", "local"), other.get("value")),
                         () -> assertEquals("machine", other.get("origin")));
             }
         }
@@ -1018,13 +1026,32 @@ class SpeechRoleScenarioTest {
             var project = Generators.letterStrings(5, 9).next();
             var path = "/api/v1/config/project/transcribe.methods?project=" + project;
             try (var session = Session.onboarding()) {
-                session.allow(SpeechMethod.LOCAL, MODEL, "", YES_REMEMBER);
+                session.allowBrowserAndLocal();
 
-                var written = session.send(HttpRequest.json("PUT", path, "{\"value\":[\"provider\"],\"revision\":0}"));
+                var written = session.send(HttpRequest.json("PUT", path, "{\"value\":[\"browser\"],\"revision\":0}"));
                 assertEquals(200, written.status(), written.bodyText());
-                assertEquals(List.of("provider"), session.methods(project).get("value"));
+                assertEquals(List.of("browser"), session.methods(project).get("value"));
                 assertNotAllowed(session, session.transcribe(SpeechMethod.LOCAL, project, null, speech()),
                         "The project does not allow the method local");
+            }
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"[\"provider\"]", "[\"local\",\"provider\"]", "[\"local\",\"local\"]", "[]", "\"local\"", "null"})
+        @DisplayName("takes from a project only a subset of what the machine allows")
+        void shouldRefuseAProjectThatWidensTheMethods(String value) throws Exception {
+            var project = Generators.letterStrings(5, 9).next();
+            try (var session = Session.onboarding()) {
+                session.allowBrowserAndLocal();
+
+                var written = session.send(HttpRequest.json("PUT",
+                        "/api/v1/config/project/transcribe.methods?project=" + project,
+                        "{\"value\":" + value + ",\"revision\":0}"));
+
+                assertAll(
+                        () -> assertEquals(400, written.status(), written.bodyText()),
+                        () -> assertEquals("invalid_arguments", session.json(written).get("error")),
+                        () -> assertEquals("machine", session.methods(project).get("origin")));
             }
         }
 

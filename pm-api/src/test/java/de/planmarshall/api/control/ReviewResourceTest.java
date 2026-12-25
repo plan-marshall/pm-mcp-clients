@@ -72,16 +72,16 @@ class ReviewResourceTest {
             "move_to_watches, findings, WATCH", "move_to_watches, watches,", "promote, findings,", "merge, findings,"})
     @DisplayName("Should name the disposition a proposal stands for, and none where the item stays open")
     void shouldNameTheAcceptedDisposition(String kind, String register, ReviewDisposition accepted) {
-        var item = new ReviewItemResource(text(), register, text(), List.of(), text(), null, null,
+        var item = new ReviewItemResource(text(), null, text(), List.of(), text(), null, null,
                 new ReviewProposal(kind, text()));
 
-        assertEquals(accepted, item.acceptedDisposition());
+        assertEquals(accepted, item.acceptedDisposition(register));
     }
 
     @Test
     @DisplayName("Should name no disposition for an item without a proposal")
     void shouldNameNoDispositionWithoutAProposal() {
-        assertNull(item(text(), "open").acceptedDisposition());
+        assertNull(item(text(), "open").acceptedDisposition("findings"));
     }
 
     private static ReviewItemResource item(String id, String state) {
