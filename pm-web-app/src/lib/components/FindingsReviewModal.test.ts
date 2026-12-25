@@ -1,9 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { render, screen, fireEvent, within } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import FindingsReviewModal from './FindingsReviewModal.svelte';
 import type { ReviewResource } from '../api/client';
+import { currentLocale, messagesStore } from '../i18n';
+import { loadMessages } from '../../test/catalogue-fixture';
 import { allowDictation } from '../test/voice';
 
 describe('FindingsReviewModal component', () => {
@@ -23,7 +25,7 @@ describe('FindingsReviewModal component', () => {
         origin: 'landing of relay-reconnect (#211)',
         trust: 'trusted',
         state: 'open',
-        proposal: 'Promote to a plan: it needs a change across two modules',
+        proposal: { kind: 'promote', rationale: 'it needs a change across two modules' },
       },
       {
         item_id: 'F-0005',
@@ -107,7 +109,9 @@ describe('FindingsReviewModal component', () => {
       screen.getByTestId('review-item-F-0004').querySelector('.status-label--attention'),
     ).not.toBeNull();
     // In a list the state takes the fixed slot, so the dots stand one under the other.
-    expect(screen.getByTestId('review-item-F-0004').querySelector('.status-label--fixed')).not.toBeNull();
+    expect(
+      screen.getByTestId('review-item-F-0004').querySelector('.status-label--fixed'),
+    ).not.toBeNull();
     expect(document.querySelectorAll('.btn--secondary').length).toBeGreaterThanOrEqual(5);
     // One primary act: Finish.
     const primaries = document.querySelectorAll('.btn--primary');
@@ -210,7 +214,9 @@ describe('FindingsReviewModal component', () => {
     expect(screen.getByTestId('review-origin')).toHaveTextContent(
       'landing of relay-reconnect (#211)',
     );
-    expect(screen.getByTestId('review-proposal')).toHaveTextContent('Promote to a plan');
+    expect(screen.getByTestId('review-proposal')).toHaveTextContent(
+      'promote to a plan · it needs a change across two modules',
+    );
   });
 
   it('marks an item from outside the machine and shows its text only', async () => {
@@ -225,7 +231,10 @@ describe('FindingsReviewModal component', () => {
   });
 
   it('draws the selected row of the register in the brand colours', () => {
-    const content = fs.readFileSync(path.resolve(__dirname, './FindingsReviewModal.svelte'), 'utf-8');
+    const content = fs.readFileSync(
+      path.resolve(__dirname, './FindingsReviewModal.svelte'),
+      'utf-8',
+    );
 
     expect(content).toMatch(
       /\.review-modal__row :global\(\.btn\[aria-current='true'\]\)\s*\{[^}]*border-color:\s*var\(--color-brand\)/,
@@ -447,11 +456,105 @@ describe('FindingsReviewModal component', () => {
     expect(onStagePlan).toHaveBeenCalled();
   });
 
+  /** The review with one open item of each proposal, one of an unknown kind and one without. */
+  function reviewOfEach(): ReviewResource {
+    const kinds = ['keep', 'drop', 'move_to_watches', 'promote', 'merge', null];
+    return {
+      ...review,
+      items: kinds.map((kind, index) => ({
+        ...review.items[0],
+        item_id: `F-000${index}`,
+        statement: `statement ${index}`,
+        proposal: kind === null ? null : { kind, rationale: `rationale ${index}` },
+      })),
+    };
+  }
+
+  it.each([
+    [
+      'en',
+      [
+        'F-0000 statement 0 keep · rationale 0',
+        'F-0001 statement 1 drop · rationale 1',
+        'F-0002 statement 2 move to the watches · rationale 2',
+        'F-0003 statement 3 promote to a plan · stays open · rationale 3',
+        'F-0004 statement 4 no proposal · stays open',
+        'F-0005 statement 5 no proposal · stays open',
+      ],
+      'Take the proposal for these 3 items?',
+    ],
+    [
+      'de',
+      [
+        'F-0000 statement 0 behalten · rationale 0',
+        'F-0001 statement 1 verwerfen · rationale 1',
+        'F-0002 statement 2 zu den Beobachtungen verschieben · rationale 2',
+        'F-0003 statement 3 zu einem Plan machen · bleibt offen · rationale 3',
+        'F-0004 statement 4 kein Vorschlag · bleibt offen',
+        'F-0005 statement 5 kein Vorschlag · bleibt offen',
+      ],
+      'Den Vorschlag für diese 3 Einträge übernehmen?',
+    ],
+  ] as Array<['en' | 'de', string[], string]>)(
+    'lists each remaining item with its proposal before the one confirmation (%s)',
+    async (locale, lines, question) => {
+      currentLocale.set(locale);
+      messagesStore.set(loadMessages(locale));
+      try {
+        render(FindingsReviewModal, {
+          props: { epicId: 'relay-hardening', review: reviewOfEach(), open: true },
+        });
+
+        await fireEvent.click(screen.getByTestId('review-accept-remaining'));
+
+        const confirm = screen.getByTestId('review-remaining-confirm');
+        const rows = within(confirm).getAllByRole('listitem');
+        expect(rows.map((row) => row.textContent?.replace(/\s+/g, ' ').trim())).toEqual(lines);
+        expect(confirm).toHaveTextContent(question);
+      } finally {
+        currentLocale.set('en');
+        messagesStore.set(loadMessages('en'));
+      }
+    },
+  );
+
+  it('asks nothing where the only proposal is a plan, and says that its draft is read first', async () => {
+    render(FindingsReviewModal, { props: { epicId: 'relay-hardening', review, open: true } });
+
+    await fireEvent.click(screen.getByTestId('review-accept-remaining'));
+
+    expect(screen.getByTestId('review-remaining-confirm')).toHaveTextContent(
+      '1 item is proposed for a plan and stays open: read its draft first.',
+    );
+    expect(screen.queryByTestId('review-remaining-yes')).not.toBeInTheDocument();
+  });
+
+  it('keeps the typed reason of a drop that was refused, and forgets it once the drop was taken', async () => {
+    const onDrop = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    render(FindingsReviewModal, {
+      props: { epicId: 'relay-hardening', review, open: true, onDrop },
+    });
+    const field = screen.getByTestId('review-drop-reason');
+    await fireEvent.input(field, { target: { value: 'fixed with the last landing' } });
+
+    await fireEvent.click(screen.getByTestId('review-drop'));
+    await waitFor(() => expect(onDrop).toHaveBeenCalledTimes(1));
+    expect(field).toHaveValue('fixed with the last landing');
+
+    await fireEvent.click(screen.getByTestId('review-drop'));
+    await waitFor(() => expect(field).toHaveValue(''));
+    expect(onDrop).toHaveBeenLastCalledWith('F-0004', 'fixed with the last landing');
+  });
+
   it('confirms which remaining proposals are accepted and commits the review', async () => {
     const onAcceptRemaining = vi.fn();
     const onCommit = vi.fn();
+    const one: ReviewResource = {
+      ...review,
+      items: [{ ...review.items[0], proposal: { kind: 'keep', rationale: 'still true' } }],
+    };
     render(FindingsReviewModal, {
-      props: { epicId: 'relay-hardening', review, open: true, onAcceptRemaining, onCommit },
+      props: { epicId: 'relay-hardening', review: one, open: true, onAcceptRemaining, onCommit },
     });
 
     await fireEvent.click(screen.getByTestId('review-accept-remaining'));

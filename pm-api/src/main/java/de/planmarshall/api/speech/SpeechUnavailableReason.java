@@ -25,6 +25,12 @@ public enum SpeechUnavailableReason {
     /** A local speech model was found and did not understand the sample of its check. */
     MODEL_CHECK_FAILED("model_check_failed"),
 
+    /**
+     * The engine runs no local model yet: the job launcher cannot refuse it an outbound connection, and
+     * a recording that is to stay on the machine is never given to a program that could send it.
+     */
+    LOCAL_TRANSCRIPTION_UNAVAILABLE("local_transcription_unavailable"),
+
     /** The credential of the speech provider is missing. */
     CREDENTIAL_MISSING("credential_missing");
 

@@ -345,15 +345,15 @@ The acts of a hold are those of the shared design (link:../shared/work-actions.a
 [source,text]
 ----
 pm › epic findings relay-hardening
-relay-hardening · findings review                         3 of 7 decided
+relay-hardening · findings review                         3 of 8 decided
 F-0004  Reconnect loses the last event                            open
   Statement   After a reconnect the relay resends from the stored cursor,
               but the cursor is written after the event is delivered.
   Rules       a fix must hold for every transport; covered by a test that
               drops the connection between delivery and cursor write
   Origin      landing of relay-reconnect (#211) · 5 d ago
-  Proposal    promote to a plan: it needs a change across two modules
-k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining 4   f) finish
+  Proposal    promote to a plan · it needs a change across two modules
+k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining 5   f) finish
 ›  e
   What should change?
   │ The rule should also name the SSE transport explicitly.
@@ -363,7 +363,7 @@ k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining
   - a fix must hold for every transport; …
   + a fix must hold for every transport, the SSE stream included; …
 Accept? [Enter]   i) instruct again   x) discard   ?   › ⏎
-k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining 4   f) finish
+k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining 5   f) finish
 ›  p
     ▶  the planning role drafts a plan from F-0004
   Plan  relay-cursor-after-delivery
@@ -383,37 +383,43 @@ Stage it? [Enter]   e) edit   b) back   ?   › ⏎
     ✓  F-0004 promoted: relay-cursor-after-delivery staged
 F-0005  Reconnect storms after a runtime restart                  open
   …
-k) keep   d) drop   p) promote   e) edit   h) chat   r) accept the remaining 3   f) finish
+k) keep   d) drop   p) promote   e) edit   h) chat   r) accept the remaining 4   f) finish
 ›  k
   Keep F-0005   1) as a finding ←   2) to the watches   › 2
     ✓  F-0005 moved to the watches
 F-0006  Relay ignores the proxy settings                          open · untrusted
   Statement   “The relay ignores HTTPS_PROXY; see the CI log …”
   Origin      review comment on #216 · 2 d ago
-k) keep   d) drop ←   p) promote   e) edit   h) chat   r) accept the remaining 2   f) finish
+k) keep   d) drop ←   p) promote   e) edit   h) chat   r) accept the remaining 3   f) finish
 ›  d
   Reason   › the relay never uses a proxy: it connects to the local runtime only
     ✓  F-0006 dropped
 F-0007  …
-k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining 1   f) finish
+k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining 2   f) finish
 ›  r
-  The remaining proposal:
-    F-0007  Cursor file not fsynced           promote to a plan
-Accept the remaining proposal? y) yes   n) no   ?   › y
-    ✓  F-0007 promoted: relay-cursor-fsync staged
-k) keep   d) drop   p) promote   e) edit   h) chat   f) finish   ›  f
-✓ relay-hardening: 7 of 7 decided, written to the ledger
+The remaining 2 proposals:
+  F-0007  Cursor file not fsynced
+      promote to a plan · stays open · it needs a change of the store
+  F-0008  The backoff has no upper bound
+      move to the watches · the next landing shows whether it matters
+Take the proposal for this item?   y) yes   n) no  › y
+    ✓  F-0008 moved to the watches
+    !  1 item is proposed for a plan and stays open: read its draft first.
+F-0007  …
+k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining 1   f) finish
+›  f
+✓ relay-hardening: 7 of 8 decided, written to the ledger
 pm ›
 ----
 
 * *The item line* names the item and its disposition in the catalogue's word (`control.review.state.<disposition>`); the statement stands in its field below and is not repeated in the line, since the item carries no title of its own. The examples above show a title where the runtime will name one.
-* *The prompt* ends with the leave key and `?` (`q) leave   ?   ›`), and wraps between its keys where the terminal is narrower than the row. `Enter` alone decides nothing and is answered with one line; `?` explains the prompt; the marker `←` of the proposed act is drawn once the item names its proposed disposition as a value, which the contract does not carry yet. _Accept the remaining_ is offered from one open item on and keeps each item in its register, as the web app does.
+* *The prompt* ends with the leave key and `?` (`q) leave   ?   ›`), and wraps between its keys where the terminal is narrower than the row. `Enter` alone decides nothing and is answered with one line; `?` explains the prompt; the marker `←` stands at the act the planning role proposes (at _keep_ for a move to the watches, which _keep_ asks). _Accept the remaining_ is offered from one open item with a proposal on; its number counts those items.
 * *What is sent*: _promote_ `POST …/review/items/<item>/promote` (with `instruction` for a redraft), _edit_ `POST …/review/items/<item>/edit`, the read-back `POST …/review/read-back/accept` or `…/discard`, _Stage it_ `POST …/review/plan/stage`, each with the `register`: the calls of the web app. An act the runtime refuses is named in one line (`control.review.failed`) and the item is asked again.
 * `k) keep` asks whether as a finding or to the watches (in the watches review: as a watch or to the findings), the item's register preselected.
 * `e) edit` at `Stage it?` asks what to change in the drafted plan (`review.instruct-plan`); the planning role drafts it again (`review.redraft-plan`) and the read-back shows old against new (`review.read-back-plan`): `Enter` takes the new draft, `i)` instructs again, `x)` keeps the draft before; each returns to `Stage it?`.
 * `e) edit` on an item works the same on its statement and rules (`review.instruct`, `review.rewrite`, `review.read-back`): `Enter` applies the change, `x)` leaves the item unchanged. The operator's words are not interpreted: the planning role works from them, and only its proposal is read back.
-* `d) drop` asks the reason in one line; it is recorded.
-* `r) accept the remaining` lists every item not decided yet with its proposal and confirms once.
+* `d) drop` asks the reason in one line; it is recorded. After a refused drop, the next one offers the reason typed before in brackets, and `Enter` takes it.
+* `r) accept the remaining` lists every item not decided yet with its proposal and confirms once, then does what the shared design says (link:../shared/work-actions.adoc#review-remaining[Reviewing Findings or Watches, _Accept the remaining proposals_]); where no item's proposal can be taken it asks nothing and prints only the lines on what stays open.
 * *An item from outside the machine* (a finding from a review comment) carries `untrusted`; its text is printed as text between quotes, never rendered, after the control characters are removed.
 * `h) chat` asks its scope, `1) this item ←   2) the whole register`, and opens the chat (<<chat>>); an accepted change becomes the item's disposition or its rewrite.
 * `f) finish` writes the decisions to the epic's ledger. Leaving the review before (`q`, `Ctrl+D`) keeps what was decided; `epic findings relay-hardening` opens it where it stopped.
@@ -462,9 +468,9 @@ Stopping a reply while it is written:
 * *A message* is one line or several, sent by an empty line. A message is never interpreted or read back: the role answers it, and only a change it proposes is read back.
 * *Leaving* — an empty line as the first line, `q` or `Ctrl+D`, also at `Accept?` — leaves the chat as _Hide the chat_ does in the web app: the chat stays with its subject, an open proposal included, and prints `Left the chat; it stays with fix-relay.` (`operator.actions.chat.left`); `h) chat` or `plan chat` returns to it where it was, an open proposal printed again with its `Accept?`. A reply being written goes on in the runtime.
 * *A new chat*: `new` as the first line (German `neu`, `operator.actions.chat.new_command`) asks `Start a new chat? y) yes   n) no [Enter]` (`control.chat.new_confirm.title`, with `.body` while a proposal is open, which is dropped); `y` ends this chat and opens an empty one, which begins with `The earlier chat is kept with fix-relay.` (`control.chat.ended`). The earlier transcript stays with the subject for the audit.
-* *The reply as it is written*: each step the role reports is printed at once as a muted line under `▶  replan answers` (`control.chat.step.*`), then the reply a line at a time as each line completes, never a part of a line. While the role writes, the prompt is `s) stop the reply   q) leave: the reply goes on   ›` (`operator.actions.chat.writing`, key `operator.actions.key.stop`, `s` in both languages; `v` in German for leaving) and the lines are printed above it (xref:04-console.adoc#line-editor[Line Editor]); `s` stops the reply, which keeps its text so far with the status `stopped` and the line `Stopped; the reply so far is kept.` (`control.chat.stopped`). Input while the role writes is line-based: `s` + `Enter` stops, `q` (German `v`) + `Enter` leaves, and any other line entered before the reply ends is held and offered as the next first line once it finishes. A line typed but not yet entered when the reply ends stands in the next first line too, after the lines that were entered, and is not sent before the operator enters it. A reply announced again for a replaced worker prints `The reply starts again.` (`operator.actions.chat.restarted`) and its new lines below; a harness that reports no pieces prints the whole reply when it ends. A reply that fails prints its notice (`control.chat.infeasible`, `control.chat.lost`, `control.chat.too_long_reply`).
+* *The reply as it is written*: each step the role reports is printed at once as a muted line under `▶  replan answers` (`control.chat.step.*`), then the reply a line at a time as each line completes, never a part of a line. While the role writes, the prompt is `s) stop the reply   q) leave: the reply goes on   ›` (`operator.actions.chat.writing`, key `operator.actions.key.stop`, `s` in both languages; `v` in German for leaving) and the lines are printed above it (xref:04-console.adoc#line-editor[Line Editor]); `s` stops the reply, which keeps its text so far with the status `stopped` and the line `Stopped; the reply so far is kept.` (`control.chat.stopped`). Input while the role writes is line-based: `s` + `Enter` stops, `q` (German `v`) + `Enter` leaves, and any other line entered before the reply ends is held. Each held line is offered at a first line of its own, in the order they were entered, and a line typed but not yet entered when the reply ends is the last of them; none is sent before the operator enters it. A reply announced again for a replaced worker prints `The reply starts again.` (`operator.actions.chat.restarted`) and its new lines below; a harness that reports no pieces prints the whole reply when it ends. A reply that fails prints its notice (`control.chat.infeasible`, `control.chat.lost`, `control.chat.too_long_reply`).
 * *The answer* is printed as text after the control characters are removed (xref:04-console.adoc#output-safety[Output Safety]); an item from outside the machine stays marked `untrusted` and is printed between quotes.
-* *A proposed change* is a read-back, old against new: `Enter` accepts, `r) reject` drops it; a check that fails prints its reason (`not applied: …`) and the chat goes on.
+* *A proposed change* is a read-back, old against new: `Enter` or `y` (German `j`) accepts, `r) reject` drops it. Only an operator who has seen the proposal accepts it: what was typed before the read-back was printed is never an answer to it but is held like a line typed while the role writes. While such a line is held, the prompt reads `Accept? y) yes   r) reject   ?` (`operator.actions.accept_reject_held`), and an empty line accepts nothing: one line says that the typed text is kept and names the keys (`operator.actions.chat.held_not_accepted`); a check that fails prints its reason (`not applied: …`) and the chat goes on.
 * *A running plan* takes an accepted revision at its next task boundary, and the line after it says so once it is applied; a pausing plan takes it at that boundary too and then holds at its point; a paused plan takes it when the operator starts it again (`applies when fix-relay starts again`). A question changes nothing.
 * *When a revision is proposed*: only in Phase 5 (`execute`) or in finalize before the merge; earlier, and after the merge, the role answers and proposes none, and the chat says so once (`fix-relay proposes no change yet: a revision comes in execute or in finalize, until its merge`).
 * *Chat is refused* with its reason while no configuration of the routed role qualifies (`no configuration of replan qualifies yet`), and `--no-input` refuses it, since every turn needs the operator.

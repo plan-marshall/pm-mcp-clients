@@ -3,7 +3,7 @@
   import { t, currentLocale } from '../i18n';
   import ErrorState from '../components/ErrorState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { errorCodeOf, actFailureText } from '../api/errors';
+  import { errorCodeOf, actFailureText, isClientError } from '../api/errors';
   import FilterInput from '../components/FilterInput.svelte';
   import Button from '../components/Button.svelte';
   import ExternalLink from '../components/ExternalLink.svelte';
@@ -44,6 +44,7 @@
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
   import { buildChain, upOf } from '../navigation/chain';
   import { narrowLayout } from '../utils/narrowLayout';
+  import { acceptedAct } from '../utils/reviewProposal';
   import { refreshesEpicView } from './epicEvents';
 
   let epicId = $derived($runtimeStore.selectedEpicId || '');
@@ -751,17 +752,20 @@
     }
   }
 
-  async function dropItem(itemId: string, reason: string) {
+  /** @returns whether the item was dropped; a refused drop keeps the reason the operator typed */
+  async function dropItem(itemId: string, reason: string): Promise<boolean> {
     reviewBusy = true;
     reviewNotice = '';
     try {
       review = await apiClient.dropReviewItem(epicId, reviewRegister, itemId, reason);
-      await loadEpic(false);
     } catch (err: unknown) {
       reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
-    } finally {
       reviewBusy = false;
+      return false;
     }
+    await loadEpic(false).catch(() => {});
+    reviewBusy = false;
+    return true;
   }
 
   async function promoteItem(itemId: string, instruction?: string) {
@@ -823,18 +827,34 @@
     }
   }
 
+  /**
+   * Takes the proposal of every open item. A refused act is named and the others go on; an act
+   * without an answer ends it, since the next one would find the runtime no better.
+   */
   async function acceptRemaining() {
     if (!review) return;
     reviewBusy = true;
     reviewNotice = '';
+    let refused = false;
     try {
       for (const item of review.items.filter((entry) => entry.state === 'open')) {
-        const as = reviewRegister === 'findings' ? 'finding' : 'watch';
-        review = await apiClient.keepReviewItem(epicId, reviewRegister, item.item_id, as);
+        const act = acceptedAct(item, reviewRegister);
+        if (act === null) continue;
+        try {
+          review =
+            act.act === 'drop'
+              ? await apiClient.dropReviewItem(epicId, reviewRegister, item.item_id, act.reason)
+              : await apiClient.keepReviewItem(epicId, reviewRegister, item.item_id, act.as);
+        } catch (err: unknown) {
+          refused = true;
+          reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
+          if (isClientError(err)) break;
+        }
       }
-      await loadEpic(false);
-    } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
+      // What was refused may have changed meanwhile: the review shows what the runtime holds now.
+      if (refused) review = await apiClient.getEpicReview(epicId, reviewRegister);
+    } catch {
+      // The review stays as it was read last, under the line that names the refused act.
     } finally {
       await loadEpic(false).catch(() => {});
       reviewBusy = false;

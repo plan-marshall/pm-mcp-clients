@@ -21,7 +21,11 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -102,7 +106,8 @@ class ReviewPromoteEditTest {
         return """
                             {"item_id":"F-1","register":"findings","statement":"%s",
                              "rules":["%s"],"origin":"%s",
-                             "trust":"trusted","state":"%s","proposal":"promote to a plan"}"""
+                             "trust":"trusted","state":"%s",
+                             "proposal":{"kind":"promote","rationale":"two modules"}}"""
                             .formatted(statement, rule, origin, state);
     }
 
@@ -279,13 +284,22 @@ class ReviewPromoteEditTest {
     }
 
     private int run(String lang, String keys) throws IOException {
+        return run(lang, "findings", keys);
+    }
+
+    private int run(String lang, String register, String keys) throws IOException {
         virtual.type(keys);
         virtual.endOfInput();
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", lang);
         var context = new OperatorContext(env, fixture.base().getParent(), true, ClientEnvironment.capture(env),
                             virtual::terminal, null);
-        return ReviewDialogue.run(context, new PrintWriter(out), EPIC, "findings", false);
+        return ReviewDialogue.run(context, new PrintWriter(out), EPIC, register, false);
+    }
+
+    /** What was printed, without the styles. */
+    private String plain() {
+        return out.toString().replaceAll("\u001b\\[[0-9;]*m", "");
     }
 
     /** The acts sent, each as the end of its path and its body. */
@@ -311,7 +325,7 @@ class ReviewPromoteEditTest {
 
             assertEquals(0, run("en_US.UTF-8", "q\n"));
 
-            assertTrue(out.toString().contains("k) keep   d) drop   p) promote   e) edit   h) chat   "
+            assertTrue(out.toString().contains("k) keep   d) drop   p) promote ←   e) edit   h) chat   "
                                 + "r) accept the remaining 1   f) finish   q) leave   ?   › "), out.toString());
         }
 
@@ -322,7 +336,7 @@ class ReviewPromoteEditTest {
 
             assertEquals(0, run("de_DE.UTF-8", "v\n"));
 
-            assertTrue(out.toString().contains("h) behalte   l) verwirf   p) mach einen Plan daraus   i) bearbeite   "
+            assertTrue(out.toString().contains("h) behalte   l) verwirf   p) mach einen Plan daraus ←   i) bearbeite   "
                                                     + "t) chatte   r) nimm den übrigen an   f) schließe ab   v) verlassen   ?   › "),
                                 out.toString());
         }
@@ -380,14 +394,190 @@ class ReviewPromoteEditTest {
             assertTrue(out.toString().contains("z is not offered here: k, d, p, e, h, r, f, ?, q"), out.toString());
         }
 
+    }
+
+    @Nested
+    @DisplayName("accept the remaining")
+    class AcceptTheRemaining {
+
+        private final Map<String, String> rationales = new LinkedHashMap<>();
+        private final Map<String, String> states = new LinkedHashMap<>();
+        private final Map<String, String> kinds = new LinkedHashMap<>();
+        private final Set<String> refused = new HashSet<>();
+
+        /** Puts an open item with its proposal into the review; {@code null} is an item without one. */
+        private void open(String id, String kind) {
+            states.put(id, "open");
+            kinds.put(id, kind);
+            rationales.put(id, words());
+        }
+
+        /** One open item of each proposal core makes, one with a proposal of another name, and one without. */
+        private void openOneOfEach() {
+            open("F-1", "keep");
+            open("F-2", "drop");
+            open("F-3", "move_to_watches");
+            open("F-4", "promote");
+            open("F-5", "merge");
+            open("F-6", null);
+        }
+
+        private String remaining(String register) {
+            var items = states.keySet().stream().map(id -> """
+                                {"item_id":"%s","register":"%s","statement":"%s","rules":[],"origin":"%s",
+                                 "trust":"trusted","state":"%s"%s}""".formatted(id, register, statement, origin,
+                                states.get(id), kinds.get(id) == null ? ""
+                                                    : ",\"proposal\":{\"kind\":\"%s\",\"rationale\":\"%s\"}"
+                                                                        .formatted(kinds.get(id), rationales.get(id)))).toList();
+            var decided = states.values().stream().filter(state -> !"open".equals(state)).count();
+            return "{\"review_id\":\"R-1\",\"epic_id\":\"e\",\"register\":\"" + register
+                                + "\",\"state\":\"item\",\"decided\":" + decided + ",\"total\":" + states.size()
+                                + ",\"items\":[" + String.join(",", items) + "]}";
+        }
+
+        /** Serves the items; an item named refused is refused once, as when another client decided. */
+        private FakeRuntimeServer serveItems(String register) throws IOException {
+            return fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/disposition")) {
+                    var id = path.substring(path.indexOf("/review/") + 8, path.lastIndexOf('/'));
+                    if (refused.remove(id)) {
+                        response.json(409, "{\"error\":{\"code\":\"conflict\",\"message\":\"the ledger moved\"}}");
+                        return;
+                    }
+                    states.put(id, "kept");
+                }
+                response.json(200, remaining(register));
+            });
+        }
+
         @Test
-        @DisplayName("accept the remaining is offered for one open item and sends its disposition")
+        @DisplayName("does what was proposed for each item, leaves the one proposed for a plan open and counts it")
         void acceptRemainingIsSent() throws Exception {
-            var server = serve();
+            openOneOfEach();
+            var server = serveItems("findings");
 
-            assertEquals(0, run("en_US.UTF-8", "r\ny\nn\n"));
+            assertEquals(0, run("en_US.UTF-8", "r\ny\nq\n"));
 
-            assertEquals(List.of("/review/F-1/disposition {\"disposition\":\"kept\"}"), acts(server));
+            var text = out.toString();
+            assertAll(
+                                () -> assertEquals(List.of("/review/F-1/disposition {\"disposition\":\"kept\"}",
+                                                    "/review/F-2/disposition {\"disposition\":\"dropped\",\"reason\":\""
+                                                                        + rationales.get("F-2") + "\"}",
+                                                    "/review/F-3/disposition {\"disposition\":\"watch\"}"), acts(server), text),
+                                () -> assertTrue(text.contains("F-1 kept as a finding"), text),
+                                () -> assertTrue(text.contains("F-2 dropped"), text),
+                                () -> assertTrue(text.contains("F-3 moved to the watches"), text),
+                                () -> assertTrue(text.contains("1 item is proposed for a plan and stays open: "
+                                                    + "read its draft first."), text),
+                                () -> assertTrue(text.contains("2 items have no proposal to take and stay open."), text),
+                                () -> assertTrue(text.lines().toList().contains("F-4   open"), text),
+                                () -> assertFalse(plain().contains("›   ›"), "one prompt mark ends a prompt: " + plain()));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(delimiter = '|', value = {
+                            "en_US.UTF-8 | r | q | keep | drop | move to the watches | promote to a plan | no proposal | stays open | Take the proposal for these 3 items?",
+                            "de_DE.UTF-8 | r | v | behalten | verwerfen | zu den Beobachtungen verschieben | zu einem Plan machen | kein Vorschlag | bleibt offen | Den Vorschlag für diese 3 Einträge übernehmen?"})
+        @DisplayName("the confirmation lists each item with its proposal, and a no sends nothing")
+        void confirmationShowsTheProposals(String lang, String key, String leave, String keep, String drop, String move,
+                            String promote, String none, String stays, String question) throws Exception {
+            openOneOfEach();
+            var server = serveItems("findings");
+
+            assertEquals(0, run(lang, key + "\nn\n" + leave + "\n"));
+
+            var lines = out.toString().lines().map(String::strip).toList();
+            assertAll(
+                                () -> assertTrue(lines.contains(keep + " · " + rationales.get("F-1")), lines.toString()),
+                                () -> assertTrue(lines.contains(drop + " · " + rationales.get("F-2")), lines.toString()),
+                                () -> assertTrue(lines.contains(move + " · " + rationales.get("F-3")), lines.toString()),
+                                () -> assertTrue(lines.contains(promote + " · " + stays + " · " + rationales.get("F-4")),
+                                                    lines.toString()),
+                                () -> assertEquals(2, lines.stream().filter((none + " · " + stays)::equals).count(),
+                                                    lines.toString()),
+                                () -> assertTrue(lines.stream().anyMatch(line -> line.contains(question)), lines.toString()),
+                                () -> assertEquals(List.of(), acts(server)));
+        }
+
+        @Test
+        @DisplayName("keeps a watch as a watch and leaves a watch open that is proposed for the watches")
+        void acceptTheRemainingWatches() throws Exception {
+            open("W-1", "keep");
+            open("W-2", "move_to_watches");
+            var server = serveItems("watches");
+
+            assertEquals(0, run("en_US.UTF-8", "watches", "r\ny\nq\n"));
+
+            assertEquals(List.of("/review/W-1/disposition {\"disposition\":\"watch\"}"), acts(server));
+        }
+
+        @Test
+        @DisplayName("asks nothing where no proposal can be taken, and says why the items stay open")
+        void nothingToTake() throws Exception {
+            open("F-1", "promote");
+            var server = serveItems("findings");
+
+            assertEquals(0, run("en_US.UTF-8", "r\nq\n"));
+
+            assertAll(
+                                () -> assertFalse(out.toString().contains("Take the proposal"), out.toString()),
+                                () -> assertTrue(out.toString().contains("1 item is proposed for a plan and stays open"),
+                                                    out.toString()),
+                                () -> assertEquals(List.of(), acts(server)));
+        }
+
+        @Test
+        @DisplayName("prints why an act was refused, goes on with the next item, and asks the refused one again")
+        void refusedActDoesNotEndTheReview() throws Exception {
+            open("F-1", "keep");
+            open("F-2", "keep");
+            refused.add("F-1");
+            var server = serveItems("findings");
+
+            assertEquals(0, run("en_US.UTF-8", "r\ny\nq\n"));
+
+            var text = out.toString();
+            assertAll(
+                                () -> assertEquals(2, acts(server).size(), text),
+                                () -> assertTrue(text.contains("The review act did not go through: "), text),
+                                () -> assertFalse(text.contains("F-1 kept"), text),
+                                () -> assertTrue(text.contains("F-2 kept as a finding"), text),
+                                () -> assertTrue(text.contains("1 of 2 decided"), text));
+        }
+
+        @Test
+        @DisplayName("a refused drop leaves the review open and offers the typed reason again")
+        void refusedDropOffersTheReasonAgain() throws Exception {
+            open("F-1", "keep");
+            refused.add("F-1");
+            var server = serveItems("findings");
+            var reason = words();
+
+            assertEquals(0, run("en_US.UTF-8", "d\n" + reason + "\nd\n\nn\n"));
+
+            var text = out.toString();
+            var act = "/review/F-1/disposition {\"disposition\":\"dropped\",\"reason\":\"" + reason + "\"}";
+            assertAll(
+                                () -> assertEquals(List.of(act, act), acts(server), text),
+                                () -> assertTrue(text.contains("The review act did not go through: "), text),
+                                () -> assertTrue(text.contains("Why do you drop it? [" + reason + "]"), text),
+                                () -> assertTrue(text.contains("F-1 dropped"), text));
+        }
+
+        @Test
+        @DisplayName("a refused keep leaves the review open and asks the item again")
+        void refusedKeepAsksAgain() throws Exception {
+            open("F-1", "keep");
+            refused.add("F-1");
+            var server = serveItems("findings");
+
+            assertEquals(0, run("en_US.UTF-8", "k\n\nk\n\nn\n"));
+
+            assertAll(
+                                () -> assertEquals(2, acts(server).size(), out.toString()),
+                                () -> assertTrue(out.toString().contains("F-1 kept as a finding"), out.toString()),
+                                () -> assertFalse(plain().contains("›   ›"), "one prompt mark ends a prompt: " + plain()));
         }
     }
 

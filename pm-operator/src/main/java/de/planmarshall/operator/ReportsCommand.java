@@ -63,8 +63,6 @@ public final class ReportsCommand implements Callable<Integer> {
     private static final int ID_WIDTH = 10;
     private static final int TARGET_WIDTH = 19;
     private static final String STATUS = "status";
-    private static final String SET_OPTION = "--set";
-    private static final String REMOVE_OPTION = "--remove";
 
     private final OperatorContext context;
 
@@ -448,7 +446,7 @@ public final class ReportsCommand implements Callable<Integer> {
                 return 0;
             }
             var args = detailArgs(detail);
-            var refused = refusedDetail(args);
+            var refused = args.isEmpty() ? ConsoleNotice.stripControlSequences(detail.trim()) : refusedDetail(args);
             if (refused != null) {
                 err.println(MessageCatalogue.format(locale, "operator.reports.open_refused",
                                     Map.of("id", reportId, "verb", refused)));
@@ -460,12 +458,16 @@ public final class ReportsCommand implements Callable<Integer> {
             return PmOperator.execute(context, out, err, args.toArray(new String[0]));
         }
 
+        /**
+         * @param detail a report's detail
+         * @return the read verb of the view the local-API path names, the path itself where no verb
+         *         shows it, or nothing where the detail is no local-API path
+         */
         static List<String> detailArgs(String detail) {
-            var trimmed = detail.trim();
-            return trimmed.startsWith("/api/") ? detailArgsFromApiPath(trimmed) : PmConsole.parseArgs(trimmed);
-        }
-
-        private static List<String> detailArgsFromApiPath(String path) {
+            var path = detail.trim();
+            if (!path.startsWith("/api/")) {
+                return List.of();
+            }
             var raw = path.contains("?") ? path.substring(0, path.indexOf('?')) : path;
             var segments = new ArrayList<String>();
             for (var part : raw.split("/")) {
@@ -555,14 +557,6 @@ public final class ReportsCommand implements Callable<Integer> {
                 var command = leaf.commandSpec().userObject();
                 if (!command.getClass().isAnnotationPresent(ReadVerb.class)) {
                     return path.getLast();
-                }
-                if (path.equals(List.of("plan", "settings"))) {
-                    if (leaf.hasMatchedOption(SET_OPTION)) {
-                        return SET_OPTION;
-                    }
-                    if (leaf.hasMatchedOption(REMOVE_OPTION)) {
-                        return REMOVE_OPTION;
-                    }
                 }
                 return null;
             } catch (CommandLine.ParameterException _) {

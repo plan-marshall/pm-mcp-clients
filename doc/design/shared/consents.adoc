@@ -179,11 +179,12 @@ Every kind of consent of the use cases (link:../../../../plan-marshall-documenta
 
 The speech role `transcribe` turns what the operator dictates into text (link:../web-app/chat.adoc#methods[Web App, Chat and Voice, The Speech Role]). Its methods are chosen in the roles step and in the machine settings, and each method that sends the audio off the machine is a consent with its consequence, asked in `roles.speech-consent` before the method is allowed. The state asks the kinds in turn under one id, so an answer names its kind (`kind` beside the link) and is taken only for the consent it was given to:
 
-* *The fields* of the consent state say where the audio goes, the method's line of `common.transcribe.where`: for the browser's recognition `to the speech service of the browser you use: Chrome and Edge their maker's cloud service, Safari Apple's service or this device`; for a provider `to {provider}`. _never_ says that a recording is not kept and that the planning models are not used.
+* *The fields* of the consent state say where the audio goes, the method's line of `common.transcribe.where`: for the browser's recognition `to the speech service of the browser you use: Chrome and Edge their maker's cloud service, Safari Apple's service or this device`; for a provider `to {provider}`, its id with the address the audio goes to, for example `To openai (https://api.openai.com).` The kind of the consent alone names its method; the state carries no fact for it, and for a provider the facts `provider_id` and `base_url`. _never_ says that a recording is not kept and that the planning models are not used.
 * *A local model* stays on the machine and needs no consent for the audio; looking for it and running its check is `scan_speech_model`.
 * *Only remembered*: the two consents allow a method the clients use later, not an action of the state, so they offer _yes, and don't ask again_ and _not now_ only; the automatic run never asks them, and the speech role stays off there.
 * *Withdrawn* in the list of <<remembered>>, the method is out of use at once in both clients, and no browser offers it until it is allowed again in the roles step.
-* *The terminal client* asks and lists these consents like every other and records no audio; its frame labels where the audio goes `Sends` (`common.consent.field.sends`).
+* *Both clients* label where the audio goes `Sends` (`common.consent.field.sends`), never `Runs`: nothing runs on the machine.
+* *The terminal client* asks and lists these consents like every other and records no audio.
 
 [#remembered]
 == The Remembered Consents

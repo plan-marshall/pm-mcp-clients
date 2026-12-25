@@ -15,8 +15,18 @@ import {
   type PlanCompletionReport,
   type ReportItem,
   type ReportsPage,
+  normaliseReportItem,
 } from '../api/client';
+import { scenario } from '../api/scenarioMockFetch';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
+
+/** @returns the reports the mock runtime answers in its scenario `fully-onboarded` */
+function mockedReports(): ReportItem[] {
+  const facts = scenario('fully-onboarded').states['showroom.active']!.representation['facts'] as {
+    runtime: { reports: ReportItem[] };
+  };
+  return facts.runtime.reports;
+}
 
 describe('ReportsView component', () => {
   let eventHandler: ((event: string, data: unknown) => void) | null = null;
@@ -27,7 +37,7 @@ describe('ReportsView component', () => {
       kind: 'plan.ended',
       subject: 'Ended: merged (#214)',
       body: '3 of 3 deliverables · 2 h 40 min',
-      detail_link: '/api/v1/plans/fix-relay/completion',
+      detail: '/api/v1/plans/fix-relay/completion',
       created_at: '2026-10-16T11:20:00Z',
       created: 'today 11:20',
     },
@@ -36,6 +46,7 @@ describe('ReportsView component', () => {
       from: { project: 'pm-mcp-clients', plan: 'docs-typo' },
       kind: 'plan.ended',
       subject: 'Ended: no change',
+      detail: '/api/v1/plans/docs-typo/completion',
       created_at: '2026-10-16T09:02:00Z',
       created: 'today 09:02',
       sent_at: '2026-10-16T09:40:00Z',
@@ -537,6 +548,45 @@ describe('ReportsView component', () => {
     expect(apiClient.markReportRead).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['rep-0142', '/api/v1/plans/fix-relay/completion', 'report', 'selectedReportDetailPlanId', 'fix-relay'],
+    ['rep-0144', '/api/v1/epics/relay-hardening', 'epic', 'selectedEpicId', 'relay-hardening'],
+  ] as const)(
+    "opens the view the mock's report %s names as its detail %s",
+    async (id, detail, route, selected, subject) => {
+      const reports = mockedReports();
+      const report = reports.find((candidate) => candidate.id === id)!;
+      expect(report.detail).toBe(detail);
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+        items: [normaliseReportItem(report)],
+        unread_count: 1,
+        has_older: false,
+        older_count: 0,
+      });
+
+      render(ReportsView);
+      await fireEvent.click(await screen.findByRole('button', { name: /Show the details/i }));
+
+      expect(get(runtimeStore).currentRoute).toBe(route);
+      expect(get(runtimeStore)[selected]).toBe(subject);
+    },
+  );
+
+  it('offers no details for a report whose detail is null', async () => {
+    const report = mockedReports().find((candidate) => candidate.id === 'rep-0142')!;
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+      items: [normaliseReportItem({ ...report, detail: null })],
+      unread_count: 1,
+      has_older: false,
+      older_count: 0,
+    });
+
+    render(ReportsView);
+
+    await waitFor(() => expect(document.querySelectorAll('.report-card')).toHaveLength(1));
+    expect(screen.queryByRole('button', { name: /Show the details/i })).not.toBeInTheDocument();
+  });
+
   it('opens an epic report detail and reads it in the same act', async () => {
     const epicReport: ReportItem = {
       id: 'rep-0144',
@@ -545,7 +595,7 @@ describe('ReportsView component', () => {
       subject: 'relay-docs waits: overlap with relay-auth-v2 (2 files)',
       created_at: '2026-10-16T11:21:00Z',
       created: 'today 11:21',
-      detail_link: '/api/v1/epics/relay-hardening',
+      detail: '/api/v1/epics/relay-hardening',
     };
     vi.spyOn(apiClient, 'getReports').mockResolvedValue({
       items: [epicReport],
@@ -577,7 +627,7 @@ describe('ReportsView component', () => {
       subject: 'ended: merged',
       created_at: '2026-10-16T11:20:00Z',
       created: 'today 11:20',
-      detail_link: '/api/v1/plans/relay-docs/completion',
+      detail: '/api/v1/plans/relay-docs/completion',
       subject_deleted: true,
     };
     vi.spyOn(apiClient, 'getReports').mockResolvedValue({
@@ -604,7 +654,7 @@ describe('ReportsView component', () => {
       subject_params: { item: 'fix-relay' },
       created_at: '2026-10-16T09:00:00Z',
       created: 'today 09:00',
-      detail_link: '/api/v1/system/cleanup',
+      detail: '/api/v1/system/cleanup',
     };
     vi.spyOn(apiClient, 'getReports').mockResolvedValue({
       items: [cleanupReport],
@@ -3071,7 +3121,7 @@ describe('ReportsView component', () => {
         kind: 'plan.ended',
         subject: 'Older report of fix-relay',
         created_at: '2026-10-14T11:20:00Z',
-        detail_link: '/api/v1/plans/fix-relay/completion',
+        detail: '/api/v1/plans/fix-relay/completion',
       };
       const olderPage: ReportsPage = {
         items: [olderReport],

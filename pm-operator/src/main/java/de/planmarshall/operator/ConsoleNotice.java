@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -23,7 +24,10 @@ import de.planmarshall.api.event.EventKind;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
+import de.planmarshall.api.overview.WorkLocation;
+import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
@@ -578,11 +582,11 @@ public final class ConsoleNotice {
             case PAIRED -> formatPairedNotice(locale, pairedLabel(locale, payload), style);
             case FRESH_CODE -> freshCodeNotice(locale, payload, style);
             case OPERATOR_WAIT -> holdLine(locale, kind.notice(), scopeOf(event), detailOf(payload),
-                                isEpicScope(event, payload), style);
+                                isEpicScope(kind, event, payload), style);
             case INTEGRITY_HOLD, STALLED, OVERDUE, CONDITION, HELD, LANDING_FAILED, FINDINGS, SETUP, CREDENTIAL,
                 CLEANUP_DUE ->
                 holdLine(locale, kind.notice(), scopeOf(event), detailOf(payload),
-                                    isEpicScope(event, payload), style);
+                                    isEpicScope(kind, event, payload), style);
             case REPORT -> formatReportNotice(locale, reportOf(payload), style);
             case HOLD -> null;
         };
@@ -680,18 +684,13 @@ public final class ConsoleNotice {
             case KIND_OPERATOR_WAIT -> {
                 subject = (epic ? EPIC_PREFIX : PLAN_PREFIX) + safeScope;
                 alternative = safeDetail;
-                command = subject;
+                command = scopeCommand(contractKind, safeScope, epic);
             }
             case "held" -> {
                 subject = safeScope;
                 alternative = MessageCatalogue.format(locale, "operator.console.badge.held",
                                     Map.of(COUNT, leadingCount(safeDetail)));
-                command = EPIC_PREFIX + safeScope;
-            }
-            case KIND_LANDING_FAILED -> {
-                subject = safeScope;
-                alternative = safeDetail;
-                command = EPIC_PREFIX + safeScope;
+                command = scopeCommand(contractKind, safeScope, epic);
             }
             case "findings" -> {
                 subject = safeScope;
@@ -714,12 +713,6 @@ public final class ConsoleNotice {
                 alternative = "";
                 command = "cleanup";
             }
-            case KIND_OVERDUE -> {
-                // An overdue wait is a plan's or an epic's: the command opens the scope the hold is on.
-                subject = safeScope;
-                alternative = safeDetail;
-                command = (epic ? EPIC_PREFIX : PLAN_PREFIX) + safeScope;
-            }
             case OTHER -> {
                 subject = safeScope;
                 alternative = safeDetail;
@@ -728,10 +721,22 @@ public final class ConsoleNotice {
             default -> {
                 subject = safeScope;
                 alternative = safeDetail;
-                command = PLAN_PREFIX + safeScope;
+                command = scopeCommand(contractKind, safeScope, epic);
             }
         }
         return noticeLine(locale, contractKind, "", subject, alternative, command, style);
+    }
+
+    /**
+     * The command that opens the plan or the epic a hold or a wait is on: the one derivation
+     * {@code needs} and the act {@code !} use as well
+     * ({@link OverviewFormatting#needsItemCommand(NeedsOperatorItem)}).
+     */
+    private static String scopeCommand(String kind, String scope, boolean epic) {
+        var place = scope.isBlank() ? null : new WorkLocation(scope, null, null);
+        return String.join(" ", OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
+                            NeedsOperatorKind.fromWireOrOther(kind), null, null, epic ? place : null,
+                            epic ? null : place, null, "nothing")));
     }
 
     private static String credentialSubject(String locale, String safeScope, String safeDetail) {
@@ -881,15 +886,19 @@ public final class ConsoleNotice {
     }
 
     /**
-     * @return {@code true} when the event's subject is an epic: the hold names it as its
-     *         {@code subject_kind}, or the runtime's envelope declares an epic scope
+     * @return {@code true} when the event's subject is an epic: the hold names what it is on as its
+     *         {@code subject_kind}, else the runtime's envelope declares the scope; an event that says
+     *         neither is an epic's only where its kind belongs to one
      */
-    private static boolean isEpicScope(Map<String, Object> event, Map<String, Object> payload) {
-        if (EPIC.equals(stringOf(payload, SUBJECT_KIND))) {
-            return true;
-        }
+    private static boolean isEpicScope(EventKind kind, Map<String, Object> event, Map<String, Object> payload) {
         var declared = JsonTree.object(event, SCOPE);
-        return declared != null && EPIC.equals(stringOf(declared, "kind"));
+        for (var named : Arrays.asList(stringOf(payload, SUBJECT_KIND),
+                            declared != null ? stringOf(declared, "kind") : null)) {
+            if (EPIC.equals(named) || PLAN_KEY.equals(named)) {
+                return EPIC.equals(named);
+            }
+        }
+        return kind == EventKind.HELD || kind == EventKind.LANDING_FAILED;
     }
 
     /**

@@ -61,14 +61,23 @@
 
   /**
    * Where the audio goes, for a speech consent (shared/consents.adoc, The Speech Consents): the
-   * method's line of the catalogue, with the provider the state names.
+   * method's line of the catalogue, with the provider the state names and its address. The kind
+   * alone names the method.
    */
+  const speechMethod = $derived(consentKind === 'transcribe_browser' ? 'browser' : 'provider');
+
+  /** The provider's id with its address in brackets; the one alone where the other is not named. */
+  const speechProvider = $derived.by(() => {
+    const id = view.field('provider_id');
+    const address = view.field('base_url');
+    return id && address ? `${id} (${address})` : (id ?? address ?? 'none');
+  });
+
   const speechWhere = $derived(
     sendsSpeech
       ? translator.current('common.transcribe.where', {
-          method:
-            view.field('method') ?? (consentKind === 'transcribe_browser' ? 'browser' : 'provider'),
-          provider: view.field('provider') ?? 'none',
+          method: speechMethod,
+          provider: speechProvider,
         })
       : undefined,
   );
@@ -95,11 +104,12 @@
   <ConsentBox
     title={heading.title}
     summary={sendsSpeech
-      ? translator.current('common.transcribe.method', { method: view.field('method') ?? '' })
+      ? translator.current('common.transcribe.method', { method: speechMethod })
       : (heading.summary ?? undefined)}
     looksFor={view.field('looks_for')}
     inDir={view.field('in')}
-    runs={speechWhere ?? view.field('runs')}
+    runs={view.field('runs')}
+    sends={speechWhere}
     never={sendsSpeech ? translator.current('common.transcribe.never') : view.field('never')}
     tokens={view.field('tokens')}
     canRemember={consentKind !== 'auto_run' && consentKind !== 'verify_harness_profile'}

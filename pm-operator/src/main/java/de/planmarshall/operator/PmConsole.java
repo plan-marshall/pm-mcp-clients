@@ -1962,7 +1962,8 @@ public final class PmConsole {
         var planId = firstNonBlank(field(eventMap, payload, PARAM_PLAN_ID), "");
         var projectId = firstNonBlank(field(eventMap, payload, PARAM_PROJECT_ID), "");
         var epic = named.startsWith(EPIC_PREFIX) || EPIC.equals(declared) || !epicId.isBlank()
-                            || FINDINGS.equals(kind) || HELD.equals(kind) || LANDING_FAILED.equals(kind);
+                            || FINDINGS.equals(kind)
+                            || !PLAN.equals(declared) && (HELD.equals(kind) || LANDING_FAILED.equals(kind));
         var project = !epic && (named.startsWith(SETUP_OF_PREFIX) || named.startsWith(PROJECT_PREFIX)
                             || SETUP.equals(kind) || WORKSPACE.equals(declared) || PROJECT.equals(declared)
                             || (!projectId.isBlank() && planId.isBlank()));

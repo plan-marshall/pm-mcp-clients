@@ -1034,7 +1034,8 @@ export interface ReviewItem {
   origin: string;
   trust: string;
   state: string;
-  proposal?: string | null;
+  /** What the planning role proposes; the kind is the wire's word, a later one included. */
+  proposal?: { kind: string; rationale: string } | null;
 }
 
 /** A plan the planning role drafts for a promoted item. */
@@ -1157,11 +1158,11 @@ export interface ReportItem {
   read_at?: string;
   read_channel?: string;
   read_device?: string;
-  detail_link?: string;
+  /** The local-API path of the view the report opens, absent or `null` where there is none. */
+  detail?: string | null;
   created?: string;
   sent?: string;
   summary?: string;
-  detail?: string;
   /** The kind of the subject the report is about, where the runtime names it. */
   subject_kind?: string;
   /** Whether the cleanup has deleted the report's subject since it was written. */
@@ -1760,7 +1761,7 @@ export interface LocalSpeechModel {
 /**
  * One method of the speech role (PM-WF-24): whether the operator allowed it, whether it is
  * available now, and the reason where it is not (`consent_missing`, `model_not_found`,
- * `model_check_failed`, `credential_missing`).
+ * `model_check_failed`, `local_transcription_unavailable`, `credential_missing`).
  */
 export interface SpeechMethodState {
   method: string;
@@ -3602,6 +3603,22 @@ export class ApiClient {
     const machine = await this.request<{ speech?: { methods?: unknown } }>('GET', '/api/v1/machine');
     const methods = machine?.speech?.methods;
     return { methods: Array.isArray(methods) ? (methods as SpeechMethodState[]) : [] };
+  }
+
+  /**
+   * Reads the methods of the speech role a project allows, from its effective configuration.
+   *
+   * @param project the project
+   * @returns the methods, or `null` where the configuration names none
+   */
+  public async getProjectSpeechMethods(project: string): Promise<string[] | null> {
+    const entries = await this.request<{ key: string; value: unknown }[]>(
+      'GET',
+      `/api/v1/config?project=${encodeURIComponent(project)}`,
+    );
+    const methods = entries.find((entry) => entry.key === 'transcribe.methods')?.value ?? null;
+    if (methods !== null && !Array.isArray(methods)) throw new Error('invalid_answer');
+    return methods;
   }
 
   /**

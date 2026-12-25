@@ -210,44 +210,110 @@ class SpeechRoleWalkTest {
     }
 
     @Test
-    @DisplayName("asks the provider by its name and says a missing token after the walk")
+    @DisplayName("asks a provider's id, address, model and credential key, and says a missing token after the walk")
     void asksTheProviderAndSaysAMissingToken() throws Exception {
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n3\n2\nr\nb\nq\n", "config", "roles");
+                            "v\n\n3\ngroq\nhttps://api.groq.example\nwhisper-large-v3\ngroq\nr\nb\nq\n", "config", "roles");
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertWalk(outcome.rendered(),
-                                                "Choose a provider:  1) OpenAI  2) Groq: › 2",
+                                                "  The token is not asked here: it is stored with the credentials.",
+                                                "Provider: › groq",
+                                                "Base URL: › https://api.groq.example",
+                                                "Model: › whisper-large-v3",
+                                                "Credential key: › groq",
                                                 "  1/1 send dictation to a speech provider",
-                                                "  Sends: To Groq.",
+                                                "  Sends: To groq (https://api.groq.example).",
                                                 "  ✗  provider: token missing",
                                                 "✓ Dictation: provider"));
     }
 
-    /** Each outcome of the check: the model files typed, and the lines the walk then says. */
-    static Stream<Arguments> checkOutcomes() {
+    @Test
+    @DisplayName("asks a value again that a provider cannot have, with what it must be, in German")
+    void asksAnImpossibleProviderValueAgain() throws Exception {
+        var outcome = StartTestSupport.runIn("de_DE.UTF-8", StandardScenarios.FULLY_ONBOARDED,
+                            "d\n\n3\nOpen AI\nopenai\nhttp://api.openai.example\nhttps://api.openai.example/v1\n"
+                                                + "https://api.openai.example\n\nwhisper-1\no\nopenai\nm\nz\nv\n",
+                            "config", "roles");
+
+        assertAll(
+                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertWalk(outcome.rendered(),
+                                                "  Das Token wird nicht hier gefragt: Es liegt bei den Zugangsdaten.",
+                                                "Provider: › Open AI",
+                                                "  Bis zu 32 Kleinbuchstaben, Ziffern und Bindestriche, am Anfang ein Buchstabe.",
+                                                "Provider: › openai",
+                                                "Basis-URL: › http://api.openai.example",
+                                                "  Eine Adresse mit https:// und ohne Pfad, etwa https://api.example.com.",
+                                                "Basis-URL: › https://api.openai.example/v1",
+                                                "  Eine Adresse mit https:// und ohne Pfad, etwa https://api.example.com.",
+                                                "Basis-URL: › https://api.openai.example",
+                                                "Modell: ›",
+                                                "  Fülle dieses Feld aus.",
+                                                "Modell: › whisper-1",
+                                                "Credential-Schlüssel: › o",
+                                                "  3 bis 64 Kleinbuchstaben, Ziffern und Bindestriche, am Anfang und Ende kein Bindestrich.",
+                                                "Credential-Schlüssel: › openai",
+                                                "  Sendet: An openai (https://api.openai.example).",
+                                                "✓ Diktieren: Provider"));
+    }
+
+    @Test
+    @DisplayName("says that a model found knows English only")
+    void saysAModelThatKnowsEnglishOnly() throws Exception {
+        var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
+                            "v\n\n2\n~/models/ggml-small.en.bin\nr\nb\nq\n", "config", "roles");
+
+        assertWalk(outcome.rendered(), "  ✓  whisper.cpp small.en found · English only", "✓ Dictation: local model");
+    }
+
+    /** Each exit of the check that did not pass: the language, the keys, the file typed and the reason shown. */
+    static Stream<Arguments> failedChecks() {
         // A file no fixture names: the scenario's models are ggml-*.bin.
         var absent = "~/models/" + Generators.letterStrings(6, 12).next() + ".bin";
         return Stream.of(
-                            Arguments.of("English only", "~/models/ggml-small.en.bin", List.of(
-                                                "  ✓  whisper.cpp small.en found · English only",
-                                                "✓ Dictation: local model")),
-                            Arguments.of("the sample failed, after an empty answer", "\n~/models/ggml-broken.bin", List.of(
-                                                "  Fill in this field.",
-                                                "  ✗  the model did not understand the sample")),
-                            Arguments.of("no model found", absent, List.of(
-                                                "  ✗  No local speech model found. Install one and look again.")));
+                            Arguments.of("en_US.UTF-8", "\n~/models/ggml-broken.bin",
+                                                "  ✗  the model did not understand the sample"),
+                            Arguments.of("en_US.UTF-8", absent,
+                                                "  ✗  No local speech model found. Install one and look again."),
+                            Arguments.of("en_US.UTF-8", "~/models/ggml-cancelled.bin", "  ✗  the check was cancelled"),
+                            Arguments.of("de_DE.UTF-8", "~/models/ggml-broken.bin",
+                                                "  ✗  das Modell hat die Probe nicht verstanden"),
+                            Arguments.of("de_DE.UTF-8", "~/models/ggml-cancelled.bin",
+                                                "  ✗  die Prüfung wurde abgebrochen"));
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("checkOutcomes")
-    @DisplayName("says the outcome of the local model's check")
-    void saysTheOutcomeOfTheCheck(String outcomeName, String typed, List<String> expected) throws Exception {
-        var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n2\n" + typed + "\nr\nb\nq\n", "config", "roles");
+    @ParameterizedTest(name = "{0}: {2}")
+    @MethodSource("failedChecks")
+    @DisplayName("returns to the methods with the reason of a check that did not pass, and allows nothing")
+    void returnsToTheMethodsWithTheReason(String language, String typed, String reason) throws Exception {
+        var german = language.startsWith("de");
+        var keys = german ? "d\n\n2\n" + typed + "\nm\nz\nz\nv\n" : "v\n\n2\n" + typed + "\nr\nb\nb\nq\n";
+        var outcome = StartTestSupport.runIn(language, StandardScenarios.FULLY_ONBOARDED, keys, "config", "roles");
 
-        assertWalk(outcome.rendered(), expected.toArray(String[]::new));
+        assertAll(
+                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertWalk(outcome.rendered(),
+                                                german ? "Rollen · Diese Methoden zum Diktieren erlauben?"
+                                                                    : "Roles · Allow these methods for dictation?",
+                                                german ? "Rollen · Diktieren · die Sprach-Rolle" : "Roles · Dictation · the speech role",
+                                                german ? "  2) Ein lokales Modell auf dieser Maschine"
+                                                                    : "  2) A local model on this machine",
+                                                reason,
+                                                german ? "  3) Ein Sprach-Provider" : "  3) A speech provider",
+                                                german ? "  Diktieren · die Sprach-Rolle: Aus" : "  Dictation · the speech role: Off"));
+    }
+
+    @Test
+    @DisplayName("keeps the file of a failed check for the next try with an empty answer")
+    void keepsTheFileOfAFailedCheck() throws Exception {
+        var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
+                            "v\n\n2\n~/models/ggml-cancelled.bin\nr\n\n2\n\nb\nb\nq\n", "config", "roles");
+
+        assertWalk(outcome.rendered(), "  ✗  the check was cancelled",
+                            "Model file [~/models/ggml-cancelled.bin]: ›",
+                            "  ✗  the check was cancelled");
     }
 
     @Test

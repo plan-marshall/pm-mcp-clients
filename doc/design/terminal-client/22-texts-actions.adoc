@@ -66,9 +66,17 @@ the area `operator`:
 |[Enter]   {key}) reject   ?
 |[Enter]   {key}) lehne ab   ?
 
+|`operator.actions.accept_reject_held`
+|{yes}) yes   {key}) reject   ?
+|{yes}) ja   {key}) lehne ab   ?
+
 |`operator.actions.chat.accept`
 |Accept?
 |Annehmen?
+
+|`operator.actions.chat.held_not_accepted`
+|Nothing accepted: what you typed before the proposal is kept for your next message.   {yes}) yes   {key}) reject   {leave}) leave
+|Nichts angenommen: Was du vor dem Vorschlag getippt hast, bleibt für deine nächste Nachricht.   {yes}) ja   {key}) lehne ab   {leave}) verlassen
 
 |`operator.actions.chat.reject`
 |reject

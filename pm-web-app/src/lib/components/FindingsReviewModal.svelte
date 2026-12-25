@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n';
   import type { DraftedPlan, ReviewItem, ReviewReadBack, ReviewResource } from '../api/client';
+  import { acceptedAct, hasKnownProposal, isProposedForAPlan } from '../utils/reviewProposal';
   import Dialog from './Dialog.svelte';
   import Button from './Button.svelte';
   import Compose from './Compose.svelte';
@@ -28,7 +29,8 @@
     busy?: boolean;
     notice?: string;
     onKeep?: (itemId: string, as: 'finding' | 'watch') => void;
-    onDrop?: (itemId: string, reason: string) => void;
+    /** Drops the item; `false` says that the drop was refused, and the typed reason then stays. */
+    onDrop?: (itemId: string, reason: string) => void | Promise<boolean>;
     onPromote?: (itemId: string, instruction?: string) => void;
     onEdit?: (itemId: string, instruction: string) => void;
     onAcceptReadBack?: () => void;
@@ -68,11 +70,19 @@
   let editing = $state(false);
   let promoting = $state(false);
   let confirmingRemaining = $state(false);
+  /** Whether the remaining proposals were taken: the lines on what stays open then follow. */
+  let remainingTaken = $state(false);
 
   let selected = $derived<ReviewItem | null>(
     review?.items.find((item) => item.item_id === selectedId) ?? null,
   );
   let openItems = $derived(review?.items.filter((item) => item.state === 'open') ?? []);
+  let proposedCount = $derived(openItems.filter(hasKnownProposal).length);
+  let takeableCount = $derived(
+    openItems.filter((item) => acceptedAct(item, register) !== null).length,
+  );
+  let forAPlanCount = $derived(openItems.filter(isProposedForAPlan).length);
+  let withoutProposalCount = $derived(openItems.length - takeableCount - forAPlanCount);
   let drafted: DraftedPlan | null = $derived(review?.drafted_plan ?? null);
   let readBack: ReviewReadBack | null = $derived(review?.read_back ?? null);
 
@@ -112,6 +122,19 @@
     return state === 'promoted' ? 'success' : 'neutral';
   }
 
+  /** What the planning role proposes for an item, in the catalogue's word. */
+  function proposalWord(item: ReviewItem): string {
+    return $t('control.review.proposal_kind', { kind: item.proposal?.kind ?? 'none' });
+  }
+
+  /** An item's proposal in the confirmation: whether it stays open, and the planning role's reason. */
+  function proposalLine(item: ReviewItem): string {
+    const parts = [proposalWord(item)];
+    if (acceptedAct(item, register) === null) parts.push($t('control.review.stays_open'));
+    if (item.proposal && hasKnownProposal(item)) parts.push(item.proposal.rationale);
+    return parts.join(' · ');
+  }
+
   function select(item: ReviewItem): void {
     selectedId = item.item_id;
     resetDraft();
@@ -123,6 +146,7 @@
     editing = false;
     promoting = false;
     confirmingRemaining = false;
+    remainingTaken = false;
   }
 
   function keepAs(): 'finding' | 'watch' {
@@ -142,10 +166,18 @@
     onClose();
   }
 
-  function drop(): void {
+  async function drop(): Promise<void> {
     if (!selected || !dropReason.trim()) return;
-    onDrop(selected.item_id, dropReason.trim());
-    dropReason = '';
+    const itemId = selected.item_id;
+    const taken = await onDrop(itemId, dropReason.trim());
+    // Another item may be selected by now, with a reason of its own.
+    if (taken !== false && selectedId === itemId) dropReason = '';
+  }
+
+  function acceptRemaining(): void {
+    confirmingRemaining = false;
+    onAcceptRemaining();
+    remainingTaken = true;
   }
 
   function edit(): void {
@@ -191,6 +223,15 @@
   }
 </script>
 
+{#snippet stillOpen()}
+  {#if forAPlanCount > 0}
+    <p>{$t('control.review.remaining_plan', { count: forAPlanCount })}</p>
+  {/if}
+  {#if withoutProposalCount > 0}
+    <p>{$t('control.review.remaining_none', { count: withoutProposalCount })}</p>
+  {/if}
+{/snippet}
+
 {#snippet microphone(field: HTMLTextAreaElement | undefined)}
   <VoiceInput target={field} {project} subject={selected?.item_id} />
 {/snippet}
@@ -213,6 +254,12 @@
   {#if notice}
     <p class="review-modal__notice" data-testid="review-notice" role="alert">{notice}</p>
   {/if}
+
+  <div role="status">
+    {#if remainingTaken && !busy}
+      <div class="review-modal__told" data-testid="review-remaining-told">{@render stillOpen()}</div>
+    {/if}
+  </div>
 
   <div class="review-modal__host">
     <div class="review-modal__body">
@@ -269,9 +316,11 @@
           </dd>
           <dt>{$t('control.review.origin')}</dt>
           <dd data-testid="review-origin">{selected.origin}</dd>
-          {#if selected.proposal}
+          {#if selected.proposal && hasKnownProposal(selected)}
             <dt>{$t('control.review.proposal')}</dt>
-            <dd data-testid="review-proposal">{selected.proposal}</dd>
+            <dd data-testid="review-proposal">
+              {proposalWord(selected)} · {selected.proposal.rationale}
+            </dd>
           {/if}
         </dl>
 
@@ -431,9 +480,22 @@
       {/if}
 
       {#if confirmingRemaining}
-        <p class="review-modal__confirm" data-testid="review-remaining-confirm">
-          {$t('control.review.accept_remaining_confirm', { count: openItems.length })}
-        </p>
+        <div class="review-modal__confirm" data-testid="review-remaining-confirm">
+          <ul class="review-modal__rules list-rows">
+            {#each openItems as item (item.item_id)}
+              <li>
+                <span class="mono">{item.item_id}</span>
+                {item.statement}
+                <span class="review-modal__proposal">{proposalLine(item)}</span>
+              </li>
+            {/each}
+          </ul>
+          {#if takeableCount > 0}
+            <p>{$t('control.review.accept_remaining_confirm', { count: takeableCount })}</p>
+          {:else}
+            {@render stillOpen()}
+          {/if}
+        </div>
       {/if}
     </section>
     </div>
@@ -444,16 +506,11 @@
       {$t('common.action.close')}
     </Button>
     {#if confirmingRemaining}
-      <Button
-        variant="secondary"
-        data-testid="review-remaining-yes"
-        on:click={() => {
-          confirmingRemaining = false;
-          onAcceptRemaining();
-        }}
-      >
-        {$t('control.review.accept')}
-      </Button>
+      {#if takeableCount > 0}
+        <Button variant="secondary" data-testid="review-remaining-yes" on:click={acceptRemaining}>
+          {$t('control.review.accept')}
+        </Button>
+      {/if}
       <Button
         variant="ghost"
         data-testid="review-remaining-no"
@@ -465,10 +522,13 @@
       <Button
         variant="secondary"
         data-testid="review-accept-remaining"
-        disabled={busy || openItems.length === 0}
-        on:click={() => (confirmingRemaining = true)}
+        disabled={busy || proposedCount === 0}
+        on:click={() => {
+          remainingTaken = false;
+          confirmingRemaining = true;
+        }}
       >
-        {$t('control.review.accept_remaining', { count: openItems.length })}
+        {$t('control.review.accept_remaining', { count: proposedCount })}
       </Button>
     {/if}
     <Button variant="primary" data-testid="review-commit" disabled={busy} on:click={onCommit}>
@@ -623,6 +683,16 @@
 
   .review-modal__after {
     margin: 0;
+  }
+
+  .review-modal__told p {
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+
+  .review-modal__proposal {
+    display: block;
+    color: var(--color-text-secondary);
   }
 
   .review-modal__confirm {

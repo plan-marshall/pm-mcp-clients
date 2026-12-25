@@ -18,6 +18,8 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.jline.terminal.Size;
 import org.jline.terminal.Terminal;
@@ -74,6 +76,24 @@ public final class VirtualScreenTerminal implements AutoCloseable {
     public VirtualScreenTerminal type(String keys) {
         input.type(keys);
         return this;
+    }
+
+    /**
+     * Types the keys once the dialogue has printed a text, as an operator does who reads the question
+     * before answering it. The caller goes on at once, so it can run the dialogue on its own thread.
+     *
+     * @param printed what the dialogue has printed so far
+     * @param text    the text that shows the question
+     * @param keys    the keys to type verbatim
+     */
+    public void typeOnceShown(Supplier<String> printed, String text, String keys) {
+        Thread.ofPlatform().daemon(true).name("typing-operator").start(() -> {
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (!printed.get().contains(text) && System.nanoTime() < deadline) {
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
+            }
+            type(keys);
+        });
     }
 
     /** Ends the script: a reader that looks for more keys sees an end of file. */

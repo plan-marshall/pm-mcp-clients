@@ -46,7 +46,8 @@ import de.planmarshall.api.message.MessageCatalogue;
  * @param readAt        when marked read
  * @param readChannel   channel that marked read ({@code "web"} or {@code "cli"})
  * @param readDevice    device label or id that marked read
- * @param detailLink    hypermedia detail action URI
+ * @param detail        the local-API path of the view the report opens, or {@code null} where there
+ *                      is none
  */
 public record ReportItem(
         String id,
@@ -60,7 +61,7 @@ public record ReportItem(
         @Nullable Instant readAt,
         @Nullable String readChannel,
         @Nullable String readDevice,
-        @Nullable String detailLink,
+        @Nullable String detail,
         @Nullable String rawCreated,
         @Nullable String rawSent
 ) {
@@ -76,9 +77,9 @@ public record ReportItem(
             @Nullable Instant readAt,
             @Nullable String readChannel,
             @Nullable String readDevice,
-            @Nullable String detailLink
+            @Nullable String detail
     ) {
-        this(id, from, kind, subject, subjectParams, body, createdAt, sentAt, readAt, readChannel, readDevice, detailLink, null, null);
+        this(id, from, kind, subject, subjectParams, body, createdAt, sentAt, readAt, readChannel, readDevice, detail, null, null);
     }
     private static final String FIELD_ID = "id";
     private static final String FIELD_FROM = "from";
@@ -91,7 +92,7 @@ public record ReportItem(
     private static final String FIELD_READ_AT = "read_at";
     private static final String FIELD_READ_CHANNEL = "read_channel";
     private static final String FIELD_READ_DEVICE = "read_device";
-    private static final String FIELD_DETAIL_LINK = "detail_link";
+    private static final String FIELD_DETAIL = "detail";
     private static final String PARAM_LOCALE = "locale";
     private static final String PARAM_CLOCK = "clock";
 
@@ -123,15 +124,6 @@ public record ReportItem(
             return true;
         }
         return sentAt != null && sentAt.isAfter(createdAt.plusSeconds(60));
-    }
-
-    /**
-     * Optional hypermedia detail target.
-     *
-     * @return detail URI or null
-     */
-    public @Nullable String detail() {
-        return detailLink;
     }
 
     /**
@@ -323,7 +315,7 @@ public record ReportItem(
         if (readAt != null) map.put(FIELD_READ_AT, readAt.toString());
         if (readChannel != null) map.put(FIELD_READ_CHANNEL, readChannel);
         if (readDevice != null) map.put(FIELD_READ_DEVICE, readDevice);
-        if (detailLink != null) map.put(FIELD_DETAIL_LINK, detailLink);
+        if (detail != null) map.put(FIELD_DETAIL, detail);
         return map;
     }
 
@@ -374,12 +366,9 @@ public record ReportItem(
 
         var readChannel = JsonTree.string(map, FIELD_READ_CHANNEL);
         var readDevice = JsonTree.string(map, FIELD_READ_DEVICE);
-        var detailLink = JsonTree.string(map, FIELD_DETAIL_LINK);
-        if (detailLink == null) {
-            detailLink = JsonTree.string(map, "detail");
-        }
+        var detail = JsonTree.string(map, FIELD_DETAIL);
 
-        return new ReportItem(id, from, kind, subject, subjectParams, body, createdAt, sent.instant(), readAt, readChannel, readDevice, detailLink, created.raw(), sent.raw());
+        return new ReportItem(id, from, kind, subject, subjectParams, body, createdAt, sent.instant(), readAt, readChannel, readDevice, detail, created.raw(), sent.raw());
     }
 
     /**

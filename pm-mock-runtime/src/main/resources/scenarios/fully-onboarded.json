@@ -2302,7 +2302,10 @@
                           "origin": "landing of relay-reconnect (#211) \u00b7 2 days ago",
                           "trust": "trusted",
                           "state": "open",
-                          "proposal": "Promote to a plan: it needs a change across two modules"
+                          "proposal": {
+                            "kind": "promote",
+                            "rationale": "it needs a change across two modules"
+                          }
                         },
                         {
                           "item_id": "F-0005",
@@ -3634,7 +3637,7 @@
                 },
                 "created_at": "2026-10-16T11:25:00Z",
                 "sent_at": "2026-10-16T11:25:00Z",
-                "detail_link": "/api/v1/plans/fix-relay/completion"
+                "detail": "/api/v1/plans/fix-relay/completion"
               },
               {
                 "id": "rep-0143",
@@ -3654,7 +3657,7 @@
                 },
                 "created_at": "2026-10-16T11:21:00Z",
                 "sent_at": "2026-10-16T11:21:00Z",
-                "detail_link": "/api/v1/plans/relay-token-store"
+                "detail": "/api/v1/plans/relay-token-store"
               },
               {
                 "id": "rep-0144",
@@ -3672,7 +3675,7 @@
                 },
                 "created_at": "2026-10-16T11:21:00Z",
                 "sent_at": "2026-10-16T11:21:00Z",
-                "detail_link": "/api/v1/epics/relay-hardening"
+                "detail": "/api/v1/epics/relay-hardening"
               },
               {
                 "id": "rep-0145",
@@ -3687,7 +3690,7 @@
                 },
                 "created_at": "2026-10-16T09:00:00Z",
                 "sent_at": "2026-10-16T09:00:00Z",
-                "detail_link": "/api/v1/system/cleanup"
+                "detail": "/api/v1/system/cleanup"
               },
               {
                 "id": "rep-0146",
@@ -3702,7 +3705,7 @@
                 },
                 "created_at": "2026-10-15T18:40:00Z",
                 "sent_at": "2026-10-15T18:40:00Z",
-                "detail_link": "/api/v1/plans/drop-legacy-api/decisions/Q-009"
+                "detail": "/api/v1/plans/drop-legacy-api/decisions/Q-009"
               },
               {
                 "id": "rep-0139",
@@ -3718,7 +3721,7 @@
                 },
                 "created_at": "2026-10-16T09:02:00Z",
                 "sent_at": "2026-10-16T09:02:00Z",
-                "detail_link": "/api/v1/plans/docs-typo/completion",
+                "detail": "/api/v1/plans/docs-typo/completion",
                 "read_at": "2026-10-16T10:00:00Z",
                 "read_channel": "web",
                 "read_device": "Primary Desktop Browser"
@@ -4277,7 +4280,7 @@
             "href": "/api/v1/onboarding/settings"
           },
           {
-            "id": "dictation",
+            "id": "speech",
             "rel": "alt",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/speech"
@@ -4297,7 +4300,7 @@
           "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
         },
-        "dictation": {
+        "speech": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/speech",
           "next": "roles.speech"
@@ -4341,19 +4344,16 @@
                   "name": "whisper.cpp broken",
                   "english_only": false,
                   "sample": "fails"
-                }
-              ],
-              "providers": [
-                {
-                  "id": "openai",
-                  "name": "OpenAI",
-                  "token": true
                 },
                 {
-                  "id": "groq",
-                  "name": "Groq",
-                  "token": false
+                  "path": "~/models/ggml-cancelled.bin",
+                  "name": "whisper.cpp medium",
+                  "english_only": false,
+                  "sample": "cancelled"
                 }
+              ],
+              "tokens": [
+                "openai"
               ],
               "projects": {
                 "docs": [
@@ -4379,7 +4379,10 @@
             "params": {
               "methods": "list<text>",
               "model_path": "text",
-              "provider_id": "text"
+              "provider_id": "text",
+              "base_url": "text",
+              "model_id": "text",
+              "credential_key": "text"
             }
           },
           {
@@ -4416,7 +4419,6 @@
         "facts": {
           "summary": "Allow this method for dictation?",
           "kind": "transcribe_browser",
-          "method": "browser",
           "position": 1,
           "count": 1
         },

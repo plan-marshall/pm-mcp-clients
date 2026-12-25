@@ -86,6 +86,22 @@ Keys of the area `control`, shared by both clients (link:texts-and-languages.ado
 |Take the proposal for {count, plural, one {this item} other {these # items}}?
 |Den Vorschlag für {count, plural, one {diesen Eintrag} other {diese # Einträge}} übernehmen?
 
+|`control.review.proposal_kind`
+|{kind, select, keep {keep} drop {drop} promote {promote to a plan} move_to_watches {move to the watches} other {no proposal}}
+|{kind, select, keep {behalten} drop {verwerfen} promote {zu einem Plan machen} move_to_watches {zu den Beobachtungen verschieben} other {kein Vorschlag}}
+
+|`control.review.stays_open`
+|stays open
+|bleibt offen
+
+|`control.review.remaining_plan`
+|{count, plural, one {# item is proposed for a plan and stays open: read its draft first.} other {# items are proposed for a plan and stay open: read their drafts first.}}
+|{count, plural, one {# Eintrag ist für einen Plan vorgeschlagen und bleibt offen: Lies zuerst seinen Entwurf.} other {# Einträge sind für einen Plan vorgeschlagen und bleiben offen: Lies zuerst ihre Entwürfe.}}
+
+|`control.review.remaining_none`
+|{count, plural, one {# item has no proposal to take and stays open.} other {# items have no proposal to take and stay open.}}
+|{count, plural, one {# Eintrag hat keinen Vorschlag zum Übernehmen und bleibt offen.} other {# Einträge haben keinen Vorschlag zum Übernehmen und bleiben offen.}}
+
 |`control.review.stage`
 |Stage it
 |Merke ihn vor

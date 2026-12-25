@@ -957,7 +957,7 @@ class OnboardingScenarioTest {
                 assertEquals("roles.propose", step(client, auth, "yes").get("state"));
                 assertEquals("roles.review", step(client, auth, "submitted").get("state"));
                 runtime.goToState("roles.review");
-                assertEquals("roles.speech", step(client, auth, "dictation").get("state"));
+                assertEquals("roles.speech", step(client, auth, "speech").get("state"));
                 assertEquals("roles.review", step(client, auth, "back").get("state"));
             }
         }
@@ -967,7 +967,7 @@ class OnboardingScenarioTest {
         void shouldServeTheCatalogueStatesForTheFlows() {
             var scenario = ScenarioLoader.load(StandardScenarios.ONBOARDING);
             assertAll(
-                    () -> assertEquals("roles.speech", linkNext(scenario, "roles.review", "dictation")),
+                    () -> assertEquals("roles.speech", linkNext(scenario, "roles.review", "speech")),
                     () -> assertTrue(linkIds(scenario, "providers.credentials").contains("continue")),
                     () -> assertEquals("providers.verify-consent",
                             linkNext(scenario, "providers.credentials", "continue")),

@@ -333,6 +333,26 @@ public final class MockConfigRoutes {
         revision = 0;
     }
 
+    /**
+     * Seeds a value a project of the scenario has set for itself.
+     *
+     * @param project the project
+     * @param key     the key
+     * @param value   the project's value
+     */
+    public synchronized void seedProjectValue(String project, String key, @Nullable Object value) {
+        byLevel(ConfigOrigin.PROJECT, levelScope(ConfigOrigin.PROJECT, project, null)).put(key, value);
+    }
+
+    /**
+     * @param project the project
+     * @param key     the key
+     * @return the project's own value of the key, or {@code null} where it set none
+     */
+    public synchronized @Nullable Object projectValue(String project, String key) {
+        return byLevel(ConfigOrigin.PROJECT, levelScope(ConfigOrigin.PROJECT, project, null)).get(key);
+    }
+
     private synchronized Map<String, Object> byLevel(ConfigOrigin level, @Nullable String scope) {
         return written.computeIfAbsent(keyOf(level, scope), _ -> new LinkedHashMap<>());
     }

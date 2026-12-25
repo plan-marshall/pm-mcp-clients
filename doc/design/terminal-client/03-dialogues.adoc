@@ -122,7 +122,7 @@ This table names the keys for reading; their values are texts of the catalogue, 
 
 |`v`
 |`d`
-|`dictation` (the speech role)
+|`speech` (the speech role)
 |`roles.review`, `roles.reconfigure`
 
 |`r`

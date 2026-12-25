@@ -409,8 +409,7 @@ final class WorkActionDialogue {
                             + "   " + raiseKey
                             + ") " + need
                             + "   " + leaveKey
-                            + ") " + MessageCatalogue.format(prompt.locale(), "control.epic.next_leave", Map.of())
-                            + StartPrompt.SUFFIX;
+                            + ") " + MessageCatalogue.format(prompt.locale(), "control.epic.next_leave", Map.of());
         while (true) {
             var answer = prompt.askRaw(promptText, STATE_ID, need, id);
             if (answer.equalsIgnoreCase(raiseKey)) {
@@ -464,7 +463,7 @@ final class WorkActionDialogue {
 
     private int commonFiles() throws IOException {
         var answer = prompt.askRaw(MessageCatalogue.format(prompt.locale(), "operator.actions.common_files.ask",
-                            Map.of("epic", id)) + StartPrompt.SUFFIX, STATE_ID,
+                            Map.of("epic", id)), STATE_ID,
                             MessageCatalogue.format(prompt.locale(), "control.epic.overlap", Map.of(COUNT, 0)),
                             id);
         int count;

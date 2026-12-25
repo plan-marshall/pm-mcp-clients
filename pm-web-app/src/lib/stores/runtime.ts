@@ -14,6 +14,7 @@ import {
   type EpicResource,
   type IdentityMarkRecord,
 } from '../api/client';
+import { forgetProjectMethods, readProjectMethodsAgain } from './projectSpeech';
 import {
   matchPath,
   SETTINGS_TABS,
@@ -513,6 +514,7 @@ function readAfterTheStreamCameBack(): void {
   // A method of the speech role may have been withdrawn while the stream was away, or its first read
   // may have failed with the connection.
   if (speechRoleIsAsked()) void loadMachineSpeech();
+  readProjectMethodsAgain();
 }
 
 /**
@@ -1823,6 +1825,8 @@ runtimeStore.subscribe((state) => {
  * @param event the name of the event
  */
 function handleProjectViewEvent(event: string): void {
+  // A project's own settings are announced as a change of the project.
+  if (event === 'project.changed') readProjectMethodsAgain();
   const marks = changesIdentityMark(event) ? 1 : 0;
   runtimeStore.update((s) => ({
     ...s,
@@ -1859,8 +1863,10 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
     // settings view that holds the role reads it again.
     // A first read still under way counts too: its answer may be from before the step.
     if (speechRoleIsAsked()) void loadMachineSpeech();
+    readProjectMethodsAgain();
   } else if (event === 'machine.settings_changed') {
     void readChangedMachineSettings();
+    readProjectMethodsAgain();
   } else if (event === 'needs_operator.changed') {
     // The list of what waits is the shell's count and the start page's rows: it follows every
     // change the runtime announces, whoever resolved the item.
@@ -2483,6 +2489,7 @@ function speechRoleIsAsked(): boolean {
  */
 function forgetMachineSpeech(): void {
   speechReads += 1;
+  forgetProjectMethods();
   runtimeStore.update((s) => ({ ...s, machineSpeech: undefined }));
 }
 
