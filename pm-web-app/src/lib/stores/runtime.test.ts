@@ -114,6 +114,29 @@ describe('the runtime store', () => {
     expect(window.location.hash).toBe('');
   });
 
+  it('redeems a code once that the start and the change of the address both see', async () => {
+    // Arrange: a runtime that takes a code once, as the real one does
+    window.history.replaceState(null, '', '/#code=KXQB-MRTN');
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue(PAIRED_STATUS);
+    vi.spyOn(apiClient, 'getProjects').mockResolvedValue({ projects: [] });
+    const pair = vi.spyOn(apiClient, 'pair').mockRejectedValue(new Error('invalid_code'));
+    pair.mockImplementationOnce(async () => {
+      await Promise.resolve();
+      localStorage.setItem('pm_device_secret', 'pmw_fresh');
+      return { device_secret: 'pmw_fresh', device_id: 'dev-2', label: 'Firefox' };
+    });
+
+    // Act: the event of the address change arrives while the start redeems the code
+    const started = initRuntime();
+    const changed = checkUrlHashForCode();
+    await Promise.all([started, changed]);
+
+    // Assert
+    expect(pair).toHaveBeenCalledOnce();
+    expect(get(runtimeStore).isPaired).toBe(true);
+    expect(get(runtimeStore).pairingFailed).toBeFalsy();
+  });
+
   it('redeems the code when the stored secret is no longer accepted', async () => {
     // Arrange
     localStorage.setItem('pm_device_secret', 'pmw_revoked');

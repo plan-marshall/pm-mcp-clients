@@ -572,7 +572,28 @@ function dropCodeFragment(): void {
   runtimeStore.update((s) => ({ ...s, pairingFailed: false }));
 }
 
+/** The redemption under way, with the fragment that carries its code. */
+let redemption: { hash: string; done: Promise<boolean> } | null = null;
+
+/**
+ * Redeems the pairing code in the address bar. A code is taken once, and both the start and the
+ * event of a changed address look for it: whichever comes second waits for the first's answer.
+ *
+ * @returns whether a code was redeemed
+ */
 export async function checkUrlHashForCode(): Promise<boolean> {
+  const { hash } = window.location;
+  if (redemption?.hash === hash) return redemption.done;
+  const mine = { hash, done: redeemCodeOfAddress() };
+  redemption = mine;
+  try {
+    return await mine.done;
+  } finally {
+    if (redemption === mine) redemption = null;
+  }
+}
+
+async function redeemCodeOfAddress(): Promise<boolean> {
   const match = /code=([^&]+)/.exec(window.location.hash);
   if (!match?.[1]) {
     return false;
