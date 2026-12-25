@@ -80,6 +80,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 @DisplayName("WorkChatDialogue")
 class WorkChatDialogueTest {
 
+    /** The keys below a read-back: what is typed before they are printed never answers the proposal. */
+    private static final String READ_BACK_KEYS = "r) reject   ?";
+
     private static final String CHAT_PROPOSAL = """
                         {"id":"C-1","subject":{"kind":"plan","id":"p"},
                          "role":{"name":"replan","model":"sonnet"},"scope":"archive",
@@ -171,16 +174,15 @@ class WorkChatDialogueTest {
             }
         });
         var input = Generators.letterStrings(8, 12).next();
-        virtual.type(input + "\n?\nq\n");
-        virtual.endOfInput();
         var out = new StringWriter();
+        virtual.typeOnceShown(out::toString, READ_BACK_KEYS, input + "\n?\nq\n");
 
         var exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", "p", false, false);
 
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, exitCode),
-                            () -> assertTrue(text.contains(input + " is not offered here: r, q, ?"), text),
+                            () -> assertTrue(text.contains(input + " is not offered here: y, r, q, ?"), text),
                             () -> assertTrue(text.contains("Nothing more is explained here"), text),
                             () -> assertFalse(text.contains("is kept with"), text),
                             () -> assertEquals(0, server.requests().stream()
@@ -324,11 +326,12 @@ class WorkChatDialogueTest {
                     response.send(404, null, "");
                 }
             });
-            if ("q".equals(variant)) {
-                virtual.type("q\n");
-            }
-            virtual.endOfInput();
             var firstOut = new StringWriter();
+            if ("q".equals(variant)) {
+                virtual.typeOnceShown(firstOut::toString, READ_BACK_KEYS, "q\n");
+            } else {
+                virtual.endOfInput();
+            }
 
             int firstExit = WorkChatDialogue.run(context, new PrintWriter(firstOut), "plan", "p", false, false);
 
@@ -338,8 +341,7 @@ class WorkChatDialogueTest {
                 env.put("LANG", "en_US.UTF-8");
                 var secondContext = new OperatorContext(env, Files.createTempDirectory("pm-wd2"), true,
                                     ClientEnvironment.capture(env), secondTerminal::terminal, null);
-                secondTerminal.type("q\n");
-                secondTerminal.endOfInput();
+                secondTerminal.typeOnceShown(secondOut::toString, READ_BACK_KEYS, "q\n");
                 WorkChatDialogue.run(secondContext, new PrintWriter(secondOut), "plan", "p", false, false);
             }
 
@@ -501,8 +503,7 @@ class WorkChatDialogueTest {
                 env.put("LANG", "de_DE.UTF-8");
                 var deContext = new OperatorContext(env, Files.createTempDirectory("pm-wd2-de"), true,
                                     ClientEnvironment.capture(env), germanTerminal::terminal, null);
-                germanTerminal.type("neu\nj\nv\n");
-                germanTerminal.endOfInput();
+                germanTerminal.typeOnceShown(out::toString, "l) lehne ab   ?", "neu\nj\nv\n");
 
                 int exitCode = WorkChatDialogue.run(deContext, new PrintWriter(out), "plan", "p", false, false);
                 var text = out.toString();
@@ -1305,7 +1306,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
-            virtual.type("\nr\nq\n");
+            virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\nr\nq\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
             assertAll(
@@ -1345,7 +1346,7 @@ class WorkChatDialogueTest {
             var localized = new OperatorContext(environment, context.workingDirectory(), true,
                                 ClientEnvironment.capture(environment), virtual::terminal, null);
             var out = new StringWriter();
-            virtual.type(leave + "\n");
+            virtual.typeOnceShown(out::toString, row, leave + "\n");
             WorkChatDialogue.run(localized, new PrintWriter(out), "plan", subject, false, false);
 
             var text = out.toString().replaceAll("\u001b\\[[0-9;]*m", "");
@@ -1387,7 +1388,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
-            virtual.type("\nq\n");
+            virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\nq\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
             assertAll(
@@ -1437,7 +1438,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
-            virtual.type("\n\nr\nq\n");
+            virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n\nr\nq\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
             assertAll(
@@ -1485,7 +1486,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
-            virtual.type("\n\nq\n");
+            virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n\nq\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
             assertAll(
@@ -1539,7 +1540,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
-            virtual.type("\n\nr\nq\n");
+            virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n\nr\nq\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
             assertAll(
@@ -1596,7 +1597,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
-            virtual.type("\nok\n\nq\n");
+            virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\nok\n\nq\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
             assertAll(
@@ -1698,7 +1699,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
-            virtual.type("\n");
+            virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, true, false);
 
             return new AcceptedFollowUp(exitCode, out.toString(), server.requests());
@@ -1770,7 +1771,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
-            virtual.type("\n");
+            virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "epic", epic, true, false);
             var client = new WorkActionsClient(context);
             var pagedProject = client.endedProject("plan", plan);
@@ -1815,8 +1816,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
-            virtual.type("?\nbogus\nnew\nbad\nn\nr\nq\n");
-            virtual.endOfInput();
+            virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "?\nbogus\nnew\nbad\nn\nr\nq\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
             assertAll(
@@ -1855,8 +1855,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
-            virtual.type("\nnew\nn\nr\nq\n");
-            virtual.endOfInput();
+            virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\nnew\nn\nr\nq\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
             assertAll(
@@ -2387,8 +2386,7 @@ class WorkChatDialogueTest {
             WorkChatDialogue.Outcome outcome;
             try (var term = VirtualScreenTerminal.create(160, 40)) {
                 var fixed = fixedContext(term);
-                term.type("\no\n");
-                term.endOfInput();
+                term.typeOnceShown(out::toString, READ_BACK_KEYS, "\no\n");
                 outcome = WorkChatDialogue.runDetailed(fixed, new PrintWriter(out), "plan", subject, false, false);
             }
             var text = TestText.plain(out.toString());

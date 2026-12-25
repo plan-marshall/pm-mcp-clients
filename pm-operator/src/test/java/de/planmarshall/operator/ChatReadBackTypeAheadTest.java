@@ -219,7 +219,7 @@ class ChatReadBackTypeAheadTest {
                 if (proposed && typedInGap.compareAndSet(false, true)) {
                     term.type(inTheGap);
                 }
-                response.json(200, chat(proposed ? PROPOSAL : ""));
+                response.json(200, posted.size() > 1 ? answered() : chat(proposed ? PROPOSAL : ""));
             } else {
                 response.send(404, null, "");
             }
@@ -246,6 +246,18 @@ class ChatReadBackTypeAheadTest {
                  "scope":"plan","state":"chat.turn","context":{"knows":[{"key":"chat.knows.phase",
                  "args":{"phase":"execute"}}],"as_of":"2026-10-16T10:00:00Z"},"turns":[]%s}"""
                 .formatted(SUBJECT, proposal);
+    }
+
+    /** The chat once the second message has its reply: the stream has ended, so the chat is read. */
+    private static String answered() {
+        return chat("").replace("\"turns\":[]", """
+                "turns":[%s,%s]""".formatted(turn("T-1", "operator"), turn("T-4", "replan")));
+    }
+
+    private static String turn(String id, String author) {
+        return """
+                {"turn_id":"%s","kind":"message","author":"%s","status":"complete","format":"plain","untrusted":false,
+                 "text":"noted","steps":[],"refs":[],"at":"2026-10-16T10:00:01Z"}""".formatted(id, author);
     }
 
     /** The end of the reply as the stream carries it: the envelope's members beside those of the turn. */

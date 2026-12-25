@@ -395,7 +395,11 @@ class StartChatDativeTest {
             var prompt = new StartPrompt(context, new PrintWriter(out), context.clientEnvironment().locale(), false);
             var display = "de".equals(locale) ? DISPLAY_DE : DISPLAY_EN;
             var carrier = "de".equals(locale) ? DATIVE_DE : DISPLAY_EN;
-            terminal.type(keys);
+            if (chat.contains("\"proposal\"")) {
+                terminal.typeOnceShown(out::toString, "de".equals(locale) ? "l) lehne ab   ?" : "r) reject   ?", keys);
+            } else {
+                terminal.type(keys);
+            }
             var failure = new AtomicReference<Throwable>();
             var runner = Thread.ofPlatform().start(() -> {
                 try {
