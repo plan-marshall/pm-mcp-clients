@@ -37,7 +37,7 @@ describe('ReportsView component', () => {
       kind: 'plan.ended',
       subject: 'Ended: merged (#214)',
       body: '3 of 3 deliverables · 2 h 40 min',
-      detail_link: '/api/v1/plans/fix-relay/completion',
+      detail: '/api/v1/plans/fix-relay/completion',
       created_at: '2026-10-16T11:20:00Z',
       created: 'today 11:20',
     },
@@ -46,6 +46,7 @@ describe('ReportsView component', () => {
       from: { project: 'pm-mcp-clients', plan: 'docs-typo' },
       kind: 'plan.ended',
       subject: 'Ended: no change',
+      detail: '/api/v1/plans/docs-typo/completion',
       created_at: '2026-10-16T09:02:00Z',
       created: 'today 09:02',
       sent_at: '2026-10-16T09:40:00Z',
@@ -556,7 +557,6 @@ describe('ReportsView component', () => {
       const reports = mockedReports();
       const report = reports.find((candidate) => candidate.id === id)!;
       expect(report.detail).toBe(detail);
-      expect(JSON.stringify(reports)).not.toContain('detail_link');
       vi.spyOn(apiClient, 'getReports').mockResolvedValue({
         items: [normaliseReportItem(report)],
         unread_count: 1,
@@ -595,7 +595,7 @@ describe('ReportsView component', () => {
       subject: 'relay-docs waits: overlap with relay-auth-v2 (2 files)',
       created_at: '2026-10-16T11:21:00Z',
       created: 'today 11:21',
-      detail_link: '/api/v1/epics/relay-hardening',
+      detail: '/api/v1/epics/relay-hardening',
     };
     vi.spyOn(apiClient, 'getReports').mockResolvedValue({
       items: [epicReport],
@@ -627,7 +627,7 @@ describe('ReportsView component', () => {
       subject: 'ended: merged',
       created_at: '2026-10-16T11:20:00Z',
       created: 'today 11:20',
-      detail_link: '/api/v1/plans/relay-docs/completion',
+      detail: '/api/v1/plans/relay-docs/completion',
       subject_deleted: true,
     };
     vi.spyOn(apiClient, 'getReports').mockResolvedValue({
@@ -654,7 +654,7 @@ describe('ReportsView component', () => {
       subject_params: { item: 'fix-relay' },
       created_at: '2026-10-16T09:00:00Z',
       created: 'today 09:00',
-      detail_link: '/api/v1/system/cleanup',
+      detail: '/api/v1/system/cleanup',
     };
     vi.spyOn(apiClient, 'getReports').mockResolvedValue({
       items: [cleanupReport],
@@ -3121,7 +3121,7 @@ describe('ReportsView component', () => {
         kind: 'plan.ended',
         subject: 'Older report of fix-relay',
         created_at: '2026-10-14T11:20:00Z',
-        detail_link: '/api/v1/plans/fix-relay/completion',
+        detail: '/api/v1/plans/fix-relay/completion',
       };
       const olderPage: ReportsPage = {
         items: [olderReport],

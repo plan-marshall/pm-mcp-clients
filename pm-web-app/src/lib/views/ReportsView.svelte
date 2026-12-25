@@ -1011,15 +1011,7 @@
    * @returns whether its detail is offered at all
    */
   function hasDetail(report: ReportItem): boolean {
-    if (report.subject_deleted) return true;
-    const kind = subjectKindOf(report);
-    if (
-      ['plan', 'epic', 'project', 'start', 'cleanup', 'decision'].includes(kind) ||
-      ['plan_completed', 'subject'].includes(kind)
-    ) {
-      return true;
-    }
-    return Boolean(report.detail_link || report.detail);
+    return Boolean(report.subject_deleted || report.detail);
   }
 
   /**
@@ -1049,7 +1041,7 @@
     const params = report.subject_params ?? {};
     const fromParams = params['plan'];
     if (typeof fromParams === 'string' && fromParams.length > 0) return fromParams;
-    const link = report.detail_link || report.detail || '';
+    const link = report.detail || '';
     const completion = /plans\/([^/]+)\/completion/.exec(link);
     if (completion?.[1]) return completion[1];
     const plan = /plans\/([^/]+)$/.exec(link);
@@ -1062,7 +1054,7 @@
    */
   function epicIdOf(report: ReportItem): string | null {
     if (report.from?.epic) return report.from.epic;
-    const link = report.detail_link || report.detail || '';
+    const link = report.detail || '';
     return /epics\/([^/]+)/.exec(link)?.[1] ?? null;
   }
 
@@ -1086,13 +1078,13 @@
   function opensCompletionDetail(item: ReportItem): boolean {
     const kind = subjectKindOf(item);
     if (kind === 'plan' || kind === 'plan_completed') {
-      const link = item.detail_link || item.detail || '';
+      const link = item.detail || '';
       return item.kind === 'plan.ended' || link.includes('/completion');
     }
     if (['epic', 'project', 'start', 'cleanup', 'decision'].includes(kind)) return false;
-    const detailLink = item.detail_link || item.detail;
-    if (!detailLink) return Boolean(item.from?.plan);
-    return /plans\/[^/]+\/completion/.test(detailLink);
+    const detail = item.detail;
+    if (!detail) return Boolean(item.from?.plan);
+    return /plans\/[^/]+\/completion/.test(detail);
   }
 
   /**
@@ -1111,7 +1103,7 @@
     if (kind === 'plan' || kind === 'plan_completed') {
       const planId = planIdOf(item);
       if (!planId) return;
-      const link = item.detail_link || item.detail || '';
+      const link = item.detail || '';
       if (item.kind === 'plan.ended' || link.includes('/completion')) {
         showDetail(planId, item.id);
       } else {
@@ -1149,9 +1141,9 @@
     }
 
     // A report whose kind names no view of its own follows its detail link.
-    const detailLink = item.detail_link || item.detail;
-    if (!detailLink) return;
-    const match = /plans\/([^/]+)\/completion/.exec(detailLink);
+    const detail = item.detail;
+    if (!detail) return;
+    const match = /plans\/([^/]+)\/completion/.exec(detail);
     if (match?.[1]) {
       showDetail(match[1], item.id);
       return;

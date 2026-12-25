@@ -8101,7 +8101,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return new ReportItem(
                 rep.id(), rep.from(), rep.kind(), rep.subject(), rep.subjectParams(),
                 rep.body(), rep.createdAt(), rep.sentAt(), Instant.now(),
-                isWeb ? "web" : "cli", isWeb ? "iPad" : KEY_TERMINAL, rep.detailLink()
+                isWeb ? "web" : "cli", isWeb ? "iPad" : KEY_TERMINAL, rep.detail()
         );
     }
 

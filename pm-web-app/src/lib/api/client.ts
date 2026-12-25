@@ -1157,11 +1157,11 @@ export interface ReportItem {
   read_at?: string;
   read_channel?: string;
   read_device?: string;
-  detail_link?: string;
+  /** The local-API path of the view the report opens, absent or `null` where there is none. */
+  detail?: string | null;
   created?: string;
   sent?: string;
   summary?: string;
-  detail?: string;
   /** The kind of the subject the report is about, where the runtime names it. */
   subject_kind?: string;
   /** Whether the cleanup has deleted the report's subject since it was written. */

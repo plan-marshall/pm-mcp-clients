@@ -67,7 +67,7 @@ class ReportRecordsTest {
         assertEquals("pm-mcp-core", from3.path());
 
         var fullFrom = new ReportFrom("pm-mcp-clients", "relay-hardening", "fix-relay",
-                "PM Clients", "Relay Hardening", "Fix Relay", "/plans/fix-relay", null, null);
+                "PM Clients", "Relay Hardening", "Fix Relay", null, null);
         var json = fullFrom.toJson();
         var parsed = ReportFrom.fromJson(json);
 
@@ -77,7 +77,6 @@ class ReportRecordsTest {
         assertEquals("PM Clients", parsed.projectTitle());
         assertEquals("Relay Hardening", parsed.epicTitle());
         assertEquals("Fix Relay", parsed.planTitle());
-        assertEquals("/plans/fix-relay", parsed.detailLink());
     }
 
     @Test
@@ -121,7 +120,7 @@ class ReportRecordsTest {
         assertEquals(read, parsed.readAt());
         assertEquals("web", parsed.readChannel());
         assertEquals(device, parsed.readDevice());
-        assertEquals("/api/v1/plans/fix-relay/completion", parsed.detailLink());
+        assertEquals("/api/v1/plans/fix-relay/completion", parsed.detail());
     }
 
     @Test

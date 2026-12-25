@@ -45,6 +45,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -556,26 +557,24 @@ class ReportsCommandTest {
         );
     }
 
-    @Test
-    @DisplayName("reports open executes command when detail is present in json")
-    void reportsOpenDelegatesToDetail() throws Exception {
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"status", "plan report fix-relay", "plans/fix-relay/completion"})
+    @DisplayName("reports open runs no detail that is no local-API path, and leaves the report unread")
+    void reportsOpenRunsNoDetailThatIsNoPath(String detail) throws Exception {
         var reportId = "rep-" + Generators.integers(1000, 9999).next();
+        var requests = new CopyOnWriteArrayList<String>();
         fixture.start((request, response) -> {
-            if (("/api/v1/reports/" + reportId).equals(request.target()) && "GET".equals(request.method())) {
-                response.json(200, """
-                                    {"id":"%s","detail":"status"}
-                                    """.formatted(reportId));
-            } else if (("/api/v1/reports/" + reportId + "/read").equals(request.target()) && "POST".equals(request.method())) {
-                response.json(200, "{\"ok\":true}");
-            } else if ("/api/v1/status".equals(request.target())) {
-                response.json(200, "{\"status\":\"ok\"}");
-            } else {
-                response.send(404, null, "");
-            }
+            requests.add(request.method() + " " + request.target());
+            response.json(200, "{\"id\":\"%s\",\"detail\":\"%s\"}".formatted(reportId, detail));
         });
 
         int code = execute("reports", "open", reportId);
-        assertEquals(0, code);
+
+        assertAll(
+                            () -> assertEquals(1, code, out + err.toString()),
+                            () -> assertEquals("Report " + reportId + " names " + detail
+                                                + ", which reports open does not run.", err.toString().trim()),
+                            () -> assertEquals(List.of("GET /api/v1/reports/" + reportId), requests));
     }
 
     @Test
@@ -597,7 +596,7 @@ class ReportsCommandTest {
                             () -> assertEquals(List.of("plan", "report", "fix-relay"),
                                                 ReportsCommand.OpenCommand.detailArgs(
                                                                     "/api/v1/plans/fix-relay/completion?view=1")),
-                            () -> assertEquals(List.of("status"), ReportsCommand.OpenCommand.detailArgs("status")));
+                            () -> assertEquals(List.of(), ReportsCommand.OpenCommand.detailArgs("status")));
     }
 
     @Test
@@ -605,11 +604,12 @@ class ReportsCommandTest {
     void reportsOpenAcceptsNoContentMarkRead() throws Exception {
         fixture.start((request, response) -> {
             if ("GET".equals(request.method()) && "/api/v1/reports/rep-8".equals(request.target())) {
-                response.json(200, "{\"id\":\"rep-8\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"status\"}");
+                response.json(200, "{\"id\":\"rep-8\",\"kind\":\"plan.ended\",\"subject\":\"s\","
+                                    + "\"detail\":\"/api/v1/plans/fix-relay/completion\"}");
             } else if ("POST".equals(request.method()) && "/api/v1/reports/rep-8/read".equals(request.target())) {
                 response.send(204, null, "");
-            } else if ("GET".equals(request.method()) && "/api/v1/status".equals(request.target())) {
-                response.json(200, "{\"status\":\"ok\"}");
+            } else if ("GET".equals(request.method()) && "/api/v1/plans/fix-relay/completion".equals(request.target())) {
+                response.json(200, "{\"plan\":\"fix-relay\",\"outcome\":\"merged\",\"from\":\"pm-mcp-clients > fix-relay\",\"deliverables\":[]}");
             } else {
                 response.send(404, null, "");
             }
@@ -625,11 +625,12 @@ class ReportsCommandTest {
     void reportsOpenRefusesWhenMarkReadFails() throws Exception {
         fixture.start((request, response) -> {
             if ("GET".equals(request.method()) && "/api/v1/reports/rep-9".equals(request.target())) {
-                response.json(200, "{\"id\":\"rep-9\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"status\"}");
+                response.json(200, "{\"id\":\"rep-9\",\"kind\":\"plan.ended\",\"subject\":\"s\","
+                                    + "\"detail\":\"/api/v1/plans/fix-relay/completion\"}");
             } else if ("POST".equals(request.method()) && "/api/v1/reports/rep-9/read".equals(request.target())) {
                 response.json(500, "{\"error\":\"internal_fault\"}");
-            } else if ("GET".equals(request.method()) && "/api/v1/status".equals(request.target())) {
-                response.json(200, "{\"status\":\"ok\"}");
+            } else if ("GET".equals(request.method()) && "/api/v1/plans/fix-relay/completion".equals(request.target())) {
+                response.json(200, "{\"plan\":\"fix-relay\",\"outcome\":\"merged\",\"from\":\"pm-mcp-clients > fix-relay\",\"deliverables\":[]}");
             } else {
                 response.send(404, null, "");
             }
@@ -653,7 +654,7 @@ class ReportsCommandTest {
                                      "kind":"plan.ended","subject":"ended: merged (#214)",
                                      "subject_params":{"plan":"fix-relay","outcome":"merged (#214)"},
                                      "created_at":"2026-10-16T11:25:00Z","sent_at":"2026-10-16T11:25:00Z",
-                                     "detail_link":"/api/v1/plans/fix-relay/completion"}
+                                     "detail":"/api/v1/plans/fix-relay/completion"}
                                     """);
             } else if ("POST".equals(request.method()) && "/api/v1/reports/rep-0142/read".equals(request.target())) {
                 response.json(200, "{\"marked_count\":1}");
@@ -724,7 +725,6 @@ class ReportsCommandTest {
 
             assertAll(
                                 () -> assertEquals("/api/v1/plans/fix-relay/completion", report.get("detail"), answer),
-                                () -> assertFalse(answer.contains("detail_link"), answer),
                                 () -> assertEquals(0, code, text + err),
                                 () -> assertTrue(text.contains("merged"), text));
         }
@@ -846,7 +846,7 @@ class ReportsCommandTest {
                                           "kind": "plan.ended",
                                           "subject": "Ended: merged (#214)",
                                           "body": "3 of 3 deliverables · 2 h 40 min",
-                                          "detail": "plan report fix-relay",
+                                          "detail": "/api/v1/plans/fix-relay/completion",
                                           "created": "today 11:20"
                                         },
                                         {
