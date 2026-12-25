@@ -78,6 +78,8 @@ workstream: WS-01
 >   `ObjectPage` side column `:2250`); `ObjectPage.svelte:48` never shows the side column on a compact or in-column page, so D4 navigates to the full plan page.
 > - Ports: mock web `20030`, app `20031` (`AGENTS.md`; the operator, 2026-12-14).
 
+> Update 2026-12-25: core's PLAN-CL-76 has landed (core #1224, `752fcac1e`), the last plan of the chat engine. The engine has the outcome `follow_up` of `start.open` (`StartGate.openFollowUp`); by core's `doc/plans/owed-outside.adoc` nothing in the daemon calls it yet, so Deliverable 3 has a contract to build against and only the mock to run against. Read again before the plan is unparked.
+>
 > Update 2026-12-23 (the `analyze` of PLAN-32, read at `13ac091b` by a sub-agent; re-read before the plan is unparked). The substance of Deliverables 1, 2 and 4 holds. Moved: the setup's `Dialog` of `ProjectOnboardingView.svelte` `:962-1009` is `:1092-1139`, its `applyStep('chat')` `:597` is `:699`; `EpicView.svelte` `getChat` `:842` is `:861`, `endReviewChat` `:877-880` starts at `:896`, `<ChatPanel` `:1341` is `:1384`; `StartView.svelte` `:1272`, `:1287` are `:468`, `:1455`; `WorkControlPanel.svelte` `:1235`, `:1252` are `:1386`, `:1403`; `chat/store.ts:1269` is `:1272`. `client.ts` and `OverviewView.svelte` moved as well. The entry result of the follow-up has shipped in both halves (#924, #944): `openFollowUp` returns an entry id, and with an id the notice is `control.chat.follow_up.opened_entry`, a link to the entry.
 
 ## Objective

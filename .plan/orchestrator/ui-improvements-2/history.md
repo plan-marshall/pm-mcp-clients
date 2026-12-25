@@ -1984,3 +1984,17 @@ Moved out of `epic.md` at the `cleanup` of 2026-12-24, verbatim. What is still o
   [the operator, 2026-12-24: "adapt the build-matrix, remove Java 27, land it using skip-bot-review. Add a task for saturday": pull request #956 takes Java 27 out of `.github/project.yml`. **Task for Saturday, 2026-12-26:** check whether `api.adoptium.net` answers and offers Temurin 27; if so, set `java-versions` back to `["25","27"]` with its own pull request (label `skip-bot-review`, the Java 27 job green), else tell the operator]
   [fact 2026-12-24: #956 is on main (`25d1350b`); main's Maven Build is green there with its build and deploy jobs skipped, because no code changed. The snapshot with #951 is therefore deployed by the next merge with code, not by that build]
   [keep: owed_outside — the service is Adoptium's]
+
+**the page headers of the web design**
+
+- The page-header convention of the design AsciiDoc (68 validator errors in 17 of 26 files under `doc/design/web-app`; the finding's reason that the
+  documents "do not carry them by their own convention" is wrong either way), OD 38.
+  [decided 2026-12-15 (the operator, at `handle-open`, "2", against the orchestrator's recommendation of option 1 at confidence 50): the 17 files are fixed to satisfy the validator; the validator rule stays. The rule behind the 68 errors was not read yet: the first step is a read-only read of it, then either a trivial documentation PR with `skip-bot-review` (if the fix is mechanical) or one deliverable. Ten staged plans name documents under `doc/design/web-app` (PLAN-2, 4, 5, 6, 8, 9, 13, 14, 15, 28), so the fix is sequenced or merged with care, and doc-only overlap never blocks. Nothing staged, no spec edited]
+  [fact 2026-12-24: the rule was read. All 68 errors in 17 files are the same four missing header lines (`:toclevels: 3`, `:toc-title: Table of Contents`, `:sectnums:`, `:source-highlighter: highlight.js`), so the fix is mechanical and one trivial documentation pull request with `skip-bot-review`; `:sectnums:` numbers the headings. PLAN-36 (#953) changes some of these files, so it follows that landing]
+  [done 2026-12-25, not merged: pull request #962 (label `skip-bot-review`) gives the 17 pages the four lines, the validator reports 0 errors; its merge waits for the operator]
+  [keep: open_item — decided 2026-12-15, the fix is not made yet]
+
+- PLAN-37 (corrected 2026-12-25 against #953) — WS-07, ports 20370/20371; unblocked. Six deliverables: the sixth moves the machine onboarding onto the wizard template (`UX-P-03`). What it could not know before: the client has no call for a recording, the role is not loaded on ordinary pages, seven more texts are missing.
+- Core's PLAN-CL-76 (`pm-mcp-core-closure`), whose Deliverable 5 owns the `follow_up` outcome of `start.open`, is the last open plan of the chat engine: CL-75, 77, 78 and 79 have landed (part 2 of CL-79 is #1215, 2026-12-24). Trigger: its landing. The older text is in history.md § "Open Defects and Watches closed or carried by a plan (relocated 2026-12-24)".
+  [keep: owed_outside — read at core `e04964031` on 2026-12-24: CL-76 is staged]
+  [closed 2026-12-25: PLAN-37 shipped (#965); PLAN-CL-76 landed (core #1224)]

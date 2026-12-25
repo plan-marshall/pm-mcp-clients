@@ -1,7 +1,7 @@
 # REQ-7: Contract points PLAN-32, PLAN-33 and PLAN-34 met and could not settle
 
 epic: ui-improvements-2
-status: FILED 2026-12-24 on the operator's word ("file and land them"). The hub: entries P-1, N-1, A-1 and the third question of I-1 in `doc/input_from_clients.adoc` (documentation PR #282, `1d6d0b2`). Core: `ui-improvements-orchestrator-008` in the inbox of `pm-mcp-core-closure` (core PR #1210, `0c3112252`). Drafted 2026-12-23. Waiting for both owners.
+status: FILED 2026-12-24 on the operator's word ("file and land them"). The hub: entries P-1, N-1, A-1 and the third question of I-1 in `doc/input_from_clients.adoc` (documentation PR #282, `1d6d0b2`). Core: `ui-improvements-orchestrator-008` in the inbox of `pm-mcp-core-closure` (core PR #1210, `0c3112252`). Drafted 2026-12-23. Answered in part 2026-12-25: points 1 and 6 (PLAN-40 Deliverables 5 and 6); points 2, 3 and 5 wait for the hub.
 origin: `landings/PLAN-32.md`, `landings/PLAN-33.md`, `landings/PLAN-34.md`; Open Defects G22 item 4.
 
 Every point was checked against the owners' documents before it was filed (clients `13ac091b`, core `49148e3ec`, documentation `1af4a56`, daemon `9a9086c`). The filed text is the authority; this is its index.
