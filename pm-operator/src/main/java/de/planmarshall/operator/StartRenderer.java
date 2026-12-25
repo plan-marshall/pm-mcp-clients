@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.config.ConfigOrigin;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.start.AdoptionFailure;
+import de.planmarshall.api.start.CommitRefusal;
 import de.planmarshall.api.start.EntryResource;
 import de.planmarshall.api.start.RecipeParameter;
 import de.planmarshall.api.start.RecipeRef;
@@ -314,6 +315,40 @@ final class StartRenderer {
         prompt.raw("  " + text("start.adopt.failed.retry", Map.of()) + SEPARATOR
                             + text("start.adopt.failed.back", Map.of()) + SEPARATOR
                             + text("start.adopt.failed.abandon", Map.of()));
+    }
+
+    /**
+     * Renders why the runtime created nothing; the ready step follows it.
+     *
+     * @param refusal the refused creation
+     */
+    void commitRefused(CommitRefusal refusal) {
+        prompt.raw(Style.Role.DANGER, "    ✗  " + cause(refusal));
+    }
+
+    /**
+     * @param refusal the refused creation
+     * @return the cause: the runtime's detail, or the reason's own sentence where the detail names no
+     *         text this client can complete, never a key or a gap
+     */
+    String cause(CommitRefusal refusal) {
+        var args = new LinkedHashMap<String, Object>();
+        refusal.detail().args().forEach((name, value) -> args.put(name, sanitize(String.valueOf(value))));
+        var locale = prompt.locale();
+        return MessageCatalogue.formatIfComplete(locale, refusal.detail().key(), args)
+                            .or(() -> MessageCatalogue.formatIfComplete(locale,
+                                                CommitRefusal.KEY_PREFIX + refusal.reason().wireValue(), args))
+                            .orElseGet(() -> text(CommitRefusal.KEY_PREFIX + "other", Map.of()));
+    }
+
+    /**
+     * @param state an entry at its ready step
+     * @return the title of the work, or its id where it has none
+     */
+    String nameOf(StartStateResource state) {
+        var ready = Objects.requireNonNull(state.ready(), "ready");
+        var title = ready.title();
+        return sanitize(title != null && !title.isBlank() ? title : ready.planId());
     }
 
     /**

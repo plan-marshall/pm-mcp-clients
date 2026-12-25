@@ -39,6 +39,7 @@
   import EpicAdoptView from './EpicAdoptView.svelte';
   import DecompositionReviewView from './DecompositionReviewView.svelte';
   import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
+  import { commitRefusalCause, committedWork } from './startAnswer';
   import ErrorState from '../components/ErrorState.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Spinner from '../components/Spinner.svelte';
@@ -166,7 +167,8 @@
   let readyTouched = false;
   let parameters: Record<string, string> = {};
 
-  let justCreated = false;
+  /** Whether the runtime answered a creation with a state that is neither a start nor a refusal. */
+  let createUnknown = false;
   let createdId = '';
   let createdTitle = '';
   /**
@@ -223,7 +225,6 @@
     state,
     showDecomposition,
     decompositionCommitted,
-    justCreated,
   );
 
   /** The chat's subject: the entry the start opened. */
@@ -285,14 +286,13 @@
     resource: StartState | null,
     showsDecomposition: boolean,
     committed: boolean,
-    created: boolean,
   ): StartStep {
     if (project === null && entryIdent === null) return 'no-project';
     if (isLoading) return 'checking';
     if (error !== null) return 'error';
     if (resource?.refusal) return 'refused';
     if (showsDecomposition || committed) return 'decomposition';
-    if (created) return 'started';
+    if (committedWork(resource) !== null) return 'started';
     const id = resource?.entry?.state ?? '';
     if (id === 'start-epic.adopt' || id === 'start-epic.adopt-failed') return 'adopt';
     if (id === 'start.choose') return 'choose';
@@ -391,7 +391,7 @@
   }
 
   /** Whether the step offers the contract's own Back link; `recipe-create` offers only `create`. */
-  $: backShown = hasBackLink(operatorLinks) && !justCreated;
+  $: backShown = hasBackLink(operatorLinks) && step !== 'started';
 
   /**
    * @param id the entry the start opened
@@ -641,6 +641,11 @@
   function apply(resource: StartStateResource): void {
     state = resource.start;
     operatorLinks = resource.links ?? null;
+    const work = committedWork(resource.start);
+    if (work !== null) {
+      createdId = work.id;
+      createdTitle = work.title;
+    }
     const id = resource.start.entry?.state ?? '';
     if (id !== lastState) {
       lastState = id;
@@ -704,6 +709,7 @@
     const read = ++entryReadSeq;
     busy = true;
     actionError = '';
+    createUnknown = false;
     try {
       const resource = await apiClient.actEntry(target, link, body);
       if (!accepts(resource, target, generation)) {
@@ -981,20 +987,28 @@
     if (!stillPressedOn()) return;
     const body: Record<string, unknown> = { title: readyTitle };
     if (ready?.id_editable) {
-      body['plan_id'] = readyId;
+      body[epic ? 'epic_slug' : 'plan_slug'] = readyId;
     }
     const result = await act('create', body);
-    if (result) {
-      createdId = result.ready?.plan_id ?? readyId;
-      createdTitle = result.ready?.title ?? readyTitle;
-      if (mark && createdId) {
-        const owed = await setStartedEpicMark(createdId, mark);
-        // The mark's write can outlast the entry too: the started step and the mark it still owes
-        // belong to the entry the epic was started on, never to the one that was opened meanwhile.
-        if (!stillPressedOn()) return;
-        epicMarkOwed = owed;
-      }
-      justCreated = true;
+    if (!result) return;
+    if (result.commit_refused) {
+      // Nothing was created: the step stands with the cause and the values the runtime proposes now,
+      // the free id among them, and what was typed before is not kept over them.
+      readyTouched = false;
+      applyReady(result.ready ?? null);
+      return;
+    }
+    const work = committedWork(result);
+    if (work === null) {
+      createUnknown = true;
+      return;
+    }
+    if (mark) {
+      const owed = await setStartedEpicMark(work.id, mark);
+      // The mark's write can outlast the entry too: the started step and the mark it still owes
+      // belong to the entry the epic was started on, never to the one that was opened meanwhile.
+      if (!stillPressedOn()) return;
+      epicMarkOwed = owed;
     }
   }
 
@@ -1046,12 +1060,9 @@
   }
 
   async function adoptEpic(epicId: string): Promise<void> {
-    const result = await act(`adopt:${epicId}`);
-    if (result?.entry) {
-      createdId = result.entry.plan_id ?? epicId;
-      createdTitle = result.entry.title ?? epicId;
-      justCreated = true;
-    }
+    // The answered state is shown as it is: the started step for a committed epic, the ledger's
+    // failure for one that could not be adopted.
+    await act(`adopt:${epicId}`);
   }
 
   async function loadDecomposition(): Promise<void> {
@@ -1703,6 +1714,21 @@
       </section>
     {/if}
 
+    {#if step === 'ready' && state?.commit_refused}
+      <p class="start-view__error" role="alert" data-testid="start-create-refused">
+        {$t('start.create.failed', {
+          name: ready?.title || readyId,
+          cause: commitRefusalCause($t, state.commit_refused),
+        })}
+      </p>
+    {/if}
+
+    {#if createUnknown}
+      <p class="start-view__error" role="alert" data-testid="start-create-unknown">
+        {$t('start.create.unknown_answer', { kind: epic ? 'epic' : 'plan' })}
+      </p>
+    {/if}
+
     {#if actionError}
       <p class="start-view__error" data-testid="start-action-error">
         {$t('start.error', { cause: actionError })}
@@ -1784,7 +1810,12 @@
           )}
         </Button>
       {:else if step === 'started'}
-        <Button variant="primary" data-testid="started-follow" on:click={follow}>
+        <Button
+          variant="primary"
+          data-testid="started-follow"
+          disabled={busy}
+          on:click={follow}
+        >
           {$t('start.started.follow')}
         </Button>
       {:else if step === 'refused' && state?.refusal}

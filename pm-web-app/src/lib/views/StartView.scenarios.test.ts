@@ -88,7 +88,15 @@ describe('start-sources: a plan from a description and from an issue of another 
       }),
     );
     add.mockResolvedValueOnce(readyRepresentation());
-    add.mockResolvedValue(readyRepresentation());
+    add.mockResolvedValue(
+      representation({
+        entry: entry({
+          state: 'start.committed',
+          title: 'Add a Codeberg provider for issues',
+          plan_id: 'codeberg-provider',
+        }),
+      }),
+    );
 
     render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
 
@@ -119,8 +127,9 @@ describe('start-sources: a plan from a description and from an issue of another 
     await fireEvent.click(screen.getByTestId('ready-start'));
     expect(add).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', {
       title: 'Add a Codeberg provider for issues',
-      plan_id: 'codeberg-provider',
-    });
+      plan_slug: 'codeberg-provider',
+      expect(await screen.findByTestId('started-title')).toHaveTextContent('has started');
+  });
   });
 
   it('asks for the grant of another repository and fails the source when it is refused', async () => {

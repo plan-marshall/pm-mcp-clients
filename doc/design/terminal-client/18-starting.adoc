@@ -133,7 +133,7 @@ Start the plan? [Enter]   e) edit   ?   › ⏎
 codeberg-provider-issues-2 has started
 ----
 
-The same holds for the other checks of creation (the project released meanwhile, a lesson claimed meanwhile): the cause, and the state that resolves it.
+The same holds for the other checks of creation (the project released meanwhile, a lesson claimed meanwhile): the cause, and the state that resolves it. The refused id is not sent again: the next `Enter` starts the work under the id the step shows. With `--no-input` the run prints the cause and ends with exit code 1. A refused epic opens no decomposition.
 
 [#flagged]
 === A Flagged Issue

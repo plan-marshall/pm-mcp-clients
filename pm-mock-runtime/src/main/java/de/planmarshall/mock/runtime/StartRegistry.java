@@ -37,6 +37,8 @@ import de.planmarshall.api.source.git.ChangedFile;
 import de.planmarshall.api.start.AdoptableEpic;
 import de.planmarshall.api.start.AdoptionFailure;
 import de.planmarshall.api.start.AdoptionFailureReason;
+import de.planmarshall.api.start.CommitRefusal;
+import de.planmarshall.api.start.CommitRefusalReason;
 import de.planmarshall.api.start.ConfinedFile;
 import de.planmarshall.api.start.ConfinedFileListResource;
 import de.planmarshall.api.start.ConfinedPath;
@@ -115,6 +117,7 @@ final class StartRegistry {
     private static final String KEY_OUTCOME = "outcome";
     private static final String KEY_NEED = "need";
     private static final String KEY_REASON = "reason";
+    private static final String KEY_CREATE_REFUSAL = "create_refusal";
     private static final String KEY_AVAILABLE = "available";
     private static final String KEY_TEXT = "text";
     private static final String KEY_SUBJECT_ID = "subject_id";
@@ -252,6 +255,10 @@ final class StartRegistry {
         private boolean localChanges;
         private final Map<SourceKind, Map<String, Object>> addOutcomes = new LinkedHashMap<>();
         private boolean created;
+        /** The reason the next creation is refused for, consumed by it; {@code null} creates. */
+        private @Nullable CommitRefusalReason createRefusal;
+        /** Why the last act, a creation, was refused; every act drops it. */
+        private @Nullable CommitRefusal commitRefused;
 
         StartEntry(String entryId, EntryKind kind, String projectId, String state) {
             this.entryId = entryId;
@@ -527,6 +534,11 @@ final class StartRegistry {
         if (failure != null) {
             entry.pendingAdoptionFailure = adoptionFailureFrom(failure);
         }
+        var createRefusal = JsonTree.object(fixture, KEY_CREATE_REFUSAL);
+        if (createRefusal != null) {
+            entry.createRefusal = CommitRefusalReason.fromWire(
+                    Objects.requireNonNull(JsonTree.string(createRefusal, KEY_REASON), KEY_REASON));
+        }
     }
 
     private void seedEntryRecipe(StartEntry entry, Map<String, Object> fixture) {
@@ -624,6 +636,10 @@ final class StartRegistry {
         if (entry == null) {
             return new ActOutcome(null, List.of());
         }
+        if (entry.created) {
+            throw new ActRefused("act_not_available", "The entry is committed and offers no act");
+        }
+        entry.commitRefused = null;
         var events = new ArrayList<StartEvent>();
         if ("abandon".equals(linkId)) {
             return new ActOutcome(abandon(entry, events), List.copyOf(events));
@@ -1153,14 +1169,34 @@ final class StartRegistry {
         if (title != null && !title.isBlank()) {
             entry.title = title.strip();
         }
-        entry.planId = createdId(entry, JsonTree.string(body, KEY_PLAN_ID));
-        entry.created = true;
+        var argument = entry.kind.epic() ? StartStateResource.ARG_EPIC_SLUG : StartStateResource.ARG_PLAN_SLUG;
+        entry.planId = createdId(entry, JsonTree.string(body, argument));
         entry.state = STATE_READY;
+        if (entry.createRefusal != null) {
+            refuseCreation(entry, entry.createRefusal);
+            return;
+        }
+        entry.created = true;
         var idKey = entry.kind.epic() ? KEY_EPIC_ID : KEY_PLAN_ID;
         var event = entry.kind.epic() ? EVENT_EPIC_STARTED : EVENT_PLAN_STARTED;
         var name = entry.title != null ? entry.title : "";
         events.add(new StartEvent(event, Map.of(idKey, entry.planId, KEY_PROJECT_ID,
                 entry.projectId, KEY_TITLE, name, KEY_ENTRY_ID, entry.entryId)));
+    }
+
+    /**
+     * Refuses one creation: the entry stays at its ready step with the cause, and where the id was
+     * taken the step proposes the free one.
+     */
+    private static void refuseCreation(StartEntry entry, CommitRefusalReason reason) {
+        entry.createRefusal = null;
+        if (reason == CommitRefusalReason.PLAN_ID_TAKEN) {
+            var taken = Objects.requireNonNullElse(entry.planId, DEFAULT_WORK);
+            entry.planId = taken + "-2";
+            entry.commitRefused = CommitRefusal.idTaken(taken, entry.planId);
+            return;
+        }
+        entry.commitRefused = CommitRefusal.of(reason, Map.of());
     }
 
     private @Nullable String createdId(StartEntry entry, @Nullable String requestedPlanId) {
@@ -1192,7 +1228,7 @@ final class StartRegistry {
      * elsewhere), so the act answers the entry in that state.
      */
     private void adopt(StartEntry entry, String epicId, List<StartEvent> events) throws ActRefused {
-        var offered = !entry.created && entry.adoptable.stream().anyMatch(epic -> epic.epicId().equals(epicId));
+        var offered = entry.adoptable.stream().anyMatch(epic -> epic.epicId().equals(epicId));
         if (!offered) {
             throw new ActRefused("act_not_available", "No adoptable epic with the id " + epicId);
         }
@@ -1324,12 +1360,12 @@ final class StartRegistry {
         return StartStateResource.of(resource, STATE_READY.equals(effective) ? ready : null,
                 STATE_REFUSED.equals(effective) ? refusalOf(entry) : null,
                 STATE_EPIC_ADOPT_FAILED.equals(effective) ? entry.adoptionFailure : null,
-                entry.recipes);
+                entry.recipes, STATE_READY.equals(effective) ? entry.commitRefused : null);
     }
 
     private String effectiveState(StartEntry entry) {
         if (entry.created) {
-            return STATE_READY;
+            return StartState.committedOf(entry.kind).wireValue();
         }
         if (entry.refusal != null) {
             return STATE_REFUSED;

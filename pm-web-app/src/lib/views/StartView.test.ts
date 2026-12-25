@@ -725,7 +725,7 @@ describe('StartView', () => {
         representation({
           entry: entry({
             kind: 'epic',
-            state: 'start.ready',
+            state: 'start-epic.committed',
             title: 'Relay hardening',
             plan_id: 'relay-hardening',
           }),

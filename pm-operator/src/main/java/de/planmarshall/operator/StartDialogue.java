@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.OptionalInt;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
@@ -69,7 +70,6 @@ final class StartDialogue {
     private static final String KEY_PATHS = "paths";
     private static final String KEY_BY_OTHERS = "by_others";
     private static final String KEY_PARAMETERS = "parameters";
-    private static final String KEY_PLAN_ID = "plan_id";
     private static final String KEY_INDEX = "index";
     private static final String KEY_ORIGIN = "origin";
     private static final String KEY_STATE = "state";
@@ -231,19 +231,25 @@ final class StartDialogue {
             switch (current.state()) {
                 case CHOOSE, SOURCES -> sources();
                 case READY -> {
+                    var exit = ready();
+                    if (exit.isPresent()) {
+                        return exit.getAsInt();
+                    }
+                }
+                case COMMITTED, EPIC_COMMITTED -> {
                     if (adopted) {
                         followAdopted();
                         return EXIT_OK;
                     }
-                    if (ready()) {
-                        return EXIT_OK;
-                    }
+                    return committed(current);
                 }
                 case RECIPE, RECIPE_CHOOSE -> recipeChoice();
                 case RECIPE_PARAMETERS -> recipeParameters();
                 case RECIPE_CREATE, RECIPE_STEP_CREATE -> {
-                    create();
-                    return EXIT_OK;
+                    var exit = create();
+                    if (exit.isPresent()) {
+                        return exit.getAsInt();
+                    }
                 }
                 case EPIC_ADOPT -> adoption();
                 case EPIC_ADOPT_FAILED -> adoptionFailed();
@@ -763,36 +769,34 @@ final class StartDialogue {
     // Ready
 
     /**
-     * @return {@code true} if the work was created and the dialogue is done
+     * @return the exit code when the dialogue is done, empty while it goes on
      */
-    private boolean ready() throws IOException {
+    private OptionalInt ready() throws IOException {
         if (!pending.isEmpty()) {
             addPending(pending.poll());
-            return false;
+            return OptionalInt.empty();
         }
         var entry = entry();
         renderer.ready(state, 2, totalSteps());
         if (!prompt.asks()) {
-            create();
-            return true;
+            return create();
         }
         var answer = prompt.askRaw(text("start.ready.prompt", Map.of(KEY_KIND, kind.wireValue())),
                             KEY_STATE_READY, text("start.ready.prompt", Map.of(KEY_KIND, kind.wireValue())),
                             entry.entryId());
         if (answer.isEmpty()) {
-            create();
-            return true;
+            return create();
         }
         if ("e".equalsIgnoreCase(answer)) {
             editReady(entry);
-            return false;
+            return OptionalInt.empty();
         }
         if (leaves(answer)) {
             throw new StartPrompt.StartLeftException();
         }
         // The ready step offers Enter, e and ?; anything else changes nothing and is asked again.
         unoffered(answer, "e, " + leaveKey() + ", ?");
-        return false;
+        return OptionalInt.empty();
     }
 
     private void editReady(EntryResource entry) {
@@ -817,7 +821,13 @@ final class StartDialogue {
         }
     }
 
-    private void create() throws IOException {
+    /**
+     * Creates the work. Only the committed state of the entry's kind is a start; the ready state with
+     * a refusal says that nothing was created, and the operator stands at the ready step again.
+     *
+     * @return the exit code when the dialogue is done, empty while it goes on
+     */
+    private OptionalInt create() throws IOException {
         var body = new LinkedHashMap<String, Object>();
         var title = titleOverride != null ? titleOverride : answers.title;
         var id = idOverride != null ? idOverride : answers.id;
@@ -825,15 +835,44 @@ final class StartDialogue {
             body.put(KEY_TITLE, title);
         }
         if (id != null && !id.isBlank()) {
-            body.put(KEY_PLAN_ID, id);
+            body.put(kind.epic() ? StartStateResource.ARG_EPIC_SLUG : StartStateResource.ARG_PLAN_SLUG, id);
         }
-        var created = api.act(entry().entryId(), "create", body).entry();
-        // The runtime names the work it created, and only its id is the work's: the requested id
-        // may have been changed, so an answer that names none is a broken contract, never a start
-        // to announce under a guessed or an empty name.
+        StartStateResource answer;
+        try {
+            answer = api.act(entry().entryId(), "create", body);
+        } catch (JsonFormatException _) {
+            return OptionalInt.of(notUnderstood());
+        }
+        var refusal = answer.commitRefused();
+        if (refusal == null) {
+            return OptionalInt.of(committed(answer));
+        }
+        if (!prompt.asks()) {
+            prompt.refusalLine("start.create.failed", Map.of("name", renderer.nameOf(answer),
+                                "cause", renderer.cause(refusal)));
+            return OptionalInt.of(EXIT_FAILURE);
+        }
+        renderer.commitRefused(refusal);
+        if (refusal.reason().refusesId()) {
+            idOverride = null;
+            answers.id = null;
+        }
+        state = answer;
+        return OptionalInt.empty();
+    }
+
+    /**
+     * Announces the work of a committed entry and offers the ways on.
+     *
+     * @param answer the state the runtime answered
+     * @return the exit code: a state that is not the committed one of this kind, or one that names no
+     *         work, is never announced as a start
+     */
+    private int committed(StartStateResource answer) throws IOException {
+        var created = answer.entry();
         var name = created != null ? created.planId() : null;
-        if (name == null || name.isBlank()) {
-            throw new JsonFormatException("The runtime's answer to create names no " + kind.wireValue() + " id");
+        if (answer.state() != StartState.committedOf(kind) || name == null || name.isBlank()) {
+            return notUnderstood();
         }
         prompt.line(Style.Role.DONE, "start.started.console_title",
                             Map.of("name", OutputSafety.stripControlSequences(name)));
@@ -841,6 +880,12 @@ final class StartDialogue {
             decompose(name);
         }
         followOrBack(name);
+        return EXIT_OK;
+    }
+
+    private int notUnderstood() {
+        prompt.refusalLine("start.create.unknown_answer", Map.of(KEY_KIND, kind.wireValue()));
+        return EXIT_FAILURE;
     }
 
     /** Asks for the cut of the started epic. Leaving it leaves the cut, never the start, which is done. */
@@ -1113,6 +1158,11 @@ final class StartDialogue {
         } catch (StartApi.StartActException _) {
             answers.adopt = null;
             state = api.fetch(entryId);
+            return;
+        }
+        if (state.state() != StartState.EPIC_COMMITTED) {
+            // The runtime adopted nothing; the state it answered says why, and the loop shows it.
+            answers.adopt = null;
             return;
         }
         prompt.line(Style.Role.DONE, "start.adopt.done", Map.of("epic", OutputSafety.stripControlSequences(epicId)));
