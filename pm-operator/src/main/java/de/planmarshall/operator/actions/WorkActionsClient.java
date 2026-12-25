@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -41,6 +42,7 @@ import de.planmarshall.api.overview.EndedWorkPage;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.project.ProjectExplorer;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.operator.DecisionAddress;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.OperatorUrlUtil;
@@ -605,12 +607,20 @@ public record WorkActionsClient(OperatorContext context) {
 
     /**
      * @param id the decision
-     * @return the decision as the runtime serves it, or {@code null} when it cannot be read (it may be
-     *         answered already); the status line then names only its id and state
+     * @return the decision as the runtime serves it below the scope that asked it, or {@code null} when it
+     *         cannot be read (it may be answered already) or several scopes have one of that id; the status
+     *         line then names only its id and state
      */
     public @Nullable DecisionEnvelope decision(String id) {
         try {
-            var response = context.runtime(true).send(HttpRequest.get(DECISIONS + "/" + path(id)));
+            var runtime = context.runtime(true);
+            var open = Objects.requireNonNullElse(DecisionAddress.openDecisions(runtime), List.<DecisionAddress>of())
+                                .stream().filter(listed -> listed.id().equals(id)).distinct().toList();
+            var path = open.size() == 1 ? open.getFirst().path() : null;
+            if (path == null) {
+                return null;
+            }
+            var response = runtime.send(HttpRequest.get(path));
             if (response.status() == 200) {
                 return DecisionEnvelope.fromJson(response.bodyText());
             }

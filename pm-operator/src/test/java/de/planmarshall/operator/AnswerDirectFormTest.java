@@ -137,12 +137,12 @@ class AnswerDirectFormTest {
         @ValueSource(strings = {"1", "later", "withdraw"})
         @DisplayName("a decision the runtime does not return is its refusal, and nothing is sent")
         void unknownDecisionIsRefused(String argument) throws Exception {
-            fixture.start((request, response) -> {
+            fixture.start(OpenDecisions.listing((request, response) -> {
                 if ("POST".equals(request.method())) {
                     acts.add(request.target());
                 }
                 response.send(404, null, "{\"error\":\"scope_not_found\"}");
-            });
+            }, "/api/v1/plans/fix-relay/decisions/Q-31"));
 
             var code = run("en", "", "answer", "Q-31", argument);
 
@@ -154,7 +154,9 @@ class AnswerDirectFormTest {
         @Test
         @DisplayName("a failed read of the decision is unreadable, with no status shown, and is not read as a decision")
         void refusedReadIsTheRefusal() throws Exception {
-            fixture.start((request, response) -> response.json(500, "{\"error\":\"internal_fault\"}"));
+            fixture.start(OpenDecisions.listing(
+                                (request, response) -> response.json(500, "{\"error\":\"internal_fault\"}"),
+                                "/api/v1/plans/fix-relay/decisions/Q-31"));
 
             var code = run("en", "", "answer", "Q-31");
 

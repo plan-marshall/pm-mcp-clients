@@ -181,7 +181,7 @@ function itemsOf(items: NeedsOperatorItem[] | null | undefined): AttentionItem[]
 /**
  * The id a link names under a path, decoded.
  *
- * @param link the link the runtime serves, e.g. `/api/v1/decisions/Q-009`
+ * @param link the link the runtime serves, e.g. `/api/v1/plans/fix-relay/decisions/Q-009`
  * @param prefix the API path the id follows, e.g. `/decisions/`
  * @returns the id, or `null` when the link names another resource
  */

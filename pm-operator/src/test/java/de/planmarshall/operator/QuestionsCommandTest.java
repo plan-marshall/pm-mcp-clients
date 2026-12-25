@@ -180,7 +180,7 @@ class QuestionsCommandTest {
     void questionsPrintTheFullAddressOfASharedId() throws Exception {
         serveDecisions("""
                             [{"id":"Q-004","scope":"plan","subject":"plan fix-relay","plan":"fix-relay","title":"%s"},
-                             {"id":"Q-004","scope":"epic","subject":"epic storage-v2","title":"%s"},
+                             {"id":"Q-004","scope":"epic","subject":"epic storage-v2","address":"storage-v2/Q-004","title":"%s"},
                              {"id":"Q-007","scope":"plan","subject":"plan fix-relay","plan":"fix-relay","title":"%s"}]
                             """.formatted(words(), words(), words()));
 
@@ -1303,7 +1303,7 @@ class QuestionsCommandTest {
         assertEquals(0, code);
         var output = out.toString();
         assertTrue(output.contains("Evidence details:"));
-        assertTrue(output.contains("invalid is not offered here: rebase, w, l, ?, q"));
+        assertTrue(output.contains("invalid is not offered here: rebase, w, h, l, ?, q"));
         assertTrue(output.contains("✓ Q-001 answered: Rebase"));
     }
 

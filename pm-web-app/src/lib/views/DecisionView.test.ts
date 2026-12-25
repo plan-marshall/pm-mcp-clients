@@ -1432,10 +1432,10 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
 
       expect(
-        await screen.findByText(
-          'Nothing was sent: this version does not know the scope of the decision. Reload the web app.',
-        ),
-      ).toBeInTheDocument();
+        await screen.findByRole('alert'),
+      ).toHaveTextContent(
+        'Nothing was sent: this version does not know the scope of the decision. Reload the web app.',
+      );
       expect(request.mock.calls.filter(([method]) => method === 'POST')).toEqual([]);
     });
 
@@ -2373,11 +2373,15 @@ describe('DecisionView component', () => {
       [mockWaiver, 'A waiver request offers no chat: the waiver is your override, not an answer to its content.'],
       [
         { ...mockDecision, id: 'dec-epic', plan: undefined, project: undefined, scope: 'epic' },
+        'Nothing was sent: this version does not know the scope of the decision. Reload the web app.',
+      ],
+      [
+        { ...mockDecision, id: 'dec-setup', plan: undefined, asking_role: undefined, project: 'pm', scope: 'setup' },
         'This question comes from the setup itself: no planning role can chat about it.',
       ],
       [
         { ...mockDecision, id: 'dec-machine', plan: undefined, project: undefined, scope: 'machine' },
-        'This question comes from the setup itself: no planning role can chat about it.',
+        'A decision about this machine has no chat: no plan, epic or project asked it.',
       ],
     ])('offers no chat for a decision it cannot address %#', async (decision, line) => {
       vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([decision]);

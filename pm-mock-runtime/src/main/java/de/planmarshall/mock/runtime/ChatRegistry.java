@@ -32,6 +32,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
 
 
 import org.jspecify.annotations.Nullable;
@@ -139,7 +140,8 @@ final class ChatRegistry {
     private static final String SEGMENT_ENTRIES = "entries";
     private static final String SEGMENT_PROJECTS = "projects";
     private static final String SEGMENT_WORKSPACE = "workspace";
-    private static final String SEGMENT_MACHINE = "machine";
+    /** The chat of a decision of the machine, which has none. */
+    private static final Pattern MACHINE_CHAT = Pattern.compile("/api/v1/machine/decisions/[^/]+/chat(?:/.*)?");
     private static final String SEGMENT_DECISIONS = "decisions";
     private static final String SEGMENT_CHAT = "chat";
     private static final String SEGMENT_TURNS = "turns";
@@ -393,6 +395,11 @@ final class ChatRegistry {
      * @throws IOException if the answer cannot be written
      */
     boolean handle(MockHttpRequest request, MockHttpResponse response) throws IOException {
+        if (MACHINE_CHAT.matcher(request.path()).matches()) {
+            var none = refused(ApiErrorCode.ACT_NOT_AVAILABLE, "A decision of the machine offers no chat");
+            response.json(none.status(), none.body());
+            return true;
+        }
         var target = target(request.path());
         if (target == null) {
             return false;
@@ -2367,9 +2374,6 @@ final class ChatRegistry {
                     && SEGMENT_DECISIONS.equals(segments.get(3))
                     ? workspaceDecision(decode(segments.get(1)), decode(segments.get(4)))
                     : null;
-            case SEGMENT_MACHINE -> segments.size() == 3 && SEGMENT_DECISIONS.equals(segments.get(1))
-                    ? machineDecision(decode(segments.get(2)))
-                    : null;
             default -> null;
         };
     }
@@ -2431,12 +2435,6 @@ final class ChatRegistry {
         return new Address(ChatRoutes.workspaceDecision(projectId, questionId),
                 new ChatSubject(ChatSubjectKind.DECISION, projectId + "/" + questionId), ChatScopeKind.DECISION,
                 ROLE_REFINE, new EventScope(EventScopeKind.WORKSPACE, null, projectId), null);
-    }
-
-    private static Address machineDecision(String questionId) {
-        return new Address(ChatRoutes.machineDecision(questionId),
-                new ChatSubject(ChatSubjectKind.DECISION, MACHINE_SCOPE_ID + "/" + questionId),
-                ChatScopeKind.DECISION, ROLE_REFINE, new EventScope(EventScopeKind.MACHINE, null, null), null);
     }
 
     private static @Nullable Target action(Address address, List<String> tail) {

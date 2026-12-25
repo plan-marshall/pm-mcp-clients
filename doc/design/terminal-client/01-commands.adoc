@@ -212,7 +212,7 @@ A listing verb prints one JSON document on stdout when it is given `--json`, and
 
 |`questions --json`
 |The open decisions: one array, each entry carrying `id`, `title` and the fields the runtime serves (`blocks`, `asking_phase`, `reversibility`, ...).
-|`GET /api/v1/decisions`, or `GET /api/v1/questions` on a `404`
+|`GET /api/v1/decisions`
 
 |`reports --json`
 |The unread reports page: `unread_count`, `items`, `has_older`, `older_count`, and `oldest_unread_time` when the runtime serves one.

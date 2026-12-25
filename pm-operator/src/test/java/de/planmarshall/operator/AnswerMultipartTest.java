@@ -191,19 +191,6 @@ class AnswerMultipartTest {
     }
 
     @Test
-    @DisplayName("the chat key is not advertised where the contract gives the decision no chat address")
-    void chatKeyNotAdvertised() throws Exception {
-        serve("Q-001", plainEnvelope(true, true), false);
-
-        var code = run("h\n1\n", "answer", "Q-001", "-i");
-
-        assertEquals(0, code);
-        assertFalse(terminalText.toString().contains("h) chat"), terminalText.toString());
-        assertTrue(out.toString().contains("h is not offered here: Enter, 1-2, w, m, l, ?, q"), out.toString());
-        assertTrue(out.toString().contains("Q-001 answered"), out.toString());
-    }
-
-    @Test
     @DisplayName("a direct key on a decision that could not be read is refused and nothing is sent")
     void directAnswerOnUnreadableDecisionRefuses() throws Exception {
         var failure = Generators.letterStrings(4, 20).next();

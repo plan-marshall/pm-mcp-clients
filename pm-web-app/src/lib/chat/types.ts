@@ -127,18 +127,18 @@ export interface LocalChatTurn extends ChatTurn {
   client_turn_id?: string;
 }
 
+/** The scopes whose decisions have a chat; a decision of the machine has none. */
 export type DecisionScopeTarget =
   | { kind: 'plan'; id: string }
   | { kind: 'epic'; id: string }
   | { kind: 'entry'; id: string }
-  | { kind: 'workspace'; projectId: string }
-  | { kind: 'machine' };
+  | { kind: 'workspace'; projectId: string };
 
 export type ChatTarget =
   | { kind: 'plan'; id: string }
   | { kind: 'epic'; id: string }
   | { kind: 'entry'; id: string }
-  | { kind: 'decision'; id: string; scope?: DecisionScopeTarget };
+  | { kind: 'decision'; id: string; scope: DecisionScopeTarget };
 
 export interface ChatTurnStartedPayload {
   chat_id: string;

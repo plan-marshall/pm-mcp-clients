@@ -20,6 +20,7 @@
   import EvidenceView from '../components/EvidenceView.svelte';
   import Chat from '../components/Chat.svelte';
   import TriagePage, { type Level, type PinnedRow } from '../templates/TriagePage.svelte';
+  import { decisionScopeOf } from '../api/decisionAddress';
   import { actFailureText, errorCodeOf } from '../api/errors';
   import { DECISION_EVENTS, handlesDecisionViewEvent } from './decisionEvents';
   import { changesIdentityMark } from '../stores/refreshEvents';
@@ -288,10 +289,7 @@
     return [list, decisionLevel];
   });
 
-  /**
-   * The chat's subject: the decision's own, addressed in its plan or its project's workspace. Only a
-   * decision whose envelope names a plan or a project has a chat (`decisions.adoc#chat`, PLAN-140's Q1).
-   */
+  /** The chat's subject: the decision's own, below the scope that asked it (`decisions.adoc#chat`). */
   const chatTarget = $derived(
     activeDecision === null || activeDecision.is_waiver
       ? null
@@ -1057,6 +1055,11 @@
       if (request !== decisionsRequest) return;
       // A reload can answer for an own answer before its event arrives: keep the displayed order.
       const previous = displayedDecisions;
+      for (const dec of loaded) {
+        // The answers belong to the revision they were given to, however the newer one arrives.
+        const shown = decisions.find((entry) => entry.id === dec.id);
+        if (shown && dec.revision > shown.revision) applyRevision(dec);
+      }
       decisions = loaded;
       for (const dec of decisions) seenIds.add(dec.id);
       announceDroppedOwnAnswers(previous);
@@ -1253,19 +1256,36 @@
     return `web-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   }
 
-  async function handleWaiver(id: string, action: 'waive' | 'decline') {
+  /**
+   * Reads a decision again whose act the runtime refused because it changed meanwhile. The newer revision
+   * replaces the one shown, and its notice says so in place of a failure.
+   *
+   * @param dec the decision as it was shown
+   * @param err the failure of the act
+   * @returns whether the newer revision is on screen
+   */
+  async function showsNewerRevision(dec: DecisionEnvelope, err: unknown): Promise<boolean> {
+    if (errorCodeOf(err) !== 'conflict') return false;
+    await loadDecisions(true);
+    const current = decisions.find((entry) => entry.id === dec.id);
+    return current !== undefined && current.revision > dec.revision;
+  }
+
+  async function handleWaiver(dec: DecisionEnvelope, action: 'waive' | 'decline') {
+    const { id } = dec;
     const reason = waiverReasons[id]?.trim() || '';
     if (!reason) return;
     const requestId = newRequestId();
     ownRequests.set(id, requestId);
     isSubmitting[id] = true;
     try {
-      await apiClient.answerDecision(id, { action, reason, request_id: requestId });
+      await apiClient.answerDecision(dec, { action, reason, request_id: requestId });
       clearActFailure(`waiver:${id}`);
       // The list follows the answer even when the stream is down: the runtime no longer lists it.
       void loadDecisions(true);
     } catch (err: unknown) {
       ownRequests.delete(id);
+      if (await showsNewerRevision(dec, err)) return;
       showActFailure(`waiver:${id}`, actFailureText(err, $t('decision.waiver.failed')));
     } finally {
       isSubmitting[id] = false;
@@ -1286,7 +1306,7 @@
     interpretSeq[key] = seq;
     isInterpreting[key] = true;
     try {
-      const interpretation = await apiClient.interpretDecision(dec.id, words);
+      const interpretation = await apiClient.interpretDecision(dec, words);
       if ((stateEpochs[dec.id] ?? 0) !== epoch || (interpretSeq[key] ?? 0) !== seq) return;
       interpretations[key] = interpretation;
       clearActFailure(`interpret:${key}`);
@@ -1328,7 +1348,7 @@
     // The words stand before the request waits, so an event that arrives first can name the answer.
     rememberInFlightAnswer(dec.id, requestId, answerText);
     try {
-      await apiClient.answerDecision(dec.id, {
+      await apiClient.answerDecision(dec, {
         words: ownWordsTexts[key],
         option,
         note: partNotes[key],
@@ -1343,6 +1363,7 @@
       // Clear only this attempt's record: a newer confirmation keeps its own.
       if (ownRequests.get(dec.id) === requestId) ownRequests.delete(dec.id);
       forgetInFlightAnswer(dec.id, requestId);
+      if (await showsNewerRevision(dec, err)) return;
       showActFailure(`answer:${key}`, actFailureText(err, $t('decision.answer.failed')));
     } finally {
       isSubmitting[key] = false;
@@ -1362,7 +1383,7 @@
     try {
       if (dec.parts.length === 1) {
         const part = dec.parts[0];
-        await apiClient.answerDecision(dec.id, {
+        await apiClient.answerDecision(dec, {
           option: answerOf(dec, part, 0),
           note: partNotes[keyOf(dec, part, 0)],
           request_id: requestId,
@@ -1381,7 +1402,7 @@
           const note = partNotes[keyOf(dec, part, index)]?.trim();
           if (note) notes.push(note);
         }
-        await apiClient.answerDecision(dec.id, {
+        await apiClient.answerDecision(dec, {
           part_answers: answers,
           ...(notes.length > 0 ? { note: notes.join('\n') } : {}),
           request_id: requestId,
@@ -1397,6 +1418,7 @@
       // Clear only this attempt's record: a newer attempt keeps its own.
       if (ownRequests.get(dec.id) === requestId) ownRequests.delete(dec.id);
       forgetInFlightAnswer(dec.id, requestId);
+      if (await showsNewerRevision(dec, err)) return;
       showActFailure(`answer:${submittingKey}`, actFailureText(err, $t('decision.answer.failed')));
     } finally {
       isSubmitting[submittingKey] = false;
@@ -1406,10 +1428,11 @@
   async function submitWithdraw(dec: DecisionEnvelope) {
     isSubmitting[dec.id] = true;
     try {
-      await apiClient.withdrawDecision(dec.id);
+      await apiClient.withdrawDecision(dec);
       clearActFailure(`withdraw:${dec.id}`);
       void loadDecisions(true);
     } catch (err: unknown) {
+      if (await showsNewerRevision(dec, err)) return;
       showActFailure(`withdraw:${dec.id}`, actFailureText(err, $t('decision.withdraw.failed')));
     } finally {
       isSubmitting[dec.id] = false;
@@ -1504,30 +1527,25 @@
 
   /**
    * @param dec a decision
-   * @returns the catalogue key of why the decision has no chat: a waiver, or a scope whose address the
-   *   contract does not name yet (`decisions.adoc#chat`, PLAN-140's Q1)
+   * @returns the catalogue key of why the decision has no chat (`decisions.adoc#chat`)
    */
   function chatNotOfferedKey(dec: DecisionEnvelope): string {
-    return dec.is_waiver ? 'decision.chat.none_for_waiver' : 'decision.chat.no_role';
+    if (dec.is_waiver) return 'decision.chat.none_for_waiver';
+    const scope = decisionScopeOf(dec);
+    if (scope === null) return 'common.error.decision_scope_unknown.fix';
+    return scope.kind === 'machine' ? 'decision.chat.none_for_machine' : 'decision.chat.no_role';
   }
 
   /**
    * @param dec a decision
-   * @returns the chat's subject for the decision, or `null` where the contract names no address
+   * @returns the chat's subject for the decision, or `null` for one that has no chat
    */
   function chatTargetFor(dec: DecisionEnvelope): ChatTarget | null {
-    if (dec.is_waiver) {
-      return null;
-    }
-    if (dec.scope === 'plan' && dec.plan) {
-      return { kind: 'decision', id: dec.id, scope: { kind: 'plan', id: dec.plan } };
-    }
-    // A project's setup question is the workspace's: only the plan and the workspace scopes have an
-    // address today; epic and machine wait for the envelope to name their ids (`decisions.adoc#chat`).
-    if (dec.scope === 'setup' && dec.project) {
-      return { kind: 'decision', id: dec.id, scope: { kind: 'workspace', projectId: dec.project } };
-    }
-    return null;
+    const scope = dec.is_waiver ? null : decisionScopeOf(dec);
+    if (scope === null || scope.kind === 'machine') return null;
+    // A question the setup's workflow raised itself has no role to chat with.
+    if (scope.kind === 'workspace' && !dec.asking_role) return null;
+    return { kind: 'decision', id: dec.id, scope };
   }
 
   /**
@@ -2120,7 +2138,7 @@
     <Button
       variant="secondary"
       disabled={!waiverReasons[dec.id]?.trim() || isSubmitting[dec.id]}
-      onclick={() => handleWaiver(dec.id, 'decline')}
+      onclick={() => handleWaiver(dec, 'decline')}
       data-advisory={$t('decision.waiver.decline.title')}
     >
       {$t('decision.waiver.decline')}
@@ -2128,7 +2146,7 @@
     <Button
       variant="secondary"
       disabled={!waiverReasons[dec.id]?.trim() || isSubmitting[dec.id]}
-      onclick={() => handleWaiver(dec.id, 'waive')}
+      onclick={() => handleWaiver(dec, 'waive')}
       data-advisory={$t('decision.waiver.waive.title')}
     >
       {$t('decision.waiver.waive')}

@@ -36,7 +36,7 @@ Verified by: link:../pm-api/src/test/java/de/planmarshall/api/[the tests of `pm-
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-ARCH-2[PM-ARCH-2]
 
-Implementation: link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`] (the local HTTP/1.1 and Server-Sent-Events client over the Unix socket), link:../pm-api/src/main/java/de/planmarshall/api/source/lesson/LessonReleaseResult.java[`LessonReleaseResult`] and link:../pm-operator/src/main/java/de/planmarshall/operator/LessonSourceCommand.java[`LessonSourceCommand`] (`lesson release` prints the issue the operator files and sends nothing)
+Implementation: link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`] (the local HTTP/1.1 and Server-Sent-Events client over the Unix socket), link:../pm-api/src/main/java/de/planmarshall/api/source/lesson/LessonReleaseResult.java[`LessonReleaseResult`] and link:../pm-operator/src/main/java/de/planmarshall/operator/LessonSourceCommand.java[`LessonSourceCommand`] (`lesson release` asks the project's act `lesson_release` and prints the issue the operator files; it files nothing)
 
 Verified by: link:../pm-api/src/test/java/de/planmarshall/api/[the tests of `pm-api`], link:../pm-operator/src/test/java/de/planmarshall/operator/LessonSourceCommandTest.java[`LessonSourceCommandTest`]
 

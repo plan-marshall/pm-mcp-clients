@@ -327,7 +327,7 @@ class ExitCodesTest {
                                                 .refusal(ExitCodesTest::serveDecisionRefuseActs, null, ID, "later")
                                                 .refusal(ExitCodesTest::refuseEverything,
                                                                     test -> List.of(MessageCatalogue.format(test.locale(),
-                                                                                        "operator.decision.parts_unreadable",
+                                                                                        "operator.decision.unreadable",
                                                                                         Map.of("id", test.id))),
                                                                     ID, "1"),
                             new Cases("reports")

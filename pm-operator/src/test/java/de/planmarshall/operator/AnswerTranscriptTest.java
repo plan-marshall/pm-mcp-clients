@@ -75,6 +75,7 @@ class AnswerTranscriptTest {
     Path tempDir;
 
     private RuntimeFixture fixture;
+    private FakeRuntimeServer server;
     private StringWriter out;
     private StringWriter err;
     private StringWriter terminalText;
@@ -111,7 +112,7 @@ class AnswerTranscriptTest {
         asked = lower(16);
         described = lower(15);
         list = "[" + listed("plan", plan + "/" + ID) + "]";
-        fixture.start((request, response) -> {
+        server = fixture.start((request, response) -> {
             var target = request.target();
             if ("GET".equals(request.method())) {
                 if (target.endsWith("/decisions/" + ID)) {
@@ -144,10 +145,10 @@ class AnswerTranscriptTest {
     /** Records an act on the revision the decision has now, and refuses one on another or on none. */
     private void answerTheCurrentRevision(String body, FakeRuntimeServer.Response response) throws IOException {
         var act = JsonTree.asObject(JsonTree.parse(body));
-        var revision = act == null ? null : act.get("revision");
-        if (!(revision instanceof Number answered)) {
+        var revision = act == null ? null : JsonTree.integer(act, "revision");
+        if (revision == null) {
             response.json(400, "{\"error\":\"invalid_arguments\"}");
-        } else if (answered.intValue() != current) {
+        } else if (revision != current) {
             response.json(409, "{\"error\":\"conflict\",\"revision\":" + current + "}");
         } else {
             recorded.add(body);
@@ -330,7 +331,7 @@ class AnswerTranscriptTest {
         void unknownScopeSendsNothing(String locale, String typed, String line) {
             list = "[" + listed("x" + lower(6), lower(9) + "/" + ID) + "]";
             envelopes.add(decision().json());
-            var before = fixture.requests().size();
+            var before = server.requests().size();
 
             var code = run(locale, "2\n", "answer", typed);
 
@@ -338,9 +339,9 @@ class AnswerTranscriptTest {
                                 () -> assertEquals(1, code),
                                 () -> assertTrue(err.toString().contains(line), err.toString()),
                                 () -> assertTrue(posts.isEmpty(), posts.toString()),
-                                () -> assertTrue(fixture.requests().stream().skip(before)
+                                () -> assertTrue(server.requests().stream().skip(before)
                                                     .noneMatch(request -> request.target().contains("/" + ID)),
-                                                    fixture.requests().toString()));
+                                                    server.requests().toString()));
         }
 
         @Test
@@ -511,7 +512,7 @@ class AnswerTranscriptTest {
         }
 
         @ParameterizedTest(name = "typed {0}")
-        @ValueSource(strings = {"1", "l", "x|"})
+        @ValueSource(strings = {"1", "x|"})
         @DisplayName("every act of the dialogue names the revision that was shown")
         void everyActNamesItsRevision(String keys) {
             var revision = Generators.integers(2, 90).next();
