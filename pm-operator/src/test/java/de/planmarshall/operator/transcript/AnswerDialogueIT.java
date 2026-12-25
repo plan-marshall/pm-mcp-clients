@@ -88,7 +88,7 @@ class AnswerDialogueIT {
     }
 
     @Test
-    @DisplayName("in own words: the interpreted words are posted as the answer")
+    @DisplayName("in own words: the words are posted as the operator typed them")
     void ownWordsAnswers() throws Exception {
         try (var harness = DialogueHarness.start(StandardScenarios.FULLY_ONBOARDED);
              var session = harness.open("answer", "Q-007")) {
@@ -100,7 +100,7 @@ class AnswerDialogueIT {
             assertTrue(session.screenText().contains("Q-007 answered"), session.screenText());
             var sent = JsonTree.asObject(JsonTree.parse(lastBody(harness, "/api/v1/decisions/Q-007/answer")));
             assertNotNull(sent);
-            assertEquals("Rebase onto main", sent.get("words"), String.valueOf(sent));
+            assertEquals("rebase onto main", sent.get("words"), String.valueOf(sent));
         }
     }
 

@@ -51,7 +51,11 @@ pm-operator epic add [--project <project_id>|.] [<source>]... [--title <title>] 
 pm-operator recipe run [<recipe_key>] [--project <project_id>|.] [<source>]... [--param <name>=<value>]... [--title <title>]
                                                           [op]  run a recipe of the project (18-starting)
 pm-operator lesson check <lesson_id> [--project <project_id>]
-                                                                a lesson's premise against the repository, before a plan starts from it (UC-STA-8, 18-starting)
+                                                                a lesson's premise against the repository, before a plan starts from it (UC-STA-8, 18-starting);
+                                                                without --project, the project of the working directory
+pm-operator lesson release --lesson <lesson_id> [--project <project_id>]
+                                                          [op]  print a lesson about a shipped component as the issue the operator files; nothing is
+                                                                sent (PM-ARCH-2); without --project, the project of the working directory
 pm-operator plan pause <plan_id> [--now|--after-task|--after-phase]
 pm-operator plan start <plan_id>
 pm-operator plan cancel|abandon <plan_id> [--reason <text>] [--close-pr|--keep-pr]
@@ -105,7 +109,7 @@ pm-operator cleanup [--delete|--remind|--ignore|--exclude <item>...|--kept|--rel
                                                           [op]  the cleanup job of work history (UC-SYS-3, 26-cleanup)
 pm-operator config cleanup [--project <project_id>|.] [<duration options>]
                                                           [op]  how long ended work is kept (UC-ONB-10, UC-SYS-3, 26-cleanup)
-pm-operator credentials|roles|profile|decision-log|waive|grant-access|accept-edit|sweep ...
+pm-operator credentials|roles|accept-edit|sweep ...
 pm-operator client install|update|remove|status ...
 pm-operator enrol-harness <client>
                                                           [op]  the other operator verbs of the specification, with its options; `client status`
@@ -172,7 +176,7 @@ In the console only:
 * *`find <text>`* goes to work by name (UC-PLN-8). The runtime answers `GET /api/v1/find?q=`; the client searches nothing itself and shows what comes back grouped by kind in the order served — running work first, ended work after it and marked with its outcome — each match with its title, where it belongs (`project › epic › plan`), and the command that opens it: a plan `plan <id>`, an epic `epic <id>`, a decision `answer <id>`, a report `reports open <id>`, and a project `projects --filter <id>`. No verb opens one project: that command lists the project filtered, and the explorer (`projects`) is its one view. In a terminal the matches are a choice and selecting one opens it where it belongs; `--print` prints and exits. An empty text is refused with the catalogue's own text, never with a usage line: the operator typed a name, not a syntax. `find` is a read, so it runs without the operator checks, and `/` at the console's prompt opens the same search (xref:04-console.adoc#prompt[The Console, The Prompt]).
 * *No `onboard`, and none of what it carried*: the verb is folded (above), and `onboard --auto` and `onboard --step` go with it — no line of this tree names them, and no state of the onboarding takes them. The entry is the bare `pm-operator` and `config <aspect>`.
 * *Open items of this tree*, each with its owner:
-** `profile`, `decision-log`, `waive`, `grant-access` and `sweep` stand in the verb listing above and no registered verb answers them. Owner: `plan-marshall/pm-mcp-clients` — each needs its verb with its options, or its removal, decided per verb.
+** *Open verbs*: the specification names these verbs (link:../../specification/cli-and-security/01-cli-and-installer.adoc[CLI & Installer]) and no registered verb answers them, because no dialogue of the clients needs one yet: `waive`, `decline`, `unwaive`, `waivers`, `grant-access`, `decision-log export`, `discharge-owed`, `drop-capture`, `quality-report`, `audit verify`, `upstream`, `profile` and `epic-worktree`. A waiver request is waived or declined with `answer <id>`, and a hold's grant with `plan resolve`. Owner: `plan-marshall/pm-mcp-clients` — each needs its verb with its options, or its removal, decided per verb.
 
 [#machine-readable]
 === Machine-Readable Output

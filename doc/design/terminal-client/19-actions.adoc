@@ -137,13 +137,24 @@ Applies where fix-relay next reads it; the plan's version becomes 7.
 
 pm › config plan-defaults --plan fix-relay
 Plan defaults · plan fix-relay
-  Landing   1) landing.pull-request ← from the project   2) landing.main   3) landing.files
+  Landing   1) Pull request ← from the project   2) Main branch   3) Files in the checkout
   …   › 2
-landing.main is refused: the base branch of pm-mcp-clients is protected
-  Landing   1) landing.pull-request ← from the project   2) landing.main   3) landing.files
+Main branch is refused: the base branch of pm-mcp-clients is protected
+  Landing   1) Pull request ← from the project   2) Main branch   3) Files in the checkout
   …   › 3
 Too late: fix-relay is landing; the new version would not contain where it is. Nothing changed.
 pm ›
+----
+
+`plan settings <plan_id>` prints every value under its catalogue name with its origin, and below them the verb that changes each group:
+
+[source,text]
+----
+pm › plan settings fix-relay
+Settings · fix-relay
+  Landing            Pull request                 from the project
+  …
+Change a value: config plan-defaults --plan fix-relay
 ----
 
 * A refused value prints its reason and asks the value again; `--no-input` stops there with the reason.
@@ -415,7 +426,7 @@ pm ›
 [source,text]
 ----
 pm › plan chat fix-relay
-Chat · fix-relay · with replan · the whole plan          an empty line leaves it
+Chat · fix-relay · with replan · the whole plan          an empty first line leaves it
   you     › Can the cursor test also cover the SSE transport?
     ▶  replan answers
        reads TASK-4
@@ -471,7 +482,7 @@ What the role knows (the line under the head), the starters, older turns (`older
 [source,text]
 ----
 pm › plan chat codeberg-issues
-Chat · codeberg-issues · with replan · its archived record   an empty line leaves it
+Chat · codeberg-issues · with replan · its archived record   an empty first line leaves it
   read only: the archive stays as it is
   you     › Why was it cancelled, and what would a new attempt need?
     ▶  replan answers
@@ -489,7 +500,7 @@ Left the chat; it stays with codeberg-issues.
 
 * The line names the entry the follow-up opened (`control.chat.follow_up.opened_entry`), the id `plan add --entry` takes, wherever the runtime's answer carries its `entry_id`; an answer without one prints the line without it (`control.chat.follow_up.opened`).
 * The chat changes nothing of the archive; its only proposal is the follow-up plan's description, and `Enter` accepts it on the runtime, which opens the start of a new plan in the ended work's project with that description stored. The terminal prints the line of the bullet above and leaves the chat, which goes on and stays with the ended work (`plan chat codeberg-issues` returns to it); nothing starts a second `plan add`, and nothing starts before _Start the plan_ at the ready step.
-* `r) reject` drops the proposal and the chat goes on; an empty line leaves it, and it stays. The transcript is kept beside the archive entry, outside the archived record.
+* `r) reject` drops the proposal and the chat goes on; an empty first line leaves it, and it stays. The transcript is kept beside the archive entry, outside the archived record.
 
 [#actions-texts]
 == Texts of the Terminal

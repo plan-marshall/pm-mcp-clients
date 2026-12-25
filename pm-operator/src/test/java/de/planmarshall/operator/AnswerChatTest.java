@@ -285,7 +285,6 @@ class AnswerChatTest {
         try (var terminal = VirtualScreenTerminal.create(120, 30)) {
             var context = new OperatorContext(environment, tempDir, true,
                                 ClientEnvironment.capture(environment), terminal::terminal, null);
-            terminal.type("h\n" + message + "\n\n");
             var runner = Thread.ofPlatform().start(() -> {
                 try {
                     outcome.set(PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
@@ -296,6 +295,9 @@ class AnswerChatTest {
                     failure.set(failed);
                 }
             });
+            // What is typed before the dialogue reads is discarded, so the first key waits for the prompt.
+            awaitDrawn(terminal, "l) later");
+            terminal.type("h\n" + message + "\n\n");
             awaitDrawn(terminal, "is answered; the chat has ended with it");
             terminal.endOfInput();
             runner.join(5_000);

@@ -43,6 +43,8 @@ import de.planmarshall.operator.tui.VirtualScreenTerminal;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * The terminal starting dialogue against the contract's mock runtime: the direct verbs with their
@@ -64,8 +66,8 @@ class StartDialogueTest {
     private static final String SEEDED_PROPOSAL = "T-0103";
     /** The text of the role's second reply in the mock's scripted conversation, the first one sent here. */
     private static final String REPLY = "Here is what I would change.";
-    /** The summary of the proposal that reply makes about the entry's description. */
-    private static final String NEW_PROPOSAL = "Make the request more precise.";
+    /** The changed text of the proposal that reply makes about the entry's description. */
+    private static final String NEW_PROPOSAL = "Fix the relay's reconnect: keep the cursor across a restart.";
 
     @Test
     @DisplayName("plan add applies its arguments and starts without asking")
@@ -203,6 +205,90 @@ class StartDialogueTest {
     }
 
     @Test
+    @DisplayName("c shows the changed files with their counts before Enter adds the local changes")
+    void localChangesArePreviewedAndConfirmed() throws Exception {
+        var outcome = runWithCode(StandardScenarios.START_PULL_REQUEST, "c\n?\n\nq\n",
+                            "plan", "add", "--project", PROJECT);
+        var rendered = plain(outcome.rendered());
+        var preview = rendered.indexOf("Local changes of " + PROJECT + " against main");
+        var question = rendered.indexOf("Add the local changes? [Enter]   n) not now   ?");
+        assertAll(
+                            () -> assertTrue(preview > 0, rendered),
+                            () -> assertTrue(rendered.substring(preview, question).lines()
+                                                .anyMatch(line -> line.matches(" {4}\\S+ +\\+\\d+ +\u2212\\d+")), rendered),
+                            () -> assertTrue(question > preview, rendered),
+                            () -> assertTrue(outcome.requests().stream()
+                                                                    .anyMatch(request -> request.target().endsWith("/links/add_local_changes")),
+                                                rendered));
+    }
+
+    @Test
+    @DisplayName("n leaves the previewed local changes out, and nothing is recorded")
+    void localChangesNotNow() throws Exception {
+        var outcome = runWithCode(StandardScenarios.START_PULL_REQUEST, "c\nz\nn\nq\n",
+                            "plan", "add", "--project", PROJECT);
+        var rendered = plain(outcome.rendered());
+        assertAll(
+                            () -> assertTrue(rendered.contains("z is not offered here: Enter, n, ?, q"), rendered),
+                            () -> assertFalse(outcome.requests().stream()
+                                                                    .anyMatch(request -> request.target().endsWith("/links/add_local_changes")),
+                                                rendered),
+                            () -> assertTrue(rendered.contains("Left the start"), rendered));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"b,back to the project", "f,Follow it"})
+    @DisplayName("after a start both ways on have a key, and an unknown key is answered")
+    void startedOffersFollowAndBack(String key, String label) throws Exception {
+        var description = Generators.letterStrings(8, 16).next();
+        var outcome = runWithCode(StandardScenarios.START_SOURCES, "d\n" + description + "\n\n\n\nz\n" + key + "\n",
+                            "plan", "add", "--project", PROJECT);
+        var rendered = plain(outcome.rendered());
+        var started = outcome.requests().stream().filter(request -> request.target().endsWith("/links/create")).findFirst();
+        var after = outcome.requests().subList(outcome.requests().indexOf(started.orElseThrow()) + 1,
+                            outcome.requests().size());
+        assertAll(
+                            () -> assertEquals(0, outcome.code(), rendered),
+                            () -> assertTrue(rendered.contains("    f) Follow it   b) back to the project   ?"), rendered),
+                            () -> assertTrue(rendered.contains(key + ") " + label), rendered),
+                            () -> assertTrue(rendered.contains("z is not offered here: f, b, ?"), rendered),
+                            () -> assertEquals("f".equals(key), after.stream()
+                                                .anyMatch(request -> request.target().startsWith("/api/v1/plans/")), rendered),
+                            () -> assertEquals("b".equals(key), after.stream()
+                                                .anyMatch(request -> request.target().startsWith("/api/v1/projects")), rendered),
+                            () -> assertFalse(rendered.contains("Left the start"), rendered));
+    }
+
+    @Test
+    @DisplayName("Ctrl+C or the end of the input after a start leaves quietly: the plan has started")
+    void startedLeavesQuietly() throws Exception {
+        var description = Generators.letterStrings(8, 16).next();
+        var rendered = plain(run(StandardScenarios.START_SOURCES, "d\n" + description + "\n\n\n\n",
+                            "plan", "add", "--project", PROJECT));
+        assertAll(
+                            () -> assertTrue(rendered.contains("has started"), rendered),
+                            () -> assertFalse(rendered.contains("Left the start"), rendered));
+    }
+
+    @Test
+    @DisplayName("--local-changes prints the preview and adds without a question: the argument is the confirmation")
+    void localChangesVerbPrintsThePreview() throws Exception {
+        var outcome = runWithCode(StandardScenarios.START_SOURCES, "q\n",
+                            "plan", "add", "--project", PROJECT, "--local-changes");
+        var rendered = plain(outcome.rendered());
+        assertAll(
+                            () -> assertTrue(rendered.contains("Local changes of " + PROJECT + " against "), rendered),
+                            () -> assertFalse(rendered.contains("Add the local changes?"), rendered),
+                            () -> assertTrue(outcome.requests().stream()
+                                                                    .anyMatch(request -> request.target().endsWith("/links/add_local_changes")),
+                                                rendered));
+    }
+
+    private static String plain(String rendered) {
+        return rendered.replaceAll("\u001b\\[[0-9;?]*[A-Za-z]", "").replace("\r", "");
+    }
+
+    @Test
     @DisplayName("the local changes are withheld under landing.files with the project's setting")
     void localChangesWithheld() throws Exception {
         var outcome = runWithCode(StandardScenarios.START_LOCAL_CHANGES, null,
@@ -265,7 +351,31 @@ class StartDialogueTest {
                             "epic", "add", "--project", PROJECT, "--adopt", "relay-hardening", "--no-input");
         assertAll(
                             () -> assertTrue(rendered.contains("relay-hardening adopted from the ledger"), rendered),
-                            () -> assertTrue(rendered.contains("Follow it"), rendered));
+                            () -> assertFalse(rendered.contains("Follow it"), "nothing is asked: " + rendered));
+    }
+
+    @Test
+    @DisplayName("Follow it on Enter opens the adopted epic")
+    void epicAdoptionIsFollowed() throws Exception {
+        var outcome = runWithCode(StandardScenarios.START_EPIC_ADOPT, "\n",
+                            "epic", "add", "--project", PROJECT, "--adopt", "relay-hardening");
+        assertAll(
+                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.requests().stream()
+                                                                    .anyMatch(request -> request.target().startsWith("/api/v1/epics/relay-hardening")),
+                                                outcome.rendered()));
+    }
+
+    @Test
+    @DisplayName("the end of the input in the cut of a started epic leaves the cut, never the start")
+    void epicCutLeft() throws Exception {
+        var rendered = plain(run(StandardScenarios.START_EPIC, "\n\n",
+                            "epic", "add", "--project", PROJECT, "--title", "Relay hardening",
+                            "--description", Generators.letterStrings(8, 16).next()));
+        assertAll(
+                            () -> assertTrue(rendered.contains("has started"), rendered),
+                            () -> assertTrue(rendered.contains("Left [3/3] Decomposition of "), rendered),
+                            () -> assertFalse(rendered.contains("Left the start"), rendered));
     }
 
     @Test
@@ -425,7 +535,7 @@ class StartDialogueTest {
                             "epic", "add", "--project", PROJECT, "--title", "Relay hardening");
         assertAll(
                             () -> assertTrue(rendered.contains("draft"), rendered),
-                            () -> assertTrue(rendered.contains("Left the start"), rendered));
+                            () -> assertTrue(rendered.contains("Left [3/3] Decomposition of relay-hardening"), rendered));
     }
 
     @Test
@@ -436,7 +546,7 @@ class StartDialogueTest {
                             "epic", "add", "--project", PROJECT, "--title", "Relay hardening");
         assertAll(
                             () -> assertTrue(rendered.contains("relay-docs"), rendered),
-                            () -> assertTrue(rendered.contains("Left the start"), rendered));
+                            () -> assertTrue(rendered.contains("Left [3/3] Decomposition of relay-hardening"), rendered));
     }
 
     @Test
@@ -448,7 +558,7 @@ class StartDialogueTest {
                             "epic", "add", "--project", PROJECT, "--title", "Relay hardening");
         assertAll(
                             () -> assertTrue(rendered.contains("old against new"), rendered),
-                            () -> assertTrue(rendered.contains("Left the start"), rendered));
+                            () -> assertTrue(rendered.contains("Left [3/3] Decomposition of relay-hardening"), rendered));
     }
 
     @Test
@@ -502,7 +612,7 @@ class StartDialogueTest {
                                                 rendered),
                             () -> assertTrue(rendered.contains("A provider that reads Codeberg issues"), rendered),
                             () -> assertTrue(rendered.contains("Proposed addition to the description"), rendered),
-                            () -> assertTrue(rendered.contains("An addition to the description"), rendered),
+                            () -> assertTrue(rendered.contains("Comments are read with the issue"), rendered),
                             () -> assertTrue(rendered.contains(
                                                                     "Left the chat; it stays with a new plan in " + PROJECT + "."),
                                                 rendered),
@@ -699,7 +809,7 @@ class StartDialogueTest {
                             "h\nWhat about comments?\nz\n?\nq\n\n\n\n",
                             "plan", "add", "--project", PROJECT, "--entry", "ent-3f9a2c41");
         assertAll(
-                            () -> assertTrue(rendered.contains("An addition to the description"), rendered),
+                            () -> assertTrue(rendered.contains("Comments are read with the issue"), rendered),
                             () -> assertTrue(rendered.contains("z is not offered here: r, q, ?"), rendered),
                             () -> assertTrue(rendered.contains("Nothing more is explained here"), rendered),
                             () -> assertFalse(rendered.contains("description stored"), rendered),

@@ -222,6 +222,26 @@ public final class TuiLayout {
     }
 
     /**
+     * Shortens a path in its folders, so that the file's name stays readable.
+     *
+     * @param path       the path
+     * @param maxColumns the columns it may take
+     * @return the path, or its beginning, {@code …} and the file's name; a name that alone is too
+     *         wide is cut at its end
+     */
+    public static String truncatePath(String path, int maxColumns) {
+        var safe = sanitizeCell(path);
+        int slash = safe.lastIndexOf('/');
+        if (slash < 0 || displayWidth(safe) <= maxColumns) {
+            return truncate(safe, maxColumns);
+        }
+        var name = safe.substring(slash);
+        int folders = maxColumns - displayWidth(name);
+        return folders < 1 ? truncate(name.substring(1), maxColumns)
+                            : truncate(safe.substring(0, slash), folders) + name;
+    }
+
+    /**
      * @param text       the raw text
      * @param maxColumns the columns the text may use
      * @param suffix     the suffix that marks the cut, in the table of the current locale

@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -166,6 +167,38 @@ class HandlerInterruptExitCodeTest {
     }
 
     @Test
+    @DisplayName("the decomposition opened from the work view interrupted leaves with 130 and says that the draft is kept")
+    void decompositionInterrupt() throws Exception {
+        var epic = "e-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var staged = Generators.letterStrings(6, 10).next();
+        var server = fixture.start((request, response) -> {
+            if (request.target().endsWith("/epics/" + epic + "/actions")) {
+                response.json(200, "{\"subject_kind\":\"epic\",\"subject_id\":\"" + epic + "\",\"state\":\"running\",\"actions\":["
+                                    + "{\"action\":\"decompose\",\"available\":true}]}");
+            } else if (request.target().endsWith("/epics/" + epic)) {
+                response.json(200, "{\"epic_id\":\"" + epic + "\",\"project_id\":\"pr\",\"workstreams\":[]}");
+            } else if (request.target().endsWith("/decomposition")) {
+                response.json(200, "{\"epic_id\":\"" + epic + "\",\"status\":\"review\",\"revision\":1,\"workstreams\":["
+                                    + "{\"id\":\"WS-1\",\"name\":\"" + staged + "\",\"order\":1,\"staged_plans\":[{\"plan_id\":\"" + staged
+                                    + "\",\"title\":\"" + staged + "\",\"expected_surface\":[],\"dependencies\":[],"
+                                    + "\"status\":\"staged\"}]}],\"findings\":[]}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = interruptedAt("add a plan",
+                            () -> WorkActionDialogue.run(context, new PrintWriter(out), "epic", epic, "decompose", false, null));
+
+        assertAll(
+                            () -> assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString()),
+                            () -> assertTrue(out.toString().contains("Left [3/3] Decomposition of " + epic + ". The draft is kept."),
+                                                out.toString()),
+                            () -> assertFalse(out.toString().contains("Left the act"), out.toString()));
+        assertNoAct(server);
+    }
+
+    @Test
     @DisplayName("the credential confirmation interrupted leaves with 130")
     void credentialsConfirmationInterrupt() throws Exception {
         var server = fixture.start((request, response) -> response.send(404, null, ""));
@@ -175,6 +208,7 @@ class HandlerInterruptExitCodeTest {
                                                 "credentials", "set", "sonar", "--kind", "classic"));
 
         assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString());
+        assertTrue(out.toString().contains("Left the credential entry. Nothing was sent."), out.toString());
         assertNoAct(server);
     }
 
@@ -201,6 +235,7 @@ class HandlerInterruptExitCodeTest {
                                                 "roles", "qualify", "implementer"));
 
         assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString());
+        assertTrue(out.toString().contains("Left the qualification. Nothing was sent."), out.toString());
         assertNoAct(server);
     }
 
@@ -215,6 +250,7 @@ class HandlerInterruptExitCodeTest {
                                                 "enrol-harness", client));
 
         assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString());
+        assertTrue(out.toString().contains("Left the enrolment of the harness. Nothing was sent."), out.toString());
         assertNoAct(server);
     }
 
@@ -251,6 +287,7 @@ class HandlerInterruptExitCodeTest {
                                                 "credentials", "set", "sonar", "--kind", "classic"));
 
         assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString());
+        assertTrue(out.toString().contains("Left the credential entry. Nothing was sent."), out.toString());
         assertNoAct(server);
     }
 

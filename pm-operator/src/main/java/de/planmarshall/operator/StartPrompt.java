@@ -446,8 +446,59 @@ public final class StartPrompt {
     public static final class InterruptException extends StartLeftException {
         private static final long serialVersionUID = 1L;
 
+        private final boolean announced;
+
         public InterruptException() {
+            this(false);
+        }
+
+        /**
+         * @param announced whether the prompt that was interrupted already said where it stopped
+         */
+        public InterruptException(boolean announced) {
             super();
+            this.announced = announced;
+        }
+
+        /**
+         * The interrupt of a verb that asks one question and has no dialogue of its own: it says where
+         * it stopped here, and its callers only pass the exit code on.
+         *
+         * @param out    the output of the verb
+         * @param locale the interface locale
+         * @param label  the key of the catalogue that names what was asked
+         * @return the interrupt to throw
+         */
+        static InterruptException announcedAt(PrintWriter out, String locale, String label) {
+            var interrupt = new InterruptException();
+            interrupt.leave(out, locale, MessageCatalogue.format(locale, label, Map.of()));
+            return new InterruptException(true);
+        }
+
+        /**
+         * Says where the dialogue stopped and that nothing was sent ({@code 03-dialogues.adoc#keys}),
+         * unless the interrupted prompt said it.
+         *
+         * @param out    the output of the dialogue
+         * @param locale the interface locale
+         * @param label  the human label of the dialogue
+         * @return {@link #EXIT_INTERRUPTED}
+         */
+        int leave(PrintWriter out, String locale, String label) {
+            return leaveWith(out, MessageCatalogue.format(locale, "operator.dialogue.left", Map.of("state", label)));
+        }
+
+        /**
+         * @param out  the output of the dialogue
+         * @param line the rendered line that says where the dialogue stopped
+         * @return {@link #EXIT_INTERRUPTED}
+         */
+        int leaveWith(PrintWriter out, String line) {
+            if (!announced) {
+                out.println(line);
+                out.flush();
+            }
+            return EXIT_INTERRUPTED;
         }
     }
 

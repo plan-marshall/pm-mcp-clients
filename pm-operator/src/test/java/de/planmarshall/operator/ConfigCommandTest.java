@@ -1285,7 +1285,7 @@ class ConfigCommandTest {
         var rows = rowsOf(text);
         int promptIndex = -1;
         for (int index = 0; index < lines.length; index++) {
-            if (lines[index].startsWith("Open: 1-")) {
+            if (lines[index].startsWith("\u001B[1mOpen: 1-")) {
                 promptIndex = index;
             }
         }
@@ -1293,7 +1293,7 @@ class ConfigCommandTest {
         assertAll(
                             () -> assertEquals(7, rows.size(), text),
                             () -> assertTrue(found > 0, text),
-                            () -> assertTrue(lines[found].startsWith("Open: 1-7"), lines[found]),
+                            () -> assertTrue(lines[found].startsWith("\u001B[1mOpen: 1-7"), lines[found]),
                             () -> assertTrue(lines[found - 1].stripLeading().matches("\\d+\\) .*"),
                                                 lines[found - 1])
         );
@@ -1417,7 +1417,7 @@ class ConfigCommandTest {
         var text = out.toString();
 
         assertAll(
-                            () -> assertFalse(text.contains("\u001B"), text),
+                            () -> assertFalse(text.contains("\u001B[31m"), text),
                             () -> assertTrue(text.contains("custom.key"), text));
     }
 

@@ -195,6 +195,7 @@ import de.planmarshall.api.source.lesson.LessonClaimRequest;
 import de.planmarshall.api.source.lesson.LessonClaimResult;
 import de.planmarshall.api.source.lesson.LessonPremiseCheckResult;
 import de.planmarshall.api.source.lesson.LessonPremiseEvidence;
+import de.planmarshall.api.source.lesson.LessonReleaseResult;
 import de.planmarshall.api.source.lesson.LessonRetirementNotice;
 import de.planmarshall.api.source.lesson.PremiseEvidenceKind;
 import de.planmarshall.api.source.lesson.UnclaimedLessonSummary;
@@ -250,6 +251,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private static final CuiLogger LOGGER = new CuiLogger(MockRuntimeEngine.class);
 
+    private static final String PATH_RELEASE = "/release";
     private static final String KEY_ERROR = "error";
     private static final String KEY_MESSAGE = "message";
     private static final String KEY_STATE = "state";
@@ -723,6 +725,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String EVENT_LESSON_CLAIMED = "source.lesson_claimed";
     private static final String EVENT_LESSON_RETIRED = "source.lesson_retired";
     private static final String REASON_LESSON_CLAIMED_ELSEWHERE = "lesson_claimed_elsewhere";
+    private static final String UPSTREAM_LESSON = "les-0007";
     private static final String REASON_LESSON_RETIRED = "lesson_retired";
     private static final String REASON_LESSON_PREMISE_BROKEN = "lesson_premise_broken";
     private static final String PATH_PLANS_PREFIX = "/api/v1/plans/";
@@ -4905,7 +4908,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         synchronized (lessonSourceLock) {
             lessonSourceSeeds.clear();
             lessonSourceSeeds.put(CONST_PM_MCP_CLIENTS, new ArrayList<>(List.of(
-                    new LessonSeed("les-0007", "Retire lessons when a plan lands",
+                    new LessonSeed(UPSTREAM_LESSON, "Retire lessons when a plan lands",
                             "A landed plan retires the lessons it claimed; any other ending releases them.",
                             Instant.parse("2026-10-14T15:36:00Z"), CONST_FIX_RELAY,
                             List.of("src/main/java/de/planmarshall/Lesson.java",
@@ -4990,6 +4993,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 handleRetireLesson(request, response, projectId, lessonId);
                 yield true;
             }
+            case FIELD_RELEASE -> {
+                handleReleaseLesson(response, projectId, lessonId);
+                yield true;
+            }
             default -> false;
         };
     }
@@ -5025,6 +5032,34 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var result = new LessonPremiseCheckResult(lessonId, premiseStatus(seed), seed.evidence(),
                 seed.premiseCause());
         response.json(200, result.toMap());
+    }
+
+    /**
+     * Renders the issue body of a lesson. {@code les-0007} is the one about a shipped component; every
+     * other lesson is about its project and refused.
+     */
+    private void handleReleaseLesson(MockHttpResponse response, String projectId, String lessonId)
+            throws IOException {
+        if (!gateAllows(projectId, response)) {
+            return;
+        }
+        var seed = findLesson(projectId, lessonId);
+        if (seed == null) {
+            response.json(404, Map.of(KEY_ERROR, ERR_TARGET_NOT_FOUND, KEY_LESSON_ID, lessonId,
+                    KEY_MESSAGE, MESSAGE_NO_LESSON + projectId));
+            return;
+        }
+        if (seed.retired() || !UPSTREAM_LESSON.equals(lessonId)) {
+            var refused = new LinkedHashMap<>(new LessonReleaseResult(lessonId, LessonReleaseResult.STATUS_REFUSED,
+                    null, seed.retired() ? "unavailable" : "audience_mismatch", List.of()).toMap());
+            refused.put(KEY_ERROR, ApiErrorCode.ACT_NOT_AVAILABLE.wire());
+            response.json(409, refused);
+            return;
+        }
+        response.json(200, new LessonReleaseResult(lessonId, LessonReleaseResult.STATUS_RELEASED,
+                "Component: plan-marshall:lesson-cleanup\nPlan: " + seed.citingPlanId()
+                        + "\nTool version: 0.1.0\n\n" + seed.title() + "\n\n" + seed.summary(),
+                null, List.of()).toMap());
     }
 
     private void handleClaimLesson(MockHttpRequest request, MockHttpResponse response, String projectId,
@@ -12033,8 +12068,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             handleStartProjectOnboarding(request, response);
             return true;
         }
-        if (path.startsWith(PREFIX_PROJECTS) && path.endsWith("/release")) {
-            var prjId = path.substring(PREFIX_PROJECTS.length(), path.length() - "/release".length());
+        if (path.startsWith(PREFIX_PROJECTS) && path.endsWith(PATH_RELEASE)
+                && path.indexOf('/', PREFIX_PROJECTS.length()) == path.length() - PATH_RELEASE.length()) {
+            var prjId = path.substring(PREFIX_PROJECTS.length(), path.length() - PATH_RELEASE.length());
             handleReleaseProject(request, response, prjId);
             return true;
         }
@@ -13513,7 +13549,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * The decision, question and plan-scoped forms all name the id and then the act; a question names
+     * The decision, question and scoped forms (a plan, an epic, a project's setup) all name the id and then the act; a question names
      * its act like a decision does, so only /answers answers it.
      *
      * @return the path after the forms' prefix, or {@code null} when the path is no decision route
@@ -13525,7 +13561,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (path.startsWith(API_QUESTIONS_PATH)) {
             return path.substring(API_QUESTIONS_PATH.length());
         }
-        if (path.startsWith(PATH_PLANS_PREFIX) && path.contains(SEGMENT_DECISIONS)) {
+        if (path.contains(SEGMENT_DECISIONS) && (path.startsWith(PATH_PLANS_PREFIX) || path.startsWith(PATH_EPICS_PREFIX)
+                || (path.startsWith(PREFIX_PROJECTS) && path.contains("/workspace" + SEGMENT_DECISIONS)))) {
             return path.substring(path.indexOf(SEGMENT_DECISIONS) + SEGMENT_DECISIONS.length());
         }
         return null;

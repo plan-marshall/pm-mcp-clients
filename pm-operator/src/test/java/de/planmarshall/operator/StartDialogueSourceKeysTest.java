@@ -68,7 +68,7 @@ class StartDialogueSourceKeysTest {
     @Test
     @DisplayName("c adds the local changes without asking for a reference")
     void localChangesKeyAddsTheChanges() throws Exception {
-        var rendered = run(StandardScenarios.START_SOURCES, "c\nq\n",
+        var rendered = run(StandardScenarios.START_SOURCES, "c\n\nq\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
                             () -> assertTrue(rendered.contains("2 files changed"), rendered),

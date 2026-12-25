@@ -1,5 +1,6 @@
 # Screen captures for PLAN-24 (ui-improvements-2): the decision prompt, the integrity and the
-# overdue hold, the findings review and the sources prompt of a start, at 80x24, 120x40 and 200x50
+# overdue hold, the findings review, the sources prompt of a start, a waiver request, the machine's and
+# a plan's settings, a plan's chat and the preview of local changes, at 80x24, 120x40 and 200x50
 # in English and German, and the decision and the start at 80x24 with NO_COLOR, with LANG=C (ASCII)
 # and with TERM=dumb.
 #
@@ -41,3 +42,39 @@ PLAN-24-decision-80x24-ascii | running-work | decisions.open | answer Q-007 | q\
 PLAN-24-start-80x24-ascii | projects-and-start | - | plan add --project pm-mcp-clients | q\n | 80x24 | C | -
 PLAN-24-decision-80x24-dumb | running-work | decisions.open | answer Q-007 | q\n | 80x24 | en_US.UTF-8 | TERM=dumb
 PLAN-24-start-80x24-dumb | projects-and-start | - | plan add --project pm-mcp-clients | q\n | 80x24 | en_US.UTF-8 | TERM=dumb
+PLAN-24-waiver-80x24-en | running-work | decisions.open | answer WR-2 | q\n | 80x24 | en_US.UTF-8 | -
+PLAN-24-waiver-80x24-de | running-work | decisions.open | answer WR-2 | v\n | 80x24 | de_DE.UTF-8 | -
+PLAN-24-waiver-120x40-en | running-work | decisions.open | answer WR-2 | q\n | 120x40 | en_US.UTF-8 | -
+PLAN-24-waiver-120x40-de | running-work | decisions.open | answer WR-2 | v\n | 120x40 | de_DE.UTF-8 | -
+PLAN-24-waiver-200x50-en | running-work | decisions.open | answer WR-2 | q\n | 200x50 | en_US.UTF-8 | -
+PLAN-24-waiver-200x50-de | running-work | decisions.open | answer WR-2 | v\n | 200x50 | de_DE.UTF-8 | -
+PLAN-24-waiver-80x24-nocolor | running-work | decisions.open | answer WR-2 | q\n | 80x24 | en_US.UTF-8 | NO_COLOR=1
+PLAN-24-waiver-80x24-ascii | running-work | decisions.open | answer WR-2 | q\n | 80x24 | C | -
+PLAN-24-waiver-80x24-dumb | running-work | decisions.open | answer WR-2 | q\n | 80x24 | en_US.UTF-8 | TERM=dumb
+PLAN-24-settings-80x24-en | fully-onboarded | - | config | q\n | 80x24 | en_US.UTF-8 | -
+PLAN-24-settings-80x24-de | fully-onboarded | - | config | v\n | 80x24 | de_DE.UTF-8 | -
+PLAN-24-settings-120x40-en | fully-onboarded | - | config | q\n | 120x40 | en_US.UTF-8 | -
+PLAN-24-settings-120x40-de | fully-onboarded | - | config | v\n | 120x40 | de_DE.UTF-8 | -
+PLAN-24-settings-200x50-en | fully-onboarded | - | config | q\n | 200x50 | en_US.UTF-8 | -
+PLAN-24-settings-200x50-de | fully-onboarded | - | config | v\n | 200x50 | de_DE.UTF-8 | -
+PLAN-24-settings-80x24-nocolor | fully-onboarded | - | config | q\n | 80x24 | en_US.UTF-8 | NO_COLOR=1
+PLAN-24-settings-80x24-ascii | fully-onboarded | - | config | q\n | 80x24 | C | -
+PLAN-24-settings-80x24-dumb | fully-onboarded | - | config | q\n | 80x24 | en_US.UTF-8 | TERM=dumb
+PLAN-24-plan-settings-80x24-en | running-work | - | plan settings fix-relay |  | 80x24 | en_US.UTF-8 | -
+PLAN-24-plan-settings-80x24-de | running-work | - | plan settings fix-relay |  | 80x24 | de_DE.UTF-8 | -
+PLAN-24-plan-settings-120x40-en | running-work | - | plan settings fix-relay |  | 120x40 | en_US.UTF-8 | -
+PLAN-24-plan-settings-120x40-de | running-work | - | plan settings fix-relay |  | 120x40 | de_DE.UTF-8 | -
+PLAN-24-plan-settings-200x50-en | running-work | - | plan settings fix-relay |  | 200x50 | en_US.UTF-8 | -
+PLAN-24-plan-settings-200x50-de | running-work | - | plan settings fix-relay |  | 200x50 | de_DE.UTF-8 | -
+PLAN-24-chat-80x24-en | running-work | - | plan chat fix-relay | q\n | 80x24 | en_US.UTF-8 | -
+PLAN-24-chat-80x24-de | running-work | - | plan chat fix-relay | v\n | 80x24 | de_DE.UTF-8 | -
+PLAN-24-chat-120x40-en | running-work | - | plan chat fix-relay | q\n | 120x40 | en_US.UTF-8 | -
+PLAN-24-chat-120x40-de | running-work | - | plan chat fix-relay | v\n | 120x40 | de_DE.UTF-8 | -
+PLAN-24-chat-200x50-en | running-work | - | plan chat fix-relay | q\n | 200x50 | en_US.UTF-8 | -
+PLAN-24-chat-200x50-de | running-work | - | plan chat fix-relay | v\n | 200x50 | de_DE.UTF-8 | -
+PLAN-24-local-changes-80x24-en | projects-and-start | - | plan add --project pm-mcp-clients | q\n | 80x24 | en_US.UTF-8 | - | c\n
+PLAN-24-local-changes-80x24-de | projects-and-start | - | plan add --project pm-mcp-clients | v\n | 80x24 | de_DE.UTF-8 | - | a\n
+PLAN-24-local-changes-120x40-en | projects-and-start | - | plan add --project pm-mcp-clients | q\n | 120x40 | en_US.UTF-8 | - | c\n
+PLAN-24-local-changes-120x40-de | projects-and-start | - | plan add --project pm-mcp-clients | v\n | 120x40 | de_DE.UTF-8 | - | a\n
+PLAN-24-local-changes-200x50-en | projects-and-start | - | plan add --project pm-mcp-clients | q\n | 200x50 | en_US.UTF-8 | - | c\n
+PLAN-24-local-changes-200x50-de | projects-and-start | - | plan add --project pm-mcp-clients | v\n | 200x50 | de_DE.UTF-8 | - | a\n

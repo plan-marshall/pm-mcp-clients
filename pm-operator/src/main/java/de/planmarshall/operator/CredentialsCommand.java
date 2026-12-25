@@ -62,6 +62,8 @@ import picocli.CommandLine.Spec;
 public final class CredentialsCommand implements Callable<Integer> {
 
     static final String PATH = "/api/v1/credentials/";
+    /** What Ctrl+C at one of the prompts names. */
+    private static final String LABEL = "operator.dialogue.label.credentials";
     private static final String SECRET = "secret";
     private static final String KIND = "kind";
     private static final String PROJECT = "project";
@@ -174,7 +176,8 @@ public final class CredentialsCommand implements Callable<Integer> {
         out.println("  " + pad(MessageCatalogue.format(locale, "operator.credentials.now", Map.of()))
                             + MessageCatalogue.format(locale, "operator.credentials.now_value",
                             Map.of("kind", kindOf(status, locale),
-                                                "expiry", expiryOf(status, locale))));
+                                                "expiry", OperatorStyle.paintWarning(expiryOf(status, locale),
+                                                                    OperatorStyle.of(context)))));
         out.println("  " + MessageCatalogue.format(locale, "operator.credentials.store_hint",
                             Map.of("store", storeHint(status, locale))));
         out.flush();
@@ -292,7 +295,7 @@ public final class CredentialsCommand implements Callable<Integer> {
             secret = SecretReader.read(terminal, out, locale);
         } catch (UserInterruptException _) {
             // The interrupt at the secret prompt is the exit-code table's 130 as well.
-            throw new StartPrompt.InterruptException();
+            throw StartPrompt.InterruptException.announcedAt(out, locale, LABEL);
         } catch (IOException e) {
             return ConfigCommand.refuse(err, MessageCatalogue.format(locale, READ_FAILED,
                                 Map.of(REASON, TerminalSanitizer.sanitize(e.getMessage()))));
@@ -316,7 +319,7 @@ public final class CredentialsCommand implements Callable<Integer> {
     }
 
     private @Nullable Integer confirmStore(PrintWriter out, Terminal terminal, String locale) {
-        var confirmation = confirm(terminal);
+        var confirmation = confirm(out, terminal, locale);
         if (confirmation == Confirmation.NO_INPUT) {
             out.println(MessageCatalogue.format(locale, "operator.credentials.store_stopped", Map.of()));
             out.flush();
@@ -363,7 +366,7 @@ public final class CredentialsCommand implements Callable<Integer> {
             try {
                 line = reader.readLine(prompt);
             } catch (UserInterruptException _) {
-                throw new StartPrompt.InterruptException();
+                throw StartPrompt.InterruptException.announcedAt(out, locale, LABEL);
             } catch (EndOfFileException _) {
                 return null;
             }
@@ -531,19 +534,19 @@ public final class CredentialsCommand implements Callable<Integer> {
         STORE, BACK, NO_INPUT
     }
 
-    private Confirmation confirm(Terminal terminal) {
+    private Confirmation confirm(PrintWriter out, Terminal terminal, String locale) {
         var reader = LineReaderBuilder.builder().terminal(terminal).build();
         try {
-            var line = reader.readLine(AsciiOutput.text(context, MessageCatalogue.format(locale(),
+            var line = reader.readLine(AsciiOutput.text(context, MessageCatalogue.format(locale,
                                 "operator.credentials.store_confirm", Map.of())));
             if (line == null) {
                 return Confirmation.NO_INPUT;
             }
-            var yes = MessageCatalogue.format(locale(), "operator.key.yes", Map.of());
+            var yes = MessageCatalogue.format(locale, "operator.key.yes", Map.of());
             return yes.equalsIgnoreCase(line.trim()) ? Confirmation.STORE : Confirmation.BACK;
         } catch (UserInterruptException _) {
             // The interrupt is the exit-code table's 130, not a declined confirmation.
-            throw new StartPrompt.InterruptException();
+            throw StartPrompt.InterruptException.announcedAt(out, locale, LABEL);
         } catch (EndOfFileException _) {
             return Confirmation.NO_INPUT;
         }

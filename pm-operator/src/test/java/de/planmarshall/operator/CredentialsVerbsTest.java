@@ -424,7 +424,7 @@ class CredentialsVerbsTest {
                             "expires in",
                             "{\"status\":\"present\",\"provider\":\"GitHub\",\"kind\":\"fine-grained\","
                                                 + "\"token_path\":\"os\",\"expired\":true}",
-                            "\u26a0 expired",
+                            "\u001B[33m\u26a0\u001B[0m expired",
                             "{\"status\":\"present\",\"provider\":\"GitHub\",\"kind\":\"fine-grained\","
                                                 + "\"token_path\":\"os\",\"expired\":true,\"held_plans\":2}",
                             "expired: holds 2 plans",
@@ -487,6 +487,6 @@ class CredentialsVerbsTest {
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text + err),
-                            () -> assertTrue(text.contains("\u26a0 expired"), text));
+                            () -> assertTrue(text.contains("\u001B[33m\u26a0\u001B[0m expired"), text));
     }
 }

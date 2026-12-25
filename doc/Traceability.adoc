@@ -36,9 +36,9 @@ Verified by: link:../pm-api/src/test/java/de/planmarshall/api/[the tests of `pm-
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-ARCH-2[PM-ARCH-2]
 
-Implementation: link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`] (the local HTTP/1.1 and Server-Sent-Events client over the Unix socket)
+Implementation: link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`] (the local HTTP/1.1 and Server-Sent-Events client over the Unix socket), link:../pm-api/src/main/java/de/planmarshall/api/source/lesson/LessonReleaseResult.java[`LessonReleaseResult`] and link:../pm-operator/src/main/java/de/planmarshall/operator/LessonSourceCommand.java[`LessonSourceCommand`] (`lesson release` prints the issue the operator files and sends nothing)
 
-Verified by: link:../pm-api/src/test/java/de/planmarshall/api/[the tests of `pm-api`]
+Verified by: link:../pm-api/src/test/java/de/planmarshall/api/[the tests of `pm-api`], link:../pm-operator/src/test/java/de/planmarshall/operator/LessonSourceCommandTest.java[`LessonSourceCommandTest`]
 
 [#PM-ARCH-3]
 === PM-ARCH-3: STDIO Harness Transport, Local Relay & Frontier Protocol Compliance

@@ -68,8 +68,20 @@ public final class ProjectsCommand implements Callable<Integer> {
                         description = "Prints the projects list as JSON; never opens the explorer.")
     boolean json;
 
+    /** The project whose actions the explorer opens with, or {@code null} for its root. */
+    private final @Nullable String project;
+
     ProjectsCommand(OperatorContext context) {
+        this(context, null);
+    }
+
+    /**
+     * @param context the operator context
+     * @param project the project whose actions the explorer opens with, or {@code null} for its root
+     */
+    ProjectsCommand(OperatorContext context, @Nullable String project) {
         this.context = Objects.requireNonNull(context, "context");
+        this.project = project;
     }
 
     @Override
@@ -153,7 +165,7 @@ public final class ProjectsCommand implements Callable<Integer> {
                                 TuiLayout.View.PROJECTS, terminal.getColumns());
             return -1;
         }
-        var app = new OverviewFullScreenApp(context, terminal, InitialSelection.explorerRoot(),
+        var app = new OverviewFullScreenApp(context, terminal, InitialSelection.explorer(project),
                             context.clock(), new OverviewStateStore(context.stateDirectory()),
                             context.noticeBuffer());
         var result = app.run(spec.commandLine().getOut());

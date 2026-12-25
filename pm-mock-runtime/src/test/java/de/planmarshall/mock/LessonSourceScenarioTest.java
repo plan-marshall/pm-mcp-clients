@@ -33,6 +33,7 @@ import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.source.lesson.LessonClaimResult;
 import de.planmarshall.api.source.lesson.LessonPremiseCheckResult;
+import de.planmarshall.api.source.lesson.LessonReleaseResult;
 import de.planmarshall.api.source.lesson.LessonRetirementNotice;
 import de.planmarshall.api.source.lesson.PremiseEvidenceKind;
 import de.planmarshall.api.source.lesson.UnclaimedLessonSummary;
@@ -99,6 +100,34 @@ class LessonSourceScenarioTest {
             assertEquals(PremiseEvidenceKind.SYMBOL, check.evidence().get(1).kind());
             assertEquals("a1b2c3d", check.evidence().get(1).lastVerifiedCommit());
         }
+    }
+
+    @Test
+    @DisplayName("renders the issue of an upstream lesson and refuses a local and a retired one with the reason")
+    void shouldReleaseLesson() throws Exception {
+        try (var runtime = MockRuntime.start(LESSON_SOURCE)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+
+            var released = release(client, auth, "les-0007", 200);
+            assertEquals(LessonReleaseResult.STATUS_RELEASED, released.status());
+            assertTrue(released.issueBody().contains("Plan: fix-relay\n"), released.issueBody());
+            assertEquals("audience_mismatch", release(client, auth, "les-0009", 409).reason());
+            assertEquals("unavailable", release(client, auth, "les-0012", 409).reason());
+            assertEquals(404, client.send(releaseRequest(auth, "les-9999")).status());
+        }
+    }
+
+    private static HttpRequest releaseRequest(String auth, String lessonId) {
+        return HttpRequest.json("POST", "/api/v1/projects/" + PROJECT + "/sources/lessons/" + lessonId + "/release",
+                "{}").withHeader("Authorization", auth);
+    }
+
+    private static LessonReleaseResult release(UnixSocketHttpClient client, String auth, String lessonId, int status)
+            throws IOException {
+        var res = client.send(releaseRequest(auth, lessonId));
+        assertEquals(status, res.status());
+        return LessonReleaseResult.fromJson(res.bodyText());
     }
 
     @Test

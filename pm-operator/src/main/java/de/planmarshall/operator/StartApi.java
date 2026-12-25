@@ -27,6 +27,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.project.EnrolledProject;
 import de.planmarshall.api.project.ProjectExplorer;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.api.source.git.LocalChangesPreview;
 import de.planmarshall.api.source.lesson.UnclaimedLessonSummary;
 import de.planmarshall.api.start.EntryOpenRequest;
 import de.planmarshall.api.start.StartStateResource;
@@ -98,6 +99,22 @@ final class StartApi {
             return StartStateResource.fromJson(response.bodyText());
         }
         throw new StartActException(linkId, response);
+    }
+
+    /**
+     * Previews the uncommitted changes of a project's checkout. The read records nothing.
+     *
+     * @param project the project id
+     * @return the preview
+     * @throws IOException on transport failure, or when the runtime refuses the read
+     */
+    LocalChangesPreview previewLocalChanges(String project) throws IOException {
+        var response = send(HttpRequest.get(PROJECTS + OperatorUrlUtil.encodePathSegment(project)
+                            + "/sources/local-changes/preview"));
+        if (response.status() != 200) {
+            throw new OperatorRefusedException("start", response);
+        }
+        return LocalChangesPreview.fromJson(response.bodyText());
     }
 
     /**

@@ -14,6 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -26,8 +28,11 @@ import de.planmarshall.api.message.MessageCatalogue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @DisplayName("TuiLayout")
+@EnableGeneratorController
 class TuiLayoutTest {
 
     private final TuiLayout layout = new TuiLayout("en");
@@ -768,6 +773,34 @@ class TuiLayoutTest {
             var truncated = TuiLayout.truncate("\uD83D\uDE00\uD83D\uDE00", 3);
             assertEquals("\uD83D\uDE00\u2026", truncated);
             assertEquals(3, TuiLayout.displayWidth(truncated));
+        }
+
+        @ParameterizedTest(name = "{0} letters of a folder, {1} columns")
+        @CsvSource({"8, 22, true", "0, 18, true", "0, 6, false"})
+        @DisplayName("shortens a path in its folders and keeps the file's name")
+        void keepsTheNameOfAPath(int folder, int columns, boolean named) {
+            var name = Generators.letterStrings(9, 9).next() + ".java";
+            var path = "src/" + (folder == 0 ? "" : Generators.letterStrings(folder, folder).next() + "/") + name;
+
+            var shown = TuiLayout.truncatePath(path, columns);
+
+            assertAll(
+                                () -> assertEquals(named, shown.endsWith("/" + name), shown),
+                                () -> assertEquals(path.length() > columns, shown.contains("\u2026"), shown),
+                                () -> assertTrue(TuiLayout.displayWidth(shown) <= columns, shown));
+        }
+
+        @Test
+        @DisplayName("a line break in a file's name never splits the row of a shortened path")
+        void sanitizesTheNameOfAPath() {
+            var folder = Generators.letterStrings(40, 60).next();
+            var name = Generators.letterStrings(3, 5).next();
+
+            var shown = TuiLayout.truncatePath(folder + "/" + name + "\n" + name, 20);
+
+            assertAll(
+                                () -> assertTrue(shown.endsWith("\u2026/" + name + " " + name), shown),
+                                () -> assertEquals(20, TuiLayout.displayWidth(shown), shown));
         }
 
         @Test

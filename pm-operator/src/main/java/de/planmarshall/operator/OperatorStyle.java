@@ -68,6 +68,20 @@ public class OperatorStyle {
     }
 
     /**
+     * Paints the warning glyph a value carries, as an expired token's, in the attention colour.
+     *
+     * @param value the composed value
+     * @param style the style the terminal allows
+     * @return the value with its glyph painted, or {@code value} unchanged without one
+     */
+    public static String paintWarning(String value, Style style) {
+        int warning = value.indexOf(Glyphs.WARN);
+        return warning < 0 ? value
+                            : value.substring(0, warning)
+                            + style.paint(Style.Role.ATTENTION, value.substring(warning));
+    }
+
+    /**
      * Maps a normalized wire status or state token to its design colour role.
      *
      * @param stateKey the raw state or outcome word, or {@code null}

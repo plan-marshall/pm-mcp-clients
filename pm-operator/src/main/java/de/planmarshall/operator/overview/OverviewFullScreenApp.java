@@ -192,7 +192,15 @@ public final class OverviewFullScreenApp {
          * @return the selection that opens the projects explorer as the root
          */
         public static InitialSelection explorerRoot() {
-            return new InitialSelection(null, null, false, null, true, false, null, null, null);
+            return explorer(null);
+        }
+
+        /**
+         * @param project the project whose actions are open, or {@code null} for the root alone
+         * @return the selection that opens the projects explorer
+         */
+        public static InitialSelection explorer(@Nullable String project) {
+            return new InitialSelection(project, null, false, null, true, false, null, null, null);
         }
 
         /**
@@ -520,6 +528,7 @@ public final class OverviewFullScreenApp {
     void loadInitialData(RuntimeClient runtime) {
         if (initialSelection.explorer()) {
             showExplorerRoot(runtime);
+            openActionsOf(initialSelection.project());
             fetchUnreadReports(runtime);
             return;
         }
@@ -575,9 +584,25 @@ public final class OverviewFullScreenApp {
      */
     private void showExplorerRoot(RuntimeClient runtime) {
         fetchExplorer(runtime);
-        var level = Objects.requireNonNull(explorerLevel.get(), "explorerLevel");
+        var level = Objects.requireNonNull(explorerLevel.get());
         var rows = level.rows(locale, clock);
         stack.replaceRoot(ProjectsExplorerLevel.level(locale), rows, ProjectsExplorerLevel.firstSelectableId(rows));
+    }
+
+    /**
+     * Selects a project's row of the explorer and opens its actions; without a project, or with one
+     * the explorer does not list, the root stays as it is.
+     *
+     * @param projectId the project, or {@code null}
+     */
+    private void openActionsOf(@Nullable String projectId) {
+        var level = Objects.requireNonNull(explorerLevel.get());
+        if (projectId == null || level.findProject(projectId) == null) {
+            return;
+        }
+        stack.replaceRoot(ProjectsExplorerLevel.level(locale), level.rows(locale, clock),
+                            ProjectsExplorerLevel.allProjectRowId(projectId));
+        new OverviewKeyHandler().openProjectMenu();
     }
 
     void loadInitialEnded(RuntimeClient runtime, List<TuiRow> rootRows, List<ProjectSummary> projects) {
@@ -4684,7 +4709,7 @@ public final class OverviewFullScreenApp {
                 return;
             }
             // A selected project of the explorer is a selected row of its level.
-            var level = Objects.requireNonNull(explorerLevel.get(), "explorerLevel");
+            var level = Objects.requireNonNull(explorerLevel.get());
             var selectedRowId = Objects.requireNonNull(stack.selected(), "selected").id();
             var favourites = new ArrayList<>(level.explorer().favourites());
             int from = -1;

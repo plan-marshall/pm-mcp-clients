@@ -328,7 +328,7 @@ class AnswerKeysTest {
                                 () -> assertTrue(rendered.contains(NOT_OFFERED), rendered),
                                 () -> assertTrue(rendered.indexOf(understood) < rendered.lastIndexOf(understood), rendered),
                                 () -> assertEquals(1, acts.size(), acts.toString()),
-                                () -> assertEquals(reading, body(0).get("words"), acts.toString()));
+                                () -> assertEquals(words, body(0).get("words"), acts.toString()));
         }
 
         @Test
@@ -353,7 +353,7 @@ class AnswerKeysTest {
 
             assertEquals(0, code, err.toString());
             assertEquals(1, acts.size(), acts.toString());
-            assertEquals(reading, body(0).get("words"), acts.toString());
+            assertEquals(second, body(0).get("words"), acts.toString());
         }
     }
 

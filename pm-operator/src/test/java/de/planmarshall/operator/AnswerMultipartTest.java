@@ -240,7 +240,7 @@ class AnswerMultipartTest {
     }
 
     @Test
-    @DisplayName("unclear own words with no question are asked again, never posted")
+    @DisplayName("unclear own words with no question return to the options and are never posted")
     void unclearWithoutQuestionAsksAgain() throws Exception {
         var unclearWords = words();
         var clearWords = words();
@@ -250,30 +250,31 @@ class AnswerMultipartTest {
                             ? "{\"interpretation_type\":\"unclear\"}"
                             : readBackJson(reading));
 
-        var code = run("w\n" + unclearWords + "\n" + clearWords + "\n\n", "answer", "Q-001", "-i");
+        var code = run("w\n" + unclearWords + "\nw\n" + clearWords + "\n\n", "answer", "Q-001", "-i");
 
         assertEquals(0, code);
         assertEquals(List.of(unclearWords, clearWords), interpreted);
         assertTrue(out.toString().contains("could not be read clearly enough"), out.toString());
         assertEquals(1, postedBodies.size(), postedBodies.toString());
         var body = JsonTree.asObject(JsonTree.parse(postedBodies.get(0)));
-        assertEquals(reading, body.get("words"), postedBodies.get(0));
+        assertEquals(clearWords, body.get("words"), postedBodies.get(0));
     }
 
     @Test
     @DisplayName("an unknown input at the read-back is asked again, the reading kept")
     void readBackTypoAsksAgain() throws Exception {
         var reading = words();
+        var typed = words();
         var interpreted = new ArrayList<String>();
         serveOwnWords(interpreted, words -> readBackJson(reading));
 
-        var code = run("w\n" + words() + "\nzz\n\n", "answer", "Q-001", "-i");
+        var code = run("w\n" + typed + "\nzz\n\n", "answer", "Q-001", "-i");
 
         assertEquals(0, code);
         assertTrue(out.toString().contains("zz is not offered here: Enter, e, o, ?"), out.toString());
         assertEquals(1, postedBodies.size(), postedBodies.toString());
         var body = JsonTree.asObject(JsonTree.parse(postedBodies.get(0)));
-        assertEquals(reading, body.get("words"), postedBodies.get(0));
+        assertEquals(typed, body.get("words"), postedBodies.get(0));
     }
 
     @Test
@@ -449,8 +450,9 @@ class AnswerMultipartTest {
                             .toList();
         var marked = lines.stream().filter(line -> line.contains("<-")).findFirst().orElseThrow();
         var unmarked = lines.stream().filter(line -> !line.contains("<-")).findFirst().orElseThrow();
-        assertEquals(marked.indexOf("recommended by outline"), unmarked.indexOf("not voted on"),
-                            out.toString());
+        // The longest label of the part sets the column; an option nobody recommends says nothing.
+        assertEquals("    2) One database for the machine", unmarked, out.toString());
+        assertEquals(unmarked.length() + 2, marked.indexOf("recommended by outline"), out.toString());
     }
 
     private int runAscii(String input, String... args) {

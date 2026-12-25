@@ -75,14 +75,18 @@ public final class QuestionsCommand implements Callable<Integer> {
                 out.flush();
                 return 0;
             }
-            printQuestions(out, response.body(), context.clientEnvironment().locale(), context.clock());
+            var parsed = JsonTree.parse(response.body());
+            // An id is short only where no other open decision carries it, also outside the filter.
+            var addresses = project == null && plan == null ? DecisionAddress.of(parsed)
+                                : DecisionAddress.openDecisions(context.runtime(true));
+            printQuestions(out, parsed, addresses, context.clientEnvironment().locale(), context.clock());
             return 0;
         }
         throw new OperatorRefusedException("questions", response);
     }
 
-    private static void printQuestions(PrintWriter out, byte[] body, String locale, Clock clock) throws IOException {
-        var parsed = JsonTree.parse(body);
+    private static void printQuestions(PrintWriter out, @Nullable Object parsed,
+                        @Nullable List<DecisionAddress> addresses, String locale, Clock clock) {
         if (parsed instanceof List<?> list && !list.isEmpty()) {
             boolean allWaivers = list.stream().allMatch(item -> item instanceof Map<?, ?> m
                                 && isWaiver(m, text(m.get("id"))));
@@ -96,7 +100,7 @@ public final class QuestionsCommand implements Callable<Integer> {
             }
 
             for (var item : list) {
-                printQuestionItem(out, item, locale, clock);
+                printQuestionItem(out, item, addresses, locale, clock);
             }
         } else {
             out.println(MessageCatalogue.format(locale, "operator.questions.none", Map.of()));
@@ -104,16 +108,17 @@ public final class QuestionsCommand implements Callable<Integer> {
         out.flush();
     }
 
-    private static void printQuestionItem(PrintWriter out, Object item, String locale, Clock clock) {
+    private static void printQuestionItem(PrintWriter out, Object item, @Nullable List<DecisionAddress> addresses,
+                        String locale, Clock clock) {
         if (!(item instanceof Map<?, ?> q)) {
             out.println("  " + OutputSafety.stripControlSequences(String.valueOf(item)));
             return;
         }
-        var id = text(q.get("id"));
+        var id = addressOf(q, addresses);
         var scope = scopeOf(q);
         var title = titleOf(q);
         var waitingStr = waitingSince(q, locale, clock);
-        if (isWaiver(q, id)) {
+        if (isWaiver(q, text(q.get("id")))) {
             printWaiver(out, q, locale, id, scope, title, waitingStr);
         } else {
             printDecision(out, q, locale, id, scope, title, waitingStr);
@@ -159,7 +164,26 @@ public final class QuestionsCommand implements Callable<Integer> {
         var metaParts = List.of(phaseStr, blocksWord, revWord).stream()
                             .filter(s -> s != null && !s.isBlank()).toList();
         out.printf("  %-6s %-15s %s%n", id, scope, String.join(Glyphs.SEP, metaParts));
-        out.printf("         \"%s\"%s%n", title, waitingStr);
+        var recommendation = ConsoleNotice.reversibleRecommendation(JsonTree.asObject(q));
+        if (recommendation == null) {
+            out.printf("         \"%s\"%s%n", title, waitingStr);
+            return;
+        }
+        // The dialogue hides the recommendation of a costly decision behind a key, so the list names
+        // only one that can be undone.
+        out.printf("         \"%s\"%n", title);
+        out.printf("         %s%s%n", MessageCatalogue.format(locale, "operator.questions.recommended",
+                            Map.of("option", TerminalSanitizer.sanitizeLine(recommendation))), waitingStr);
+    }
+
+    /** The short id, or the full address where the same id waits in another scope as well. */
+    private static String addressOf(Map<?, ?> q, @Nullable List<DecisionAddress> addresses) {
+        var id = text(q.get("id"));
+        if (addresses != null && addresses.stream().filter(open -> open.id().equals(q.get("id"))).distinct().count() < 2) {
+            return id;
+        }
+        return DecisionAddress.of(List.of(q)).stream().findFirst()
+                            .map(open -> text(open.address())).orElse(id);
     }
 
     private static boolean isWaiver(Map<?, ?> q, String id) {

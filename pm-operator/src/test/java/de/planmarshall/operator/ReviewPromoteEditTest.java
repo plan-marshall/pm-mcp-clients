@@ -173,6 +173,24 @@ class ReviewPromoteEditTest {
                                                 acts(server).toString()));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {"en | d | q | The reason is required.",
+                        "de | l | v | Der Grund ist erforderlich."})
+    @DisplayName("a drop without a reason is asked again, and only the reason is sent (TE-167)")
+    void dropNeedsAReason(String locale, String drop, String leave, String line) throws Exception {
+        var reason = Generators.letterStrings(8, 20).next();
+        var server = serve();
+
+        run(locale, drop + "\n  \n" + reason + "\n" + leave + "\n");
+
+        assertAll(
+                            () -> assertTrue(out.toString().contains(line), out.toString()),
+                            () -> assertEquals(1, acts(server).stream().filter(act -> act.contains("/disposition")).count(),
+                                                acts(server).toString()),
+                            () -> assertTrue(acts(server).stream().anyMatch(act -> act.contains(reason)),
+                                                acts(server).toString()));
+    }
+
     @Test
     @DisplayName("a refused stage is said and keeps the draft: the next promote asks to stage it and drafts nothing new")
     void refusedStageKeepsTheDraft() throws Exception {

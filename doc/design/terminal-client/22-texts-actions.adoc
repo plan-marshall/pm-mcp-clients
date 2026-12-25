@@ -62,6 +62,10 @@ the area `operator`:
 |this item
 |dieser Eintrag
 
+|`operator.actions.accept_reject`
+|[Enter]   {key}) reject   ?
+|[Enter]   {key}) lehne ab   ?
+
 |`operator.actions.chat.accept`
 |Accept?
 |Annehmen?
@@ -153,6 +157,14 @@ the area `operator`:
 |`operator.actions.settings.which`
 |Which settings of {plan}?
 |Welche Einstellungen von {plan}?
+
+|`operator.plan.settings.change`
+|Change a value: {command}
+|Ändere einen Wert: {command}
+
+|`operator.actions.review.left`
+|Left the review of {epic}. What was decided stays; the rest stays open.
+|Verlassen: Die Prüfung von {epic}. Was entschieden ist, bleibt; der Rest bleibt offen.
 
 |`operator.actions.pr_open`
 |#{number} {url} is open

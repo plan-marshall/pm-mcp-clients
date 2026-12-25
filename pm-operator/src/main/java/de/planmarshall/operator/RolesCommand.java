@@ -421,7 +421,7 @@ public final class RolesCommand implements Callable<Integer> {
                         line = reader.readLine(prompt);
                     } catch (UserInterruptException _) {
                         // The interrupt is the exit-code table's 130, not a declined confirmation.
-                        throw new StartPrompt.InterruptException();
+                        throw StartPrompt.InterruptException.announcedAt(out, locale, "operator.dialogue.label.qualify");
                     } catch (EndOfFileException _) {
                         return Consent.LEFT;
                     }

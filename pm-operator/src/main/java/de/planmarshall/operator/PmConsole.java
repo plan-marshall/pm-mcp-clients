@@ -300,7 +300,9 @@ public final class PmConsole {
         readStatusExtras(System.nanoTime(), context.runtime(false));
         printStatusBlock(out, terminal);
         updateWindowTitle(terminal);
-        printFullScreenHint(out, terminal);
+        if (!entryFlow.dialogueRan()) {
+            printFullScreenHint(out, terminal);
+        }
 
         Thread sseThread = startEventListener(reader, terminal);
 

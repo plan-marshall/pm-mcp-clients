@@ -55,7 +55,7 @@ class ActionMenusTest {
     }
 
     @Test
-    @DisplayName("a running plan offers Pause, Cancel, Chat, and Plan settings, in that order")
+    @DisplayName("a running plan offers Pause, End the plan, Chat, and Plan settings, in that order")
     void runningPlan() {
         var menu = ActionMenus.plan("en", actions("plan", "running", null, "pause", "cancel", "chat",
                             "settings"), null, null, "row");
@@ -63,7 +63,7 @@ class ActionMenusTest {
         assertEquals(4, labels.size());
         assertTrue(labels.get(0).startsWith("Pause"), labels.toString());
         assertEquals("\u2026", labels.get(0).substring(labels.get(0).length() - 1));
-        assertTrue(labels.get(1).startsWith("Cancel"));
+        assertTrue(labels.get(1).startsWith("End the plan"));
         assertTrue(labels.get(2).startsWith("Chat"));
         assertTrue(labels.get(3).startsWith("Plan settings"));
         assertEquals("p", menu.entries().get(0).trigger());
@@ -93,16 +93,16 @@ class ActionMenusTest {
     }
 
     @Test
-    @DisplayName("a pausing plan offers Start and Cancel")
+    @DisplayName("a pausing plan offers Start and End the plan")
     void pausingPlan() {
         var pausing = ActionMenus.plan("en", actions("plan", "pausing", null, "start", "cancel", "chat"),
                             null, null, null);
         assertEquals("s", pausing.entries().get(0).trigger());
-        assertTrue(pausing.entries().get(1).label().startsWith("Cancel"));
+        assertTrue(pausing.entries().get(1).label().startsWith("End the plan"));
     }
 
     @Test
-    @DisplayName("a waiting plan offers the decision it waits for first, then Pause, Cancel, Chat, Plan settings")
+    @DisplayName("a waiting plan offers the decision it waits for first, then Pause, End the plan, Chat, Plan settings")
     void waitingPlan() {
         var decisionId = "Q-" + Generators.integers(100, 999).next();
         var menu = ActionMenus.plan("en", actions("plan", "waiting", null, "pause", "cancel", "chat",
@@ -115,7 +115,7 @@ class ActionMenusTest {
         assertTrue(menu.entries().get(0).enabled());
         assertTrue(labels.get(1).startsWith("Pause"), labels.toString());
         assertEquals("p", menu.entries().get(1).trigger());
-        assertTrue(labels.get(2).startsWith("Cancel"), labels.toString());
+        assertTrue(labels.get(2).startsWith("End the plan"), labels.toString());
         assertTrue(labels.get(3).startsWith("Chat"), labels.toString());
         assertTrue(labels.get(4).startsWith("Plan settings"), labels.toString());
     }
@@ -167,7 +167,7 @@ class ActionMenusTest {
     }
 
     @Test
-    @DisplayName("a held plan shows the acts of its hold first and drops its own Cancel")
+    @DisplayName("a held plan shows the acts of its hold first and drops its own End the plan")
     void held() {
         var menu = ActionMenus.plan("en", actions("plan", "held", "condition", "pause", "cancel", "chat",
                             "settings"), hold("retry", "grant", "end_plan"), null, null);
@@ -175,7 +175,7 @@ class ActionMenusTest {
         assertTrue(labels.get(0).startsWith("Retry now"), labels.toString());
         assertTrue(labels.get(1).startsWith("Grant read access"), labels.toString());
         assertTrue(labels.get(2).startsWith("End the plan"), labels.toString());
-        assertTrue(labels.stream().noneMatch(label -> label.startsWith("Cancel")), labels.toString());
+        assertEquals(1, labels.stream().filter(label -> label.startsWith("End the plan")).count(), labels.toString());
         assertTrue(labels.stream().anyMatch(label -> label.startsWith("Pause")), labels.toString());
         assertEquals(labels.size(), new HashSet<>(labels).size());
         var triggers = menu.entries().stream().map(TuiMenuEntry::trigger).toList();

@@ -310,8 +310,8 @@ final class ActionSupport {
                 return new EndAnswer(0, null, null);
             }
             return new EndAnswer(EndAnswer.GO_ON, reason, act);
-        } catch (StartPrompt.InterruptException _) {
-            return new EndAnswer(StartPrompt.EXIT_INTERRUPTED, null, null);
+        } catch (StartPrompt.InterruptException interrupt) {
+            return new EndAnswer(interrupt.leave(out, locale, leaveLabel), null, null);
         } catch (StartPrompt.StartLeftException _) {
             return new EndAnswer(0, null, null);
         }
@@ -410,6 +410,7 @@ final class ActionSupport {
             case "decision" -> runInProcess(context, out, new AnswerCommand(context), target.id());
             case "plan" -> runInProcess(context, out, new PlanCommand(context), target.id());
             case "epic" -> runInProcess(context, out, new EpicCommand(context), target.id());
+            case "project" -> runInProcess(context, out, new ProjectsCommand(context, target.id()));
             default -> {
                 // A kind the chat does not open leaves nothing to do.
             }
@@ -417,12 +418,12 @@ final class ActionSupport {
     }
 
     private static void runInProcess(OperatorContext context, PrintWriter out, Callable<Integer> command,
-                        String argument) {
+                        String... arguments) {
         // The target runs with the operator's own command line: the context through the factory, and
         // the same parameter/execution handlers and resource bundle as a verb.
         var commandLine = PmOperator.commandLine(context, command,
                             new PrintWriter(out, true), new PrintWriter(out, true));
-        commandLine.execute(argument);
+        commandLine.execute(arguments);
     }
 
     /**

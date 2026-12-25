@@ -23,6 +23,7 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jline.terminal.impl.DumbTerminal;
@@ -38,6 +39,7 @@ import de.planmarshall.api.onboarding.PlanDefaults;
 import de.planmarshall.api.system.CleanupDurations;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.mock.StandardScenarios;
+import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -140,6 +142,30 @@ class ConfigSettingsTest {
         assertFalse(text.contains("scan_harnesses"), text);
         assertTrue(text.contains("Remembered consents"), text);
         assertTrue(text.contains("Documents"), text);
+    }
+
+    @Test
+    @DisplayName("the settings screen carries weight: header, groups and question bold, a token that expires soon yellow")
+    void settingsScreenCarriesWeight() throws Exception {
+        settings(200);
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("TERM", "xterm-256color");
+        environment.put("LANG", "en_US.UTF-8");
+        try (var virtual = VirtualScreenTerminal.create(100, 40)) {
+            virtual.type("q\n");
+            virtual.endOfInput();
+            var context = new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment),
+                                virtual::terminal, null);
+            var writer = new PrintWriter(virtual.terminal().writer(), true);
+            assertEquals(0, PmOperator.execute(context, writer, writer, "config"));
+            var text = virtual.rawOutput();
+            assertAll(
+                                () -> assertTrue(text.lines().anyMatch(line -> line.startsWith("\u001b[1m")
+                                                    && line.contains("How this machine is set up")
+                                                    && line.stripTrailing().endsWith("\u001b[0m")), text),
+                                () -> assertTrue(text.contains("\u001b[33m\u26a0\u001b[0m expires in 9 days"), text),
+                                () -> assertTrue(text.contains("\u001b[1mOpen: "), text));
+        }
     }
 
     @Test

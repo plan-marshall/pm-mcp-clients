@@ -1317,6 +1317,46 @@ class WorkChatDialogueTest {
                                 () -> assertFalse(out.toString().contains("[Enter] accept"), out.toString()));
         }
 
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(delimiter = '|', value = {
+                            "en | q | Accept? [Enter]   r) reject   ? | an empty first line leaves it",
+                            "de | v | Annehmen? [Enter]   l) lehne ab   ? | eine leere erste Zeile verl\u00e4sst ihn"})
+        @DisplayName("the proposal shows its change once, and its prompt names every key (TE-197, TE-203)")
+        void openProposalNamesItsKeys(String locale, String leave, String row, String head)
+                            throws Exception {
+            var subject = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
+            var summary = Generators.letterStrings(9, 9).next();
+            var before = Generators.letterStrings(10, 10).next();
+            var after = Generators.letterStrings(11, 11).next();
+            fixture.start((request, response) -> {
+                if (request.target().endsWith("/chat")) {
+                    response.json(200, "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                        + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                        + "\"state\":\"chat.read-back\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                        + "\"turns\":[],\"proposal\":{\"turn_id\":\"T-3\",\"reply_turn_id\":\"T-2\","
+                                        + "\"kind\":\"revision\",\"summary\":\"" + summary + "\",\"before\":\"" + before
+                                        + "\",\"after\":\"" + after + "\",\"state\":\"open\"}}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var environment = new HashMap<>(context.environment());
+            environment.put("LANG", "de".equals(locale) ? "de_DE.UTF-8" : "en_US.UTF-8");
+            var localized = new OperatorContext(environment, context.workingDirectory(), true,
+                                ClientEnvironment.capture(environment), virtual::terminal, null);
+            var out = new StringWriter();
+            virtual.type(leave + "\n");
+            WorkChatDialogue.run(localized, new PrintWriter(out), "plan", subject, false, false);
+
+            var text = out.toString().replaceAll("\u001b\\[[0-9;]*m", "");
+            assertAll(
+                                () -> assertTrue(text.contains(row), text),
+                                () -> assertTrue(text.contains(head), text),
+                                () -> assertFalse(text.contains("+ " + summary), text),
+                                () -> assertTrue(text.contains("  - " + before), text),
+                                () -> assertTrue(text.contains("  + " + after), text));
+        }
+
         @Test
         @DisplayName("lapsed proposal prints control.chat.lapsed in place of Accept? and continues to turn prompt")
         void lapsedProposalPrintsLapsedReplacingAccept() throws Exception {
@@ -3093,7 +3133,21 @@ class WorkChatDialogueTest {
             assertTrue(text.contains(expected), text);
         }
 
+        @Test
+        @DisplayName("a decision that closes while its chat is open ends the chat with the decision, not with its plan (TE-158)")
+        void closedDecisionEndsItsChat() throws Exception {
+            var text = runEnded("plan-decision", SUBJECT + "/Q-007", "subject_ended");
+
+            assertAll(
+                                () -> assertTrue(text.contains("\u2013 Q-007 is closed; the chat has ended with it."), text),
+                                () -> assertFalse(text.contains(SUBJECT + " has ended"), text));
+        }
+
         private String runEnded(String endedBy) throws Exception {
+            return runEnded("plan", SUBJECT, endedBy);
+        }
+
+        private String runEnded(String kind, String subject, String endedBy) throws Exception {
             var turnPosted = new CountDownLatch(1);
             var chat = emptyChat();
             fixture.start((request, response) -> {
@@ -3104,7 +3158,7 @@ class WorkChatDialogueTest {
                         var ended = new LinkedHashMap<String, Object>();
                         ended.put("chat_id", "C-1");
                         ended.put("ended_by", endedBy);
-                        stream.send("chat.ended", eventData("chat.ended", SUBJECT, ended));
+                        stream.send("chat.ended", eventData("chat.ended", subject, ended));
                         pump();
                     } catch (InterruptedException _) {
                         Thread.currentThread().interrupt();
@@ -3123,7 +3177,7 @@ class WorkChatDialogueTest {
                 var fixed = fixedContext(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
-                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                        WorkChatDialogue.run(fixed, writer, kind, subject, false, false);
                     } catch (IOException e) {
                         throw new UncheckedIOException(e);
                     }

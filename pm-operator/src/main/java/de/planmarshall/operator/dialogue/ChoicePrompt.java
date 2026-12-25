@@ -1012,7 +1012,7 @@ public final class ChoicePrompt {
                     SecretReader.dispose(secret);
                 }
             } catch (UserInterruptException _) {
-                throw new StartPrompt.InterruptException();
+                throw interrupted();
             } catch (IOException e) {
                 throw new IllegalStateException("Failed to read input: " + e.getMessage(), e);
             }
@@ -1288,8 +1288,9 @@ public final class ChoicePrompt {
         try {
             return input.readLine(ascii(prompt));
         } catch (UserInterruptException _) {
-            // Ctrl+C is not q: the exit-code table gives it 130, and the caller decides.
-            throw new StartPrompt.InterruptException();
+            // Ctrl+C is not q: the exit-code table gives it 130, and the caller decides. A prompt that
+            // knows its dialogue's name says where it stopped, as it does for q.
+            throw interrupted();
         } catch (EndOfFileException _) {
             throw left();
         } catch (IOException e) {
@@ -1341,12 +1342,24 @@ public final class ChoicePrompt {
         return locale.toLowerCase(Locale.ROOT).startsWith("de");
     }
 
+    private StartPrompt.InterruptException interrupted() {
+        if (leaveLabel == null) {
+            return new StartPrompt.InterruptException();
+        }
+        printLeft();
+        return new StartPrompt.InterruptException(true);
+    }
+
     private StartPrompt.StartLeftException left() {
+        printLeft();
+        return new StartPrompt.StartLeftException();
+    }
+
+    private void printLeft() {
         out.println(MessageCatalogue.format(locale,
                             leaveMessageKey != null ? leaveMessageKey : "operator.dialogue.left",
                             Map.of("state", leaveLabel != null ? leaveLabel : stateId)));
         out.flush();
-        return new StartPrompt.StartLeftException();
     }
 
     private boolean hasExplanation() {

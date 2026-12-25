@@ -109,13 +109,17 @@ The texts of the steps, sources, and states are those of link:../shared/starting
 |choose another
 |wähle eine andere
 
-|`operator.start.local.title`
-|Local changes of {checkout} against {branch}
-|Lokale Änderungen von {checkout} gegenüber {branch}
+|`start.local_changes.preview`
+|Local changes of {project} against {branch}
+|Lokale Änderungen von {project} gegenüber {branch}
 
-|`operator.start.local.add`
-|Add the local changes
-|Füge die lokalen Änderungen hinzu
+|`start.local_changes.question`
+|Add the local changes? [Enter]   {key}) not now   ?
+|Füge die lokalen Änderungen hinzu? [Enter]   {key}) nicht jetzt   ?
+
+|`start.local_changes.explain`
+|The changes are captured when the plan starts, and the plan starts from them. Nothing is recorded before you add them.
+|Die Änderungen werden erfasst, wenn der Plan startet, und der Plan beginnt mit ihnen. Bevor du sie hinzufügst, wird nichts festgehalten.
 
 |`operator.start.local.not_offered`
 |Local changes are not offered: the project lands with {landing}, which commits nothing (setting landing).
@@ -133,9 +137,9 @@ The texts of the steps, sources, and states are those of link:../shared/starting
 |{id} has started
 |{id} ist gestartet
 
-|`operator.start.follow`
-|Follow it
-|Folge ihm
+|`start.started.next`
+|{follow}) Follow it   {back}) back to the project   ?
+|{follow}) Verfolge den Fortschritt   {back}) zurück zum Projekt   ?
 
 |`operator.start.adopt.option`
 |adopt {epic}
@@ -144,10 +148,6 @@ The texts of the steps, sources, and states are those of link:../shared/starting
 |`operator.start.adopt.done`
 |{epic} adopted from the ledger: {workstreams, plural, one {# workstream} other {# workstreams}}, {plans, plural, one {# plan} other {# plans}} staged
 |{epic} aus dem Ledger übernommen: {workstreams, plural, one {# Workstream} other {# Workstreams}}, {plans, plural, one {# Plan} other {# Pläne}} bereitgestellt
-
-|`operator.start.back_to_project`
-|back to the project
-|zurück zum Projekt
 
 |`operator.start.not_ready`
 |{project} is not ready: {need}
@@ -282,6 +282,14 @@ The mnemonics of starting work, one letter per link relation, in the catalogue l
 |`operator.start.key.issue`
 |i
 |i
+
+|`operator.start.key.follow`
+|f
+|f
+
+|`operator.start.key.not_now`
+|n
+|n
 
 |`operator.start.key.lesson`
 |l

@@ -40,7 +40,7 @@ The flow is the sub-workflow `decision.*` of link:../../../../plan-marshall-docu
 |consequences; preview (a diff, a text); support from a quorum: votes for it, out of how many, from which roles and models; dissent with its reason; per vote a self-reported confidence
 |===
 
-A client shows an element when the decision carries it and leaves its place out when it does not; it never fills a gap with a guess (no recommendation is shown as "none", not as the first option; no votes is shown as "not voted on", not as zero support).
+A client shows an element when the decision carries it and leaves its place out when it does not; it never fills a gap with a guess (no recommendation is shown as "none", not as the first option; an option without votes carries no support text, never a zero).
 
 [#order]
 == The Order of a Decision

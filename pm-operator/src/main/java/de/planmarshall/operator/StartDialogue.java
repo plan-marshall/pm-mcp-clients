@@ -29,6 +29,7 @@ import de.planmarshall.api.display.Display;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.source.git.LocalChangesPreview;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.api.start.EntryOpenRequest;
 import de.planmarshall.api.start.EntryResource;
@@ -42,7 +43,9 @@ import de.planmarshall.api.start.StartState;
 import de.planmarshall.api.start.StartStateResource;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.PromptWrap;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiLayout;
 
 /**
  * The terminal client's starting dialogue (design <em>Terminal Client: Starting Work</em>): the
@@ -85,10 +88,18 @@ final class StartDialogue {
     private static final String KEY_ACCEPT_UNTRUSTED = "operator.start.key.accept_untrusted";
     private static final String KEY_REMOVE = "operator.start.key.remove";
     private static final String INDENT = "  ";
+
+    /** The columns the two line counts of a previewed file take beside its path. */
+    private static final int COUNT_COLUMNS = 16;
+
+    /** The width assumed for a terminal that names none. */
+    private static final int DEFAULT_COLUMNS = 80;
     private static final String CHAT_DISABLED = "start.chat.disabled.";
     private static final String CHAT_PACK = "start.chat.";
     private static final String CHAT_OWN_GUARD = "start.chat.waits";
     private static final String KEY_BACK = "operator.key.back";
+    private static final String KEY_FOLLOW = "operator.start.key.follow";
+    private static final String KEY_NOT_NOW = "operator.start.key.not_now";
     private static final String LINK_BACK = "back";
 
     private final OperatorContext context;
@@ -106,6 +117,7 @@ final class StartDialogue {
     private boolean recipeMode;
     private boolean recipeSelected;
     private boolean adopted;
+    private @Nullable String adoptedEpic;
     private @Nullable String titleOverride;
     private @Nullable String idOverride;
     private @Nullable StartStateResource state;
@@ -153,8 +165,8 @@ final class StartDialogue {
         } catch (StartPrompt.MissingInputException missing) {
             dialogue.printMissing(missing);
             return EXIT_MISSING_INPUT;
-        } catch (StartPrompt.InterruptException _) {
-            return StartPrompt.EXIT_INTERRUPTED;
+        } catch (StartPrompt.InterruptException interrupt) {
+            return interrupt.leaveWith(out, dialogue.text("start.entry.left", Map.of()));
         } catch (StartPrompt.StartLeftException _) {
             dialogue.prompt.line("start.entry.left", Map.of());
             return EXIT_OK;
@@ -220,7 +232,7 @@ final class StartDialogue {
                 case CHOOSE, SOURCES -> sources();
                 case READY -> {
                     if (adopted) {
-                        prompt.line("start.started.follow", Map.of());
+                        followAdopted();
                         return EXIT_OK;
                     }
                     if (ready()) {
@@ -268,7 +280,7 @@ final class StartDialogue {
             return;
         }
         if (!pending.isEmpty()) {
-            addSource(pending.poll());
+            addPending(pending.poll());
             return;
         }
         if (recipeMode && !recipeSelected) {
@@ -324,8 +336,96 @@ final class StartDialogue {
             case DOCUMENTS -> addDocument();
             case ISSUE -> addExternal(SourceKind.ISSUE, "start.issue.field");
             case LESSON -> addLesson();
-            case LOCAL_CHANGES -> addSource(new SourceIntent(SourceKind.LOCAL_CHANGES, null));
+            case LOCAL_CHANGES -> addLocalChanges();
             case PULL_REQUEST -> addExternal(SourceKind.PULL_REQUEST, "start.pr.field");
+        }
+    }
+
+    /**
+     * Shows the changed files with their line counts and adds them on {@code Enter}
+     * ({@code 18-starting.adoc#local-changes}); {@code n} leaves them out, and nothing is recorded.
+     * A checkout without changes, and a landing that does not commit them, are said and add nothing.
+     */
+    private void addLocalChanges() throws IOException {
+        final LocalChangesPreview preview;
+        try {
+            preview = api.previewLocalChanges(entry().projectId());
+        } catch (OperatorRefusedException refused) {
+            // The sources chosen so far stay; the refusal ends this one alone.
+            prompt.refusalRaw(OutputSafety.stripControlSequences(refused.message(prompt.locale())));
+            return;
+        }
+        if (preview.changedFiles().isEmpty()) {
+            prompt.line(Style.Role.ATTENTION, "start.cause.no_local_changes", Map.of());
+            return;
+        }
+        if (!preview.eligible()) {
+            var landing = preview.landing();
+            prompt.line(Style.Role.ATTENTION, "start.sources.local_changes_landing", Map.of("landing",
+                                landing == null ? "" : SettingNames.value(prompt.locale(), "landing", landing)));
+            return;
+        }
+        printPreview(preview);
+        var no = renderer.key(KEY_NOT_NOW);
+        var question = text("start.local_changes.question", Map.of("key", no));
+        while (true) {
+            var answer = prompt.askRaw(INDENT + question, KEY_STATE_SOURCES, question, entry().entryId());
+            if (answer.isEmpty()) {
+                addSource(new SourceIntent(SourceKind.LOCAL_CHANGES, null));
+                return;
+            }
+            if (no.equalsIgnoreCase(answer)) {
+                return;
+            }
+            if (leaves(answer)) {
+                throw new StartPrompt.StartLeftException();
+            }
+            if ("?".equals(answer)) {
+                prompt.line("start.local_changes.explain", Map.of());
+            } else {
+                notOffered(answer, "Enter, " + no + ", ?, " + leaveKey());
+            }
+        }
+    }
+
+    /** Adds a source the call named; what {@code --local-changes} adds is printed first. */
+    private void addPending(SourceIntent intent) throws IOException {
+        if (intent.kind() == SourceKind.LOCAL_CHANGES && offered(intent.kind())) {
+            previewGiven();
+        }
+        addSource(intent);
+    }
+
+    /** Prints what {@code --local-changes} adds; the argument itself is the confirmation. */
+    private void previewGiven() throws IOException {
+        final LocalChangesPreview preview;
+        try {
+            preview = api.previewLocalChanges(entry().projectId());
+        } catch (IOException _) {
+            // A preview that cannot be read changes nothing: adding the source has its own refusal.
+            return;
+        }
+        if (preview.eligible() && !preview.changedFiles().isEmpty()) {
+            printPreview(preview);
+        }
+    }
+
+    private void printPreview(LocalChangesPreview preview) {
+        prompt.raw(INDENT + prompt.paint(Style.Role.PLACE, text("start.local_changes.preview", Map.of(
+                            KEY_PROJECT, OutputSafety.stripControlSequences(entry().projectId()), "branch",
+                            OutputSafety.stripControlSequences(Objects.requireNonNullElse(preview.branch(), "HEAD"))))));
+        int columns = prompt.reader().getTerminal().getColumns();
+        int room = (columns > 0 ? columns : DEFAULT_COLUMNS) - 2 * INDENT.length() - COUNT_COLUMNS;
+        var paths = preview.changedFiles().stream()
+                            .map(file -> TuiLayout.truncatePath(OutputSafety.stripControlSequences(file.path()), room))
+                            .toList();
+        int width = paths.stream().mapToInt(TuiLayout::displayWidth).max().orElse(0);
+        for (int index = 0; index < paths.size(); index++) {
+            var file = preview.changedFiles().get(index);
+            var path = paths.get(index);
+            prompt.raw(INDENT + INDENT + path + " ".repeat(width - TuiLayout.displayWidth(path))
+                                + String.format(Locale.ROOT, " %7s %7s", "+" + file.additions(),
+                                Glyphs.MINUS + file.deletions()));
         }
     }
 
@@ -667,7 +767,7 @@ final class StartDialogue {
      */
     private boolean ready() throws IOException {
         if (!pending.isEmpty()) {
-            addSource(pending.poll());
+            addPending(pending.poll());
             return false;
         }
         var entry = entry();
@@ -737,10 +837,82 @@ final class StartDialogue {
         }
         prompt.line(Style.Role.DONE, "start.started.console_title",
                             Map.of("name", OutputSafety.stripControlSequences(name)));
-        prompt.line(Style.Role.MUTED, "start.started.follow", Map.of());
         if (kind.epic()) {
-            new EpicDecompositionDialogue(api, prompt, project, name, answers.instruction).run();
+            decompose(name);
         }
+        followOrBack(name);
+    }
+
+    /** Asks for the cut of the started epic. Leaving it leaves the cut, never the start, which is done. */
+    private void decompose(String epic) throws IOException {
+        try {
+            new EpicDecompositionDialogue(api, prompt, project, epic, answers.instruction).run();
+        } catch (StartPrompt.InterruptException interrupt) {
+            // The cut said itself that its draft is kept; an interrupt leaves with its exit code.
+            throw interrupt;
+        } catch (StartPrompt.StartLeftException _) {
+            prompt.line("start.decomposition.left_kept", Map.of("epic", OutputSafety.stripControlSequences(epic)));
+        }
+    }
+
+    /**
+     * Offers the two ways on after a start ({@code 18-starting.adoc}): the plan's or the epic's own
+     * view, or the project's actions in the explorer. {@code Enter}, the leave key, {@code Ctrl+C}
+     * and the end of the input leave without another word, because the work has started.
+     *
+     * @param name the id of the work that started
+     */
+    private void followOrBack(String name) throws IOException {
+        var follow = renderer.key(KEY_FOLLOW);
+        var back = renderer.key(KEY_BACK);
+        var row = text("start.started.next", Map.of("follow", follow, "back", back));
+        while (prompt.asks()) {
+            var answer = askAfterStart(INDENT + INDENT + row);
+            if (answer == null || answer.isEmpty()) {
+                return;
+            }
+            if (follow.equalsIgnoreCase(answer)) {
+                open(kind.wireValue(), name);
+                return;
+            }
+            if (back.equalsIgnoreCase(answer)) {
+                open(KEY_PROJECT, project);
+                return;
+            }
+            unoffered(answer, follow + ", " + back + ", ?");
+        }
+    }
+
+    /** Offers an adopted epic's view on {@code Enter} ({@code 18-starting.adoc}). */
+    private void followAdopted() throws IOException {
+        while (prompt.asks()) {
+            var answer = askAfterStart(text("start.adopt.follow", Map.of()));
+            if (answer == null) {
+                return;
+            }
+            if (answer.isEmpty()) {
+                open(EntryKind.EPIC.wireValue(), Objects.requireNonNull(adoptedEpic, "adoptedEpic"));
+                return;
+            }
+            unoffered(answer, "Enter, " + leaveKey() + ", ?");
+        }
+    }
+
+    /**
+     * @param question the rendered question
+     * @return the answer, or {@code null} when the operator left: nothing is open any more
+     */
+    private @Nullable String askAfterStart(String question) {
+        try {
+            var answer = prompt.askRaw(question, "start.committed", question, null);
+            return leaves(answer) ? null : answer;
+        } catch (StartPrompt.StartLeftException _) {
+            return null;
+        }
+    }
+
+    private void open(String target, String id) throws IOException {
+        ActionSupport.open(context, prompt.out(), new WorkChatDialogue.OpenTarget(target, id, null));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -945,6 +1117,7 @@ final class StartDialogue {
         }
         prompt.line(Style.Role.DONE, "start.adopt.done", Map.of("epic", OutputSafety.stripControlSequences(epicId)));
         adopted = true;
+        adoptedEpic = epicId;
     }
 
     private void adoptionFailed() throws IOException {

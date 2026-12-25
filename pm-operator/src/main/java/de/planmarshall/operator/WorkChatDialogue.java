@@ -177,7 +177,7 @@ final class WorkChatDialogue {
     private final Clock clock;
     private @Nullable OpenTarget openRequest;
     private @Nullable String proposedAnswer;
-    private boolean answeredElsewhere;
+    private boolean decisionClosed;
     private @Nullable String subjectRole;
     private @Nullable String lastKnowsItems;
     private @Nullable ChatLoopState activeLoop;
@@ -244,16 +244,16 @@ final class WorkChatDialogue {
 
     /**
      * The outcome of one chat: its exit code, the target an {@code o} asked to open, the answer the
-     * operator accepted from a decision chat's proposal, and whether the decision was answered
-     * elsewhere while the chat ran.
+     * operator accepted from a decision chat's proposal, and whether the decision was closed while the
+     * chat ran.
      *
      * @param exitCode          the dialogue's exit code
      * @param openTarget        the target {@code o} opens, or {@code null}
      * @param proposedAnswer    the answer the operator accepted in the chat, or {@code null}
-     * @param answeredElsewhere whether the decision was answered elsewhere and the chat ended with it
+     * @param decisionClosed whether the decision was answered elsewhere or withdrawn and the chat ended with it
      */
     record Outcome(int exitCode, @Nullable OpenTarget openTarget, @Nullable String proposedAnswer,
-    boolean answeredElsewhere) {
+    boolean decisionClosed) {
     }
 
     /**
@@ -375,7 +375,7 @@ final class WorkChatDialogue {
         var dialogue = new WorkChatDialogue(context, prompt, kind, subjectId, displaySubject, carrierSubject, ended);
         try {
             return new Outcome(dialogue.execute(), dialogue.openRequest, dialogue.proposedAnswer,
-                                dialogue.answeredElsewhere);
+                                dialogue.decisionClosed);
         } catch (StartPrompt.MissingInputException _) {
             prompt.out().println(MessageCatalogue.format(prompt.locale(), "operator.actions.chat.no_input",
                                 Map.of()));
@@ -386,12 +386,12 @@ final class WorkChatDialogue {
             // q and Ctrl+C both leave it back to the view, and nothing is sent. Whoever opened the
             // chat reads on, so the key of that Ctrl+C must not reach it as a second one.
             InterruptKey.takeAfterInterrupt(prompt.reader().getTerminal());
-            return new Outcome(0, dialogue.openRequest, dialogue.proposedAnswer, dialogue.answeredElsewhere);
+            return new Outcome(0, dialogue.openRequest, dialogue.proposedAnswer, dialogue.decisionClosed);
         } catch (StartPrompt.StartLeftException _) {
             prompt.out().println(MessageCatalogue.format(prompt.locale(), KEY_CHAT_LEFT,
                                 Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(dialogue.carrierSubject))));
             prompt.out().flush();
-            return new Outcome(0, dialogue.openRequest, dialogue.proposedAnswer, dialogue.answeredElsewhere);
+            return new Outcome(0, dialogue.openRequest, dialogue.proposedAnswer, dialogue.decisionClosed);
         }
     }
 
@@ -990,12 +990,19 @@ final class WorkChatDialogue {
                                 above);
             case PROPOSAL_CARRIED -> printEnded("control.chat.carried", Map.of(KEY_SUBJECT, cleanSubject), above);
             case ANSWERED_ELSEWHERE -> {
-                answeredElsewhere = true;
+                decisionClosed = true;
                 printEnded("decision.chat.answered", Map.of(
                                     "id", OutputSafety.stripControlSequences(questionOrSubjectId())), above);
             }
-            case SUBJECT_ENDED -> printEnded("control.chat.subject_ended",
-                                Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(displaySubject)), above);
+            case SUBJECT_ENDED -> {
+                // A decision that is gone is closed; its plan, which the subject names, runs on.
+                decisionClosed = isDecisionChat();
+                printEnded(decisionClosed ? "operator.decision.chat_closed" : "control.chat.subject_ended",
+                                    decisionClosed
+                                                        ? Map.of("id", OutputSafety.stripControlSequences(questionOrSubjectId()))
+                                                        : Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(displaySubject)),
+                                    above);
+            }
             case ENTRY_CLOSED -> printEnded("control.chat.entry_closed", Map.of("outcome", "other"), above);
         }
     }
@@ -1379,7 +1386,10 @@ final class WorkChatDialogue {
             return;
         }
         prompt.raw(Style.Role.PLACE, proposalHeading(proposal, endedChat));
-        prompt.raw(Style.Role.PLACE, "  + " + OutputSafety.stripControlSequences(proposal.summary()));
+        if (proposal.before() == null && proposal.after() == null) {
+            // Only a proposal without its change in full shows the summary in its place.
+            prompt.raw(Style.Role.PLACE, "  + " + OutputSafety.stripControlSequences(proposal.summary()));
+        }
         if (proposal.before() != null) {
             prompt.raw(Style.Role.DANGER, "  - " + OutputSafety.stripControlSequences(proposal.before()));
         }
@@ -1458,7 +1468,7 @@ final class WorkChatDialogue {
         var question = MessageCatalogue.format(prompt.locale(), questionKey, Map.of());
         var rejectKey = MessageCatalogue.format(prompt.locale(), "operator.actions.key.reject", Map.of());
         while (true) {
-            var answer = prompt.askRaw(question + "   " + MessageCatalogue.format(prompt.locale(),
+            var answer = prompt.askRaw(question + " " + MessageCatalogue.format(prompt.locale(),
                                 "operator.actions.accept_reject", Map.of("key", rejectKey)),
                                 STATE_ID, question, subjectId);
             if (answer.isEmpty()) {
@@ -1506,7 +1516,7 @@ final class WorkChatDialogue {
     }
 
     private String rejectOnlyQuestion(String rejectKey, String rejectLabel) {
-        return rejectKey + ") " + rejectLabel;
+        return rejectKey + ") " + rejectLabel + "   ?";
     }
 
     private String leaveKey() {

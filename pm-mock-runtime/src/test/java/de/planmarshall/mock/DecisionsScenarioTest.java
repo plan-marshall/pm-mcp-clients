@@ -29,6 +29,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -117,6 +119,23 @@ class DecisionsScenarioTest {
                 assertEquals(QuorumBand.CLEAR_MAJORITY, option.quorumSupport().band());
                 assertEquals(2, option.quorumSupport().votesCount());
                 assertEquals(3, option.quorumSupport().totalVotes());
+            }
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource({"/api/v1/epics/relay-hardening/decisions/, Q-015",
+                "/api/v1/projects/pm-mcp-clients/workspace/decisions/, Q-031"})
+        @DisplayName("serves and answers a decision below the scope that asked it, as the short form does")
+        void belowItsScope(String path, String id) throws Exception {
+            try (var runtime = MockRuntime.start(STATE)) {
+                var read = get(runtime, path + id);
+                var answered = post(runtime, path + id + "/answer", "{\"option\":\"1\"}");
+                var afterwards = get(runtime, "/api/v1/decisions");
+
+                assertAll(
+                        () -> assertEquals(id, DecisionEnvelope.fromJson(read.bodyText()).id()),
+                        () -> assertEquals(200, answered.status(), answered.bodyText()),
+                        () -> assertFalse(afterwards.bodyText().contains("\"" + id + "\""), afterwards.bodyText()));
             }
         }
 

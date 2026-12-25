@@ -265,12 +265,12 @@ class ConfigScreensTest {
 
         var lines = out.toString().lines().toList();
         assertAll(
-                            () -> assertEquals("Settings \u00b7 How this machine is set up", lines.getFirst(),
+                            () -> assertEquals("\u001B[1mSettings \u00b7 How this machine is set up\u001B[0m", lines.getFirst(),
                                                 out.toString()),
                             () -> assertFalse(out.toString().contains("Settings revision"), out.toString()),
-                            () -> assertTrue(lines.stream().anyMatch(line -> line.startsWith("  Aspects")),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.startsWith("  \u001B[1mAspects")),
                                                 out.toString()),
-                            () -> assertTrue(lines.stream().anyMatch(line -> line.startsWith("  Tokens")),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.startsWith("  \u001B[1mTokens")),
                                                 out.toString()));
     }
 
