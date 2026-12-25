@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -34,6 +35,11 @@ import org.junit.jupiter.api.io.TempDir;
 class ScreenCaptureKeysIT {
 
     private static final String TYPED = "status";
+
+    @BeforeEach
+    void requireScript() {
+        NativeRequirements.requireScript();
+    }
 
     @Test
     @DisplayName("the keys before a capture are typed before it: the capture shows the state they opened")

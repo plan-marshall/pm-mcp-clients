@@ -298,6 +298,27 @@ class RowLayoutTest {
     }
 
     @Test
+    @DisplayName("the columns the leading fact leaves of the reserve show the beginning of the tail")
+    void reservedLeadingFactsAreFollowedByTheCutTail() {
+        var lead = Generators.letterStrings(8, 8).next().toLowerCase(Locale.ROOT);
+        var separator = " \u00b7 ";
+        var tail = Generators.letterStrings(40, 50).next();
+        var drawn = text(RowLayout.builder()
+                            .title(Generators.letterStrings(60, 70).next())
+                            .facts(List.of(
+                                                TuiSegment.styled(lead, Style.Role.ATTENTION),
+                                                TuiSegment.plain(separator),
+                                                TuiSegment.plain(tail)))
+                            .factsReserve(lead.length() + separator.length() + 4)
+                            .build()
+                            .compose(50, true));
+        assertAll(
+                            () -> assertTrue(TuiLayout.displayWidth(drawn) <= 50, drawn),
+                            () -> assertTrue(drawn.stripTrailing().endsWith(lead + separator + tail.substring(0, 3) + "\u2026"),
+                                                drawn));
+    }
+
+    @Test
     @DisplayName("an empty need cell keeps its column")
     void emptyNeedKeepsItsColumn() {
         var title = word() + " " + word();

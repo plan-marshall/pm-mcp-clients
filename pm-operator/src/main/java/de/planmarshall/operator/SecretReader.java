@@ -28,10 +28,10 @@ import de.planmarshall.api.message.MessageCatalogue;
  * history must never see a secret; nothing of what is typed is echoed, no mask and no length is
  * shown, and the buffer is filled with {@code '\0'} when the secret is discarded.
  *
- * <p>The clearing covers what this class holds. The request body is JSON text, so each caller turns
- * the array into a {@code String} once, where it builds the value to send
- * ({@code CredentialsCommand#putSecret}, {@code ChoicePrompt#readSecretLine}); that copy cannot be
- * cleared and lives until the garbage collection.
+ * <p>The clearing covers what this class holds. The request body is JSON text, so each caller converts
+ * the array at one place, where it builds the value to send
+ * ({@code CredentialsCommand#putSecret}, {@code ChoicePrompt#readSecretLine}); that {@code String} and
+ * the body made from it cannot be cleared and live until the garbage collection.
  */
 public final class SecretReader {
 
@@ -39,8 +39,11 @@ public final class SecretReader {
     private static final int BACKSPACE = 8;
     private static final int DELETE = 127;
     private static final int ESCAPE = 27;
-    /** How long the rest of an escape sequence may take; after it the key was {@code Esc} alone. */
-    private static final long SEQUENCE_MILLIS = 50;
+    /**
+     * How long the next character of an escape sequence may take; after it the key was {@code Esc} alone.
+     * Long enough for a slow remote connection: a sequence taken apart would end up in the secret.
+     */
+    private static final long SEQUENCE_MILLIS = 250;
 
     private SecretReader() {
         // Utility class
@@ -89,9 +92,6 @@ public final class SecretReader {
             out.print(prompt);
             out.flush();
             completed = readInto(terminal.reader(), buffer);
-        } catch (UserInterruptException | IOException e) {
-            buffer.clear();
-            throw e;
         } finally {
             terminal.setAttributes(originalAttributes);
         }
@@ -101,17 +101,18 @@ public final class SecretReader {
     }
 
     /**
-     * Fills the buffer from the reader and clears the buffer when the read fails.
+     * Fills the buffer from the reader and clears the buffer when the read fails or is interrupted.
      *
      * @param reader the reader
      * @param buffer the buffer to fill
      * @return {@code true} when a newline ended the secret, {@code false} when the input ended first
-     * @throws IOException on transport failure
+     * @throws IOException            on transport failure
+     * @throws UserInterruptException if the operator presses {@code Ctrl+C} while typing
      */
     static boolean readInto(NonBlockingReader reader, Buffer buffer) throws IOException {
         try {
             return fill(reader, buffer);
-        } catch (IOException e) {
+        } catch (UserInterruptException | IOException e) {
             buffer.clear();
             throw e;
         }

@@ -352,9 +352,9 @@ Verified by: link:../pm-web-app/src/lib/[`pm-web-app`'s tests], link:../pm-web-e
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-SEC-8[PM-SEC-8]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the confirmation of every act that cannot be undone), link:../pm-operator/src/main/java/de/planmarshall/operator/ConfigCommand.java[`ConfigCommand`] (the consent withdrawal and its machine-wide consequence), link:../pm-operator/src/main/java/de/planmarshall/operator/dialogue/StateDialogue.java[`StateDialogue`] (a consent without a kind is never granted on Enter)
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the confirmation of every act that cannot be undone), link:../pm-operator/src/main/java/de/planmarshall/operator/ConfigCommand.java[`ConfigCommand`] (the consent withdrawal and its machine-wide consequence), link:../pm-operator/src/main/java/de/planmarshall/operator/dialogue/StateDialogue.java[`StateDialogue`] (a consent without a kind is never granted on Enter), link:../pm-operator/src/main/java/de/planmarshall/operator/CredentialsCommand.java[`CredentialsCommand`] (the removal of a credential entry asks first)
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-operator/src/test/java/de/planmarshall/operator/ConsentWithdrawTest.java[`ConsentWithdrawTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/dialogue/DialogueSafetyTest.java[`DialogueSafetyTest`]
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-operator/src/test/java/de/planmarshall/operator/ConsentWithdrawTest.java[`ConsentWithdrawTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/CredentialsVerbsTest.java[`CredentialsVerbsTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/dialogue/DialogueSafetyTest.java[`DialogueSafetyTest`]
 
 == link:../../plan-marshall-documentation/doc/requirements/09-technology.adoc[Technology]
 

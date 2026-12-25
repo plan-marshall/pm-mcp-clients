@@ -65,13 +65,3 @@ The texts of the rows and steps are those of the shared designs; the terminal ad
 |no, keep it
 |nein, behalte es
 |===
-
-[#projects-keys]
-=== Keys of the Prompts
-
-The mnemonics of the project's onboarding beyond the common ones of xref:13-texts-operator.adoc#texts-operator-keys[Keys] (`y`, `r`, `n` of a consent, `e) edit`, `l) check again`); within each state every key is unique, in both languages.
-
-[cols="3,3,3",options="header"]
-|===
-|Key |English |German
-|===

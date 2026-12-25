@@ -1,3 +1,12 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
 package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,13 +33,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Every key of the terminal's own families of texts is used by production code: a text nothing shows
- * reads in the catalogue and the design as if it were built (TE-248).
+ * reads in the catalogue and the design as if it were built (TE-248). The other way round, a key without
+ * a text would be printed as it is named.
  */
 @DisplayName("no key of the terminal's texts is without a use")
 class CatalogueReferenceTest {
 
     private static final Pattern FAMILIES = Pattern.compile(
-                        "(?:operator\\.(?:projects|devices|consents|reports|actions\\.settings)|onboard\\.settings)\\..+");
+                        "(?:operator\\.(?:projects|devices|consents|credentials|reports|actions\\.settings)|onboard\\.settings)\\..+");
     private static final List<Path> SOURCES = List.of(Path.of("src/main/java"), Path.of("../pm-api/src/main/java"),
                         Path.of("../pm-web-app/src"));
 
@@ -38,8 +48,6 @@ class CatalogueReferenceTest {
     private static final List<String> TITLED_STATES = List.of("choose", "conflict", "withdraw", "documents-mode",
                         "plan-defaults", "cleanup-durations", "record", "store-credential", "verify-providers",
                         "credential");
-    /** The aspects {@code PlanSettingsDialogue} names by their id. */
-    private static final List<String> SETTINGS_ASPECTS = List.of("integrations", "plan-defaults", "providers", "roles");
 
     @ParameterizedTest
     @ValueSource(strings = {"en", "de"})
@@ -54,6 +62,18 @@ class CatalogueReferenceTest {
         assertEquals(Set.of(), unused);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("each key production code names or composes has its text")
+    void everyUsedKeyHasItsText(String locale) throws IOException {
+        var missing = composedKeys();
+        missing.addAll(literals());
+
+        missing.removeAll(keys(locale));
+
+        assertEquals(Set.of(), missing);
+    }
+
     @Test
     @DisplayName("the test reads the packs and the sources it is about")
     void readsPacksAndSources() throws IOException {
@@ -65,7 +85,7 @@ class CatalogueReferenceTest {
     private static Set<String> composedKeys() {
         var keys = new TreeSet<String>();
         TITLED_STATES.forEach(state -> keys.add("onboard.settings." + state + ".title"));
-        SETTINGS_ASPECTS.forEach(aspect -> keys.add("operator.actions.settings.aspect." + aspect));
+        PlanSettingsDialogue.GROUPS.forEach(group -> keys.add(PlanSettingsDialogue.PREFIX + group));
         for (var mode : DocumentsMode.values()) {
             keys.add("onboard.settings.documents." + mode.wireValue());
             keys.add("onboard.settings.documents." + mode.wireValue() + "_text");
@@ -88,9 +108,9 @@ class CatalogueReferenceTest {
         return keys;
     }
 
-    /** @return every quoted text of the production sources that is a key of the families */
+    /** @return every quoted text of the production sources that is a key of the families, no prefix of one */
     private static Set<String> literals() throws IOException {
-        var quoted = Pattern.compile("[\"'`](" + FAMILIES.pattern().replace("..+", ".[\\w.-]+") + ")[\"'`]");
+        var quoted = Pattern.compile("[\"'`](" + FAMILIES.pattern().replace("..+", ".[\\w.-]*[\\w-]") + ")[\"'`]");
         var found = new TreeSet<String>();
         for (var source : productionFiles()) {
             var matcher = quoted.matcher(Files.readString(source));
@@ -107,6 +127,7 @@ class CatalogueReferenceTest {
             try (Stream<Path> paths = Files.walk(root)) {
                 paths.filter(path -> path.toString().matches(".*\\.(?:java|ts|js|svelte)"))
                                     .filter(path -> !path.toString().contains(".test."))
+                                    .filter(path -> !path.toString().contains("/routes/dev/"))
                                     .forEach(files::add);
             }
         }

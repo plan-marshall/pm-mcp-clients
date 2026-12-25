@@ -182,8 +182,8 @@ class CredentialsVerbsTest {
                             () -> assertFalse(deleteSent(), requests.toString()),
                             () -> assertTrue(terminalOutput.toString(StandardCharsets.UTF_8)
                                                 .contains("Remove the token github?"), terminalOutput.toString(StandardCharsets.UTF_8)),
-                            () -> assertTrue(out.toString().contains("Nothing was changed."), out.toString()),
-                            () -> assertFalse(out.toString().contains("removed"), out.toString()));
+                            () -> assertTrue(out.toString().contains("Nothing was removed."), out.toString()),
+                            () -> assertFalse(out.toString().contains("Token github removed"), out.toString()));
     }
 
     @Test
@@ -196,7 +196,21 @@ class CredentialsVerbsTest {
         assertAll(
                             () -> assertEquals(ConfigAspectRun.EXIT_MISSING_INPUT, code, out.toString() + err),
                             () -> assertFalse(deleteSent(), requests.toString()),
-                            () -> assertTrue(out.toString().contains("Nothing was changed."), out.toString()));
+                            () -> assertTrue(out.toString().contains("Nothing was removed."), out.toString()));
+    }
+
+    @Test
+    @DisplayName("--no-input asks nothing, removes nothing and leaves with the missing-input exit")
+    void removeWithoutInputRemovesNothing() throws Exception {
+        present();
+
+        int code = run("y\n", "credentials", "remove", "github", "--no-input");
+
+        assertAll(
+                            () -> assertEquals(ConfigAspectRun.EXIT_MISSING_INPUT, code, out.toString() + err),
+                            () -> assertFalse(deleteSent(), requests.toString()),
+                            () -> assertFalse(terminalOutput.toString(StandardCharsets.UTF_8).contains("Remove the token")),
+                            () -> assertTrue(out.toString().contains("Nothing was removed."), out.toString()));
     }
 
     @Test
@@ -210,7 +224,7 @@ class CredentialsVerbsTest {
         assertAll(
                             () -> assertEquals(0, code, text + err),
                             () -> assertTrue(deleteSent(), requests.toString()),
-                            () -> assertTrue(text.contains("removed"), text),
+                            () -> assertTrue(text.contains("Token github removed"), text),
                             () -> assertFalse(text.contains("stored"), text));
     }
 

@@ -46,8 +46,8 @@ import picocli.CommandLine.Spec;
  * {@code status} reports an entry without revealing the secret; {@code remove} retires it.
  *
  * <p>A secret is read with the echo off into a {@code char[]} ({@link SecretReader}) that is cleared
- * after the request and never reaches an argument, the history or a log. {@code putSecret} turns it
- * into a {@code String} once: the request body is JSON text, and that copy cannot be cleared.
+ * after the request and never reaches an argument, the history or a log. {@code putSecret} converts it
+ * at one place: the request body is JSON text, and neither the {@code String} nor the body can be cleared.
  */
 @Command(name = "credentials", description = "The operator's credential acts.",
                     subcommands = {
@@ -694,6 +694,9 @@ public final class CredentialsCommand implements Callable<Integer> {
         @Option(names = {"-y", "--yes"}, description = "Remove without the confirmation")
         boolean yes;
 
+        @Option(names = "--no-input", description = "Non-interactive run")
+        boolean noInput;
+
         RemoveCommand(OperatorContext context) {
             this.context = context;
         }
@@ -726,6 +729,9 @@ public final class CredentialsCommand implements Callable<Integer> {
 
         private @Nullable Integer confirmRemoval(PrintWriter out) throws IOException {
             var locale = context.clientEnvironment().locale();
+            if (noInput) {
+                return notRemoved(out, locale, ConfigAspectRun.EXIT_MISSING_INPUT);
+            }
             Confirmation confirmation;
             try (var lease = context.openTerminal()) {
                 confirmation = new CredentialsCommand(context).confirm(out, lease.terminal(),
@@ -735,9 +741,13 @@ public final class CredentialsCommand implements Callable<Integer> {
             if (confirmation == Confirmation.YES) {
                 return null;
             }
-            out.println(MessageCatalogue.format(locale, "operator.config.documents_unchanged", Map.of()));
+            return notRemoved(out, locale, confirmation == Confirmation.NO_INPUT ? ConfigAspectRun.EXIT_MISSING_INPUT : 0);
+        }
+
+        private static int notRemoved(PrintWriter out, String locale, int exitCode) {
+            out.println(MessageCatalogue.format(locale, "operator.credentials.not_removed", Map.of()));
             out.flush();
-            return confirmation == Confirmation.NO_INPUT ? ConfigAspectRun.EXIT_MISSING_INPUT : 0;
+            return exitCode;
         }
     }
 

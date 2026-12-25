@@ -71,7 +71,7 @@ pm ›
 
 * The line is the console's form of link:../shared/reports.adoc#arrival[Reports, On Entering a Client]: the count and the oldest time from the runtime (`report.arrival.line`), and the command that shows them (`operator.reports.arrival_hint`). A read that names no oldest time prints the count alone (`report.arrival.line_now`).
 * No unread report, no line. The status block counts the unread reports; the prompt does not: its number is what waits for the operator.
-* After a reconnect the line `✓ Reconnected …` names the open questions and what else waits (`operator.console.connection.back`), not the unread reports.
+* After a reconnect the line `✓ Reconnected …` names the version of the runtime, the time it is back, the open questions and the running plans (`operator.console.connection.back`), not the unread reports.
 
 [#notice]
 == While the Console Is Open
