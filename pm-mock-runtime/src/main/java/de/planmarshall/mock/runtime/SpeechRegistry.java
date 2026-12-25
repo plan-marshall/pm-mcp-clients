@@ -78,7 +78,7 @@ final class SpeechRegistry {
     static final String STATE_WRITE = "roles.speech-write";
 
     /** The link of the roles overview that opens the walk. */
-    static final String LINK_DICTATION = "dictation";
+    static final String LINK_SPEECH = "speech";
 
     /** The header that carries the SHA-256 of the recording the route read, for the tests. */
     static final String HEADER_AUDIO_DIGEST = "X-Mock-Audio-Sha256";
@@ -433,7 +433,7 @@ final class SpeechRegistry {
      * @return the representation to serve; the scenario's own for a state the role adds nothing to
      */
     synchronized Map<Object, Object> represent(@Nullable String stateId, Map<?, ?> representation) {
-        var offersWalk = offers(representation, LINK_DICTATION);
+        var offersWalk = offers(representation, LINK_SPEECH);
         var served = new LinkedHashMap<Object, Object>(representation);
         if (!isWalkState(stateId) && !offersWalk) {
             return served;
@@ -572,7 +572,7 @@ final class SpeechRegistry {
      */
     synchronized Step step(String stateId, @Nullable String linkId, Map<String, Object> body, String scenarioNext,
             String channel) {
-        if (LINK_DICTATION.equals(linkId) && !isWalkState(stateId)) {
+        if (LINK_SPEECH.equals(linkId) && !isWalkState(stateId)) {
             resetWalk(stateId);
             return Step.to(scenarioNext);
         }

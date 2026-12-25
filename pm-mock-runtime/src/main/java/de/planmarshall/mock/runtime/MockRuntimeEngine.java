@@ -10656,7 +10656,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return scenarioNext;
         }
         if (previousState == null || !previousState.endsWith(".reconfigure")
-                || SpeechRegistry.LINK_DICTATION.equals(linkName)) {
+                || SpeechRegistry.LINK_SPEECH.equals(linkName)) {
             // The speech role's walk leaves the roles run and returns to it: the run is not over.
             return scenarioNext;
         }

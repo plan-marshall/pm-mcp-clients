@@ -44,7 +44,7 @@ final class SpeechDialogue {
     static final String LINK_ALLOW = "allow";
 
     /** The link of the overview that opens the choice. */
-    static final String LINK_DICTATION = "dictation";
+    static final String LINK_SPEECH = "speech";
 
     /** The parameter of the chosen methods. */
     static final String PARAM_METHODS = "methods";
@@ -262,7 +262,7 @@ final class SpeechDialogue {
      */
     static @Nullable String overviewLine(String locale, StateDialogue.Frame frame) {
         var role = roleOf(frame);
-        if (role == null || frame.links().stream().noneMatch(link -> LINK_DICTATION.equals(link.id()))) {
+        if (role == null || frame.links().stream().noneMatch(link -> LINK_SPEECH.equals(link.id()))) {
             return null;
         }
         return factLine(locale, MessageCatalogue.format(locale, "onboard.roles.speech.title", Map.of()),
@@ -288,7 +288,7 @@ final class SpeechDialogue {
             }
         }
         var mark = inUse(role).isEmpty() ? "" : Glyphs.CHECK + " ";
-        lines.add(mark + factLine(locale, MessageCatalogue.format(locale, "onboard.link.dictation", Map.of()),
+        lines.add(mark + factLine(locale, MessageCatalogue.format(locale, "onboard.link.speech", Map.of()),
                             allowedText(locale, role)));
         return lines;
     }

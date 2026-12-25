@@ -244,7 +244,7 @@ class OnboardingCatalogueTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"onboard.roles.speech-consent.title", "onboard.link.speech"})
+    @ValueSource(strings = {"onboard.roles.speech-consent.title", "onboard.link.dictation", "operator.key.dictation"})
     @DisplayName("keeps no key of the speech role that has no reader")
     void shouldKeepNoUnreadSpeechKey(String key) {
         assertFalse(MessageCatalogue.hasKey("en", key), key);

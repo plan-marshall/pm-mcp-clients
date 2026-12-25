@@ -17,10 +17,28 @@ import { SPEECH_METHODS } from './speech';
  * the runtime then names.
  */
 
-const PROVIDERS = [
-  { id: 'openai', name: 'OpenAI', token: true },
-  { id: 'groq', name: 'Groq', token: false },
-];
+/** A speech provider as the choice sends it, by the names of the machine's configuration. */
+const PROVIDER = {
+  provider_id: 'openai',
+  base_url: 'https://api.openai.example',
+  model_id: 'whisper-1',
+  credential_key: 'openai-speech',
+};
+
+/** What the choice sends for a provider when none is chosen. */
+const NO_PROVIDER = { provider_id: '', base_url: '', model_id: '', credential_key: '' };
+
+/** The fields a provider is named with, in their order, by the member each one sends. */
+const PROVIDER_FIELDS = Object.keys(PROVIDER) as Array<keyof typeof PROVIDER>;
+
+/** @param values what is typed into the provider's fields */
+async function nameProvider(values: Partial<typeof PROVIDER>): Promise<void> {
+  for (const field of PROVIDER_FIELDS) {
+    await fireEvent.input(screen.getByTestId(`speech-${field}`), {
+      target: { value: values[field] ?? '' },
+    });
+  }
+}
 
 const OFF: SpeechMethodState[] = [
   { method: 'browser', allowed: false, available: false },
@@ -68,7 +86,7 @@ function viewOf(
 
 /** @param methods the role's methods @returns the choice state as the runtime serves it */
 function chooseState(methods: SpeechMethodState[] = OFF, extra: Record<string, unknown> = {}) {
-  return { state: 'roles.speech', methods, providers: PROVIDERS, ...extra };
+  return { state: 'roles.speech', methods, ...extra };
 }
 
 /** @param overrides the methods that are not off @returns the role with those methods */
@@ -130,7 +148,7 @@ describe('the choice of methods', () => {
     expect(onLink).toHaveBeenNthCalledWith(1, 'allow', {
       methods: [],
       model_path: '',
-      provider_id: '',
+      ...NO_PROVIDER,
     });
     expect(onLink).toHaveBeenNthCalledWith(2, 'back');
   });
@@ -149,6 +167,23 @@ describe('the choice of methods', () => {
     expect(screen.getByTestId('speech-model-file')).toHaveFocus();
   });
 
+  it('offers a speech provider only with the fields to name one', async () => {
+    render(SpeechScreen, {
+      props: { view: viewOf(chooseState(), linksOf('allow', 'back'), vi.fn()) },
+    });
+    expect(screen.queryByTestId('speech-provider_id')).not.toBeInTheDocument();
+
+    await fireEvent.click(screen.getByTestId('speech-method-provider-check'));
+
+    expect(screen.getByRole('textbox', { name: 'Provider' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Base URL' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Model' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Credential key' })).toBeInTheDocument();
+    expect(
+      screen.getByText('The token is not asked here: it is stored with the credentials.'),
+    ).toBeInTheDocument();
+  });
+
   it('keeps the screen when a speech provider is chosen without naming one', async () => {
     const onLink = vi.fn();
     render(SpeechScreen, {
@@ -159,19 +194,94 @@ describe('the choice of methods', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Allow 1 method' }));
 
     expect(onLink).not.toHaveBeenCalled();
-    expect(screen.getByText('Fill in this field.')).toBeInTheDocument();
+    expect(screen.getAllByText('Fill in this field.')).toHaveLength(PROVIDER_FIELDS.length);
+    expect(screen.getByTestId('speech-provider_id')).toHaveFocus();
   });
 
-  it('marks a provider whose token is missing in the list of providers', async () => {
+  it.each([
+    [
+      'provider_id',
+      'Open AI',
+      'Up to 32 lower-case letters, digits and hyphens, beginning with a letter.',
+    ],
+    [
+      'base_url',
+      'http://api.openai.example',
+      'An address with https:// and without a path, such as https://api.example.com.',
+    ],
+    [
+      'base_url',
+      'https://api.openai.example/v1',
+      'An address with https:// and without a path, such as https://api.example.com.',
+    ],
+    ['model_id', 'm'.repeat(129), 'At most 128 characters.'],
+    [
+      'credential_key',
+      'o',
+      '3 to 64 lower-case letters, digits and hyphens, with no hyphen at the beginning or the end.',
+    ],
+  ] as Array<[keyof typeof PROVIDER, string, string]>)(
+    'keeps the screen and says what %s must be for %s',
+    async (field, value, message) => {
+      const onLink = vi.fn();
+      render(SpeechScreen, {
+        props: { view: viewOf(chooseState(), linksOf('allow', 'back'), onLink) },
+      });
+      await fireEvent.click(screen.getByTestId('speech-method-provider-check'));
+      await nameProvider({ ...PROVIDER, [field]: value });
+
+      await fireEvent.click(screen.getByRole('button', { name: 'Allow 1 method' }));
+
+      expect(onLink).not.toHaveBeenCalled();
+      expect(screen.getByText(message)).toBeInTheDocument();
+      expect(screen.getByTestId(`speech-${field}`)).toHaveFocus();
+    },
+  );
+
+  it('starts from the provider recorded already', () => {
+    const methods = roleWith({
+      method: 'provider',
+      allowed: true,
+      available: true,
+      provider_id: PROVIDER.provider_id,
+    });
     render(SpeechScreen, {
-      props: { view: viewOf(chooseState(), linksOf('allow', 'back'), vi.fn()) },
+      props: { view: viewOf(chooseState(methods, PROVIDER), linksOf('allow', 'back'), vi.fn()) },
     });
 
-    await fireEvent.click(screen.getByTestId('speech-method-provider-check'));
-
-    expect(screen.getByRole('option', { name: 'OpenAI' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Groq · token missing' })).toBeInTheDocument();
+    for (const field of PROVIDER_FIELDS) {
+      expect(screen.getByTestId(`speech-${field}`)).toHaveValue(PROVIDER[field]);
+    }
   });
+
+  it.each([
+    ['not_found', 'en', 'No local speech model found. Install one and look again.'],
+    ['check_failed', 'en', 'the model did not understand the sample'],
+    ['cancelled', 'en', 'the check was cancelled'],
+    ['check_failed', 'de', 'das Modell hat die Probe nicht verstanden'],
+    ['cancelled', 'de', 'die Prüfung wurde abgebrochen'],
+  ] as Array<[string, 'en' | 'de', string]>)(
+    'shows the reason of a check that ended %s at the methods (%s), with its file',
+    async (outcome, locale, reason) => {
+      currentLocale.set(locale);
+      messagesStore.set(loadMessages(locale));
+      const file = '~/models/ggml-broken.bin';
+      render(SpeechScreen, {
+        props: {
+          view: viewOf(
+            chooseState(OFF, { check: { outcome, model_path: file } }),
+            linksOf('allow', 'back'),
+            vi.fn(),
+          ),
+        },
+      });
+
+      expect(screen.getByTestId('speech-local-status')).toHaveTextContent(`✗ ${reason}`);
+      expect(screen.getByTestId('speech-method-local-check')).not.toBeChecked();
+      await fireEvent.click(screen.getByTestId('speech-method-local-check'));
+      expect(screen.getByTestId('speech-model-file')).toHaveValue(file);
+    },
+  );
 
   it('starts from the methods already allowed, with the model file and what its check found', () => {
     const methods = roleWith(
@@ -255,7 +365,7 @@ async function chooseMethod(walk: MethodWalk, onLink: ReturnType<typeof vi.fn>):
     });
   }
   if (walk.method === 'provider') {
-    await fireEvent.change(screen.getByTestId('speech-provider'), { target: { value: 'openai' } });
+    await nameProvider(PROVIDER);
   }
   await fireEvent.click(screen.getByRole('button', { name: 'Allow 1 method' }));
   cleanup();
@@ -267,8 +377,9 @@ function consentState(walk: MethodWalk): Record<string, unknown> {
     state: 'roles.speech-consent',
     summary: 'Allow this method for dictation?',
     kind: walk.kind,
-    method: walk.method,
-    ...(walk.method === 'provider' ? { provider: 'OpenAI' } : {}),
+    ...(walk.method === 'provider'
+      ? { provider_id: PROVIDER.provider_id, base_url: PROVIDER.base_url }
+      : {}),
     ...(walk.method === 'local'
       ? { looks_for: 'the program whisper-cli of a local speech model' }
       : {}),
@@ -283,7 +394,7 @@ describe.each(WALKS)('the walk of the method $method', (walk) => {
     expect(onLink).toHaveBeenCalledWith('allow', {
       methods: [walk.method],
       model_path: walk.method === 'local' ? '~/models/ggml-small.bin' : '',
-      provider_id: walk.method === 'provider' ? 'openai' : '',
+      ...(walk.method === 'provider' ? PROVIDER : NO_PROVIDER),
     });
 
     render(ConsentScreen, {
@@ -317,6 +428,13 @@ describe.each(WALKS)('the walk of the method $method', (walk) => {
   });
 });
 
+/** @param label the label of a consent's field @returns the value that stands beside it */
+function valueBeside(label: string): Element {
+  const value = screen.getByText(label, { selector: 'dt' }).nextElementSibling;
+  if (value === null) throw new Error(`nothing beside ${label}`);
+  return value;
+}
+
 describe('the consents of the speech role', () => {
   it('says where the browser sends the audio and what never happens, from the catalogue', () => {
     render(ConsentScreen, {
@@ -325,27 +443,34 @@ describe('the consents of the speech role', () => {
       },
     });
 
-    expect(
-      screen.getByText(
-        "To the speech service of the browser you use: Chrome and Edge their maker's cloud service, Safari Apple's service or this device.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "keeps a recording on this machine or in this browser, or uses the models that work your plans; what the chosen service keeps is that service's decision",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText("The browser's recognition")).toBeInTheDocument();
+    expect(valueBeside('Sends')).toHaveTextContent(
+      "To the speech service of the browser you use: Chrome and Edge their maker's cloud service, Safari Apple's service or this device.",
+    );
+    expect(valueBeside('Never')).toHaveTextContent(
+      "keeps a recording on this machine or in this browser, or uses the models that work your plans; what the chosen service keeps is that service's decision",
+    );
+    expect(screen.queryByText('Runs')).not.toBeInTheDocument();
   });
 
-  it('names the provider the audio goes to', () => {
-    render(ConsentScreen, {
-      props: {
-        view: viewOf(consentState(WALKS[2]), linksOf('yes_remember', 'no'), vi.fn()),
-      },
-    });
+  it.each([
+    ['en', 'Sends', 'A speech provider', 'To openai (https://api.openai.example).'],
+    ['de', 'Sendet', 'Ein Sprach-Provider', 'An openai (https://api.openai.example).'],
+  ] as Array<['en' | 'de', string, string, string]>)(
+    'names the provider and the address the audio goes to beside the label (%s)',
+    (locale, label, method, where) => {
+      currentLocale.set(locale);
+      messagesStore.set(loadMessages(locale));
+      render(ConsentScreen, {
+        props: {
+          view: viewOf(consentState(WALKS[2]), linksOf('yes_remember', 'no'), vi.fn()),
+        },
+      });
 
-    expect(screen.getByText('To OpenAI.')).toBeInTheDocument();
-  });
+      expect(screen.getByText(method)).toBeInTheDocument();
+      expect(valueBeside(label)).toHaveTextContent(where);
+    },
+  );
 
   it('offers the local model its own answer: once, remembered, or not now', async () => {
     const onLink = vi.fn();
@@ -441,6 +566,17 @@ describe('the line of the speech role', () => {
         model: { name: 'whisper-broken' },
       },
       '✗ the model did not understand the sample',
+    ],
+    [
+      'a model the engine does not run yet',
+      {
+        method: 'local',
+        allowed: true,
+        available: false,
+        reason: 'local_transcription_unavailable',
+        model: { name: 'whisper-small' },
+      },
+      '✗ not available yet: this machine cannot keep a local model off the network',
     ],
   ] as Array<[string, SpeechMethodState, string]>)(
     'draws the check line of %s',

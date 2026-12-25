@@ -634,7 +634,7 @@ class StateDialogueTest {
     @DisplayName("in German the dictation key d does not collide with the leave key v")
     void germanDictationKeyDoesNotLeave() throws Exception {
         var frame = new StateDialogue.Frame("roles.review", "operator_wait", 4, 7, "Rollen vergeben",
-                            Map.of(), List.of(new StateDialogue.Link("dictation", "alt", false),
+                            Map.of(), List.of(new StateDialogue.Link("speech", "alt", false),
                                                 new StateDialogue.Link("accept", "next", true)));
         var source = new RecordingSource(frame, completed());
         var writer = new StringWriter();
@@ -644,7 +644,7 @@ class StateDialogueTest {
         new StateDialogue(source, out, "de", stateId -> new ChoicePrompt(reader, out, "de", stateId)).run();
 
         assertAll(
-                            () -> assertEquals(List.of("dictation"), source.sent),
+                            () -> assertEquals(List.of("speech"), source.sent),
                             () -> assertTrue(writer.toString().contains("d) Diktieren"), writer.toString()));
     }
 

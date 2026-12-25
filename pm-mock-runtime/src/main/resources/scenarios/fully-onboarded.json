@@ -4277,7 +4277,7 @@
             "href": "/api/v1/onboarding/settings"
           },
           {
-            "id": "dictation",
+            "id": "speech",
             "rel": "alt",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/speech"
@@ -4297,7 +4297,7 @@
           "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
         },
-        "dictation": {
+        "speech": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/speech",
           "next": "roles.speech"
