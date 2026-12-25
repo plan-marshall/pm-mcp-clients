@@ -150,7 +150,7 @@ Both clients were built against the mock, and in several places the mock and the
 ## Hand-Off Command
 
 ```text
-/land-spec .plan/orchestrator/ui-improvements-2/plans/PLAN-39-clients-follow-the-specified-contracts.md effort=high
+/land-spec .plan/orchestrator/ui-improvements-2/plans/PLAN-39-clients-follow-the-specified-contracts.md
 ```
 
 ## Write-Boundary
