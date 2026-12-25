@@ -223,12 +223,13 @@ public final class PmOperator implements Callable<Integer> {
 
     /**
      * The verb of an act checks the operator itself, but the selector in front of it already asks the
-     * runtime, and may start it: a refused caller must reach neither (PM-SEC-3).
+     * runtime, and may start it, or refuses the line for want of a terminal: a caller whose act is
+     * refused reaches neither (PM-SEC-3).
      *
      * @return the exit code of the refusal, which is printed, or {@code null} when the selector may run
      */
     private static @Nullable Integer refuseBeforeSelection(OperatorContext context, PrintWriter err, String[] args) {
-        if (!ProjectSelector.readsRuntime(context, args)) {
+        if (!ProjectSelector.takesOver(args)) {
             return null;
         }
         var parsed = readLine(context, List.of(args));

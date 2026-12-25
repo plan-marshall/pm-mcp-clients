@@ -163,12 +163,12 @@ public final class ProjectSelector {
     }
 
     /**
-     * @param context the operator context
-     * @param args    the arguments of the verb
-     * @return whether {@link #rewrite} asks the runtime for the projects or plans to choose from
+     * @param args the arguments of the verb
+     * @return whether {@link #rewrite} answers the line before the verb does: it finds the project or the
+     *         plan at the runtime, or refuses the line because it may not ask for them
      */
-    static boolean readsRuntime(OperatorContext context, String[] args) {
-        return projectDotGiven(args) || (asksForProject(args) || asksForPlan(args)) && mayAsk(context, args);
+    static boolean takesOver(String[] args) {
+        return projectDotGiven(args) || asksForProject(args) || asksForPlan(args);
     }
 
     /** A machine-readable run, one without a terminal and one given {@code --no-input} are never asked. */

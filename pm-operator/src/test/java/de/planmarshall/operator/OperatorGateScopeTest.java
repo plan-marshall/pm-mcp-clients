@@ -106,11 +106,13 @@ class OperatorGateScopeTest {
 
     /** The read-only verbs of the client: they read, they send nothing. */
     static List<Arguments> readOnlyVerbs() {
+        var plan = workId("plan");
+        var epic = workId("epic");
         return asArguments(
                             new String[]{"questions"},
                             new String[]{"status"},
                             new String[]{"needs"},
-                            new String[]{"find", "fix-relay", "--print"},
+                            new String[]{"find", plan, "--print"},
                             new String[]{"sweep"},
                             new String[]{"plans"},
                             new String[]{"system"},
@@ -119,14 +121,14 @@ class OperatorGateScopeTest {
                             new String[]{"reports"},
                             new String[]{"reports", "--older"},
                             new String[]{"projects", "--list"},
-                            new String[]{"plan", "fix-relay", "--print"},
-                            new String[]{"plan", "report", "fix-relay"},
-                            new String[]{"plan", "settings", "fix-relay"},
-                            new String[]{"plan", "findings", "fix-relay"},
-                            new String[]{"plan", "watches", "fix-relay"},
-                            new String[]{"epic", "relay-hardening"},
-                            new String[]{"epic", "findings", "relay-hardening"},
-                            new String[]{"epic", "watches", "relay-hardening"},
+                            new String[]{"plan", plan, "--print"},
+                            new String[]{"plan", "report", plan},
+                            new String[]{"plan", "settings", plan},
+                            new String[]{"plan", "findings", plan},
+                            new String[]{"plan", "watches", plan},
+                            new String[]{"epic", epic},
+                            new String[]{"epic", "findings", epic},
+                            new String[]{"epic", "watches", epic},
                             new String[]{"roles"},
                             new String[]{"roles", "list"},
                             new String[]{"roles", "show", "implementer"},
@@ -145,6 +147,8 @@ class OperatorGateScopeTest {
 
     /** The act verbs of the client: each of them sends or changes something. */
     static List<Arguments> actVerbs() {
+        var plan = workId("plan");
+        var epic = workId("epic");
         var description = "description-" + Generators.integers(100, 999).next();
         var reason = "reason-" + Generators.integers(100, 999).next();
         var pullRequest = String.valueOf(Generators.integers(1, 9_999).next());
@@ -153,31 +157,31 @@ class OperatorGateScopeTest {
         return asArguments(
                             new String[]{"answer", "Q-007"},
                             new String[]{"plan", "add", "--project", "pm-mcp-clients", "--description", description},
-                            new String[]{"plan", "chat", "fix-relay"},
-                            new String[]{"plan", "pause", "fix-relay", "--now"},
-                            new String[]{"plan", "start", "fix-relay"},
-                            new String[]{"plan", "cancel", "fix-relay", "--reason", reason},
-                            new String[]{"plan", "abandon", "fix-relay", "--reason", reason},
-                            new String[]{"plan", "resolve", "fix-relay", "HLD-0001", "--act", "resume"},
-                            new String[]{"plan", "settings", "fix-relay", "--set", "models.plan=opus"},
-                            new String[]{"epic", "next", "relay-hardening"},
+                            new String[]{"plan", "chat", plan},
+                            new String[]{"plan", "pause", plan, "--now"},
+                            new String[]{"plan", "start", plan},
+                            new String[]{"plan", "cancel", plan, "--reason", reason},
+                            new String[]{"plan", "abandon", plan, "--reason", reason},
+                            new String[]{"plan", "resolve", plan, "HLD-0001", "--act", "resume"},
+                            new String[]{"plan", "settings", plan, "--set", "models.plan=opus"},
+                            new String[]{"epic", "next", epic},
                             new String[]{"epic", "add", "--project", "pm-mcp-clients", "--description", description},
-                            new String[]{"epic", "archive", "relay-hardening"},
-                            new String[]{"epic", "cancel", "relay-hardening", "--reason", reason},
-                            new String[]{"epic", "chat", "relay-hardening"},
-                            new String[]{"epic", "decompose", "relay-hardening"},
-                            new String[]{"epic", "review", "relay-hardening", "--agree"},
-                            new String[]{"epic", "instruct", "relay-hardening", "--plan", "relay-auth-v2",
+                            new String[]{"epic", "archive", epic},
+                            new String[]{"epic", "cancel", epic, "--reason", reason},
+                            new String[]{"epic", "chat", epic},
+                            new String[]{"epic", "decompose", epic},
+                            new String[]{"epic", "review", epic, "--agree"},
+                            new String[]{"epic", "instruct", epic, "--plan", plan,
                                                 "--instruction", "change it"},
                             new String[]{"project", "add", ".", "--pilot"},
                             new String[]{"enrol-harness", "claude", "--yes"},
                             new String[]{"accept-edit", "enrolment", "pm-mcp-clients"},
                             new String[]{"accept-edit", "workspace", "grants.jsonl", "--project", "pm-mcp-clients"},
-                            new String[]{"accept-edit", "plan", "fix-relay", "plan.json", "--project", "pm-mcp-clients"},
-                            new String[]{"accept-edit", "epic", "relay-hardening", "epic.json", "--project",
+                            new String[]{"accept-edit", "plan", plan, "plan.json", "--project", "pm-mcp-clients"},
+                            new String[]{"accept-edit", "epic", epic, "epic.json", "--project",
                                                 "pm-mcp-clients"},
                             new String[]{"accept-edit", "lesson", lesson, "--project", "pm-mcp-clients"},
-                            new String[]{"epic", "auto", "relay-hardening", "on"},
+                            new String[]{"epic", "auto", epic, "on"},
                             new String[]{"lesson", "release", "--lesson", lesson},
                             new String[]{"credentials", "verify", "github"},
                             new String[]{"credentials", "migrate", "file"},
@@ -233,6 +237,11 @@ class OperatorGateScopeTest {
                             new String[]{"client", "remove", "claude"},
                             new String[]{"plan", "add", "--project", "pm-mcp-clients", "--pull-request", pullRequest},
                             new String[]{"plan", "add", "--project", "pm-mcp-clients", "--local-changes"});
+    }
+
+    /** @return the id of a plan or an epic; its prefix keeps it apart from the name of a subcommand */
+    private static String workId(String kind) {
+        return kind + "-" + Generators.letterStrings(5, 12).next().toLowerCase(Locale.ROOT);
     }
 
     private static String lessonId() {
@@ -369,6 +378,26 @@ class OperatorGateScopeTest {
         assertTrue(server.requests().getFirst().target().startsWith("/api/v1/projects"), String.join(" ", args));
     }
 
+    @ParameterizedTest
+    @MethodSource("actVerbsWithOpenProject")
+    @DisplayName("an act verb without a terminal is refused as an act, also where the client cannot ask for its project")
+    void actVerbWithOpenProjectRefusesWithoutTerminal(String[] args) {
+        actVerbRefusesWithoutTerminal(args);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"--no-input", "--json"})
+    @DisplayName("an act that must not ask is refused as an act under a marker; without one it needs the project")
+    void actThatMustNotAskIsRefusedFirst(String option) {
+        var refused = run(true, "plan", "add", "--project", "?", option);
+        var permitted = runWith("UNMARKED", true, "plan", "add", "--project", "?", option);
+
+        assertAll(
+                            () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, refused.code(), refused.err()),
+                            () -> assertEquals(3, permitted.code(), permitted.err()),
+                            () -> assertEquals(List.of(), server.requests()));
+    }
+
     @Test
     @DisplayName("an act verb refuses before the client asks for its plan; without a marker it reads the plans")
     void actVerbRefusesBeforeItsPlanIsChosen() {
@@ -423,7 +452,8 @@ class OperatorGateScopeTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"plan --print add", "reports --older read --all", "sweep --apply=true", "web devices --all",
-                        "web devices --others", "runtime upgrade --check=false", "plan fix-relay add"})
+                        "web devices --others", "runtime upgrade --check=false", "plan fix-relay add",
+                        "plan settings fix-relay --set --project .", "plan settings fix-relay --remove --project ?"})
     @DisplayName("the console dispatcher takes an act for one in every spelling the parser accepts")
     void actInAnotherSpellingIsAnAct(String line) {
         assertTrue(isAct(line.split(" ")), line);
@@ -440,7 +470,7 @@ class OperatorGateScopeTest {
     @Test
     @DisplayName("a refusal before the project is resolved is one JSON document beside --json")
     void refusalBeforeTheProjectIsJson() {
-        var planId = Generators.letterStrings(5, 12).next().toLowerCase(Locale.ROOT);
+        var planId = workId("plan");
 
         var result = run(true, "plan", "pause", planId, "--project", ".", "--json");
 
