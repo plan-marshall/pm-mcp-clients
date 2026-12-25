@@ -214,6 +214,16 @@ describe('the choice of methods', () => {
       'https://api.openai.example/v1',
       'An address with https:// and without a path, such as https://api.example.com.',
     ],
+    [
+      'base_url',
+      'https://my_host.example',
+      'An address with https:// and without a path, such as https://api.example.com.',
+    ],
+    [
+      'base_url',
+      'https://müller.example',
+      'An address with https:// and without a path, such as https://api.example.com.',
+    ],
     ['model_id', 'm'.repeat(129), 'At most 128 characters.'],
     [
       'credential_key',
@@ -277,8 +287,7 @@ describe('the choice of methods', () => {
       });
 
       expect(screen.getByTestId('speech-local-status')).toHaveTextContent(`✗ ${reason}`);
-      expect(screen.getByTestId('speech-method-local-check')).not.toBeChecked();
-      await fireEvent.click(screen.getByTestId('speech-method-local-check'));
+      expect(screen.getByTestId('speech-method-local-check')).toBeChecked();
       expect(screen.getByTestId('speech-model-file')).toHaveValue(file);
     },
   );

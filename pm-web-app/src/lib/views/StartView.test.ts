@@ -1433,6 +1433,9 @@ describe('the answer to a creation', () => {
     landing_asked: false,
   };
 
+  /** The ready state of each kind, as the state catalogue names it. */
+  const READY_STATE = { plan: 'start.ready', epic: 'start-epic.ready' } as const;
+
   /**
    * @param kind the kind of work the entry starts
    * @param reason the closed reason of the refusal
@@ -1448,7 +1451,7 @@ describe('the answer to a creation', () => {
     },
   ): ReturnType<typeof representation> {
     return representation({
-      entry: entry({ kind, state: 'start.ready', plan_id: 'relay-auth-2' }),
+      entry: entry({ kind, state: READY_STATE[kind], plan_id: 'relay-auth-2' }),
       ready: { ...READY, plan_id: 'relay-auth-2' },
       commit_refused: { reason, detail },
     });
@@ -1466,7 +1469,7 @@ describe('the answer to a creation', () => {
     ...answers: ReturnType<typeof representation>[]
   ): ReturnType<typeof vi.spyOn> {
     messagesStore.set(loadMessages('en'));
-    arrangeOpen(representation({ entry: entry({ kind, state: 'start.ready' }), ready: READY }));
+    arrangeOpen(representation({ entry: entry({ kind, state: READY_STATE[kind] }), ready: READY }));
     vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
       project_id: PROJECT,
       display_name: PROJECT,
@@ -1536,6 +1539,71 @@ describe('the answer to a creation', () => {
     expect(screen.queryByTestId('started-decompose')).toBeNull();
     expect(setMark).not.toHaveBeenCalled();
     expect(decomposition).not.toHaveBeenCalled();
+  });
+
+  it('keeps the title and the id typed when the refusal is not about the id', async () => {
+    arrange('plan', refusedAnswer('plan', 'config_dirty', { key: 'start.commit_refused.config_dirty' }));
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await fireEvent.input(await screen.findByTestId('ready-title'), {
+      target: { value: 'Relay, once more' },
+    });
+    await fireEvent.input(screen.getByTestId('ready-id'), { target: { value: 'relay-once-more' } });
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    await screen.findByTestId('start-create-refused');
+    expect(screen.getByTestId('ready-title')).toHaveValue('Relay, once more');
+    expect(screen.getByTestId('ready-id')).toHaveValue('relay-once-more');
+  });
+
+  it('keeps the title typed when the id is taken', async () => {
+    arrange('plan', refusedAnswer('plan'));
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await fireEvent.input(await screen.findByTestId('ready-title'), {
+      target: { value: 'Relay, once more' },
+    });
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    await screen.findByTestId('start-create-refused');
+    expect(screen.getByTestId('ready-title')).toHaveValue('Relay, once more');
+    expect(screen.getByTestId('ready-id')).toHaveValue('relay-auth-2');
+  });
+
+  it('drops the answer it did not understand once the entry reads as started', async () => {
+    const started = representation({
+      entry: entry({ state: 'start.committed', title: 'Relay Hardening', plan_id: 'relay-auth' }),
+    });
+    arrange('plan', representation({ entry: entry({ state: 'start.sources', plan_id: 'x' }) }));
+    let announce: (event: string, data: unknown) => void = () => {};
+    vi.mocked(apiClient.subscribeEntryEvents).mockImplementation((_id, callback) => {
+      announce = callback as typeof announce;
+      return () => {};
+    });
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await fireEvent.click(await screen.findByTestId('ready-start'));
+    await screen.findByTestId('start-create-unknown');
+    vi.mocked(apiClient.getEntry).mockResolvedValue(started);
+
+    announce(ENTRY_REFRESH_EVENTS[0], {});
+
+    expect(await screen.findByTestId('started-title')).toHaveTextContent('Relay Hardening');
+    expect(screen.queryByTestId('start-create-unknown')).toBeNull();
+  });
+
+  it('never shows the answer it did not understand on another entry', async () => {
+    arrange('plan', representation({ entry: entry({ state: 'start.sources', plan_id: 'x' }) }));
+    const rendered = render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await fireEvent.click(await screen.findByTestId('ready-start'));
+    await screen.findByTestId('start-create-unknown');
+    vi.mocked(apiClient.getEntry).mockResolvedValue(
+      representation({ entry: entry({ entry_id: 'ent-other', state: 'start.ready' }), ready: READY }),
+    );
+
+    await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'plan' });
+
+    await screen.findByTestId('ready-start');
+    expect(screen.queryByTestId('start-create-unknown')).toBeNull();
   });
 
   it.each([

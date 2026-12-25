@@ -105,7 +105,8 @@ class StartContractTest {
         @DisplayName("the entry's states are the closed list of the contract")
         void statesAreTheClosedList() {
             assertEquals(Set.of("start.choose", "start.sources", "start.ready", "start.recipe",
-                            "start.recipe-create", "start.refused", "start.committed", "start-epic.adopt",
+                            "start.recipe-create", "start.refused", "start.committed",
+                            "start-epic.sources", "start-epic.ready", "start-epic.refused", "start-epic.adopt",
                             "start-epic.adopt-failed", "start-epic.committed", "recipe.choose", "recipe.parameters", "recipe.create"),
                     new TreeSet<>(StartState.wireValues()));
             assertEquals(StartState.SOURCES, StartState.fromWire("start.sources"));
@@ -551,7 +552,7 @@ class StartContractTest {
                         .withHeader("Authorization", "Bearer " + runtime.token()));
                 assertEquals(200, newEpic.status());
                 var state = StartStateResource.fromJson(newEpic.bodyText());
-                assertEquals(StartState.SOURCES, state.state());
+                assertEquals(StartState.EPIC_SOURCES, state.state());
                 assertTrue(state.entry().adoptableEpics().isEmpty());
             }
         }

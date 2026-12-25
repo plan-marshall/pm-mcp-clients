@@ -58,7 +58,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 @EnableGeneratorController
 class LocalRefusalStreamTest {
 
-    private static final String ONE_LEVEL = "Name one level: --project or --plan, not both.";
+    private static final String ONE_LEVEL = "Name one level: --machine, --project or --plan.";
     private static final String PLAN_BLANK = "--plan needs a plan id.";
     private static final String PLAN_EXCLUSIVE = "--plan cannot be combined with the other options of this verb.";
 

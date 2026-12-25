@@ -25,6 +25,7 @@ import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorItemRef;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.operator.overview.OverviewFormatting;
@@ -581,12 +582,9 @@ public final class ConsoleNotice {
             case ANSWERED_ELSEWHERE -> answeredElsewhere(locale, payload, style);
             case PAIRED -> formatPairedNotice(locale, pairedLabel(locale, payload), style);
             case FRESH_CODE -> freshCodeNotice(locale, payload, style);
-            case OPERATOR_WAIT -> holdLine(locale, kind.notice(), scopeOf(event), detailOf(payload),
-                                isEpicScope(kind, event, payload), style);
-            case INTEGRITY_HOLD, STALLED, OVERDUE, CONDITION, HELD, LANDING_FAILED, FINDINGS, SETUP, CREDENTIAL,
-                CLEANUP_DUE ->
-                holdLine(locale, kind.notice(), scopeOf(event), detailOf(payload),
-                                    isEpicScope(kind, event, payload), style);
+            case OPERATOR_WAIT, INTEGRITY_HOLD, STALLED, OVERDUE, CONDITION, HELD, LANDING_FAILED, FINDINGS, SETUP,
+                CREDENTIAL, CLEANUP_DUE ->
+                eventHoldLine(locale, kind.notice(), event, detailOf(payload), style);
             case REPORT -> formatReportNotice(locale, reportOf(payload), style);
             case HOLD -> null;
         };
@@ -673,70 +671,68 @@ public final class ConsoleNotice {
      * Formats the one-line notice of a hold or wait kind.
      */
     private static String holdLine(String locale, String kind, String scope, @Nullable String detail, boolean epic,
-                        Style style) {
+                        String command, Style style) {
         var safeScope = TerminalSanitizer.sanitizeLine(scope);
         var safeDetail = TerminalSanitizer.sanitizeLine(detail);
         var contractKind = KIND_OPERATOR_WAIT.equals(kind) ? "waits_for_you" : kind;
         String subject;
         String alternative = "";
-        String command;
         switch (kind) {
             case KIND_OPERATOR_WAIT -> {
                 subject = (epic ? EPIC_PREFIX : PLAN_PREFIX) + safeScope;
                 alternative = safeDetail;
-                command = scopeCommand(contractKind, safeScope, epic);
             }
             case "held" -> {
                 subject = safeScope;
                 alternative = MessageCatalogue.format(locale, "operator.console.badge.held",
                                     Map.of(COUNT, leadingCount(safeDetail)));
-                command = scopeCommand(contractKind, safeScope, epic);
             }
             case "findings" -> {
                 subject = safeScope;
                 alternative = MessageCatalogue.format(locale, "operator.console.badge.findings",
                                     Map.of(COUNT, leadingCount(safeDetail)));
-                command = EPIC_PREFIX + "findings " + safeScope;
-            }
-            case "setup" -> {
-                subject = safeScope;
-                alternative = safeDetail;
-                command = KEY_PROJECT + " setup " + safeScope;
             }
             case "credential" -> {
                 subject = credentialSubject(locale, safeScope, safeDetail);
                 alternative = safeScope.isBlank() ? "" : safeDetail;
-                command = "credentials";
             }
             case "cleanup_due" -> {
                 subject = "";
                 alternative = "";
-                command = "cleanup";
-            }
-            case OTHER -> {
-                subject = safeScope;
-                alternative = safeDetail;
-                command = "plans";
             }
             default -> {
                 subject = safeScope;
                 alternative = safeDetail;
-                command = scopeCommand(contractKind, safeScope, epic);
             }
         }
         return noticeLine(locale, contractKind, "", subject, alternative, command, style);
     }
 
-    /**
-     * The command that opens the plan or the epic a hold or a wait is on: the one derivation
-     * {@code needs} and the act {@code !} use as well
-     * ({@link OverviewFormatting#needsItemCommand(NeedsOperatorItem)}).
-     */
-    private static String scopeCommand(String kind, String scope, boolean epic) {
-        var place = scope.isBlank() ? null : new WorkLocation(scope, null, null);
-        return String.join(" ", OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
-                            NeedsOperatorKind.fromWireOrOther(kind), null, null, epic ? place : null,
-                            epic ? null : place, null, "nothing")));
+    /** The line of a hold, a wait or a landing an event names, with the command {@code needs} prints. */
+    private static String eventHoldLine(String locale, String kind, Map<String, Object> event, @Nullable String detail,
+                        Style style) {
+        var epic = onEpic(kind, event);
+        var scope = holdSubject(event, epic);
+        var contractKind = NeedsOperatorKind.fromWireOrOther(KIND_OPERATOR_WAIT.equals(kind) ? "waits_for_you" : kind);
+        return holdLine(locale, kind, scope, detail, epic, command(contractKind, withoutLevel(scope), epic), style);
+    }
+
+    /** The one derivation of the command {@code needs}, the act {@code !} and the notice share. */
+    private static String command(NeedsOperatorKind kind, String named, boolean epic) {
+        var id = TerminalSanitizer.sanitizeLine(named);
+        var place = id.isBlank() ? null : new WorkLocation(id, null, null);
+        var item = new NeedsOperatorItem(kind, null, kind == NeedsOperatorKind.SETUP ? place : null,
+                            epic ? place : null, epic ? null : place, null, "nothing");
+        return String.join(" ", OverviewFormatting.needsItemCommand(item));
+    }
+
+    private static String withoutLevel(String scope) {
+        for (var level : List.of(EPIC_PREFIX, PLAN_PREFIX)) {
+            if (scope.startsWith(level)) {
+                return scope.substring(level.length());
+            }
+        }
+        return scope;
     }
 
     private static String credentialSubject(String locale, String safeScope, String safeDetail) {
@@ -788,13 +784,15 @@ public final class ConsoleNotice {
 
     /**
      * @param locale the interface locale
-     * @param kind   the notice kind
+     * @param item   the item
      * @param where  the place the item names
      * @param style  the colour roles and weights the terminal allows
      * @return the one-line notice of a needs-operator item that no other event announces
      */
-    static String formatNeedsLine(String locale, NeedsOperatorKind kind, String where, Style style) {
-        return holdLine(locale, kind.value(), where, "", false, style);
+    static String formatNeedsLine(String locale, NeedsOperatorItemRef item, String where, Style style) {
+        var link = item.link();
+        var epic = item.kind() == NeedsOperatorKind.FINDINGS && (link == null || !link.contains("/plans/"));
+        return holdLine(locale, item.kind().value(), where, "", epic, command(item.kind(), where, epic), style);
     }
 
     /**
@@ -886,19 +884,49 @@ public final class ConsoleNotice {
     }
 
     /**
-     * @return {@code true} when the event's subject is an epic: the hold names what it is on as its
-     *         {@code subject_kind}, else the runtime's envelope declares the scope; an event that says
-     *         neither is an epic's only where its kind belongs to one
+     * What a hold, a wait or a landing is on, read one way for the notice line and the desktop
+     * notification: the {@code subject_kind} it names, else the scope it declares, else the plan or the
+     * epic it names by id. Where it names both or neither, its kind decides, as in {@code needs}.
+     *
+     * @param kind  the notice kind
+     * @param event the event frame
+     * @return {@code true} when the event is on an epic, {@code false} when it is on a plan
      */
-    private static boolean isEpicScope(EventKind kind, Map<String, Object> event, Map<String, Object> payload) {
-        var declared = JsonTree.object(event, SCOPE);
-        for (var named : Arrays.asList(stringOf(payload, SUBJECT_KIND),
-                            declared != null ? stringOf(declared, "kind") : null)) {
-            if (EPIC.equals(named) || PLAN_KEY.equals(named)) {
-                return EPIC.equals(named);
+    static boolean onEpic(String kind, Map<String, Object> event) {
+        var payload = payloadOf(event);
+        for (var level : Arrays.asList(stringOf(payload, SUBJECT_KIND), stringOf(event, SUBJECT_KIND),
+                            declaredLevel(event), declaredLevel(payload))) {
+            if (EPIC.equals(level) || PLAN_KEY.equals(level)) {
+                return EPIC.equals(level);
             }
         }
-        return kind == EventKind.HELD || kind == EventKind.LANDING_FAILED;
+        var scope = scopeOf(event);
+        var epic = scope.startsWith(EPIC_PREFIX) || firstText(payload, event, EPIC, "epic_id", null) != null;
+        var plan = scope.startsWith(PLAN_PREFIX) || firstText(payload, event, PLAN_KEY, "plan_id", null) != null;
+        return epic == plan ? List.of("held", "landing_failed", "findings").contains(kind) : epic;
+    }
+
+    private static @Nullable String declaredLevel(Map<String, Object> map) {
+        var declared = JsonTree.object(map, SCOPE);
+        return declared != null ? stringOf(declared, "kind") : null;
+    }
+
+    /**
+     * @param event the event frame
+     * @param epic  whether the event is on an epic
+     * @return the subject the event names, else the id it names for that level, else its scope
+     */
+    static String holdSubject(Map<String, Object> event, boolean epic) {
+        var payload = payloadOf(event);
+        if (firstText(payload, event, "subject_id", SUBJECT, null) == null
+                            && firstText(payload, event, SCOPE, SCOPE, null) == null) {
+            var own = epic ? firstText(payload, event, EPIC, "epic_id", null)
+                                : firstText(payload, event, PLAN_KEY, "plan_id", null);
+            if (own != null && !own.isBlank()) {
+                return own;
+            }
+        }
+        return scopeOf(event);
     }
 
     /**

@@ -67,11 +67,12 @@ import de.planmarshall.api.source.git.ChangedFile;
  *
  * @param operator        the operator state (scope, state id, title, facts, items, links)
  * @param entry           the entry the state shows, or {@code null} outside the source states
- * @param ready           the ready step, or {@code null} outside {@code start.ready}
+ * @param ready           the ready step, or {@code null} outside {@code start.ready} and
+ *                        {@code start-epic.ready}
  * @param refusal         the refusal of the setup gate, or {@code null}
  * @param adoptionFailure why an adoption failed, or {@code null}
  * @param recipes         the recipes offered at {@code start.recipe} and {@code recipe.choose}
- * @param commitRefused   why the creation was refused, only on {@code start.ready}, or {@code null}
+ * @param commitRefused   why the creation was refused, only on the ready step, or {@code null}
  */
 public record StartStateResource(
         OperatorStateResource operator,
@@ -158,16 +159,18 @@ public record StartStateResource(
     public StartStateResource {
         Objects.requireNonNull(operator, "operator");
         recipes = recipes == null ? List.of() : List.copyOf(recipes);
-        if (ready != null && !operator.stateId().equals(StartState.READY.wireValue())) {
+        var known = StartState.fromWireOrNull(operator.stateId());
+        var atReady = known != null && known.ready();
+        if (ready != null && !atReady) {
             throw new IllegalArgumentException("Only the ready state carries a ready step");
         }
-        if (refusal != null && !operator.stateId().equals(StartState.REFUSED.wireValue())) {
+        if (refusal != null && (known == null || !known.refused())) {
             throw new IllegalArgumentException("Only the refused state carries a refusal");
         }
         if (adoptionFailure != null && !operator.stateId().equals(StartState.EPIC_ADOPT_FAILED.wireValue())) {
             throw new IllegalArgumentException("Only the adoption-failed state carries its cause");
         }
-        if (commitRefused != null && !operator.stateId().equals(StartState.READY.wireValue())) {
+        if (commitRefused != null && !atReady) {
             throw new IllegalArgumentException("Only the ready state carries a refused creation");
         }
     }
@@ -426,13 +429,13 @@ public record StartStateResource(
     private static List<OperatorLink> linksOf(EntryResource entry, List<RecipeRef> recipes) {
         return switch (entry.state()) {
             case CHOOSE -> chooseLinks(entry);
-            case SOURCES -> sourcesLinks(entry);
-            case READY -> readyLinks(entry);
+            case SOURCES, EPIC_SOURCES -> sourcesLinks(entry);
+            case READY, EPIC_READY -> readyLinks(entry);
             case RECIPE -> recipeChooseLinks(entry, recipes);
             case RECIPE_CHOOSE -> recipeChooseLinks(entry, recipes);
             case RECIPE_PARAMETERS -> recipeParameterLinks(entry);
             case RECIPE_CREATE, RECIPE_STEP_CREATE -> List.of(createLink(entry));
-            case REFUSED -> refusedLinks(entry);
+            case REFUSED, EPIC_REFUSED -> refusedLinks(entry);
             case EPIC_ADOPT -> epicAdoptLinks(entry);
             case EPIC_ADOPT_FAILED -> epicAdoptFailedLinks(entry);
             case COMMITTED, EPIC_COMMITTED -> List.of();
